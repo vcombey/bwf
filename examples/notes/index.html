@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Notes · BWF</title>
+    <script defer src="https://cdn.jsdelivr.net/npm/htmx.org@2.0.11/dist/htmx.min.js"
+      integrity="sha384-2OatzQy1H+Zd/IIrjr1TcuDGqLXeHhbooAyJY1KdQMKnr4LZ22k31GBLdYKHmVjg"
+      crossorigin="anonymous"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/htmx-ext-sse@2.2.4"
+      integrity="sha384-A986SAtodyH8eg8x8irJnYUk7i9inVQqYigD6qZ9evobksGNIXfeFvDwLSHcp31N"
+      crossorigin="anonymous"></script>
+  </head>
+  <body>
+    <main hx-ext="sse" sse-connect="/events/notes">
+      <h1>Notes</h1>
+      <section id="notes" aria-live="polite"
+        hx-get="/fragments/notes" hx-trigger="load, sse:refresh" hx-sync="this:queue last">
+        <a href="/fragments/notes">Afficher la note</a>
+      </section>
+    </main>
+  </body>
+</html>
