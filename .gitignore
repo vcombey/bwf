@@ -1,2 +1,6 @@
-examples/notes/generated/
+generated/
 __pycache__/
+.venv/
+*.egg-info/
+build/
+dist/

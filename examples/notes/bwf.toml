@@ -1,0 +1,15 @@
+[queries]
+published_notes = "notes.sql"
+
+[views.note]
+source = "note.bwf.html"
+args = ["heading", "body"]
+
+[pages]
+"/" = "index.html"
+
+[routes.notes]
+path = "/fragments/notes"
+source = "main.bend"
+events = "/events/notes"
+tables = ["public.notes"]

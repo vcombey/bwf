@@ -1,75 +1,100 @@
 # BWF — Bend Web Framework
 
-BWF est un projet de framework web pour Bend 2 inspiré d’IWF et d’IHP.
-Le périmètre initial tient en trois briques : SQL PostgreSQL vérifié au build,
-HTML généré et vérifié par Bend, et vues rafraîchies via HTMX quand la base change.
+BWF est un framework pour Bend 2 inspiré d’[IWF](https://github.com/vcombey/iwf)
+et d’IHP. PostgreSQL vérifie le SQL au build, Bend vérifie les paramètres et
+les résultats des requêtes ainsi que les appels aux vues, et HTMX met à jour
+les fragments lorsque leurs tables changent.
 
-[Étude de faisabilité initiale](docs/faisabilite.md)
+Le paquet [bwf/](bwf/) contient la CLI, les générateurs, le pont libpq et
+le serveur HTTP/SSE. [examples/notes/](examples/notes/) est une
+application qui utilise ces interfaces via son fichier
+[bwf.toml](examples/notes/bwf.toml).
 
-## Prototype PostgreSQL → Bend → HTML
+## Lancer la démo
 
-Le prototype dans `examples/notes` reprend les deux passes de
-[IWF](https://github.com/vcombey/iwf). PostgreSQL décrit une requête statique,
-puis le préprocesseur produit ses types Bend et une fonction de rendu à partir
-d'un fragment `.bwf.html`. Le binaire interroge PostgreSQL via libpq et imprime
-le HTML généré.
-
-Exporter `DATABASE_URL` avec l’URL d’une base de développement **vide**.
-Le prototype demande Bend 2.0.40, `uv`, un compilateur C et les outils et
-en-têtes libpq.
+Prérequis locaux : Python 3.11 ou supérieur, `uv`, Bend 2.0.40, un compilateur
+C et les outils et en-têtes libpq. Exporter `DATABASE_URL` vers une base
+PostgreSQL 14 ou supérieure, vide pour la démo.
 
 ```sh
 psql -X -v ON_ERROR_STOP=1 "$DATABASE_URL" -f examples/notes/schema.sql
-psql -X -v ON_ERROR_STOP=1 "$DATABASE_URL" -f examples/notes/refresh.sql
-uv run --no-project --with psycopg==3.3.9 tools/generate.py examples/notes
-bend examples/notes/main.bend -o /tmp/bwf-note.c
-cc -O2 /tmp/bwf-note.c -I"$(pg_config --includedir)" -lpq -lm -pthread -o /tmp/bwf-note
-/tmp/bwf-note
+uv run bwf build examples/notes
+uv run bwf refresh-install examples/notes
+uv run bwf serve examples/notes
 ```
 
-Le générateur demande à PostgreSQL de préparer et décrire le SQL sans
-l'exécuter. Il transforme les OID des paramètres et des colonnes en types Bend,
-avec des colonnes enveloppées dans `Maybe`. Cela couvre aussi le `NULL` produit
-par une expression ou une jointure. La garantie porte sur la requête face au
-schéma utilisé au build et sur les types Bend à la frontière. La disponibilité
-de la base, les contraintes lors d'une écriture et la dérive du schéma
-restent des conditions d'exécution.
-
-Le prototype couvre une requête paramétrée et un fragment à interpolations
-texte échappées. Le pont libpq connaît les deux colonnes de la démo. Les templates
-`~` de Bend spécialisent de la syntaxe Bend déjà parsée. Le préprocesseur
-`.bwf.html` fournit donc la syntaxe HTML pour cette première version.
-[Guide Bend](https://github.com/bendlang/bend/blob/main/guide/GUIDE.md)
-
-## Auto-refresh dans le navigateur
-
-Avec la même `DATABASE_URL`, lancer le serveur de la démo puis ouvrir
-`http://127.0.0.1:8080`. La page charge HTMX et son extension SSE depuis jsDelivr,
-avec versions et sommes d’intégrité fixées.
-
-```sh
-uv run --no-project --with psycopg==3.3.9 examples/notes/serve.py /tmp/bwf-note
-```
-
-Dans un autre terminal, avec la même variable exportée, modifier la note dans
-PostgreSQL. Le texte change dans les onglets ouverts.
+Ouvrir `http://127.0.0.1:8080`, puis modifier la note avec la même
+`DATABASE_URL` dans un autre terminal. Le fragment se met à jour dans les
+onglets ouverts.
 
 ```sh
 psql -X "$DATABASE_URL" -c "UPDATE public.notes SET body = 'Écrit depuis psql' WHERE heading = 'BWF'"
 ```
 
-Le trigger de la démo publie `public.notes` sur le canal PostgreSQL
-`bwf_refresh` après le commit. La vue déclare sa dépendance dans
-`NOTES_TABLES`. Un listener PostgreSQL par processus diffuse les invalidations
-aux onglets connectés à `/events/notes`. Chaque événement demande à HTMX de
-recharger `/fragments/notes`. Ce GET lance le binaire Bend, qui relit PostgreSQL
-et rend le fragment typé. Le flux SSE transporte uniquement le signal de
-rafraîchissement.
+## Créer une application
 
-Une nouvelle connexion SSE ou une reconnexion du listener PostgreSQL
-déclenche aussi un rafraîchissement pour rattraper les écritures intervenues
-pendant la coupure. Python sert la page et le flux SSE. Le rendu et la requête
-applicative restent dans le binaire Bend, lancé une fois par GET dans cette
-démo locale.
-[Extension SSE de HTMX](https://htmx.org/extensions/sse/) ·
-[PostgreSQL NOTIFY](https://www.postgresql.org/docs/current/sql-notify.html)
+Créer un dossier avec un fichier `bwf.toml`. Par exemple :
+
+```toml
+[queries]
+products = "products.sql"
+
+[views.product]
+source = "product.bwf.html"
+args = ["label"]
+
+[pages]
+"/" = "index.html"
+
+[routes.catalog]
+path = "/fragments/catalog"
+source = "catalog.bend"
+events = "/events/catalog"
+tables = ["public.products"]
+```
+
+1. Appliquer le schéma à la base de référence. Écrire le SQL avec des
+   paramètres PostgreSQL `$1`, `$2`, etc. BWF demande à PostgreSQL de préparer
+   et décrire chaque requête du manifeste, puis génère
+   `generated/query_<nom>.bend`. Ce module expose `Params`, `Row` et
+   `run(Params) -> IO(List<&2, Row>)`. Les colonnes sont dans `Maybe`, même
+   si une colonne d’origine est déclarée `NOT NULL`, car une expression ou
+   une jointure peut produire `NULL`.
+2. Écrire les fragments `.bwf.html` avec des interpolations texte comme
+   `{label}`. Le générateur produit une fonction `render` dans
+   `generated/view_<nom>.bend`. Bend vérifie les arguments de cette fonction
+   et son résultat est le type `Html` partagé par les vues. Le rendu échappe
+   le texte interpolé. Un handler Bend lit PostgreSQL avec le module de
+   requête, transforme les données et rend le fragment avec
+   `Html.print_html`. Voir le [handler de la démo](examples/notes/main.bend).
+3. Pour une route live, déclarer son URL SSE et ses tables. `bwf refresh-install`
+   installe les triggers PostgreSQL déclarés et peut être relancé. La commande
+   s’exécute avec un rôle autorisé à créer la fonction dans `public` et à
+   installer des triggers sur les tables. Dans la page, relier la route et
+   le flux avec les attributs HTMX de [l’exemple](examples/notes/index.html).
+   Le serveur envoie une invalidation après commit et après une reconnexion.
+   HTMX recharge le fragment GET, qui relit alors la base.
+
+Depuis le dépôt BWF, toute application peut se construire et se lancer avec
+`uv run bwf build /chemin/vers/app` et `uv run bwf serve /chemin/vers/app`.
+Le paquet s’installe aussi avec `uv tool install /chemin/vers/bwf`. La CLI
+utilise le dossier courant si le chemin de l’application est omis.
+`BEND` et `CC` permettent d’indiquer les exécutables de compilation.
+
+Le prototype prend en charge les requêtes qui renvoient des lignes, avec
+les types PostgreSQL `bool`, `text` et `varchar`. Le contrat SQL se réfère
+au schéma utilisé au build. Le pont libpq vérifie aussi les colonnes à
+l’exécution. Le serveur de développement écoute sur localhost et lance un
+binaire Bend par GET. Le langage de vues couvre un sous-ensemble HTML avec
+attributs statiques et interpolations texte.
+
+Le test de découplage construit une application dans un dossier temporaire.
+Il utilise une base PostgreSQL via `BWF_TEST_DATABASE_URL` et exécute des
+requêtes de test en lecture seule.
+
+```sh
+uv run python -m unittest discover -s tests -v
+```
+
+[Étude de faisabilité initiale](docs/faisabilite.md) ·
+[Extension SSE de HTMX](https://htmx.org/extensions/sse/)
