@@ -1,0 +1,30 @@
+import Base
+import ../../../../libs/http/Text.bend as Text
+import ../../../../libs/html/Html.bend as Html
+import ../../Application/Journal.bend as Journal
+import ../Routes.bend as Routes
+import ./Feed.bsx as Feed
+
+def show_avatar(visible: Bool, image: String) -> Html.Html:
+  match visible:
+    case True{}: <img class="avatar" src={image} alt="" referrerpolicy="no-referrer" />
+    case False{}: <></>
+
+def avatar(+image: String) -> Html.Html:
+  show_avatar(String.starts_with(image, "https://") || String.starts_with(image, "http://"), image)
+
+def page(profile: Journal.Profile, rows: List<&2, Journal.Entry>, +signed_in: Bool, base: String, page: Nat) -> Html.Html:
+  Journal.Profile{+username, bio, image, following, owner} = profile
+  <>
+    <header class="journal-hero profile-hero">
+      {avatar(image)}
+      <h1>{username}</h1>
+      <p>{bio}</p>
+      {Feed.follow_control(username, following, owner, signed_in)}
+    </header>
+    <nav class="tabs" aria-label="Profile feeds">
+      <a href={Routes.url(Routes.profile(), username)}>Published articles</a>
+      <a href={Routes.url(Routes.profile_favorites(), username)}>Favorited articles</a>
+    </nav>
+    {Feed.list(rows, signed_in, base, page)}
+  </>

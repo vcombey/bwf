@@ -52,6 +52,12 @@ def render_all(xs: List<&2, Html>) -> String:
 def render(html: Html) -> String:
   render_all([html])
 
+def render_document(html: Html) -> String:
+  "<!doctype html>" ++ render(html)
+
+def script_module(url: String) -> Html:
+  Element{"script", [Text.Field{"type", "module"}, Text.Field{"src", url}], []}
+
 def page(title: String, body: List<&2, Html>) -> Html:
   Fragment{[Trusted{"<!doctype html>"}, Element{"html", [Text.Field{"lang", "en"}], [
     Element{"head", [], [Void{"meta", [Text.Field{"charset", "utf-8"}]}, Void{"meta", [Text.Field{"name", "viewport"}, Text.Field{"content", "width=device-width, initial-scale=1"}]}, Element{"title", [], [Text{title}]}]},

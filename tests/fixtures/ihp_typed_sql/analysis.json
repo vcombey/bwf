@@ -1,0 +1,285 @@
+[
+  {
+    "line": 845,
+    "name": "parseSql succeeds on simple SELECT",
+    "sql": "SELECT 1"
+  },
+  {
+    "line": 848,
+    "name": "parseSql handles leading/trailing whitespace from quasiquoter",
+    "sql": " SELECT 1 "
+  },
+  {
+    "line": 851,
+    "name": "parseSql accepts unspaced ANY operators",
+    "sql": "SELECT 1 WHERE 1=ANY(ARRAY[1])"
+  },
+  {
+    "line": 854,
+    "name": "parseSql accepts the JSONB key-existence operator",
+    "sql": "SELECT '{}'::jsonb ? 'key'"
+  },
+  {
+    "line": 857,
+    "name": "extractJoinNullableTables detects LEFT JOIN nullable table",
+    "sql": "SELECT i.name, a.name FROM typed_sql_test_items i LEFT JOIN typed_sql_test_authors a ON i.author_id = a.id",
+    "nullable": [
+      false,
+      true
+    ]
+  },
+  {
+    "line": 861,
+    "name": "extractJoinNullableTables detects RIGHT JOIN nullable table",
+    "sql": "SELECT i.name, a.name FROM typed_sql_test_items i RIGHT JOIN typed_sql_test_authors a ON i.author_id = a.id",
+    "nullable": [
+      true,
+      false
+    ]
+  },
+  {
+    "line": 865,
+    "name": "extractJoinNullableTables detects FULL JOIN nullable tables",
+    "sql": "SELECT i.name, a.name FROM typed_sql_test_items i FULL JOIN typed_sql_test_authors a ON i.author_id = a.id",
+    "nullable": [
+      true,
+      true
+    ]
+  },
+  {
+    "line": 869,
+    "name": "extractJoinNullableTables returns empty for INNER JOIN",
+    "sql": "SELECT i.name, a.name FROM typed_sql_test_items i INNER JOIN typed_sql_test_authors a ON i.author_id = a.id",
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  {
+    "line": 873,
+    "name": "extractJoinNullableTables returns empty for plain FROM",
+    "sql": "SELECT name FROM typed_sql_test_items",
+    "nullable": [
+      false
+    ]
+  },
+  {
+    "line": 877,
+    "name": "extractNonNullableComputedColumns detects count(*)",
+    "sql": "SELECT count(*) FROM items",
+    "nullable": [
+      false
+    ]
+  },
+  {
+    "line": 881,
+    "name": "extractNonNullableComputedColumns detects count(expr)",
+    "sql": "SELECT count(id) FROM items",
+    "nullable": [
+      false
+    ]
+  },
+  {
+    "line": 885,
+    "name": "extractNonNullableComputedColumns does not mark sum as non-nullable",
+    "sql": "SELECT sum(x) FROM items",
+    "nullable": [
+      true
+    ]
+  },
+  {
+    "line": 889,
+    "name": "extractNonNullableComputedColumns handles mixed columns",
+    "sql": "SELECT name, count(*) FROM items GROUP BY name",
+    "nullable": [
+      true,
+      false
+    ]
+  },
+  {
+    "line": 893,
+    "name": "extractNonNullableComputedColumns detects count through subquery alias",
+    "sql": "SELECT p.c FROM (SELECT count(*) AS c FROM items) AS p",
+    "nullable": [
+      false
+    ]
+  },
+  {
+    "line": 897,
+    "name": "extractNonNullableComputedColumns detects count through CTE",
+    "sql": "WITH x AS (SELECT count(*) AS c FROM items) SELECT c FROM x",
+    "nullable": [
+      false
+    ]
+  },
+  {
+    "line": 901,
+    "name": "extractNonNullableComputedColumns does not mark regular columns",
+    "sql": "SELECT name FROM items",
+    "nullable": [
+      true
+    ]
+  },
+  {
+    "line": 905,
+    "name": "extractNonNullableComputedColumns detects EXISTS",
+    "sql": "SELECT EXISTS(SELECT 1 FROM items)",
+    "nullable": [
+      false
+    ]
+  },
+  {
+    "line": 909,
+    "name": "extractNonNullableComputedColumns detects row_number()",
+    "sql": "SELECT row_number() OVER (ORDER BY name) FROM items",
+    "nullable": [
+      false
+    ]
+  },
+  {
+    "line": 913,
+    "name": "extractNonNullableComputedColumns detects rank()",
+    "sql": "SELECT rank() OVER (ORDER BY name) FROM items",
+    "nullable": [
+      false
+    ]
+  },
+  {
+    "line": 917,
+    "name": "extractNonNullableComputedColumns detects dense_rank()",
+    "sql": "SELECT dense_rank() OVER (ORDER BY name) FROM items",
+    "nullable": [
+      false
+    ]
+  },
+  {
+    "line": 921,
+    "name": "extractNonNullableComputedColumns detects non-NULL literals",
+    "sql": "SELECT 1, 'hello', TRUE",
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "line": 925,
+    "name": "extractNonNullableComputedColumns does not mark NULL literal",
+    "sql": "SELECT NULL",
+    "nullable": [
+      true
+    ]
+  },
+  {
+    "line": 929,
+    "name": "extractNonNullableComputedColumns detects COALESCE with non-null arg",
+    "sql": "SELECT COALESCE(name, 'default') FROM items",
+    "nullable": [
+      false
+    ]
+  },
+  {
+    "line": 933,
+    "name": "extractNonNullableComputedColumns does not mark COALESCE with all nullable args",
+    "sql": "SELECT COALESCE(a, b) FROM items",
+    "nullable": [
+      true
+    ]
+  },
+  {
+    "line": 937,
+    "name": "extractNonNullableComputedColumns detects typecast of non-null",
+    "sql": "SELECT 1::bigint",
+    "nullable": [
+      false
+    ]
+  },
+  {
+    "line": 941,
+    "name": "extractNonNullableComputedColumns does not mark NULL::text",
+    "sql": "SELECT NULL::text",
+    "nullable": [
+      true
+    ]
+  },
+  {
+    "line": 945,
+    "name": "extractNonNullableComputedColumns detects JSON build constructors",
+    "sql": "SELECT jsonb_build_object('x', NULL::text), json_build_array(NULL::text)",
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  {
+    "line": 949,
+    "name": "detectStarSelects detects bare SELECT *",
+    "sql": "SELECT * FROM items",
+    "canonical": "items.id"
+  },
+  {
+    "line": 953,
+    "name": "detectStarSelects detects SELECT table.*",
+    "sql": "SELECT items.* FROM items",
+    "canonical": "items.id"
+  },
+  {
+    "line": 957,
+    "name": "detectStarSelects detects SELECT alias.*",
+    "sql": "SELECT i.* FROM items i",
+    "canonical": "i.id"
+  },
+  {
+    "line": 961,
+    "name": "detectStarSelects does not flag COUNT(*)",
+    "sql": "SELECT COUNT(*) FROM items",
+    "canonical": "count(*)"
+  },
+  {
+    "line": 965,
+    "name": "detectStarSelects does not flag explicit columns",
+    "sql": "SELECT id, name FROM items",
+    "canonical": "SELECT"
+  },
+  {
+    "line": 969,
+    "name": "detectStarSelects does not flag composite expansion",
+    "sql": "SELECT (ROW(name, views)::my_type).* FROM items",
+    "canonical": "SELECT"
+  },
+  {
+    "line": 973,
+    "name": "detectStarSelects detects star in parenthesized SELECT",
+    "sql": "(SELECT * FROM items)",
+    "canonical": "items.id"
+  },
+  {
+    "line": 977,
+    "name": "detectInsertWithoutColumns detects INSERT VALUES without column list",
+    "sql": "INSERT INTO typed_sql_port_defaults VALUES (1, 'name')",
+    "canonical": "(id, name)"
+  },
+  {
+    "line": 981,
+    "name": "detectInsertWithoutColumns detects INSERT SELECT without column list",
+    "sql": "INSERT INTO typed_sql_port_defaults SELECT 1, 'name'",
+    "canonical": "(id, name)"
+  },
+  {
+    "line": 985,
+    "name": "detectInsertWithoutColumns does not flag INSERT with column list",
+    "sql": "INSERT INTO typed_sql_port_defaults (id, name) VALUES (1, 'name')",
+    "canonical": "(id, name)"
+  },
+  {
+    "line": 989,
+    "name": "detectInsertWithoutColumns does not flag INSERT DEFAULT VALUES",
+    "sql": "INSERT INTO typed_sql_port_defaults DEFAULT VALUES",
+    "canonical": "DEFAULT VALUES"
+  },
+  {
+    "line": 993,
+    "name": "detectInsertWithoutColumns does not flag SELECT",
+    "sql": "SELECT * FROM items"
+  }
+]

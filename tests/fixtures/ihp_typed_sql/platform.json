@@ -1,0 +1,32 @@
+[
+  {
+    "source": "core:477",
+    "name": "retries idle shutdown after a worker exception",
+    "architecture": "the worker owns fresh child processes and never scans or reuses stale clusters"
+  },
+  {
+    "source": "core:506",
+    "name": "does not query an unresponsive postmaster to verify its identity",
+    "architecture": "the worker owns fresh child processes and never scans or reuses stale clusters"
+  },
+  {
+    "source": "core:547",
+    "name": "does not signal a postmaster PID that disagrees with the private socket lock",
+    "architecture": "the worker owns fresh child processes and never scans or reuses stale clusters"
+  },
+  {
+    "source": "core:621",
+    "name": "preserves unverified stale clusters without signaling their PID",
+    "architecture": "the worker owns fresh child processes and never scans or reuses stale clusters"
+  },
+  {
+    "source": "core:665",
+    "name": "reaps an old ownerless process directory",
+    "architecture": "the worker owns fresh child processes and never scans or reuses stale clusters"
+  },
+  {
+    "source": "runtime:31",
+    "name": "pagination metadata, defaults and custom options",
+    "gap": "typed pagination helper"
+  }
+]

@@ -11,12 +11,24 @@ Requires Bend 2.0.20, clang, PostgreSQL, libpq and OpenSSL 3. The installed Bend
 compiler targets native C for this framework. The pure libraries also run on the
 JavaScript target; native effects deliberately reject that target.
 
-Use a **dedicated development database**:
+The reference application also uses Node.js 20 or later and npm to build its
+Tailwind stylesheet and prepare its Markdown assets. Install the locked dependencies, then start the application and its
+dedicated local PostgreSQL database.
+
+```sh
+npm ci
+scripts/bwf dev
+# http://127.0.0.1:18088
+```
+
+The command initializes `.bwf/postgres` on first use, applies migrations and builds
+the server. `Ctrl+C` stops the web server and leaves PostgreSQL running for the
+next launch. To select a PostgreSQL installation, set `BWF_PG_BIN` to its `bin`
+directory. For a separate **dedicated development database**, use:
 
 ```sh
 export DATABASE_URL='host=127.0.0.1 port=5432 dbname=bwf connect_timeout=3'
 scripts/bwf migrate
-scripts/bwf generate
 scripts/bwf serve
 # http://127.0.0.1:18088
 ```
@@ -27,6 +39,20 @@ example migrations against an existing application database.
 
 The database used during development in this checkout is isolated under `.bwf/`.
 No Iwf or Elron database is used. See [local development](docs/development.md).
+
+## Journal demo
+
+Journal implements the [RealWorld browser journeys](https://docs.realworld.show/specifications/frontend/routing/)
+as server-rendered BSX pages. The home page has a paginated global feed, a feed
+for followed authors and tag filtering. Readers can register, sign in, edit
+their profile, change their password and sign out. Profiles show published and
+favorited articles. Signed-in readers can follow profiles, favorite articles
+and comment. Authors can publish and edit articles or delete their own articles
+and comments.
+
+The pages use Bwf's cookie sessions and CSRF-protected HTML forms. The article
+page renders sanitized Markdown in the browser. The existing JSON article list
+and OpenAPI document remain available as framework examples.
 
 ## Libraries
 
@@ -40,23 +66,28 @@ No Iwf or Elron database is used. See [local development](docs/development.md).
 | idris-schema | `libs/schema/Schema.bend` | JSON Schema builders |
 | idris-openapi | `libs/openapi/OpenApi.bend` | OpenAPI 3.1 from route metadata and schemas |
 
-The framework layer in `src/Bwf/` adds typed bidirectional routes, controllers'
-HTTP server, typed form errors, cookies, server-side sessions, CSRF and scrypt
-password authentication. The reference application adds database-generated query
-contracts, registration, session rotation, article CRUD with ownership checks,
-JSON endpoints and OpenAPI documentation.
+The framework layer in `src/Bwf/` adds typed bidirectional routes, controller
+bindings for sessions and typed forms, CSRF checks and password authentication.
+The reference application uses database-generated query contracts in its controllers
+and application queries.
 
 ## Example
 
-```python
+Place this entry point in a `.bsx` file and compile it with
+`scripts/bwf build --entry <file.bsx>`.
+
+```text
 import Base
+import ./libs/http/Text.bend as Text
 import ./libs/http/Http.bend as Http
 import ./libs/html/Html.bend as Html
 import ./src/Bwf/Server.bend as Server
 
+def welcome() -> Html.Html:
+  <h1>Hello, Bend!</h1>
+
 def hello(request: Http.Request) -> IO(Http.Response):
-  IO.pure(Http.Response, Http.html(200,
-    Html.render(Html.page("Hello", [Html.Element{"h1", [], [Html.Text{"Hello, Bend!"}]}]))))
+  IO.pure(Http.Response, Http.html(200, Html.render(welcome())))
 
 def main() -> IO(Unit):
   Server.serve(~hello, "127.0.0.1", 8080)
@@ -66,6 +97,79 @@ def main() -> IO(Unit):
 copying an affine closure. Every socket is transferred to exactly one request
 handler and closed after its response.
 
+## BSX views
+
+Use a `.bsx` module to write HTML directly inside Bend functions. Import the HTML
+module as `Html` and the HTTP text module as `Text`, then import the view with its
+`.bsx` extension. Bwf lowers the markup before calling Bend in `dev`, `check`,
+`build` and `serve`.
+
+```text
+def article_link(title: String, url: String) -> Html.Html:
+  <article class="card">
+    <h2>{title}</h2>
+    <a href={url}>Lire l’article</a>
+  </article>
+```
+
+Use `{expression}` for a Bend string in text or attribute values. The HTML
+renderer escapes it. In children, the same syntax inserts `Html.Html` values
+when their types are known from function signatures or simple local bindings.
+For more complex HTML expressions, `{@expression}` selects an HTML child
+explicitly. Use `<>...</>` to group several siblings.
+See the [Journal views](examples/canonical/Web/View/) for forms and page
+contents written in BSX. The router applies the
+[default layout](examples/canonical/Web/View/Layout.bsx) automatically to pages
+returned by `Controller.render(title, view)`.
+
+## Static files
+
+Put public files in the root `static/` directory. Bwf serves them directly
+under `/static/`, before controller routing and session handling. In a BSX
+view, import `libs/http/Static.bend` as `Static` and use the asset helper.
+
+```html
+<link rel="stylesheet" href={Static.asset_path("app.css")} />
+<img src={Static.asset_path("images/logo.png")} alt="Logo" />
+```
+
+Use `static/` for plain CSS, JavaScript, images, and fonts. The Journal's
+Tailwind entry point lives in `tailwind/app.css`. The Bwf CLI compiles it to
+`static/app.css` and scans the BSX views referenced by its `@source` directive.
+Run the native executable from the project root so it can find `static/`.
+[Journal Tailwind source](tailwind/app.css) ·
+[IHP static assets](https://ihp.digitallyinduced.com/Guide/assets.html)
+
+## Typed SQL
+
+Write SQL directly in a Bend controller using an unannotated binding in a
+`do` block. Bwf gets the database from the controller context and binds
+`${expression}` as a PostgreSQL parameter.
+
+```text
+article <- sql """
+  SELECT title, body
+  FROM articles
+  WHERE id = ${article_id}
+"""
+```
+
+Bwf describes the query against the project migrations before Bend checks the
+parameters and the result. This example returns a `Result` containing
+`Maybe<&2, Sql.Pair(String, String)>`. On success, `None{}` means the article
+is absent and `Some{(title, body)}` contains its fields. The query and
+decoder are generated during the build. See the [show controller](examples/canonical/Web/Controller/Articles/Show.bend)
+and the [development guide](docs/development.md#sql-contracts).
+
+Use `SELECT *`, `SELECT alias.*` or `RETURNING *` to select every column.
+PostgreSQL expands the projection at build time. The compiled query keeps
+its explicit column list when a migration adds columns later.
+
+Use a `do Sql.Session<A>` block and `Sql.transaction(A, pool, action)` to
+compose multiple typed queries in one transaction. The
+[development guide](docs/development.md#transactions-prepared-statements-and-pipelines)
+covers reusable statements, connection pools, pipelines and cancellation.
+
 ## Verify
 
 ```sh
@@ -73,6 +177,9 @@ scripts/bwf check
 scripts/bwf build
 scripts/bwf test  # requires DATABASE_URL and the migrated example schema
 ```
+
+See the [controller walkthrough](docs/controller.md) for the Journal's request
+lifecycle and the available route bindings.
 
 See [design](docs/design.md), [development](docs/development.md) and
 [porting coverage](docs/porting.md) for precise boundaries and tradeoffs.

@@ -1,0 +1,29 @@
+import Base
+import ../../../../libs/http/Text.bend as Text
+import ../../../../libs/html/Html.bend as Html
+import ../../Application/Journal.bend as Journal
+import ./Feed.bsx as Feed
+
+def feed_link(signed_in: Bool) -> Html.Html:
+  match signed_in:
+    case True{}: <a href="/?feed=following">Following</a>
+    case False{}: <></>
+
+def page(rows: List<&2, Journal.Entry>, tags: List<&2, String>, +signed_in: Bool, active: String, base: String, page: Nat) -> Html.Html:
+  <>
+    <header class="journal-hero">
+      <h1>Journal</h1>
+      <p>Read, write, and follow the people whose stories you want to keep up with.</p>
+    </header>
+    <div class="feed-grid">
+      <section>
+        <nav class="tabs" aria-label="Article feeds">
+          <a href="/">Global feed</a>
+          {feed_link(signed_in)}
+          <strong>{active}</strong>
+        </nav>
+        {Feed.list(rows, signed_in, base, page)}
+      </section>
+      <aside class="topic-panel"><h2>Popular tags</h2><div class="tags">{Feed.tag_links(tags)}</div></aside>
+    </div>
+  </>

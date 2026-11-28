@@ -11,3 +11,4 @@ import ../src/Bwf/Server.bend as Server
 import ../src/Bwf/Form.bend as Form
 import ../src/Bwf/Auth.bend as Auth
 import ../src/Bwf/Csrf.bend as Csrf
+import ../src/Bwf/Router.bend as Router

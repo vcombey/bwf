@@ -1,0 +1,15 @@
+import Base
+import ../../../../libs/http/Text.bend as Text
+import ../../../../libs/html/Html.bend as Html
+
+def page(heading: String, action: String, title: String, description: String, body: String, tags: String) -> Html.Html:
+  <section class="form-page">
+    <h1>{heading}</h1>
+    <form action={action} method="post">
+      <label>Title<input name="title" type="text" value={title} maxlength="200" required /></label>
+      <label>Description<input name="description" type="text" value={description} maxlength="1000" required /></label>
+      <label>Body<textarea name="body" rows="12" maxlength="20000" required>{body}</textarea></label>
+      <label>Tags <small>Separate each tag with a comma.</small><input name="tags" type="text" value={tags} maxlength="1024" /></label>
+      <button type="submit">Save article</button>
+    </form>
+  </section>

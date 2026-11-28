@@ -1,0 +1,28 @@
+import Base
+import ../../../../libs/http/Text.bend as Text
+import ../../../../libs/html/Html.bend as Html
+import ../../../../libs/http/Static.bend as Static
+import ../Routes.bend as Routes
+
+def default_layout(title: String, body: Html.Html) -> Html.Html:
+  <html lang="en">
+    <head>
+      <meta charset="utf-8" />
+      <meta name="viewport" content="width=device-width, initial-scale=1" />
+      <title>{title}</title>
+      <link rel="stylesheet" href={Static.asset_path("app.css")} />
+      {Html.script_module(Static.asset_path("journal.mjs"))}
+    </head>
+    <body>
+      <nav aria-label="Main navigation" class="flex items-center gap-6">
+        <a class="brand" href={Routes.path(Routes.home())}>Journal</a>
+        <div class="nav-links">
+          <a href={Routes.path(Routes.editor())}>Write</a>
+          <a href={Routes.path(Routes.settings())}>Settings</a>
+          <a href={Routes.path(Routes.account())}>Sign in</a>
+          <a href={Routes.path(Routes.register_page())}>Register</a>
+        </div>
+      </nav>
+      <main>{body}</main>
+    </body>
+  </html>

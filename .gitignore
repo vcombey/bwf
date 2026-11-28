@@ -1,5 +1,9 @@
 /build/
 /.bwf/
+/node_modules/
 __pycache__/
 *.pyc
 .env
+/static/app.css
+/static/marked.mjs
+/static/purify.mjs

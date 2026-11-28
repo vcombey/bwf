@@ -40,14 +40,37 @@ def loaded(result: Result<&2, &2, String, Sql.Rows>) -> Result<&2, &2, String, M
     case Done{[ [Some{token}, Some{csrf}, user] ]}: Done{Some{Session{token, csrf, user}}}
     case Done{_}: Fail{"Invalid session row"}
 
+def load_token(database: String, token: Maybe<&2, String>) -> IO(Result<&2, &2, String, Maybe<&2, Session>>):
+  match token:
+    case None{}: IO.pure(Result<&2, &2, String, Maybe<&2, Session>>, Done{None{}})
+    case Some{id}:
+      do IO<Result<&2, &2, String, Maybe<&2, Session>>>:
+        rows : Result<&2, &2, String, Sql.Rows> <- Sql.query(database, "select token, csrf, user_id from bwf_sessions where token=$1 and expires_at>now()", [Some{id}])
+        return loaded(rows)
+
 def load(database: String, request: Http.Request) -> IO(Result<&2, &2, String, Maybe<&2, Session>>):
-  do IO<Result<&2, &2, String, Maybe<&2, Session>>>:
-    rows : Result<&2, &2, String, Sql.Rows> <- Sql.query(database, "select token, csrf, user_id from bwf_sessions where token=$1 and expires_at>now()", [Cookie.get(request, "bwf_session")])
-    return loaded(rows)
+  load_token(database, Cookie.get(request, "bwf_session"))
+
+def cookie_header(session: Session, secure: Bool) -> Text.Field:
+  Session{token, csrf, user} = session
+  Cookie.header("bwf_session", token, secure, 86400)
 
 def cookie(session: Session, secure: Bool, response: Http.Response) -> Http.Response:
-  Session{token, csrf, user} = session
-  Cookie.set("bwf_session", token, secure, 86400, response)
+  Http.with_headers([cookie_header(session, secure)], response)
+
+def is_session_cookie(field: Text.Field) -> Bool:
+  Text.Field{name, value} = field
+  String.eq(String.to_lower(name), "set-cookie") && String.starts_with(value, "bwf_session=")
+
+def cookie_if_missing(session: Session, secure: Bool, +response: Http.Response) -> Http.Response:
+  Http.Response{status, headers, body} = response
+  Text.choose(Http.Response, List.any(~&2, ~Text.Field, ~is_session_cookie, headers), response, cookie(session, secure, response))
+
+def expired_cookie_header(secure: Bool) -> Text.Field:
+  Cookie.header("bwf_session", "", secure, 0)
+
+def clear_cookie(secure: Bool, response: Http.Response) -> Http.Response:
+  Http.with_headers([expired_cookie_header(secure)], response)
 
 def csrf_token(session: Session) -> String:
   Session{token, csrf, user} = session

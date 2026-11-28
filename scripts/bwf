@@ -1,21 +1,66 @@
 #!/usr/bin/env python3
 import argparse
+from contextlib import contextmanager
 import hashlib
 import os
 from pathlib import Path
+import shlex
 import shutil
 import subprocess
 import sys
+from tempfile import TemporaryDirectory
+from urllib.parse import quote
 from postgres import Database, literal
-from generate import generate
+from bsx import bend_source, compile_stylesheet
 
 ROOT=Path(__file__).resolve().parents[1]
 APP=ROOT/'examples/canonical'
 
 def run(*args):subprocess.run([str(x) for x in args],cwd=ROOT,check=True)
 
-def migrate(directory):
-    with Database() as db:
+def bend_entry(entry, *args):
+    locations = {}
+    with bend_source(ROOT / entry, build_database, locations) as source:
+        if not locations:
+            run('bend', source, *args)
+            return
+        result = subprocess.run(['bend', str(source), *map(str, args)], cwd=ROOT, capture_output=True, text=True)
+        sys.stdout.write(result.stdout)
+        sys.stderr.write(result.stderr)
+        if result.returncode:
+            output = result.stdout + result.stderr
+            for name, (block, parameters) in locations.items():
+                if name + '(' in output:
+                    print(f'{block}: SQL block', file=sys.stderr)
+                    for index, parameter in enumerate(parameters, 1):
+                        print(f'{parameter}: Bend expression for SQL parameter ${index}', file=sys.stderr)
+            result.check_returncode()
+
+def build_assets():
+    source = ROOT / 'tailwind/app.css'
+    if not source.is_file():
+        return
+    css = compile_stylesheet(source, source.read_text())
+    directory = ROOT / 'static'
+    directory.mkdir(exist_ok=True)
+    with TemporaryDirectory(prefix='.tailwind-', dir=directory) as scratch:
+        output = Path(scratch) / 'app.css'
+        output.write_text(css)
+        output.replace(directory / 'app.css')
+        for package_file, asset in (
+            ('marked/lib/marked.esm.js', 'marked.mjs'),
+            ('dompurify/dist/purify.es.mjs', 'purify.mjs'),
+        ):
+            vendor = Path(scratch) / asset
+            shutil.copyfile(ROOT / 'node_modules' / package_file, vendor)
+            vendor.replace(directory / asset)
+
+def migrate(directory, *, url=None, expected_database_directory=None):
+    with Database(url) as db:
+        if expected_database_directory is not None:
+            [[actual_directory]] = db.execute('show data_directory')
+            if Path(actual_directory).resolve() != expected_database_directory.resolve():
+                raise RuntimeError('Refusing to migrate a database outside the expected data directory')
         db.execute('begin')
         try:
             db.execute('select pg_advisory_xact_lock(728419321)')
@@ -33,31 +78,112 @@ def migrate(directory):
         except BaseException:
             db.execute('rollback');raise
 
+def postgres_bin(data_directory=None):
+    version_file = data_directory / 'PG_VERSION' if data_directory else None
+    major = version_file.read_text().strip() if version_file and version_file.exists() else None
+    override = os.environ.get('BWF_PG_BIN')
+    if override:
+        candidates = [Path(override).expanduser().resolve()]
+    else:
+        postgres = shutil.which('postgres')
+        candidates = [Path(postgres).parent] if postgres else []
+        candidates.extend(sorted(Path('/nix/store').glob('*-postgresql-[0-9]*/bin')))
+
+    for directory in candidates:
+        if not all(os.access(directory / tool, os.X_OK) for tool in ('postgres', 'initdb', 'pg_ctl')):
+            continue
+        version = subprocess.check_output([directory / 'pg_ctl', '--version'], text=True)
+        if major is None or version.split()[-1].split('.')[0] == major:
+            return directory
+
+    required = f' {major}' if major else ''
+    raise RuntimeError(f'PostgreSQL{required} server tools not found. Set BWF_PG_BIN to its bin directory.')
+
+def start_database(data, socket, port, *, quiet=False):
+    bin_directory = postgres_bin(data)
+    pg_ctl = bin_directory / 'pg_ctl'
+    socket.mkdir(parents=True, exist_ok=True, mode=0o700)
+    stdout = subprocess.DEVNULL if quiet else None
+    if not (data / 'PG_VERSION').exists():
+        subprocess.run([bin_directory / 'initdb', '-D', data, '--no-locale', '--encoding=UTF8',
+                        '--auth-local=trust', '--auth-host=reject'], check=True, stdout=stdout)
+
+    status = subprocess.run([pg_ctl, '-D', data, 'status'], stdout=subprocess.DEVNULL)
+    if status.returncode == 3:
+        options = shlex.join(['-k', str(socket), '-p', port, '-h', ''])
+        subprocess.run([pg_ctl, '-D', data, '-l', data.parent / 'postgres.log',
+                        '-o', options, '-w', 'start'], check=True, stdout=stdout)
+    else:
+        status.check_returncode()
+
+    host = quote(str(socket), safe='')
+    return pg_ctl, f'postgresql:///postgres?host={host}&port={port}&connect_timeout=3'
+
+def prepare_dev_database():
+    state = ROOT / '.bwf'
+    data = state / 'postgres'
+    _, url = start_database(data, state / 'postgres-socket', '55491')
+    migrate(APP / 'Application/Migrations', url=url, expected_database_directory=data)
+    os.environ['DATABASE_URL'] = url
+
+@contextmanager
+def build_database():
+    binaries = postgres_bin()
+    worker = subprocess.Popen(
+        [sys.executable, ROOT / 'scripts/build_postgres.py', binaries],
+        stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, start_new_session=True,
+    )
+    try:
+        directory = worker.stdout.readline().strip()
+        if not directory:
+            raise RuntimeError('Could not start the isolated build database')
+        state = Path(directory)
+        host = quote(str(state), safe='')
+        url = f'postgresql:///postgres?host={host}&port=55492&connect_timeout=3'
+        migrate(APP / 'Application/Migrations', url=url, expected_database_directory=state / 'postgres')
+        with Database(url) as db:
+            db.execute('set standard_conforming_strings = on')
+            yield db
+    finally:
+        worker.stdin.close()
+        worker.stdout.close()
+        if worker.wait(timeout=15):
+            raise RuntimeError('Build database supervisor failed')
+
 def main():
     parser=argparse.ArgumentParser(description='Bwf native development tools (Bend 2.0.20)')
-    parser.add_argument('command',choices=['check','build','serve','migrate','generate','test'])
+    parser.add_argument('command',choices=['dev','check','build','serve','migrate','test'])
     parser.add_argument('--entry',type=Path,default=ROOT/'main.bend')
     parser.add_argument('--output',type=Path,default=ROOT/'build/app')
     args=parser.parse_args()
+    if args.command != 'migrate':
+        build_assets()
     if args.command=='migrate':migrate(APP/'Application/Migrations')
-    elif args.command=='generate':
-        generate(APP/'Application/Queries.json',APP/'Application/Queries.bend',ROOT)
-        run('bend',APP/'Application/Queries.bend','--check-only')
     elif args.command=='check':
         run('bend',ROOT/'tests/All.bend','--check-only')
-        run('bend',args.entry,'--check-only')
-    elif args.command in ('build','serve'):
+        bend_entry(args.entry,'--check-only')
+    elif args.command in ('dev','build','serve'):
+        if args.command=='dev':prepare_dev_database()
         args.output.parent.mkdir(parents=True,exist_ok=True)
-        run('bend',args.entry,'-o',args.output)
-        if args.command=='serve':os.execv(str(args.output),[str(args.output)])
+        bend_entry(args.entry,'-o',args.output)
+        if args.command in ('dev','serve'):
+            executable = args.output.resolve()
+            os.chdir(ROOT)
+            os.execv(str(executable), [str(executable)])
     elif args.command=='test':
         run('bend',ROOT/'tests/Core.bend');run('bend',ROOT/'tests/Json.bend')
+        bend_entry(ROOT/'tests/Bsx.bsx')
         for name in ['Server','Postgres','Security']:
             target=ROOT/'build'/name.lower();target.parent.mkdir(exist_ok=True)
             run('bend',ROOT/f'tests/{name}.bend','-o',target)
         run(sys.executable,ROOT/'tests/http_smoke.py')
         if not os.environ.get('DATABASE_URL'):raise RuntimeError('DATABASE_URL required for database tests (not skipped)')
+        run(sys.executable,ROOT/'tests/typed_sql_check.py')
+        run(sys.executable,ROOT/'tests/ihp_typed_sql.py')
+        bend_entry(ROOT/'tests/TypedSql.bend','-o',ROOT/'build/typedsql')
+        bend_entry(ROOT/'main.bend','-o',ROOT/'build/app')
         run(ROOT/'build/postgres');run(ROOT/'build/security')
+        run(ROOT/'build/typedsql')
         run(sys.executable,ROOT/'tests/app_smoke.py')
 
 if __name__=='__main__':

@@ -5,6 +5,9 @@ import ../../libs/http/Text.bend as Text
 type Route<-A: Data> is Type:
   Route{method: String, pattern: String, decode: List<&2, Text.Field> -> Result<&2, &2, String, A>, encode: A -> List<&2, Text.Field>}
 
+def static(method: String, path: String) -> Route<Unit>:
+  Route{method, path, fields => Done{Unit{}}, value => []}
+
 def capture_segment(+pattern: String, actual: String) -> Result<&2, &2, String, List<&2, Text.Field>>:
   match pattern:
     case SCon{':', name}:
@@ -29,6 +32,10 @@ def match_path(-A: Data, route: Route<A>, request: Http.Request) -> Result<&2, &
   do Result<&2, &2, String, A>:
     params : List<&2, Text.Field> <- capture(String.split(pattern, '/'), String.split(Http.request_path(request), '/'))
     decode(params)
+
+def decode_fields(-A: Data, route: Route<A>, fields: List<&2, Text.Field>) -> Result<&2, &2, String, A>:
+  Route{method, pattern, decode, encode} = route
+  decode(fields)
 
 def segment_value(value: Maybe<&2, String>) -> Result<&2, &2, String, String>:
   match value:

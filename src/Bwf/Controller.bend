@@ -1,0 +1,191 @@
+import Base
+import ../../libs/http/Text.bend as Text
+import ../../libs/http/Http.bend as Http
+import ../../libs/html/Html.bend as Html
+import ../../libs/json/Json.bend as Json
+import ../../libs/sql/Sql.bend as Sql
+import ./Route.bend as Route
+import ./Session.bend as Session
+import ./Csrf.bend as Csrf
+import ./Form.bend as Form
+import ./Auth.bend as Auth
+
+type Config is Data:
+  Config{database: String, login_path: String, secure_cookies: Bool}
+
+type Context is Data:
+  Context{config: Config, session: Session.Session}
+
+type SignedIn is Data:
+  SignedIn{database: String, user_id: String, session: Session.Session}
+
+type Response is Data:
+  Page{title: String, body: Html.Html, headers: List<&2, Text.Field>, csrf: Maybe<&2, String>}
+  Raw{response: Http.Response}
+
+def render(title: String, body: Html.Html) -> Response:
+  Page{title, body, [], None{}}
+
+def raw(response: Http.Response) -> Response:
+  Raw{response}
+
+def text(status: U32, body: String) -> Response:
+  raw(Http.text(status, body))
+
+def finish(~layout: String -> Html.Html -> Html.Html, response: Response) -> Http.Response:
+  match response:
+    case Page{title, body, headers, csrf}:
+      Http.with_headers(headers, Http.html(200, Html.render_document(Csrf.protect_page(csrf, layout(title, body)))))
+    case Raw{wire}: wire
+
+def with_header(field: Text.Field, response: Response) -> Response:
+  match response:
+    case Page{title, body, headers, csrf}: Page{title, body, field <> headers, csrf}
+    case Raw{wire}: raw(Http.with_headers([field], wire))
+
+def response_headers(response: Response) -> List<&2, Text.Field>:
+  match response:
+    case Page{title, body, headers, csrf}: headers
+    case Raw{Http.Response{status, headers, body}}: headers
+
+def has_session_cookie(response: Response) -> Bool:
+  List.any(~&2, ~Text.Field, ~Session.is_session_cookie, response_headers(response))
+
+def with_csrf(token: Maybe<&2, String>, response: Response) -> Response:
+  match response:
+    case Page{title, body, headers, old}: Page{title, body, headers, token}
+    case Raw{wire}: raw(wire)
+
+def session_cookie(+session: Session.Session, secure: Bool, +response: Response) -> Response:
+  Text.choose(Response, has_session_cookie(response), response,
+    with_header(Session.cookie_header(session, secure), with_csrf(Some{Session.csrf_token(session)}, response)))
+
+def in_session(config: Config, +session: Session.Session, next: Context -> IO(Response)) -> IO(Response):
+  do IO<Response>:
+    +response : Response <- next(Context{config, session})
+    return Text.choose(Response, has_session_cookie(response), response,
+      with_csrf(Some{Session.csrf_token(session)}, response))
+
+def database(config: Config) -> String:
+  Config{db, login_path, secure} = config
+  db
+
+def context_database(context: Context) -> String:
+  Context{config, session} = context
+  database(config)
+
+def signed_in_database(context: SignedIn) -> String:
+  SignedIn{db, user, session} = context
+  db
+
+def signed_in_user(context: SignedIn) -> String:
+  SignedIn{db, user, session} = context
+  user
+
+def secure_cookies(config: Config) -> Bool:
+  Config{db, login_path, secure} = config
+  secure
+
+def login_redirect(config: Config) -> Response:
+  Config{db, login_path, secure} = config
+  raw(Http.redirect(login_path))
+
+def server_error() -> Response:
+  text(500, "Request failed")
+
+def text_result(result: Result<&2, &2, String, String>, response: String -> Response) -> Response:
+  match result:
+    case Done{value}: response(value)
+    case Fail{_}: server_error()
+
+def json(value: Json.Json) -> Response:
+  text_result(Json.render(value), payload => raw(Http.json(200, payload)))
+
+def redirect_to(-A: Data, route: Route.Route<A>, value: A) -> Response:
+  text_result(Route.path_to(A, route, value), url => raw(Http.redirect(url)))
+
+def session_created(result: Result<&2, &2, String, Session.Session>, +config: Config, next: Context -> IO(Response)) -> IO(Response):
+  match result:
+    case Fail{_}: IO.pure(Response, server_error())
+    case Done{+session}:
+      do IO<Response>:
+        response : Response <- next(Context{config, session})
+        return session_cookie(session, secure_cookies(config), response)
+
+def session_loaded(result: Result<&2, &2, String, Maybe<&2, Session.Session>>, +config: Config, next: Context -> IO(Response)) -> IO(Response):
+  match result:
+    case Fail{_}: IO.pure(Response, server_error())
+    case Done{Some{session}}: in_session(config, session, next)
+    case Done{None{}}:
+      do IO<Response>:
+        created : Result<&2, &2, String, Session.Session> <- Session.create(database(config))
+        session_created(created, config, next)
+
+def with_session(+config: Config, request: Http.Request, next: Context -> IO(Response)) -> IO(Response):
+  do IO<Response>:
+    session : Result<&2, &2, String, Maybe<&2, Session.Session>> <- Session.load(database(config), request)
+    session_loaded(session, config, next)
+
+def existing_loaded(result: Result<&2, &2, String, Maybe<&2, Session.Session>>, config: Config, missing: Response, next: Context -> IO(Response)) -> IO(Response):
+  match result:
+    case Fail{_}: IO.pure(Response, server_error())
+    case Done{None{}}: IO.pure(Response, missing)
+    case Done{Some{session}}: in_session(config, session, next)
+
+def existing_session(+config: Config, request: Http.Request, missing: Response, next: Context -> IO(Response)) -> IO(Response):
+  do IO<Response>:
+    result : Result<&2, &2, String, Maybe<&2, Session.Session>> <- Session.load(database(config), request)
+    existing_loaded(result, config, missing, next)
+
+def identified(user: Maybe<&2, String>, config: Config, session: Session.Session, next: SignedIn -> IO(Response)) -> IO(Response):
+  match user:
+    case None{}: IO.pure(Response, login_redirect(config))
+    case Some{id}: next(SignedIn{database(config), id, session})
+
+def require_user(context: Context, next: SignedIn -> IO(Response)) -> IO(Response):
+  Context{config, +session} = context
+  identified(Session.user_id(session), config, session, next)
+
+def with_user(+config: Config, request: Http.Request, next: SignedIn -> IO(Response)) -> IO(Response):
+  existing_session(config, request, login_redirect(config), context => require_user(context, next))
+
+def invalid_csrf() -> Response:
+  text(403, "Invalid CSRF token")
+
+def verify_csrf(+context: Context, request: Http.Request, +fields: List<&2, Text.Field>, next: Context -> List<&2, Text.Field> -> IO(Response)) -> IO(Response):
+  Context{config, session} = context
+  do IO<Response>:
+    valid : Bool <- Csrf.validate(session, request, fields)
+    Text.choose(IO(Response), valid, next(context, fields), IO.pure(Response, invalid_csrf()))
+
+def parsed_form(decoded: Result<&2, &2, String, List<&2, Text.Field>>, config: Config, +request: Http.Request, next: Context -> List<&2, Text.Field> -> IO(Response)) -> IO(Response):
+  match decoded:
+    case Fail{error}: IO.pure(Response, text(400, error))
+    case Done{fields}:
+      existing_session(config, request, invalid_csrf(), context => verify_csrf(context, request, fields, next))
+
+def with_form(config: Config, +request: Http.Request, next: Context -> List<&2, Text.Field> -> IO(Response)) -> IO(Response):
+  parsed_form(Form.parse(request), config, request, next)
+
+def signed_in(result: Result<&2, &2, String, Session.Session>, secure: Bool, response: Response) -> Response:
+  match result:
+    case Fail{_}: server_error()
+    case Done{+rotated}:
+      with_header(Session.cookie_header(rotated, secure), with_csrf(Some{Session.csrf_token(rotated)}, response))
+
+def sign_in(context: Context, user_id: String, response: Response) -> IO(Response):
+  Context{+config, session} = context
+  do IO<Response>:
+    result : Result<&2, &2, String, Session.Session> <- Auth.login(database(config), session, user_id)
+    return signed_in(result, secure_cookies(config), response)
+
+def signed_out(result: Result<&2, &2, String, Sql.Rows>, secure: Bool, response: Response) -> Response:
+  match result:
+    case Fail{_}: server_error()
+    case Done{_}: with_header(Session.expired_cookie_header(secure), with_csrf(None{}, response))
+
+def sign_out(context: Context, response: Response) -> IO(Response):
+  Context{+config, session} = context
+  do IO<Response>:
+    result : Result<&2, &2, String, Sql.Rows> <- Session.destroy(database(config), session)
+    return signed_out(result, secure_cookies(config), response)

@@ -19,5 +19,8 @@ def safe(s: String) -> Bool:
     case SNil{}: True{}
     case SCon{+c, rest}: (Char.is_alpha(c) || Char.is_digit(c) || String.contains("-_.~", Char.show(c))) && safe(rest)
 
+def header(name: String, +value: String, secure: Bool, max_age: U32) -> Text.Field:
+  Text.Field{"Set-Cookie", name ++ "=" ++ Text.choose(String, safe(value), value, "") ++ "; Path=/; HttpOnly; SameSite=Lax; Max-Age=" ++ U32.show(max_age) ++ Text.choose(String, secure, "; Secure", "")}
+
 def set(name: String, +value: String, secure: Bool, max_age: U32, response: Http.Response) -> Http.Response:
-  Http.with_header("Set-Cookie", name ++ "=" ++ Text.choose(String, safe(value), value, "") ++ "; Path=/; HttpOnly; SameSite=Lax; Max-Age=" ++ U32.show(max_age) ++ Text.choose(String, secure, "; Secure", ""), response)
+  Http.with_headers([header(name, value, secure, max_age)], response)

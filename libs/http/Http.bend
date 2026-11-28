@@ -16,9 +16,12 @@ def html(status: U32, body: String) -> Response:
 def json(status: U32, body: String) -> Response:
   Response{status, [Text.Field{"Content-Type", "application/json; charset=utf-8"}], body}
 
-def with_header(name: String, value: String, response: Response) -> Response:
+def with_headers(fields: List<&2, Text.Field>, response: Response) -> Response:
   Response{status, headers, body} = response
-  Response{status, Text.Field{name, value} <> headers, body}
+  Response{status, List.append(&2, Text.Field, fields, headers), body}
+
+def with_header(name: String, value: String, response: Response) -> Response:
+  with_headers([Text.Field{name, value}], response)
 
 def redirect(location: String) -> Response:
   Response{303, [Text.Field{"Location", location}], ""}
@@ -34,6 +37,10 @@ def request_body(request: Request) -> String:
 def request_path(request: Request) -> String:
   Request{method, path, query, headers, body} = request
   path
+
+def request_query(request: Request) -> List<&2, Text.Field>:
+  Request{_, _, query, _, _} = request
+  query
 
 def request_method(request: Request) -> String:
   Request{method, path, query, headers, body} = request
