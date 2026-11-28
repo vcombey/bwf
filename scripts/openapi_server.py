@@ -21,6 +21,35 @@ class Server:
         self.encoders = {}
         self.readers = {}
 
+    def alternatives(self, schema):
+        # Disjoint JSON wire kinds determine the variant for both oneOf and anyOf.
+        constructors = {
+            'object': 'Obj',
+            'array': 'Arr',
+            'string': 'Str',
+            'integer': 'Number',
+            'number': 'Number',
+            'boolean': 'Boolean',
+            'null': 'Null',
+        }
+        if set(schema) == {'type'} and isinstance(schema['type'], list):
+            choices = [{'type': kind} for kind in schema['type']]
+        elif set(schema) in ({'oneOf'}, {'anyOf'}):
+            choices = next(iter(schema.values()))
+        else:
+            return []
+        found = {}
+        for choice in choices:
+            _, shape = self.contract.schema(choice)
+            kind = shape.get('type')
+            wire = constructors.get(kind) if isinstance(kind, str) else None
+            if not wire or wire in found:
+                raise ValueError('Union has overlapping or unresolved JSON wire types')
+            found[wire] = choice
+        if not found:
+            raise ValueError('Empty JSON type union')
+        return list(found.items())
+
     def json_value(self, raw, default, ancestors=()):
         named, schema = self.contract.schema(raw)
         name = type_name(named) if named else default
@@ -41,11 +70,32 @@ class Server:
         if nullable:
             item, writer = self.json_value(inner, name + 'Value', ancestors)
             typ = f'Maybe<&2, {item}>'
-            self.json_types[encode] = f'def {encode}(v: {typ}) -> Json.Json:\n  Contract.json_nullable(~{item}, ~({writer}), v)'
+            self.json_types[encode] = (
+                f'def {encode}(v: {typ}) -> Json.Json:\n  Contract.json_nullable(~{item}, ~({writer}), v)'
+            )
             return typ, encode
         if inner != schema:
             return self.json_value(inner, name + 'Value', ancestors)
         kind = schema.get('type')
+        variants = self.alternatives(schema)
+        if variants:
+            fields, cases = [], []
+            for wire, choice in variants:
+                tag = name + 'As' + wire
+                item, writer = self.json_value(choice, tag + 'Value', ancestors)
+                fields.append(f'  {tag}{{value: {item}}}')
+                cases.append(f'    case {tag}{{v}}: ({writer})(v)')
+            self.json_types[encode] = '\n'.join(
+                [
+                    f'type {name} is Data:',
+                    *fields,
+                    '',
+                    f'def {encode}(v: {name}) -> Json.Json:',
+                    '  match v:',
+                    *cases,
+                ]
+            )
+            return name, encode
         if kind == 'null' and set(schema) == {'type'}:
             return 'Unit', 'Contract.json_null'
         keys = schema.keys() - {'type', 'description', 'title', 'examples', 'example', 'default', 'deprecated'}
@@ -65,14 +115,16 @@ class Server:
             )
             return bend, encode
         if kind != 'object' or keys - {'properties', 'required', 'additionalProperties'}:
-            raise ValueError(f'{name}: unsupported JSON response schema')
+            raise ValueError(f'{name}: unsupported JSON schema (type={kind!r}, keywords={sorted(keys)})')
         props = schema.get('properties', {})
         required = set(schema.get('required', []))
         additional = schema.get('additionalProperties', True)
         if not props and not required and additional is not False:
             item, codec = self.json_value({} if additional is True else additional, name + 'Entry', ancestors)
             typ = f'List<&2, Sigma<&2, &2, String, _ => {item}>>'
-            self.json_types[encode] = f'def {encode}(v: {typ}) -> Json.Json:\n  Json.Obj{{Contract.map_pairs(~{item}, ~({codec}), v)}}'
+            self.json_types[encode] = (
+                f'def {encode}(v: {typ}) -> Json.Json:\n  Json.Obj{{Contract.map_pairs(~{item}, ~({codec}), v)}}'
+            )
             return typ, encode
         if required - props.keys() or not isinstance(schema.get('additionalProperties', True), bool):
             raise ValueError(f'{name}: unsupported JSON object properties')
@@ -85,7 +137,9 @@ class Server:
                 pairs.append(f'({json.dumps(key, ensure_ascii=False)}, ({fn})(v{i}))')
             else:
                 fields.append(f'{label}: Maybe<&2, {typ}>')
-                extras.append(f'Contract.optional_field(~{typ}, ~({fn}), {json.dumps(key, ensure_ascii=False)}, v{i})')
+                extras.append(
+                    f'Contract.optional_field(~{typ}, ~({fn}), {json.dumps(key, ensure_ascii=False)}, v{i})'
+                )
         pairs = '[' + ', '.join(pairs) + ']'
         for opt in extras:
             pairs = f'List.append(&2, Sigma<&2, &2, String, _ => Json.Json>, {pairs}, {opt})'
@@ -117,6 +171,17 @@ class Server:
             lines.append(f'  Contract.read_nullable(~{item}, ~{reader}, value)')
         elif inner != schema:
             return self.json_reader(inner, name + 'Value')
+        elif variants := self.alternatives(schema):
+            lines.append('  match value:')
+            for wire, choice in variants:
+                tag = name + 'As' + wire
+                item, read = self.json_reader(choice, tag + 'Value')
+                pattern = '{}' if wire == 'Null' else '{v}'
+                lines.append(
+                    f'    case Json.{wire}{pattern}: Result.map(&2, &2, String, {item}, {typ}, x => {tag}{{x}}, {read}(Json.{wire}{pattern}))'
+                )
+            if len(variants) < 6:
+                lines.append('    case _: Fail{"Unexpected JSON union variant"}')
         elif kind == 'null':
             return 'Unit', 'Contract.read_null'
         elif kind in ('integer', 'number', 'boolean', 'string'):

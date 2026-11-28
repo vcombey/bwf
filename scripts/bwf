@@ -175,6 +175,7 @@ def main():
         bend_entry(ROOT/'tests/Bsx.bsx')
         run(sys.executable, ROOT/'tests/openapi_urls.py')
         run(sys.executable, ROOT/'tests/openapi_handlers.py')
+        run(sys.executable, ROOT/'tests/openapi_fuzz.py')
         for name in ['Server','Postgres','Security']:
             target=ROOT/'build'/name.lower();target.parent.mkdir(exist_ok=True)
             run('bend',ROOT/f'tests/{name}.bend','-o',target)

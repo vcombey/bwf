@@ -1,8 +1,28 @@
 """Naming and schema normalization shared by the URL and JSON generators."""
+
 import re
 
-ANNOTATIONS = {'description', 'title', 'example', 'examples', 'default', 'deprecated', 'externalDocs', '$comment'}
+ANNOTATIONS = {
+    'description',
+    'title',
+    'example',
+    'examples',
+    'default',
+    'deprecated',
+    'externalDocs',
+    '$comment',
+}
 RESERVED = {'_', 'type', 'def', 'match', 'case', 'do', 'return', 'import', 'as', 'if', 'else'}
+
+
+# These unqualified names appear in generated Bend or its automatically imported Base module.
+BASE_NAMES = set(
+    """
+Data Type Kind Empty Unit Bool Cmp Either Sigma Nat Maybe Result List U32 F32 Char String
+Array Image Event Map IO App Pair File Some None Done Fail True False LT EQ GT Inl Inr Tuple Zero
+Succ Nil Con WNil WCon Chr SNil SCon MTip MLeaf MNode Emit Halt
+""".split()
+)
 
 
 def identifier(name):
@@ -16,7 +36,10 @@ def identifier(name):
 
 def type_name(name):
     name = identifier(name)
-    return name[0].upper() + name[1:]
+    label = name[0].upper() + name[1:]
+    if label in BASE_NAMES or label.startswith("BwfBase_"):
+        return "BwfBase_" + name.encode().hex()
+    return label
 
 
 def nullable_branch(schema):
@@ -30,15 +53,22 @@ def nullable_branch(schema):
                     return False, inner
                 inner['enum'] = [v for v in inner['enum'] if v is not None]
                 if not inner['enum']:
-                    return False, {'type': 'null'}
+                    # An independent constraint such as "not" may also reject null.
+                    # Preserve it for the generator's ordinary support checks.
+                    return False, {
+                        **{k: v for k, v in schema.items() if k not in ('type', 'enum')},
+                        'type': 'null',
+                    }
             return True, inner
-        raise ValueError('Unsupported JSON type union')
-    for keyword in ('anyOf','oneOf'):
+        return False, schema
+    for keyword in ('anyOf', 'oneOf'):
         if set(schema) == {keyword} and isinstance(schema[keyword], list) and len(schema[keyword]) == 2:
-            a,b = schema[keyword]
-            if a == {'type':'null'} or b == {'type':'null'}:
-                inner = b if a == {'type':'null'} else a
+            a, b = schema[keyword]
+            if a == {'type': 'null'} or b == {'type': 'null'}:
+                inner = b if a == {'type': 'null'} else a
                 # oneOf needs disjoint sets; only collapse a known non-null branch.
-                if keyword == 'anyOf' or (isinstance(inner,dict) and isinstance(inner.get('type'),str) and inner['type']!='null'):
-                    return True,inner
-    return False,schema
+                if keyword == 'anyOf' or (
+                    isinstance(inner, dict) and isinstance(inner.get('type'), str) and inner['type'] != 'null'
+                ):
+                    return True, inner
+    return False, schema

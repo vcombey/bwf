@@ -72,7 +72,7 @@ def json_identity(value: Json.Json) -> Result<&2, &2, String, Json.Json>:
 def json_number(value: Json.Json) -> Result<&2, &2, String, String>:
   match value:
     case Json.Number{n}: Done{n}
-    case _: Fail{"Expected JSON integer"}
+    case _: Fail{"Expected JSON number"}
 
 def json_boolean(value: Json.Json) -> Result<&2, &2, String, String>:
   match value:
