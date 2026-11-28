@@ -1,40 +1,37 @@
 import Base
-import ../../../../../libs/http/Http.bend as Http
+import ../../../Application/FeedPages.bend as Pages
+import ../../../Application/Journal.openapi.yaml as Api
+import ../../../../../src/Bwf/Contract.bend as Contract
 import ../../../../../libs/http/Text.bend as Text
 import ../../../../../libs/sql/Sql.bend as Sql
 import ../../../../../src/Bwf/Controller.bend as Controller
-import ../../../../../src/Bwf/Cookie.bend as Cookie
-import ../../../../../src/Bwf/Session.bend as Session
 import ../../../Application/Journal.bend as Journal
 import ../../View/Home.bsx as View
 
-def rendered(rows: Sql.Outcome(List<&2, Journal.Entry>), tags: Sql.Outcome(List<&2, String>), signed: Bool, label: String, base: String, page: Nat) -> Controller.Response:
+def rendered(rows: Sql.Outcome(List<&2, Journal.Entry>), tags: Sql.Outcome(List<&2, String>), signed: Bool, label: String, pages: Pages.Feed, page: U32) -> Api.FeedResponse:
   match rows tags:
-    case Done{items} Done{topics}: Controller.render("Bwf / Journal", View.page(items, topics, signed, label, base, page))
-    case _ _: Controller.server_error()
+    case Done{items} Done{topics}: Api.Feed200{"Bwf / Journal", View.page(items, topics, signed, label, pages, page)}
+    case _ _: Api.Feed500{"Request failed"}
 
-def display(+database: String, +viewer: String, +query: List<&2, Text.Field>) -> IO(Controller.Response):
-  +page = Journal.page_number(Journal.value(query, "page"), 5n, 0n)
-  +tag = Journal.value(query, "tag")
+def is_following(feed: Maybe<&2, Api.FeedFilter>) -> Bool:
+  match feed:
+    case Some{Api.Following{}}: True{}
+    case None{}: False{}
+
+def display(+database: String, +viewer: String, query: Api.HomeQuery) -> IO(Api.FeedResponse):
+  Api.HomeQuery{+topic, feed, number} = query
+  +page = Pages.number(number)
+  +tag = Text.value_or(topic, "")
   +signed = Bool.not(String.is_empty(viewer))
-  +following = signed && String.eq(Journal.value(query, "feed"), "following")
-  +prefix = Text.choose(String, following, "/?feed=following&", Text.choose(String, String.is_empty(tag), "/?", "/?tag=" ++ Text.encode(tag) ++ "&"))
+  +following = signed && is_following(feed)
+  selected_tag = Text.choose(Maybe<&2, String>, following, None{}, topic)
+  selected_feed = Text.choose(Maybe<&2, Api.FeedFilter>, following, Some{Api.Following{}}, None{})
   label = Text.choose(String, following || String.is_empty(tag), "", "#" ++ tag)
-  do IO<Controller.Response>:
+  do IO<Api.FeedResponse>:
     rows : Sql.Outcome(List<&2, Journal.Entry>) <- Journal.entries(database, viewer, Journal.Filter{tag, "", "", following, Journal.offset_of(page)})
     tags : Sql.Outcome(List<&2, String>) <- Journal.tags(database)
-    return rendered(rows, tags, signed, label, prefix ++ "page=", page)
+    return rendered(rows, tags, signed, label, Pages.Home{selected_tag, selected_feed}, page)
 
-def signed_feed(context: Controller.Context, query: List<&2, Text.Field>) -> IO(Controller.Response):
-  Controller.Context{config, session} = context
-  display(Controller.database(config), Text.value_or(Session.user_id(session), ""), query)
-
-def with_cookie(cookie: Maybe<&2, String>, +config: Controller.Config, request: Http.Request, query: List<&2, Text.Field>) -> IO(Controller.Response):
-  match cookie:
-    case None{}: display(Controller.database(config), "", query)
-    case Some{_}: Controller.with_session(config, request, context => signed_feed(context, query))
-
-def action(config: Controller.Config, params: Unit, request: Http.Request) -> IO(Controller.Response):
-  +wire = request
-  query = Http.request_query(wire)
-  with_cookie(Cookie.get(wire, "bwf_session"), config, wire, query)
+def action(visitor: Contract.Visitor, query: Api.HomeQuery) -> IO(Api.FeedResponse):
+  Contract.Visitor{config, user} = visitor
+  display(Controller.database(config), Text.value_or(user, ""), query)

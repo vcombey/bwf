@@ -1,0 +1,72 @@
+openapi: 3.1.2
+info:
+  title: Journal — proposition de contrat
+  version: 0.1.0
+paths:
+  /articles/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/ArticleId'
+    get:
+      operationId: showArticle
+      responses:
+        '200':
+          description: Page de l’article
+          content:
+            text/html:
+              schema: {type: string}
+        '404':
+          description: Article introuvable
+    post:
+      operationId: updateArticle
+      parameters:
+        - name: page
+          in: query
+          schema: {type: integer, minimum: 1, maximum: 4294967295}
+        - name: order
+          in: query
+          schema:
+            $ref: '#/components/schemas/ArticleSort'
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/EditArticle'
+      responses:
+        '303':
+          description: Redirection vers l’article enregistré
+          headers:
+            Location:
+              required: true
+              schema: {type: string, format: uri-reference}
+          links:
+            article:
+              operationId: showArticle
+              parameters: {id: '$request.path.id'}
+        '404':
+          description: Article introuvable
+        '422':
+          description: Modification refusée
+          content:
+            text/html:
+              schema: {type: string}
+components:
+  schemas:
+    ArticleId:
+      type: string
+      minLength: 1
+      pattern: '^[a-z0-9]+(-[a-z0-9]+)*$'
+      not: {const: new}
+    ArticleSort:
+      type: string
+      enum: [recent, oldest]
+    EditArticle:
+      type: object
+      additionalProperties: false
+      required: [title]
+      properties:
+        title: {type: string, minLength: 1, maxLength: 200}

@@ -1,4 +1,6 @@
 import Base
+import ../../Application/FeedPages.bend as Pages
+import ../../Application/Journal.openapi.yaml as Api
 import ../../../../libs/http/Text.bend as Text
 import ../../../../libs/html/Html.bend as Html
 import ../../Application/Journal.bend as Journal
@@ -6,10 +8,12 @@ import ./Feed.bsx as Feed
 
 def feed_link(signed_in: Bool) -> Html.Html:
   match signed_in:
-    case True{}: <a href="/?feed=following">Following</a>
+    case True{}:
+      feed = {Some{Api.Following{}} : Maybe<&2, Api.FeedFilter>}
+      <a href={url("/?{feed}")}>Following</a>
     case False{}: <></>
 
-def page(rows: List<&2, Journal.Entry>, tags: List<&2, String>, +signed_in: Bool, active: String, base: String, page: Nat) -> Html.Html:
+def page(rows: List<&2, Journal.Entry>, tags: List<&2, String>, +signed_in: Bool, active: String, pages: Pages.Feed, page: U32) -> Html.Html:
   <>
     <header class="journal-hero">
       <h1>Journal</h1>
@@ -18,11 +22,11 @@ def page(rows: List<&2, Journal.Entry>, tags: List<&2, String>, +signed_in: Bool
     <div class="feed-grid">
       <section>
         <nav class="tabs" aria-label="Article feeds">
-          <a href="/">Global feed</a>
+          <a href={url("/")}>Global feed</a>
           {feed_link(signed_in)}
           <strong>{active}</strong>
         </nav>
-        {Feed.list(rows, signed_in, base, page)}
+        {Feed.list(rows, signed_in, pages, page)}
       </section>
       <aside class="topic-panel"><h2>Popular tags</h2><div class="tags">{Feed.tag_links(tags)}</div></aside>
     </div>

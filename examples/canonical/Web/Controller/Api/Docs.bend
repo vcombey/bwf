@@ -1,11 +1,12 @@
 import Base
-import ../../../../../libs/schema/Schema.bend as Schema
-import ../../../../../libs/openapi/OpenApi.bend as OpenApi
-import ../../../../../src/Bwf/Route.bend as Route
 import ../../../../../src/Bwf/Controller.bend as Controller
-import ../../Routes.bend as Routes
+import ../../../Application/Journal.openapi.yaml as Api
+import ../../../../../libs/json/Json.bend as Json
 
-def action(config: Controller.Config, params: Unit) -> IO(Controller.Response):
-  schema = Schema.array(Schema.object([("id", Schema.text()), ("title", Schema.text()), ("body", Schema.text()), ("author_id", Schema.text())], ["id", "title", "body", "author_id"]))
-  endpoint = OpenApi.endpoint(Route.method_of(Unit, Routes.api_articles()), Route.pattern_of(Unit, Routes.api_articles()), "List articles", schema)
-  IO.pure(Controller.Response, Controller.json(OpenApi.document("Bwf Journal", "0.1.0", [endpoint])))
+def document(result: Result<&2, &2, String, Json.Json>) -> Api.SpecResponse:
+  match result:
+    case Done{value}: Api.Spec200{value}
+    case Fail{_}: Api.Spec500{"Request failed"}
+
+def action(config: Controller.Config) -> IO(Api.SpecResponse):
+  IO.pure(Api.SpecResponse, document(Json.parse(Api.document_json())))

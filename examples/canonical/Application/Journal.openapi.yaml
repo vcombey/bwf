@@ -1,0 +1,486 @@
+openapi: 3.1.0
+info: {title: Bwf Journal, version: 0.1.0}
+paths:
+  /:
+    get:
+      operationId: home
+      x-bwf-access: visitor
+      x-bwf-response-type: Feed
+      responses:
+        '200': {$ref: '#/components/responses/Page'}
+        '400': {$ref: '#/components/responses/400'}
+        '500': {$ref: '#/components/responses/500'}
+      parameters:
+        - {$ref: '#/components/parameters/tag'}
+        - {$ref: '#/components/parameters/feed'}
+        - {$ref: '#/components/parameters/page'}
+  /healthz:
+    get:
+      operationId: health
+      x-bwf-access: public
+      x-bwf-response-type: Health
+      responses:
+        '200': {$ref: '#/components/responses/Health'}
+  /api/articles:
+    get:
+      operationId: listArticles
+      x-bwf-access: public
+      x-bwf-response-type: Articles
+      responses:
+        '200': {$ref: '#/components/responses/Articles'}
+        '500': {$ref: '#/components/responses/500'}
+  /docs/openapi.json:
+    get:
+      operationId: openApi
+      x-bwf-access: public
+      x-bwf-response-type: Spec
+      responses:
+        '200': {$ref: '#/components/responses/Document'}
+        '500': {$ref: '#/components/responses/500'}
+  /editor:
+    get:
+      operationId: editor
+      x-bwf-access: signed-in
+      x-bwf-response-type: MemberPage
+      responses: &MemberPageResponses
+        '200': {$ref: '#/components/responses/Page'}
+        '500': {$ref: '#/components/responses/500'}
+        '303': {$ref: '#/components/responses/Redirect'}
+  /articles/new:
+    get:
+      operationId: newArticle
+      x-bwf-access: signed-in
+      x-bwf-response-type: MemberPage
+      responses: *MemberPageResponses
+  /settings:
+    get:
+      operationId: settings
+      x-bwf-access: signed-in
+      x-bwf-response-type: MemberPage
+      responses: *MemberPageResponses
+    post:
+      operationId: saveSettings
+      x-bwf-access: signed-in
+      x-bwf-response-type: Settings
+      responses:
+        '303': {$ref: '#/components/responses/Redirect'}
+        '400': {$ref: '#/components/responses/400'}
+        '403': {$ref: '#/components/responses/403'}
+        '422': {$ref: '#/components/responses/422'}
+        '500': {$ref: '#/components/responses/500'}
+        '409': {$ref: '#/components/responses/409'}
+      requestBody: {$ref: '#/components/requestBodies/SettingsForm'}
+  /login:
+    get:
+      operationId: account
+      x-bwf-access: session
+      x-bwf-response-type: AccountPage
+      responses: &AccountPageResponses
+        '200': {$ref: '#/components/responses/Page'}
+        '500': {$ref: '#/components/responses/500'}
+    post:
+      operationId: login
+      x-bwf-access: session
+      x-bwf-response-type: Login
+      responses:
+        '303': {$ref: '#/components/responses/Redirect'}
+        '400': {$ref: '#/components/responses/400'}
+        '403': {$ref: '#/components/responses/403'}
+        '422': {$ref: '#/components/responses/422'}
+        '500': {$ref: '#/components/responses/500'}
+        '401': {$ref: '#/components/responses/401'}
+      requestBody: {$ref: '#/components/requestBodies/Credentials'}
+  /register:
+    get:
+      operationId: registerPage
+      x-bwf-access: session
+      x-bwf-response-type: AccountPage
+      responses: *AccountPageResponses
+    post:
+      operationId: register
+      x-bwf-access: session
+      x-bwf-response-type: Register
+      responses:
+        '303': {$ref: '#/components/responses/Redirect'}
+        '400': {$ref: '#/components/responses/400'}
+        '403': {$ref: '#/components/responses/403'}
+        '422': {$ref: '#/components/responses/422'}
+        '500': {$ref: '#/components/responses/500'}
+        '409': {$ref: '#/components/responses/409'}
+      requestBody: {$ref: '#/components/requestBodies/Registration'}
+  /article/{slug}:
+    parameters:
+      - {$ref: '#/components/parameters/slug'}
+    get:
+      operationId: article
+      x-bwf-access: session
+      x-bwf-response-type: ArticlePage
+      responses: &ArticlePageResponses
+        '200': {$ref: '#/components/responses/Page'}
+        '404': {$ref: '#/components/responses/404'}
+        '500': {$ref: '#/components/responses/500'}
+  /articles/{address}:
+    parameters:
+      - {$ref: '#/components/parameters/address'}
+    get:
+      operationId: articleAlias
+      x-bwf-access: session
+      x-bwf-response-type: ArticlePage
+      responses: *ArticlePageResponses
+  /editor/{slug}:
+    parameters:
+      - {$ref: '#/components/parameters/slug'}
+    get:
+      operationId: editArticle
+      x-bwf-access: signed-in
+      x-bwf-response-type: EditorPage
+      responses:
+        '200': {$ref: '#/components/responses/Page'}
+        '404': {$ref: '#/components/responses/404'}
+        '500': {$ref: '#/components/responses/500'}
+        '303': {$ref: '#/components/responses/Redirect'}
+    post:
+      operationId: updateArticle
+      x-bwf-access: signed-in
+      x-bwf-response-type: ArticleWrite
+      responses: &ArticleWriteResponses
+        '303': {$ref: '#/components/responses/Redirect'}
+        '400': {$ref: '#/components/responses/400'}
+        '403': {$ref: '#/components/responses/403'}
+        '422': {$ref: '#/components/responses/422'}
+        '500': {$ref: '#/components/responses/500'}
+        '404': {$ref: '#/components/responses/404'}
+      requestBody: {$ref: '#/components/requestBodies/ArticleForm'}
+  /profile/{username}:
+    parameters:
+      - {$ref: '#/components/parameters/username'}
+    get:
+      operationId: profile
+      x-bwf-access: session
+      x-bwf-response-type: ProfilePage
+      responses: &ProfilePageResponses
+        '200': {$ref: '#/components/responses/Page'}
+        '400': {$ref: '#/components/responses/400'}
+        '404': {$ref: '#/components/responses/404'}
+        '500': {$ref: '#/components/responses/500'}
+      parameters:
+        - {$ref: '#/components/parameters/page'}
+  /profile/{username}/favorites:
+    parameters:
+      - {$ref: '#/components/parameters/username'}
+    get:
+      operationId: profileFavorites
+      x-bwf-access: session
+      x-bwf-response-type: ProfilePage
+      responses: *ProfilePageResponses
+      parameters:
+        - {$ref: '#/components/parameters/page'}
+  /logout:
+    post:
+      operationId: logout
+      x-bwf-access: session
+      x-bwf-response-type: Logout
+      responses:
+        '303': {$ref: '#/components/responses/Redirect'}
+        '400': {$ref: '#/components/responses/400'}
+        '403': {$ref: '#/components/responses/403'}
+        '422': {$ref: '#/components/responses/422'}
+        '500': {$ref: '#/components/responses/500'}
+      requestBody: {$ref: '#/components/requestBodies/EmptyForm'}
+  /articles:
+    post:
+      operationId: createArticle
+      x-bwf-access: signed-in
+      x-bwf-response-type: ArticleWrite
+      responses: *ArticleWriteResponses
+      requestBody: {$ref: '#/components/requestBodies/ArticleForm'}
+  /article/{slug}/delete:
+    parameters:
+      - {$ref: '#/components/parameters/slug'}
+    post:
+      operationId: deleteArticle
+      x-bwf-access: signed-in
+      x-bwf-response-type: ArticleWrite
+      responses: *ArticleWriteResponses
+      requestBody: {$ref: '#/components/requestBodies/EmptyForm'}
+  /articles/{slug}/delete:
+    parameters:
+      - {$ref: '#/components/parameters/slug'}
+    post:
+      operationId: deleteArticleAlias
+      x-bwf-access: signed-in
+      x-bwf-response-type: ArticleWrite
+      responses: *ArticleWriteResponses
+      requestBody: {$ref: '#/components/requestBodies/EmptyForm'}
+  /article/{slug}/favorite:
+    parameters:
+      - {$ref: '#/components/parameters/slug'}
+    post:
+      operationId: favorite
+      x-bwf-access: signed-in
+      x-bwf-response-type: Social
+      responses: &SocialResponses
+        '303': {$ref: '#/components/responses/Redirect'}
+        '400': {$ref: '#/components/responses/400'}
+        '403': {$ref: '#/components/responses/403'}
+        '422': {$ref: '#/components/responses/422'}
+        '500': {$ref: '#/components/responses/500'}
+      requestBody: {$ref: '#/components/requestBodies/EmptyForm'}
+  /article/{slug}/unfavorite:
+    parameters:
+      - {$ref: '#/components/parameters/slug'}
+    post:
+      operationId: unfavorite
+      x-bwf-access: signed-in
+      x-bwf-response-type: Social
+      responses: *SocialResponses
+      requestBody: {$ref: '#/components/requestBodies/EmptyForm'}
+  /article/{slug}/comments:
+    parameters:
+      - {$ref: '#/components/parameters/slug'}
+    post:
+      operationId: comment
+      x-bwf-access: signed-in
+      x-bwf-response-type: Comment
+      responses: &CommentResponses
+        '303': {$ref: '#/components/responses/Redirect'}
+        '400': {$ref: '#/components/responses/400'}
+        '403': {$ref: '#/components/responses/403'}
+        '422': {$ref: '#/components/responses/422'}
+        '500': {$ref: '#/components/responses/500'}
+        '404': {$ref: '#/components/responses/404'}
+      requestBody: {$ref: '#/components/requestBodies/CommentForm'}
+  /article/{slug}/comments/delete:
+    parameters:
+      - {$ref: '#/components/parameters/slug'}
+    post:
+      operationId: deleteComment
+      x-bwf-access: signed-in
+      x-bwf-response-type: Comment
+      responses: *CommentResponses
+      requestBody: {$ref: '#/components/requestBodies/DeleteComment'}
+  /profile/{username}/follow:
+    parameters:
+      - {$ref: '#/components/parameters/username'}
+    post:
+      operationId: follow
+      x-bwf-access: signed-in
+      x-bwf-response-type: Social
+      responses: *SocialResponses
+      requestBody: {$ref: '#/components/requestBodies/EmptyForm'}
+  /profile/{username}/unfollow:
+    parameters:
+      - {$ref: '#/components/parameters/username'}
+    post:
+      operationId: unfollow
+      x-bwf-access: signed-in
+      x-bwf-response-type: Social
+      responses: *SocialResponses
+      requestBody: {$ref: '#/components/requestBodies/EmptyForm'}
+components:
+  parameters:
+    slug:
+      in: path
+      name: slug
+      required: true
+      schema: {$ref: '#/components/schemas/ArticleSlug'}
+    username:
+      in: path
+      name: username
+      required: true
+      schema: {$ref: '#/components/schemas/Username'}
+    address:
+      in: path
+      name: address
+      required: true
+      schema: {$ref: '#/components/schemas/ArticleAddress'}
+    page:
+      in: query
+      name: page
+      schema: {$ref: '#/components/schemas/PageNumber'}
+    tag:
+      in: query
+      name: tag
+      schema: {type: string}
+    feed:
+      in: query
+      name: feed
+      schema: {$ref: '#/components/schemas/FeedFilter'}
+  requestBodies:
+    Credentials:
+      required: true
+      content:
+        application/x-www-form-urlencoded:
+          schema: {$ref: '#/components/schemas/Credentials'}
+    Registration:
+      required: true
+      content:
+        application/x-www-form-urlencoded:
+          schema: {$ref: '#/components/schemas/Registration'}
+    SettingsForm:
+      required: true
+      content:
+        application/x-www-form-urlencoded:
+          schema: {$ref: '#/components/schemas/SettingsForm'}
+    ArticleForm:
+      required: true
+      content:
+        application/x-www-form-urlencoded:
+          schema: {$ref: '#/components/schemas/ArticleForm'}
+    CommentForm:
+      required: true
+      content:
+        application/x-www-form-urlencoded:
+          schema: {$ref: '#/components/schemas/CommentForm'}
+    DeleteComment:
+      required: true
+      content:
+        application/x-www-form-urlencoded:
+          schema: {$ref: '#/components/schemas/DeleteComment'}
+    EmptyForm:
+      required: true
+      content:
+        application/x-www-form-urlencoded:
+          schema: {$ref: '#/components/schemas/EmptyForm'}
+  schemas:
+    ArticleSlug:
+      type: string
+      minLength: 1
+      not:
+        enum: [., ..]
+    Username:
+      type: string
+      minLength: 1
+      not:
+        enum: [., ..]
+    ArticleAddress:
+      type: string
+      minLength: 1
+      not:
+        enum: [., .., new]
+    PageNumber: {type: integer, minimum: 0, maximum: 99999}
+    FeedFilter:
+      type: string
+      enum: [following]
+    Credentials:
+      type: object
+      properties:
+        email: {type: string}
+        password: {type: string}
+      additionalProperties: false
+      required: [email, password]
+    Registration:
+      type: object
+      properties:
+        username: {type: string}
+        email: {type: string}
+        password: {type: string}
+      additionalProperties: false
+      required: [username, email, password]
+    SettingsForm:
+      type: object
+      properties:
+        username: {type: string}
+        email: {type: string}
+        bio: {type: string}
+        image: {type: string}
+        password: {type: string}
+      additionalProperties: false
+      required: [username, email]
+    ArticleForm:
+      type: object
+      properties:
+        title: {type: string}
+        description: {type: string}
+        body: {type: string}
+        tags: {type: string}
+      additionalProperties: false
+      required: [title, description, body]
+    CommentForm:
+      type: object
+      properties:
+        body: {type: string}
+      additionalProperties: false
+      required: [body]
+    DeleteComment:
+      type: object
+      properties:
+        comment: {type: string}
+      additionalProperties: false
+      required: [comment]
+    EmptyForm:
+      type: object
+      properties: {}
+      additionalProperties: false
+    ArticleSummary:
+      type: object
+      required: [id, title, body, author_id]
+      properties:
+        id: {type: string}
+        title: {type: string}
+        body: {type: string}
+        author_id: {type: string}
+  responses:
+    Page:
+      description: Page
+      content:
+        text/html:
+          schema: {type: string}
+    Health:
+      description: Health
+      content:
+        text/plain:
+          schema: {type: string}
+    Articles:
+      description: Articles
+      content:
+        application/json:
+          schema:
+            type: array
+            items: {$ref: '#/components/schemas/ArticleSummary'}
+    Document:
+      description: Document
+      content:
+        application/json:
+          schema: {}
+    Redirect:
+      description: See other
+      headers:
+        Location:
+          required: true
+          schema: {type: string, format: uri-reference}
+    '400':
+      description: Bad Request
+      content:
+        text/plain:
+          schema: {type: string}
+    '401':
+      description: Unauthorized
+      content:
+        text/plain:
+          schema: {type: string}
+    '403':
+      description: Forbidden
+      content:
+        text/plain:
+          schema: {type: string}
+    '404':
+      description: Not Found
+      content:
+        text/plain:
+          schema: {type: string}
+    '409':
+      description: Conflict
+      content:
+        text/plain:
+          schema: {type: string}
+    '422':
+      description: Unprocessable Content
+      content:
+        text/plain:
+          schema: {type: string}
+    '500':
+      description: Internal Server Error
+      content:
+        text/plain:
+          schema: {type: string}

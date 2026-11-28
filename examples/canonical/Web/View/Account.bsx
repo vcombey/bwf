@@ -1,4 +1,5 @@
 import Base
+import ../../Application/Journal.openapi.yaml as Api
 import ../../../../libs/http/Text.bend as Text
 import ../../../../libs/html/Html.bend as Html
 import ../../Application/Journal.bend as Journal
@@ -6,8 +7,8 @@ import ../../Application/Journal.bend as Journal
 def login() -> Html.Html:
   <section class="form-page">
     <h1>Sign in</h1>
-    <p><a href="/register">Create an account</a></p>
-    <form action="/login" method="post">
+    <p><a href={url("/register")}>Create an account</a></p>
+    <form action={url("/login")} method="post">
       <label>Email<input name="email" type="email" autocomplete="email" required /></label>
       <label>Password<input name="password" type="password" autocomplete="current-password" required /></label>
       <button type="submit">Sign in</button>
@@ -17,8 +18,8 @@ def login() -> Html.Html:
 def register() -> Html.Html:
   <section class="form-page">
     <h1>Create an account</h1>
-    <p><a href="/login">Already have an account?</a></p>
-    <form action="/register" method="post">
+    <p><a href={url("/login")}>Already have an account?</a></p>
+    <form action={url("/register")} method="post">
       <label>Username<input name="username" autocomplete="username" maxlength="64" required /></label>
       <label>Email<input name="email" type="email" autocomplete="email" required /></label>
       <label>Password<input name="password" type="password" autocomplete="new-password" minlength="8" required /></label>
@@ -30,7 +31,7 @@ def settings(profile: Journal.Settings) -> Html.Html:
   Journal.Settings{username, email, bio, image} = profile
   <section class="form-page">
     <h1>Settings</h1>
-    <form action="/settings" method="post">
+    <form action={url("/settings")} method="post">
       <label>Profile image URL<input name="image" type="url" value={image} maxlength="2048" /></label>
       <label>Username<input name="username" value={username} maxlength="64" required /></label>
       <label>Bio<textarea name="bio" rows="4" maxlength="4000">{bio}</textarea></label>
@@ -38,5 +39,5 @@ def settings(profile: Journal.Settings) -> Html.Html:
       <label>New password <small>Leave blank to keep your password.</small><input name="password" type="password" autocomplete="new-password" minlength="8" /></label>
       <button type="submit">Save settings</button>
     </form>
-    <form action="/logout" method="post"><button class="pill danger" type="submit">Sign out</button></form>
+    <form action={url("/logout")} method="post"><button class="pill danger" type="submit">Sign out</button></form>
   </section>

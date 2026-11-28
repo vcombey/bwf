@@ -1,5 +1,6 @@
 import Base
+import ../../../Application/Journal.openapi.yaml as Api
 import ../../../../../src/Bwf/Controller.bend as Controller
 
-def action(config: Controller.Config, params: Unit) -> IO(Controller.Response):
-  IO.pure(Controller.Response, Controller.text(200, "ok"))
+def action(config: Controller.Config) -> IO(Api.HealthResponse):
+  IO.pure(Api.HealthResponse, Api.Health200{"ok"})

@@ -1,8 +1,8 @@
 # Bwf — Bend Web Framework
 
 A native, HTML-first web framework inspired by `~/iwf`, adapted to **Bend 2.0.20**.
-Application controllers, routes, forms, HTML, JSON, sessions and SQL contracts are
-Bend. Small native effects provide byte-safe HTTP framing, libpq and cryptography.
+Application controllers, routes, forms, HTML, JSON, sessions and SQL contracts compile to
+Bend. The Journal imports its OpenAPI 3.1 contract for URL templates, controller signatures and typed responses. Small native effects provide byte-safe HTTP framing, libpq and cryptography.
 Python is development tooling only; it is not in the request path.
 
 ## Run
@@ -11,11 +11,15 @@ Requires Bend 2.0.20, clang, PostgreSQL, libpq and OpenSSL 3. The installed Bend
 compiler targets native C for this framework. The pure libraries also run on the
 JavaScript target; native effects deliberately reject that target.
 
+The OpenAPI build step uses Python 3.10+ and PyYAML.
 The reference application also uses Node.js 20 or later and npm to build its
 Tailwind stylesheet and prepare its Markdown assets. Install the locked dependencies, then start the application and its
 dedicated local PostgreSQL database.
 
 ```sh
+python3 -m venv .bwf/venv
+source .bwf/venv/bin/activate
+python -m pip install -r requirements.txt
 npm ci
 scripts/bwf dev
 # http://127.0.0.1:18088

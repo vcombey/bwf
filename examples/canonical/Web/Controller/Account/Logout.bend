@@ -1,6 +1,7 @@
 import Base
+import ../../../Application/Journal.openapi.yaml as Api
+import ../../../../../src/Bwf/Contract.bend as Contract
 import ../../../../../src/Bwf/Controller.bend as Controller
-import ../../Routes.bend as Routes
 
-def action(context: Controller.Context, params: Unit, input: Unit) -> IO(Controller.Response):
-  Controller.sign_out(context, Controller.redirect_to(Unit, Routes.home(), Unit{}))
+def action(context: Controller.Context) -> IO(Api.LogoutResponse):
+  IO.pure(Api.LogoutResponse, Api.Logout303{Contract.SignOut{context, Api.target_home(None{}, None{}, None{})}})

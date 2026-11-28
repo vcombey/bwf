@@ -1,16 +1,18 @@
 import Base
+import ../../../Application/Journal.openapi.yaml as Api
+import ../../../../../src/Bwf/Contract.bend as Contract
 import ../../../../../src/Bwf/Controller.bend as Controller
-import ../../Routes.bend as Routes
 
-def deleted(result: Result<&2, &2, String, Maybe<&2, String>>) -> Controller.Response:
+def deleted(result: Result<&2, &2, String, Maybe<&2, String>>) -> Api.ArticleWriteResponse:
   match result:
-    case Fail{_}: Controller.server_error()
-    case Done{Some{_}}: Controller.redirect_to(Unit, Routes.home(), Unit{})
-    case Done{None{}}: Controller.text(404, "Article not found or not owned by you")
+    case Fail{_}: Api.ArticleWrite500{"Request failed"}
+    case Done{Some{_}}: Api.ArticleWrite303{Contract.To{Api.target_home(None{}, None{}, None{})}}
+    case Done{None{}}: Api.ArticleWrite404{"Article not found or not owned by you"}
 
-def action(context: Controller.SignedIn, id: String, input: Unit) -> IO(Controller.Response):
+def action(context: Controller.SignedIn, slug: Api.ArticleSlug) -> IO(Api.ArticleWriteResponse):
   Controller.SignedIn{database, author, _} = context
-  do IO<Controller.Response>:
+  id = Api.encode_ArticleSlug(slug)
+  do IO<Api.ArticleWriteResponse>:
     result <- sql(database) """
       DELETE FROM articles
       WHERE slug = ${id} AND author_id = ${author}

@@ -10,12 +10,14 @@ import subprocess
 from tempfile import TemporaryDirectory
 
 import typed_sql
+import openapi_routes
 
 
-IMPORT = re.compile(r'^import[ \t]+([^\s]+\.(?:bend|bsx|css))(?=[ \t]*$|[ \t]+)', re.MULTILINE)
+IMPORT = re.compile(r'^import[ \t]+([^\s]+\.(?:bend|bsx|css|yaml|yml|json))(?=[ \t]*$|[ \t]+)', re.MULTILINE)
 IMPORT_ALIAS = re.compile(r'[ \t]+as[ \t]+([A-Za-z_][A-Za-z0-9_]*)')
 TAILWIND_IMPORT = re.compile(r'''^[ \t]*@import\s+["']tailwindcss(?:/[^"']+)?["']''', re.MULTILINE)
-GENERATED_SUFFIXES = {'.bsx', '.css'}
+CONTRACT_SUFFIXES = {'.yaml', '.yml', '.json'}
+GENERATED_SUFFIXES = {'.bsx', '.css'} | CONTRACT_SUFFIXES
 NAME = re.compile(r'[A-Za-z_:][A-Za-z_0-9:.-]*')
 IDENTIFIER = r'[A-Za-z_][A-Za-z0-9_.]*'
 DEFINITION = re.compile(rf'^(?:@unsafe[ \t]+)?def[ \t]+({IDENTIFIER})[ \t]*\(', re.MULTILINE)
@@ -159,7 +161,10 @@ def html_expression(value, functions, html_variables):
 
 
 class Source:
-    def __init__(self, path, text, html_functions=(), scopes=()):
+    def __init__(self, path, text, html_functions=(), scopes=(), contracts=None, check_component=None):
+        self.contracts = contracts or {}
+        self.form_operation = None
+        self.check_component = check_component
         self.path = path
         self.text = text
         self.pos = 0
@@ -275,9 +280,9 @@ class Source:
         while True:
             self.space()
             if self.take('/>'):
-                return True, '[' + ', '.join(fields) + ']'
+                return True, fields
             if self.take('>'):
-                return False, '[' + ', '.join(fields) + ']'
+                return False, fields
             name = self.name()
             self.space()
             value = literal(name)
@@ -289,7 +294,54 @@ class Source:
                     value = literal(unescape(self.quoted()[1:-1]))
                 else:
                     self.error('Expected a quoted attribute or a Bend expression')
-            fields.append(f'Text.Field{{{literal(name)}, {value}}}')
+            fields.append((name, value))
+
+    def route_attributes(self, tag, fields):
+        values = {key.lower(): value for key, value in fields}
+        operation = self.form_operation
+        if operation and tag == 'form':
+            self.error('A typed form cannot contain another form')
+        if operation and any(key in values for key in ('formmethod', 'formaction', 'formenctype')):
+            self.error('A typed form cannot override its destination on a submit button')
+        allowed = ({p.name for p in operation.query} if operation and operation.method == 'GET'
+                   else operation.body_fields if operation else None)
+        if allowed is not None and tag in ('input', 'select', 'textarea', 'button') and 'name' in values:
+            name = values['name']
+            if not name.startswith('"') or json.loads(name) not in allowed:
+                self.error(f'Unknown form field {name} for {operation.name}')
+        attr = {'form': 'action', 'a': 'href'}.get(tag)
+        value = values.get(attr, '')
+        if not self.contracts or not re.match(r'^\(\s*url\s*\(', value):
+            return fields, None
+        match = re.fullmatch(r'\(\s*url\s*\(\s*("(?:[^"\\]|\\.)*")\s*\)\s*\)', value)
+        if not match:
+            self.error('url() needs one literal OpenAPI path template')
+        if len(values) != len(fields):
+            self.error('Duplicate attribute on a typed link or form')
+        template = json.loads(match[1])
+        method = values.get('method', '"get"') if tag == 'form' else '"get"'
+        if not method.startswith('"') or json.loads(method).lower() not in ('get', 'post'):
+            self.error('Use a literal GET or POST method on a typed form')
+        verb = json.loads(method).upper()
+        if tag == 'form' and verb == 'GET' and '?' in template:
+            self.error('GET form query values belong in named form controls')
+        path = template.partition('?')[0]
+        routes = [(alias, c.operations[verb, path]) for alias, c in self.contracts.items() if (verb, path) in c.operations]
+        if len(routes) != 1:
+            problem = 'Unknown' if not routes else 'Ambiguous'
+            self.error(f'{problem} OpenAPI route {verb} {path}')
+        alias, op = routes[0]
+        if tag == 'form' and verb == 'POST':
+            if op.has_request_body and op.form is None:
+                self.error(f'{op.name} does not accept URL-encoded forms')
+            encoding = values.get('enctype', '"application/x-www-form-urlencoded"')
+            if not encoding.startswith('"') or json.loads(encoding).lower() != 'application/x-www-form-urlencoded':
+                self.error('A typed POST form requires application/x-www-form-urlencoded')
+        try:
+            call = op.call(alias, template, browser_query=tag == 'form' and verb == 'GET')
+        except ValueError as e:
+            self.error(str(e))
+        return [(key, call if key.lower() == attr else val) for key, val in fields], op
 
     def children(self, tag):
         nodes = []
@@ -308,6 +360,10 @@ class Source:
                 position = self.pos
                 value = self.expression()
                 html_node = explicit_html or html_expression(value, self.html_functions, self.html_variables(position))
+                if self.form_operation and self.check_component and html_node:
+                    match = re.match(rf'\(\s*({IDENTIFIER})\s*\(', value)
+                    if match and match[1] in self.html_functions:
+                        self.check_component(self.path, match[1], self.form_operation)
                 nodes.append(value if html_node else f'Html.Text{{{value}}}')
             else:
                 start = self.pos
@@ -325,11 +381,22 @@ class Source:
         tag = self.name()
         if tag.lower() in ('script', 'style'):
             self.error(f'Use a static asset or an existing Bend HTML helper for <{tag}>')
-        self_closing, attributes = self.attributes()
+        self_closing, fields = self.attributes()
+        fields, operation = self.route_attributes(tag.lower(), fields)
+        attributes = '[' + ', '.join(f'Text.Field{{{literal(name)}, {value}}}' for name, value in fields) + ']'
         if tag.lower() in VOID:
             return f'Html.Void{{{literal(tag)}, {attributes}}}'
+        outer = self.form_operation
+        if tag.lower() == 'form':
+            self.form_operation = operation
         children = '[]' if self_closing else self.children(tag)
+        self.form_operation = outer
         return f'Html.Element{{{literal(tag)}, {attributes}, {children}}}'
+
+
+def output_name(source):
+    stem = source.stem.replace('.', '_') if source.suffix in CONTRACT_SUFFIXES else source.stem
+    return stem + '.bend'
 
 
 def modules(entry):
@@ -343,6 +410,10 @@ def modules(entry):
             continue
         text = path.read_text()
         sources[path] = text
+        if path.suffix in CONTRACT_SUFFIXES:
+            syntax[path] = ''
+            sql_blocks[path] = []
+            continue
         sql_blocks[path] = list(typed_sql.queries(path, text)) if path.suffix == '.bend' else []
         parts, start = [], 0
         for block in sql_blocks[path]:
@@ -355,6 +426,8 @@ def modules(entry):
             imported = (path.parent / match[1]).resolve()
             if imported.is_file():
                 pending.append(imported)
+            elif imported.suffix in CONTRACT_SUFFIXES:
+                raise ValueError(f'{path}: OpenAPI import not found: {match[1]}')
     return sources, syntax, sql_blocks
 
 
@@ -374,23 +447,67 @@ def bend_source(entry, database, sql_locations):
         yield entry
         return
 
+    contracts = {path: openapi_routes.Contract(path, sources[path]) for path in sources if path.suffix in CONTRACT_SUFFIXES}
+    url_lib = project / 'libs/openapi/Url.bend'
+    text_lib = project / 'libs/http/Text.bend'
+    route_lib = project / 'src/Bwf/Route.bend'
+    api_libs = {'Text': text_lib, 'Url': url_lib, 'Route': route_lib,
+                'Contract': project/'src/Bwf/Contract.bend', 'Controller': project/'src/Bwf/Controller.bend',
+                'Router': project/'src/Bwf/Router.bend', 'Http': project/'libs/http/Http.bend',
+                'Html': project/'libs/html/Html.bend', 'Json': project/'libs/json/Json.bend'}
+    generated = {}
+    if contracts:
+        for path, contract in contracts.items():
+            paths = {alias: os.path.relpath(lib, path.parent) for alias, lib in api_libs.items()}
+            generated[path] = contract.source({alias: name if name.startswith('.') else './'+name for alias,name in paths.items()})
+        for lib in api_libs.values():
+            for module, source in modules(lib)[0].items():
+                sources.setdefault(module, source)
     root = Path(os.path.commonpath([path.parent for path in sources]))
     imports = {path: imported_modules(path, text) for path, text in syntax.items()}
     declarations = {path: list(signatures(text)) for path, text in syntax.items() if path.suffix != '.css'}
+    checked_components = set()
+
+    def source_parser(path, text):
+        visible = {alias: contracts[target] for alias, target in imports[path].items() if target in contracts}
+        return Source(path, text, *html_signatures(path, imports, declarations), contracts=visible, check_component=check_component)
+
+    def check_component(caller, name, operation):
+        alias, dot, member = name.partition('.')
+        path = imports[caller].get(alias) if dot else caller
+        if not path or path.suffix != '.bsx':
+            return
+        name = member if dot else name
+        key = (path, name, id(operation))
+        if key in checked_components:
+            return
+        checked_components.add(key)
+        for start, signature_end, declared, _, _ in declarations[path]:
+            if declared == name:
+                # Keep original source coordinates for diagnostics inside a shared BSX fragment.
+                end = TOP_LEVEL.search(syntax[path], signature_end)
+                parser = source_parser(path, sources[path][:end.start() if end else None])
+                parser.pos = start
+                parser.form_operation = operation
+                parser.code()
+                break
+
     with TemporaryDirectory(prefix='bwf-bend-') as directory, (database() if has_sql else nullcontext()) as db:
         stage = Path(directory)
         for path, text in sources.items():
-            target = stage / path.relative_to(root).with_suffix('.bend')
+            target = stage / path.relative_to(root).with_name(output_name(path))
             if target.exists():
                 raise ValueError(f'Multiple sources produce {path.with_suffix(".bend")}')
             target.parent.mkdir(parents=True, exist_ok=True)
             if path.suffix == '.bsx':
-                text = Source(path, text, *html_signatures(path, imports, declarations)).code()
+                text = source_parser(path, text).code()
+            elif path in contracts:
+                text = generated[path]
             elif path.suffix == '.css':
                 css = compile_stylesheet(path, text)
                 text = f'import Base\n\ndef content() -> String:\n  {literal(css)}\n'
             elif sql_blocks.get(path):
-                imported_sources = {alias: syntax[module] for alias, module in imports[path].items() if module in syntax}
+                imported_sources = {alias: generated.get(module, syntax[module]) for alias, module in imports[path].items() if module in syntax}
                 text, positions = typed_sql.lower(
                     path, target, text, syntax[path], sql_blocks[path], declarations[path], imports[path],
                     project / 'src/Bwf/Controller.bend', db, stage / sql_lib.relative_to(root), sql_lib,
@@ -398,11 +515,12 @@ def bend_source(entry, database, sql_locations):
                 )
                 sql_locations.update(positions)
             text = IMPORT.sub(
-                lambda match: match[0][:-4] + '.bend' if Path(match[1]).suffix in GENERATED_SUFFIXES else match[0],
+                lambda match: match[0][:-len(Path(match[1]).name)] + output_name(Path(match[1]))
+                if Path(match[1]).suffix in GENERATED_SUFFIXES else match[0],
                 text,
             )
             target.write_text(text)
             effects = path.parent / 'effs'
             if effects.is_dir() and not (target.parent / 'effs').exists():
                 shutil.copytree(effects, target.parent / 'effs')
-        yield stage / entry.relative_to(root).with_suffix('.bend')
+        yield stage / entry.relative_to(root).with_name(output_name(entry))

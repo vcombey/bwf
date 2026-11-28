@@ -8,10 +8,15 @@ def array_roundtrip(db: String, values: List<&2, Maybe<&2, String>>) -> IO(Resul
     """
     return result
 
+def check_values(ok: Bool) -> IO(Unit):
+  match ok:
+    case True{}: IO.print("PASS array values and NULL roundtrip")
+    case False{}: IO.die(Unit, 1, "Unexpected array values")
+
 def array_result(reply: Result<&2, &2, String, Maybe<&2, List<&2, Maybe<&2, String>>>>) -> IO(Unit):
   match reply:
-    case Done{Some{[Some{"NULL"}, None{}, Some{"comma, quote\" and slash\\"}, Some{""}]}}:
-      IO.print("PASS array values and NULL roundtrip")
+    case Done{Some{[Some{a}, None{}, Some{b}, Some{c}]}}:
+      check_values(String.eq(a, "NULL") && String.eq(b, "comma, quote\" and slash\\") && String.is_empty(c))
     case Fail{message}: IO.die(Unit, 1, message)
     case _: IO.die(Unit, 1, "Unexpected array roundtrip")
 

@@ -21,6 +21,7 @@ type SignedIn is Data:
 
 type Response is Data:
   Page{title: String, body: Html.Html, headers: List<&2, Text.Field>, csrf: Maybe<&2, String>}
+  WithStatus{status: U32, response: Response}
   Raw{response: Http.Response}
 
 def render(title: String, body: Html.Html) -> Response:
@@ -32,19 +33,26 @@ def raw(response: Http.Response) -> Response:
 def text(status: U32, body: String) -> Response:
   raw(Http.text(status, body))
 
+def at_status(status: U32, response: Http.Response) -> Http.Response:
+  Http.Response{_, headers, body} = response
+  Http.Response{status, headers, body}
+
 def finish(~layout: String -> Html.Html -> Html.Html, response: Response) -> Http.Response:
   match response:
+    case WithStatus{status, inner}: at_status(status, finish(~layout, inner))
     case Page{title, body, headers, csrf}:
       Http.with_headers(headers, Http.html(200, Html.render_document(Csrf.protect_page(csrf, layout(title, body)))))
     case Raw{wire}: wire
 
 def with_header(field: Text.Field, response: Response) -> Response:
   match response:
+    case WithStatus{status, inner}: WithStatus{status, with_header(field, inner)}
     case Page{title, body, headers, csrf}: Page{title, body, field <> headers, csrf}
     case Raw{wire}: raw(Http.with_headers([field], wire))
 
 def response_headers(response: Response) -> List<&2, Text.Field>:
   match response:
+    case WithStatus{_, inner}: response_headers(inner)
     case Page{title, body, headers, csrf}: headers
     case Raw{Http.Response{status, headers, body}}: headers
 
@@ -53,6 +61,7 @@ def has_session_cookie(response: Response) -> Bool:
 
 def with_csrf(token: Maybe<&2, String>, response: Response) -> Response:
   match response:
+    case WithStatus{status, inner}: WithStatus{status, with_csrf(token, inner)}
     case Page{title, body, headers, old}: Page{title, body, headers, token}
     case Raw{wire}: raw(wire)
 

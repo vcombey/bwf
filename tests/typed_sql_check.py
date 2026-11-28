@@ -48,10 +48,12 @@ def check_analysis():
 
     cli = runpy.run_path(str(ROOT / 'scripts/bwf'))
     with cli['build_database']() as db:
+        article = [False] * 9
+        user = [False, False, False, False, True, True]
         cases = [
-            ('SELECT * FROM articles WHERE id = $1', 'optional', [False] * 5),
-            ('SELECT * FROM articles ORDER BY id LIMIT 1 OFFSET 1', 'optional', [False] * 5),
-            ('SELECT * FROM articles ORDER BY title FETCH FIRST 1 ROW WITH TIES', 'many', [False] * 5),
+            ('SELECT * FROM articles WHERE id = $1', 'optional', article),
+            ('SELECT * FROM articles ORDER BY id LIMIT 1 OFFSET 1', 'optional', article),
+            ('SELECT * FROM articles ORDER BY title FETCH FIRST 1 ROW WITH TIES', 'many', article),
             ('SELECT COUNT(*) FROM articles', 'one', [False]),
             ('SELECT COUNT(*) FROM articles LIMIT $1', 'optional', [False]),
             ('SELECT COUNT(*) FROM articles HAVING COUNT(*) > 0', 'optional', [False]),
@@ -60,13 +62,13 @@ def check_analysis():
             ('SELECT a.title, b.title FROM articles a LEFT JOIN articles b ON b.id = a.id', 'many', [False, True]),
             ('SELECT a.title, u.email FROM articles a RIGHT JOIN users u ON a.author_id = u.id', 'many', [True, False]),
             ('SELECT a.title, u.email FROM articles a FULL JOIN users u ON a.author_id = u.id', 'many', [True, True]),
-            ('SELECT a.*, u.* FROM articles a JOIN users u ON a.author_id = u.id', 'many', [False] * 8),
+            ('SELECT a.*, u.* FROM articles a JOIN users u ON a.author_id = u.id', 'many', article + user),
             ("SELECT a.title, COALESCE(u.email, ''), ROW_NUMBER() OVER () FROM articles a LEFT JOIN users u ON a.author_id = u.id", 'many', [False] * 3),
-            ('WITH found AS (SELECT * FROM articles WHERE $1 = id) SELECT * FROM found', 'optional', [False] * 5),
-            ('WITH found AS (SELECT * FROM articles WHERE id = $1) SELECT * FROM (SELECT * FROM found) nested', 'optional', [False] * 5),
-            ('SELECT * FROM articles NATURAL JOIN users', 'many', [False] * 7),
+            ('WITH found AS (SELECT * FROM articles WHERE $1 = id) SELECT * FROM found', 'optional', article),
+            ('WITH found AS (SELECT * FROM articles WHERE id = $1) SELECT * FROM (SELECT * FROM found) nested', 'optional', article),
+            ('SELECT * FROM articles NATURAL JOIN users', 'many', article + user[1:]),
             ('SELECT id FROM articles UNION ALL SELECT NULL::text LIMIT 1', 'optional', [True]),
-            ('INSERT INTO articles (id, author_id, title, body) VALUES ($1, $2, $3, $4) RETURNING *', 'optional', [False] * 5),
+            ('INSERT INTO articles (id, author_id, title, body) VALUES ($1, $2, $3, $4) RETURNING *', 'optional', article),
         ]
         for sql, cardinality, nullable in cases:
             params, columns = db.describe(sql, origins=True)

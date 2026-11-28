@@ -92,15 +92,5 @@ def settings(database: String, user: String) -> IO(Sql.Outcome(Maybe<&2, Setting
     """
     return row
 
-def value(fields: List<&2, Text.Field>, key: String) -> String:
-  Text.value_or(Text.lookup(fields, key), "")
-
-def page_number(digits: String, fuel: Nat, acc: Nat) -> Nat:
-  match digits fuel:
-    case SNil{} _: acc
-    case SCon{+c, rest} 1n+n:
-      Text.choose(Nat, Char.is_digit(c), page_number(rest, n, Nat.add(Nat.mul(acc, 10n), U32.to_nat(U32.mod(U32.sub(Char.to_u32(c), 48), 10)))), 0n)
-    case _ _: 0n
-
-def offset_of(page: Nat) -> Sql.Integer:
-  Sql.Integer{Nat.show(Nat.mul(page, 10n))}
+def offset_of(page: U32) -> Sql.Integer:
+  Sql.Integer{U32.show(U32.mul(page, 10))}

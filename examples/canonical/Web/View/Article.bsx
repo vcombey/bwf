@@ -1,32 +1,32 @@
 import Base
+import ../../Application/Journal.openapi.yaml as Api
 import ../../../../libs/http/Text.bend as Text
 import ../../../../libs/html/Html.bend as Html
 import ../../../../libs/sql/Sql.bend as Sql
 import ../../Application/Journal.bend as Journal
-import ../Routes.bend as Routes
 import ./Feed.bsx as Feed
 
-def edit_actions(+slug: String, owner: Bool) -> Html.Html:
+def edit_actions(+slug: Api.ArticleSlug, owner: Bool) -> Html.Html:
   match owner:
     case False{}: <></>
     case True{}:
       <>
-        <a class="pill" href={Routes.url(Routes.edit_article(), slug)}>Edit article</a>
-        <form class="inline-action" action={Routes.url(Routes.delete_article(), slug)} method="post">
+        <a class="pill" href={url("/editor/{slug}")}>Edit article</a>
+        <form class="inline-action" action={url("/article/{slug}/delete")} method="post">
           <button class="pill danger" type="submit">Delete article</button>
         </form>
       </>
 
-def comment_delete(slug: String, id: String, owner: Bool) -> Html.Html:
+def comment_delete(slug: Api.ArticleSlug, id: String, owner: Bool) -> Html.Html:
   match owner:
     case False{}: <></>
     case True{}:
-      <form class="inline-action" method="post" action={Routes.url(Routes.delete_comment(), slug)}>
+      <form class="inline-action" method="post" action={url("/article/{slug}/comments/delete")}>
         <input type="hidden" name="comment" value={id} />
         <button class="pill danger" type="submit">Delete comment</button>
       </form>
 
-def comments(rows: List<&2, Journal.Comment>, +slug: String) -> Html.Html:
+def comments(rows: List<&2, Journal.Comment>, +slug: Api.ArticleSlug) -> Html.Html:
   match rows:
     case Nil{}: <></>
     case Journal.Comment{Sql.Integer{id}, +username, body, published, owner} <> rest:
@@ -34,32 +34,37 @@ def comments(rows: List<&2, Journal.Comment>, +slug: String) -> Html.Html:
         <article class="comment">
           <p class="whitespace-pre-wrap">{body}</p>
           <div class="entry-meta">
-            <div><a href={Routes.url(Routes.profile(), username)}>{username}</a><small>{published}</small></div>
+            <div>{Feed.author(username)}<small>{published}</small></div>
             {comment_delete(slug, id, owner)}
           </div>
         </article>
         {comments(rest, slug)}
       </>
 
-def comment_form(slug: String, signed: Bool) -> Html.Html:
+def comment_form(slug: Api.ArticleSlug, signed: Bool) -> Html.Html:
   match signed:
-    case False{}: <p><a href="/login">Sign in</a> or <a href="/register">create an account</a> to leave a comment.</p>
+    case False{}: <p><a href={url("/login")}>Sign in</a> or <a href={url("/register")}>create an account</a> to leave a comment.</p>
     case True{}:
-      <form method="post" action={Routes.url(Routes.comment(), slug)}>
+      <form method="post" action={url("/article/{slug}/comments")}>
         <label>Write a comment<textarea name="body" rows="3" maxlength="20000" required></textarea></label>
         <button type="submit">Post comment</button>
       </form>
 
-def page(entry: Journal.Entry, rows: List<&2, Journal.Comment>, +signed: Bool) -> Html.Html:
-  Journal.Entry{+slug, title, description, body, +username, published, tags, Sql.Integer{likes}, favorited, +owner, following} = entry
+def follow_author(name: Result<&2, &2, String, Api.Username>, following: Bool, owner: Bool, signed: Bool) -> Html.Html:
+  match name:
+    case Done{username}: Feed.follow_control(username, following, owner, signed)
+    case Fail{_}: <></>
+
+def content(+slug: Api.ArticleSlug, entry: Journal.Entry, rows: List<&2, Journal.Comment>, +signed: Bool) -> Html.Html:
+  Journal.Entry{_, title, description, body, +username, published, tags, Sql.Integer{likes}, favorited, +owner, following} = entry
   <>
     <header class="journal-hero article-hero">
       <h1>{title}</h1>
       <p>{description}</p>
       <div class="article-actions">
-        <div><a href={Routes.url(Routes.profile(), username)}>{username}</a><small>{published}</small></div>
+        <div>{Feed.author(username)}<small>{published}</small></div>
         {edit_actions(slug, owner)}
-        {Feed.follow_control(username, following, owner, signed)}
+        {follow_author(Api.make_Username(username), following, owner, signed)}
         {Feed.favorite_control(slug, likes, favorited, signed)}
       </div>
     </header>

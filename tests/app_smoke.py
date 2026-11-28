@@ -3,15 +3,24 @@ import http.client
 import json
 import os
 import re
+import socket
 import subprocess
 import time
 import uuid
+import yaml
 from contextlib import contextmanager
 from html import escape
 from pathlib import Path
 from urllib.parse import urlencode
 
 ROOT=Path(__file__).resolve().parents[1]
+
+def free_port():
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+PORT = free_port()
 
 class Client:
     def __init__(self):self.cookie='';self.csrf=''
@@ -21,7 +30,7 @@ class Client:
         body=None
         if fields is not None:
             body=urlencode(fields);headers['Content-Type']='application/x-www-form-urlencoded'
-        conn=http.client.HTTPConnection('127.0.0.1',18088,timeout=20)
+        conn=http.client.HTTPConnection('127.0.0.1',PORT,timeout=20)
         try:
             conn.request(method,path,body=body,headers=headers)
             result=conn.getresponse();text=result.read().decode();response_headers=dict(result.getheaders())
@@ -34,7 +43,7 @@ class Client:
 
 @contextmanager
 def running_app(env=None):
-    process=subprocess.Popen([str(ROOT/'build/app')],stdout=subprocess.PIPE,env=env,cwd=ROOT)
+    process=subprocess.Popen([str(ROOT/'build/test-journal')],stdout=subprocess.PIPE,env=dict(os.environ if env is None else env, BWF_TEST_PORT=str(PORT)),cwd=ROOT)
     try:
         assert process.stdout.readline().strip()==b'Bwf listening'
         yield
@@ -49,7 +58,13 @@ def without_database():
         assert status==200 and body=='ok' and 'Set-Cookie' not in headers
         status, headers, body=guest.request('HEAD','/healthz')
         assert status==200 and body=='' and headers['Content-Length']=='2'
-        assert guest.request('GET','/docs/openapi.json')[0]==200
+        status, headers, payload = guest.request('GET', '/docs/openapi.json')
+        assert status == 200 and 'Set-Cookie' not in headers
+        contract = ROOT / 'examples/canonical/Application/Journal.openapi.yaml'
+        assert json.loads(payload) == yaml.safe_load(contract.read_text())
+        for query in ('page=wrong', 'page=4294967296', 'page=0&page=1', 'feed=typo'):
+            status, headers, _ = guest.request('GET', '/?' + query)
+            assert status == 400 and 'Set-Cookie' not in headers
         status, headers, body=guest.request('GET','/static/app.css')
         assert status==200 and headers['Content-Type']=='text/css; charset=utf-8'
         assert 'Set-Cookie' not in headers
@@ -120,6 +135,7 @@ def main():
         assert f'<a href="{article}">' in home and '&lt;script&gt;' in home
         api=alice.request('GET','/api/articles');assert api[0]==200
         row=next(row for row in json.loads(api[2]) if row['title']==payload)
+        assert set(row) == {'id', 'title', 'body', 'author_id'}
         assert uuid.UUID(row['id']).version==uuid.UUID(row['author_id']).version==4
         assert alice.request('GET','/articles/'+row['id'])[0]==200
         spec=json.loads(alice.request('GET','/docs/openapi.json')[2])

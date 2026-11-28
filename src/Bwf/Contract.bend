@@ -1,0 +1,174 @@
+import Base
+import ../../libs/http/Http.bend as Http
+import ../../libs/http/Text.bend as Text
+import ../../libs/html/Html.bend as Html
+import ../../libs/json/Json.bend as Json
+import ./Controller.bend as Controller
+import ./Cookie.bend as Cookie
+import ./Session.bend as Session
+
+# A redirect takes a GET destination. Session changes are applied by the framework.
+type Redirect<-D: Data> is Data:
+  To{destination: D}
+  SignIn{context: Controller.Context, user: String, destination: D}
+  SignOut{context: Controller.Context, destination: D}
+
+def redirect(~D: Data, ~location: D -> String, value: Redirect<D>) -> IO(Controller.Response):
+  match value:
+    case To{target}: IO.pure(Controller.Response, Controller.raw(Http.redirect(location(target))))
+    case SignIn{context, user, target}: Controller.sign_in(context, user, Controller.raw(Http.redirect(location(target))))
+    case SignOut{context, target}: Controller.sign_out(context, Controller.raw(Http.redirect(location(target))))
+
+def finish(~A: Data, action: IO(A), encode: A -> IO(Controller.Response)) -> IO(Controller.Response):
+  do IO<Controller.Response>:
+    answer : A <- action
+    encode(answer)
+
+def decoded(~A: Data, result: Result<&2, &2, String, A>, status: U32, next: A -> IO(Controller.Response)) -> IO(Controller.Response):
+  match result:
+    case Done{value}: next(value)
+    case Fail{reason}: IO.pure(Controller.Response, Controller.text(status, reason))
+
+type Visitor is Data:
+  Visitor{config: Controller.Config, user: Maybe<&2, String>}
+
+def visitor(context: Controller.Context) -> Visitor:
+  Controller.Context{config, session} = context
+  Visitor{config, Session.user_id(session)}
+
+def visit(cookie: Maybe<&2, String>, cfg: Controller.Config, request: Http.Request, next: Visitor -> IO(Controller.Response)) -> IO(Controller.Response):
+  match cookie:
+    case None{}: next(Visitor{cfg, None{}})
+    case Some{_}: Controller.with_session(cfg, request, context => next(visitor(context)))
+
+def with_visitor(cfg: Controller.Config, +request: Http.Request, next: Visitor -> IO(Controller.Response)) -> IO(Controller.Response):
+  visit(Cookie.get(request, "bwf_session"), cfg, request, next)
+
+def json(status: U32, payload: Json.Json) -> Controller.Response:
+  Controller.text_result(Json.render(payload), text => Controller.raw(Http.json(status, text)))
+
+def empty(status: U32) -> Controller.Response:
+  Controller.raw(Http.Response{status, [], ""})
+
+def json_items(~A: Data, ~encode: A -> Json.Json, items: List<&2, A>) -> List<&2, Json.Json>:
+  match items:
+    case Nil{}: []
+    case x <> rest: encode(x) <> json_items(~A, ~encode, rest)
+
+def optional_field(~A: Data, ~encode: A -> Json.Json, key: String, value: Maybe<&2, A>) -> List<&2, Sigma<&2, &2, String, _ => Json.Json>>:
+  match value:
+    case None{}: []
+    case Some{x}: [(key, encode(x))]
+
+def json_body(+request: Http.Request) -> Result<&2, &2, String, Json.Json>:
+  header = Text.value_or(Http.header(request, "content-type"), "")
+  media = Text.value_or(List.head(&2, String, String.split(header, ';')), "")
+  Text.choose(Result<&2, &2, String, Json.Json>, String.eq(String.to_lower(String.trim(media)), "application/json"),
+    Json.parse(Http.request_body(request)), Fail{"Expected application/json"})
+
+def json_identity(value: Json.Json) -> Result<&2, &2, String, Json.Json>:
+  Done{value}
+
+def json_number(value: Json.Json) -> Result<&2, &2, String, String>:
+  match value:
+    case Json.Number{n}: Done{n}
+    case _: Fail{"Expected JSON integer"}
+
+def json_boolean(value: Json.Json) -> Result<&2, &2, String, String>:
+  match value:
+    case Json.Boolean{True{}}: Done{"true"}
+    case Json.Boolean{False{}}: Done{"false"}
+    case _: Fail{"Expected JSON boolean"}
+
+def read_items(~A: Data, ~decode: Json.Json -> Result<&2, &2, String, A>, xs: List<&2, Json.Json>) -> Result<&2, &2, String, List<&2, A>>:
+  match xs:
+    case Nil{}: Done{[]}
+    case x <> rest:
+      do Result<&2, &2, String, List<&2, A>>:
+        item : A <- decode(x)
+        items : List<&2, A> <- read_items(~A, ~decode, rest)
+        return item <> items
+
+def read_array(~A: Data, ~decode: Json.Json -> Result<&2, &2, String, A>, value: Json.Json) -> Result<&2, &2, String, List<&2, A>>:
+  match value:
+    case Json.Arr{xs}: read_items(~A, ~decode, xs)
+    case _: Fail{"Expected JSON array"}
+
+def object_keys(fields: List<&2, Sigma<&2, &2, String, _ => Json.Json>>, +seen: List<&2, String>, +allowed: List<&2, String>, +closed: Bool) -> Result<&2, &2, String, Unit>:
+  match fields:
+    case Nil{}: Done{Unit{}}
+    case (+key, _) <> rest:
+      Text.choose(Result<&2, &2, String, Unit>, List.contains(~String, ~String.eq, seen, key) ||
+        (closed && Bool.not(List.contains(~String, ~String.eq, allowed, key))),
+        Fail{"Unexpected or duplicate JSON property: " ++ key}, object_keys(rest, key <> seen, allowed, closed))
+
+def check_object(value: Json.Json, allowed: List<&2, String>, closed: Bool) -> Result<&2, &2, String, Unit>:
+  match value:
+    case Json.Obj{fields}: object_keys(fields, [], allowed, closed)
+    case _: Fail{"Expected JSON object"}
+
+def required_json(~A: Data, ~decode: Json.Json -> Result<&2, &2, String, A>, name: String, field: Maybe<&2, Json.Json>) -> Result<&2, &2, String, A>:
+  match field:
+    case None{}: Fail{"Missing JSON property: " ++ name}
+    case Some{v}: decode(v)
+
+def optional_json(~A: Data, ~decode: Json.Json -> Result<&2, &2, String, A>, field: Maybe<&2, Json.Json>) -> Result<&2, &2, String, Maybe<&2, A>>:
+  match field:
+    case None{}: Done{None{}}
+    case Some{v}:
+      do Result<&2, &2, String, Maybe<&2, A>>:
+        x : A <- decode(v)
+        return Some{x}
+
+def json_session(config: Controller.Config, +request: Http.Request, next: Controller.Context -> IO(Controller.Response)) -> IO(Controller.Response):
+  Controller.existing_session(config, request, Controller.invalid_csrf(), context =>
+    Controller.verify_csrf(context, request, [], session => fields => next(session)))
+
+def read_body(~A: Data, ~decode: Json.Json -> Result<&2, &2, String, A>, request: Http.Request) -> Result<&2, &2, String, A>:
+  do Result<&2, &2, String, A>:
+    value : Json.Json <- json_body(request)
+    decode(value)
+
+def read_optional_body(~A: Data, ~decode: Json.Json -> Result<&2, &2, String, A>, +request: Http.Request) -> Result<&2, &2, String, Maybe<&2, A>>:
+  Text.choose(Result<&2, &2, String, Maybe<&2, A>>, String.is_empty(Http.request_body(request)), Done{None{}},
+    Result.map(&2, &2, String, A, Maybe<&2, A>, v => Some{v}, read_body(~A, ~decode, request)))
+
+def json_nullable(~A: Data, ~encode: A -> Json.Json, v: Maybe<&2, A>) -> Json.Json:
+  match v:
+    case None{}: Json.Null{}
+    case Some{x}: encode(x)
+
+def read_nullable(~A: Data, ~decode: Json.Json -> Result<&2, &2, String, A>, v: Json.Json) -> Result<&2, &2, String, Maybe<&2, A>>:
+  match v:
+    case Json.Null{}: Done{None{}}
+    case other: optional_json(~A, ~decode, Some{other})
+
+def json_null(v: Unit) -> Json.Json:
+  Json.Null{}
+
+def read_null(v: Json.Json) -> Result<&2, &2, String, Unit>:
+  match v:
+    case Json.Null{}: Done{Unit{}}
+    case _: Fail{"Expected JSON null"}
+
+def map_pairs(~A: Data, ~encode: A -> Json.Json, pairs: List<&2, Sigma<&2, &2, String, _ => A>>) -> List<&2, Sigma<&2, &2, String, _ => Json.Json>>:
+  match pairs:
+    case Nil{}: []
+    case (key, value) <> rest: (key, encode(value)) <> map_pairs(~A, ~encode, rest)
+
+def read_pairs(~A: Data, ~decode: Json.Json -> Result<&2, &2, String, A>, pairs: List<&2, Sigma<&2, &2, String, _ => Json.Json>>) -> Result<&2, &2, String, List<&2, Sigma<&2, &2, String, _ => A>>>:
+  match pairs:
+    case Nil{}: Done{[]}
+    case (key, value) <> rest:
+      do Result<&2, &2, String, List<&2, Sigma<&2, &2, String, _ => A>>>:
+        x : A <- decode(value)
+        xs : List<&2, Sigma<&2, &2, String, _ => A>> <- read_pairs(~A, ~decode, rest)
+        return (key, x) <> xs
+
+def read_map(~A: Data, ~decode: Json.Json -> Result<&2, &2, String, A>, v: Json.Json) -> Result<&2, &2, String, List<&2, Sigma<&2, &2, String, _ => A>>>:
+  match v:
+    case Json.Obj{+pairs}:
+      do Result<&2, &2, String, List<&2, Sigma<&2, &2, String, _ => A>>>:
+        checked : Unit <- object_keys(pairs, [], [], False{})
+        read_pairs(~A, ~decode, pairs)
+    case _: Fail{"Expected JSON object"}

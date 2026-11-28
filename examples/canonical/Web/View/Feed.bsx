@@ -1,50 +1,70 @@
 import Base
+import ../../Application/FeedPages.bend as Pages
+import ../../Application/Journal.openapi.yaml as Api
 import ../../../../libs/http/Text.bend as Text
 import ../../../../libs/html/Html.bend as Html
 import ../../../../libs/sql/Sql.bend as Sql
 import ../../Application/Journal.bend as Journal
-import ../Routes.bend as Routes
 
 def tag_links(tags: List<&2, String>) -> Html.Html:
   match tags:
     case Nil{}: <></>
     case "" <> rest: tag_links(rest)
     case +tag <> rest:
-      <><a class="tag" href={"/?tag=" ++ Text.encode(tag)}>{tag}</a>{tag_links(rest)}</>
+      selected = {Some{tag} : Maybe<&2, String>}
+      <><a class="tag" href={url("/?tag={selected}")}>{tag}</a>{tag_links(rest)}</>
 
-def favorite_control(+slug: String, count: String, mine: Bool, signed_in: Bool) -> Html.Html:
+def favorite_control(+slug: Api.ArticleSlug, count: String, mine: Bool, signed_in: Bool) -> Html.Html:
   match mine signed_in:
-    case _ False{}: <a class="pill" href="/login" aria-label="Sign in to favorite">{"♡ " ++ count}</a>
+    case _ False{}: <a class="pill" href={url("/login")} aria-label="Sign in to favorite">{"♡ " ++ count}</a>
     case True{} True{}:
-      <form class="inline-action" method="post" action={Routes.url(Routes.unfavorite(), slug)}>
+      <form class="inline-action" method="post" action={url("/article/{slug}/unfavorite")}>
         <button class="pill selected" type="submit" aria-label="Remove favorite">{"♥ " ++ count}</button>
       </form>
     case False{} True{}:
-      <form class="inline-action" method="post" action={Routes.url(Routes.favorite(), slug)}>
+      <form class="inline-action" method="post" action={url("/article/{slug}/favorite")}>
         <button class="pill" type="submit" aria-label="Favorite article">{"♡ " ++ count}</button>
       </form>
 
-def follow_control(+username: String, following: Bool, owner: Bool, signed_in: Bool) -> Html.Html:
+def favorite_article(article: Result<&2, &2, String, Api.ArticleSlug>, likes: String, mine: Bool, signed: Bool) -> Html.Html:
+  match article:
+    case Done{slug}: favorite_control(slug, likes, mine, signed)
+    case Fail{_}: <></>
+
+def follow_control(+username: Api.Username, following: Bool, owner: Bool, signed_in: Bool) -> Html.Html:
   match following owner signed_in:
-    case _ True{} _: <a class="pill" href="/settings">Edit profile</a>
-    case _ False{} False{}: <a class="pill" href="/login">{"Follow " ++ username}</a>
+    case _ True{} _: <a class="pill" href={url("/settings")}>Edit profile</a>
+    case _ False{} False{}: <a class="pill" href={url("/login")}>{"Follow " ++ Api.encode_Username(username)}</a>
     case True{} False{} True{}:
-      <form class="inline-action" method="post" action={Routes.url(Routes.unfollow(), username)}>
-        <button class="pill selected" type="submit">{"Unfollow " ++ username}</button>
+      <form class="inline-action" method="post" action={url("/profile/{username}/unfollow")}>
+        <button class="pill selected" type="submit">{"Unfollow " ++ Api.encode_Username(username)}</button>
       </form>
     case False{} False{} True{}:
-      <form class="inline-action" method="post" action={Routes.url(Routes.follow(), username)}>
-        <button class="pill" type="submit">{"Follow " ++ username}</button>
+      <form class="inline-action" method="post" action={url("/profile/{username}/follow")}>
+        <button class="pill" type="submit">{"Follow " ++ Api.encode_Username(username)}</button>
       </form>
+
+def author_link(result: Result<&2, &2, String, Api.Username>, label: String) -> Html.Html:
+  match result:
+    case Done{username}: <a href={url("/profile/{username}")}>{label}</a>
+    case Fail{_}: <span>{label}</span>
+
+def author(+name: String) -> Html.Html:
+  author_link(Api.make_Username(name), name)
+
+def article_link(result: Result<&2, &2, String, Api.ArticleSlug>, title: String) -> Html.Html:
+  match result:
+    case Done{slug}: <a href={url("/article/{slug}")}>{title}</a>
+    case Fail{_}: <span>{title}</span>
 
 def card(entry: Journal.Entry, signed_in: Bool) -> Html.Html:
   Journal.Entry{+slug, title, description, _, +username, published, tags, Sql.Integer{likes}, favorited, _, _} = entry
   <article class="entry-card">
     <div class="entry-meta">
-      <div><a href={Routes.url(Routes.profile(), username)}>{username}</a><small>{published}</small></div>
-      {favorite_control(slug, likes, favorited, signed_in)}
+      <div>{author(username)}<small>{published}</small></div>
+      {favorite_article(Api.make_ArticleSlug(slug), likes, favorited, signed_in)}
     </div>
-    <h2><a href={Routes.url(Routes.article(), slug)}>{title}</a></h2>
+    <h2>{article_link(Api.make_ArticleSlug(slug), title)}</h2>
     <p>{description}</p>
     <div class="tags">{tag_links(String.split(tags, ','))}</div>
   </article>
@@ -54,21 +74,26 @@ def cards(rows: List<&2, Journal.Entry>, +signed_in: Bool, fuel: Nat) -> Html.Ht
     case row <> rest 1n+n: <>{card(row, signed_in)}{cards(rest, signed_in, n)}</>
     case _ _: <></>
 
-def previous(+base: String, +page: Nat) -> Html.Html:
+def page_link(pages: Pages.Feed, page: Result<&2, &2, String, Api.PageNumber>, label: String) -> Html.Html:
   match page:
-    case 0n: <></>
-    case 1n+n: <a class="pill" href={base ++ Nat.show(n)}>Previous</a>
+    case Done{n}: <a class="pill" href={Pages.url(pages, n)}>{label}</a>
+    case Fail{_}: <></>
 
-def next(+base: String, page: Nat, more: Bool) -> Html.Html:
+def previous(pages: Pages.Feed, +page: U32) -> Html.Html:
+  match page:
+    case 0: <></>
+    case n: page_link(pages, Api.make_PageNumber(U32.sub(n, 1)), "Previous")
+
+def next(pages: Pages.Feed, page: U32, more: Bool) -> Html.Html:
   match more:
-    case True{}: <a class="pill" href={base ++ Nat.show(Nat.add(page, 1n))}>Next</a>
+    case True{}: page_link(pages, Api.make_PageNumber(U32.add(page, 1)), "Next")
     case False{}: <></>
 
-def list(+rows: List<&2, Journal.Entry>, signed_in: Bool, +base: String, +page: Nat) -> Html.Html:
+def list(+rows: List<&2, Journal.Entry>, signed_in: Bool, +pages: Pages.Feed, +page: U32) -> Html.Html:
   match rows:
-    case Nil{}: <><p class="empty">There are no articles here yet.</p>{previous(base, page)}</>
+    case Nil{}: <><p class="empty">There are no articles here yet.</p>{previous(pages, page)}</>
     case _:
       <>
         {cards(rows, signed_in, 10n)}
-        <div class="pagination">{previous(base, page)}{next(base, page, Nat.is_gt(List.length(&2, Journal.Entry, rows), 10n))}</div>
+        <div class="pagination">{previous(pages, page)}{next(pages, page, Nat.is_gt(List.length(&2, Journal.Entry, rows), 10n))}</div>
       </>
