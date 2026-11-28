@@ -66,9 +66,7 @@ def no_fields(fields: List<&2, Text.Field>) -> Result<&2, &2, String, Unit>:
   Done{Unit{}}
 
 def is_capture(segment: String) -> Bool:
-  match segment:
-    case SCon{':', _}: True{}
-    case _: False{}
+  String.starts_with(segment, ":")
 
 def compare_segments(left_capture: Bool, right_capture: Bool, tail: Bool) -> Bool:
   match left_capture right_capture:

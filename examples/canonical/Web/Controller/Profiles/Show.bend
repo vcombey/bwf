@@ -29,7 +29,12 @@ def display(context: Controller.Context, +username: Api.Username, number: Maybe<
   +viewer = Text.value_or(Session.user_id(session), "")
   page = Pages.number(number)
   do IO<Api.ProfilePageResponse>:
-    person : Sql.Outcome(Maybe<&2, Journal.Profile>) <- Journal.profile(database, viewer, Api.encode_Username(username))
+    person <- sql(database) as Journal.Profile """
+      SELECT u.username, COALESCE(u.bio, '') AS bio, COALESCE(u.image, '') AS image,
+        EXISTS (SELECT FROM follows f WHERE f.followed = u.id AND f.follower = ${viewer}) AS following,
+        COALESCE(u.id = ${viewer}, false) AS owner
+      FROM users u WHERE u.username = ${Api.encode_Username(username)} LIMIT 1
+    """
     found(person, database, viewer, username, favorites, page)
 
 def action(context: Controller.Context, username: Api.Username, query: Api.ProfileQuery) -> IO(Api.ProfilePageResponse):

@@ -1,3 +1,10 @@
+#ifndef CID_UNIT
+#define CID_CON CID(Con)
+#define CID_NIL CID(Nil)
+#define CID_SOME CID(Some)
+#define CID_NONE CID(None)
+#endif
+
 #include <dlfcn.h>
 #include <stdatomic.h>
 #include <poll.h>
@@ -971,5 +978,9 @@ Term pool_native_run(Env e,Term* f,IoWork* w) {
   return bwf_schedule(e,w);
 }
 static void __attribute__((constructor)) pool_native_use(void) {
-  io_eff(CID_POOL_NATIVE,pool_native_run,0);
+#ifdef CID_UNIT
+  io_eff(CID_POOL_NATIVE, pool_native_run, 0);
+#else
+  io_eff(CID(pool_native), pool_native_run);
+#endif
 }

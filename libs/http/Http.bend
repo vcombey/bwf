@@ -42,6 +42,10 @@ def request_query(request: Request) -> List<&2, Text.Field>:
   Request{_, _, query, _, _} = request
   query
 
+def request_headers(request: Request) -> List<&2, Text.Field>:
+  Request{_, _, _, headers, _} = request
+  headers
+
 def request_method(request: Request) -> String:
   Request{method, path, query, headers, body} = request
   method
@@ -70,12 +74,17 @@ def render(response: Response, +head: Bool) -> String:
   "HTTP/1.1 " ++ U32.show(status) ++ " Response\r\n" ++ render_headers(headers) ++
     "Content-Length: " ++ U32.show(Text.choose(U32, empty, 0, Text.byte_length(body))) ++ "\r\nConnection: close\r\n\r\n" ++ Text.choose(String, head || empty, "", body)
 
-# Split the exact CRLF separator; LF-only requests are rejected.
-def split_wire(raw: String) -> String & String:
-  match raw:
-    case SNil{}: ("", "")
-    case SCon{'\r', SCon{'\n', SCon{'\r', SCon{'\n', body}}}}: ("", body)
-    case SCon{c, rest}: Text.split_prepend(c, split_wire(rest))
+# Match the boundary with word comparisons. Nested character patterns expand
+# each character into a 32-bit constructor tree in Bend's native backend.
+def split_wire_at(raw: String, reversed: String, boundary: Bool) -> String & String:
+  match raw boundary:
+    case body True{}: (String.reverse(reversed), String.drop(body, 4n))
+    case SNil{} False{}: (String.reverse(reversed), "")
+    case SCon{c, +rest} False{}:
+      split_wire_at(rest, SCon{c, reversed}, String.starts_with(rest, "\r\n\r\n"))
+
+def split_wire(+raw: String) -> String & String:
+  split_wire_at(raw, "", String.starts_with(raw, "\r\n\r\n"))
 
 def parse_header(parts: String & String) -> Result<&2, &2, String, Text.Field>:
   (+name, +value) = parts

@@ -27,7 +27,7 @@ both after PostgreSQL starts and while initdb is running. IHP-specific idle
 shutdown and stale-cluster scanning cases are classified separately because
 Bwf uses an owner-lifetime pipe and fresh child processes.
 
-Run `python3 tests/ihp_typed_sql.py`. Feature gaps and architecture-specific
+Run `tests/run-bend IhpSql`. Feature gaps and architecture-specific
 cases are printed by name. `--require-parity` fails on feature gaps. The reported
 counts are Bwf assertions, which include multiple assertions for grouped
 IHP cases.

@@ -8,16 +8,90 @@ entrypoints; this compiler also has limitations around aliases in diamond import
 
 Run `npm ci` after cloning the project to install Tailwind and the Journal's
 Markdown renderer and sanitizer.
-`bwf check`, `bwf dev`, `bwf build`, `bwf serve` and `bwf test` compile
+`bwf dev`, `bwf build`, `bwf serve` and `bwf test` compile
 `tailwind/app.css` to `static/app.css` and copy the browser modules for Markdown.
-The native server reads assets from
+Both targets read assets from
 `static/` on each request. Run the executable from the project root and
 include the static directory when deploying it. Other public assets placed
 there become available as soon as the server can read them.
 
+Native `bwf build`, `bwf dev` and `bwf serve` reuse the existing executable
+when the generated Bend sources, native effects and toolchain match its last
+successful build. For the default Journal entry, Bwf can also reuse the
+executable before staging when its local source tree and migration inputs
+match. Other entries compare their staged code. Use `--fresh` to run a full
+build. A source edit that changes the generated program invokes Bend again.
+
+## Edit the running Journal
+
+Run `scripts/bwf dev` from the repository root with Bun on PATH. Bwf installs
+the checksum-verified Bend 2.0.40 release under `.bwf/toolchains`, compiles
+the Journal to `build/dev-app.js` and starts Bun. Routes, controllers, views,
+SQL decoders and sessions execute as JavaScript. Five effects for HTTP,
+PostgreSQL and cryptography use the same C implementations as native Bend.
+The build compiles these into a Node-API module alongside the script. Keep
+the script and its matching `bwf-effects-*.node` together if moving the build.
+Rebuild this module on the destination platform. The JS toolchain uses a local
+copy of Bend’s Base library with a tail-recursive `List.length` for large
+result sets. The release compiler and its original Base stay available for native builds.
+
+Saving a change to a BSX view, including its literal text, triggers a checked
+application build and restarts the server. Bend, SQL and controller edits use
+the same path. The previous worker continues serving during compilation.
+If the build fails, the watcher prints the error and keeps serving the last
+successful version until the edit is fixed.
+
+```sh
+scripts/bwf dev --target native           # develop using the native executable
+scripts/bwf build --target js             # write build/app.js and its effects module
+bun build/app.js                          # with DATABASE_URL exported for a migrated database
+scripts/bwf check --entry examples/canonical/Web/View/Account.bsx
+tests/run-bend DevReload --target js --controller
+tests/run-bend DevBench --target both --samples 12 --csv build/recompile.csv
+```
+
+`scripts/bwf build` produces the optimized native executable by default.
+`scripts/bwf test --target js` runs the Bun integration tests against the
+dedicated test database named in `DATABASE_URL`. The reload benchmark creates
+its own Journal copy and database and checks the HTTP response after each save. The fixtures share the installed compiler and content-addressed Bwf tools. Each run builds the application from scratch.
+
+## Framework package and development typechecking
+
+The Journal watcher (`scripts/bwf dev`) builds with Bend's standard
+content-hash imports. The build installs the Bwf modules and their C/JS effects
+in `.bwf/bend-lib` (override with `BEND_LIB`). In the generated application,
+a framework import takes the form `import 0x<hash>/src/Bwf/Router.bend as Router`.
+The package stays local. The checked-in example continues to use workspace
+imports so edits to the framework are picked up on the next build.
+
+Bwf hashes the package manifest in BendHub format. Framework edits produce a
+new hash, while Journal controllers, BSX views, generated OpenAPI routes,
+database models and TypedSQL queries belong to the application. Bend 2.0.20
+and 2.0.40 use different hashes because they require different framework source.
+During development a persistent compiler process keeps the checked declarations
+of Base and the framework package in memory. It verifies them at startup and
+again when the imported framework sources or package identity change. Each
+application edit still loads the module graph, checks every application
+declaration in its original order and emits the full program. If the library
+cannot be verified independently, Bend checks the whole program.
+
+The watcher reports the number of declarations reused and checked, and the
+time spent checking after parsing. Restarting the watcher starts a new cache.
+The first cached build installs four checksum-verified compiler sources from
+the pinned Bend release. Both JavaScript and native development use Bun to run
+this checker. Standalone `bwf check` and `bwf build` use their usual compilers.
+Pass `--no-typecheck-cache` to the reload benchmark for an HTTP comparison
+with stock Bend using the same framework package.
+
+```sh
+scripts/bwf check --framework-package --entry main.bend
+scripts/bwf build --target js --framework-package
+tests/run-bend DevReload --target js --controller --no-typecheck-cache
+```
+
 ## OpenAPI URL templates in BSX
 
-Import a local OpenAPI 3.0.x or 3.1.x YAML or JSON file with a Bend module alias. The Bwf build compiles it in the same staging directory as the views. Install PyYAML with the repository's `requirements.txt`.
+Import a local OpenAPI 3.0.x or 3.1.x YAML or JSON file with a Bend module alias. The Bwf build compiles it in the same staging directory as the views. YAML imports use the native Bend reader and require the libyaml library and development headers.
 
 ```jsx
 import ../../docs/examples/articles.openapi.yaml as Api
@@ -32,7 +106,7 @@ The path selects an operation together with the form method. A link selects GET.
 
 The imported module exposes `route_updateArticle()` for the Bwf router, `url_updateArticle(...)` for callers writing plain Bend, and typed path, query and URL-encoded form decoders. The same contract supplies `document_json()` for the documentation endpoint. The example uses a nominal `Api.ArticleId`, a checked `Api.UpdateArticlePage` and an enum `Api.ArticleSort`. For dynamic values use `Api.make_ArticleId(text)` and `Api.make_UpdateArticlePage(number)`, which return a Bend Result. Literal values satisfying a nominal type's constraints can use its constructor with `Unit{}` as proof.
 
-The compiler resolves local JSON Pointers and generates URL builders for whole-segment captures, scalar query parameters and flat URL-encoded forms. The supported refinements include integer bounds, string length, string enums, exclusions and the slug pattern in the example. URL templates target literal form methods and internal anchor hrefs. Closed-form field checks cover visible controls and directly called BSX field components. The body decoder also checks submitted fields at runtime.
+The compiler resolves local JSON Pointers and generates URL builders for whole-segment captures, scalar query parameters, repeated form-style query keys and flat URL-encoded forms. The supported refinements include integer bounds, string length, string enums, exclusions and the slug pattern in the example. URL templates target literal form methods and internal anchor hrefs. Closed-form field checks cover visible controls and directly called BSX field components. The body decoder also checks submitted fields at runtime.
 
 Responses are Bend variants keyed by HTTP status and media type. Supported outputs include HTML, text, empty replies, typed 303 redirects to GET operations and JSON. JSON inputs and outputs share component types. A contract can opt into a common reply type for operations with identical responses using `x-bwf-response-type`. For nullability, numbers, dictionaries, unions, format semantics and measured coverage, see [OpenAPI compatibility](openapi-compatibility.md).
 
@@ -43,8 +117,8 @@ Run the example and the positive and negative checks from the project root.
 ```sh
 scripts/bwf build --entry examples/openapi/Article.bsx --output build/article-view
 build/article-view
-python3 tests/openapi_urls.py
-python3 tests/openapi_handlers.py
+tests/run-bend OpenApiTests urls
+tests/run-bend OpenApiTests handlers
 ```
 
 ## Isolated database in this checkout
@@ -110,6 +184,39 @@ Add `as RecordName` before the SQL string to construct a Bend record directly.
 The record must be a non-generic `Data` type with one named-field constructor.
 It can be declared in the query's module or imported with an alias.
 
+Import `Bwf.Db` to use the table records generated from the migrated build
+database. For example, in a Journal controller that already imports `Sql`:
+
+```bend
+import Bwf.Db as Db
+
+def find_article(database: String, slug: String) -> IO(Sql.Outcome(Maybe<&2, Db.Article>)):
+  do IO<Sql.Outcome(Maybe<&2, Db.Article>)>:
+    article <- sql(database) as Db.Article """
+      SELECT a.* FROM articles a WHERE a.slug = ${slug}
+    """
+    return article
+```
+
+The same import works in BSX views and in Bend modules without queries.
+Bwf generates the module once per build that imports it. The generated source
+lives in the temporary build directory. Each table supplies a constructor in
+database column order, with TypedSQL's column types and nullability. PostgreSQL
+expands stars against the build schema, including in `RETURNING *`.
+Use generated readers such as `Db.Article.title(article)` in controllers and
+views to access fields by name across additive migrations.
+
+Table names are singularized and converted to PascalCase. For example,
+`public.article_comments` becomes `Db.ArticleComment` and `audit.people`
+becomes `Db.AuditPerson`. The module covers ordinary and partitioned tables
+in application schemas. Bwf skips views, extension-owned tables, PostgreSQL
+internal schemas and its migration ledger. Colliding model names and unsupported
+column types produce build errors. The database model keeps the original SQL
+labels for projection checking, including quoted column names.
+
+For projections with a subset of columns, joins or computed fields, declare
+the record that matches the result:
+
 ```bend
 type ArticleTitle is Data:
   ArticleTitle{id: String, title: String}
@@ -139,14 +246,26 @@ nullable fields. Writes without `RETURNING` yield the PostgreSQL affected-row
 count as `Sql.Integer`. `SET CONSTRAINTS ALL` yields `Unit` and applies only
 inside its current transaction.
 
-`bwf check`, `build`, `dev` and `serve` apply the migrations to a temporary
-PostgreSQL instance when compiling inline SQL. The build connects over a
-private local socket and uses PostgreSQL's parsed SQL function bodies to analyze
+The Journal watcher starts a private PostgreSQL instance on the first build that
+needs TypedSQL or generated models. It applies the migrations once and opens a
+fresh connection on each rebuild. Adding, renaming, editing or removing a
+migration rebuilds the compilation database from the current migration files.
+Closing the watcher removes its private cluster. The application's development
+database has its own migration history and keeps its data.
+
+Standalone `bwf check`, `build` and `serve` use a temporary instance for the
+duration of the build. Both paths connect over a private local socket and use
+PostgreSQL's parsed SQL function bodies to analyze
 and expand the statements. This needs PostgreSQL 14 or later at build time.
 Outside a SQL session, each block executes in its own transaction and verifies
 its result contract before committing.
 
-Migrations are versioned SQL files. The runner takes a transaction-scoped
+Migrations are versioned SQL files. `scripts/bwf migrate` and the development
+watcher use the native Bend migration runner in `scripts/Migrate/Main.bend`.
+With Bend 2.0.40 installed, `scripts/bwf-migrate [directory]` runs migrations
+directly against `DATABASE_URL`. It defaults to the Journal's
+migration directory. The shell launcher compiles the executable on first use.
+The runner takes a transaction-scoped
 advisory lock, records SHA-256 checksums, applies each file once and refuses
 edits to an already applied migration. A failed migration rolls back the batch.
 Migration files must not contain explicit transaction control.
@@ -158,7 +277,7 @@ Inside `do Sql.Session<A>`, `sql` yields the inferred SQL value directly.
 `IO(Sql.Outcome(A))`. An unhandled failure rolls back the transaction. Use
 `Sql.Session.fail(A, message)` to roll back from application code.
 
-```python
+```bend
 def author_article_count() -> Sql.Session<Sql.Integer>:
   do Sql.Session<Sql.Integer>:
     email <- sql """SELECT 'reader@example.test'::text"""
@@ -212,7 +331,7 @@ the inner action caught a failed statement and returned normally. Failure
 to restore the savepoint aborts the encompassing session. Cancellation
 still applies to the whole transaction.
 
-```python
+```bend
 def try_rename(id: String, title: String) -> Sql.Session<Sql.Outcome(Sql.Integer)>:
   update = statement """
     UPDATE articles SET title = ${title} WHERE id = ${id}
@@ -228,7 +347,7 @@ result. The savepoint lifecycle follows the approach in
 ### IHP TypedSQL compatibility suite
 
 The pinned IHP port runs in `bwf test` using a disposable PostgreSQL database.
-Run it on its own with `python3 tests/ihp_typed_sql.py`. The report keeps
+Run it on its own with `tests/run-bend IhpSql`. The report keeps
 known gaps visible and fails on new errors. Pass `--require-parity` to also
 fail on known gaps. The fixture directory records the upstream revision and
 the adaptations to Bend. [IHP fixtures](../tests/fixtures/ihp_typed_sql/README.md)

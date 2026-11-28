@@ -12,16 +12,22 @@ Bwf imports local OpenAPI 3.0.x and 3.1.x documents. The generator follows local
 | JSON number | A nominal type wrapping a checked JSON number lexeme, including signed fractions and exponents. |
 | String formats such as uri, email and date-time | Strings. These format annotations do not validate the string contents. |
 | An object of arbitrary keys | A list of key/value pairs. A schema in `additionalProperties` determines the value type. Without a value restriction, values retain their JSON representation. Decoders reject duplicate properties. |
-| A record with named properties | Required fields and optional fields become Bend fields. With `additionalProperties: false`, decoding rejects unknown keys. Open records with declared fields project onto those fields. |
+| A record with named properties | Required fields and optional fields become Bend fields. With `additionalProperties: false`, decoding rejects unknown keys. Open records with unrestricted extra fields project onto the declared fields. A typed catch-all instead keeps the declared fields and checked extra pairs. |
 | Alternatives with distinct JSON kinds | Generated variants for supported `oneOf`, `anyOf` and type lists. A union of string and integer distinguishes `"42"` from `42`. A nullable pair uses `Maybe`. |
 | String enums with repeated names across types | The generator disambiguates conflicting constructors inside the Bend module. Each encoder emits the original enum value. |
+| Repeated query keys | Form-style exploded arrays of scalars preserve order. Absence and a present empty string are distinct. |
+| Request and response headers | Scalar values use typed records. Required headers have required fields. Response header names are case-insensitive and text values exclude invalid control characters. |
+| Response status classes | Exact codes, classes and default responses have distinct constructors. Dynamic statuses carry a proof that no more specific response matched. |
+| Constrained JSON collections | Checked constructors enforce minItems and maxItems. uniqueItems also works for string, boolean and integer items. |
+| Composed JSON records | Compatible open record intersections merge required fields. Required distinct string literals can select an object union branch; an explicit discriminator must agree. |
 
 ## Known boundaries
 
-- HTTP mounting requires explicit supported responses and body media. Webhooks, callbacks, authentication schemes from OpenAPI, header/cookie parameters, general response headers, status ranges, default responses, multipart requests and content negotiation need more framework support. An explicit security requirement fails generation. Bwf session and CSRF policies remain available through the framework's existing access setting.
-- The URL compiler handles scalar query values and whole-segment captures using Bend identifier names. Stripe uses nested URL-encoded objects, arrays and parameter serialization styles beyond this subset.
-- Schema composition covers single-branch wrappers and JSON-kind-disjoint alternatives. Recursive types, external references, general intersections, object discriminators, overlapping variants, and mixed records with a typed catch-all currently fail generation. OpenAPI 3.0 nullable compositions without an explicit type also fail. In particular, several Stripe references use this spelling.
-- Schema validation supports selected constraints. General regular expressions, array cardinality and uniqueness, numeric multiples, arbitrary decimal bounds, the full JSON Schema vocabulary and directional readOnly/writeOnly records are outside this subset. For an integer input, the decoder expects decimal integer spelling. JSON Schema also considers integral values written as `1.0` or `1e2` to be integers.
+- OpenAPI authentication policies, document webhooks, callbacks, general cookie parameters, multipart file bodies and content negotiation require further framework support. One concrete JSON media type, including application subtypes with the +json suffix, is supported.
+- Scalar query values and simple form-style repeated query keys are supported. Nested bracket-based forms and deepObject arrays such as Stripe's expand are outside the standard subset.
+- Recursive types, external documents, arbitrary intersections, overlapping untagged object unions, and active readOnly/writeOnly constraints remain outside the supported model. OpenAPI 3.0 is interpreted strictly. A nullable flag with no type at the same level does not override the referenced schema.
+- Validation covers homogeneous scalar enums of strings, integers and booleans, scalar constants of those types in 3.1, literal substring/prefix/suffix/exact patterns, the slug pattern and integer intervals. Arbitrary ECMAScript regexes, decimal multipleOf and general JSON structural uniqueness require additional implementation. Integral JSON numbers support fractional and exponent spellings, with up to 4,096 appended zeros when expanding an exponent.
+- The application-facing choices and concrete examples are documented in [Choix de conception OpenAPI](openapi-design.fr.md).
 - Inventory entries record the first blocking diagnostic for each isolated case. An API may have several independent blockers. Sampling and seeded tests cannot establish compatibility with every OpenAPI document.
 
 ## Reproduce the corpus run
@@ -33,11 +39,11 @@ mkdir -p build/openapi-corpus
 curl -fsSL https://raw.githubusercontent.com/github/rest-api-description/d560905bbf50d79e40d6a006ce2e5834cfd86a31/descriptions-next/api.github.com/api.github.com.json -o build/openapi-corpus/github31.json
 curl -fsSL https://raw.githubusercontent.com/stripe/openapi/a8f2a259ab96578fa3475562e91614d420283530/openapi/spec3.json -o build/openapi-corpus/stripe.json
 shasum -a 256 build/openapi-corpus/github31.json build/openapi-corpus/stripe.json
-python3 tests/openapi_corpus.py build/openapi-corpus/github31.json build/openapi-corpus/stripe.json --verify-bend --report build/openapi-corpus/verified.json --schema-issues build/openapi-corpus/schema-issues.json
+tests/run-bend OpenApiCorpus build/openapi-corpus/github31.json build/openapi-corpus/stripe.json --verify-bend --report build/openapi-corpus/verified.json --schema-issues build/openapi-corpus/schema-issues.json
 for seed in 1729 27701 41083 65537; do
-  python3 tests/openapi_fuzz.py --generate-only --seed "$seed" --schemas 2500 || exit 1
+  tests/run-bend OpenApiFuzz --generate-only --seed "$seed" --schemas 2500 || exit 1
 done
-python3 tests/openapi_fuzz.py --seed 1729 --schemas 2500 --bend-schemas 20
+tests/run-bend OpenApiFuzz --seed 1729 --schemas 2500 --bend-schemas 20
 ```
 
 | Input | SHA-256 |
@@ -47,13 +53,15 @@ python3 tests/openapi_fuzz.py --seed 1729 --schemas 2500 --bend-schemas 20
 
 The inventory checks the full document, then each operation with its inherited operation policies and component graph, then each component as both a request and a response. A separate wire-only operation probe removes the security requirement to reveal subsequent serialization blockers. Isolated operations omit document-level webhooks. Inventory counts measure Bend source generation. The nested audit evaluates each inline schema as an independent JSON codec and records failures by JSON Pointer. This reveals inner constraints behind a rejected endpoint. A constraint used inside a supported parent can have different support when considered alone. The optional Bend probes compile selected real components and check acceptance, rejection and JSON round trips. The seeded test builds fresh schemas, shuffles named URL parameters, and exercises generated codecs with concrete valid and invalid inputs. Its comparison distinguishes booleans from numbers and compares decimal values without conversion to binary floating point. The framework test suite runs a smaller seed by default.
 
-### Results for the pinned inputs
+### Published results for the pinned inputs
 
 | Input | Operations generating source, before → after | Components generating both codecs, before → after | First whole-document blocker |
 | --- | --- | --- | --- |
-| GitHub REST 3.1 | 0 → 584 of 1,281 | 10 → 667 of 995 | Webhooks |
-| Stripe 3.0 | 0 → 0 of 612 | 0 → 1,142 of 1,538 | Required authentication |
+| GitHub REST 3.1 | 584 → 944 of 1,281 | 667 → 709 of 995 | Webhooks |
+| Stripe 3.0 | 0 → 0 of 612 | 1,142 → 1,314 of 1,538 | Required authentication |
 
-For GitHub, 240 isolated operations first failed on response headers. For Stripe, the wire-only probe first rejected the form schema or encoding on 312 operations, parameter serialization for `expand` on 217 and for `created` on 49. Among Stripe components, 336 first failed on a nullable composition lacking an explicit type.
+These measurements predate the port of the test tools to Bend. The measured revision retained every isolated operation and component generated by the preceding revision. In Stripe's separate wire-only probe, the first failure was the form schema or encoding on 312 operations, serialization of expand on 217, and serialization of created on 49.
 
-The independent nested audit visited 49,289 GitHub schema locations and recorded 2,952 diagnostics. It visited 28,880 Stripe locations and recorded 4,340 diagnostics. These figures count occurrences, including repeated schemas and references.
+The nested audit visited 49,289 GitHub schema locations and recorded 1,787 diagnostics. It visited 28,880 Stripe locations and recorded 2,786 diagnostics. These figures count occurrences, including repeated schemas and references.
+
+Across four seeds, the published run accepted 10,000 generated contracts. The URL checks validated 10,000 parameter permutations and rejected 20,000 unknown-key or duplicate-key variants. Two extended runs executed 928 JSON cases in Bend (579 with seed 1729 and 349 with seed 27701). The component probes executed 30 Bend cases across GitHub's `simple-user`, `rate-limit` and `basic-error`, and Stripe's `address`, `billing_details` and `invoice_setting_custom_field`. The Bend test generator uses its own deterministic sequence, so a historical seed selects a different sample after the port.

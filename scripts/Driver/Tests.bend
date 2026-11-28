@@ -1,0 +1,84 @@
+import Base
+import ./Commands.bend as C
+import ../Tooling/Host.bend as Host
+import ../Tooling/Process.bend as Child
+import ../../libs/http/Text.bend as Text
+
+def suite(target: String, argv: List<String>) -> IO(Unit):
+  Child.run("env" <> ("BWF_TEST_TARGET=" ++ target) <> argv)
+
+def native_suites(+root: String, names: List<&2, String>) -> IO(Unit):
+  match names:
+    case Nil{}: IO.pure(Unit, Unit{})
+    case name <> rest:
+      do IO<Unit>:
+        Child.run([root ++ "/tests/run-bend", name])
+        native_suites(root, rest)
+
+def required(missing: Bool) -> IO(Unit):
+  match missing:
+    case True{}: IO.die(Unit, 1, "DATABASE_URL required for database tests")
+    case False{}: IO.pure(Unit, Unit{})
+
+def database() -> IO(Unit):
+  do IO<Unit>:
+    address : String <- Host.environment("DATABASE_URL", "")
+    required(String.is_empty(address))
+
+def build_js(+root: String, +name: String, +artifact: String, run: Bool) -> IO(Unit):
+  +file = root ++ "/build/" ++ artifact ++ ".js"
+  do IO<Unit>:
+    C.compile(root,"compile",root ++ "/tests/" ++ name ++ ".bend",file,"js",False{},False{})
+    Text.choose(IO(Unit),run,Child.run(["bun",file]),IO.pure(Unit,Unit{}))
+
+def http(+root: String, target: String) -> IO(Unit):
+  suite(target, [root ++ "/tests/http-smoke"])
+
+def ihp(+root: String, target: String) -> IO(Unit):
+  suite(target, [root ++ "/tests/run-bend","IhpSql"])
+
+def journal(+root: String, target: String) -> IO(Unit):
+  suite(target,[root ++ "/tests/journal-smoke"])
+
+def js(+root: String) -> IO(Unit):
+  do IO<Unit>:
+    Child.run([root ++ "/tests/run-bend","DevTypecheck"])
+    database()
+    build_js(root,"Security","security",True{})
+    build_js(root,"Postgres","postgres",True{})
+    build_js(root,"TypedSql","typedsql",True{})
+    build_js(root,"Server","server",False{})
+    build_js(root,"JournalServer","test-journal",False{})
+    ihp(root,"js")
+    http(root,"js")
+    journal(root,"js")
+
+def direct(+root: String, +name: String) -> IO(Unit):
+  Child.run(["bend",root ++ "/tests/" ++ name ++ ".bend","-o",root ++ "/build/" ++ String.to_lower(name)])
+
+def native(+root: String) -> IO(Unit):
+  +test = root ++ "/tests/"
+  +out = root ++ "/build/"
+  do IO<Unit>:
+    Child.run(["bend",test ++ "Core.bend"])
+    Child.run(["bend",test ++ "Json.bend"])
+    C.compile(root,"interpret",test ++ "Bsx.bsx","","native",False{},False{})
+    Child.run([test ++ "run-bend","OpenApiTests","urls"])
+    Child.run([test ++ "run-bend","OpenApiTests","handlers"])
+    Child.run([test ++ "run-bend","OpenApiFuzz"])
+    Child.run([test ++ "run-bend","OpenApiTests","constraints"])
+    native_suites(root,["NativeCache","FrameworkPackage"])
+    Host.command("mkdir",["-p",out])
+    direct(root,"Server")
+    direct(root,"Postgres")
+    direct(root,"Security")
+    http(root,"native")
+    database()
+    native_suites(root,["TypedSqlChecks","SqlModels"])
+    ihp(root,"native")
+    C.compile(root,"stock",test ++ "TypedSql.bend",out ++ "typedsql","native",False{},False{})
+    C.compile(root,"stock",test ++ "JournalServer.bend",out ++ "test-journal","native",False{},False{})
+    Child.run([out ++ "postgres"])
+    Child.run([out ++ "security"])
+    Child.run([out ++ "typedsql"])
+    journal(root,"native")

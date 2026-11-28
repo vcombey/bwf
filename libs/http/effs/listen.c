@@ -14,4 +14,10 @@ Term listen_run(Env e, Term* f, IoWork* w) {
   if (code) { if (fd >= 0) close(fd); return io_fail(e, code, "HTTP listen failed"); }
   return io_done(e, io_hand(fd));
 }
-static void __attribute__((constructor)) listen_use(void) { io_eff(CID_LISTEN, listen_run, 0); }
+static void __attribute__((constructor)) listen_use(void) {
+#ifdef CID_UNIT
+  io_eff(CID_LISTEN, listen_run, 0);
+#else
+  io_eff(CID(listen), listen_run);
+#endif
+}

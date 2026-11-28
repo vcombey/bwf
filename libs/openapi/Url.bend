@@ -120,3 +120,51 @@ def integer_le(a: String, b: String) -> Bool:
     case SCon{'-', _} _: True{}
     case x SCon{'-', y}: String.eq(x, "0") && String.eq(y, "0")
     case x y: magnitude_le(x, y)
+
+# Repeated query keys distinguish absence from one or more (possibly empty) values.
+type Values<-A: Data> is Data:
+  Values{first: A, rest: List<&2, A>}
+
+def append_rest(~A: Data, ~show: A -> String, xs: List<&2, A>, +key: String, query: String) -> String:
+  match xs:
+    case Nil{}: query
+    case x <> rest: append_rest(~A, ~show, rest, key, append(query, key, show(x)))
+
+def append_values(~A: Data, ~show: A -> String, query: String, +key: String, xs: Values<A>) -> String:
+  Values{first, rest} = xs
+  append_rest(~A, ~show, rest, key, append(query, key, show(first)))
+
+def optional_values(~A: Data, ~show: A -> String, query: String, key: String, xs: Maybe<&2, Values<A>>) -> String:
+  match xs:
+    case None{}: query
+    case Some{values}: append_values(~A, ~show, query, key, values)
+
+def collect_value(~A: Data, ~decode: String -> Result<&2, &2, String, A>, matches: Bool, value: String, tail: List<&2, A>) -> Result<&2, &2, String, List<&2, A>>:
+  match matches:
+    case False{}: Done{tail}
+    case True{}: Result.map(&2, &2, String, A, List<&2, A>, x => x <> tail, decode(value))
+
+def collect_values(~A: Data, ~decode: String -> Result<&2, &2, String, A>, +key: String, fields: List<&2, Text.Field>) -> Result<&2, &2, String, List<&2, A>>:
+  match fields:
+    case Nil{}: Done{[]}
+    case Text.Field{name, value} <> rest:
+      do Result<&2, &2, String, List<&2, A>>:
+        tail : List<&2, A> <- collect_values(~A, ~decode, key, rest)
+        collect_value(~A, ~decode, String.eq(key, name), value, tail)
+
+def present_values(~A: Data, xs: List<&2, A>) -> Maybe<&2, Values<A>>:
+  match xs:
+    case Nil{}: None{}
+    case x <> rest: Some{Values{x, rest}}
+
+def require_values(~A: Data, key: String, xs: List<&2, A>) -> Result<&2, &2, String, Values<A>>:
+  match xs:
+    case Nil{}: Fail{"Missing " ++ key}
+    case x <> rest: Done{Values{x, rest}}
+
+def header_value(s: String) -> Bool:
+  match s:
+    case SNil{}: True{}
+    case SCon{c, rest}:
+      +n = Char.to_u32(c)
+      (U32.is_eq(n, 9) || (U32.is_ge(n, 32) && Bool.not(U32.is_eq(n, 127)))) && header_value(rest)

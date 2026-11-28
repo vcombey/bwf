@@ -1,3 +1,1 @@
-function listen(host, port) {
-  throw new Error("Bwf transport requires the native target: scripts/bwf build");
-}
+io_eff(CID(listen), bwf_effect("listen"));

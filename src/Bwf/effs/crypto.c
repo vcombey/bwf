@@ -44,4 +44,10 @@ Term crypto_run(Env e,Term* f,IoWork* w) {
   c->a=io_cstr(e,f[1],&c->an);c->b=io_cstr(e,f[2],&c->bn);
   w->data=(char*)c;return io_work(w,bwf_crypto_call,bwf_crypto_pack);
 }
-static void __attribute__((constructor)) crypto_use(void) {io_eff(CID_CRYPTO,crypto_run,0);}
+static void __attribute__((constructor)) crypto_use(void) {
+#ifdef CID_UNIT
+  io_eff(CID_CRYPTO, crypto_run, 0);
+#else
+  io_eff(CID(crypto), crypto_run);
+#endif
+}

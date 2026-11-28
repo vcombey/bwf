@@ -3,13 +3,13 @@ import ../../libs/http/Http.bend as Http
 import ../../libs/http/Transport.bend as Transport
 import ../../libs/http/Static.bend as Static
 
-def send_result(result: Socket & Result<&1, &1, U32 & String, Unit>) -> IO(Unit):
+def send_result(result: Socket & Result<&1, &1, Transport.SendFailure(), Unit>) -> IO(Unit):
   (socket, status) = result
   Socket.close(socket)
 
 def send(socket: Socket, head: Bool, response: Http.Response) -> IO(Unit):
   do IO<Unit>:
-    sent : Socket & Result<&1, &1, U32 & String, Unit> <- TCP.send(socket, Http.render(response, head))
+    sent : Socket & Result<&1, &1, Transport.SendFailure(), Unit> <- TCP.send(socket, Http.render(response, head))
     send_result(sent)
 
 def respond(~C: Data, ~handler: C -> Http.Request -> IO(Http.Response), context: C, socket: Socket, +request: Http.Request, static: Bool) -> IO(Unit):

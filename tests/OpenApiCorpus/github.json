@@ -1,0 +1,5 @@
+[
+  ["simple-user", null, null],
+  ["rate-limit", {"limit":100,"remaining":99,"reset":1234,"used":1}, {}],
+  ["basic-error", {"message":"failed"}, {"message":true}]
+]

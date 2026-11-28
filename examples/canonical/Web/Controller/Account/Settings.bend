@@ -17,7 +17,10 @@ def page(account: Sql.Outcome(Maybe<&2, Journal.Settings>)) -> Api.MemberPageRes
 def action(context: Controller.SignedIn) -> IO(Api.MemberPageResponse):
   Controller.SignedIn{database, user, _} = context
   do IO<Api.MemberPageResponse>:
-    profile : Sql.Outcome(Maybe<&2, Journal.Settings>) <- Journal.settings(database, user)
+    profile <- sql(database) as Journal.Settings """
+      SELECT username, email, COALESCE(bio, '') AS bio, COALESCE(image, '') AS image
+      FROM users WHERE id = ${user}
+    """
     return page(profile)
 
 def redirect_profile(result: Sql.Outcome(Api.Username)) -> Api.SettingsResponse:

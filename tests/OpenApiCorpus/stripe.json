@@ -1,0 +1,5 @@
+[
+  ["address", {"city":"Lyon","country":null}, {"city":false}],
+  ["billing_details", {"address":{"city":"Lyon"},"name":null}, {"address":null}],
+  ["invoice_setting_custom_field", {"name":"abc","value":"é"}, {"name":"abc"}]
+]

@@ -1,0 +1,110 @@
+import Base
+import ./Parameters.bend as P
+import ./Schema.bend as Schema
+import ../Tooling/Document.bend as Doc
+import ../Tooling/Syntax.bend as Lex
+import ../../libs/http/Text.bend as Text
+import ../../libs/json/Json.bend as Json
+
+def entry(name: String, code: String) -> Json.Json:
+  Json.Arr{[Json.Str{name}, Json.Str{code}]}
+
+def exclusions(codes: List<&2, String>, +group: String, +fallback: Bool) -> String:
+  match codes:
+    case Nil{}: ""
+    case +key <> tail:
+      +suffix = exclusions(tail, group, fallback)
+      Lex.select(String, String.eq(key,"default") || (Bool.not(fallback) && Bool.not(String.starts_with(key, group))), _ => suffix, _ =>
+        Lex.select(String, String.ends_with(key,"XX"), _ =>
+          Text.choose(String, fallback, " && Bool.not(U32.is_eq(U32.div(s, 100), " ++ String.take(key,1n) ++ "))" ++ suffix, suffix), _ =>
+          " && Bool.not(U32.is_eq(s, " ++ key ++ "))" ++ suffix))
+
+def status(+name: String, +key: String, codes: List<&2, String>) -> Json.Json:
+  +fallback = String.eq(key,"default")
+  +group = String.take(key,1n)
+  low = Text.choose(String, fallback, "100", group ++ "00")
+  high = Text.choose(String, fallback, "599", group ++ "99")
+  checks = "U32.is_ge(s, " ++ low ++ ") && U32.is_le(s, " ++ high ++ ")" ++ exclusions(codes,group,fallback)
+  entry(name, Schema.refinement(name, "U32", "s", checks, "Invalid " ++ name, "value") ++
+    "\n\ndef http_" ++ name ++ "(status: " ++ name ++ ") -> U32:\n  " ++ name ++ "{s, _} = status\n  s")
+
+type HeaderCode is Data:
+  HeaderCode{bindings: List<&2, String>, steps: List<&2, String>, last: String}
+
+def apply_header(tail: HeaderCode, var: String, line: String) -> HeaderCode:
+  HeaderCode{vars, lines, last} = tail
+  HeaderCode{var <> vars, line <> lines, last}
+
+def header_calls(xs: List<&2, P.Parameter>, +i: Nat, +previous: String) -> HeaderCode:
+  match xs:
+    case Nil{}: HeaderCode{[], [], previous}
+    case P.Parameter{wire, _, kind, +show, _, required, _} <> rest:
+      +label = Json.quote(wire)
+      +var = "v" ++ Nat.show(i)
+      +next = "r" ++ Nat.show(i)
+      expression = Text.choose(String, required,
+        "Controller.with_header(Text.Field{" ++ label ++ ", " ++ show ++ "(" ++ var ++ ")}, " ++ previous ++ ")",
+        "Contract.optional_header(~" ++ kind ++ ", ~" ++ show ++ ", " ++ label ++ ", " ++ var ++ ", " ++ previous ++ ")")
+      apply_header(header_calls(rest,Nat.add(i,1n),next), var, "  " ++ next ++ " = " ++ expression)
+
+def header_body(code: HeaderCode, +name: String, fields: List<&2, String>) -> Json.Json:
+  HeaderCode{vars, calls, last} = code
+  entry(name, "type " ++ name ++ " is Data:\n  " ++ name ++ "{" ++ String.join(fields,", ") ++ "}\n\ndef with_" ++ name ++
+    "(headers: " ++ name ++ ", response: Controller.Response) -> Controller.Response:\n  " ++ name ++ "{" ++ String.join(vars,", ") ++
+    "} = headers\n" ++ String.join(calls,"\n") ++ "\n  " ++ last)
+
+type Body is Data:
+  Body{field: String, args: String, expression: String}
+
+def body(+media: String, +code: String, typ: String, encoder: String) -> Body:
+  match media:
+    case "redirect": Body{"target: Contract.Redirect<Destination>", "v", "Contract.redirect(~Destination, ~location, v)"}
+    case "": Body{"", "", "Contract.empty(" ++ code ++ ")"}
+    case "text/html":
+      +render : String = "Controller.render(name, body)"
+      Body{"title: String, body: Html.Html","name, body", Text.choose(String,String.eq(code,"200"),render,"Controller.WithStatus{" ++ code ++ ", " ++ render ++ "}")}
+    case "text/plain": Body{"text: String","v","Controller.text(" ++ code ++ ", v)"}
+    case _:
+      fn = Text.choose(String, String.eq(String.to_lower(media),"application/json"), "Contract.json(" ++ code,
+        "Contract.json_as(" ++ code ++ ", " ++ Json.quote(media))
+      Body{"value: " ++ typ, "v", fn ++ ", (" ++ encoder ++ ")(v))"}
+
+def pure_response(expr: String) -> String:
+  "IO.pure(Controller.Response, " ++ expr ++ ")"
+
+def with_headers(+expr: String, +name: String, redirect: Bool) -> String:
+  match redirect:
+    case True{}: "IO.bind(Controller.Response, Controller.Response, " ++ expr ++ ", r => " ++ pure_response("with_" ++ name ++ "(headers, r)") ++ ")"
+    case False{}: pure_response("with_" ++ name ++ "(headers, " ++ expr ++ ")")
+
+def join(a: String, b: String) -> String:
+  match a b:
+    case "" _: b
+    case _ "": a
+    case _ _: a ++ ", " ++ b
+
+def variant(body: Body, +tag: String, +status: String, +headers: String, +redirect: Bool) -> Json.Json:
+  Body{fields, args, +result} = body
+  prefix = Text.choose(String, String.is_empty(status), "", "status: " ++ status)
+  suffix = Text.choose(String, String.is_empty(headers), "", "headers: " ++ headers)
+  bindings = join(join(Text.choose(String, String.is_empty(status), "", "status"), args), Text.choose(String, String.is_empty(headers), "", "headers"))
+  expr = Lex.select(String, String.is_empty(headers), _ => Text.choose(String, redirect, result, pure_response(result)), _ => with_headers(result, headers, redirect))
+  entry("  " ++ tag ++ "{" ++ join(join(prefix, fields),suffix) ++ "}", "    case " ++ tag ++ "{" ++ bindings ++ "}: " ++ expr)
+
+def output(+tag: String, +key: String, codes: List<&2, String>, +headers: List<&2, P.Parameter>, +media: String, typ: String, encoder: String) -> Json.Json:
+  +dynamic = String.eq(key,"default") || String.ends_with(key,"XX")
+  +has_headers = Bool.not(List.is_empty(&2, P.Parameter, headers))
+  +sn = Text.choose(String,dynamic,tag ++ "Status","")
+  +hn = Text.choose(String,has_headers,tag ++ "Headers","")
+  code = Text.choose(String,dynamic,"http_" ++ sn ++ "(status)",key)
+  Json.Arr{[Lex.select(Json.Json,dynamic,_ => status(sn,key,codes),_ => Json.Null{}),
+    Lex.select(Json.Json,has_headers,_ => header_body(header_calls(headers,0n,"response"),hn,P.fields(headers)),_ => Json.Null{}),
+    variant(body(media,code,typ,encoder),tag,sn,hn,String.eq(media,"redirect"))]}
+
+def build(args: List<&2, Json.Json>) -> Result<&2, &2, String, Json.Json>:
+  match args:
+    case Json.Str{tag} <> Json.Str{key} <> Json.Arr{codes} <> Json.Arr{params} <> Json.Str{media} <> Json.Str{typ} <> Json.Str{encoder} <> Nil{}:
+      do Result<&2, &2, String, Json.Json>:
+        headers : List<&2, P.Parameter> <- P.all(params)
+        return output(tag,key,Doc.strings(codes),headers,media,typ,encoder)
+    case _: Fail{"Invalid response descriptor"}

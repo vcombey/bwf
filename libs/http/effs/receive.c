@@ -93,4 +93,10 @@ Term receive_run(Env e, Term* f, IoWork* w) {
   w->data=io_mem(malloc((size_t)w->word+16385));
   return io_work(w,bwf_receive_call,bwf_receive_pack);
 }
-static void __attribute__((constructor)) receive_use(void) { io_eff(CID_RECEIVE,receive_run,0); }
+static void __attribute__((constructor)) receive_use(void) {
+#ifdef CID_UNIT
+  io_eff(CID_RECEIVE, receive_run, 0);
+#else
+  io_eff(CID(receive), receive_run);
+#endif
+}

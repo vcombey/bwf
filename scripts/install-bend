@@ -1,0 +1,67 @@
+#!/bin/sh
+set -eu
+
+root=$1
+provided=${2:-}
+version=2.0.40
+directory="$root/.bwf/toolchains"
+destination="$directory/$version"
+compiler="$destination/bin/bend"
+
+if [ -x "$compiler" ]; then
+    printf '%s\n' "$compiler"
+    exit 0
+fi
+
+case "$(uname -s)/$(uname -m)" in
+    Darwin/arm64)
+        target=darwin-arm64
+        checksum=b2be003b041eb6cfc65326be18f79eb2e0bae2189be79a18c507e661b4b6900b ;;
+    Darwin/x86_64)
+        target=darwin-x64
+        checksum=9229c8bdd0a93f63fa45cc5af5e9e56389ebb620d655920915daf966c6ca561c ;;
+    Linux/aarch64)
+        target=linux-arm64
+        checksum=2f42a6fa34ecdaa71ae105e5fa734f9a07e129d333e45448ab6d2ff03a837570 ;;
+    Linux/x86_64)
+        target=linux-x64
+        checksum=c9ff8d67bd903fb6ad9a26b43d8a62c01021de82a44d55ce4a3dcd4732113d6b ;;
+    *)
+        echo "No pinned native Bend binary is published for this platform" >&2
+        exit 1 ;;
+esac
+
+mkdir -p "$directory"
+scratch=$(mktemp -d "$directory/.download.XXXXXXXX")
+cleanup() {
+    find "$scratch" -depth -delete
+}
+trap cleanup EXIT
+trap 'exit 1' HUP INT TERM
+
+archive=${provided:-"$scratch/bend.tar.gz"}
+if [ -z "$provided" ]; then
+    release="bend-$version-$target.tar.gz"
+    curl -fLsS --retry 2 -o "$archive" "https://github.com/bendlang/bend/releases/download/v$version/$release"
+fi
+if command -v sha256sum >/dev/null 2>&1; then
+    actual=$(sha256sum < "$archive")
+else
+    actual=$(shasum -a 256 < "$archive")
+fi
+if [ "${actual%% *}" != "$checksum" ]; then
+    echo "Bend release archive checksum mismatch" >&2
+    exit 1
+fi
+tar -xzf "$archive" -C "$scratch"
+test -x "$scratch/bend/bin/bend"
+
+# The parent-directory form of mv resolves the target to $directory/$version.
+# The first rename publishes a complete tree. Concurrent renames onto an
+# existing nonempty directory fail without nesting a second copy inside it.
+mv "$scratch/bend" "$scratch/$version"
+if ! mv "$scratch/$version" "$directory/" 2>/dev/null && [ ! -x "$compiler" ]; then
+    echo "Could not publish the verified Bend installation to $destination" >&2
+    exit 1
+fi
+printf '%s\n' "$compiler"

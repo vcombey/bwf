@@ -29,7 +29,10 @@ def display(+database: String, +viewer: String, query: Api.HomeQuery) -> IO(Api.
   label = Text.choose(String, following || String.is_empty(tag), "", "#" ++ tag)
   do IO<Api.FeedResponse>:
     rows : Sql.Outcome(List<&2, Journal.Entry>) <- Journal.entries(database, viewer, Journal.Filter{tag, "", "", following, Journal.offset_of(page)})
-    tags : Sql.Outcome(List<&2, String>) <- Journal.tags(database)
+    tags <- sql(database) """
+      SELECT COALESCE(tag, '') FROM articles CROSS JOIN LATERAL unnest(tags) AS tag
+      WHERE tag <> '' GROUP BY tag ORDER BY count(*) DESC, tag LIMIT 40
+    """
     return rendered(rows, tags, signed, label, Pages.Home{selected_tag, selected_feed}, page)
 
 def action(visitor: Contract.Visitor, query: Api.HomeQuery) -> IO(Api.FeedResponse):

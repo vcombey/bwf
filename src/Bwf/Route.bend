@@ -8,14 +8,17 @@ type Route<-A: Data> is Type:
 def static(method: String, path: String) -> Route<Unit>:
   Route{method, path, fields => Done{Unit{}}, value => []}
 
-def capture_segment(+pattern: String, actual: String) -> Result<&2, &2, String, List<&2, Text.Field>>:
-  match pattern:
-    case SCon{':', name}:
+def capture_part(dynamic: Bool, pattern: String, actual: String) -> Result<&2, &2, String, List<&2, Text.Field>>:
+  match dynamic:
+    case True{}:
       do Result<&2, &2, String, List<&2, Text.Field>>:
         decoded : String <- Text.decode(actual, False{})
-        return [Text.Field{name, decoded}]
-    case _:
+        return [Text.Field{String.drop(pattern, 1n), decoded}]
+    case False{}:
       Text.choose(Result<&2, &2, String, List<&2, Text.Field>>, String.eq(pattern, actual), Done{[]}, Fail{"Not found"})
+
+def capture_segment(+pattern: String, actual: String) -> Result<&2, &2, String, List<&2, Text.Field>>:
+  capture_part(String.starts_with(pattern, ":"), pattern, actual)
 
 def capture(pattern: List<&2, String>, path: List<&2, String>) -> Result<&2, &2, String, List<&2, Text.Field>>:
   match pattern path:

@@ -1,38 +1,45 @@
 # Bwf — Bend Web Framework
 
-A native, HTML-first web framework inspired by `~/iwf`, adapted to **Bend 2.0.20**.
+An HTML-first web framework inspired by `~/iwf`, adapted to **Bend 2.0.20**.
 Application controllers, routes, forms, HTML, JSON, sessions and SQL contracts compile to
 Bend. The Journal imports its OpenAPI 3.1 contract for URL templates, controller signatures and typed responses. Small native effects provide byte-safe HTTP framing, libpq and cryptography.
-Python is development tooling only; it is not in the request path.
 
 ## Run
 
-Requires Bend 2.0.20, clang, PostgreSQL, libpq and OpenSSL 3. The installed Bend
-compiler targets native C for this framework. The pure libraries also run on the
-JavaScript target; native effects deliberately reject that target.
+Development runs the Journal as JavaScript on Bun. Install Bun, clang, PostgreSQL,
+libpq and OpenSSL 3. Bwf installs the pinned Bend 2.0.40 compiler locally on the
+first use. The separate Bend 2.0.20 reference checker on PATH is
+used by `scripts/bwf check` and the reference test suite.
 
-The OpenAPI build step uses Python 3.10+ and PyYAML.
+The `scripts/bwf` launcher runs the Bend CLI. Its compiler handles BSX, TypedSQL,
+database models and OpenAPI contracts. The development tools manage assets,
+recompilation, PostgreSQL, migrations and framework packaging. YAML imports require libyaml and its headers.
 The reference application also uses Node.js 20 or later and npm to build its
 Tailwind stylesheet and prepare its Markdown assets. Install the locked dependencies, then start the application and its
 dedicated local PostgreSQL database.
 
 ```sh
-python3 -m venv .bwf/venv
-source .bwf/venv/bin/activate
-python -m pip install -r requirements.txt
 npm ci
+scripts/bwf install-compiler
 scripts/bwf dev
 # http://127.0.0.1:18088
 ```
 
 The command initializes `.bwf/postgres` on first use, applies migrations and builds
-the server. `Ctrl+C` stops the web server and leaves PostgreSQL running for the
+the server. Leave it running while editing. Changing a BSX view, including a text label,
+recompiles the application and restarts Bun. Controller and SQL edits follow
+the same path. The watcher keeps the checked Base and Bwf declarations in memory and
+checks every application declaration after each edit. A change to the framework
+refreshes its cache. Use `scripts/bwf dev --target native` for native development.
+Measure view and controller saves with `tests/run-bend DevReload --controller`.
+Add `--target native` to benchmark the native executable.
+`Ctrl+C` stops the web server and leaves PostgreSQL running for the
 next launch. To select a PostgreSQL installation, set `BWF_PG_BIN` to its `bin`
 directory. For a separate **dedicated development database**, use:
 
 ```sh
 export DATABASE_URL='host=127.0.0.1 port=5432 dbname=bwf connect_timeout=3'
-scripts/bwf migrate
+scripts/bwf-migrate
 scripts/bwf serve
 # http://127.0.0.1:18088
 ```

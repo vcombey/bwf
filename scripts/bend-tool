@@ -1,0 +1,85 @@
+#!/bin/sh
+set -eu
+root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+tool=$1
+shift
+case "$tool" in
+    HttpSmoke|JournalSmoke|IhpSql|IhpSuite|OpenApiTests|OpenApiFuzz|OpenApiCorpus|FrameworkPackage|DevReload|DevTypecheck|SqlModels|TypedSqlChecks|NativeCache) source="$root/tests/$tool" ;;
+    *) source="$root/scripts/$tool" ;;
+esac
+sha256() {
+    if command -v sha256sum >/dev/null 2>&1; then sha256sum; else shasum -a 256; fi
+}
+compiler="$root/.bwf/toolchains/2.0.40/bin/bend"
+if [ ! -x "$compiler" ]; then
+    if [ "$(bend version 2>/dev/null || true)" = "bend 2.0.40" ]; then
+        compiler=$(command -v bend)
+    else
+        compiler=$("$root/scripts/install-bend" "$root")
+    fi
+fi
+# Hash the local imports actually compiled into this host tool, including C effects.
+# Use paths relative to the project so moving the checkout preserves the key.
+caller=$PWD
+cd "$root"
+dependencies=$(awk -v entry="${source#"$root"/}/Main.bend" '
+function visit(path,   count,parts,i,key,folder,line,ref,status) {
+    count = split(path, parts, "/")
+    for (i=1; i<=count; i++) {
+        if (parts[i]=="." || parts[i]=="") continue
+        if (parts[i]=="..") { sub(/[^\/]+\/$/, "", key); continue }
+        key = key parts[i] "/"
+    }
+    sub(/\/$/, "", key)
+    if (seen[key]++) return
+    print key
+    if (key !~ /\.bend$/) return
+    folder = key
+    sub(/[^\/]+$/, "", folder)
+    while ((status = (getline line < key)) > 0) {
+        if (line !~ /^[ \t]*import[ \t]+"?\.\.?\//) continue
+        ref = line
+        sub(/^[ \t]*import[ \t]+"?/, "", ref)
+        sub(/[" \t].*$/, "", ref)
+        visit(folder ref)
+    }
+    close(key)
+    if (status < 0) exit 1
+}
+BEGIN { visit(entry) }')
+fingerprint() {
+    uname -sm
+    sha256 < "$compiler"
+    printf '%s\n' "$dependencies" | LC_ALL=C sort | while IFS= read -r path; do
+        printf '%s\n' "$path"
+        sha256 < "$path" || exit 1
+    done
+}
+inputs=$(fingerprint)
+key=$(printf '%s\n' "$inputs" | sha256)
+cache="$root/.bwf/tools"
+runner="$cache/$tool-${key%% *}"
+if [ ! -x "$runner" ]; then
+    mkdir -p "$cache"
+    (
+        if command -v flock >/dev/null 2>&1; then flock -x 9; fi
+        [ ! -x "$runner" ] || exit 0
+        # An editor save while waiting for the lock changes the cache key.
+        [ "$(fingerprint)" = "$inputs" ] || exit 0
+        pending=$(mktemp -d "$cache/.tool.XXXXXXXX")
+        trap 'rm -rf "$pending"' EXIT
+        "$compiler" "$source/Main.bend" -o "$pending/tool"
+        [ "$(fingerprint)" = "$inputs" ] || exit 0
+        mv -f "$pending/tool" "$runner"
+    ) 9>"$runner.lock"
+    if [ ! -x "$runner" ]; then
+        cd "$caller"
+        exec "$root/scripts/bend-tool" "$tool" "$@"
+    fi
+fi
+if [ "$#" -eq 1 ] && [ "$1" = --binary ]; then
+    printf '%s\n' "$runner"
+    exit 0
+fi
+cd "$caller"
+exec "$runner" "$@"

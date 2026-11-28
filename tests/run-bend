@@ -1,0 +1,108 @@
+#!/bin/sh
+set -eu
+root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+tool=$1
+shift
+case "$tool" in
+    DevReload|DevBench) parent=/tmp ;;
+    OpenApiTests|OpenApiFuzz|OpenApiCorpus) parent="$root/examples/openapi" ;;
+    IhpSql|FrameworkPackage|DevTypecheck|SqlModels|TypedSqlChecks|NativeCache) parent=${TMPDIR:-/tmp} ;;
+    *) echo "Unknown test suite: $tool" >&2; exit 1 ;;
+esac
+suite=$tool
+[ "$tool" != IhpSql ] || suite=IhpSuite
+[ "$tool" != DevBench ] || suite=DevReload
+binary=$("$root/scripts/bend-tool" "$suite" --binary)
+case "$tool" in
+    OpenApiTests|OpenApiFuzz|OpenApiCorpus)
+        # Keep one-time compiler builds outside the deadline for each test case.
+        for compiler in OpenApi OpenApiGraph OpenApiCode OpenApiYaml; do
+            "$root/scripts/bend-tool" "$compiler" --binary >/dev/null
+        done ;;
+esac
+scratch=$(mktemp -d "$parent/bwftestXXXXXXXX")
+worker=
+fixture=$scratch
+stop_fixture() {
+    if [ -n "$worker" ]; then
+        kill "$worker" 2>/dev/null || true
+        wait "$worker" 2>/dev/null || true
+        worker=
+    fi
+    if [ "$suite" = DevReload ] && [ -f "$fixture/.bwf/postgres/postmaster.pid" ]; then
+        pg=$("$root/scripts/bend-tool" BuildPostgres locate "$fixture/.bwf/postgres/PG_VERSION") || return 1
+        "$pg/pg_ctl" -D "$fixture/.bwf/postgres" -m fast -w stop >/dev/null || return 1
+    fi
+}
+cleanup() {
+    stop_fixture || return 1
+    rm -rf -- "$scratch"
+}
+start_fixture() {
+    (
+        cd "$fixture"
+        set -- dev
+        while IFS= read -r flag; do set -- "$@" "$flag"; done < flags
+        exec scripts/bwf "$@"
+    ) >"$fixture/dev.log" 2>&1 &
+    worker=$!
+}
+trap cleanup EXIT
+trap 'exit 1' HUP INT TERM
+if [ "$tool" = DevReload ]; then
+    fixture=$(cd "$scratch" && pwd -P)
+    "$binary" prepare "$root" "$fixture" "$@"
+    start_fixture
+    "$binary" probe "$fixture" "$worker" "$@"
+elif [ "$tool" = DevBench ]; then
+    scratch=$(cd "$scratch" && pwd -P)
+    "$binary" bench-config "$scratch" "$@"
+    export BWF_BENCH_PHASES=1
+    while IFS= read -r target; do
+        fixture="$scratch/$target"
+        "$binary" bench-prepare "$root" "$fixture" "$target"
+        start_fixture
+        "$binary" bench-probe "$fixture" "$worker" "$target" "$@"
+        stop_fixture
+    done <"$scratch/targets"
+elif [ "$tool" = DevTypecheck ]; then
+    version=2.0.40
+    native=$("$root/scripts/install-bend" "$root")
+    compiler=$("$root/scripts/bend-tool" Dialect bun-base "$native" "$version")
+    sources=$("$root/scripts/bend-tool" Dialect checker "$compiler" "$root/scripts/bend-dev-checker.patch" "$version")
+    BEND_LIB="$scratch/lib" BEND_HUB=http://127.0.0.1:1
+    export BEND_LIB BEND_HUB
+    mkfifo "$scratch/requests" "$scratch/replies"
+    bun "$root/scripts/checker_worker.ts" "$sources" <"$scratch/requests" >"$scratch/replies" &
+    worker=$!
+    "$binary" "$compiler" "$scratch" 3>"$scratch/requests" 4<"$scratch/replies"
+elif [ "$tool" = IhpSql ]; then
+    "$binary" suite "$root" "$scratch" "$@"
+elif [ "$tool" = TypedSqlChecks ]; then
+    supervisor=$("$root/scripts/bend-tool" BuildPostgres --binary)
+    postgres=$("$supervisor" locate '')
+    runner=$("$root/scripts/bend-tool" Migrate --binary)
+    metadata=$("$root/scripts/bend-tool" SqlMetadata --binary)
+    cp -R "$root/examples/canonical/Application/Migrations" "$scratch/migrations"
+    mkfifo "$scratch/requests" "$scratch/replies"
+    "$supervisor" session "$postgres" "$scratch/migrations" "$runner" <"$scratch/requests" >"$scratch/replies" &
+    worker=$!
+    "$binary" "$root" "$(cd "$scratch" && pwd -P)" "$metadata" "$postgres" 3>"$scratch/requests" 4<"$scratch/replies"
+    wait "$worker"
+    worker=
+    [ ! -e "$(cat "$scratch/last-cluster")" ]
+elif [ "$tool" = SqlModels ]; then
+    supervisor=$("$root/scripts/bend-tool" BuildPostgres --binary)
+    postgres=$("$supervisor" locate '')
+    mkfifo "$scratch/owner" "$scratch/socket"
+    "$supervisor" "$postgres" <"$scratch/owner" >"$scratch/socket" &
+    worker=$!
+    exec 3>"$scratch/owner"
+    IFS= read -r socket <"$scratch/socket"
+    DATABASE_URL="postgresql:///postgres?host=$socket&port=55492&connect_timeout=3"
+    export DATABASE_URL
+    "$root/scripts/bend-tool" Migrate "$root/examples/canonical/Application/Migrations" "$socket/postgres"
+    "$binary" "$root" "$(cd "$scratch" && pwd -P)" 3>&-
+else
+    "$binary" "$root" "$(cd "$scratch" && pwd -P)" "$@"
+fi

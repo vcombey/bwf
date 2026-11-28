@@ -1,0 +1,74 @@
+import Base
+import ./Paths.bend as Paths
+import ./Session.bend as S
+import ./Types.bend as Types
+import ../Tooling/Document.bend as Doc
+import ../../libs/json/Json.bend as Json
+
+def digits(s: String) -> Bool:
+  match s:
+    case SNil{}: True{}
+    case SCon{c,tail}: Char.is_digit(c) && digits(tail)
+
+def version(parts: List<&2,String>) -> Bool:
+  match parts:
+    case "3" <> minor <> +patch <> Nil{}: S.contains(["0","1"],minor) && Bool.not(String.is_empty(patch)) && digits(patch)
+    case _: False{}
+
+def string(value: Json.Json) -> Bool:
+  match value:
+    case Json.Str{_}: True{}
+    case _: False{}
+
+def declarations(xs: List<&2,Json.Json>, +col: Nat) -> List<&2,String>:
+  match xs:
+    case Nil{}: []
+    case row <> rest: Doc.text(S.at(row,col)) <> declarations(rest,col)
+
+def families(xs: Doc.Fields) -> List<&2,Json.Json>:
+  match xs:
+    case (key,Json.Arr{+rows}) <> tail:
+      +name = key ++ "Response"
+      typ = "type " ++ name ++ " is Data:\n" ++ String.join(declarations(rows,0n),"\n")
+      fn = "def render_" ++ name ++ "(response: " ++ name ++ ") -> IO(Controller.Response):\n  match response:\n" ++ String.join(declarations(rows,1n),"\n")
+      Json.Str{typ} <> Json.Str{fn} <> families(tail)
+    case _: []
+
+def redirects(xs: List<&2,Json.Json>) -> Bool:
+  match xs:
+    case Nil{}: False{}
+    case Json.Str{source} <> rest: String.contains(source,"Contract.redirect(") || redirects(rest)
+    case _ <> rest: redirects(rest)
+
+def all(name: String) -> S.Job<List<&2,Json.Json>>:
+  do S.Job<List<&2,Json.Json>>:
+    obj : Json.Json <- S.table(name)
+    return S.values(S.fields(obj))
+
+def source(modules: Json.Json, document: String) -> S.Job<Json.Json>:
+  do S.Job<Json.Json>:
+    enums : Json.Json <- S.table("enums")
+    defs : List<&2,Json.Json> <- all("definitions")
+    bodies : List<&2,Json.Json> <- all("bodies")
+    ops : List<&2,Json.Json> <- all("operations")
+    writers : List<&2,Json.Json> <- all("writers")
+    readers : List<&2,Json.Json> <- all("readers")
+    proofs : List<&2,Json.Json> <- all("replyDefinitions")
+    fs : Json.Json <- S.table("families")
+    +replies : List<&2,Json.Json> = families(S.fields(fs))
+    chunks : List<&2,Json.Json> = List.append(&2,Json.Json,writers,List.append(&2,Json.Json,readers,List.append(&2,Json.Json,proofs,replies)))
+    code : Json.Json <- S.emit("module",[Json.Arr{S.entries(S.fields(modules))},Json.Str{document},Json.Arr{S.entries(S.fields(enums))},
+      Json.Arr{defs},Json.Arr{bodies},Json.Arr{ops},Json.Arr{chunks},Json.Boolean{redirects(replies)}])
+    forms : Json.Json <- S.table("forms")
+    return Json.Arr{[code,Json.Obj{S.fields(forms)}]}
+
+def compile(+doc: Json.Json, imports: Json.Json, document: String) -> S.Job<Json.Json>:
+  +info = Doc.get(doc,"info")
+  +paths = Doc.get(doc,"paths")
+  do S.Job<Json.Json>:
+    S.require(version(String.split(S.string(doc,"openapi"),'.')),"Expected OpenAPI 3.0.x or 3.1.x")
+    S.require(string(Doc.get(info,"title")) && string(Doc.get(info,"version")),"Expected info.title and info.version strings")
+    S.require(Bool.not(Paths.present(Doc.get(doc,"webhooks"))),"Unsupported webhooks")
+    S.require(Types.object(paths),"Expected OpenAPI paths")
+    Paths.paths(S.fields(paths),Doc.get(doc,"security"),[])
+    source(imports,document)

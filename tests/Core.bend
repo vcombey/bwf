@@ -26,8 +26,13 @@ def slug(fields: List<&2, Text.Field>) -> Result<&2, &2, String, String>:
 def article() -> Route.Route<String>:
   Route.Route{"GET", "/articles/:slug", slug, s => [Text.Field{"slug", s}]}
 
+def wire(parts: String & String, head: String, body: String) -> Bool:
+  (h, b) = parts
+  String.eq(h, head) && String.eq(b, body)
+
 def main() -> IO(Unit):
   do IO<Unit>:
+    check(wire(Http.split_wire("a\r\r\n\r\nb\r\n\r\nc"), "a\r", "b\r\n\r\nc") && wire(Http.split_wire("é\r\n\r"), "é\r\n\r", ""), "first complete HTTP header boundary")
     check(String.eq(Html.escape("<a href=\"x\">'&"), "&lt;a href=&quot;x&quot;&gt;&#39;&amp;"), "HTML escaping")
     check(String.eq(Text.encode("café/😀"), "caf%C3%A9%2F%F0%9F%98%80"), "UTF-8 URL encoding")
     check(decoded(Text.decode("caf%C3%A9%2F%F0%9F%98%80", False{}), "café/😀"), "UTF-8 URL decoding")
