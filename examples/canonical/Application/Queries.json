@@ -1,0 +1,8 @@
+[
+  {"name":"list_articles","sql":"select id,title,body,author_id from articles order by created_at desc limit 100","params":[]},
+  {"name":"find_article","sql":"select id,title,body,author_id from articles where id=$1","params":["id"]},
+  {"name":"create_article","sql":"insert into articles(id,author_id,title,body) values($1,$2,$3,$4) returning id,title,body,author_id","params":["id","author_id","title","body"]},
+  {"name":"delete_article","sql":"delete from articles where id=$1 and author_id=$2 returning id","params":["id","author_id"]},
+  {"name":"find_user","sql":"select id,password_hash from users where email=$1","params":["email"]},
+  {"name":"create_user","sql":"insert into users(id,email,password_hash) values($1,$2,$3) returning id","params":["id","email","password_hash"]}
+]

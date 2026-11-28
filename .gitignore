@@ -1,0 +1,5 @@
+/build/
+/.bwf/
+__pycache__/
+*.pyc
+.env
