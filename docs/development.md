@@ -17,7 +17,7 @@ there become available as soon as the server can read them.
 
 ## OpenAPI URL templates in BSX
 
-Import a local OpenAPI 3.1 YAML or JSON file with a Bend module alias. The Bwf build compiles it in the same staging directory as the views. Install PyYAML with the repository's `requirements.txt`.
+Import a local OpenAPI 3.0.x or 3.1.x YAML or JSON file with a Bend module alias. The Bwf build compiles it in the same staging directory as the views. Install PyYAML with the repository's `requirements.txt`.
 
 ```jsx
 import ../../docs/examples/articles.openapi.yaml as Api
@@ -32,7 +32,9 @@ The path selects an operation together with the form method. A link selects GET.
 
 The imported module exposes `route_updateArticle()` for the Bwf router, `url_updateArticle(...)` for callers writing plain Bend, and typed path, query and URL-encoded form decoders. The same contract supplies `document_json()` for the documentation endpoint. The example uses a nominal `Api.ArticleId`, a checked `Api.UpdateArticlePage` and an enum `Api.ArticleSort`. For dynamic values use `Api.make_ArticleId(text)` and `Api.make_UpdateArticlePage(number)`, which return a Bend Result. Literal values satisfying a nominal type's constraints can use its constructor with `Unit{}` as proof.
 
-This compiler supports local JSON Pointer references, whole-segment captures, scalar query values, flat URL-encoded forms, booleans, strings, string enums, unsigned 32-bit integers with explicit bounds (or format `uint32`), length limits, string exclusions and the slug pattern in the example. Unsupported parameter constraints and serialization styles fail the build. URL templates target literal form methods and internal anchor hrefs. Closed-form field checks cover visible controls and directly called BSX field components. The generated body decoder checks submitted fields, including data from composed components. Responses are generated tagged unions keyed by HTTP status and media type. The compiler supports HTML, text, empty replies, a 303 Location referring to a GET operation, and JSON scalars, arrays and records with required or optional properties. JSON request bodies use the same schema types as JSON responses. A contract can opt into a common reply type for several operations with identical responses using `x-bwf-response-type`.
+The compiler resolves local JSON Pointers and generates URL builders for whole-segment captures, scalar query parameters and flat URL-encoded forms. The supported refinements include integer bounds, string length, string enums, exclusions and the slug pattern in the example. URL templates target literal form methods and internal anchor hrefs. Closed-form field checks cover visible controls and directly called BSX field components. The body decoder also checks submitted fields at runtime.
+
+Responses are Bend variants keyed by HTTP status and media type. Supported outputs include HTML, text, empty replies, typed 303 redirects to GET operations and JSON. JSON inputs and outputs share component types. A contract can opt into a common reply type for operations with identical responses using `x-bwf-response-type`. For nullability, numbers, dictionaries, unions, format semantics and measured coverage, see [OpenAPI compatibility](openapi-compatibility.md).
 
 Provide an exhaustive Bend function `handler(op: Api.Operation) -> Api.Handler(op)` and mount it with `Api.mount(~handler)`. Each branch receives the access context, captures, query record and body specified by its operation. The Journal configures middleware with `x-bwf-access` and serves the same contract at `/docs/openapi.json`. See the [controller walkthrough](controller.md). When a static path such as `/articles/new` shares a prefix with `/articles/{id}`, reserve `new` in the ID schema. The router gives the static segment precedence in either binding order.
 

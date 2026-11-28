@@ -1,5 +1,6 @@
-"""Compile local OpenAPI 3.1 path/query contracts into typed Bend URL builders."""
+"""Compile local OpenAPI 3.0 and 3.1 path/query contracts into typed Bend URL builders."""
 
+from collections import Counter
 from dataclasses import dataclass
 import json
 import re
@@ -18,6 +19,20 @@ BUILTINS = {
     'number': ('String', 'Url.string', 'Url.parse_string'),
     'integer': ('U32', 'U32.show', 'Url.parse_u32'),
 }
+
+
+def enum_definition(name, tags, values):
+    return [
+        f'type {name} is Data:',
+        *(f'  {tag}{{}}' for tag in tags),
+        f'\ndef encode_{name}(value: {name}) -> String:',
+        '  match value:',
+        *(f'    case {tag}{{}}: {literal(v)}' for tag, v in zip(tags, values)),
+        f'\ndef decode_{name}(s: String) -> Result<&2, &2, String, {name}>:',
+        '  match s:',
+        *(f'    case {literal(v)}: Done{{{tag}{{}}}}' for tag, v in zip(tags, values)),
+        f'    case _: Fail{{"Invalid {name}"}}',
+    ]
 
 
 def literal(s):
@@ -54,10 +69,33 @@ def load_document(path, text):
 
     # OpenAPI YAML uses JSON-style booleans. In particular, on/off are wire strings.
     Loader.yaml_implicit_resolvers = {
-        char: [(tag, regex) for tag, regex in entries if tag not in ('tag:yaml.org,2002:bool', 'tag:yaml.org,2002:timestamp')]
+        char: [
+            (tag, regex)
+            for tag, regex in entries
+            if tag
+            not in (
+                'tag:yaml.org,2002:bool',
+                'tag:yaml.org,2002:timestamp',
+                'tag:yaml.org,2002:int',
+                'tag:yaml.org,2002:float',
+            )
+        ]
         for char, entries in yaml.SafeLoader.yaml_implicit_resolvers.items()
     }
     Loader.add_implicit_resolver('tag:yaml.org,2002:bool', re.compile(r'^(?:true|false)$', re.I), list('tTfF'))
+    int_tag = 'tag:yaml.org,2002:int'
+    float_tag = 'tag:yaml.org,2002:float'
+    Loader.add_implicit_resolver(
+        int_tag, re.compile(r'^(?:[-+]?[0-9]+|0o[0-7]+|0x[0-9a-fA-F]+)$'), list('-+0123456789')
+    )
+    Loader.add_constructor(
+        int_tag, lambda loader, node: int(node.value, 0 if node.value.startswith(('0o', '0x')) else 10)
+    )
+    Loader.add_implicit_resolver(
+        float_tag,
+        re.compile(r'^[-+]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][-+]?[0-9]+)?$'),
+        list('-+.0123456789'),
+    )
     try:
         return yaml.load(text, Loader=Loader)
     except yaml.YAMLError as error:
@@ -81,18 +119,24 @@ def excluded_strings(schema):
 
 
 def integer_bounds(schema):
-    ranges = {None: (None, None), 'uint32': (0, 2**32-1), 'int32': (-2**31, 2**31-1), 'int64': (-2**63, 2**63-1)}
+    ranges = {
+        None: (None, None),
+        'unix-time': (None, None),
+        'uint32': (0, 2**32 - 1),
+        'int32': (-(2**31), 2**31 - 1),
+        'int64': (-(2**63), 2**63 - 1),
+    }
     if schema.get('format') not in ranges:
         raise ValueError(f'Unsupported integer format {schema.get("format")}')
     lower, upper = ranges[schema.get('format')]
     for key in ('minimum', 'maximum'):
         if key in schema and type(schema[key]) is not int:
             raise ValueError(f'Expected integer {key}')
-    lo = max((v for v in (lower,schema.get('minimum')) if v is not None),default=None)
-    hi = min((v for v in (upper,schema.get('maximum')) if v is not None),default=None)
+    lo = max((v for v in (lower, schema.get('minimum')) if v is not None), default=None)
+    hi = min((v for v in (upper, schema.get('maximum')) if v is not None), default=None)
     if lo is not None and hi is not None and hi < lo:
         raise ValueError('Empty integer interval')
-    return lo,hi
+    return lo, hi
 
 
 def accepts(schema, text):
@@ -303,6 +347,7 @@ class Contract:
         if doc.get('webhooks'):
             raise ValueError('Unsupported webhooks')
         self.operations, self.types, self.definitions, self.bodies = {}, {}, {}, {}
+        self.enums = {}
         self.server = Server(self)
         self.read_paths()
 
@@ -312,10 +357,10 @@ class Contract:
             obj = {}
         if not isinstance(obj, dict):
             raise ValueError('Unsupported boolean or malformed schema')
-        shape = {k:v for k,v in obj.items() if k not in ANNOTATIONS and not k.startswith('x-')}
+        shape = {k: v for k, v in obj.items() if k not in ANNOTATIONS and not k.startswith('x-')}
         if self.legacy and 'nullable' in shape:
             nullable = shape.pop('nullable')
-            if not isinstance(nullable,bool):
+            if not isinstance(nullable, bool):
                 raise ValueError('Expected boolean nullable')
             if nullable and isinstance(shape.get('type'), str):
                 shape['type'] = [shape['type'], 'null']
@@ -328,9 +373,14 @@ class Contract:
         seen = set()
         while isinstance(obj, dict):
             if '$ref' not in obj:
-                shape = {k:v for k,v in obj.items() if k not in ANNOTATIONS and not k.startswith('x-')}
-                if set(shape) == {'allOf'} and isinstance(shape['allOf'], list) and len(shape['allOf']) == 1:
-                    obj = shape['allOf'][0]
+                shape = {k: v for k, v in obj.items() if k not in ANNOTATIONS and not k.startswith('x-')}
+                if (
+                    len(shape) == 1
+                    and (key := next(iter(shape))) in ('allOf', 'oneOf', 'anyOf')
+                    and isinstance(shape[key], list)
+                    and len(shape[key]) == 1
+                ):
+                    obj = shape[key][0]
                     continue
                 break
             ref = obj['$ref']
@@ -340,18 +390,18 @@ class Contract:
             obj = self.doc
             for key in unquote(ref[2:]).split('/'):
                 key = key.replace('~1', '/').replace('~0', '~')
-                if isinstance(obj,list) and re.fullmatch(r'0|[1-9][0-9]*', key):
+                if isinstance(obj, list) and re.fullmatch(r'0|[1-9][0-9]*', key):
                     key = int(key)
                 obj = obj[key]
             if name is None:
-                name = unquote(ref).rsplit('/', 1)[1].replace('~1','/').replace('~0','~')
+                name = unquote(ref).rsplit('/', 1)[1].replace('~1', '/').replace('~0', '~')
         return name, obj
 
     def codec(self, raw, suggested, *, segment=False):
         named, schema = self.schema(raw)
         name = type_name(named) if named else symbol(suggested)
         kind = schema.get('type')
-        if not isinstance(kind,str) or kind not in BUILTINS:
+        if not isinstance(kind, str) or kind not in BUILTINS:
             raise ValueError(f'{name}: unsupported URL type {kind!r}')
         allowed = {
             'number': {'format'},
@@ -383,7 +433,25 @@ class Contract:
                 raise ValueError(f'{name}: unsupported number format')
             checks.append('Json.number_valid(value, 0)')
         if kind == 'string':
-            if schema.get('format') not in (None, 'uri', 'uri-reference', 'email', 'uuid', 'date-time', 'date', 'hostname', 'ipv4', 'ipv6', 'password', 'time', 'duration', 'uri-template', 'regex'):
+            if schema.get('format') not in (
+                None,
+                'uri',
+                'uri-reference',
+                'email',
+                'uuid',
+                'date-time',
+                'date',
+                'hostname',
+                'ipv4',
+                'ipv6',
+                'password',
+                'time',
+                'duration',
+                'uri-template',
+                'regex',
+                'currency',
+                'decimal',
+            ):
                 raise ValueError(f'{name}: unsupported string format')
             for key, comparator in [('minLength', 'is_ge'), ('maxLength', 'is_le')]:
                 if key in schema:
@@ -412,22 +480,17 @@ class Contract:
         self.types[name] = schema
         if 'enum' in schema:
             values = schema['enum']
-            if not isinstance(values, list) or not values or not all(isinstance(v,str) for v in values) or checks:
+            if (
+                not isinstance(values, list)
+                or not values
+                or not all(isinstance(v, str) for v in values)
+                or checks
+            ):
                 raise ValueError(f'{name}: unsupported empty or additionally constrained enum')
-            tags = [type_name(v) if v else 'EmptyValue' for v in values]
-            if len(set(tags)) != len(tags):
-                raise ValueError(f'{name}: enum names collide')
-            lines = [
-                f'type {name} is Data:',
-                *(f'  {tag}{{}}' for tag in tags),
-                f'\ndef encode_{name}(value: {name}) -> String:',
-                '  match value:',
-                *(f'    case {tag}{{}}: {literal(v)}' for tag, v in zip(tags, values)),
-                f'\ndef decode_{name}(s: String) -> Result<&2, &2, String, {name}>:',
-                '  match s:',
-                *(f'    case {literal(v)}: Done{{{tag}{{}}}}' for tag, v in zip(tags, values)),
-                f'    case _: Fail{{"Invalid {name}"}}',
-            ]
+            if len(set(values)) != len(values):
+                raise ValueError(f'{name}: duplicate enum value')
+            self.enums[name] = values
+            return name, f'encode_{name}', f'decode_{name}'
         else:
             condition = ' && '.join(checks) or 'True{}'
             lines = [
@@ -515,7 +578,7 @@ class Contract:
                 for (location, key), param in (common | self.parameters(spec.get('parameters', []))).items():
                     if location not in ('path', 'query'):
                         raise ValueError(f'{op}: unsupported parameter location {location!r}')
-                    if location=='path':
+                    if location == 'path':
                         symbol(key)
                     else:
                         identifier(key)
@@ -566,7 +629,7 @@ class Contract:
 
     def source(self, imports):
         chunks = [f'import {path} as {alias}' for alias, path in imports.items()]
-        document = json.dumps(self.doc, ensure_ascii=False, separators=(',', ':'))
+        document = json.dumps(self.doc, ensure_ascii=False, allow_nan=False, separators=(',', ':'))
         # Bound literal depth in Bend's compiler for larger contracts.
         pieces = [literal(document[i : i + 256]) for i in range(0, len(document), 256)]
         chunks.append('def document_json() -> String:\n  String.join([' + ',\n    '.join(pieces) + '], "")')
@@ -615,4 +678,30 @@ class Contract:
             raise ValueError('A 303 redirect needs a GET destination in the contract')
         chunks.extend(self.server.source())
         chunks.extend(self.server.bindings())
+        generated = '\n'.join(chunks[1:])
+        reserved = [
+            tag
+            for block in re.findall(r'^type [^\n]+\n((?:  [^\n]*\n?)+)', generated, re.M)
+            for tag in re.findall(r'^  ([A-Za-z_][A-Za-z_0-9]*)\{', block, re.M)
+        ]
+        candidates = {
+            name: [type_name(v) if v else 'EmptyValue' for v in values] for name, values in self.enums.items()
+        }
+        counts = Counter(reserved)
+        for tags in candidates.values():
+            counts.update(tags)
+        for name, values in self.enums.items():
+            tags = []
+            for v, tag in zip(values, candidates[name]):
+                if counts[tag] > 1 or tag.startswith('BwfEnum_'):
+                    tag = 'BwfEnum_' + name.encode().hex() + '_' + v.encode().hex()
+                    while tag in reserved:
+                        tag += '_'
+                tags.append(tag)
+            chunks.insert(len(imports) + 1, '\n'.join(enum_definition(name, tags, values)))
+        # An operation, a component and a generated helper share a Bend namespace.
+        symbols = re.findall(r'^(?:def|type) ([A-Za-z_][A-Za-z_0-9]*)', '\n'.join(chunks), re.M)
+        duplicates = [sym for sym, n in Counter(symbols).items() if n > 1]
+        if duplicates or len(set(reserved)) != len(reserved):
+            raise ValueError(f'Conflicting generated Bend declarations: {duplicates or "constructor"}')
         return 'import Base\n' + '\n\n'.join(chunks) + '\n'
