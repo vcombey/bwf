@@ -39,7 +39,7 @@ def specimen(rng, depth):
                 {key:val for key,(_,val) in zip(fields,items) if key==fields[0] or rng.randrange(2)})
     if kind == 'nullable':
         schema,value=specimen(rng,depth-1)
-        if schema.get('type') not in (None,'null') and 'enum' not in schema:
+        if isinstance(schema.get('type'),str) and schema['type'] != 'null' and 'enum' not in schema:
             return dict(schema,type=[schema['type'],'null']), rng.choice([value,None])
         return schema,value
     if kind=='enum':
