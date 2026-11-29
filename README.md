@@ -179,7 +179,7 @@ Run the native executable from the project root so it can find `static/`.
 ## Typed SQL
 
 Write SQL directly in a Bend controller using an unannotated binding in a
-`do` block. Bwf gets the database from the controller context and binds
+`do` block. The Journal shares a PostgreSQL connection pool across its controllers and helpers. Bwf binds
 `${expression}` as a PostgreSQL parameter.
 
 ```text
@@ -201,8 +201,8 @@ Use `SELECT *`, `SELECT alias.*` or `RETURNING *` to select every column.
 PostgreSQL expands the projection at build time. The compiled query keeps
 its explicit column list when a migration adds columns later.
 
-Use a `do Sql.Session<A>` block and `Sql.transaction(A, pool, action)` to
-compose multiple typed queries in one transaction. The
+Use a `do Sql.Session<A>` block and `Sql.application_transaction(A, action)` to
+compose multiple typed queries in one transaction on the application's pool. The
 [development guide](docs/development.md#transactions-prepared-statements-and-pipelines)
 covers reusable statements, connection pools, pipelines and cancellation.
 

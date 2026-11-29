@@ -18,7 +18,7 @@ def registered(result: Sql.Outcome(Maybe<&2, Sql.Id<"users">>), context: Control
       do IO<Api.RegisterResponse>:
         return Api.Register409{"Username or email is already in use"}
 
-def store_account(result: Result<&1, &1, U32 & String, String>, +context: Controller.Context, username: String, email: String) -> IO(Api.RegisterResponse):
+def store_account(result: Result<&1, &1, U32 & String, String>, context: Controller.Context, username: String, email: String) -> IO(Api.RegisterResponse):
   match result:
     case Fail{_}:
       do IO<Api.RegisterResponse>:

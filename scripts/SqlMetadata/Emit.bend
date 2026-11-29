@@ -10,6 +10,7 @@ type Mode is Data:
   Many{}
 
 type Execution is Data:
+  Application{}
   Database{}
   Session{}
   Statement{}
@@ -121,27 +122,26 @@ def expected(oids: List<&2, String>, columns: List<&2, String>, shape: String,
              types: List<&2, String>, named: Bool) -> String:
   contract(named, "[" ++ String.join(oids, ", ") ++ "], [" ++ String.join(columns, ", ") ++ "], " ++ shape, types)
 
-def database_signature(+parameters: String, args: List<&2, String>) -> String:
-  parameters ++ String.join("database: String" <> args, ", ")
+def statement_args(+parameters: String, args: List<&2, String>) -> String:
+  match args:
+    case Nil{}: String.take(parameters, Nat.sub(String.length(parameters), 2n))
+    case _: parameters ++ String.join(args, ", ")
 
-def database(+suffix: String, +parameters: String, +arguments: String, +result: String, args: List<&2, String>,
+def database(+application: Bool, +suffix: String, +parameters: String, +arguments: String, +result: String, +args: List<&2, String>,
              values: String, statement: String, reads: String, shape: String) -> String:
+  signature = statement_args(parameters, Text.choose(List<&2, String>, application, args, "database: String" <> args))
+  callee = Text.choose(String, application, "Sql.application_query(", "Sql.observed_query(database, ")
   "\ndef outcome_" ++ suffix ++ "(" ++ parameters ++ "result: Sql.Outcome(Sql.Rows)) -> " ++ result ++ ":\n" ++
   "  match result:\n    case Fail{error}: Fail{error}\n    case Done{rows}: rows_" ++ suffix ++ "(" ++ arguments ++ "rows)\n\n" ++
-  "def query_" ++ suffix ++ "(" ++ database_signature(parameters, args) ++ ") -> IO(" ++ result ++ "):\n" ++
+  "def query_" ++ suffix ++ "(" ++ signature ++ ") -> IO(" ++ result ++ "):\n" ++
   "  do IO<" ++ result ++ ">:\n" ++
-  "    result : Sql.Outcome(Sql.Rows) <- Sql.observed_query(database, " ++ statement ++ ",\n" ++
+  "    result : Sql.Outcome(Sql.Rows) <- " ++ callee ++ statement ++ ",\n" ++
   " [" ++ values ++ "], " ++ reads ++ ", Some{" ++ shape ++ "})\n    return outcome_" ++ suffix ++ "(" ++ arguments ++ "result)\n"
 
 def row_callback(+suffix: String, arguments: String) -> String:
   match arguments:
     case SNil{}: "rows_" ++ suffix
     case _: "rows => rows_" ++ suffix ++ "(" ++ arguments ++ "rows)"
-
-def statement_args(+parameters: String, args: List<&2, String>) -> String:
-  match args:
-    case Nil{}: String.take(parameters, Nat.sub(String.length(parameters), 2n))
-    case _: parameters ++ String.join(args, ", ")
 
 def statement(+session: Bool, +suffix: String, parameters: String, arguments: String, +value: String,
               args: List<&2, String>, values: String, sql: String, reads: String, shape: String) -> String:
@@ -154,7 +154,8 @@ def statement(+session: Bool, +suffix: String, parameters: String, arguments: St
 def action(+execution: Execution, suffix: String, parameters: String, arguments: String,
            value: String, result: String, args: List<&2, String>, values: String, sql: String, reads: String, shape: String) -> String:
   match execution:
-    case Database{}: database(suffix, parameters, arguments, result, args, values, sql, reads, shape)
+    case Application{}: database(True{}, suffix, parameters, arguments, result, args, values, sql, reads, shape)
+    case Database{}: database(False{}, suffix, parameters, arguments, result, args, values, sql, reads, shape)
     case _: statement(in_session(execution), suffix, parameters, arguments, value, args, values, sql, reads, shape)
 
 type Code is Data:

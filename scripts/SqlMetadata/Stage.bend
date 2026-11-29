@@ -49,23 +49,18 @@ def records(xs: List<&2, Json.Json>, +input: Json.Json) -> Fields:
     case Json.Str{+name} <> rest: (name, resolve(Text.split_first(name, '.'), name, input)) <> records(rest, input)
     case _ <> rest: records(rest, input)
 
-type Imports is Data:
-  Imports{sessions: List<&2, Json.Json>, controllers: Fields}
-
-def contexts(xs: Fields, +sql: String, +controller: String, +sessions: List<&2, Json.Json>, controllers: Fields) -> Imports:
+def sessions(xs: Fields, +sql: String) -> List<&2, Json.Json>:
   match xs:
-    case Nil{}: Imports{List.reverse(&2, Json.Json, sessions), controllers}
-    case (+alias, Json.Str{+path}) <> rest:
-      +fields = controllers
-      contexts(rest, sql, controller, Text.choose(List<&2, Json.Json>, String.eq(sql, path), Json.Str{alias ++ ".Session"} <> sessions, sessions),
-        Text.choose(Fields, String.eq(controller, path), (alias ++ ".Config", Json.Str{alias ++ ".database"}) <>
-          (alias ++ ".Context", Json.Str{alias ++ ".context_database"}) <> (alias ++ ".SignedIn", Json.Str{alias ++ ".signed_in_database"}) <> fields, fields))
-    case _ <> rest: contexts(rest, sql, controller, sessions, controllers)
+    case Nil{}: []
+    case (alias, Json.Str{path}) <> rest:
+      +tail = sessions(rest, sql)
+      Text.choose(List<&2, Json.Json>, String.eq(sql, path), Json.Str{alias ++ ".Session"} <> tail, tail)
+    case _ <> rest: sessions(rest, sql)
 
-def imports(value: Json.Json, +root: String) -> Imports:
-  match value:
-    case Json.Obj{xs}: contexts(xs, root ++ "/libs/sql/Sql.bend", root ++ "/src/Bwf/Controller.bend", [], [])
-    case _: Imports{[], []}
+def session_types(aliases: Json.Json, root: String) -> List<&2, Json.Json>:
+  match aliases:
+    case Json.Obj{xs}: sessions(xs, root ++ "/libs/sql/Sql.bend")
+    case _: []
 
 def header(+directory: String, path: String, alias: String) -> String:
   "\nimport " ++ Paths.relative(directory, path) ++ " as " ++ alias
@@ -74,11 +69,10 @@ def headers(+directory: String, +libs: String) -> String:
   "import Base" ++ header(directory, libs ++ "/sql/Sql.bend", "Sql") ++ header(directory, libs ++ "/http/Text.bend", "Text") ++
     header(directory, libs ++ "/postgres_runtime/Postgres.bend", "Pg") ++ header(directory, libs ++ "/json/Json.bend", "Json")
 
-def context(groups: Imports, +data: Json.Json, name: String) -> Lower.Context:
-  Imports{sessions, controllers} = groups
+def context(+data: Json.Json, name: String) -> Lower.Context:
   +syntax = get(data, "syntax")
-  Lower.Context{get(data, "path"), name, get(data, "source"), syntax, D.functions(Lex.Cursor{syntax, 0n}, []), sessions,
-    Json.Obj{controllers}, Json.Obj{records(Doc.items(Doc.get(data, "records")), data)}}
+  Lower.Context{get(data, "path"), name, get(data, "source"), syntax, D.functions(Lex.Cursor{syntax, 0n}, []),
+    session_types(Doc.get(data, "aliases"), get(data, "root")), Json.Obj{records(Doc.items(Doc.get(data, "records")), data)}}
 
 def write(output: Reply, target: String) -> IO(Reply):
   match output:
@@ -103,6 +97,6 @@ def stage(+input: Json.Json, compile: Lower.Context -> Lower.Step -> IO(Reply)) 
     exists : Bool <- Host.is_file(file)
     Lex.select(IO(Reply), exists, _ => do IO<Reply>: return Fail{(2, path ++ ": internal SQL module conflicts with " ++ module ++ ".bend")}, _ =>
       do IO<Reply>:
-        +ctx : Lower.Context = context(imports(Doc.get(input, "aliases"), get(input, "root")), input, module)
+        +ctx : Lower.Context = context(input, module)
         output : Reply <- compile(ctx, Lower.start(ctx, Json.Obj{[("imports", Json.Str{headers(directory, get(input, "libs"))})]}))
         write(output, file))

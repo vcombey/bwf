@@ -122,11 +122,3 @@ def hint(+expression: String, vars: List<&2,Text.Field>) -> Compile.Hint:
   Compile.Hint{String.starts_with(kind,"List<"), String.starts_with(kind,"Maybe<"),
     String.contains(tight,"List<Maybe<") || String.contains(tight,"List<&2,Maybe<"),
     String.is_empty(kind) || String.contains(kind,"Id<")}
-
-def databases(vars: List<&2,Text.Field>, +contexts: Json.Json) -> List<&2,String>:
-  match vars:
-    case Nil{}: []
-    case Text.Field{name,kind} <> rest:
-      +call = Doc.text(Doc.get(contexts,kind))
-      +tail = databases(rest,contexts)
-      Text.choose(List<&2,String>,String.is_empty(call),tail,(call ++ "(" ++ name ++ ")") <> tail)

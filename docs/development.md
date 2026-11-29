@@ -211,9 +211,16 @@ cluster with `pg_ctl -D .bwf/postgres stop`; do not stop other project services.
 ## SQL contracts
 
 Use `value <- sql """ … """` in a `do IO<…>` block in a `.bend` module.
-Bwf gets the connection from the function's `Controller.Config`,
-`Controller.Context` or `Controller.SignedIn` parameter. In a function
-with an explicit connection string, use `value <- sql(database) """ … """`.
+The Journal server opens an application pool with up to 20 PostgreSQL connections.
+Controllers and helpers can use `sql` directly. Each ordinary query borrows a
+connection for one transaction and returns it to the pool. When several helpers
+must commit together, define them as `Sql.Session<A>` actions and compose them
+inside `Sql.application_transaction`. Lifting an `IO` helper that issues its own SQL starts a
+separate transaction. In a script, wrap
+the work in `Sql.with_application_pool(ResultType, database, size, callback)`.
+One application pool can be active per process. Use `sql(database)`
+to select another database explicitly. A matching
+connection string reuses the application pool, and another uses a separate connection.
 A `+` binding lets Bend reuse an affine value such as the context or a
 parameter used in more than one interpolation.
 
@@ -257,9 +264,9 @@ database. For example, in a Journal controller that already imports `Sql`:
 ```bend
 import Bwf.Db as Db
 
-def find_article(database: String, slug: String) -> IO(Sql.Outcome(Maybe<&2, Db.Article>)):
+def find_article(slug: String) -> IO(Sql.Outcome(Maybe<&2, Db.Article>)):
   do IO<Sql.Outcome(Maybe<&2, Db.Article>)>:
-    article <- sql(database) as Db.Article """
+    article <- sql as Db.Article """
       SELECT a.* FROM articles a WHERE a.slug = ${slug}
     """
     return article
@@ -288,9 +295,9 @@ the record that matches the result:
 type ArticleTitle is Data:
   ArticleTitle{id: String, title: String}
 
-def titles(database: String) -> IO(Sql.Outcome(List<&2, ArticleTitle>)):
+def titles() -> IO(Sql.Outcome(List<&2, ArticleTitle>)):
   do IO<Sql.Outcome(List<&2, ArticleTitle>)>:
-    rows <- sql(database) as ArticleTitle """
+    rows <- sql as ArticleTitle """
       SELECT title, id FROM articles ORDER BY title
     """
     return rows
@@ -377,8 +384,9 @@ def author_article_count() -> Sql.Session<Sql.Integer>:
     return count
 ```
 
-Run this action from ordinary Bend code with
-`Sql.transaction(Sql.Integer, pool, author_article_count())`.
+Run this action on the server’s shared pool with
+`Sql.application_transaction(Sql.Integer, author_article_count())`.
+Use `Sql.transaction(Sql.Integer, pool, author_article_count())` for an explicitly chosen pool.
 
 Create a pool once with `Sql.open_pool(database, size)`, share it across
 requests, and close it with `Sql.close_pool(pool)` when its owner is done.

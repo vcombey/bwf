@@ -11,12 +11,12 @@ def follow_response(result: Sql.Outcome(Sql.Integer), live: Bool, username: Api.
     case Done{_} False{}: Api.Social303{Contract.To{Api.target_profile(username, None{})}}
 
 def action(context: Controller.SignedIn, live: Bool, username: Api.Username) -> IO(Api.SocialResponse):
-  Controller.SignedIn{database, raw_user, _} = context
+  Controller.SignedIn{_, raw_user, _} = context
   +user = {Sql.Id{raw_user} : Sql.Id<"users">}
   +address = username
   target = Api.encode_Username(address)
   do IO<Api.SocialResponse>:
-    result <- sql(database) """
+    result <- sql """
       DELETE FROM follows WHERE follower = ${user} AND followed = (SELECT id FROM users WHERE username = ${target})
     """
     return follow_response(result, live, address)

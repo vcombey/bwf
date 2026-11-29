@@ -48,7 +48,7 @@ typedef struct {
 } BwfBatch;
 enum BwfOperation {
   BWF_OPEN, BWF_CLOSE, BWF_BEGIN, BWF_FINISH, BWF_EXECUTE, BWF_PIPELINE, BWF_CANCEL, BWF_BATCH,
-  BWF_SAVEPOINT, BWF_END_SAVEPOINT
+  BWF_SAVEPOINT, BWF_END_SAVEPOINT, BWF_OPEN_APPLICATION, BWF_APPLICATION_BATCH, BWF_APPLICATION_BEGIN
 };
 enum { BWF_ERROR=1, BWF_BUSY };
 enum { BWF_TX_IDLE=0, BWF_TX_INTRANS=2 };
@@ -245,6 +245,18 @@ static int bwf_statement_ok(BwfBatch* b, BwfStatement* s) {
   return !error;
 }
 
+static int bwf_batch_statements(BwfBatch* b, PGconn* conn) {
+  int ok=1;
+  for (size_t i=0; ok && i<b->count; i++) {
+    BwfStatement* s=&b->statements[i];
+    ok=bwf_resolve_contract(conn,s);
+    if (!ok) break;
+    s->result=bwf_PQexecParams(conn,s->sql,s->count,s->parameter_oids,(const char* const*)s->params,NULL,NULL,0);
+    ok=bwf_statement_ok(b,s);
+  }
+  return ok;
+}
+
 static void bwf_batch_call(BwfBatch* b) {
   PGconn* conn=bwf_PQconnectdb(b->database);
   if (!conn || bwf_PQstatus(conn)!=0) {
@@ -253,13 +265,7 @@ static void bwf_batch_call(BwfBatch* b) {
     return;
   }
   int ok=bwf_begin(conn,b->count && b->statements[0].checked);
-  for (size_t i=0; ok && i<b->count; i++) {
-    BwfStatement* s=&b->statements[i];
-    ok=bwf_resolve_contract(conn,s);
-    if (!ok) break;
-    s->result=bwf_PQexecParams(conn,s->sql,s->count,s->parameter_oids,(const char* const*)s->params,NULL,NULL,0);
-    ok=bwf_statement_ok(b,s);
-  }
+  if (ok) ok=bwf_batch_statements(b,conn);
   if (ok) ok=bwf_command(conn,"COMMIT");
   if (!ok) {
     bwf_command(conn,"ROLLBACK");
@@ -299,6 +305,7 @@ struct BwfPool {
 };
 
 static BwfPool* bwf_pools;
+static BwfPool* bwf_application_pool;
 static unsigned bwf_next_handle;
 static pthread_mutex_t bwf_pool_lock=PTHREAD_MUTEX_INITIALIZER;
 
@@ -306,15 +313,19 @@ static unsigned bwf_new_handle(void) {
   return bwf_next_handle==UINT32_MAX ? 0 : ++bwf_next_handle;
 }
 
-static void bwf_drop_slot(BwfSlot* slot) {
-  if (slot->conn) bwf_PQfinish(slot->conn);
-  slot->conn=NULL;
+static void bwf_clear_prepared(BwfSlot* slot) {
   for (size_t i=0; i<slot->prepared_count; i++) {
     free(slot->prepared[i].sql);
     free(slot->prepared[i].oids);
   }
   slot->prepared_count=0;
   slot->next_plan=0;
+}
+
+static void bwf_drop_slot(BwfSlot* slot) {
+  if (slot->conn) bwf_PQfinish(slot->conn);
+  slot->conn=NULL;
+  bwf_clear_prepared(slot);
 }
 
 static void bwf_free_pool(BwfPool* pool) {
@@ -370,16 +381,21 @@ static void bwf_open_call(BwfBatch* b) {
   pool->database=io_mem(strdup(b->database));
   for (unsigned i=0; i<pool->size; i++) atomic_init(&pool->slots[i].cancelled,0);
   pthread_mutex_lock(&bwf_pool_lock);
-  b->handle=pool->id=bwf_new_handle();
+  b->handle=0;
+  if (b->operation==BWF_OPEN_APPLICATION && bwf_application_pool)
+    b->error="Application database pool already open";
+  else
+    b->handle=pool->id=bwf_new_handle();
   if (pool->id) {
     pool->next=bwf_pools;
     bwf_pools=pool;
+    if (b->operation==BWF_OPEN_APPLICATION) bwf_application_pool=pool;
   }
   pthread_mutex_unlock(&bwf_pool_lock);
   if (!b->handle) {
     free(pool->database);
     free(pool);
-    b->error="PostgreSQL handles exhausted";
+    if (!b->error) b->error="PostgreSQL handles exhausted";
   }
 }
 
@@ -388,6 +404,7 @@ static void bwf_close_call(BwfBatch* b) {
   BwfPool* pool=bwf_pools;
   while (pool && (!pool->id || pool->id!=b->handle)) pool=pool->next;
   if (pool) {
+    if (pool==bwf_application_pool) bwf_application_pool=NULL;
     pool->id=0;
     for (unsigned i=0; i<pool->size; i++)
       if (!pool->slots[i].lease) bwf_drop_slot(&pool->slots[i]);
@@ -435,10 +452,11 @@ static void bwf_begin_call(BwfBatch* b) {
   BwfPool* pool=b->pool;
   BwfSlot* slot=b->slot;
   // A cached connection can go away while idle. Retry only before running user SQL.
-  if (slot->conn && !bwf_begin(slot->conn,1)) bwf_drop_slot(slot);
+  int checked=b->operation!=BWF_BATCH || (b->count && b->statements[0].checked);
+  if (slot->conn && !bwf_begin(slot->conn,checked)) bwf_drop_slot(slot);
   if (!slot->conn) {
     slot->conn=bwf_PQconnectdb(pool->database);
-    if (!slot->conn || bwf_PQstatus(slot->conn)!=0 || !bwf_begin(slot->conn,1)) {
+    if (!slot->conn || bwf_PQstatus(slot->conn)!=0 || !bwf_begin(slot->conn,checked)) {
       b->error="Could not begin PostgreSQL transaction";
       bwf_drop_slot(slot);
     }
@@ -448,7 +466,7 @@ static void bwf_begin_call(BwfBatch* b) {
   if (b->error) bwf_release_slot(pool,slot);
   else {
     b->handle=slot->lease;
-    slot->busy=0;
+    slot->busy=b->operation==BWF_BATCH;
   }
   pthread_mutex_unlock(&bwf_pool_lock);
 }
@@ -788,6 +806,34 @@ static void bwf_lease_call(BwfBatch* b) {
   pthread_mutex_unlock(&bwf_pool_lock);
 }
 
+// Raw batches can change session state (including prepared statement names).
+// Return an idle, fully reset connection before another caller can borrow it.
+static void bwf_pooled_batch(BwfBatch* b) {
+  bwf_begin_call(b);
+  if (b->error) return; // begin released its reservation
+  BwfSlot* slot=b->slot;
+  if (b->count==1 && b->statements[0].checked) {
+    bwf_execute_call(b,slot);
+    b->option=!b->error;
+    bwf_finish_call(b,slot);
+  } else {
+    int ok=bwf_batch_statements(b,slot->conn);
+    if (!bwf_command(slot->conn,ok ? "COMMIT" : "ROLLBACK")) {
+      b->error="Could not finish PostgreSQL transaction";
+      bwf_drop_slot(slot);
+    } else if (!bwf_command(slot->conn,"DISCARD ALL")) {
+      bwf_drop_slot(slot);
+    } else {
+      bwf_clear_prepared(slot);
+    }
+    if (!ok && !b->error) b->error="PostgreSQL transaction failed";
+  }
+  pthread_mutex_lock(&bwf_pool_lock);
+  bwf_release_slot(b->pool,slot);
+  pthread_mutex_unlock(&bwf_pool_lock);
+  b->handle=0;
+}
+
 static void bwf_transaction_call(IoWork* w) {
   BwfBatch* b=(BwfBatch*)w->data;
   pthread_once(&bwf_pq_once,bwf_pq_load);
@@ -801,12 +847,14 @@ static void bwf_transaction_call(IoWork* w) {
     return;
   }
   switch (b->operation) {
-    case BWF_OPEN: bwf_open_call(b); break;
+    case BWF_OPEN: case BWF_OPEN_APPLICATION: bwf_open_call(b); break;
     case BWF_CLOSE: bwf_close_call(b); break;
     case BWF_BEGIN: bwf_begin_call(b); break;
     case BWF_FINISH: case BWF_EXECUTE: case BWF_PIPELINE:
     case BWF_SAVEPOINT: case BWF_END_SAVEPOINT: bwf_lease_call(b); break;
-    case BWF_BATCH: bwf_batch_call(b); break;
+    case BWF_BATCH:
+      if (b->slot) bwf_pooled_batch(b); else bwf_batch_call(b);
+      break;
     default: b->error="Unknown PostgreSQL operation";
   }
   if (b->error && !w->code) w->code=BWF_ERROR;
@@ -873,7 +921,7 @@ static Term bwf_retry_pool(Env e, IoWork* w) {
 // Reserve on the event loop before launching a worker, whose pack must return a value.
 static Term bwf_schedule(Env e, IoWork* w) {
   BwfBatch* b=(BwfBatch*)w->data;
-  if (b->operation==BWF_BEGIN && !b->error) bwf_reserve_slot(b,w);
+  if ((b->operation==BWF_BEGIN || (b->operation==BWF_BATCH && b->handle)) && !b->error) bwf_reserve_slot(b,w);
   if (b->operation==BWF_FINISH || b->operation==BWF_EXECUTE || b->operation==BWF_PIPELINE
       || (b->operation==BWF_SAVEPOINT && !b->error) || (b->operation==BWF_END_SAVEPOINT && !b->error))
     bwf_reserve_lease(b,w);
@@ -945,9 +993,20 @@ Term pool_native_run(Env e,Term* f,IoWork* w) {
   b->operation=(unsigned)f[0];
   b->handle=(unsigned)f[1];
   b->option=(unsigned)f[2];
-  if (b->operation==BWF_BEGIN) b->deadline=io_tick()+5000000000ull;
+
   b->database=io_cstr(e,f[3],&len);
   if(io_nul(b->database,len)) b->error="NUL in connection configuration";
+  if (b->operation==BWF_BATCH || b->operation==BWF_APPLICATION_BATCH || b->operation==BWF_APPLICATION_BEGIN) {
+    int implicit=b->operation!=BWF_BATCH;
+    b->operation=b->operation==BWF_APPLICATION_BEGIN ? BWF_BEGIN : BWF_BATCH;
+    pthread_mutex_lock(&bwf_pool_lock);
+    BwfPool* pool=bwf_application_pool;
+    b->handle=pool && (implicit || !strcmp(pool->database,b->database)) ? pool->id : 0;
+    if (implicit && !pool) b->error="SQL requires an open application database pool";
+    pthread_mutex_unlock(&bwf_pool_lock);
+  }
+  if (b->operation==BWF_BEGIN || (b->operation==BWF_BATCH && b->handle))
+    b->deadline=io_tick()+5000000000ull;
   Term xs=f[4];
   while(term_aux(xs)==CID_CON) {
     Term pair[2],request[8]; spare_free(e,cls_fit(2),ctr_take(e,xs,2,pair)); xs=pair[1];

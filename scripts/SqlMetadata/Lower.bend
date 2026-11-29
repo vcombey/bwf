@@ -21,7 +21,7 @@ type SourceQuery is Data:
 
 type Context is Data:
   Context{path: String, name: String, source: String, syntax: String, definitions: List<&2, Declarations.Function>,
-          sessions: List<&2,Json.Json>, contexts: Json.Json, records: Json.Json}
+          sessions: List<&2,Json.Json>, records: Json.Json}
 
 type Binding is Data:
   Binding{session: String, name: String, kind: String}
@@ -79,21 +79,11 @@ def prepend_record(+before: String, +name: String, suffix: String, +record: Stri
     before_arrow(before) ++ " : " ++ name ++ ".result_" ++ suffix ++
       Text.choose(String,String.is_empty(record),"","(~" ++ record ++ ")") ++ " <- ", _ => before)
 
-def resolved_database(explicit: String, sources: List<&2,String>) -> Result<&2,&2,String,String>:
-  match explicit sources:
-    case SNil{} context <> Nil{}: Done{context}
-    case SNil{} _: Fail{"SQL needs one controller context or sql(database_expression)"}
-    case _ _: Done{explicit}
-
-def database(mode: Emit.Execution, explicit: String, contexts: List<&2,String>) -> Result<&2,&2,String,String>:
-  match mode:
-    case Emit.Database{}: resolved_database(explicit,contexts)
-    case _: Done{""}
-
 def exec_mode(bind: String, db: String, scope: String) -> Emit.Execution:
   match bind db scope:
     case SNil{} _ _: Emit.Statement{}
     case _ SNil{} SCon{_,_}: Emit.Session{}
+    case _ SNil{} _: Emit.Application{}
     case _ _ _: Emit.Database{}
 
 type Row is Data:
@@ -131,7 +121,7 @@ def context_vars(definition: Scope.Def, syntax: String, start: Nat, known: List<
   Scope.add_unique(Scope.locals(String.lines(between(syntax,end,start)),List.append(&2,Text.Field,known,scope)),[])
 
 def query(context: Context, state: State, block: P.Query, rest: List<&2,P.Query>) -> Step:
-  Context{+path,+module,+source,+syntax,defs,sessions,controllers,records} = context
+  Context{+path,+module,+source,+syntax,defs,sessions,records} = context
   State{_,previous,+index,pieces,code,sites,+known} = state
   P.Query{+start,+end,P.Body{+tokens,+args,_},+db,+bind,+record_name} = block
   +place = SourceText.at(path,source,start)
@@ -144,9 +134,8 @@ def query(context: Context, state: State, block: P.Query, rest: List<&2,P.Query>
   before = prepend_record(between(source,previous,start),module,suffix,record_name,Bool.not(String.is_empty(bind)))
   possible(do Result<&2,&2,String,Step>:
     +layout : Maybe<&2,Row> <- row(record_name,Doc.get(records,record_name))
-    +database_arg : String <- database(mode,db,Scope.databases(parameters,controllers))
     +inputs : List<&2,String> = List.append(&2,String,captures(record_name,layout),
-      List.append(&2,String,Text.choose(List<&2,String>,String.is_empty(database_arg),[],[database_arg]),expressions(args)))
+      List.append(&2,String,Text.choose(List<&2,String>,String.is_empty(db),[],[db]),expressions(args)))
     +replacement : String = label ++ "(" ++ String.join(inputs,", ") ++ ")"
     padding : String = String.repeat("\n",Nat.sub(newline_count(between(source,start,end)),newline_count(replacement)))
     next : State = State{rest,end,Nat.add(index,1n),(before ++ replacement ++ padding) <> pieces,code,
@@ -157,11 +146,11 @@ def query(context: Context, state: State, block: P.Query, rest: List<&2,P.Query>
 
 def source_text(ctx: Context) -> String:
   match ctx:
-    case Context{_,_,source,_,_,_,_,_}: source
+    case Context{_,_,source,_,_,_,_}: source
 
 def source_path(ctx: Context) -> String:
   match ctx:
-    case Context{path,_,_,_,_,_,_,_}: path
+    case Context{path,_,_,_,_,_,_}: path
 
 def advance(+ctx: Context, +state: State) -> Step:
   match state:
@@ -214,17 +203,17 @@ def context(+input: Json.Json) -> Context:
   +syntax = Doc.text(Doc.get(input, "syntax"))
   Context{Doc.text(Doc.get(input,"path")),Doc.text(Doc.get(input,"name")),Doc.text(Doc.get(input,"source")),
     syntax, Declarations.functions(Lex.Cursor{syntax, 0n}, []),Doc.items(Doc.get(input,"sessions")),
-    Doc.get(input,"controllers"),Doc.get(input,"records")}
+    Doc.get(input,"records")}
 
 def begin(scanned: P.Queries, +ctx: Context, imports: String) -> Step:
   match scanned:
     case P.Failure{offset,message}:
-      Context{path,_,source,_,_,_,_,_} = ctx
+      Context{path,_,source,_,_,_,_} = ctx
       Invalid{SourceText.at(path,source,offset) ++ ": " ++ message}
     case P.Queries{blocks}:
-      Context{_,+module,_,_,_,_,_,_} = ctx
+      Context{_,+module,_,_,_,_,_} = ctx
       advance(ctx,State{blocks,0n,1n,["import ./" ++ module ++ ".bend as " ++ module ++ "\n"],[imports],[],[]})
 
 def start(+ctx: Context, input: Json.Json) -> Step:
-  Context{_,_,+source,_,_,_,_,_} = ctx
+  Context{_,_,+source,_,_,_,_} = ctx
   begin(P.source_scan(source,Lex.Cursor{source,0n},[]),ctx,Doc.text(Doc.get(input,"imports")))

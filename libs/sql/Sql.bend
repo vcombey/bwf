@@ -148,6 +148,12 @@ def array_join(items: List<&2, Maybe<&2, String>>) -> String:
 def Outcome(-R: Data) -> Data:
   Result<&2, &2, String, R>
 
+def application_query(sql: String, params: List<&2, Maybe<&2, String>>, reads: List<&2, String>, contract: Maybe<&2, Pg.Contract>) -> IO(Outcome(Rows)):
+  do IO<Outcome(Rows)>:
+    reply : Pg.Reply <- Pg.pool_native(11, 0, 1, "",
+      Pg.native_requests([Pg.Request{Pg.Observed{sql, params, reads}, contract}]))
+    return first(Pg.tables(reply))
+
 type Pool is Data:
   Pool{handle: U32}
 
@@ -224,6 +230,9 @@ def run_transaction(-R: Data, action: Session<R>, acquired: Pg.Reply) -> IO(Outc
 def transaction(-R: Data, pool: Pool, action: Session<R>) -> IO(Outcome(R)):
   Pool{handle} = pool
   IO.bind(Pg.Reply, Outcome(R), Pg.pool_native(2, handle, 0, "", []), run_transaction(R, action))
+
+def application_transaction(-R: Data, action: Session<R>) -> IO(Outcome(R)):
+  IO.bind(Pg.Reply, Outcome(R), Pg.pool_native(12, 0, 0, "", []), run_transaction(R, action))
 
 def savepoint_outcome(-R: Data, result: Outcome(R), reply: Pg.Reply) -> Outcome(Outcome(R)):
   match reply:
@@ -318,6 +327,12 @@ def using_pool(-R: Data, use: @+pool: Pool -> IO(Outcome(R)), opened: Outcome(Po
 
 def with_pool(-R: Data, database: String, size: U32, use: @+pool: Pool -> IO(Outcome(R))) -> IO(Outcome(R)):
   IO.bind(Outcome(Pool), Outcome(R), open_pool(database, size), using_pool(R, use))
+
+# Install one database pool for the lifetime of the application callback.
+def with_application_pool(-R: Data, database: String, size: U32, use: @+pool: Pool -> IO(Outcome(R))) -> IO(Outcome(R)):
+  do IO<Outcome(R)>:
+    reply : Pg.Reply <- Pg.pool_native(10, 0, size, database, [])
+    using_pool(R, use, match_pool(reply))
 
 def cancel(connection: Connection) -> IO(Outcome(Unit)):
   Connection{handle} = connection

@@ -23,11 +23,11 @@ def update(prepared: Maybe<&2, Api.ArticleForm>, context: Controller.SignedIn, s
       do IO<Api.ArticleWriteResponse>:
         return Api.ArticleWrite422{"Title, description and body are required and must fit their length limits"}
     case Some{Api.ArticleForm{title, description, body, topics}}:
-      Controller.SignedIn{database, raw_user, _} = context
+      Controller.SignedIn{_, raw_user, _} = context
       +author = {Sql.Id{raw_user} : Sql.Id<"users">}
       tags = Text.value_or(topics, "")
       do IO<Api.ArticleWriteResponse>:
-        article <- sql(database) """
+        article <- sql """
           UPDATE articles SET title = ${title}, description = ${description}, body = ${body},
             tags = journal_tags(${tags}), updated_at = now()
           WHERE slug = ${slug} AND author_id = ${author}

@@ -32,7 +32,7 @@ def sql_type() -> Book.Chapter:
     "Une personne saisit son adresse pour se connecter. Avant de vérifier son mot de passe, le Journal doit retrouver le compte correspondant. Cette lecture tient en quelques lignes de SQL. Regardons ce que Bwf peut vérifier avant même la première connexion.", [
     Book.Section{"parametres", "Une adresse entre, au plus un compte sort", <>
       <p>Voici un extrait de <code>Controller/Account/Login/Submit.bend</code>. À cet endroit, <code>email</code> contient l’adresse débarrassée de ses espaces extérieurs et passée en minuscules.</p>
-      <pre><code>{"user <- sql(Controller.context_database(current)) \"\"\"\n" ++
+      <pre><code>{"user <- sql \"\"\"\n" ++
           "  SELECT id, password_hash\n" ++
           "  FROM users\n" ++
           "  WHERE email = ${email}\n" ++
@@ -41,7 +41,7 @@ def sql_type() -> Book.Chapter:
     </>},
     Book.Section{"projection", "Remplir un record à partir du résultat SQL", <>
       <p>Dans <code>Controller/Account/Settings/Show.bend</code>, TypedSQL remplit le record <code>Api.AccountSettings</code> généré depuis le contrat OpenAPI. La vue reçoit directement ce record.</p>
-      <pre><code>{"profile <- sql(database) as Api.AccountSettings \"\"\"\n" ++
+      <pre><code>{"profile <- sql as Api.AccountSettings \"\"\"\n" ++
           "  SELECT username, email, COALESCE(bio, '') AS bio,\n" ++
           "    COALESCE(image, '') AS image\n" ++
           "  FROM users WHERE id = ${user}\n" ++

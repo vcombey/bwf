@@ -10,10 +10,10 @@ def page(account: Sql.Outcome(Maybe<&2, Api.AccountSettings>)) -> Api.MemberPage
     case _: Api.MemberPage500{"Request failed"}
 
 def action(context: Controller.SignedIn) -> IO(Api.MemberPageResponse):
-  Controller.SignedIn{database, raw_user, _} = context
+  Controller.SignedIn{_, raw_user, _} = context
   +user = {Sql.Id{raw_user} : Sql.Id<"users">}
   do IO<Api.MemberPageResponse>:
-    profile <- sql(database) as Api.AccountSettings """
+    profile <- sql as Api.AccountSettings """
       SELECT username, email, COALESCE(bio, '') AS bio, COALESCE(image, '') AS image
       FROM users WHERE id = ${user}
     """

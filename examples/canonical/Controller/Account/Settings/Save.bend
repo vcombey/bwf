@@ -19,11 +19,11 @@ def saved(account: Sql.Outcome(Maybe<&2, String>)) -> Api.SettingsResponse:
     case Fail{_}: Api.Settings500{"Request failed"}
 
 def write(context: Controller.SignedIn, profile: Api.AccountSettings, hash: String) -> IO(Api.SettingsResponse):
-  Controller.SignedIn{database, raw_user, _} = context
+  Controller.SignedIn{_, raw_user, _} = context
   Api.AccountSettings{+username, +email, bio, image} = profile
   +user = {Sql.Id{raw_user} : Sql.Id<"users">}
   do IO<Api.SettingsResponse>:
-    account <- sql(database) """
+    account <- sql """
       UPDATE users SET username = ${username}, email = ${email}, bio = NULLIF(${bio}, ''), image = NULLIF(${image}, ''),
         password_hash = COALESCE(NULLIF(${hash}, ''), password_hash)
       WHERE id = ${user}

@@ -171,7 +171,7 @@ def refresh_section() -> Html.Html:
         <p>Camille’s POST saves the comment. On the article page, <code>autoRefreshWith</code> runs the existing loader again when a comment on that article changes. Alex sees the comment and keeps typing.</p>
         <div class="example refresh-write">
           <div class="file-name"><code>{"POST /article/{slug}/comments"}</code> · add_valid</div>
-          <pre class="refresh-code" tabindex="0" aria-label="Save a comment in Comments/Add.bend"><code>result &lt;- <span class="code-key">sql</span>(database){" \"\"\"\n  "}<span class="code-key">INSERT INTO</span>{" article_comments\n    (article_id, author_id, body)\n  "}<span class="code-key">SELECT</span>{" id, ${user}, ${body}\n  "}<span class="code-key">FROM</span>{" articles WHERE slug = ${address}\n\"\"\"\n"}<span class="code-key">return</span>{" comment_response(result, live, slug)"}</code></pre>
+          <pre class="refresh-code" tabindex="0" aria-label="Save a comment in Comments/Add.bend"><code>result &lt;- <span class="code-key">sql</span>{" \"\"\"\n  "}<span class="code-key">INSERT INTO</span>{" article_comments\n    (article_id, author_id, body)\n  "}<span class="code-key">SELECT</span>{" id, ${user}, ${body}\n  "}<span class="code-key">FROM</span>{" articles WHERE slug = ${address}\n\"\"\"\n"}<span class="code-key">return</span>{" comment_response(result, live, slug)"}</code></pre>
         </div>
         <a class="point-link" href={Api.url_chapter(Api.ChapterSlugSegment{"auto-refresh", Unit{}})}>Read the Auto Refresh guide</a>
       </div>

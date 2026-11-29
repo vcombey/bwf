@@ -62,7 +62,7 @@ def auto_refresh() -> Book.Chapter:
     </>},
     Book.Section{"activation", "Activer le suivi dans le contrôleur", <>
       <p>Le serveur appelle <code>Server.serve_with_refresh</code> et le layout charge <code>AutoRefresh.assets()</code>. Les routes utilisent le montage ordinaire <code>Api.mount(~handler)</code>. Dans le contrôleur HTML, entourez les lectures et le rendu avec <code>autoRefreshWith</code>. Le GET JSON de l’article suit sa branche habituelle.</p>
-      <pre><code>{"Live.autoRefreshWith(Api.FeedResponse,\n  Refresh.all_changes(_ => True{}), Api.FeedUnchanged{},\n  display(Controller.database(config), Identity.viewer(user), fragment, query))"}</code></pre>
+      <pre><code>{"Live.autoRefreshWith(Api.FeedResponse,\n  Refresh.all_changes(_ => True{}), Api.FeedUnchanged{},\n  display(Identity.viewer(user), fragment, query))"}</code></pre>
       <p>Le premier argument est le type de réponse du contrôleur. Le deuxième accepte ici tous les lots. Le troisième est la réponse typée que le framework consomme si le prédicat refuse un lot. Le dernier est le calcul à exécuter. Un contrôleur qui utilise directement <code>Controller.Response</code> fournit <code>Controller.unchanged()</code>.</p>
       <p><strong>Renvoyer toujours vrai a un coût.</strong> Chaque lot concernant une table lue peut refaire les requêtes et reconstruire le HTML pour chaque lecteur abonné. La comparaison finale économise le trafic quand le résultat est identique. Le travail PostgreSQL de collecte et le calcul du rendu ont déjà eu lieu.</p>
     </>},

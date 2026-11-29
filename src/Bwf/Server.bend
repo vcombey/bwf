@@ -1,4 +1,5 @@
 import Base
+import ../../libs/sql/Sql.bend as Sql
 import ./RefreshStream.bend as Stream
 import ../../libs/http/Http.bend as Http
 import ../../libs/http/Text.bend as Text
@@ -102,8 +103,18 @@ def serve_requests(~C: Data, ~handle: C -> Socket -> Http.Request -> IO(Unit), c
 def serve_with(~C: Data, ~handler: C -> Http.Request -> IO(Http.Response), context: C, host: String, port: U32) -> IO(Unit):
   serve_requests(~C, ~(ctx => socket => req => http_request(~C, ~handler, ctx, socket, req)), context, host, port)
 
-def serve_with_refresh(~C: Data, ~handler: C -> Http.Request -> IO(Http.Response), ~database: C -> String, context: C, host: String, port: U32) -> IO(Unit):
-  serve_requests(~C, ~(ctx => socket => req => refresh_request(~C, ~handler, ~database, ctx, socket, req)), context, host, port)
+def pool_result(result: Sql.Outcome(Unit)) -> IO(Unit):
+  match result:
+    case Done{_}: IO.pure(Unit, Unit{})
+    case Fail{message}: IO.die(Unit, 1, message)
+
+def serve_with_refresh(~C: Data, ~handler: C -> Http.Request -> IO(Http.Response), ~database: C -> String, +context: C, host: String, port: U32) -> IO(Unit):
+  do IO<Unit>:
+    result : Sql.Outcome(Unit) <- Sql.with_application_pool(Unit, database(context), 20, _ =>
+      do IO<Sql.Outcome(Unit)>:
+        serve_requests(~C, ~(ctx => socket => req => refresh_request(~C, ~handler, ~database, ctx, socket, req)), context, host, port)
+        return Done{Unit{}})
+    pool_result(result)
 
 def serve(~handler: Http.Request -> IO(Http.Response), host: String, port: U32) -> IO(Unit):
   serve_with(~Unit, ~(unit => request => handler(request)), Unit{}, host, port)

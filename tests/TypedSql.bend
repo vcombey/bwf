@@ -1,11 +1,10 @@
 import Base
 import ../libs/postgres_runtime/Postgres.bend as Pg
 import ../libs/sql/Sql.bend as Sql
-import ../src/Bwf/Controller.bend as Controller
 import ../src/Bwf/Session.bend as Session
 import ../examples/canonical/openapi.yaml as Api
 
-def joined(config: Controller.Config) -> IO(Result<&2, &2, String, List<&2, Sql.Pair(String, Maybe<&2, String>)>>):
+def joined() -> IO(Result<&2, &2, String, List<&2, Sql.Pair(String, Maybe<&2, String>)>>):
   do IO<Result<&2, &2, String, List<&2, Sql.Pair(String, Maybe<&2, String>)>>>:
     rows <- sql """
       SELECT u.email, a.title

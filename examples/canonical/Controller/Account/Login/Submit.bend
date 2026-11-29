@@ -35,11 +35,10 @@ def found(result: Result<&2, &2, String, Maybe<&2, Sql.Pair(Sql.Id<"users">, Str
 def action(context: Controller.Context, input: Api.Credentials) -> IO(Api.LoginResponse):
   Api.Credentials{raw, password} = input
   email = Validation.normalize_email(raw)
-  +current = context
   do IO<Api.LoginResponse>:
-    user <- sql(Controller.context_database(current)) """
+    user <- sql """
       SELECT id, password_hash
       FROM users
       WHERE email = ${email}
     """
-    found(user, current, password)
+    found(user, context, password)

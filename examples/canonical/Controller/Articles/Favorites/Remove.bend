@@ -12,12 +12,12 @@ def favorite_response(result: Sql.Outcome(Bool), live: Bool, slug: Api.ArticleSl
     case Done{True{}} False{}: Api.Favorite303{Contract.To{Api.target_article(slug)}}
 
 def action(context: Controller.SignedIn, live: Bool, slug: Api.ArticleSlug) -> IO(Api.FavoriteResponse):
-  Controller.SignedIn{database, raw_user, _} = context
+  Controller.SignedIn{_, raw_user, _} = context
   +user = {Sql.Id{raw_user} : Sql.Id<"users">}
   +address = slug
   target = Api.encode_ArticleSlug(address)
   do IO<Api.FavoriteResponse>:
-    exists <- sql(database) """
+    exists <- sql """
       WITH article AS (SELECT id FROM articles WHERE slug = ${target}),
       changed AS (
         DELETE FROM article_favorites WHERE user_id = ${user} AND article_id = (SELECT id FROM article)

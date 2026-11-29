@@ -23,11 +23,11 @@ def publish(prepared: Maybe<&2, Api.ArticleForm>, context: Controller.SignedIn) 
       do IO<Api.ArticleWriteResponse>:
         return Api.ArticleWrite422{"Title, description and body are required and must fit their length limits"}
     case Some{Api.ArticleForm{+title, description, body, topics}}:
-      Controller.SignedIn{database, raw_user, _} = context
+      Controller.SignedIn{_, raw_user, _} = context
       +author = {Sql.Id{raw_user} : Sql.Id<"users">}
       tags = Text.value_or(topics, "")
       do IO<Api.ArticleWriteResponse>:
-        article <- sql(database) """
+        article <- sql """
           INSERT INTO articles (slug, author_id, title, description, body, tags)
           VALUES (journal_slug(${title}), ${author}, ${title}, ${description}, ${body}, journal_tags(${tags}))
           RETURNING slug

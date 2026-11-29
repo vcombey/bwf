@@ -21,12 +21,12 @@ def editable(slug: Api.ArticleSlug, result: Sql.Outcome(Maybe<&2, Db.Article>)) 
     case Done{None{}}: Api.EditorPage404{"Article not found or not owned by you"}
 
 def action(context: Controller.SignedIn, slug: Api.ArticleSlug) -> IO(Api.EditorPageResponse):
-  Controller.SignedIn{database, raw_user, _} = context
+  Controller.SignedIn{_, raw_user, _} = context
   +user = {Sql.Id{raw_user} : Sql.Id<"users">}
   +address = slug
   +key = Api.encode_ArticleSlug(address)
   do IO<Api.EditorPageResponse>:
-    article <- sql(database) as Db.Article """
+    article <- sql as Db.Article """
       SELECT a.* FROM articles a
       WHERE a.author_id = ${user} AND a.id = (
         SELECT id FROM articles WHERE slug = ${key} OR legacy_id = ${key}

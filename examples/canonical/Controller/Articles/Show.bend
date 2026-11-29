@@ -40,9 +40,9 @@ def article_filter(address: String, article: Sql.Id<"articles">) -> Refresh.Filt
     Db.changes(Db.table.Article{}), Db.changes(Db.table.ArticleComment{}))
   Refresh.filter_batch(~ArticleBatch, batch, changes => should_refresh(address, article, changes))
 
-def load_comments(database: String, key: String, viewer: Maybe<&2, Sql.Id<"users">>) -> IO(Sql.Outcome(List<&2, Api.Comment>)):
+def load_comments(key: String, viewer: Maybe<&2, Sql.Id<"users">>) -> IO(Sql.Outcome(List<&2, Api.Comment>)):
   do IO<Sql.Outcome(List<&2, Api.Comment>)>:
-    comments <- sql(database) as Api.Comment """
+    comments <- sql as Api.Comment """
       SELECT COALESCE(c.id::text, '') AS id, u.username, c.body, COALESCE(to_char(c.created_at, 'Mon DD, YYYY'), '') AS published,
         COALESCE(c.author_id = ${viewer}, false) AS owner
       FROM article_comments c JOIN users u ON u.id = c.author_id JOIN articles a ON a.id = c.article_id
@@ -50,23 +50,23 @@ def load_comments(database: String, key: String, viewer: Maybe<&2, Sql.Id<"users
     """
     return comments
 
-def present(format: Accept.Representation, address: Sql.Outcome(Api.ArticleSlug), view: Api.ArticleView, database: String, +viewer: Maybe<&2, Sql.Id<"users">>) -> Action.Task<Api.ArticlePageResponse<format>, Api.ArticlePageResponse<format>>:
+def present(format: Accept.Representation, address: Sql.Outcome(Api.ArticleSlug), view: Api.ArticleView, +viewer: Maybe<&2, Sql.Id<"users">>) -> Action.Task<Api.ArticlePageResponse<format>, Api.ArticlePageResponse<format>>:
   match format address:
     case selected Fail{_}:
       do Action.Task<Api.ArticlePageResponse<selected>, Api.ArticlePageResponse<selected>>:
         return Api.ArticlePage500{"Invalid stored article slug"}
     case Accept.Html{} Done{+slug}:
       do Action.Task<Api.ArticlePageResponse<Accept.Html{}>, Api.ArticlePageResponse<Accept.Html{}>>:
-        comments : List<&2, Api.Comment> <- Api.attempt_ArticlePage(Accept.Html{}, List<&2, Api.Comment>, load_comments(database, Api.encode_ArticleSlug(slug), viewer))
+        comments : List<&2, Api.Comment> <- Api.attempt_ArticlePage(Accept.Html{}, List<&2, Api.Comment>, load_comments(Api.encode_ArticleSlug(slug), viewer))
         return Api.ArticlePage200{Article.content(slug, view, comments, Maybe.is_some(&2, Sql.Id<"users">, viewer))}
     case Accept.Json{} Done{_}:
       Api.ArticleView{article, _, _} = view
       do Action.Task<Api.ArticlePageResponse<Accept.Json{}>, Api.ArticlePageResponse<Accept.Json{}>>:
         return Api.ArticlePage200{article}
 
-def load_article(database: String, +viewer: Maybe<&2, Sql.Id<"users">>, +address: String) -> IO(Sql.Outcome(Maybe<&2, Api.ArticleView>)):
+def load_article(+viewer: Maybe<&2, Sql.Id<"users">>, +address: String) -> IO(Sql.Outcome(Maybe<&2, Api.ArticleView>)):
   do IO<Sql.Outcome(Maybe<&2, Api.ArticleView>)>:
-    article <- sql(database) as Api.ArticleView """
+    article <- sql as Api.ArticleView """
       SELECT a.slug AS "article.slug", a.title AS "article.title", a.description AS "article.description",
         a.body AS "article.body", u.username AS "article.author.username",
         EXISTS (SELECT FROM follows f WHERE f.followed = a.author_id AND f.follower = ${viewer}) AS "article.author.following",
@@ -83,23 +83,21 @@ def load_article(database: String, +viewer: Maybe<&2, Sql.Id<"users">>, +address
     """
     return article
 
-def render_article(format: Accept.Representation, +view: Api.ArticleView, database: String, viewer: Maybe<&2, Sql.Id<"users">>) -> Action.Task<Api.ArticlePageResponse<format>, Api.ArticlePageResponse<format>>:
+def render_article(format: Accept.Representation, +view: Api.ArticleView, viewer: Maybe<&2, Sql.Id<"users">>) -> Action.Task<Api.ArticlePageResponse<format>, Api.ArticlePageResponse<format>>:
   Api.ArticleView{Api.Article{slug, _, _, _, _, _, _, _}, _, _} = view
-  present(format, Api.make_ArticleSlug(slug), view, database, viewer)
+  present(format, Api.make_ArticleSlug(slug), view, viewer)
 
 def load(context: Controller.Context, format: Accept.Representation, address: String) -> IO(Api.ArticlePageResponse<format>):
-  Controller.Context{config, session} = context
-  +database = Controller.database(config)
+  Controller.Context{_, session} = context
   +viewer = Identity.viewer(Session.user_id(session))
   Action.run(Api.ArticlePageResponse<format>, do Action.Task<Api.ArticlePageResponse<format>, Api.ArticlePageResponse<format>>:
-    view : Api.ArticleView <- Api.require_ArticlePage(format, Api.ArticleView, load_article(database, viewer, address))
-    render_article(format, view, database, viewer))
+    view : Api.ArticleView <- Api.require_ArticlePage(format, Api.ArticleView, load_article(viewer, address))
+    render_article(format, view, viewer))
 
-def html(+context: Controller.Context, +address: String) -> IO(Api.ArticlePageResponse<Accept.Html{}>):
-  database = Controller.context_database(context)
+def html(context: Controller.Context, +address: String) -> IO(Api.ArticlePageResponse<Accept.Html{}>):
   Action.run(Api.ArticlePageResponse<Accept.Html{}>, do Action.Task<Api.ArticlePageResponse<Accept.Html{}>, Api.ArticlePageResponse<Accept.Html{}>>:
     id : Sql.Id<"articles"> <- Api.require_ArticlePage(Accept.Html{}, Sql.Id<"articles">, do IO<Sql.Outcome(Maybe<&2, Sql.Id<"articles">>)>:
-      result <- sql(database) """
+      result <- sql """
         SELECT id FROM articles WHERE slug = ${address} OR legacy_id = ${address} OR id::text = ${address}
         ORDER BY (slug = ${address}) DESC LIMIT 1
       """

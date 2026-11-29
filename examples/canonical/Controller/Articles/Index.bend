@@ -4,7 +4,6 @@ import Bwf.Contract as Contract
 import Bwf.Text as Text
 import ../../Model/Account/Identity.bend as Identity
 import Bwf.Sql as Sql
-import Bwf.Controller as Controller
 import Bwf.RefreshPolicy as Refresh
 import Bwf.AutoRefresh as Live
 import ../../View/Feed.bsx as Feed
@@ -15,7 +14,7 @@ def rendered(+destination: Api.Destination, rows: Sql.Outcome(List<&2, Api.Artic
     case Done{items} Done{topics}: Api.Feed200{View.page(destination, items, topics, signed, label, page)}
     case _ _: Api.Feed500{"Request failed"}
 
-def feed_response(+destination: Api.Destination, fragment: Bool, rows: Sql.Outcome(List<&2, Api.ArticleView>), database: String, signed: Bool, label: String, page: U32) -> IO(Api.FeedResponse):
+def feed_response(+destination: Api.Destination, fragment: Bool, rows: Sql.Outcome(List<&2, Api.ArticleView>), signed: Bool, label: String, page: U32) -> IO(Api.FeedResponse):
   match fragment:
     case True{}:
       match rows:
@@ -27,7 +26,7 @@ def feed_response(+destination: Api.Destination, fragment: Bool, rows: Sql.Outco
             return Api.Feed500{"Request failed"}
     case False{}:
       do IO<Api.FeedResponse>:
-        tags <- sql(database) """
+        tags <- sql """
           SELECT COALESCE(tag, '') FROM articles CROSS JOIN LATERAL unnest(tags) AS tag
           WHERE tag <> '' GROUP BY tag ORDER BY count(*) DESC, tag LIMIT 40
         """
@@ -38,7 +37,7 @@ def is_following(feed: Maybe<&2, Api.FeedFilter>) -> Bool:
     case Some{Api.Following{}}: True{}
     case None{}: False{}
 
-def display(+database: String, +viewer: Maybe<&2, Sql.Id<"users">>, fragment: Bool, query: Api.HomeQuery) -> IO(Api.FeedResponse):
+def display(+viewer: Maybe<&2, Sql.Id<"users">>, fragment: Bool, query: Api.HomeQuery) -> IO(Api.FeedResponse):
   Api.HomeQuery{+topic, feed, number} = query
   page_number = Maybe.map(&2, Api.PageNumber, U32, \{Api.PageNumber: n => _ => n}, number)
   +page = Maybe.default(&2, U32, page_number, 0)
@@ -50,7 +49,7 @@ def display(+database: String, +viewer: Maybe<&2, Sql.Id<"users">>, fragment: Bo
   label = Text.choose(String, following || String.is_empty(tag), "", "#" ++ tag)
   offset = {Sql.Integer{U32.show(U32.mul(page, 10))} : Sql.Integer}
   do IO<Api.FeedResponse>:
-    rows <- sql(database) as Api.ArticleView """
+    rows <- sql as Api.ArticleView """
       SELECT a.slug AS "article.slug", a.title AS "article.title", a.description AS "article.description",
         ''::text AS "article.body", u.username AS "article.author.username",
         EXISTS (SELECT FROM follows f WHERE f.followed = a.author_id AND f.follower = ${viewer}) AS "article.author.following",
@@ -65,9 +64,9 @@ def display(+database: String, +viewer: Maybe<&2, Sql.Id<"users">>, fragment: Bo
       ORDER BY a.created_at DESC, a.id DESC LIMIT 11 OFFSET ${offset}::bigint
     """
     feed_response(Api.target_home(selected_tag, selected_feed, None{}),
-      fragment, rows, database, signed, label, page)
+      fragment, rows, signed, label, page)
 
 def action(visitor: Contract.Visitor, fragment: Bool, query: Api.HomeQuery) -> IO(Api.FeedResponse):
-  Contract.Visitor{config, user} = visitor
+  Contract.Visitor{_, user} = visitor
   Live.autoRefreshWith(Api.FeedResponse, Refresh.all_changes(_ => True{}), Api.FeedUnchanged{},
-    display(Controller.database(config), Identity.viewer(user), fragment, query))
+    display(Identity.viewer(user), fragment, query))

@@ -10,7 +10,7 @@ Le contrôleur appelle `AutoRefresh.autoRefreshWith` autour des lectures et du r
 
 ```bend
 Live.autoRefreshWith(Api.FeedResponse, Refresh.all_changes(_ => True{}),
-  Api.FeedUnchanged{}, display(Controller.database(config), Identity.viewer(user), fragment, query))
+  Api.FeedUnchanged{}, display(Identity.viewer(user), fragment, query))
 ```
 
 Le prédicat ci-dessus accepte tous les lots pertinents. Chaque lot accepté relance les lectures du bloc et reconstruit le HTML pour chaque abonnement concerné. Même si l’empreinte finale évite un envoi sur la WebSocket, PostgreSQL a collecté les changements et le serveur a effectué le rendu. La réponse typée `FeedUnchanged` permet au framework de terminer un passage écarté par le prédicat.
