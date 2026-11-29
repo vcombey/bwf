@@ -13,8 +13,7 @@ def config(+root: String, migrations: String) -> IO(Config):
   do IO<Config>:
     +supervisor : String <- Binary.path(root,"BuildPostgres")
     pg : String <- Host.run(supervisor,["locate",""])
-    runner = root ++ "/scripts/bwf-migrate"
-    return Config{supervisor,String.trim(pg),migrations,runner}
+    return Config{supervisor,String.trim(pg),migrations,root ++ "/scripts/bwf-migrate"}
 
 def spawn(config: Config) -> IO(Channel.Channel):
   Config{supervisor,pg,migrations,runner} = config
