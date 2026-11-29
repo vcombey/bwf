@@ -29,7 +29,7 @@ def route(cmd: String, +root: String, options: O.Options) -> IO(Unit):
     case "install-compiler": Child.exec([root ++ "/scripts/install-bend", root])
     case "guide": guide(root)
     case "test": test(root,options)
-    case "migrate": Child.exec([root ++ "/scripts/bend-tool", "Migrate", root ++ "/examples/canonical/Application/Migrations", ""])
+    case "migrate": Child.exec([root ++ "/scripts/bwf-migrate"])
     case _: backend(root, options)
 
 def launch(+root: String, +options: O.Options) -> IO(Unit):

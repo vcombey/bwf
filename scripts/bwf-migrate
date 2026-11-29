@@ -5,4 +5,4 @@ case $# in
     0) set -- "$root/examples/canonical/Application/Migrations" "" ;;
     1) set -- "$1" "" ;;
 esac
-exec "$root/scripts/bend-tool" Migrate "$@"
+exec "$root/scripts/bend-tool" Migrate "$@" "$root/scripts/refresh_triggers.sql"

@@ -24,7 +24,7 @@ def apply_file(+name: String, source: String, +digest: String, previous: String)
 
 def apply_all(files: List<&2, String>, +directory: String) -> IO(Unit):
   match files:
-    case Nil{}: command("commit")
+    case Nil{}: IO.pure(Unit, Unit{})
     case +name <> rest:
       do IO<Unit>:
         +source : String <- SourceText.read(directory ++ "/" ++ name, "Invalid UTF-8 in migration file")
@@ -33,7 +33,15 @@ def apply_all(files: List<&2, String>, +directory: String) -> IO(Unit):
         apply_file(name, source, digest, previous)
         apply_all(rest, directory)
 
-def migrate(files: List<&2, String>, directory: String, correct: Bool) -> IO(Unit):
+def refresh(path: String) -> IO(Unit):
+  match path:
+    case SNil{}: IO.pure(Unit, Unit{})
+    case SCon{head, tail}:
+      do IO<Unit>:
+        sql : String <- SourceText.read(SCon{head, tail}, "Invalid UTF-8 in refresh triggers")
+        command(sql)
+
+def migrate(files: List<&2, String>, directory: String, correct: Bool, triggers: String) -> IO(Unit):
   match correct:
     case False{}: IO.die(Unit, 1, "Refusing to migrate a database outside the expected data directory")
     case True{}:
@@ -42,6 +50,8 @@ def migrate(files: List<&2, String>, directory: String, correct: Bool) -> IO(Uni
         command("select pg_advisory_xact_lock(728419321)")
         command("create table if not exists bwf_migrations(name text primary key, sha256 text not null)")
         apply_all(files, directory)
+        refresh(triggers)
+        command("commit")
 
 def directory_entries(directory: String) -> IO(Result<&1, &1, U32 & String, List<&2, String>>):
   import "./directory.c"
@@ -60,16 +70,19 @@ def check_directory(expected: String) -> IO(Bool):
 def sql_file(name: String) -> Bool:
   String.ends_with(name, ".sql")
 
+def connect(+directory: String, expected: String, triggers: String) -> IO(Unit):
+  do IO<Unit>:
+    names : List<&2, String> <- IO.try(List<&2, String>, directory_entries(directory))
+    _ : U32 <- IO.try(U32, Pg.open_connection())
+    command("set statement_timeout = '10s'")
+    correct : Bool <- check_directory(expected)
+    migrate(List.sort(~String, ~String.is_le, List.filter(~String, ~sql_file, names)), directory, correct, triggers)
+
 def run(args: List<String>) -> IO(Unit):
   match args:
-    case _ <> +directory <> expected <> Nil{}:
-      do IO<Unit>:
-        names : List<&2, String> <- IO.try(List<&2, String>, directory_entries(directory))
-        _ : U32 <- IO.try(U32, Pg.open_connection())
-        command("set statement_timeout = '10s'")
-        correct : Bool <- check_directory(expected)
-        migrate(List.sort(~String, ~String.is_le, List.filter(~String, ~sql_file, names)), directory, correct)
-    case _: IO.die(Unit, 1, "Expected migration directory and expected PostgreSQL data directory")
+    case _ <> directory <> expected <> Nil{}: connect(directory, expected, "")
+    case _ <> directory <> expected <> triggers <> Nil{}: connect(directory, expected, triggers)
+    case _: IO.die(Unit, 1, "Expected migration directory and expected PostgreSQL data directory, with an optional refresh trigger script")
 
 def main() -> IO(Unit):
   do IO<Unit>:

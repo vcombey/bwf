@@ -25,7 +25,7 @@ def address(root: String) -> IO(String):
     return String.trim_end(url)
 
 def migrate(+root: String, url: String) -> List<String>:
-  ["env","DATABASE_URL=" ++ url,root ++ "/scripts/bend-tool","Migrate",root ++ "/examples/canonical/Application/Migrations",root ++ "/.bwf/postgres"]
+  ["env","DATABASE_URL=" ++ url,root ++ "/scripts/bwf-migrate",root ++ "/examples/canonical/Application/Migrations",root ++ "/.bwf/postgres"]
 
 def status(result: U32 & (String & String)) -> IO(String):
   (code,(out,err)) = result
