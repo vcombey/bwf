@@ -72,8 +72,8 @@ describes that SQL again with the original parameter OIDs and checks the result
 contract before embedding it in the executable.
 
 The inline runtime passes the described parameter OIDs to libpq and checks
-result labels, OIDs, nullability and row count before commit. The Journal's
-HTML and JSON article lists share an inline SQL query in `Application/Articles.bend`.
+result labels, OIDs, nullability and row count before commit. The Journal's home
+and profile feeds share the article query in `Application/Journal.bend`.
 
 ## Sessions and authentication
 

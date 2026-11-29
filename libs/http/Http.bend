@@ -70,9 +70,11 @@ def render_headers(xs: List<&2, Text.Field>) -> String:
 
 def render(response: Response, +head: Bool) -> String:
   Response{+status, headers, +body} = response
-  +empty = U32.is_eq(status, 204) || U32.is_eq(status, 304) || U32.is_lt(status, 200)
+  +no_content = U32.is_eq(status, 204)
+  +empty = no_content || U32.is_eq(status, 304) || U32.is_lt(status, 200)
   "HTTP/1.1 " ++ U32.show(status) ++ " Response\r\n" ++ render_headers(headers) ++
-    "Content-Length: " ++ U32.show(Text.choose(U32, empty, 0, Text.byte_length(body))) ++ "\r\nConnection: close\r\n\r\n" ++ Text.choose(String, head || empty, "", body)
+    Text.choose(String, no_content, "", "Content-Length: " ++ U32.show(Text.choose(U32, empty, 0, Text.byte_length(body))) ++ "\r\n") ++
+    "Connection: close\r\n\r\n" ++ Text.choose(String, head || empty, "", body)
 
 # Match the boundary with word comparisons. Nested character patterns expand
 # each character into a 32-bit constructor tree in Bend's native backend.

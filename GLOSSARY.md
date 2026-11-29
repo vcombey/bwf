@@ -12,8 +12,32 @@ Une méthode HTTP et un motif de chemin nommés, avec les valeurs attendues dans
 
 L’association d’une **route** à l’action qui la traite et aux conditions d’accès à cette action.
 
+### Contrat OpenAPI
+
+Le document qui décrit un ensemble de **routes** d’une application Bwf et précise leurs paramètres, leurs corps de requête et leurs réponses HTTP.
+
 ## Vues
+
+### Layout persistant
+
+La partie commune de la page qui reste en place pendant une navigation interne, par exemple le menu et les zones globales de l’application.
 
 ### Réponse fragment
 
 Une réponse HTML qui contient la partie d’une page qu’une interaction met à jour. La page complète et la réponse fragment peuvent partager la même **route**.
+
+### Région autonome
+
+Une zone de la page dotée d’une identité propre et pouvant recevoir une **réponse fragment**.
+
+### Abonnement de rendu
+
+L’association entre une page ou une **région autonome** affichée par un lecteur et la vue dont elle reçoit les mises à jour.
+
+### Redirection douce
+
+Une navigation vers une autre **route** qui conserve le **layout persistant**.
+
+### Redirection complète
+
+Une navigation vers une autre **route** qui reconstruit le **layout persistant** et le contexte de la page.

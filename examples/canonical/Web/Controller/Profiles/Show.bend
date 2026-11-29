@@ -9,7 +9,7 @@ import ../../../Application/Journal.bend as Journal
 import ../../View/Feed.bsx as Feed
 import ../../View/Profile.bsx as View
 
-def rendered(fragment: Bool, username: Api.Username, rows: Sql.Outcome(List<&2, Journal.Entry>), profile: Journal.Profile, viewer: String, pages: Pages.Feed, page: U32) -> Api.ProfilePageResponse:
+def rendered(fragment: Bool, username: Api.Username, rows: Sql.Outcome(List<&2, Journal.Article>), profile: Journal.Profile, viewer: String, pages: Pages.Feed, page: U32) -> Api.ProfilePageResponse:
   match fragment rows:
     case _ Fail{_}: Api.ProfilePage500{"Request failed"}
     case True{} Done{items}: Api.ProfilePage200Fragment{Feed.list(items, Bool.not(String.is_empty(viewer)), pages, page)}
@@ -22,14 +22,15 @@ def found(fragment: Bool, profile: Sql.Outcome(Maybe<&2, Journal.Profile>), data
     case Done{Some{person}}:
       +name = Api.encode_Username(username)
       do IO<Api.ProfilePageResponse>:
-        rows : Sql.Outcome(List<&2, Journal.Entry>) <- Journal.entries(database, viewer, Journal.Filter{"", Text.choose(String, favorites, "", name), Text.choose(String, favorites, name, ""), False{}, Journal.offset_of(page)})
+        rows : Sql.Outcome(List<&2, Journal.Article>) <- Journal.list_articles(database, viewer, Journal.Filter{"", Text.choose(String, favorites, "", name), Text.choose(String, favorites, name, ""), False{}, Journal.offset_of(page)})
         return rendered(fragment, username, rows, person, viewer, Pages.Profile{username, favorites}, page)
 
 def display(context: Controller.Context, fragment: Bool, +username: Api.Username, number: Maybe<&2, Api.PageNumber>, favorites: Bool) -> IO(Api.ProfilePageResponse):
   Controller.Context{config, session} = context
   +database = Controller.database(config)
   +viewer = Text.value_or(Session.user_id(session), "")
-  page = Pages.number(number)
+  page_number = Maybe.map(&2, Api.PageNumber, U32, \{Api.PageNumber: n => _ => n}, number)
+  page = Maybe.default(&2, U32, page_number, 0)
   do IO<Api.ProfilePageResponse>:
     person <- sql(database) as Journal.Profile """
       SELECT u.username, COALESCE(u.bio, '') AS bio, COALESCE(u.image, '') AS image,
@@ -42,7 +43,3 @@ def display(context: Controller.Context, fragment: Bool, +username: Api.Username
 def action(context: Controller.Context, fragment: Bool, username: Api.Username, query: Api.ProfileQuery) -> IO(Api.ProfilePageResponse):
   Api.ProfileQuery{number} = query
   display(context, fragment, username, number, False{})
-
-def favorites(context: Controller.Context, fragment: Bool, username: Api.Username, query: Api.ProfileFavoritesQuery) -> IO(Api.ProfilePageResponse):
-  Api.ProfileFavoritesQuery{number} = query
-  display(context, fragment, username, number, True{})

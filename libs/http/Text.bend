@@ -32,10 +32,13 @@ def split_first(s: String, +sep: Char) -> String & String:
 def utf8_width(+c: U32) -> U32:
   (1 + Bool.to_u32(U32.is_ge(c, 128)) + Bool.to_u32(U32.is_ge(c, 2048)) + Bool.to_u32(U32.is_ge(c, 65536)) : U32)
 
-def byte_length(s: String) -> U32:
+def count_bytes(s: String, total: U32) -> U32:
   match s:
-    case SNil{}: 0
-    case SCon{c, rest}: U32.add(utf8_width(Char.to_u32(c)), byte_length(rest))
+    case SNil{}: total
+    case SCon{c, rest}: count_bytes(rest, U32.add(total, utf8_width(Char.to_u32(c))))
+
+def byte_length(s: String) -> U32:
+  count_bytes(s, 0)
 
 def value_or_char(c: Maybe<&2, Char>) -> String:
   match c:

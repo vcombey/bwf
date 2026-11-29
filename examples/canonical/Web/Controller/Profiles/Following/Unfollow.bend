@@ -1,0 +1,14 @@
+import Base
+import ../../../../Application/Journal.openapi.yaml as Api
+import ../../../../../../src/Bwf/Controller.bend as Controller
+import ../../../Responses.bend as Responses
+
+def action(context: Controller.SignedIn, live: Bool, username: Api.Username) -> IO(Api.SocialResponse):
+  Controller.SignedIn{database, user, _} = context
+  +address = username
+  target = Api.encode_Username(address)
+  do IO<Api.SocialResponse>:
+    result <- sql(database) """
+      DELETE FROM follows WHERE follower = ${user} AND followed = (SELECT id FROM users WHERE username = ${target})
+    """
+    return Responses.follow(result, live, address)

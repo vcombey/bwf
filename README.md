@@ -72,8 +72,9 @@ and comment. Authors can publish and edit articles or delete their own articles
 and comments.
 
 The pages use Bwf's cookie sessions and CSRF-protected HTML forms. The article
-page renders sanitized Markdown in the browser. The existing JSON article list
-and OpenAPI document remain available as framework examples.
+page renders sanitized Markdown in the browser. After starting the Journal,
+open [Swagger UI](http://127.0.0.1:18088/docs) to explore its OpenAPI contract and
+try `GET /healthz`. See [how to add Swagger UI to your app](docs/development.md#serve-swagger-ui).
 
 ## Libraries
 

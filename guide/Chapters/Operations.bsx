@@ -39,8 +39,8 @@ def deploiement() -> Book.Chapter:
     </>},
     Book.Section{"sondes", "Savoir ce que prouve chaque réponse", <>
       <pre><code>{"curl -i http://127.0.0.1:18088/healthz\n" ++
-          "curl -i http://127.0.0.1:18088/api/articles"}</code></pre>
-      <p>La sonde de santé doit renvoyer <code>ok</code>. Elle répond sans lire d’article. La seconde requête demande au processus de lire PostgreSQL et de produire le tableau JSON. Si seule la première fonctionne, vous avez déjà localisé le problème au-delà de la simple écoute HTTP. Pour finir, ouvrez un billet depuis l’adresse publique et essayez le parcours à deux fenêtres du chapitre Auto Refresh.</p>
+          "curl -i http://127.0.0.1:18088/"}</code></pre>
+      <p>La sonde de santé renvoie <code>ok</code> sans lire d’article. L’accueil lit PostgreSQL et rend le flux en HTML. Pour finir, ouvrez un billet depuis l’adresse publique et essayez le parcours à deux fenêtres du chapitre Auto Refresh.</p>
     </>}
   ]}
 

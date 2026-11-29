@@ -200,8 +200,9 @@ function scan() {
 
 // An HTMX swap can replace an entire scope or mutate a child of its nearest
 // live owner. Retire those generations before a stale frame can reach the DOM.
-document.addEventListener('htmx:beforeSend', ({detail: {xhr, target}}) => {
+document.addEventListener('htmx:beforeSend', ({detail: {xhr, target, elt}}) => {
   if (!(target instanceof Element)) return;
+  if (elt === target && elt.matches('form[hx-swap="none"]')) return;
   const affected = new Set();
   for (let node = target; node; node = node.parentElement) {
     if (scopes.has(node)) { affected.add(node); break; }

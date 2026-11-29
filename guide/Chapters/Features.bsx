@@ -24,26 +24,5 @@ def pagination() -> Book.Chapter:
     </>}
   ]}
 
-def json() -> Book.Chapter:
-  Book.Chapter{Api.ChapterSlugSegment{"json", Unit{}}, "API JSON",
-    "Une personne veut afficher les derniers titres du Journal dans un autre programme. Lui demander de repérer des balises dans les cartes rendrait son programme dépendant du dessin du site. Donnons-lui directement des valeurs qu’il pourra lire.", [
-    Book.Section{"contrat", "Découvrir la forme d’un article", <>
-      <p>Ouvrez <code>/docs/openapi.json</code> sur le Journal local et cherchez <code>ArticleSummary</code>. Ce type décrit un article tel que la route <code>/api/articles</code> l’expose. Les noms de ses champs forment un accord entre le Journal et les programmes qui le consultent.</p>
-      <p>Vous pouvez maintenant modifier le style des cartes du flux sans obliger les lecteurs de l’API à adapter leur code. En revanche, renommer un champ de ce résumé touche directement ces lecteurs.</p>
-    </>},
-    Book.Section{"action", "Une liste vide est déjà une réponse", <>
-      <p>Dans <code>Web/Controller/Api/Articles.bend</code>, l’action appelle <code>Articles.list_articles</code>. Voici comment elle transforme le résultat de la base en réponse HTTP.</p>
-      <pre><code>{"match result:\n" ++
-          "  case Done{rows}: Api.Articles200{rows}\n" ++
-          "  case Fail{_}: Api.Articles500{\"Request failed\"}"}</code></pre>
-      <p>La lecture a réussi avec zéro ligne ? <code>rows</code> est une liste vide et le serveur répond 200 avec <code>[]</code>. La base est indisponible ? L’action répond 500. Cette différence permet au programme qui lit le Journal de distinguer une revue encore vide d’un service à réessayer plus tard.</p>
-    </>},
-    Book.Section{"sortie", "Reconnaître son billet dans la réponse", <>
-      <pre><code>{"curl -i http://127.0.0.1:18088/api/articles\n" ++
-          "curl -fsS http://127.0.0.1:18088/docs/openapi.json"}</code></pre>
-      <p>Dans la première réponse, lisez le type de contenu, puis cherchez le titre de votre billet dans le tableau. La requête de <code>Application/Articles.bend</code> prend les cent articles les plus récents. La deuxième commande affiche la description des opérations. Gardez ces deux adresses sous la main quand vous faites évoluer les données que vous exposez.</p>
-    </>}
-  ]}
-
 def part() -> Book.Part:
-  Book.Part{"fonctionnalites", "Recettes du Journal", [pagination(), json()]}
+  Book.Part{"fonctionnalites", "Recettes du Journal", [pagination()]}

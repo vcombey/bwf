@@ -5,12 +5,15 @@ import ../OpenApiCode/JsonDocument.bend as Strict
 import ./Session.bend as S
 import ./Types.bend as Types
 import ./Contract.bend as Contract
+import ./Imports.bend as Imports
 import ../Tooling/Binary.bend as Binary
 import ../Tooling/Channel.bend as C
 import ../Tooling/Document.bend as Doc
 import ../Tooling/JsonFile.bend as JF
 import ../Tooling/JsonIO.bend as JsonIO
 import ../Tooling/Syntax.bend as Lex
+import ../Tooling/SourceText.bend as SourceText
+import ../Tooling/Hash.bend as Hash
 import ../../libs/json/Json.bend as Json
 
 def start(+root: String) -> IO(S.State):
@@ -79,6 +82,39 @@ def staged(answer: S.State & S.ResultOf(Json.Json), +path: String, rest: Doc.Fie
         IO.die(Unit,1,path ++ ": " ++ error)
     case _: IO.die(Unit,1,"Invalid OpenAPI compiler output")
 
+def publish_result(answer: S.ResultOf(Json.Json), +path: String, +stem: String, +tmp: String) -> IO(Unit):
+  match answer:
+    case Done{Json.Arr{Json.Str{+code} <> _ <> Nil{}}}:
+      do IO<Unit>:
+        hash : String <- Hash.digest(code,64n)
+        +target : String = stem ++ "/" ++ hash ++ ".bend"
+        Host.command("mkdir",["-p","--",stem])
+        Host.write(tmp ++ "/source",code)
+        Host.command("mv",["-f","--",tmp ++ "/source",target])
+        IO.print(target)
+    case Fail{error}: IO.die(Unit,1,path ++ ": " ++ error)
+    case _: IO.die(Unit,1,"Invalid OpenAPI compiler output")
+
+def publish(answer: S.State & S.ResultOf(Json.Json), path: String, stem: String, tmp: String) -> IO(Unit):
+  (state,result) = answer
+  do IO<Unit>:
+    close(state)
+    publish_result(result,path,stem,tmp)
+
+def editor_source(+root: String, +path: String, +tmp: String) -> IO(Unit):
+  do IO<Unit>:
+    +file : String <- Host.canonical_path(path)
+    exists : Bool <- Host.is_file(file)
+    Lex.select(IO(Unit),exists && String.starts_with(file,root ++ "/") &&
+      (String.ends_with(file,".yaml") || String.ends_with(file,".yml") || String.ends_with(file,".json")),_ =>
+      do IO<Unit>:
+        +stem : String = root ++ "/.bwf/editor/openapi/" ++ String.drop(file,Nat.add(String.length(root),1n))
+        text : String <- SourceText.read(file,"Invalid UTF-8 in " ++ file)
+        doc : Json.Json <- document(root,tmp ++ "/openapi-input",file,text)
+        state : S.State <- start(root)
+        answer : S.State & S.ResultOf(Json.Json) <- S.Job.run(Json.Json,compile_doc(doc,Json.Obj{Imports.relative(Imports.libraries(root),stem)}),state)
+        publish(answer,file,stem,tmp),_ => IO.die(Unit,1,"Expected a YAML or JSON contract inside the Bwf project"))
+
 def dispatch(cmd: W.Command) -> S.Job<Json.Json>:
   match cmd:
     case W.Call{"contextFile",args}: S.graph("contextFile",args)
@@ -133,6 +169,7 @@ def run(args: List<String>) -> IO(Unit):
         rows : Json.Json <- JF.read(tmp ++ "/contracts")
         state : S.State <- start(root)
         stage(S.fields(rows),state,root,tmp,[],[])
+    case _ <> "--source" <> root <> path <> tmp <> Nil{}: editor_source(root,path,tmp)
     case _: IO.die(Unit,1,"Expected project and OpenAPI document request")
 
 def main() -> IO(Unit):

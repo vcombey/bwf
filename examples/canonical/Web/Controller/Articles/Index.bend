@@ -9,12 +9,12 @@ import ../../../Application/Journal.bend as Journal
 import ../../View/Feed.bsx as Feed
 import ../../View/Home.bsx as View
 
-def rendered(rows: Sql.Outcome(List<&2, Journal.Entry>), tags: Sql.Outcome(List<&2, String>), signed: Bool, label: String, pages: Pages.Feed, page: U32) -> Api.FeedResponse:
+def rendered(rows: Sql.Outcome(List<&2, Journal.Article>), tags: Sql.Outcome(List<&2, String>), signed: Bool, label: String, pages: Pages.Feed, page: U32) -> Api.FeedResponse:
   match rows tags:
     case Done{items} Done{topics}: Api.Feed200{"Bwf / Journal", View.page(items, topics, signed, label, pages, page)}
     case _ _: Api.Feed500{"Request failed"}
 
-def feed_response(fragment: Bool, rows: Sql.Outcome(List<&2, Journal.Entry>), database: String, signed: Bool, label: String, pages: Pages.Feed, page: U32) -> IO(Api.FeedResponse):
+def feed_response(fragment: Bool, rows: Sql.Outcome(List<&2, Journal.Article>), database: String, signed: Bool, label: String, pages: Pages.Feed, page: U32) -> IO(Api.FeedResponse):
   match fragment:
     case True{}:
       match rows:
@@ -35,7 +35,8 @@ def is_following(feed: Maybe<&2, Api.FeedFilter>) -> Bool:
 
 def display(+database: String, +viewer: String, fragment: Bool, query: Api.HomeQuery) -> IO(Api.FeedResponse):
   Api.HomeQuery{+topic, feed, number} = query
-  +page = Pages.number(number)
+  page_number = Maybe.map(&2, Api.PageNumber, U32, \{Api.PageNumber: n => _ => n}, number)
+  +page = Maybe.default(&2, U32, page_number, 0)
   +tag = Text.value_or(topic, "")
   +signed = Bool.not(String.is_empty(viewer))
   +following = signed && is_following(feed)
@@ -43,7 +44,7 @@ def display(+database: String, +viewer: String, fragment: Bool, query: Api.HomeQ
   selected_feed = Text.choose(Maybe<&2, Api.FeedFilter>, following, Some{Api.Following{}}, None{})
   label = Text.choose(String, following || String.is_empty(tag), "", "#" ++ tag)
   do IO<Api.FeedResponse>:
-    rows : Sql.Outcome(List<&2, Journal.Entry>) <- Journal.entries(database, viewer, Journal.Filter{tag, "", "", following, Journal.offset_of(page)})
+    rows : Sql.Outcome(List<&2, Journal.Article>) <- Journal.list_articles(database, viewer, Journal.Filter{tag, "", "", following, Journal.offset_of(page)})
     feed_response(fragment, rows, database, signed, label, Pages.Home{selected_tag, selected_feed}, page)
 
 def action(visitor: Contract.Visitor, fragment: Bool, query: Api.HomeQuery) -> IO(Api.FeedResponse):

@@ -2,8 +2,8 @@ import Base
 import ../../../libs/http/Text.bend as Text
 import ../../../libs/sql/Sql.bend as Sql
 
-type Entry is Data:
-  Entry{slug: String, title: String, description: String, body: String, username: String, published: String, tags: String, likes: Sql.Integer, favorited: Bool, owner: Bool, following: Bool}
+type Article is Data:
+  Article{slug: String, title: String, description: String, body: String, username: String, published: String, tags: String, favorites_count: Sql.Integer, favorited: Bool, owner: Bool, following: Bool}
 
 type Profile is Data:
   Profile{username: String, bio: String, image: String, following: Bool, owner: Bool}
@@ -17,14 +17,14 @@ type Settings is Data:
 type Filter is Data:
   Filter{tag: String, author: String, favorited: String, subscribed: Bool, offset: Sql.Integer}
 
-def entries(database: String, +viewer: String, filter: Filter) -> IO(Sql.Outcome(List<&2, Entry>)):
+def list_articles(database: String, +viewer: String, filter: Filter) -> IO(Sql.Outcome(List<&2, Article>)):
   Filter{+tag, +author, +favorited, subscribed, offset} = filter
-  do IO<Sql.Outcome(List<&2, Entry>)>:
-    rows <- sql(database) as Entry """
+  do IO<Sql.Outcome(List<&2, Article>)>:
+    rows <- sql(database) as Article """
       SELECT a.slug, a.title, a.description, ''::text AS body, u.username,
         COALESCE(to_char(a.created_at, 'Mon DD, YYYY'), '') AS published,
         COALESCE(array_to_string(a.tags, ','), '') AS tags,
-        COALESCE((SELECT count(*) FROM article_favorites f WHERE f.article_id = a.id), 0) AS likes,
+        COALESCE((SELECT count(*) FROM article_favorites f WHERE f.article_id = a.id), 0) AS favorites_count,
         EXISTS (SELECT FROM article_favorites f WHERE f.article_id = a.id AND f.user_id = ${viewer}) AS favorited,
         COALESCE(a.author_id = ${viewer}, false) AS owner,
         EXISTS (SELECT FROM follows f WHERE f.followed = a.author_id AND f.follower = ${viewer}) AS following
@@ -40,13 +40,13 @@ def entries(database: String, +viewer: String, filter: Filter) -> IO(Sql.Outcome
     """
     return rows
 
-def article(database: String, +viewer: String, +slug: String) -> IO(Sql.Outcome(Maybe<&2, Entry>)):
-  do IO<Sql.Outcome(Maybe<&2, Entry>)>:
-    row <- sql(database) as Entry """
+def article(database: String, +viewer: String, +slug: String) -> IO(Sql.Outcome(Maybe<&2, Article>)):
+  do IO<Sql.Outcome(Maybe<&2, Article>)>:
+    row <- sql(database) as Article """
       SELECT a.slug, a.title, a.description, a.body, u.username,
         COALESCE(to_char(a.created_at, 'Mon DD, YYYY'), '') AS published,
         COALESCE(array_to_string(a.tags, ','), '') AS tags,
-        COALESCE((SELECT count(*) FROM article_favorites f WHERE f.article_id = a.id), 0) AS likes,
+        COALESCE((SELECT count(*) FROM article_favorites f WHERE f.article_id = a.id), 0) AS favorites_count,
         EXISTS (SELECT FROM article_favorites f WHERE f.article_id = a.id AND f.user_id = ${viewer}) AS favorited,
         COALESCE(a.author_id = ${viewer}, false) AS owner,
         EXISTS (SELECT FROM follows f WHERE f.followed = a.author_id AND f.follower = ${viewer}) AS following

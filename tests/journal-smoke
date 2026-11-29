@@ -15,7 +15,6 @@ stop_server() {
 trap 'stop_server; rm -rf -- "$scratch"' EXIT
 trap 'exit 1' HUP INT TERM
 cd "$root"
-scripts/bend-tool OpenApiYaml --json examples/canonical/Application/Journal.openapi.yaml >"$scratch/contract.json"
 if [ "${BWF_TEST_TARGET:-}" = js ]; then set -- bun "$root/build/test-journal.js"
 else set -- "$root/build/test-journal"
 fi
@@ -34,6 +33,6 @@ for mode in offline online; do
         sleep .02
         tries=$((tries + 1))
     done
-    "$probe" "$mode" "$BWF_TEST_PORT" "$scratch" "$scratch/contract.json"
+    "$probe" "$mode" "$BWF_TEST_PORT" "$scratch"
     stop_server
 done

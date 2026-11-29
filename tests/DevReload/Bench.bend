@@ -3,11 +3,9 @@ import ./Fixture.bend as F
 import ./Observe.bend as O
 import ../Probe.bend as Probe
 import ../../scripts/Tooling/Clock.bend as Clock
-import ../../scripts/Tooling/Document.bend as Doc
 import ../../scripts/Tooling/Host.bend as Host
 import ../../scripts/Tooling/Syntax.bend as Lex
 import ../../libs/http/Text.bend as Text
-import ../../libs/json/Json.bend as Json
 
 type Options is Data:
   Options{target: String, samples: Nat, csv: String}
@@ -36,28 +34,21 @@ def config(tmp: String, options: Options) -> IO(Unit):
 
 def seed(+tmp: String) -> IO(Unit):
   +app = tmp ++ "/examples/canonical/Application"
-  +api = app ++ "/Articles.bend"
+  +journal = app ++ "/Journal.bend"
   do IO<Unit>:
-    sql : String <- Host.read(api)
-    F.edit(api, sql, "SELECT id, title, body, author_id\n      FROM articles",
-      "SELECT a.id, a.title, COALESCE(row_to_json(a)::text, '') AS body, a.author_id\n      FROM (SELECT * FROM articles) AS a")
-    Host.write(app ++ "/Migrations/004_benchmark.sql", "INSERT INTO users (id,email,password_hash) VALUES ('bench','bench@example.test','unused');\nINSERT INTO articles (id,title,body,author_id) VALUES ('probe','Benchmark','Initial body','bench');\n")
+    +sql : String <- Host.read(journal)
+    F.edit(journal, sql, "SELECT a.slug, a.title, a.description, ''::text AS body, u.username,",
+      "SELECT a.slug, a.title, COALESCE(row_to_json(a)::text, '') AS description, ''::text AS body, u.username,")
+    +projection : String <- Host.read(journal)
+    F.edit(journal, projection, "FROM articles a JOIN users u ON u.id = a.author_id\n      WHERE (${tag}",
+      "FROM (SELECT * FROM articles) a JOIN users u ON u.id = a.author_id\n      WHERE (${tag}")
+    Host.write(app ++ "/Migrations/006_benchmark.sql", "INSERT INTO users (id,email,password_hash) VALUES ('bench','bench@example.test','unused');\nINSERT INTO articles (id,slug,title,body,author_id) VALUES ('probe','probe','Benchmark','Initial body','bench');\n")
 
-def payload(raw: Json.Json) -> Json.Json:
-  match raw:
-    case Json.Str{text}: Result.default(&2, &2, String, Json.Json, Json.parse(text), Json.Null{})
-    case _: Json.Null{}
+def probe_link() -> String:
+  "<a href=\"/article/probe\">Benchmark</a>"
 
-def article(xs: List<&2, Json.Json>) -> Json.Json:
-  match xs:
-    case Nil{}: Json.Null{}
-    case +row <> rest:
-      Lex.select(Json.Json, String.eq(Doc.text(Doc.get(row, "id")), "probe"), _ => payload(Doc.get(row, "body")), _ => article(rest))
-
-def field(response: Maybe<&2, String>, name: String) -> Json.Json:
-  match response:
-    case Some{body}: Doc.get(article(Doc.items(Result.default(&2, &2, String, Json.Json, Json.parse(body), Json.Null{}))), name)
-    case None{}: Json.Null{}
+def column(name: String) -> String:
+  "&quot;" ++ name ++ "&quot;:"
 
 type Expect is Data:
   Page{text: String}
@@ -66,7 +57,7 @@ type Expect is Data:
 def matches(expect: Expect, response: Maybe<&2, String>, path: String) -> Bool:
   match expect:
     case Page{text}: O.page(response, path, text)
-    case Column{name, value}: String.eq(Doc.text(field(response, name)), value)
+    case Column{name, value}: O.page(response, path, column(name) ++ "&quot;" ++ value ++ "&quot;")
 
 def failure(lines: List<&2, String>) -> Bool:
   match lines:
@@ -116,9 +107,9 @@ def change(+case_name: String, files: Files, +n: Nat) -> Edit:
     Lex.select(Edit, String.eq(case_name, "view"), _ =>
       +heading = "<h1 class=\"italic\">Sign in " ++ tag ++ "</h1>"
       Edit{app ++ "/Web/View/Account.bsx", Probe.replace(view, "<h1>Sign in</h1>", heading), "/login", Page{heading}, ""}, _ =>
-      +name = pad(Nat.add(n,4n),3n) ++ "_" ++ tag ++ ".sql"
+      +name = pad(Nat.add(n,6n),3n) ++ "_" ++ tag ++ ".sql"
       Edit{app ++ "/Application/Migrations/" ++ name, "ALTER TABLE articles ADD COLUMN " ++ tag ++ " text NOT NULL DEFAULT 'value_" ++ i ++ "';\n",
-        "/api/articles", Column{tag, "value_" ++ i}, name}))
+        "/", Column{tag, "value_" ++ i}, name}))
 
 def precondition(expect: Expect, file: String, base: String) -> IO(Unit):
   match expect:
@@ -126,8 +117,8 @@ def precondition(expect: Expect, file: String, base: String) -> IO(Unit):
     case Column{tag, _}:
       do IO<Unit>:
         exists : Bool <- Host.is_file(file)
-        +value : Maybe<&2, String> <- O.fetch(base, "/api/articles")
-        Probe.expect(Bool.not(exists) && String.eq(Doc.text(field(value,"id")), "probe") && Bool.not(Doc.exists(field(value,tag))), "Migration fixture already present or probe missing")
+        +value : Maybe<&2, String> <- O.fetch(base, "/")
+        Probe.expect(Bool.not(exists) && O.page(value, "/", probe_link()) && Bool.not(O.page(value, "/", column(tag))), "Migration fixture already present or probe missing")
 
 def elapsed(observation: Observation, start: Nat) -> IO(Observation):
   Observed{end, log} = observation
@@ -258,7 +249,7 @@ def run(+s: O.Server, +tmp: String, +target: String, options: Options) -> IO(Uni
   +app = tmp ++ "/examples/canonical/Web"
   do IO<Unit>:
     start : Nat <- IO.now()
-    _ : Observation <- await_response(s, 0n, "/api/articles", Column{"id","probe"}, start, 1800000n)
+    _ : Observation <- await_response(s, 0n, "/", Page{probe_link()}, start, 1800000n)
     health : Maybe<&2, String> <- O.fetch(base, "/healthz")
     login : Maybe<&2, String> <- O.fetch(base, "/login")
     Probe.expect(O.page(health, "/healthz", "ok") && O.page(login,"/login","<h1>Sign in</h1>"), "Unexpected initial Journal pages")

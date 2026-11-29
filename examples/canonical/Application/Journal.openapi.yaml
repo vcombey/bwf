@@ -22,22 +22,12 @@ paths:
       x-bwf-response-type: Health
       responses:
         '200': {$ref: '#/components/responses/Health'}
-  /api/articles:
+  /docs:
     get:
-      operationId: listArticles
+      operationId: swagger
       x-bwf-access: public
-      x-bwf-response-type: Articles
       responses:
-        '200': {$ref: '#/components/responses/Articles'}
-        '500': {$ref: '#/components/responses/500'}
-  /docs/openapi.json:
-    get:
-      operationId: openApi
-      x-bwf-access: public
-      x-bwf-response-type: Spec
-      responses:
-        '200': {$ref: '#/components/responses/Document'}
-        '500': {$ref: '#/components/responses/500'}
+        '200': {$ref: '#/components/responses/Page'}
   /editor:
     get:
       operationId: editor
@@ -224,7 +214,7 @@ paths:
       x-bwf-access: signed-in
       x-bwf-response-type: Favorite
       responses: &FavoriteResponses
-        '200': {$ref: '#/components/responses/Page'}
+        '204': {description: Change saved. Auto Refresh updates the current page.}
         '404': {$ref: '#/components/responses/404'}
         '303': {$ref: '#/components/responses/Redirect'}
         '400': {$ref: '#/components/responses/400'}
@@ -247,9 +237,11 @@ paths:
       - {$ref: '#/components/parameters/slug'}
     post:
       operationId: comment
+      x-bwf-htmx: true
       x-bwf-access: signed-in
       x-bwf-response-type: Comment
       responses: &CommentResponses
+        '204': {description: Change saved. Auto Refresh updates the current page.}
         '303': {$ref: '#/components/responses/Redirect'}
         '400': {$ref: '#/components/responses/400'}
         '403': {$ref: '#/components/responses/403'}
@@ -262,6 +254,7 @@ paths:
       - {$ref: '#/components/parameters/slug'}
     post:
       operationId: deleteComment
+      x-bwf-htmx: true
       x-bwf-access: signed-in
       x-bwf-response-type: Comment
       responses: *CommentResponses
@@ -271,9 +264,11 @@ paths:
       - {$ref: '#/components/parameters/username'}
     post:
       operationId: follow
+      x-bwf-htmx: true
       x-bwf-access: signed-in
       x-bwf-response-type: Social
       responses: &SocialResponses
+        '204': {description: Change saved. Auto Refresh updates the current page.}
         '303': {$ref: '#/components/responses/Redirect'}
         '400': {$ref: '#/components/responses/400'}
         '403': {$ref: '#/components/responses/403'}
@@ -285,6 +280,7 @@ paths:
       - {$ref: '#/components/parameters/username'}
     post:
       operationId: unfollow
+      x-bwf-htmx: true
       x-bwf-access: signed-in
       x-bwf-response-type: Social
       responses: *SocialResponses
@@ -424,14 +420,6 @@ components:
       type: object
       properties: {}
       additionalProperties: false
-    ArticleSummary:
-      type: object
-      required: [id, title, body, author_id]
-      properties:
-        id: {type: string}
-        title: {type: string}
-        body: {type: string}
-        author_id: {type: string}
   responses:
     Page:
       description: Page
@@ -443,18 +431,6 @@ components:
       content:
         text/plain:
           schema: {type: string}
-    Articles:
-      description: Articles
-      content:
-        application/json:
-          schema:
-            type: array
-            items: {$ref: '#/components/schemas/ArticleSummary'}
-    Document:
-      description: Document
-      content:
-        application/json:
-          schema: {}
     Redirect:
       description: See other
       headers:

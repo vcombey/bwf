@@ -13,7 +13,7 @@ def feed_link(signed_in: Bool) -> Html.Html:
       <a href={url("/?{feed}")}>Following</a>
     case False{}: <></>
 
-def page(rows: List<&2, Journal.Entry>, tags: List<&2, String>, +signed_in: Bool, active: String, pages: Pages.Feed, page: U32) -> Html.Html:
+def page(rows: List<&2, Journal.Article>, tags: List<&2, String>, +signed_in: Bool, active: String, pages: Pages.Feed, page: U32) -> Html.Html:
   <>
     <header class="journal-hero">
       <h1>Journal</h1>

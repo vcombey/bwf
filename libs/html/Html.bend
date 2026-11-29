@@ -15,10 +15,13 @@ def escape_char(+c: Char) -> String:
         Text.choose(String, Char.is_eq(c, '"'), "&quot;",
           Text.choose(String, Char.is_eq(c, '\''), "&#39;", Char.show(c))))))
 
-def escape(s: String) -> String:
+def escape_into(s: String, reversed: String) -> String:
   match s:
-    case SNil{}: ""
-    case SCon{c, rest}: escape_char(c) ++ escape(rest)
+    case SNil{}: String.reverse(reversed)
+    case SCon{c, rest}: escape_into(rest, String.reverse(escape_char(c)) ++ reversed)
+
+def escape(s: String) -> String:
+  escape_into(s, "")
 
 def valid_chars(s: String) -> Bool:
   match s:

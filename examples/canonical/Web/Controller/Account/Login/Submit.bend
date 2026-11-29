@@ -1,9 +1,9 @@
 import Base
-import ../../../Application/Journal.openapi.yaml as Api
-import ../../../../../src/Bwf/Contract.bend as Contract
-import ../../../../../src/Bwf/Controller.bend as Controller
-import ../../../../../src/Bwf/Auth.bend as Auth
-import ../../../../../libs/sql/Sql.bend as Sql
+import ../../../../Application/Journal.openapi.yaml as Api
+import ../../../../../../src/Bwf/Contract.bend as Contract
+import ../../../../../../src/Bwf/Controller.bend as Controller
+import ../../../../../../src/Bwf/Auth.bend as Auth
+import ../../../../../../libs/sql/Sql.bend as Sql
 
 def invalid_credentials() -> Api.LoginResponse:
   Api.Login401{"Invalid credentials"}

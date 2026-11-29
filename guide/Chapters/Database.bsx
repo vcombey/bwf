@@ -31,7 +31,7 @@ def sql_type() -> Book.Chapter:
   Book.Chapter{Api.ChapterSlugSegment{"sql-type", Unit{}}, "TypedSQL",
     "Une personne saisit son adresse pour se connecter. Avant de vérifier son mot de passe, le Journal doit retrouver le compte correspondant. Cette lecture tient en quelques lignes de SQL. Regardons ce que Bwf peut vérifier avant même la première connexion.", [
     Book.Section{"parametres", "Une adresse entre, au plus un compte sort", <>
-      <p>Voici un extrait de <code>Web/Controller/Account/Login.bend</code>. À cet endroit, <code>email</code> contient l’adresse débarrassée de ses espaces extérieurs et passée en minuscules.</p>
+      <p>Voici un extrait de <code>Web/Controller/Account/Login/Submit.bend</code>. À cet endroit, <code>email</code> contient l’adresse débarrassée de ses espaces extérieurs et passée en minuscules.</p>
       <pre><code>{"user <- sql(Controller.context_database(current)) \"\"\"\n" ++
           "  SELECT id, password_hash\n" ++
           "  FROM users\n" ++
@@ -39,19 +39,18 @@ def sql_type() -> Book.Chapter:
           "\"\"\""}</code></pre>
       <p>Le bloc lie la valeur Bend à un paramètre PostgreSQL. La structure de la requête reste la même pour toutes les adresses. La colonne <code>email</code> est unique. L’action peut donc recevoir une paire identifiant–empreinte, ou une lecture réussie sans ligne. Dans ce dernier cas, personne ne possède cette adresse. Une erreur de base suit une troisième branche, car le serveur ignore alors si le compte existe.</p>
     </>},
-    Book.Section{"projection", "Choisir ce qu’un lecteur de l’API pourra voir", <>
-      <p>Dans <code>Application/Articles.bend</code>, une autre requête doit produire la liste publique des articles. Ici on connaît déjà le nom donné à chaque entrée dans le contrat HTTP, <code>ArticleSummary</code>.</p>
-      <pre><code>{"articles <- sql(database) as Api.ArticleSummary \"\"\"\n" ++
-          "  SELECT id, title, body, author_id\n" ++
-          "  FROM articles\n" ++
-          "  ORDER BY created_at DESC\n" ++
-          "  LIMIT 100\n" ++
+    Book.Section{"projection", "Remplir un record à partir du résultat SQL", <>
+      <p>Dans <code>Web/Controller/Account/Settings/Show.bend</code>, TypedSQL remplit un record <code>Journal.Settings</code> avec les données du compte connecté.</p>
+      <pre><code>{"profile <- sql(database) as Journal.Settings \"\"\"\n" ++
+          "  SELECT username, email, COALESCE(bio, '') AS bio,\n" ++
+          "    COALESCE(image, '') AS image\n" ++
+          "  FROM users WHERE id = ${user}\n" ++
           "\"\"\""}</code></pre>
-      <p>Lisez ensemble la liste qui suit <code>SELECT</code> et le type après <code>as</code>. Chaque ligne doit pouvoir remplir ce résumé. Si une jointure vous oblige à renommer une colonne, un alias SQL permet de lui donner le nom attendu. Le contrôleur JSON pourra utiliser ces lignes directement.</p>
+      <p>Comparez les colonnes du <code>SELECT</code> aux champs de <code>Journal.Settings</code>. L’alias <code>AS bio</code> donne à l’expression calculée le nom du champ que TypedSQL doit remplir.</p>
     </>},
     Book.Section{"compilation", "Provoquer une erreur pendant qu’elle coûte peu", <>
-      <p>Dans une copie de travail, remplacez provisoirement <code>author_id</code> par <code>author_idx</code> dans la projection ci-dessus et lancez <code>scripts/bwf check</code>. Bwf fait analyser le SQL par PostgreSQL dans une base de compilation préparée à partir des migrations. Le nom inconnu est donc découvert avant qu’un lecteur appelle l’API.</p>
-      <p>Remettez <code>author_id</code> et relancez la vérification. Cela illustre les deux responsabilités du programme. La compilation peut retrouver une colonne dans le schéma. Seule la lecture au moment de la requête peut dire si l’article ou le compte recherché existe.</p>
+      <p>Dans une copie de travail, remplacez provisoirement <code>COALESCE(bio, '')</code> par <code>COALESCE(biox, '')</code> et lancez <code>scripts/bwf check</code>. PostgreSQL signale la colonne inconnue à partir du schéma préparé par les migrations.</p>
+      <p>Remettez <code>bio</code> et relancez la vérification. La compilation vérifie le schéma. Quand une personne ouvre ses paramètres, la requête vérifie que son compte existe.</p>
     </>}
   ]}
 
@@ -63,12 +62,12 @@ def sessions() -> Book.Chapter:
       <p>La sonde de santé utilise <code>public</code>. Une lecture personnalisable peut utiliser <code>visitor</code>. Le formulaire de connexion utilise une session pour préparer sa soumission. L’éditeur exige <code>signed-in</code>, car un article à publier doit pouvoir être attribué à quelqu’un. En lisant le contrat, vous savez donc déjà quelles actions un visiteur peut essayer.</p>
     </>},
     Book.Section{"connexion", "Du formulaire de connexion au prochain clic", <>
-      <p>Dans <code>Web/Controller/Account/Login.bend</code>, le Journal cherche le compte par adresse et compare le mot de passe à l’empreinte stockée avec <code>Auth.verify</code>. Une vérification réussie mène à cette réponse.</p>
+      <p>Dans <code>Web/Controller/Account/Login/Submit.bend</code>, le Journal cherche le compte par adresse et compare le mot de passe à l’empreinte stockée avec <code>Auth.verify</code>. Une vérification réussie mène à cette réponse.</p>
       <pre><code>{"Api.Login303{Contract.SignIn{context, id, Api.target_home(None{}, None{}, None{})}}"}</code></pre>
       <p><code>id</code> désigne le compte identifié. <code>SignIn</code> l’associe à la session et la réponse dirige le navigateur vers l’accueil. Lors du GET suivant, le cookie permet au serveur de retrouver ce lecteur sans lui redemander son mot de passe à chaque clic.</p>
     </>},
     Book.Section{"auteur", "Réserver la modification à la bonne personne", <>
-      <p>Toute personne connectée peut écrire un article. Pour modifier celui qui est ouvert, il faut aussi en être l’auteur. Dans <code>Web/Controller/Articles/Create.bend</code>, cherchez la condition de la requête d’édition.</p>
+      <p>Toute personne connectée peut écrire un article. Pour modifier celui qui est ouvert, il faut aussi en être l’auteur. Dans <code>Web/Controller/Articles/Update.bend</code>, cherchez la condition de la requête d’édition.</p>
       <pre><code>{"WHERE slug = ${slug} AND author_id = ${author}"}</code></pre>
       <p>Le slug vient de l’adresse, l’auteur de la session. Les deux doivent correspondre à la même ligne. Dans votre fenêtre privée, connectez-vous avec un second compte et relisez le premier billet. Vous pouvez le commenter. La possibilité de l’éditer appartient toujours au premier compte.</p>
     </>}

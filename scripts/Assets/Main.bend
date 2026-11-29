@@ -84,11 +84,27 @@ def build(+root: String, source: String) -> IO(Unit):
     temporary : String <- IO.try(String, Host.temporary_directory(root ++ "/static/.tailwind-"))
     publish(root, temporary, css)
 
+def publish_swagger(+root: String, +dist: String) -> IO(Unit):
+  +output = root ++ "/static/swagger-ui"
+  do IO<Unit>:
+    Host.command("mkdir", ["-p", "--", output])
+    +temporary : String <- IO.try(String, Host.temporary_directory(root ++ "/static/.swagger-ui-"))
+    Host.command("cp", ["--", dist ++ "/swagger-ui.css", dist ++ "/swagger-ui-bundle.js",
+      dist ++ "/swagger-ui-bundle.js.LICENSE.txt", dist ++ "/LICENSE", dist ++ "/NOTICE",
+      root ++ "/src/Bwf/swagger-ui-init.js", temporary])
+    Host.command("mv", ["-f", "--", temporary ++ "/swagger-ui.css", temporary ++ "/swagger-ui-bundle.js",
+      temporary ++ "/swagger-ui-bundle.js.LICENSE.txt", temporary ++ "/LICENSE", temporary ++ "/NOTICE",
+      temporary ++ "/swagger-ui-init.js", output])
+    Host.command("rmdir", ["--", temporary])
+
 def assets(+root: String) -> IO(Unit):
   +source = root ++ "/tailwind/app.css"
+  +swagger = root ++ "/node_modules/swagger-ui-dist"
   do IO<Unit>:
     found : Bool <- Host.is_file(source)
     with_tailwind(Unit, found, _ => build(root, source), _ => IO.pure(Unit, Unit{}))
+    swagger_installed : Bool <- Host.is_file(swagger ++ "/swagger-ui.css")
+    Lex.select(IO(Unit), swagger_installed, _ => publish_swagger(root, swagger), _ => IO.pure(Unit, Unit{}))
 
 def emit(path: String) -> IO(Unit):
   do IO<Unit>:

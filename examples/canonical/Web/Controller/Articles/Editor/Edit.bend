@@ -1,12 +1,9 @@
 import Base
 import Bwf.Db as Db
-import ../../../Application/Journal.openapi.yaml as Api
-import ../../../../../libs/sql/Sql.bend as Sql
-import ../../../../../src/Bwf/Controller.bend as Controller
-import ../../View/Editor.bsx as Editor
-
-def action(context: Controller.SignedIn) -> IO(Api.MemberPageResponse):
-  IO.pure(Api.MemberPageResponse, Api.MemberPage200{"Write an article", Editor.page("Write an article", None{}, "", "", "", "")})
+import ../../../../Application/Journal.openapi.yaml as Api
+import ../../../../../../libs/sql/Sql.bend as Sql
+import ../../../../../../src/Bwf/Controller.bend as Controller
+import ../../../View/Editor.bsx as Editor
 
 def tag_names(tags: List<&2, Maybe<&2, String>>) -> List<&2, String>:
   match tags:
@@ -23,7 +20,7 @@ def editable(slug: Api.ArticleSlug, result: Sql.Outcome(Maybe<&2, Db.Article>)) 
         Db.Article.title(article), Db.Article.description(article), Db.Article.body(article), tags)}
     case Done{None{}}: Api.EditorPage404{"Article not found or not owned by you"}
 
-def edit(context: Controller.SignedIn, slug: Api.ArticleSlug) -> IO(Api.EditorPageResponse):
+def action(context: Controller.SignedIn, slug: Api.ArticleSlug) -> IO(Api.EditorPageResponse):
   Controller.SignedIn{database, user, _} = context
   +address = slug
   +key = Api.encode_ArticleSlug(address)

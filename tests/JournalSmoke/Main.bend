@@ -3,10 +3,8 @@ import ./Client.bend as C
 import ../Probe.bend as Probe
 import ../../scripts/Tooling/Host.bend as Host
 import ../../scripts/Tooling/Document.bend as Doc
-import ../../scripts/Tooling/JsonEqual.bend as Equal
 import ../../scripts/Tooling/Syntax.bend as Lex
 import ../../libs/http/Text.bend as Text
-import ../../libs/json/Json.bend as Json
 
 def free_port() -> IO(Result<&1, &1, U32 & String, U32>):
   import "./port.c"
@@ -38,19 +36,25 @@ def allowed(header: String) -> Bool:
   Nat.is_eq(List.length(&2, String, trimmed), 3n) && List.contains(~String, ~String.eq, trimmed, "GET") &&
     List.contains(~String, ~String.eq, trimmed, "HEAD") && List.contains(~String, ~String.eq, trimmed, "POST")
 
-def offline(+guest: C.Client, contract: String) -> IO(Unit):
+def offline(+guest: C.Client) -> IO(Unit):
   do IO<Unit>:
     +health : C.Reply <- C.get(guest, "/healthz", "200")
     no_cookie(health)
     Probe.expect(String.eq(C.body(health), "ok"), "Unexpected health response")
     +head : C.Reply <- C.request(guest, "HEAD", "/healthz", [], "200")
     Probe.expect(String.is_empty(C.body(head)) && String.eq(C.header(head, "content-length"), "2"), "Invalid HEAD response")
-    +spec : C.Reply <- C.get(guest, "/docs/openapi.json", "200")
-    no_cookie(spec)
-    actual : Json.Json <- Probe.parse(Json.parse(C.body(spec)))
-    source : String <- Host.read(contract)
-    expected : Json.Json <- Probe.parse(Json.parse(source))
-    Probe.expect(Equal.equal(actual, expected), "Published OpenAPI contract differs from source")
+    _ : C.Reply <- C.get(guest, "/api/articles", "404")
+    _ : C.Reply <- C.get(guest, "/docs/openapi.json", "404")
+    +swagger : C.Reply <- C.get(guest, "/docs", "200")
+    no_cookie(swagger)
+    +page : String = C.body(swagger)
+    layout(page, "API documentation")
+    C.contains(page, "id=\"swagger-ui\" data-openapi=", True{})
+    C.contains(page, "&quot;/healthz&quot;", True{})
+    C.contains(page, "data-submit-methods=\"GET\"", True{})
+    _ : C.Reply <- C.request(guest, "HEAD", "/static/swagger-ui/swagger-ui.css", [], "200")
+    _ : C.Reply <- C.request(guest, "HEAD", "/static/swagger-ui/swagger-ui-bundle.js", [], "200")
+    _ : C.Reply <- C.request(guest, "HEAD", "/static/swagger-ui/swagger-ui-init.js", [], "200")
     bad_queries(["page=wrong", "page=4294967296", "page=0&page=1", "feed=typo"], guest)
     +css : C.Reply <- C.get(guest, "/static/app.css", "200")
     no_cookie(css)
@@ -129,23 +133,6 @@ def uuid_parts(parts: List<&2, String>) -> Bool:
         Nat.is_eq(String.length(e), 12n) && hex_chars(a ++ b ++ c ++ d ++ e)
     case _: False{}
 
-def row_fields(row: Json.Json) -> Bool:
-  match row:
-    case Json.Obj{+fields}: Nat.is_eq(List.length(&2, Sigma<&2, &2, String, _ => Json.Json>, fields), 4n) &&
-      Maybe.is_some(&2, Json.Json, Json.field(row, "body"))
-    case _: False{}
-
-def article_id(rows: List<&2, Json.Json>) -> IO(String):
-  match rows:
-    case Nil{}: IO.die(String, 1, "Created article absent from API")
-    case +r <> rest:
-      Lex.select(IO(String), String.eq(Doc.text(Doc.get(r, "title")), payload()), _ =>
-        do IO<String>:
-          +id : String <- Probe.string(Json.field(r, "id"))
-          author : String <- Probe.string(Json.field(r, "author_id"))
-          Probe.expect(row_fields(r) && uuid_parts(String.split(author, '-')) && uuid_parts(String.split(id, '-')), "Invalid API article record")
-          return id, _ => article_id(rest))
-
 def publish(+alice: C.Client) -> IO(String):
   do IO<String>:
     created : C.Reply <- C.post(alice, "/articles", ["title=" ++ payload(), "description=A demo story", "tags=bend, postgres", "body=A quote ' ; drop table articles; --"], "303")
@@ -161,13 +148,7 @@ def publish(+alice: C.Client) -> IO(String):
     layout(home, "Bwf / Journal")
     C.contains(home, "<a href=\"" ++ article ++ "\">", True{})
     C.contains(home, "&lt;script&gt;", True{})
-    raw : String <- C.page(alice, "/api/articles")
-    rows : Json.Json <- Probe.parse(Json.parse(raw))
-    id : String <- article_id(Doc.items(rows))
-    _ : C.Reply <- C.get(alice, "/articles/" ++ id, "200")
-    served : String <- C.page(alice, "/docs/openapi.json")
-    +spec : Json.Json <- Probe.parse(Json.parse(served))
-    Probe.expect(String.eq(Doc.text(Doc.get(spec, "openapi")), "3.1.0") && Doc.exists(Doc.get(Doc.get(spec, "paths"), "/api/articles")), "Invalid published API")
+    _ : C.Reply <- C.get(alice, "/articles/" ++ String.drop(article, String.length("/article/")), "200")
     return article
 
 def has(client: C.Client, path: String, fragment: String, expected: Bool) -> IO(Unit):
@@ -268,7 +249,7 @@ def settings(+alice: C.Client, +username: String, +email: String, +article: Stri
     _ : C.Reply <- C.post(alice, "/login", ["email=" ++ email, "password=wrong password"], "401")
     _ : C.Reply <- C.post(alice, "/login", ["email=" ++ email, "password=new password 123"], "303")
     _ : C.Reply <- C.get(alice, "/articles/new", "200")
-    IO.print("PASS registration, session rotation and revocation, article CRUD, CSRF, ownership, XSS, JSON, profiles, follows, favorites, comments, settings and pagination")
+    IO.print("PASS registration, session rotation and revocation, article CRUD, CSRF, ownership, XSS, profiles, follows, favorites, comments, settings and pagination")
 
 def online(+alice: C.Client, +bob: C.Client, +id: String) -> IO(Unit):
   +name = "writer_" ++ id
@@ -280,11 +261,11 @@ def online(+alice: C.Client, +bob: C.Client, +id: String) -> IO(Unit):
     social(alice, bob, article, name, "fan_" ++ id, email)
     settings(alice, name, email, article)
 
-def verify(mode: String, +base: String, +scratch: String, contract: String) -> IO(Unit):
+def verify(mode: String, +base: String, +scratch: String) -> IO(Unit):
   +alice : C.Client = C.Client{base, scratch ++ "/alice"}
   do IO<Unit>:
     C.initialize(alice)
-    Lex.select(IO(Unit), String.eq(mode, "offline"), _ => offline(alice, contract), _ =>
+    Lex.select(IO(Unit), String.eq(mode, "offline"), _ => offline(alice), _ =>
       do IO<Unit>:
         id : String <- Host.run("uuidgen", [])
         online(alice, C.Client{base, scratch ++ "/bob"}, String.to_lower(String.trim(id))))
@@ -295,8 +276,8 @@ def run(args: List<String>) -> IO(Unit):
       do IO<Unit>:
         port : U32 <- IO.try(U32, free_port())
         IO.print(U32.show(port))
-    case _ <> mode <> port <> scratch <> contract <> Nil{}: verify(mode, "http://127.0.0.1:" ++ port, scratch, contract)
-    case _: IO.die(Unit, 1, "Expected a test mode, port, scratch directory and contract")
+    case _ <> mode <> port <> scratch <> Nil{}: verify(mode, "http://127.0.0.1:" ++ port, scratch)
+    case _: IO.die(Unit, 1, "Expected a test mode, port and scratch directory")
 
 def main() -> IO(Unit):
   do IO<Unit>:

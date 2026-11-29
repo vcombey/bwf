@@ -69,7 +69,7 @@ def architecture() -> Book.Chapter:
     Book.Section{"contrat", "Partir de l’adresse que vous voyez", <>
       <p>La partie de l’adresse après <code>/article/</code> identifie votre billet. On l’appelle le <code>slug</code>. Ouvrez <code>examples/canonical/Application/Journal.openapi.yaml</code> et cherchez <code>{"/article/{slug}"}</code>. Son entrée <code>get</code> porte le nom <code>article</code>. C’est le nom du geste que vient de faire le lecteur.</p>
       <p>Dans la suite de ce parcours, les chemins commençant par <code>Web/</code> ou <code>Application/</code> sont relatifs à <code>examples/canonical/</code>. Ouvrez <code>Web/RouteBindings.bend</code>. Cette ligne permet de passer du nom trouvé dans le contrat à la fonction Bend qui répond.</p>
-      <pre><code>{"case Api.OnArticle{}: ArticleShow.article"}</code></pre>
+      <pre><code>{"case Api.OnArticle{}: ArticleShow.action"}</code></pre>
     </>},
     Book.Section{"action", "Que faire si le billet a disparu ?", <>
       <p>Dans <code>Web/Controller/Articles/Show.bend</code>, l’action demande l’article à <code>Journal.article</code>. Un ancien lien peut être parfaitement bien formé et désigner un billet supprimé. La lecture peut aussi échouer parce que la base est inaccessible. Ces deux situations demandent des réponses différentes.</p>

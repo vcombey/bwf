@@ -1,0 +1,13 @@
+#!/bin/sh
+set -eu
+if [ "$#" -ne 1 ]; then
+    printf 'Usage: %s CONTRACT\n' "$0" >&2
+    exit 2
+fi
+root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd -P)
+cache="$root/.bwf/editor/openapi"
+mkdir -p -- "$cache"
+scratch=$(mktemp -d "$cache/.source.XXXXXXXX")
+trap 'rm -rf -- "$scratch"' EXIT
+trap 'exit 1' HUP INT TERM
+"$root/scripts/bend-tool" OpenApi --source "$root" "$1" "$scratch"

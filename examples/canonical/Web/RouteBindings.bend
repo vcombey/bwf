@@ -3,55 +3,64 @@ import ../Application/Journal.openapi.yaml as Api
 import ../../../libs/http/Http.bend as Http
 import ../../../src/Bwf/Controller.bend as Controller
 import ../../../src/Bwf/Router.bend as Router
-import ./Controller/Articles/Index.bend as ArticleIndex
-import ./Controller/Articles/Show.bend as ArticleShow
-import ./Controller/Articles/Editor.bend as ArticleEditor
+import ./Controller/Account/Login/Show.bend as LoginShow
+import ./Controller/Account/Login/Submit.bend as LoginSubmit
+import ./Controller/Account/Logout.bend as AccountLogout
+import ./Controller/Account/Register/Show.bend as RegisterShow
+import ./Controller/Account/Register/Submit.bend as RegisterSubmit
+import ./Controller/Account/Settings/Save.bend as SettingsSave
+import ./Controller/Account/Settings/Show.bend as SettingsShow
+import ./Controller/Articles/Aliases/Delete.bend as ArticleAliasDelete
+import ./Controller/Articles/Aliases/Show.bend as ArticleAliasShow
+import ./Controller/Articles/Comments/Add.bend as CommentAdd
+import ./Controller/Articles/Comments/Remove.bend as CommentRemove
 import ./Controller/Articles/Create.bend as ArticleCreate
 import ./Controller/Articles/Delete.bend as ArticleDelete
-import ./Controller/Articles/Favorite.bend as Favorite
-import ./Controller/Articles/Comment.bend as Comment
-import ./Controller/Profiles/Show.bend as Profile
-import ./Controller/Profiles/Follow.bend as Follow
-import ./Controller/Account/Settings.bend as Settings
-import ./Controller/Account/Page.bend as AccountPage
-import ./Controller/Account/Login.bend as AccountLogin
-import ./Controller/Account/Register.bend as AccountRegister
-import ./Controller/Account/Logout.bend as AccountLogout
-import ./Controller/Api/Articles.bend as ApiArticles
-import ./Controller/Api/Docs.bend as ApiDocs
+import ./Controller/Articles/Editor/Edit.bend as EditorEdit
+import ./Controller/Articles/Editor/New.bend as EditorNew
+import ./Controller/Articles/Editor/Show.bend as EditorShow
+import ./Controller/Articles/Favorites/Add.bend as FavoriteAdd
+import ./Controller/Articles/Favorites/Remove.bend as FavoriteRemove
+import ./Controller/Articles/Index.bend as ArticleIndex
+import ./Controller/Articles/Show.bend as ArticleShow
+import ./Controller/Articles/Update.bend as ArticleUpdate
+import ./Controller/Docs/Swagger.bend as Swagger
 import ./Controller/Health/Check.bend as HealthCheck
+import ./Controller/Profiles/Favorites.bend as ProfileFavorites
+import ./Controller/Profiles/Following/Follow.bend as Follow
+import ./Controller/Profiles/Following/Unfollow.bend as Unfollow
+import ./Controller/Profiles/Show.bend as ProfileShow
 import ./View/Layout.bsx as Layout
 
 def handler(op: Api.Operation) -> Api.Handler(op):
   match op:
     case Api.OnHome{}: ArticleIndex.action
     case Api.OnHealth{}: HealthCheck.action
-    case Api.OnListArticles{}: ApiArticles.action
-    case Api.OnOpenApi{}: ApiDocs.action
-    case Api.OnEditor{}: ArticleEditor.action
-    case Api.OnNewArticle{}: ArticleEditor.action
-    case Api.OnSettings{}: Settings.action
-    case Api.OnAccount{}: AccountPage.action
-    case Api.OnRegisterPage{}: AccountPage.register
-    case Api.OnArticle{}: ArticleShow.article
-    case Api.OnArticleAlias{}: ArticleShow.alias
-    case Api.OnEditArticle{}: ArticleEditor.edit
-    case Api.OnProfile{}: Profile.action
-    case Api.OnProfileFavorites{}: Profile.favorites
-    case Api.OnLogin{}: AccountLogin.action
-    case Api.OnRegister{}: AccountRegister.action
+    case Api.OnSwagger{}: Swagger.action
+    case Api.OnEditor{}: EditorShow.action
+    case Api.OnNewArticle{}: EditorNew.action
+    case Api.OnSettings{}: SettingsShow.action
+    case Api.OnAccount{}: LoginShow.action
+    case Api.OnRegisterPage{}: RegisterShow.action
+    case Api.OnArticle{}: ArticleShow.action
+    case Api.OnArticleAlias{}: ArticleAliasShow.action
+    case Api.OnEditArticle{}: EditorEdit.action
+    case Api.OnProfile{}: ProfileShow.action
+    case Api.OnProfileFavorites{}: ProfileFavorites.action
+    case Api.OnLogin{}: LoginSubmit.action
+    case Api.OnRegister{}: RegisterSubmit.action
     case Api.OnLogout{}: AccountLogout.action
-    case Api.OnSaveSettings{}: Settings.save
+    case Api.OnSaveSettings{}: SettingsSave.action
     case Api.OnCreateArticle{}: ArticleCreate.action
-    case Api.OnUpdateArticle{}: ArticleCreate.update
+    case Api.OnUpdateArticle{}: ArticleUpdate.action
     case Api.OnDeleteArticle{}: ArticleDelete.action
-    case Api.OnDeleteArticleAlias{}: ArticleDelete.action
-    case Api.OnFavorite{}: Favorite.add
-    case Api.OnUnfavorite{}: Favorite.remove
-    case Api.OnComment{}: Comment.add
-    case Api.OnDeleteComment{}: Comment.remove
-    case Api.OnFollow{}: Follow.add
-    case Api.OnUnfollow{}: Follow.remove
+    case Api.OnDeleteArticleAlias{}: ArticleAliasDelete.action
+    case Api.OnFavorite{}: FavoriteAdd.action
+    case Api.OnUnfavorite{}: FavoriteRemove.action
+    case Api.OnComment{}: CommentAdd.action
+    case Api.OnDeleteComment{}: CommentRemove.action
+    case Api.OnFollow{}: Follow.action
+    case Api.OnUnfollow{}: Unfollow.action
 
 def app(config: Controller.Config, request: Http.Request) -> IO(Http.Response):
   Router.dispatch(~Layout.default_layout, Api.mount(~handler), config, request)

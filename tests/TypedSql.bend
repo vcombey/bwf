@@ -3,7 +3,7 @@ import ../libs/postgres_runtime/Postgres.bend as Pg
 import ../libs/sql/Sql.bend as Sql
 import ../src/Bwf/Controller.bend as Controller
 import ../src/Bwf/Session.bend as Session
-import ../examples/canonical/Application/Journal.openapi.yaml as Api
+import ../examples/canonical/Application/Journal.bend as Journal
 
 def joined(config: Controller.Config) -> IO(Result<&2, &2, String, List<&2, Sql.Pair(String, Maybe<&2, String>)>>):
   do IO<Result<&2, &2, String, List<&2, Sql.Pair(String, Maybe<&2, String>)>>>:
@@ -43,17 +43,17 @@ def verify_quotes(result: Result<&2, &2, String, Sql.Pair(String, Maybe<&2, Sql.
       verify_quoted_values(String.eq(label, "${literal}\"\"\"") && String.eq(number, "42"))
     case _: IO.die(Unit, 1, "Unexpected TypedSQL values")
 
-def named_article(db: String) -> IO(Sql.Outcome(Api.ArticleSummary)):
-  do IO<Sql.Outcome(Api.ArticleSummary)>:
-    article <- sql(db) as Api.ArticleSummary """
-      SELECT 'title'::text AS title, 'author'::text AS author_id,
-             'body'::text AS body, 'id'::text AS id
+def named_settings(db: String) -> IO(Sql.Outcome(Journal.Settings)):
+  do IO<Sql.Outcome(Journal.Settings)>:
+    settings <- sql(db) as Journal.Settings """
+      SELECT 'image'::text AS image, 'email'::text AS email,
+             'bio'::text AS bio, 'username'::text AS username
     """
-    return article
+    return settings
 
-def verify_named_article(result: Sql.Outcome(Api.ArticleSummary)) -> IO(Unit):
+def verify_named_settings(result: Sql.Outcome(Journal.Settings)) -> IO(Unit):
   match result:
-    case Done{Api.ArticleSummary{"id", "title", "body", "author"}}:
+    case Done{Journal.Settings{"username", "email", "bio", "image"}}:
       IO.print("PASS TypedSQL constructs an imported record by column label")
     case _: IO.die(Unit, 1, "TypedSQL assigned a column to the wrong field")
 
@@ -75,8 +75,8 @@ def main() -> IO(Unit):
     +db : String <- IO.try(String, IO.get_env("DATABASE_URL"))
     quotes : Result<&2, &2, String, Sql.Pair(String, Maybe<&2, Sql.Integer>)> <- quoted(db, Sql.Integer{"42"})
     verify_quotes(quotes)
-    article : Sql.Outcome(Api.ArticleSummary) <- named_article(db)
-    verify_named_article(article)
+    settings : Sql.Outcome(Journal.Settings) <- named_settings(db)
+    verify_named_settings(settings)
     +id : String <- Session.random_token(8n)
     write : Result<&2, &2, String, Sql.Rows> <- Sql.checked_query(db,
       "insert into users (id, email, password_hash) values ($1, $1, 'unused') returning id",

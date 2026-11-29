@@ -104,13 +104,13 @@ import ../../docs/examples/articles.openapi.yaml as Api
 
 The path selects an operation together with the form method. A link selects GET. Each placeholder refers to a local Bend variable. In the query, `{order}` stands for `order={order}`, and `order={sort_order}` uses a different local name. Optional parameters take `Maybe<&2, T>`; `None{}` omits the pair. Required parameters take `T`. The URL builder percent-encodes values and serializes parameters in declaration order. Missing required keys, duplicate scalar keys, unknown operations and invalid field names in a closed form are build errors. Place GET form query values in named HTML controls because the browser builds the query on submission.
 
-The imported module exposes `route_updateArticle()` for the Bwf router, `url_updateArticle(...)` for callers writing plain Bend, and typed path, query and URL-encoded form decoders. The same contract supplies `document_json()` for the documentation endpoint. The example uses a nominal `Api.ArticleId`, a checked `Api.UpdateArticlePage` and an enum `Api.ArticleSort`. For dynamic values use `Api.make_ArticleId(text)` and `Api.make_UpdateArticlePage(number)`, which return a Bend Result. Literal values satisfying a nominal type's constraints can use its constructor with `Unit{}` as proof.
+The imported module exposes `route_updateArticle()` for the Bwf router, `url_updateArticle(...)` for callers writing plain Bend, and typed path, query and URL-encoded form decoders. The same module supplies `document_json()` for Swagger UI or a JSON download route. The example uses a nominal `Api.ArticleId`, a checked `Api.UpdateArticlePage` and an enum `Api.ArticleSort`. For dynamic values use `Api.make_ArticleId(text)` and `Api.make_UpdateArticlePage(number)`, which return a Bend Result. Literal values satisfying a nominal type's constraints can use its constructor with `Unit{}` as proof.
 
 The compiler resolves local JSON Pointers and generates URL builders for whole-segment captures, scalar query parameters, repeated form-style query keys and flat URL-encoded forms. The supported refinements include integer bounds, string length, string enums, exclusions and the slug pattern in the example. URL templates target literal form methods and internal anchor hrefs. Closed-form field checks cover visible controls and directly called BSX field components. The body decoder also checks submitted fields at runtime.
 
 Responses are Bend variants keyed by HTTP status and media type. Supported outputs include HTML, text, empty replies, typed 303 redirects to GET operations and JSON. JSON inputs and outputs share component types. A contract can opt into a common reply type for operations with identical responses using `x-bwf-response-type`. For nullability, numbers, dictionaries, unions, format semantics and measured coverage, see [OpenAPI compatibility](openapi-compatibility.md).
 
-Provide an exhaustive Bend function `handler(op: Api.Operation) -> Api.Handler(op)` and mount it with `Api.mount(~handler)`. Each branch receives the access context, captures, query record and body specified by its operation. The Journal configures middleware with `x-bwf-access` and serves the same contract at `/docs/openapi.json`. See the [controller walkthrough](controller.md). When a static path such as `/articles/new` shares a prefix with `/articles/{id}`, reserve `new` in the ID schema. The router gives the static segment precedence in either binding order.
+Provide an exhaustive Bend function `handler(op: Api.Operation) -> Api.Handler(op)` and mount it with `Api.mount(~handler)`. Each branch receives the access context, captures, query record and body specified by its operation. The Journal configures middleware with `x-bwf-access` in [its OpenAPI contract](../examples/canonical/Application/Journal.openapi.yaml). See the [controller walkthrough](controller.md). When a static path such as `/articles/new` shares a prefix with `/articles/{id}`, reserve `new` in the ID schema. The router gives the static segment precedence in either binding order.
 
 Run the example and the positive and negative checks from the project root.
 
@@ -120,6 +120,27 @@ build/article-view
 tests/run-bend OpenApiTests urls
 tests/run-bend OpenApiTests handlers
 ```
+
+## Serve Swagger UI
+
+1. Add a GET operation with a `200` HTML response to your OpenAPI file.
+   Choose its path and set `x-bwf-access` to `public` for unauthenticated access
+   or `signed-in` to require a session with a signed-in user.
+2. In your route bindings, import `src/Bwf/SwaggerUi.bsx` and return
+   `SwaggerUi.view(Api.document_json())` as the body of the operation's HTML
+   response. To enable **Try it out** for specific HTTP methods, use
+   `SwaggerUi.view_with_methods(Api.document_json(), ["GET"])` with your list.
+3. Run `npm ci` and `scripts/bwf dev`, then open the path you declared.
+   In the Journal, visit [`/docs`](http://127.0.0.1:18088/docs) and try
+   `GET /healthz`. The response is `200` with body `ok`.
+
+Swagger UI receives the full contract in the HTML response and loads its
+JavaScript and CSS from the same origin. For clients that need raw JSON, you
+can declare a separate GET operation returning `Api.document_json()` as
+`application/json` and give that operation its own `x-bwf-access` policy.
+
+[Journal contract](../examples/canonical/Application/Journal.openapi.yaml) ·
+[Journal route bindings](../examples/canonical/Web/RouteBindings.bend)
 
 ## Isolated database in this checkout
 

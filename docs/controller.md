@@ -4,13 +4,13 @@ Pour suivre une requête, ouvre le contrat et cherche son `operationId`. Par exe
 
 ## Où brancher l’action
 
-Dans le module d’assemblage, chaque branche associe une opération à une fonction Bend. Voici trois branches du Journal.
+Chaque opération du Journal a son propre fichier sous `Web/Controller/`. Les sous-dossiers regroupent les actions d’une même fonctionnalité. Le module d’assemblage associe chaque opération à la fonction `action` de son contrôleur.
 
 ```bend
 def handler(op: Api.Operation) -> Api.Handler(op):
   match op:
     case Api.OnCreateArticle{}: ArticleCreate.action
-    case Api.OnUpdateArticle{}: ArticleCreate.update
+    case Api.OnUpdateArticle{}: ArticleUpdate.action
     case Api.OnDeleteArticle{}: ArticleDelete.action
     # ... les autres opérations du contrat
 ```
@@ -18,13 +18,12 @@ def handler(op: Api.Operation) -> Api.Handler(op):
 `Api.Handler(op)` est un type dépendant. Dans la branche `OnUpdateArticle`, Bend connaît la signature exacte de l’action.
 
 ```bend
-def update(context: Controller.SignedIn, slug: Api.ArticleSlug, input: Api.ArticleForm) -> IO(Api.ArticleWriteResponse):
-  Api.ArticleForm{title, description, body, tags} = input
-  +form = normalized(title, description, body, tags)
-  edit_valid(valid(form), context, Api.encode_ArticleSlug(slug), form)
+def action(context: Controller.SignedIn, slug: Api.ArticleSlug, input: Api.ArticleForm) -> IO(Api.ArticleWriteResponse):
+  +form = Draft.normalized(input)
+  edit_valid(Draft.valid(form), context, Api.encode_ArticleSlug(slug), form)
 ```
 
-Si une opération est ajoutée, Bend demande sa branche. Si son paramètre ou sa réponse change de type, Bend indique les appels à adapter. La vue et le contrôleur importent le même contrat. Seul le module d’assemblage importe les actions, ce qui évite le cycle avec les vues. [Bindings](../examples/canonical/Web/RouteBindings.bend) · [Action de mise à jour](../examples/canonical/Web/Controller/Articles/Create.bend)
+Si tu ajoutes une opération, Bend demande sa branche. Si son paramètre ou sa réponse change de type, Bend indique les appels à adapter. La vue et le contrôleur importent le même contrat. [Bindings](../examples/canonical/Web/RouteBindings.bend) · [Action de mise à jour](../examples/canonical/Web/Controller/Articles/Update.bend)
 
 ## Ce que fait Bwf avant d’appeler l’action
 
@@ -37,7 +36,7 @@ Si une opération est ajoutée, Bend demande sa branche. Si son paramètre ou sa
 
 `Api.ArticleWrite303{Contract.To{Api.ToArticle{slug}}}` construit une redirection 303 vers la page de l’article. `ToArticle` est généré depuis le GET du contrat et exige son type de slug. Les opérations POST ne fournissent aucun constructeur de destination de redirection.
 
-Une réponse HTML porte le titre et le contenu BSX. Le Journal installe son layout une seule fois avec `Router.dispatch(~Layout.default_layout, Api.mount(~handler), config, request)`. Le framework rend le document et ajoute les champs CSRF des formulaires locaux. Une réponse JSON porte la donnée Bend correspondant au schéma. Pour la liste des articles, TypedSQL vérifie aussi que le SELECT remplit les champs de `Api.ArticleSummary`. [Layout](../examples/canonical/Web/View/Layout.bsx) · [Requête SQL](../examples/canonical/Application/Articles.bend) · [Réponse JSON](../examples/canonical/Web/Controller/Api/Articles.bend)
+Une réponse HTML porte le titre et le contenu BSX. Le Journal installe son layout une seule fois avec `Router.dispatch(~Layout.default_layout, Api.mount(~handler), config, request)`. Le framework rend le document et ajoute les champs CSRF des formulaires locaux. Une réponse JSON porte la donnée Bend correspondant au schéma. [Layout](../examples/canonical/Web/View/Layout.bsx) · [Routes](../examples/canonical/Web/RouteBindings.bend)
 
 ## Liens et formulaires dans une vue
 
@@ -56,4 +55,4 @@ Le layout charge le client local avec `{Htmx.assets()}` depuis `src/Bwf/Htmx.bsx
 
 Sur une opération avec `x-bwf-htmx: true`, Bwf ajoute le paramètre `fragment: Bool` immédiatement après le contexte. Chaque statut HTML possède un constructeur de page et un constructeur de fragment. Pour le flux du Journal, `Api.Feed200{title, body}` applique le layout et `Api.Feed200Fragment{body}` rend directement la liste. Les deux passent par le traitement CSRF. L’action renvoie une page complète pour une navigation directe ou une restauration d’historique. Bwf ajoute `Vary: HX-Request, HX-History-Restore-Request` aux réponses de l’opération.
 
-Le bouton Favori est un formulaire POST. Avec HTMX, il reçoit le formulaire mis à jour et peut être soumis à nouveau avec son jeton. Son attribut `hx-push-url="false"` conserve l’adresse du flux et sa position dans l’historique. En navigation classique, le même POST redirige vers l’article. Si une requête HTMX reçoit une redirection de connexion, Bwf envoie `HX-Redirect` afin d’ouvrir la page de connexion dans la fenêtre entière. [Vue du Journal](../examples/canonical/Web/View/Feed.bsx) · [Contrôleur Favori](../examples/canonical/Web/Controller/Articles/Favorite.bend)
+Le bouton Favori est un formulaire POST. Avec HTMX, le contrôleur renvoie 204 et Auto Refresh met à jour le rendu. L’attribut `hx-push-url="false"` conserve l’adresse du flux et sa position dans l’historique. En navigation classique, le même POST redirige vers l’article. Si une requête HTMX reçoit une redirection de connexion, Bwf envoie `HX-Redirect` afin d’ouvrir la page de connexion dans la fenêtre entière. [Vue du Journal](../examples/canonical/Web/View/Feed.bsx) · [Contrôleur Favori](../examples/canonical/Web/Controller/Articles/Favorites/Add.bend)

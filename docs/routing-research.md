@@ -1,6 +1,6 @@
 # Recherche sur le routage typé
 
-Cette note conserve les pistes explorées avant la migration. Le Journal utilise désormais son contrat OpenAPI pour les 28 opérations, les URL BSX, les entrées et les réponses. Les bindings reposent sur le type dépendant `Handler(op)`. [Contrat actuel](../examples/canonical/Application/Journal.openapi.yaml) · [Bindings](../examples/canonical/Web/RouteBindings.bend) · [Guide des contrôleurs](controller.md)
+Cette note conserve les pistes explorées avant la migration. Le Journal utilise désormais son contrat OpenAPI pour les 27 opérations, les URL BSX, les entrées et les réponses. Les bindings reposent sur le type dépendant `Handler(op)`. [Contrat actuel](../examples/canonical/Application/Journal.openapi.yaml) · [Bindings](../examples/canonical/Web/RouteBindings.bend) · [Guide des contrôleurs](controller.md)
 
 ## Servant
 
@@ -102,7 +102,7 @@ Route.form(post("/articles/{id}", Routes.ArticleId{"a/b"}))
 Route.href(get("/articles/{id}", Routes.ArticleId{"a/b"}, Some{2}))
 ```
 
-Elles produisent respectivement `/articles/a%2Fb` et `/articles/a%2Fb?page=2`. Le compilateur a rejeté un chemin inconnu, deux opérations POST de même gabarit, un identifiant d’utilisateur, une page de type chaîne et une destination GET passée au formulaire POST. La duplication est détectée ici lors de l’utilisation. Pour garantir aussi la cohérence des routes jamais référencées par la vue, le catalogue complet doit être vérifié au build. Un chemin littéral comme `/articles/new` peut aussi être accepté par un motif comme `/articles/{slug}`. Le Journal déclare déjà GET `/articles/new` et GET `/articles/:id`. Si le domaine de l’identifiant accepte `new`, donner la priorité à la route statique rend le dispatch déterministe mais le lien vers l’article de cet identifiant atteint une autre action. Pour garantir l’aller-retour de chaque lien, il faut garantir des domaines disjoints, réserver cette valeur ou changer un des chemins. [Route statique du Journal](../examples/canonical/Web/RouteBindings.bend#L34) · [Route avec capture](../examples/canonical/Application/Journal.openapi.yaml)
+Elles produisent respectivement `/articles/a%2Fb` et `/articles/a%2Fb?page=2`. Le compilateur a rejeté un chemin inconnu, deux opérations POST de même gabarit, un identifiant d’utilisateur, une page de type chaîne et une destination GET passée au formulaire POST. La duplication est détectée ici lors de l’utilisation. Pour garantir aussi la cohérence des routes jamais référencées par la vue, le catalogue complet doit être vérifié au build. Un chemin littéral comme `/articles/new` peut aussi être accepté par un motif comme `/articles/{slug}`. Le Journal déclare déjà GET `/articles/new` et GET `/articles/:id`. Si le domaine de l’identifiant accepte `new`, donner la priorité à la route statique rend le dispatch déterministe mais le lien vers l’article de cet identifiant atteint une autre action. Pour garantir l’aller-retour de chaque lien, il faut garantir des domaines disjoints, réserver cette valeur ou changer un des chemins. [Action de la route statique du Journal](../examples/canonical/Web/Controller/Articles/Editor/New.bend) · [Route avec capture](../examples/canonical/Application/Journal.openapi.yaml)
 
 Un essai local a chronométré `bend --check-only` sur deux modules synthétiques identiques sauf pour leur unique appel, avec trois mesures après chauffe et alternance de l’ordre. Pour 2, 16 et 64 opérations, les médianes ont été de 269, 267 et 347 ms avec l’appel nommé, et de 247, 274 et 380 ms avec le chemin littéral. Le temps comprend le démarrage de Bend et ses imports. Une application avec des centaines de vues et d’appels nécessite une mesure dédiée.
 
@@ -132,7 +132,7 @@ L’essai a compilé le code Bend que BSX devrait produire pour le formulaire. P
 
 ## Proposition contract-first avec OpenAPI
 
-Le document [articles.openapi.yaml](examples/articles.openapi.yaml) est un exemple autonome pour discuter de l’interface. Il décrit deux opérations sur le même chemin. Le GET rend une page HTML. Le POST reçoit deux paramètres de query facultatifs, lit un formulaire et peut rediriger vers la page. Le choix de la branche OpenAPI 3.1 prolonge le format que le Journal expose aujourd’hui. Actuellement, l’action de documentation assemble à la main la description d’un endpoint JSON. Avec cette proposition, le document écrit par l’application devient l’entrée du build. [Export existant](../examples/canonical/Web/Controller/Api/Docs.bend) · [OpenAPI 3.1.2](https://spec.openapis.org/oas/v3.1.2.html)
+Le document [articles.openapi.yaml](examples/articles.openapi.yaml) est un exemple autonome pour discuter de l’interface. Il décrit deux opérations sur le même chemin. Le GET rend une page HTML. Le POST reçoit deux paramètres de query facultatifs, lit un formulaire et peut rediriger vers la page. Le document OpenAPI écrit par l’application sert d’entrée au build, comme dans le Journal. [Contrat du Journal](../examples/canonical/Application/Journal.openapi.yaml) · [OpenAPI 3.1.2](https://spec.openapis.org/oas/v3.1.2.html)
 
 ### De la spécification au code Bend
 

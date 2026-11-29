@@ -3,7 +3,6 @@ import ./Bench.bend as Bench
 import ./Fixture.bend as F
 import ./Observe.bend as O
 import ../Probe.bend as Probe
-import ../../scripts/Tooling/Document.bend as Doc
 import ../../scripts/Tooling/Hash.bend as Hash
 import ../../scripts/Tooling/Host.bend as Host
 import ../../scripts/Tooling/Syntax.bend as Lex
@@ -94,16 +93,8 @@ def schema(+s: O.Server, +app: String, action: Source) -> IO(Unit):
     O.applied(log, "004_reload_column.sql")
     IO.print("PASS SQL edit rejected against old schema and served after migration")
 
-def contract(result: Maybe<&2, String>) -> IO(Unit):
-  match result:
-    case Some{body}:
-      do IO<Unit>:
-        doc : Json.Json <- Probe.parse(Json.parse(body))
-        Probe.expect(Doc.exists(Doc.get(Doc.get(doc, "paths"), "/login")), "OpenAPI document lacks /login")
-    case None{}: IO.die(Unit, 1, "Could not read OpenAPI document")
-
 def verify(+tmp: String, +server: O.Server, +ctrl: Bool, cache: Bool, start: Nat) -> IO(Unit):
-  O.Server{base, log, _, +binary} = server
+  O.Server{_, log, _, +binary} = server
   +app = tmp ++ "/examples/canonical"
   +view_file = app ++ "/Web/View/Account.bsx"
   +health_file = app ++ "/Web/Controller/Health/Check.bend"
@@ -115,8 +106,6 @@ def verify(+tmp: String, +server: O.Server, +ctrl: Bool, cache: Bool, start: Nat
     original : String <- Hash.file(binary)
     +compiled : String <- edits(server, view, ["<h1>Sign in to Journal</h1>", "<h2 class=\"italic\">Journal &amp; café</h2>",
       "<h1>&lt;Entrer&gt;</h1>", login()], False{}, original, [])
-    spec : Maybe<&2, String> <- O.fetch(base, "/docs/openapi.json")
-    contract(spec)
     action_text : String <- Host.read(health_file)
     +action : Source = Source{health_file, action_text, health(), "/healthz"}
     hash : String <- Lex.select(IO(String), ctrl, _ => edits(server, action, ["edited A", "edited B", "edited C", "ok"], True{}, compiled, []),

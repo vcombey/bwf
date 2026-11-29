@@ -1,18 +1,10 @@
 import Base
-import ../../../Application/Journal.openapi.yaml as Api
-import ../../../../../src/Bwf/Contract.bend as Contract
-import ../../../../../libs/sql/Sql.bend as Sql
-import ../../../../../src/Bwf/Controller.bend as Controller
-import ../../../../../src/Bwf/Auth.bend as Auth
-
-def valid_username(+username: String) -> Bool:
-  Api.valid_Username(username) && Nat.is_le(String.length(username), 64n)
-
-def valid_email(+email: String) -> Bool:
-  String.contains(email, "@") && Nat.is_le(String.length(email), 254n)
-
-def valid_password(+password: String) -> Bool:
-  Nat.is_ge(String.length(password), 8n) && Nat.is_le(String.length(password), 256n)
+import ../../../../Application/Journal.openapi.yaml as Api
+import ../../../../../../src/Bwf/Contract.bend as Contract
+import ../../../../../../libs/sql/Sql.bend as Sql
+import ../../../../../../src/Bwf/Controller.bend as Controller
+import ../../../../../../src/Bwf/Auth.bend as Auth
+import ../../../../Application/AccountValidation.bend as Validation
 
 def registered(result: Sql.Outcome(Maybe<&2, String>), context: Controller.Context) -> IO(Api.RegisterResponse):
   match result:
@@ -44,4 +36,4 @@ def action(context: Controller.Context, input: Api.Registration) -> IO(Api.Regis
   Api.Registration{name, address, +password} = input
   +username = String.trim(name)
   +email = String.to_lower(String.trim(address))
-  register_valid(valid_username(username) && valid_email(email) && valid_password(password), context, username, email, password)
+  register_valid(Validation.valid_username(username) && Validation.valid_email(email) && Validation.valid_password(password), context, username, email, password)

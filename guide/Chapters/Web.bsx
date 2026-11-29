@@ -106,7 +106,7 @@ def formulaires() -> Book.Chapter:
       <p>Un cookie accompagne automatiquement les requêtes concernées. Pour une écriture, Bwf vérifie aussi que la soumission contient le jeton attendu. Un échec à cette étape produit un statut 403 avant que l’article soit modifié.</p>
     </>},
     Book.Section{"valider", "Définir ce que la revue accepte de publier", <>
-      <p>Ouvrez <code>Web/Controller/Articles/Create.bend</code>. La fonction <code>normalized</code> retire les espaces aux extrémités du titre et de la description. <code>valid_length</code> vérifie ensuite qu’un champ obligatoire contient encore du texte et tient dans sa limite.</p>
+      <p>Ouvrez <code>Application/ArticleDraft.bend</code>. Les actions de création et de modification partagent ces règles. La fonction <code>normalized</code> retire les espaces aux extrémités du titre et de la description. <code>valid_length</code> vérifie ensuite qu’un champ obligatoire contient encore du texte et tient dans sa limite.</p>
       <p>Complétez le corps et la description, puis soumettez le titre de trois espaces. Dans Réseau, observez la réponse 422. Revenez au formulaire, donnez un vrai titre et recommencez. Vous devez cette fois arriver sur la page de lecture. Vous avez vérifié les deux issues de la même règle métier.</p>
     </>}
   ]}

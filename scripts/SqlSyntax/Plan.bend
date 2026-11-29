@@ -3,18 +3,13 @@ import ./Graph.bend as G
 import ../Tooling/JsonFile.bend as JF
 import ./Views.bend as Views
 import ../Stage/Sources.bend as S
+import ../OpenApi/Imports.bend as ApiImports
 import ../Tooling/Document.bend as Doc
 import ../Tooling/Host.bend as Host
 import ../Tooling/Paths.bend as Paths
 import ../Tooling/Syntax.bend as Lex
 import ../../libs/http/Text.bend as Text
 import ../../libs/json/Json.bend as Json
-
-def libraries(+root: String) -> Doc.Fields:
-  [("Text",Json.Str{root ++ "/libs/http/Text.bend"}),("Url",Json.Str{root ++ "/libs/openapi/Url.bend"}),
-   ("Route",Json.Str{root ++ "/src/Bwf/Route.bend"}),("Contract",Json.Str{root ++ "/src/Bwf/Contract.bend"}),
-   ("Controller",Json.Str{root ++ "/src/Bwf/Controller.bend"}),("Router",Json.Str{root ++ "/src/Bwf/Router.bend"}),
-   ("Http",Json.Str{root ++ "/libs/http/Http.bend"}),("Html",Json.Str{root ++ "/libs/html/Html.bend"}),("Json",Json.Str{root ++ "/libs/json/Json.bend"})]
 
 type Uses is Data:
   Uses{db: Bool, api: Bool, generated: Bool}
@@ -42,17 +37,12 @@ def ancestor(xs: List<&2,String>, parts: List<&2,String>) -> String:
     case Nil{}: "/" ++ String.join(parts,"/")
     case x <> rest: ancestor(rest,common(parts,Paths.parts(Host.parent(x))))
 
-def relative(xs: Doc.Fields, +dir: String) -> Doc.Fields:
-  match xs:
-    case (alias,Json.Str{path}) <> rest: (alias,Json.Str{Paths.relative(dir,path)}) <> relative(rest,dir)
-    case _: []
-
 def contracts(xs: List<&2,G.Node>, +libs: Doc.Fields) -> Doc.Fields:
   match xs:
     case Nil{}: []
     case G.Node{+path,source,_,_,_} <> rest:
       +tail = contracts(rest,libs)
-      Lex.select(Doc.Fields,S.contract(path),_ => (path,Json.Arr{[Json.Str{source},Json.Obj{relative(libs,Host.parent(path))}]}) <> tail,_ => tail)
+      Lex.select(Doc.Fields,S.contract(path),_ => (path,Json.Arr{[Json.Str{source},Json.Obj{ApiImports.relative(libs,Host.parent(path))}]}) <> tail,_ => tail)
 
 def views(xs: List<&2,G.Node>, +signatures: List<&2,Views.Signature>) -> Doc.Fields:
   match xs:
@@ -67,7 +57,7 @@ def row(node: G.Node) -> Json.Json:
 
 def plan(+root: String, +entry: String, +dir: String, +scratch: String, +modern: Bool, +store: String, +original: List<&2,G.Node>, features: Uses) -> IO(Unit):
   Uses{+db,+api,+generated} = features
-  +libs = libraries(root)
+  +libs = ApiImports.libraries(root)
   +more = List.append(&2,String,Text.choose(List<&2,String>,db,[root ++ "/libs/sql/Sql.bend",root ++ "/libs/http/Text.bend"],[]),
     Text.choose(List<&2,String>,api,Views.imports(libs),[]))
   Lex.select(IO(Unit),Bool.not(db || generated || modern) && String.is_empty(store), _ => IO.print(Json.quote(entry)), _ =>

@@ -22,7 +22,7 @@ def comment_delete(slug: Api.ArticleSlug, id: String, owner: Bool) -> Html.Html:
   match owner:
     case False{}: <></>
     case True{}:
-      <form class="inline-action" method="post" action={url("/article/{slug}/comments/delete")}>
+      <form hx-boost="true" hx-push-url="false" hx-target="this" hx-swap="none" data-journal-live-write="true" class="inline-action" method="post" action={url("/article/{slug}/comments/delete")}>
         <input type="hidden" name="comment" value={id} />
         <button class="pill danger" type="submit">Delete comment</button>
       </form>
@@ -46,7 +46,7 @@ def comment_form(slug: Api.ArticleSlug, signed: Bool) -> Html.Html:
   match signed:
     case False{}: <p><a href={url("/login")}>Sign in</a> or <a href={url("/register")}>create an account</a> to leave a comment.</p>
     case True{}:
-      <form method="post" action={url("/article/{slug}/comments")}>
+      <form hx-boost="true" hx-push-url="false" hx-target="this" hx-swap="none" data-journal-live-write="true" method="post" action={url("/article/{slug}/comments")}>
         <label>Write a comment<textarea name="body" rows="3" maxlength="20000" required></textarea></label>
         <button type="submit">Post comment</button>
       </form>
@@ -56,8 +56,8 @@ def follow_author(name: Result<&2, &2, String, Api.Username>, following: Bool, o
     case Done{username}: Feed.follow_control(username, following, owner, signed)
     case Fail{_}: <></>
 
-def content(+slug: Api.ArticleSlug, entry: Journal.Entry, rows: List<&2, Journal.Comment>, +signed: Bool) -> Html.Html:
-  Journal.Entry{_, title, description, body, +username, published, tags, Sql.Integer{likes}, favorited, +owner, following} = entry
+def content(+slug: Api.ArticleSlug, article: Journal.Article, rows: List<&2, Journal.Comment>, +signed: Bool) -> Html.Html:
+  Journal.Article{_, title, description, body, +username, published, tags, Sql.Integer{favorites_count}, favorited, +owner, following} = article
   <>
     {AutoRefresh.watch_page()}
     <header class="journal-hero article-hero">
@@ -67,7 +67,7 @@ def content(+slug: Api.ArticleSlug, entry: Journal.Entry, rows: List<&2, Journal
         <div>{Feed.author(username)}<small>{published}</small></div>
         {edit_actions(slug, owner)}
         {follow_author(Api.make_Username(username), following, owner, signed)}
-        {Feed.favorite_control(slug, likes, favorited, signed)}
+        {Feed.favorite_control(slug, favorites_count, favorited, signed)}
       </div>
     </header>
     <div class="reading">
