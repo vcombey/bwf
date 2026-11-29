@@ -66,12 +66,50 @@ def finish_live(~layout: String -> Html.Html -> Html.Html, response: Response) -
         return Http.with_headers(headers, wire)
     case Raw{wire}: IO.pure(Http.Response, wire)
 
+def split_vary(+field: Text.Field, tail: List<&2, String> & List<&2, Text.Field>) -> List<&2, String> & List<&2, Text.Field>:
+  Text.Field{name, value} = field
+  (+names, +headers) = tail
+  Text.choose(List<&2, String> & List<&2, Text.Field>, String.eq(String.to_lower(name), "vary"),
+    (List.append(&2, String, String.split(value, ','), names), headers), (names, field <> headers))
+
+def vary_fields(fields: List<&2, Text.Field>) -> List<&2, String> & List<&2, Text.Field>:
+  match fields:
+    case Nil{}: ([], [])
+    case field <> rest: split_vary(field, vary_fields(rest))
+
+def vary_names(names: List<&2, String>, +seen: List<&2, String>, +labels: List<&2, String>) -> List<&2, String>:
+  match names:
+    case Nil{}: List.reverse(&2, String, labels)
+    case name <> rest:
+      +label = String.trim(name)
+      +key = String.to_lower(label)
+      +skip = String.is_empty(key) || List.contains(~String, ~String.eq, seen, key)
+      vary_names(rest, Text.choose(List<&2, String>, skip, seen, key <> seen),
+        Text.choose(List<&2, String>, skip, labels, label <> labels))
+
+def merged_vary(value: String, fields: List<&2, String> & List<&2, Text.Field>) -> List<&2, Text.Field>:
+  (prior, rest) = fields
+  +names = vary_names(List.append(&2, String, String.split(value, ','), prior), [], [])
+  combined = Text.choose(String, List.contains(~String, ~String.eq, names, "*"), "*", String.join(names, ", "))
+  Text.Field{"Vary", combined} <> rest
+
+def merge_header(vary: Bool, field: Text.Field, headers: List<&2, Text.Field>) -> List<&2, Text.Field>:
+  match vary:
+    case False{}: field <> headers
+    case True{}:
+      Text.Field{_, value} = field
+      merged_vary(value, vary_fields(headers))
+
+def response_header(+field: Text.Field, headers: List<&2, Text.Field>) -> List<&2, Text.Field>:
+  Text.Field{name, _} = field
+  merge_header(String.eq(String.to_lower(name), "vary"), field, headers)
+
 def with_header(field: Text.Field, response: Response) -> Response:
   match response:
     case WithStatus{status, inner}: WithStatus{status, with_header(field, inner)}
-    case Page{title, body, headers, csrf}: Page{title, body, field <> headers, csrf}
-    case Fragment{body, headers, csrf}: Fragment{body, field <> headers, csrf}
-    case Raw{wire}: raw(Http.with_headers([field], wire))
+    case Page{title, body, headers, csrf}: Page{title, body, response_header(field, headers), csrf}
+    case Fragment{body, headers, csrf}: Fragment{body, response_header(field, headers), csrf}
+    case Raw{Http.Response{status, headers, body}}: raw(Http.Response{status, response_header(field, headers), body})
 
 def response_headers(response: Response) -> List<&2, Text.Field>:
   match response:

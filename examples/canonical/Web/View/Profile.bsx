@@ -1,10 +1,8 @@
 import Base
 import ../../../../src/Bwf/AutoRefresh.bsx as AutoRefresh
-import ../../Application/FeedPages.bend as Pages
 import ../../Application/Journal.openapi.yaml as Api
 import ../../../../libs/http/Text.bend as Text
 import ../../../../libs/html/Html.bend as Html
-import ../../Application/Journal.bend as Journal
 import ./Feed.bsx as Feed
 
 def show_avatar(visible: Bool, image: String) -> Html.Html:
@@ -15,8 +13,8 @@ def show_avatar(visible: Bool, image: String) -> Html.Html:
 def avatar(+image: String) -> Html.Html:
   show_avatar(String.starts_with(image, "https://") || String.starts_with(image, "http://"), image)
 
-def page(+username: Api.Username, profile: Journal.Profile, rows: List<&2, Journal.Article>, +signed_in: Bool, pages: Pages.Feed, page: U32) -> Html.Html:
-  Journal.Profile{name, bio, image, following, owner} = profile
+def page(+destination: Api.Destination, +username: Api.Username, profile: Api.Profile, rows: List<&2, Api.ArticleView>, +signed_in: Bool, page: U32) -> Html.Html:
+  Api.Profile{name, bio, image, following, owner} = profile
   <>
     {AutoRefresh.watch_page()}
     <header class="journal-hero profile-hero">
@@ -29,5 +27,5 @@ def page(+username: Api.Username, profile: Journal.Profile, rows: List<&2, Journ
       <a href={url("/profile/{username}")}>Published articles</a>
       <a href={url("/profile/{username}/favorites")}>Favorited articles</a>
     </nav>
-    {Feed.list(rows, signed_in, pages, page)}
+    {Feed.list(destination, rows, signed_in, page)}
   </>

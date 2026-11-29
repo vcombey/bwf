@@ -37,13 +37,13 @@ def request_headers(fields: List<&2, Text.Field>) -> List<&2, Text.Field>:
   match fields:
     case Nil{}: []
     case Text.Field{+key, value} <> rest:
-      hop = String.eq(key, "connection") || String.eq(key, "upgrade") || String.starts_with(key, "sec-websocket-") || String.starts_with(key, "hx-")
+      hop = String.eq(key, "connection") || String.eq(key, "upgrade") || String.eq(key, "accept") || String.starts_with(key, "sec-websocket-") || String.starts_with(key, "hx-")
       +tail = request_headers(rest)
       Text.choose(List<&2, Text.Field>, hop, tail, Text.Field{key, value} <> tail)
 
 def original_fields(request: Http.Request) -> List<&2, Text.Field>:
   Http.Request{_, _, _, fields, _} = request
-  request_headers(fields)
+  Text.Field{"accept", "text/html"} <> request_headers(fields)
 
 def render_target(+fields: List<&2, Text.Field>, mode: String, url: String, decoded: Result<&2, &2, String, String>) -> Result<&2, &2, String, Http.Request>:
   match decoded:

@@ -3,8 +3,6 @@ import ../../../../src/Bwf/AutoRefresh.bsx as AutoRefresh
 import ../../Application/Journal.openapi.yaml as Api
 import ../../../../libs/http/Text.bend as Text
 import ../../../../libs/html/Html.bend as Html
-import ../../../../libs/sql/Sql.bend as Sql
-import ../../Application/Journal.bend as Journal
 import ./Feed.bsx as Feed
 
 def edit_actions(+slug: Api.ArticleSlug, owner: Bool) -> Html.Html:
@@ -27,10 +25,10 @@ def comment_delete(slug: Api.ArticleSlug, id: String, owner: Bool) -> Html.Html:
         <button class="pill danger" type="submit">Delete comment</button>
       </form>
 
-def comments(rows: List<&2, Journal.Comment>, +slug: Api.ArticleSlug) -> Html.Html:
+def comments(rows: List<&2, Api.Comment>, +slug: Api.ArticleSlug) -> Html.Html:
   match rows:
     case Nil{}: <></>
-    case Journal.Comment{Sql.Integer{id}, +username, body, published, owner} <> rest:
+    case Api.Comment{id, +username, body, published, owner} <> rest:
       <>
         <article class="comment">
           <p class="whitespace-pre-wrap">{body}</p>
@@ -56,8 +54,8 @@ def follow_author(name: Result<&2, &2, String, Api.Username>, following: Bool, o
     case Done{username}: Feed.follow_control(username, following, owner, signed)
     case Fail{_}: <></>
 
-def content(+slug: Api.ArticleSlug, article: Journal.Article, rows: List<&2, Journal.Comment>, +signed: Bool) -> Html.Html:
-  Journal.Article{_, title, description, body, +username, published, tags, Sql.Integer{favorites_count}, favorited, +owner, following} = article
+def content(+slug: Api.ArticleSlug, article: Api.ArticleView, rows: List<&2, Api.Comment>, +signed: Bool) -> Html.Html:
+  Api.ArticleView{Api.Article{_, title, description, body, Api.ArticleAuthor{+username, following}, tags, favorites_count, favorited}, published, +owner} = article
   <>
     {AutoRefresh.watch_page()}
     <header class="journal-hero article-hero">
@@ -67,12 +65,12 @@ def content(+slug: Api.ArticleSlug, article: Journal.Article, rows: List<&2, Jou
         <div>{Feed.author(username)}<small>{published}</small></div>
         {edit_actions(slug, owner)}
         {follow_author(Api.make_Username(username), following, owner, signed)}
-        {Feed.favorite_control(slug, favorites_count, favorited, signed)}
+        {Feed.favorite_control(slug, Api.encode_ArticleFavoritesCount(favorites_count), favorited, signed)}
       </div>
     </header>
     <div class="reading">
       <div class="markdown whitespace-pre-wrap" hx-disable="true" data-markdown="true">{body}</div>
-      <div class="tags">{Feed.tag_links(String.split(tags, ','))}</div>
+      <div class="tags">{Feed.tag_links(tags)}</div>
       <section class="comment-section">
         <h2>Comments</h2>
         {comment_form(slug, signed)}

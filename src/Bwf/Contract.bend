@@ -1,4 +1,5 @@
 import Base
+import ../../libs/http/Accept.bend as Accept
 import ../../libs/http/Http.bend as Http
 import ../../libs/http/Text.bend as Text
 import ../../libs/html/Html.bend as Html
@@ -20,10 +21,32 @@ def redirect(~D: Data, ~location: D -> String, value: Redirect<D>) -> IO(Control
     case SignIn{context, user, target}: Controller.sign_in(context, user, Controller.raw(Http.redirect(location(target))))
     case SignOut{context, target}: Controller.sign_out(context, Controller.raw(Http.redirect(location(target))))
 
-def finish(~A: Data, action: IO(A), encode: A -> IO(Controller.Response)) -> IO(Controller.Response):
+def finish(~A: Type, action: IO(A), encode: A -> IO(Controller.Response)) -> IO(Controller.Response):
   do IO<Controller.Response>:
     answer : A <- action
     encode(answer)
+
+def Representation() -> Data:
+  Accept.Representation
+
+def representation_response(choice: Maybe<&2, Representation>, next: Representation -> IO(Controller.Response)) -> IO(Controller.Response):
+  match choice:
+    case Some{representation}: next(representation)
+    case None{}: IO.pure(Controller.Response, Controller.text(406, "Available response types: text/html, application/json"))
+
+def with_representation(request: Http.Request, next: Representation -> IO(Controller.Response)) -> IO(Controller.Response):
+  do IO<Controller.Response>:
+    response : Controller.Response <- representation_response(Accept.preferred(Http.request_headers(request)), next)
+    return Controller.with_header(Text.Field{"Vary", "Accept"}, response)
+
+def represent(format: Representation, status: U32, page: U32 -> Controller.Response, payload: U32 -> Controller.Response) -> Controller.Response:
+  match format:
+    case Accept.Html{}: page(status)
+    case Accept.Json{}: payload(status)
+
+def html_at(status: U32, view: String & Html.Html) -> Controller.Response:
+  (title, body) = view
+  Controller.WithStatus{status, Controller.render(title, body)}
 
 def fragment_requested(+request: Http.Request) -> Bool:
   String.eq(Text.value_or(Http.header(request, "hx-request"), ""), "true") &&
@@ -44,6 +67,15 @@ def htmx_response(fragment: Bool, action: IO(Controller.Response)) -> IO(Control
   do IO<Controller.Response>:
     response : Controller.Response <- action
     return Controller.with_header(Text.Field{"Vary", "HX-Request, HX-History-Restore-Request"}, htmx_redirect(fragment, response))
+
+def html_fragment(format: Representation, request: Http.Request) -> Bool:
+  match format:
+    case Accept.Html{}: fragment_requested(request)
+    case Accept.Json{}: False{}
+
+def negotiated_htmx(format: Representation, request: Http.Request, next: Bool -> IO(Controller.Response)) -> IO(Controller.Response):
+  +fragment = html_fragment(format, request)
+  htmx_response(fragment, next(fragment))
 
 def decoded(~A: Data, result: Result<&2, &2, String, A>, status: U32, next: A -> IO(Controller.Response)) -> IO(Controller.Response):
   match result:

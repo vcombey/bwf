@@ -99,17 +99,32 @@ def html_variants(enabled: Bool, tag: String, status: String, headers: String, +
         "Controller.WithStatus{" ++ code ++ ", Controller.render_fragment(body)}")
       [variant(Body{"body: Html.Html","body",render},tag ++ "Fragment",status,headers,False{}), page]
 
+def negotiated_variant(tag: String, status: String, headers: String, code: String, typ: String, encoder: String, +fragment: Bool) -> Json.Json:
+  html = Text.choose(String,fragment,"Html.Html","(String & Html.Html)")
+  page = Text.choose(String,fragment,"s => Controller.WithStatus{s, Controller.render_fragment(html(Unit{}))}","s => Contract.html_at(s, html(Unit{}))")
+  payload = "s => Contract.json(s, (" ++ encoder ++ ")(json(Unit{})))"
+  expr = "Contract.represent(representation, " ++ code ++ ", " ++ page ++ ", " ++ payload ++ ")"
+  fields = "html: Unit -> " ++ html ++ ", json: Unit -> " ++ typ
+  Json.Arr{List.append(&2,Json.Json,Doc.items(variant(Body{fields,"html, json",expr},tag,status,headers,False{})),[Json.Boolean{True{}}])}
+
+def response_variants(+tag: String, +sn: String, +hn: String, +code: String, +media: String, +typ: String, +encoder: String, htmx: Bool) -> List<&2, Json.Json>:
+  match media:
+    case "html-json":
+      +page = negotiated_variant(tag,sn,hn,code,typ,encoder,False{})
+      Lex.select(List<&2, Json.Json>,htmx,_ => [negotiated_variant(tag ++ "Fragment",sn,hn,code,typ,encoder,True{}),page],_ => [page])
+    case +other:
+      page = variant(body(other,code,typ,encoder),tag,sn,hn,String.eq(other,"redirect"))
+      html_variants(htmx && String.eq(other,"text/html"),tag,sn,hn,code,page)
+
 def output(+tag: String, +key: String, codes: List<&2, String>, +headers: List<&2, P.Parameter>, +media: String, typ: String, encoder: String, htmx: Bool) -> Json.Json:
   +dynamic = String.eq(key,"default") || String.ends_with(key,"XX")
   +has_headers = Bool.not(List.is_empty(&2, P.Parameter, headers))
   +sn = Text.choose(String,dynamic,tag ++ "Status","")
   +hn = Text.choose(String,has_headers,tag ++ "Headers","")
   +code = Text.choose(String,dynamic,"http_" ++ sn ++ "(status)",key)
-  page = variant(body(media,code,typ,encoder),tag,sn,hn,String.eq(media,"redirect"))
-  variants = html_variants(htmx && String.eq(media,"text/html"),tag,sn,hn,code,page)
   Json.Arr{[Lex.select(Json.Json,dynamic,_ => status(sn,key,codes),_ => Json.Null{}),
     Lex.select(Json.Json,has_headers,_ => header_body(header_calls(headers,0n,"response"),hn,P.fields(headers)),_ => Json.Null{}),
-    Json.Arr{variants}]}
+    Json.Arr{response_variants(tag,sn,hn,code,media,typ,encoder,htmx)}]}
 
 def build(args: List<&2, Json.Json>) -> Result<&2, &2, String, Json.Json>:
   match args:

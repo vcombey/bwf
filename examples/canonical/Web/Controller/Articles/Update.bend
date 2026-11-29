@@ -1,15 +1,17 @@
 import Base
 import ../../../Application/Journal.openapi.yaml as Api
+import ../../../../../libs/http/Text.bend as Text
 import ../../../../../src/Bwf/Controller.bend as Controller
 import ../../Responses.bend as Responses
 import ../../../Application/ArticleDraft.bend as Draft
 
-def edit_valid(ok: Bool, context: Controller.SignedIn, slug: String, input: Draft.ArticleDraft) -> IO(Api.ArticleWriteResponse):
+def edit_valid(ok: Bool, context: Controller.SignedIn, slug: String, input: Api.ArticleForm) -> IO(Api.ArticleWriteResponse):
   match ok:
     case False{}: Responses.invalid_article()
     case True{}:
       Controller.SignedIn{database, author, _} = context
-      Draft.ArticleDraft{title, description, body, tags} = input
+      Api.ArticleForm{title, description, body, topics} = input
+      tags = Text.value_or(topics, "")
       do IO<Api.ArticleWriteResponse>:
         article <- sql(database) """
           UPDATE articles SET title = ${title}, description = ${description}, body = ${body},

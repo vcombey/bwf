@@ -1,11 +1,8 @@
 import Base
 import ../../../../src/Bwf/AutoRefresh.bsx as AutoRefresh
-import ../../Application/FeedPages.bend as Pages
 import ../../Application/Journal.openapi.yaml as Api
 import ../../../../libs/http/Text.bend as Text
 import ../../../../libs/html/Html.bend as Html
-import ../../../../libs/sql/Sql.bend as Sql
-import ../../Application/Journal.bend as Journal
 
 def tag_links(tags: List<&2, String>) -> Html.Html:
   match tags:
@@ -58,52 +55,59 @@ def article_link(result: Result<&2, &2, String, Api.ArticleSlug>, title: String)
     case Done{slug}: <a href={url("/article/{slug}")}>{title}</a>
     case Fail{_}: <span>{title}</span>
 
-def card(article: Journal.Article, signed_in: Bool) -> Html.Html:
-  Journal.Article{+slug, title, description, _, +username, published, tags, Sql.Integer{favorites_count}, favorited, _, _} = article
+def card(article: Api.ArticleView, signed_in: Bool) -> Html.Html:
+  Api.ArticleView{Api.Article{+slug, title, description, _, Api.ArticleAuthor{username, _}, tags, favorites_count, favorited}, published, _} = article
   <article class="entry-card">
     <div class="entry-meta">
       <div>{author(username)}<small>{published}</small></div>
-      {favorite_article(Api.make_ArticleSlug(slug), favorites_count, favorited, signed_in)}
+      {favorite_article(Api.make_ArticleSlug(slug), Api.encode_ArticleFavoritesCount(favorites_count), favorited, signed_in)}
     </div>
     <h2>{article_link(Api.make_ArticleSlug(slug), title)}</h2>
     <p>{description}</p>
-    <div class="tags">{tag_links(String.split(tags, ','))}</div>
+    <div class="tags">{tag_links(tags)}</div>
   </article>
 
-def cards(rows: List<&2, Journal.Article>, +signed_in: Bool, fuel: Nat) -> Html.Html:
+def cards(rows: List<&2, Api.ArticleView>, +signed_in: Bool, fuel: Nat) -> Html.Html:
   match rows fuel:
     case row <> rest 1n+n: <>{card(row, signed_in)}{cards(rest, signed_in, n)}</>
     case _ _: <></>
 
-def page_link(pages: Pages.Feed, page: Result<&2, &2, String, Api.PageNumber>, label: String) -> Html.Html:
+def page_url(destination: Api.Destination, number: Api.PageNumber) -> String:
+  match destination:
+    case Api.ToHome{tag, filter, _}: Api.url_home(tag, filter, Some{number})
+    case Api.ToProfile{username, _}: Api.url_profile(username, Some{number})
+    case Api.ToProfileFavorites{username, _}: Api.url_profileFavorites(username, Some{number})
+    case other: Api.location(other)
+
+def page_link(+destination: Api.Destination, page: Result<&2, &2, String, Api.PageNumber>, label: String) -> Html.Html:
   match page:
-    case Done{n}: <a class="pill" hx-boost="true" hx-target="#article-feed" hx-swap="outerHTML" hx-push-url="true" href={Pages.url(pages, n)}>{label}</a>
+    case Done{n}: <a class="pill" hx-boost="true" hx-target="#article-feed" hx-swap="outerHTML" hx-push-url="true" href={page_url(destination, n)}>{label}</a>
     case Fail{_}: <></>
 
-def previous(pages: Pages.Feed, +page: U32) -> Html.Html:
+def previous(+destination: Api.Destination, +page: U32) -> Html.Html:
   Text.choose(Html.Html, U32.is_eq(page, 0), <></>,
-    page_link(pages, Api.make_PageNumber(U32.sub(page, 1)), "Previous"))
+    page_link(destination, Api.make_PageNumber(U32.sub(page, 1)), "Previous"))
 
-def next(pages: Pages.Feed, page: U32, more: Bool) -> Html.Html:
+def next(+destination: Api.Destination, page: U32, more: Bool) -> Html.Html:
   match more:
-    case True{}: page_link(pages, Api.make_PageNumber(U32.add(page, 1)), "Next")
+    case True{}: page_link(destination, Api.make_PageNumber(U32.add(page, 1)), "Next")
     case False{}: <></>
 
-def list_content(+rows: List<&2, Journal.Article>, signed_in: Bool, +pages: Pages.Feed, +page: U32) -> Html.Html:
+def list_content(+destination: Api.Destination, +rows: List<&2, Api.ArticleView>, signed_in: Bool, +page: U32) -> Html.Html:
   match rows:
-    case Nil{}: <><p class="empty">There are no articles here yet.</p>{previous(pages, page)}</>
+    case Nil{}: <><p class="empty">There are no articles here yet.</p>{previous(destination, page)}</>
     case _:
       <>
         {cards(rows, signed_in, 10n)}
-        <div class="pagination">{previous(pages, page)}{next(pages, page, Nat.is_gt(List.length(&2, Journal.Article, rows), 10n))}</div>
+        <div class="pagination">{previous(destination, page)}{next(destination, page, Nat.is_gt(List.length(&2, Api.ArticleView, rows), 10n))}</div>
       </>
 
 
-def live_list(number: Result<&2, &2, String, Api.PageNumber>, pages: Pages.Feed, body: Html.Html) -> Html.Html:
+def live_list(+destination: Api.Destination, number: Result<&2, &2, String, Api.PageNumber>, body: Html.Html) -> Html.Html:
   match number:
-    case Done{n}: AutoRefresh.watch_fragment("article-feed", Pages.url(pages, n), body)
+    case Done{n}: AutoRefresh.watch_fragment("article-feed", page_url(destination, n), body)
     case Fail{_}: <div id="article-feed">{body}</div>
 
-def list(rows: List<&2, Journal.Article>, signed_in: Bool, +pages: Pages.Feed, +page: U32) -> Html.Html:
-  body = list_content(rows, signed_in, pages, page)
-  live_list(Api.make_PageNumber(page), pages, body)
+def list(+destination: Api.Destination, rows: List<&2, Api.ArticleView>, signed_in: Bool, +page: U32) -> Html.Html:
+  body = list_content(destination, rows, signed_in, page)
+  live_list(destination, Api.make_PageNumber(page), body)

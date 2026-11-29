@@ -5,7 +5,6 @@ import ../../../../../../libs/http/Text.bend as Text
 import ../../../../../../libs/sql/Sql.bend as Sql
 import ../../../../../../src/Bwf/Auth.bend as Auth
 import ../../../../../../src/Bwf/Controller.bend as Controller
-import ../../../../Application/Journal.bend as Journal
 import ../../../../Application/AccountValidation.bend as Validation
 
 def redirect_profile(result: Sql.Outcome(Api.Username)) -> Api.SettingsResponse:
@@ -19,9 +18,9 @@ def saved(account: Sql.Outcome(Maybe<&2, String>)) -> Api.SettingsResponse:
     case Done{None{}}: Api.Settings409{"Username or email is already in use"}
     case Fail{_}: Api.Settings500{"Request failed"}
 
-def write(context: Controller.SignedIn, profile: Journal.Settings, hash: String) -> IO(Api.SettingsResponse):
+def write(context: Controller.SignedIn, profile: Api.AccountSettings, hash: String) -> IO(Api.SettingsResponse):
   Controller.SignedIn{database, +user, _} = context
-  Journal.Settings{+username, +email, bio, image} = profile
+  Api.AccountSettings{+username, +email, bio, image} = profile
   do IO<Api.SettingsResponse>:
     account <- sql(database) """
       UPDATE users SET username = ${username}, email = ${email}, bio = NULLIF(${bio}, ''), image = NULLIF(${image}, ''),
@@ -32,12 +31,12 @@ def write(context: Controller.SignedIn, profile: Journal.Settings, hash: String)
     """
     return saved(account)
 
-def write_hash(context: Controller.SignedIn, profile: Journal.Settings, result: Result<&1, &1, U32 & String, String>) -> IO(Api.SettingsResponse):
+def write_hash(context: Controller.SignedIn, profile: Api.AccountSettings, result: Result<&1, &1, U32 & String, String>) -> IO(Api.SettingsResponse):
   match result:
     case Fail{_}: IO.pure(Api.SettingsResponse, Api.Settings500{"Request failed"})
     case Done{hash}: write(context, profile, hash)
 
-def save_valid(valid: Bool, empty_password: Bool, context: Controller.SignedIn, profile: Journal.Settings, password: String) -> IO(Api.SettingsResponse):
+def save_valid(valid: Bool, empty_password: Bool, context: Controller.SignedIn, profile: Api.AccountSettings, password: String) -> IO(Api.SettingsResponse):
   match valid empty_password:
     case False{} _: IO.pure(Api.SettingsResponse, Api.Settings422{"Check the profile fields and password length"})
     case True{} True{}: write(context, profile, "")
@@ -52,7 +51,7 @@ def action(context: Controller.SignedIn, input: Api.SettingsForm) -> IO(Api.Sett
   +email = String.to_lower(String.trim(address))
   +bio = String.trim(Text.value_or(about, ""))
   +image = String.trim(Text.value_or(picture, ""))
-  profile = {Journal.Settings{username, email, bio, image} : Journal.Settings}
+  profile = {Api.AccountSettings{username, email, bio, image} : Api.AccountSettings}
   +password = Text.value_or(secret, "")
   +empty_password = String.is_empty(password)
   valid_image = String.is_empty(image) || String.starts_with(image, "https://") || String.starts_with(image, "http://")

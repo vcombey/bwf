@@ -80,7 +80,7 @@ def vues_bsx() -> Book.Chapter:
     Book.Section{"discussion", "Améliorer la discussion d’un billet encore sans commentaire", <>
       <p>Sur la page d’un billet neuf, on voit le formulaire et un espace vide. Une petite phrase pourrait inviter le premier lecteur à participer. Ouvrez <code>Web/View/Article.bsx</code>. La fonction <code>comments</code> dessine un commentaire puis se rappelle avec le reste de la liste. Même une longue discussion finit donc par passer par sa branche vide.</p>
       <p>Si vous mettiez votre invitation dans cette branche, elle apparaîtrait aussi sous le dernier commentaire ! Prenez la décision une seule fois, avant de commencer à parcourir la liste. Ajoutez cette fonction juste après <code>comments</code>.</p>
-      <pre><code>{"def discussion(rows: List<&2, Journal.Comment>, slug: Api.ArticleSlug) -> Html.Html:\n" ++
+      <pre><code>{"def discussion(rows: List<&2, Api.Comment>, slug: Api.ArticleSlug) -> Html.Html:\n" ++
           "  match rows:\n" ++
           "    case Nil{}: <p>Soyez la première personne à commenter ce billet.</p>\n" ++
           "    case first <> rest: comments(first <> rest, slug)"}</code></pre>

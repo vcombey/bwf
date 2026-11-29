@@ -23,7 +23,8 @@ Bwf imports local OpenAPI 3.0.x and 3.1.x documents. The generator follows local
 
 ## Known boundaries
 
-- OpenAPI authentication policies, document webhooks, callbacks, general cookie parameters, multipart file bodies and content negotiation require further framework support. One concrete JSON media type, including application subtypes with the +json suffix, is supported.
+- OpenAPI authentication policies, document webhooks, callbacks, general cookie parameters and multipart file bodies require further framework support.
+- Response content negotiation supports `text/html` with `application/json` for the same status. A single concrete JSON media type can also use an application subtype with the `+json` suffix.
 - Scalar query values and simple form-style repeated query keys are supported. Nested bracket-based forms and deepObject arrays such as Stripe's expand are outside the standard subset.
 - Recursive types, external documents, arbitrary intersections, overlapping untagged object unions, and active readOnly/writeOnly constraints remain outside the supported model. OpenAPI 3.0 is interpreted strictly. A nullable flag with no type at the same level does not override the referenced schema.
 - Validation covers homogeneous scalar enums of strings, integers and booleans, scalar constants of those types in 3.1, literal substring/prefix/suffix/exact patterns, the slug pattern and integer intervals. Arbitrary ECMAScript regexes, decimal multipleOf and general JSON structural uniqueness require additional implementation. Integral JSON numbers support fractional and exponent spellings, with up to 4,096 appended zeros when expanding an exponent.

@@ -72,7 +72,12 @@ def form_args(fields: List<&2, String>) -> List<String>:
     case Nil{}: []
     case field <> rest: "--data-urlencode" <> field <> form_args(rest)
 
-def request(+client: Client, +method: String, +path: String, fields: List<&2, String>, +status: String) -> IO(Reply):
+def header_args(fields: List<&2, String>) -> List<String>:
+  match fields:
+    case Nil{}: []
+    case field <> rest: "--header" <> field <> header_args(rest)
+
+def request_with_headers(+client: Client, +method: String, +path: String, fields: List<&2, String>, request_headers: List<&2, String>, +status: String) -> IO(Reply):
   Client{base, +state} = client
   +headers = state ++ ".headers"
   +file = state ++ ".body"
@@ -82,7 +87,7 @@ def request(+client: Client, +method: String, +path: String, fields: List<&2, St
     +actual : String <- Host.run("curl", "--disable" <> "--silent" <> "--show-error" <> "--noproxy" <> "*" <> "--max-time" <> "20" <>
       "--dump-header" <> headers <> "--output" <> Text.choose(String, head, "/dev/null", file) <> "--write-out" <> "%{http_code}" <>
       "--cookie" <> cookie <> List.append(&1, String, Text.choose(List<String>, head, ["--head"], ["--request", method]),
-      List.append(&1, String, form_args(fields), [base ++ path])))
+      List.append(&1, String, header_args(request_headers), List.append(&1, String, form_args(fields), [base ++ path]))))
     Probe.expect(String.eq(actual, status), method ++ " " ++ path ++ " expected " ++ status ++ ", got " ++ actual)
     hs : String <- Host.read(headers)
     text : String <- Lex.select(IO(String), head, _ => IO.pure(String, ""), _ => Host.read(file))
@@ -90,6 +95,9 @@ def request(+client: Client, +method: String, +path: String, fields: List<&2, St
     remember(state ++ ".cookie", first(Text.split_first(header(response, "set-cookie"), ';')))
     remember(state ++ ".csrf", Maybe.default(&2, String, List.head(&2, String, values(body(response), token_field())), ""))
     return response
+
+def request(client: Client, method: String, path: String, fields: List<&2, String>, status: String) -> IO(Reply):
+  request_with_headers(client, method, path, fields, [], status)
 
 def get(client: Client, path: String, status: String) -> IO(Reply):
   request(client, "GET", path, [], status)

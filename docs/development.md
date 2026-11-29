@@ -142,6 +142,42 @@ can declare a separate GET operation returning `Api.document_json()` as
 [Journal contract](../examples/canonical/Application/Journal.openapi.yaml) ·
 [Journal route bindings](../examples/canonical/Web/RouteBindings.bend)
 
+## Serve HTML and JSON from one action
+
+Declare `text/html` and `application/json` under the same status in
+`responses`. Set the HTML schema to `type: string` and supply the schema of
+the JSON value. The generated response constructor takes two functions.
+For example, the Journal reads an article once and passes two functions to
+`Api.ArticlePage200`.
+The HTML function returns a page title and BSX content. The JSON function
+returns the type generated from the OpenAPI schema. Bwf calls only the selected
+function.
+
+Bwf honors `Accept` weights and media ranges, with HTML as the default when
+there is no preference between the two. If neither representation is acceptable,
+Bwf returns `406` before running the action. It adds `Accept` to `Vary`.
+For an operation with `x-bwf-htmx: true`, the fragment constructor takes an
+HTML function returning just the fragment and the same typed JSON function.
+
+Try the two representations at the same Journal URL. Replace `ARTICLE_SLUG`
+with the slug of an existing article.
+
+```sh
+curl -H 'Accept: text/html' http://127.0.0.1:18088/article/ARTICLE_SLUG
+curl -H 'Accept: application/json' http://127.0.0.1:18088/article/ARTICLE_SLUG
+```
+
+[Journal contract](../examples/canonical/Application/Journal.openapi.yaml) ·
+[Article controller](../examples/canonical/Web/Controller/Articles/Show.bend)
+
+To generate Bend types for component schemas used only by application code,
+list their names in `x-bwf-models` at the top level of the OpenAPI document.
+Bwf also generates their JSON codecs. The Journal uses these types in its
+views and TypedSQL queries. For example, its settings query selects into
+`Api.AccountSettings`, and the settings view takes that same record. For the
+nested article model, the queries build a JSONB value and the generated codec
+validates it before the controller passes the typed record to the view.
+
 ## Isolated database in this checkout
 
 The initial validation created `.bwf/postgres` with PostgreSQL 18.4 and trust

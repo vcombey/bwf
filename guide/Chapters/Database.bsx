@@ -40,13 +40,13 @@ def sql_type() -> Book.Chapter:
       <p>Le bloc lie la valeur Bend à un paramètre PostgreSQL. La structure de la requête reste la même pour toutes les adresses. La colonne <code>email</code> est unique. L’action peut donc recevoir une paire identifiant–empreinte, ou une lecture réussie sans ligne. Dans ce dernier cas, personne ne possède cette adresse. Une erreur de base suit une troisième branche, car le serveur ignore alors si le compte existe.</p>
     </>},
     Book.Section{"projection", "Remplir un record à partir du résultat SQL", <>
-      <p>Dans <code>Web/Controller/Account/Settings/Show.bend</code>, TypedSQL remplit un record <code>Journal.Settings</code> avec les données du compte connecté.</p>
-      <pre><code>{"profile <- sql(database) as Journal.Settings \"\"\"\n" ++
+      <p>Dans <code>Web/Controller/Account/Settings/Show.bend</code>, TypedSQL remplit le record <code>Api.AccountSettings</code> généré depuis le contrat OpenAPI. La vue reçoit directement ce record.</p>
+      <pre><code>{"profile <- sql(database) as Api.AccountSettings \"\"\"\n" ++
           "  SELECT username, email, COALESCE(bio, '') AS bio,\n" ++
           "    COALESCE(image, '') AS image\n" ++
           "  FROM users WHERE id = ${user}\n" ++
           "\"\"\""}</code></pre>
-      <p>Comparez les colonnes du <code>SELECT</code> aux champs de <code>Journal.Settings</code>. L’alias <code>AS bio</code> donne à l’expression calculée le nom du champ que TypedSQL doit remplir.</p>
+      <p>Comparez les colonnes du <code>SELECT</code> aux champs de <code>Api.AccountSettings</code>. L’alias <code>AS bio</code> donne à l’expression calculée le nom du champ que TypedSQL doit remplir.</p>
     </>},
     Book.Section{"compilation", "Provoquer une erreur pendant qu’elle coûte peu", <>
       <p>Dans une copie de travail, remplacez provisoirement <code>COALESCE(bio, '')</code> par <code>COALESCE(biox, '')</code> et lancez <code>scripts/bwf check</code>. PostgreSQL signale la colonne inconnue à partir du schéma préparé par les migrations.</p>

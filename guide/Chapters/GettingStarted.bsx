@@ -72,7 +72,7 @@ def architecture() -> Book.Chapter:
       <pre><code>{"case Api.OnArticle{}: ArticleShow.action"}</code></pre>
     </>},
     Book.Section{"action", "Que faire si le billet a disparu ?", <>
-      <p>Dans <code>Web/Controller/Articles/Show.bend</code>, l’action demande l’article à <code>Journal.article</code>. Un ancien lien peut être parfaitement bien formé et désigner un billet supprimé. La lecture peut aussi échouer parce que la base est inaccessible. Ces deux situations demandent des réponses différentes.</p>
+      <p>Dans <code>Web/Controller/Articles/Show.bend</code>, lisez la requête SQL de <code>by_address</code>. Un ancien lien peut être parfaitement bien formé et désigner un billet supprimé. La lecture peut aussi échouer parce que la base est inaccessible. Ces deux situations demandent des réponses différentes.</p>
       <p>Lisez la fonction <code>shown</code>. La branche <code>{"Done{None{}}"}</code> donne une 404 au lecteur. La branche <code>Fail</code> signale un problème du serveur. Quand la ligne existe, l’action peut enfin charger les commentaires et appeler la vue. C’est pour prendre ce genre de décision qu’on écrit un contrôleur.</p>
     </>},
     Book.Section{"layout", "Faire une vraie modification dans la revue", <>

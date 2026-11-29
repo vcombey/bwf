@@ -100,24 +100,32 @@ def authorize(entity: Body, policy: Access, inner: String) -> String:
 def decode_part(enabled: Bool, +kind: String, source: String, label: String, +inner: String) -> String:
   Text.choose(String, enabled, decoded(kind, "decode_" ++ kind ++ "(" ++ source ++ ")", "400", label, inner), inner)
 
+def wrap_response(htmx: Bool, negotiated: Bool, response: String) -> String:
+  match htmx negotiated:
+    case True{} True{}:
+      "Contract.with_representation(wire, +representation => Contract.negotiated_htmx(representation, wire, fragment => " ++ response ++ "))"
+    case False{} True{}: "Contract.with_representation(wire, representation => " ++ response ++ ")"
+    case True{} False{}: "+fragment = Contract.fragment_requested(wire)\n  Contract.htmx_response(fragment, " ++ response ++ ")"
+    case False{} False{}: response
+
 type Adapter is Data:
   Adapter{handler: String, tag: String, branch: String, endpoint: String}
 
 def adapter(+symbol: String, +reply: String, +policy: Access, +entity: Body, +path: List<&2, Params.Parameter>,
-            +htmx: Bool, +query: Bool, +headers: Bool) -> Adapter:
+            +htmx: Bool, +negotiated: Bool, +query: Bool, +headers: Bool) -> Adapter:
   +name = Routes.uppercase_first(symbol)
   +has_path = Bool.not(List.is_empty(&2, Params.Parameter, path))
   +path_type = Text.choose(String, has_path, name ++ "Path", "Unit")
   +signature = args(True{}, policy, path, htmx, query, headers, entity, name) ++ " -> IO(" ++ reply ++ ")"
-  call = "Contract.finish(~" ++ reply ++ ", handler(" ++ args(False{}, policy, path, htmx, query, headers, entity, name) ++ "), render_" ++ reply ++ ")"
+  encode = Text.choose(String, negotiated, "result => render_" ++ reply ++ "(result, representation)", "render_" ++ reply)
+  call = "Contract.finish(~" ++ reply ++ ", handler(" ++ args(False{}, policy, path, htmx, query, headers, entity, name) ++ "), " ++ encode ++ ")"
   with_headers = decode_part(headers, name ++ "RequestHeaders", "Http.request_headers(wire)", "headers",
     authorize(entity, policy, decode_body(entity, call)))
   response = decode_part(query, name ++ "Query", "Http.request_query(wire)", "query", with_headers)
   code = "def run_" ++ symbol ++ "(handler: " ++ signature ++ ", config: Controller.Config, path: " ++ path_type
     ++ ", request: Http.Request) -> IO(Controller.Response):\n" ++ Text.choose(String, has_path,
       "  " ++ path_type ++ "{" ++ String.join(captures(path, 0n, False{}), ", ") ++ "} = path\n", "") ++ "  +wire = request\n  "
-    ++ Text.choose(String, htmx, "+fragment = Contract.fragment_requested(wire)\n  Contract.htmx_response(fragment, ", "")
-    ++ response ++ Text.choose(String, htmx, ")", "")
+    ++ wrap_response(htmx, negotiated, response)
   +tag = "On" ++ name ++ "{}"
   Adapter{code, "  " ++ tag, "    case " ++ tag ++ ": " ++ signature,
     "Router.bind_runtime(~" ++ path_type ++ ", route_" ++ symbol ++ "(), run_" ++ symbol ++ "(handler(" ++ tag ++ ")))"}

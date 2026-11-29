@@ -20,7 +20,7 @@ def pagination() -> Book.Chapter:
     </>},
     Book.Section{"lien", "Emporter le filtre à la page suivante", <>
       <p>Imaginez onze articles portant le tag « carnet » et dix autres sur la cuisine. Si « Next » conservait seulement <code>page=1</code>, vous tomberiez au milieu de tous les articles. Le numéro seul a perdu le sens de votre sélection.</p>
-      <p>Dans <code>Application/FeedPages.bend</code>, <code>Feed</code> conserve les paramètres du flux. La fonction <code>url</code> reçoit ce flux et le nouveau numéro. Avec plus de dix articles du même tag, cliquez sur « Next », copiez l’adresse et ouvrez-la dans un nouvel onglet. Le même filtre et la même page doivent s’y retrouver.</p>
+      <p>Dans <code>Web/Controller/Articles/Index.bend</code>, le contrôleur passe à la vue une destination générée depuis OpenAPI. La vue change le numéro de page tout en conservant les filtres. Avec plus de dix articles du même tag, cliquez sur « Next », copiez l’adresse et ouvrez-la dans un nouvel onglet. Le même filtre et la même page doivent s’y retrouver.</p>
     </>}
   ]}
 

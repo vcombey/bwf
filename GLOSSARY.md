@@ -16,6 +16,10 @@ L’association d’une **route** à l’action qui la traite et aux conditions 
 
 Le document qui décrit un ensemble de **routes** d’une application Bwf et précise leurs paramètres, leurs corps de requête et leurs réponses HTTP.
 
+### Réponse négociée
+
+La réponse d’une **route** dont le **contrat OpenAPI** propose plusieurs représentations pour un même statut. La requête indique laquelle le client préfère recevoir.
+
 ## Vues
 
 ### Layout persistant

@@ -33,16 +33,15 @@ def config(tmp: String, options: Options) -> IO(Unit):
       Host.write(csv, "target,round,change,assets_ms,compile_ms,runtime_migration_ms,save_to_http_ms\n"))
 
 def seed(+tmp: String) -> IO(Unit):
-  +app = tmp ++ "/examples/canonical/Application"
-  +journal = app ++ "/Journal.bend"
+  +app = tmp ++ "/examples/canonical"
+  +feed = app ++ "/Web/Controller/Articles/Index.bend"
   do IO<Unit>:
-    +sql : String <- Host.read(journal)
-    F.edit(journal, sql, "SELECT a.slug, a.title, a.description, ''::text AS body, u.username,",
-      "SELECT a.slug, a.title, COALESCE(row_to_json(a)::text, '') AS description, ''::text AS body, u.username,")
-    +projection : String <- Host.read(journal)
-    F.edit(journal, projection, "FROM articles a JOIN users u ON u.id = a.author_id\n      WHERE (${tag}",
+    +sql : String <- Host.read(feed)
+    F.edit(feed, sql, "'description', a.description,", "'description', COALESCE(row_to_json(a)::text, ''),")
+    +projection : String <- Host.read(feed)
+    F.edit(feed, projection, "FROM articles a JOIN users u ON u.id = a.author_id\n      WHERE (${tag}",
       "FROM (SELECT * FROM articles) a JOIN users u ON u.id = a.author_id\n      WHERE (${tag}")
-    Host.write(app ++ "/Migrations/006_benchmark.sql", "INSERT INTO users (id,email,password_hash) VALUES ('bench','bench@example.test','unused');\nINSERT INTO articles (id,slug,title,body,author_id) VALUES ('probe','probe','Benchmark','Initial body','bench');\n")
+    Host.write(app ++ "/Application/Migrations/006_benchmark.sql", "INSERT INTO users (id,email,password_hash) VALUES ('bench','bench@example.test','unused');\nINSERT INTO articles (id,slug,title,body,author_id) VALUES ('probe','probe','Benchmark','Initial body','bench');\n")
 
 def probe_link() -> String:
   "<a href=\"/article/probe\">Benchmark</a>"

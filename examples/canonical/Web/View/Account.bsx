@@ -2,7 +2,6 @@ import Base
 import ../../Application/Journal.openapi.yaml as Api
 import ../../../../libs/http/Text.bend as Text
 import ../../../../libs/html/Html.bend as Html
-import ../../Application/Journal.bend as Journal
 
 def login() -> Html.Html:
   <section class="form-page">
@@ -27,8 +26,8 @@ def register() -> Html.Html:
     </form>
   </section>
 
-def settings(profile: Journal.Settings) -> Html.Html:
-  Journal.Settings{username, email, bio, image} = profile
+def settings(profile: Api.AccountSettings) -> Html.Html:
+  Api.AccountSettings{username, email, bio, image} = profile
   <section class="form-page">
     <h1>Settings</h1>
     <form action={url("/settings")} method="post">

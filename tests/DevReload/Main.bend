@@ -78,12 +78,12 @@ def repair(+s: O.Server, view: Source, +before: String, ctrl: Bool) -> IO(Unit):
 def schema(+s: O.Server, +app: String, action: Source) -> IO(Unit):
   O.Server{base, +log, _, _} = s
   Source{action_file, action_text, _, _} = action
-  +journal = app ++ "/Application/Journal.bend"
+  +feed = app ++ "/Web/Controller/Articles/Index.bend"
   do IO<Unit>:
     offset : Nat <- log_offset(log)
-    query : String <- Host.read(journal)
+    query : String <- Host.read(feed)
     start : Nat <- IO.now()
-    F.edit(journal, query, "''::text AS body", "a.reload_body AS body")
+    F.edit(feed, query, "'body', ''::text,", "'body', a.reload_body,")
     O.diagnostic(s, offset, "reload_body", start)
     verify_page(base, "/healthz", "ok")
     F.edit(action_file, action_text, health(), "Health200{\"schema ready\"}")

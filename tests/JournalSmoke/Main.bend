@@ -69,6 +69,8 @@ def offline(+guest: C.Client) -> IO(Unit):
     no_cookie(redirect)
     Probe.expect(String.eq(C.header(redirect, "location"), "/login"), "Expected login redirect")
     _ : C.Reply <- C.get(guest, "/login", "500")
+    unavailable : C.Reply <- C.request_with_headers(guest, "GET", "/article/unknown", [], ["Accept: application/xml"], "406")
+    Probe.expect(String.eq(C.header(unavailable, "vary"), "Accept"), "Expected negotiation before opening a database session")
     IO.print("PASS routing, HEAD and session-free endpoints with PostgreSQL unavailable")
 
 def password() -> String:
@@ -133,6 +135,26 @@ def uuid_parts(parts: List<&2, String>) -> Bool:
         Nat.is_eq(String.length(e), 12n) && hex_chars(a ++ b ++ c ++ d ++ e)
     case _: False{}
 
+def negotiation(+client: C.Client, +article: String, alias: String) -> IO(Unit):
+  do IO<Unit>:
+    +html : C.Reply <- C.request_with_headers(client, "GET", article, [], ["Accept: */*"], "200")
+    Probe.expect(String.eq(C.header(html, "vary"), "Accept") && String.starts_with(C.header(html, "content-type"), "text/html"),
+      "Expected HTML with Vary: Accept")
+    +json : C.Reply <- C.request_with_headers(client, "GET", article, [], ["Accept: text/html;q=0.4, application/json"], "200")
+    Probe.expect(String.eq(C.header(json, "vary"), "Accept") && String.starts_with(C.header(json, "content-type"), "application/json"),
+      "Expected JSON with Vary: Accept")
+    C.contains(C.body(json), "\"favoritesCount\":0", True{})
+    C.contains(C.body(json), "\"tagList\":[\"bend\",\"postgres\"]", True{})
+    C.contains(C.body(json), "<!doctype html>", False{})
+    alternate : C.Reply <- C.request_with_headers(client, "GET", alias, [], ["Accept: application/json"], "200")
+    Probe.expect(String.eq(C.body(alternate), C.body(json)), "Expected the article alias to negotiate the same JSON")
+    +head : C.Reply <- C.request_with_headers(client, "HEAD", article, [], ["Accept: application/json"], "200")
+    Probe.expect(String.is_empty(C.body(head)) && String.eq(C.header(head, "content-length"), C.header(json, "content-length")) &&
+      String.starts_with(C.header(head, "content-type"), "application/json"), "Expected HEAD metadata for the JSON representation")
+    rejected : C.Reply <- C.request_with_headers(client, "GET", article, [], ["Accept: application/xml"], "406")
+    Probe.expect(String.eq(C.header(rejected, "vary"), "Accept"), "Expected Vary on a negotiation failure")
+    IO.print("PASS article HTML and typed JSON negotiation, alias, HEAD and 406")
+
 def publish(+alice: C.Client) -> IO(String):
   do IO<String>:
     created : C.Reply <- C.post(alice, "/articles", ["title=" ++ payload(), "description=A demo story", "tags=bend, postgres", "body=A quote ' ; drop table articles; --"], "303")
@@ -148,7 +170,7 @@ def publish(+alice: C.Client) -> IO(String):
     layout(home, "Bwf / Journal")
     C.contains(home, "<a href=\"" ++ article ++ "\">", True{})
     C.contains(home, "&lt;script&gt;", True{})
-    _ : C.Reply <- C.get(alice, "/articles/" ++ String.drop(article, String.length("/article/")), "200")
+    negotiation(alice, article, "/articles/" ++ String.drop(article, String.length("/article/")))
     return article
 
 def has(client: C.Client, path: String, fragment: String, expected: Bool) -> IO(Unit):

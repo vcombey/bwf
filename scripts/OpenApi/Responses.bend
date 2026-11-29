@@ -83,23 +83,35 @@ def definition(value: Json.Json, label: String) -> S.Job<Unit>:
     case Json.Arr{Json.Str{name} <> code <> Nil{}}: Types.register("replyDefinitions",name,code,"Conflicting " ++ label ++ " ")
     case _: S.Job.pure(Unit,Unit{})
 
-def media_fields(xs: Doc.Fields, +op: String, +tag: String, redirect: Bool) -> S.Job<Json.Json>:
+def media_value(+key: String, +item: Json.Json, op: String, tag: String) -> S.Job<Json.Json>:
+  Lex.select(S.Job<Json.Json>,json_media(key),_ =>
+    do S.Job<Json.Json>:
+      value : Json.Json <- Types.node(Maybe.default(&2,Json.Json,Json.field(item,"schema"),S.empty()),tag ++ "Payload",[])
+      +codec : Json.Json = S.at(value,1n)
+      return Json.Arr{[Json.Str{key},S.at(codec,0n),S.at(codec,1n)]},_ =>
+    do S.Job<Json.Json>:
+      +msg : String = op ++ ": unsupported response media or schema '" ++ key ++ "'"
+      S.require(S.contains(["text/html","text/plain"],key),msg)
+      schema : Json.Json <- S.resolve("schema",Doc.get(item,"schema"))
+      S.require(Equal.equal(S.at(schema,1n),Json.Obj{[("type",Json.Str{"string"})]}),msg)
+      return Json.Arr{[Json.Str{key},Json.Str{""},Json.Str{""}]})
+
+def html_json(html: Json.Json, json: Json.Json, +op: String, +tag: String, redirect: Bool) -> S.Job<Json.Json>:
+  do S.Job<Json.Json>:
+    S.require(Bool.not(redirect),op ++ ": unsupported response content alternatives")
+    _ : Json.Json <- media_value("text/html",html,op,tag)
+    +payload : Json.Json <- media_value("application/json",json,op,tag)
+    return Json.Arr{[Json.Str{"html-json"},S.at(payload,1n),S.at(payload,2n)]}
+
+def media_fields(xs: Doc.Fields, +op: String, tag: String, redirect: Bool) -> S.Job<Json.Json>:
   match xs:
     case Nil{}: S.Job.pure(Json.Json,Json.Arr{[Json.Str{Text.choose(String,redirect,"redirect","")},Json.Str{""},Json.Str{""}]})
-    case (+key,+item) <> Nil{}:
+    case (key,item) <> Nil{}:
       do S.Job<Json.Json>:
         S.require(Bool.not(redirect),op ++ ": unsupported response content alternatives")
-        Lex.select(S.Job<Json.Json>,json_media(key),_ =>
-          do S.Job<Json.Json>:
-            value : Json.Json <- Types.node(Maybe.default(&2,Json.Json,Json.field(item,"schema"),S.empty()),tag ++ "Payload",[])
-            +codec : Json.Json = S.at(value,1n)
-            return Json.Arr{[Json.Str{key},S.at(codec,0n),S.at(codec,1n)]},_ =>
-          do S.Job<Json.Json>:
-            +msg : String = op ++ ": unsupported response media or schema '" ++ key ++ "'"
-            S.require(S.contains(["text/html","text/plain"],key),msg)
-            schema : Json.Json <- S.resolve("schema",Doc.get(item,"schema"))
-            S.require(Equal.equal(S.at(schema,1n),Json.Obj{[("type",Json.Str{"string"})]}),msg)
-            return Json.Arr{[Json.Str{key},Json.Str{""},Json.Str{""}]})
+        media_value(key,item,op,tag)
+    case ("text/html",html) <> ("application/json",json) <> Nil{}: html_json(html,json,op,tag,redirect)
+    case ("application/json",json) <> ("text/html",html) <> Nil{}: html_json(html,json,op,tag,redirect)
     case _: S.fail(Json.Json,op ++ ": unsupported response content alternatives")
 
 def location(xs: Doc.Fields) -> Bool:
@@ -117,6 +129,11 @@ def variant(header: Headers, tag: String, code: String, covered: Json.Json, medi
 
 def headers_for(fields: Doc.Fields, tag: String, op: String, see_other: Bool) -> S.Job<Headers>:
   headers(fields,tag,op,[],see_other,False{},[])
+
+def negotiated(rows: List<&2, Json.Json>) -> Bool:
+  match rows:
+    case Nil{}: False{}
+    case row <> tail: Doc.truth(S.at(row,2n)) || negotiated(tail)
 
 def variants(xs: List<&2,String>, +responses: Json.Json, +covered: Json.Json, +family: String, +op: String, +htmx: Bool) -> S.Job<List<&2,Json.Json>>:
   match xs:
@@ -148,6 +165,6 @@ def add(+op: String, +spec: Json.Json, +form: P.Form, request: Json.Json) -> S.J
     body : Json.Json <- request_body(form,request,op,access)
     S.require(statuses(codes),op ++ ": unsupported HTTP response keys")
     S.require(Bool.not(List.is_empty(&2,String,codes)),op ++ ": responses cannot be empty")
-    choices : List<&2,Json.Json> <- variants(codes,responses,Json.Arr{Doc.map2(~String,~Json.Json,~P.str,codes)},family,op,Doc.truth(htmx))
+    +choices : List<&2,Json.Json> <- variants(codes,responses,Json.Arr{Doc.map2(~String,~Json.Json,~P.str,codes)},family,op,Doc.truth(htmx))
     Types.register("families",family,Json.Arr{choices},"Conflicting response type ")
-    return [Json.Str{family ++ "Response"},Json.Str{access},htmx,body]
+    return [Json.Str{family ++ "Response"},Json.Str{access},htmx,body,Json.Boolean{negotiated(choices)}]

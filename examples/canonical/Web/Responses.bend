@@ -2,6 +2,12 @@ import Base
 import ../Application/Journal.openapi.yaml as Api
 import ../../../src/Bwf/Contract.bend as Contract
 import ../../../libs/sql/Sql.bend as Sql
+import ../../../libs/json/Json.bend as Json
+
+def article_rows(rows: Sql.Outcome(List<&2, Json.Json>)) -> Sql.Outcome(List<&2, Api.ArticleView>):
+  do Result<&2, &2, String, List<&2, Api.ArticleView>>:
+    payloads : List<&2, Json.Json> <- rows
+    Contract.read_items(~Api.ArticleView, ~Api.read_json_ArticleView, payloads)
 
 def redirect_article(result: Sql.Outcome(Api.ArticleSlug)) -> Api.ArticleWriteResponse:
   match result:

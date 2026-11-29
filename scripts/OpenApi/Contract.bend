@@ -1,8 +1,10 @@
 import Base
 import ./Paths.bend as Paths
+import ./Responses.bend as Responses
 import ./Session.bend as S
 import ./Types.bend as Types
 import ../Tooling/Document.bend as Doc
+import ../../libs/http/Text.bend as Text
 import ../../libs/json/Json.bend as Json
 
 def digits(s: String) -> Bool:
@@ -29,8 +31,10 @@ def families(xs: Doc.Fields) -> List<&2,Json.Json>:
   match xs:
     case (key,Json.Arr{+rows}) <> tail:
       +name = key ++ "Response"
-      typ = "type " ++ name ++ " is Data:\n" ++ String.join(declarations(rows,0n),"\n")
-      fn = "def render_" ++ name ++ "(response: " ++ name ++ ") -> IO(Controller.Response):\n  match response:\n" ++ String.join(declarations(rows,1n),"\n")
+      +negotiated = Responses.negotiated(rows)
+      typ = "type " ++ name ++ Text.choose(String, negotiated, " is Type:\n", " is Data:\n") ++ String.join(declarations(rows,0n),"\n")
+      media = Text.choose(String, negotiated, ", representation: Contract.Representation", "")
+      fn = "def render_" ++ name ++ "(response: " ++ name ++ media ++ ") -> IO(Controller.Response):\n  match response:\n" ++ String.join(declarations(rows,1n),"\n")
       Json.Str{typ} <> Json.Str{fn} <> families(tail)
     case _: []
 
@@ -44,6 +48,23 @@ def all(name: String) -> S.Job<List<&2,Json.Json>>:
   do S.Job<List<&2,Json.Json>>:
     obj : Json.Json <- S.table(name)
     return S.values(S.fields(obj))
+
+def models(items: List<&2, Json.Json>) -> S.Job<Unit>:
+  match items:
+    case Nil{}: S.Job.pure(Unit, Unit{})
+    case Json.Str{+name} <> rest:
+      do S.Job<Unit>:
+        +reference : String = "#/components/schemas/" ++ name
+        model : Json.Json <- Types.node(Json.Obj{[("$ref", Json.Str{reference})]}, name, [])
+        Types.include_reader(Doc.text(S.at(model,0n)))
+        models(rest)
+    case _: S.fail(Unit, "x-bwf-models must list component schema names")
+
+def export_models(value: Json.Json) -> S.Job<Unit>:
+  match value:
+    case Json.Null{}: S.Job.pure(Unit, Unit{})
+    case Json.Arr{items}: models(items)
+    case _: S.fail(Unit, "x-bwf-models must list component schema names")
 
 def source(modules: Json.Json, document: String) -> S.Job<Json.Json>:
   do S.Job<Json.Json>:
@@ -71,4 +92,5 @@ def compile(+doc: Json.Json, imports: Json.Json, document: String) -> S.Job<Json
     S.require(Bool.not(Paths.present(Doc.get(doc,"webhooks"))),"Unsupported webhooks")
     S.require(Types.object(paths),"Expected OpenAPI paths")
     Paths.paths(S.fields(paths),Doc.get(doc,"security"),[])
+    export_models(Doc.get(doc,"x-bwf-models"))
     source(imports,document)

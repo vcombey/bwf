@@ -1,0 +1,22 @@
+{
+  "openapi": "3.1.0",
+  "info": {"title": "Negotiation", "version": "1"},
+  "paths": {
+    "/preview": {
+      "get": {
+        "operationId": "preview",
+        "x-bwf-htmx": true,
+        "responses": {
+          "200": {
+            "description": "A negotiated preview",
+            "headers": {"Vary": {"required": true, "schema": {"type": "string"}}},
+            "content": {
+              "application/json": {"schema": {"type": "string"}},
+              "text/html": {"schema": {"type": "string"}}
+            }
+          }
+        }
+      }
+    }
+  }
+}
