@@ -122,10 +122,10 @@ def route_section() -> Html.Html:
       <div class="openapi-intro">
         <div class="point-copy">
           <p class="point-name">OpenAPI</p>
-          <h2 id="route-title">Give your forms and controllers one contract.</h2>
+          <h2 id="route-title">One contract to rule them all.</h2>
         </div>
         <div class="point-copy">
-          <p>Define an endpoint in OpenAPI. BWF checks the form’s action and field names at build time, then decodes submissions into the type your controller expects.</p>
+          <p>Let your agent define the contract in <code>openapi.json</code> or <code>openapi.yaml</code>. BWF derives the API routes and types, then checks path and query parameters, forms, and controller responses against that same contract at build time.</p>
           <p>The Journal’s article editor requires <code>title</code>, <code>description</code> and <code>body</code>, with optional <code>tags</code>. Rename the form field <code>title</code> to <code>headline</code> and the build points to the unknown field.</p>
           <a class="point-link" href={Api.url_chapter(Api.ChapterSlugSegment{"routage", Unit{}})}>Read the OpenAPI guide</a>
         </div>
