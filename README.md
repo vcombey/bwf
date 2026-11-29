@@ -28,7 +28,16 @@ Open [localhost:18088](http://127.0.0.1:18088/) and edit `View/Home.bsx`. The st
 
 ## Explore the Journal
 
-The Journal is a complete example app for publishing articles and reading live comments. Follow a feature from its OpenAPI route through the controller, PostgreSQL query, and BSX view. [Journal source](examples/canonical/) · [Build the Journal](https://vcombey.github.io/bwf/chapitres/journal/)
+Journal is BWF’s implementation of the RealWorld example app. Follow accounts, article publishing, and live comments from their OpenAPI routes through PostgreSQL to server-rendered HTML. [RealWorld](https://github.com/realworld-apps/realworld) · [Journal source](examples/canonical/) · [Build the Journal](https://vcombey.github.io/bwf/chapitres/journal/)
+
+| RealWorld implementation | Nonblank application lines |
+| --- | ---: |
+| BWF Journal | 2,155 |
+| React / Express | 2,876 |
+| Phoenix / Ash LiveView | 3,972 |
+| Django tutorial | 1,527 |
+
+Counts exclude CSS, tests, and generated output. Feature coverage varies by implementation. [Source revisions, counting method, and reload benchmarks](docs/journal-benchmarks.md)
 
 ## License
 
