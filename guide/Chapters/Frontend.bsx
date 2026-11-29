@@ -41,20 +41,20 @@ def htmx() -> Book.Chapter:
 def auto_refresh() -> Book.Chapter:
   Book.Chapter{Api.ChapterSlugSegment{"auto-refresh", Unit{}}, "Auto Refresh",
     "Actualisez une page d’article quand un commentaire est validé dans PostgreSQL.", [
-    Book.Section{"serveur", "Ouvrir le flux d’invalidation", <>
-      <p>Démarrez le serveur avec le point d’entrée ci-dessous. Dans le layout, insérez <code>AutoRefresh.assets()</code>. Chaque onglet qui affiche du contenu abonné ouvre un flux d’événements SSE sur <code>/_bwf/auto-refresh</code>.</p>
+    Book.Section{"serveur", "Ouvrir une WebSocket de rendu", <>
+      <p>Démarrez le serveur avec le point d’entrée ci-dessous. Dans le layout, insérez <code>AutoRefresh.assets()</code>. L’onglet ouvre une WebSocket sur <code>/_bwf/live</code> et y inscrit ses pages et fragments actifs. Dans le panneau Réseau, filtrez sur WS et vérifiez le statut 101.</p>
       <pre><code>{"Server.serve_with_refresh(~Controller.Config, ~Web.app, ~Controller.database, config, host, port)"}</code></pre>
     </>},
     Book.Section{"sujets", "Abonner la page et publier un changement", <>
-      <p>Insérez le marqueur ci-dessous dans la vue d’un article. Le Journal publie déjà le sujet <code>comments</code> depuis le trigger de la migration 004. Pour une autre table, installez un trigger qui appelle <code>pg_notify('bwf_auto_refresh', 'comments')</code> dans la transaction d’écriture. Utilisez un nom de sujet public, observable par tous les abonnés.</p>
+      <p>Marquez la vue et appliquez les migrations avec <code>scripts/bwf migrate</code>. Pendant le rendu, Bwf enregistre les tables lues par les requêtes TypedSQL. Après une écriture validée sur une de ces tables, le serveur rejoue l’action avec la session du lecteur et envoie le nouveau HTML si son empreinte a changé.</p>
       <pre><code>{"<>\n" ++
-          "  {AutoRefresh.page(\"articles comments\")}\n" ++
+          "  {AutoRefresh.watch_page()}\n" ++
           "  <h1>{title}</h1>\n" ++
           "  {comments}\n" ++
           "</>"}</code></pre>
     </>},
     Book.Section{"essayer", "Vérifier avec deux lecteurs", <>
-      <p>Ouvrez le même article dans deux fenêtres, puis publiez un commentaire dans la première. Après le commit, la seconde relit son URL avec sa propre session. Le commentaire apparaît et la saisie déjà commencée dans cette fenêtre est conservée. Une transaction annulée ne publie aucun changement.</p>
+      <p>Ouvrez le même article dans deux fenêtres, puis publiez un commentaire dans la première. Après le commit, la seconde reçoit directement le HTML dans sa WebSocket. Le commentaire apparaît et la saisie déjà commencée dans cette fenêtre est conservée. Une transaction annulée ne publie aucun changement.</p>
     </>}
   ]}
 
@@ -63,16 +63,16 @@ def fragments_actifs() -> Book.Chapter:
     "Gardez un fragment à jour après une pagination, un échange HTMX ou une reconnexion.", [
     Book.Section{"outer", "Remplacer un conteneur avec outerHTML", <>
       <p>Attribuez au composant un identifiant stable et unique dans la page. Passez son URL de lecture exacte, filtres et pagination compris. La réponse GET doit renvoyer le conteneur avec le même identifiant. Dans le flux du Journal, ce choix permet de rester sur la page d’articles en cours.</p>
-      <pre><code>{"AutoRefresh.fragment(\"article-feed\", feed_url, \"articles favorites\", cards)"}</code></pre>
+      <pre><code>{"AutoRefresh.watch_fragment(\"article-feed\", feed_url, cards)"}</code></pre>
     </>},
     Book.Section{"inner", "Actualiser les enfants avec innerHTML", <>
-      <p>Quand HTMX conserve le conteneur existant, donnez-lui un <code>id</code> et placez le résultat de <code>contents</code> directement parmi ses enfants. Fournissez le même marqueur dans les futures réponses de contenu. Le client relit le GET avec <code>HX-Request</code> et <code>HX-Target</code>.</p>
+      <p>Quand HTMX conserve le conteneur existant, donnez-lui un <code>id</code> et placez le résultat de <code>contents</code> directement parmi ses enfants. Fournissez le même marqueur dans les futures réponses de contenu. Le serveur rejoue l’action du fragment avec <code>HX-Request</code> et <code>HX-Target</code>.</p>
       <pre><code>{"<div id=\"comments\">\n" ++
-          "  {AutoRefresh.contents(comments_url, \"comments\", comment_list)}\n" ++
+          "  {AutoRefresh.watch_contents(comments_url, comment_list)}\n" ++
           "</div>"}</code></pre>
     </>},
     Book.Section{"mutation", "Conserver la bonne URL après un POST", <>
-      <p>Un formulaire Favori peut être remplacé par la réponse de son POST. Si le composant doit ensuite s’actualiser, fournissez au marqueur l’adresse du GET qui relit l’état. Lors du prochain événement, le serveur relit le compteur avec la session de chaque lecteur. L’onglet partage un flux SSE entre les fragments et le ferme quand le dernier abonnement disparaît.</p>
+      <p>Un formulaire Favori peut être remplacé par la réponse de son POST. Si le composant doit ensuite s’actualiser, fournissez au marqueur l’adresse du GET qui relit l’état. Lors du prochain événement, le serveur relit le compteur avec la session de chaque lecteur. La page et les fragments partagent une WebSocket. Chaque message porte l’identifiant de l’abonnement à rafraîchir. Une pagination remplace l’abonnement du flux et retirer un fragment annule son abonnement.</p>
     </>}
   ]}
 

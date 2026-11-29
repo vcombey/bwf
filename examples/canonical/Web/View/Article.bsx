@@ -59,7 +59,7 @@ def follow_author(name: Result<&2, &2, String, Api.Username>, following: Bool, o
 def content(+slug: Api.ArticleSlug, entry: Journal.Entry, rows: List<&2, Journal.Comment>, +signed: Bool) -> Html.Html:
   Journal.Entry{_, title, description, body, +username, published, tags, Sql.Integer{likes}, favorited, +owner, following} = entry
   <>
-    {AutoRefresh.page("articles favorites comments profiles follows")}
+    {AutoRefresh.watch_page()}
     <header class="journal-hero article-hero">
       <h1>{title}</h1>
       <p>{description}</p>

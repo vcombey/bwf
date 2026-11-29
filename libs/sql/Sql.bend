@@ -31,6 +31,11 @@ def checked_query(database: String, sql: String, params: List<&2, Maybe<&2, Stri
     result : Result<&1, &1, U32 & String, List<&2, Rows>> <- Pg.transaction_with_contract(database, [Pg.Statement{sql, params}], Some{Pg.Contract{parameter_oids, columns, cardinality}})
     return first(result)
 
+def observed_query(database: String, sql: String, params: List<&2, Maybe<&2, String>>, reads: List<&2, String>, contract: Maybe<&2, Pg.Contract>) -> IO(Result<&2, &2, String, Rows>):
+  do IO<Result<&2, &2, String, Rows>>:
+    result : Result<&1, &1, U32 & String, List<&2, Rows>> <- Pg.transaction_with_contract(database, [Pg.Observed{sql, params, reads}], contract)
+    return first(result)
+
 def checked_typed_query(database: String, sql: String, params: List<&2, Maybe<&2, String>>, contract: Pg.Contract) -> IO(Result<&2, &2, String, Rows>):
   do IO<Result<&2, &2, String, Rows>>:
     result : Result<&1, &1, U32 & String, List<&2, Rows>> <- Pg.transaction_with_contract(database, [Pg.Statement{sql, params}], Some{contract})

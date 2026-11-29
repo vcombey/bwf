@@ -7,7 +7,7 @@ from hashlib import sha256
 import os
 import re
 
-from sql_analysis import infer, query_tree
+from sql_analysis import Node, infer, query_tree
 from sql_types import Catalog, array_hint, hints, nullable_elements, nullable_hint, quote
 
 
@@ -271,11 +271,42 @@ def record_column_order(record, fields, columns):
     return [indices[field] for field in fields]
 
 
+def read_tables(db, tree):
+    """Follow resolved relations inside joins, sublinks, and CTEs, even for empty results."""
+    oids = set()
+    functions = set()
+    stack = [tree]
+    while stack:
+        node = stack.pop()
+        if isinstance(node, Node):
+            if node.kind == 'RANGETBLENTRY' and node.get('rtekind') == '0':
+                oids.add(int(node.get('relid')))
+            for field in ('funcid', 'aggfnoid', 'winfnoid', 'opfuncid'):
+                if node.get(field) and node.get(field) != '0':
+                    functions.add(int(node.get(field)))
+            stack.extend(node.fields.values())
+        elif isinstance(node, tuple):
+            stack.extend(node)
+    # A user-defined SQL function may perform reads absent from its calling query tree.
+    if functions and db.execute("select 1 from pg_catalog.pg_proc where pronamespace <> 'pg_catalog'::regnamespace"
+                                " and oid in (" + ','.join(map(str, sorted(functions))) + ") limit 1"):
+        return ['*']
+    if not oids:
+        return []
+    rows = db.execute("select relname, relkind, relhassubclass, relrowsecurity from pg_catalog.pg_class where oid in ("
+                      + ','.join(map(str, sorted(oids))) + ") order by relname")
+    # Views, inherited scans and row-security policies can read additional tables at runtime.
+    if any(kind != 'r' or inherited == 't' or policies == 't' for _, kind, inherited, policies in rows):
+        return ['*']
+    return sorted({row[0] for row in rows})
+
+
 def generate_query(query, number, db, shapes, execution, record_fields=None):
     sql = in_arrays(query, shapes)
     params, columns = db.describe(sql, origins=True)
     if len(params) != len(query.args):
         raise ValueError('SQL interpolations must be used as separate PostgreSQL values')
+    reads = ["*"]
     catalog = Catalog(db)
     if SET_CONSTRAINTS.fullmatch(sql):
         statement, affected, keys, mode, nullable = sql, False, {}, 'many', []
@@ -291,8 +322,12 @@ def generate_query(query, number, db, shapes, execution, record_fields=None):
             raise ValueError('Expanding the SQL changed its parameter or result contract')
         columns = canonical_columns
         mode, nullable = infer(db, tree, len(columns))
-        affected = not columns and query_tree(tree).get('commandType') in ('2', '3', '4', '5')
+        parsed = query_tree(tree)
+        command_type = parsed.get('commandType')
+        affected = not columns and command_type in ('2', '3', '4', '5')
         keys = catalog.parameter_keys(tree)
+        if command_type == '1':
+            reads = read_tables(db, parsed)
     suffix = str(number)
     run = f'query_{suffix}'
     source_columns = columns
@@ -385,18 +420,19 @@ def generate_query(query, number, db, shapes, execution, record_fields=None):
     else:
         contract = f'Pg.Contract{{[{parameter_oids}], [{", ".join(expected)}], {cardinality}}}'
     parameters = ', '.join(values)
+    tables = '[' + ', '.join(map(quote, reads)) + ']'
     if execution == 'database':
         lines += ['', f'def outcome_{suffix}({row_parameters}result: Sql.Outcome(Sql.Rows)) -> {result}:',
                   '  match result:', '    case Fail{error}: Fail{error}',
                   f'    case Done{{rows}}: rows_{suffix}({row_arguments}rows)', '',
                   f'def {run}({row_parameters}{", ".join(["database: String", *args])}) -> IO({result}):',
                   f'  do IO<{result}>:',
-                  f'    result : Sql.Outcome(Sql.Rows) <- Sql.checked_typed_query(database, {quote(statement)},',
-                  f' [{parameters}], {contract})',
+                  f'    result : Sql.Outcome(Sql.Rows) <- Sql.observed_query(database, {quote(statement)},',
+                  f' [{parameters}], {tables}, Some{{{contract}}})',
                   f'    return outcome_{suffix}({row_arguments}result)', '']
     else:
         decode = f'rows => rows_{suffix}({row_arguments}rows)' if row_arguments else f'rows_{suffix}'
-        descriptor = f'Sql.Statement{{Pg.Request{{Pg.Statement{{{quote(statement)}, [{parameters}]}}, Some{{{contract}}}}}, {decode}}}'
+        descriptor = f'Sql.Statement{{Pg.Request{{Pg.Observed{{{quote(statement)}, [{parameters}], {tables}}}, Some{{{contract}}}}}, {decode}}}'
         session = execution == 'session'
         kind = 'Session' if session else 'Statement'
         body = f'Sql.execute({value}, {descriptor})' if session else descriptor

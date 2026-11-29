@@ -1,4 +1,5 @@
 import Base
+import ./LiveView.bend as LiveView
 import ../../libs/http/Text.bend as Text
 import ../../libs/http/Http.bend as Http
 import ../../libs/html/Html.bend as Html
@@ -48,6 +49,22 @@ def finish(~layout: String -> Html.Html -> Html.Html, response: Response) -> Htt
       Http.with_headers(headers, Http.html(200, Html.render_document(Csrf.protect_page(csrf, layout(title, body)))))
     case Fragment{body, headers, csrf}: Http.with_headers(headers, Http.html(200, Html.render(Csrf.protect_page(csrf, body))))
     case Raw{wire}: wire
+
+def finish_live(~layout: String -> Html.Html -> Html.Html, response: Response) -> IO(Http.Response):
+  match response:
+    case WithStatus{status, inner}:
+      do IO<Http.Response>:
+        wire : Http.Response <- finish_live(~layout, inner)
+        return at_status(status, wire)
+    case Page{title, body, headers, csrf}:
+      do IO<Http.Response>:
+        wire : Http.Response <- LiveView.render("<!doctype html>", Csrf.protect_page(csrf, layout(title, body)))
+        return Http.with_headers(headers, wire)
+    case Fragment{body, headers, csrf}:
+      do IO<Http.Response>:
+        wire : Http.Response <- LiveView.render("", Csrf.protect_page(csrf, body))
+        return Http.with_headers(headers, wire)
+    case Raw{wire}: IO.pure(Http.Response, wire)
 
 def with_header(field: Text.Field, response: Response) -> Response:
   match response:

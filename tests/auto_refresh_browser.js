@@ -34,7 +34,10 @@ async page => {
     const draft = article.getByRole('textbox', {name: 'Write a comment'});
     await draft.fill('unfinished comment');
     await article.evaluate(() => window.originalDraft = document.activeElement);
+    let connections = 0;
+    feed.on('websocket', () => { connections++; });
     await feed.goto(base + '/?tag=' + tag);
+
     await feed.getByRole('link', {name: 'Next'}).click();
     await feed.waitForURL(/page=1/);
     await feed.waitForFunction(() => document.querySelectorAll('.entry-card').length === 1);
@@ -53,6 +56,10 @@ async page => {
       }});
       check(res.status() === 303, 'Edit article');
     };
+    let automaticReads = 0;
+    for (const p of [feed, article]) p.on('request', req => {
+      if (req.method() === 'GET' && ['fetch','xhr','document'].includes(req.resourceType())) automaticReads++;
+    });
     await edit('Updated ' + tag);
     await feed.getByRole('heading', {name: 'Updated ' + tag}).waitFor();
     await article.getByRole('heading', {name: 'Updated ' + tag}).waitFor();
@@ -60,7 +67,8 @@ async page => {
     check(await article.locator('[data-markdown] strong').textContent() === 'Changed', 'New Markdown after morph');
     check(await feed.getByRole('button', {name: 'Remove favorite'}).count() === 1, 'Lost viewer-specific favorite state');
 
-    // A comment affects the article page, but its topic is absent from the feed subscription.
+    check(automaticReads === 0, "Auto Refresh issued a browser GET");
+    // Comments are read by the article action alone.
     let reads = 0;
     feed.on('request', req => { if (req.resourceType() === 'fetch') reads++; });
     const comment = await reader.request.post(base + first + '/comments', {maxRedirects: 0,
@@ -70,53 +78,19 @@ async page => {
     check(reads === 0, 'Unrelated notification reloaded the feed');
     check(await draft.inputValue() === 'unfinished comment', 'Second page refresh lost the draft');
 
-    // Dropping the stream and editing while disconnected exercises catch-up on LISTEN/subscribe.
+    check(connections === 1, 'Pagination or favorite opened an extra WebSocket');
+    // Exercise the real socket teardown used by the browser's back/forward cache.
+    await feed.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide', {persisted: true})));
     await reader.setOffline(true);
     await edit('Reconnected ' + tag);
     await article.getByRole('heading', {name: 'Reconnected ' + tag}).waitFor();
+    check(await feed.getByRole('heading', {name: 'Updated ' + tag}).count() === 1, 'Detached socket patched the feed');
     await reader.setOffline(false);
+    await feed.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow', {persisted: true})));
     await feed.getByRole('heading', {name: 'Reconnected ' + tag}).waitFor({timeout: 20000});
-    // Exercise both fragment contracts on the same document, including a slot first loaded by HTMX.
-    const fixture = await reader.newPage();
-    const hits = {left: 0, right: 0};
-    const held = {};
-    await fixture.route(base + '/_refresh-test/**', async route => {
-      const path = new URL(route.request().url()).pathname.split('/').pop();
-      let body;
-      if (path === 'host') {
-        body = '<html><head><script defer src="/static/htmx.min.js"></script><script type="module" src="/static/bwf-auto-refresh.mjs"></script></head><body>' +
-          '<section id="left" hx-trigger="load" hx-get="/_refresh-test/left" hx-swap="innerHTML"></section>' +
-          '<div id="right" data-bwf-refresh="favorites" data-bwf-refresh-url="/_refresh-test/right"></div></body></html>';
-      } else {
-        hits[path]++;
-        if (held[path]) await held[path];
-        body = path === 'left'
-          ? '<meta name="bwf-refresh-contents" content="comments" data-bwf-refresh-url="/_refresh-test/left"><span>' + hits.left + '</span>'
-          : '<div id="right" data-bwf-refresh="favorites" data-bwf-refresh-url="/_refresh-test/right">' + hits.right + '</div>';
-      }
-      // A detached slot aborts its pending fetch.
-      await route.fulfill({status: 200, contentType: 'text/html', body}).catch(() => {});
-    });
-    await fixture.goto(base + '/_refresh-test/host');
-    await fixture.waitForFunction(() => +document.querySelector('#left span')?.textContent >= 2 &&
-      +document.querySelector('#right').textContent >= 1);
-    const previous = {...hits};
-    const posted = await author.request.post(base + first + '/comments', {maxRedirects: 0,
-      form: {_csrf: token, body: 'Independent ' + tag}});
-    check(posted.status() === 303, 'Post second comment');
-    await fixture.waitForFunction(n => +document.querySelector('#left span').textContent > n, previous.left);
-    check(hits.right === previous.right, 'Unrelated sibling refreshed');
-    let release;
-    held.right = new Promise(resolve => { release = resolve; });
-    await reader.request.post(base + first + '/unfavorite', {maxRedirects: 0, form: {_csrf: readerToken}});
-    // Wait for the request to enter the route handler before removing its target.
-    for (let i = 0; hits.right === previous.right && i < 100; i++) await new Promise(r => setTimeout(r, 25));
-    check(hits.right > previous.right, 'No pending fragment fetch');
-    await fixture.evaluate(() => document.getElementById('right').remove());
-    release();
-    await fixture.waitForFunction(() => !document.getElementById('right'));
-    await fixture.close();
-    return 'PASS full pages, paginated fragments, separate viewers, draft/focus/Markdown, reconnect, independent inner/outer swaps and detached target';
+    check(connections === 2, 'Expected just one new WebSocket after reconnect');
+    check(automaticReads === 0, 'Reconnect fetched HTML from the browser');
+    return 'PASS HTML pushed across viewers, paginated fragment, favorite state, draft/focus/Markdown and reconnect without GET';
   } finally {
     await reader.close();
     await author.close();

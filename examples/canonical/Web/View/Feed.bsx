@@ -102,7 +102,7 @@ def list_content(+rows: List<&2, Journal.Entry>, signed_in: Bool, +pages: Pages.
 
 def live_list(number: Result<&2, &2, String, Api.PageNumber>, pages: Pages.Feed, body: Html.Html) -> Html.Html:
   match number:
-    case Done{n}: AutoRefresh.fragment("article-feed", Pages.url(pages, n), "articles favorites profiles follows", body)
+    case Done{n}: AutoRefresh.watch_fragment("article-feed", Pages.url(pages, n), body)
     case Fail{_}: <div id="article-feed">{body}</div>
 
 def list(rows: List<&2, Journal.Entry>, signed_in: Bool, +pages: Pages.Feed, +page: U32) -> Html.Html:

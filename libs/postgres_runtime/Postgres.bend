@@ -2,6 +2,7 @@ import Base
 
 type Statement is Data:
   Statement{sql: String, params: List<&2, Maybe<&2, String>>}
+  Observed{sql: String, params: List<&2, Maybe<&2, String>>, reads: List<&2, String>}
 
 type Column is Data:
   Column{name: String, oid: U32, nullable: Bool}
@@ -47,16 +48,20 @@ type Request is Data:
 
 # Keep this representation flat for Bend's native effect ABI.
 type NativeRequest is Data:
-  NativeRequest{sql: String, params: List<&2, Maybe<&2, String>>, checked: U32, parameter_oids: List<&2, U32>, columns: List<&2, NativeColumn>, cardinality: U32, parameter_types: List<&2, Maybe<&2, String>>}
+  NativeRequest{sql: String, params: List<&2, Maybe<&2, String>>, checked: U32, parameter_oids: List<&2, U32>, columns: List<&2, NativeColumn>, cardinality: U32, parameter_types: List<&2, Maybe<&2, String>>, reads: List<&2, String>}
+
+def describe_request(sql: String, params: List<&2, Maybe<&2, String>>, contract: Maybe<&2, Contract>, reads: List<&2, String>) -> NativeRequest:
+  match contract:
+    case None{}: NativeRequest{sql, params, 0, [], [], 0, [], reads}
+    case Some{Contract{oids, columns, mode}}:
+      NativeRequest{sql, params, 1, oids, native_columns(columns), native_cardinality(mode), [], reads}
+    case Some{NamedContract{oids, columns, mode, types}}:
+      NativeRequest{sql, params, 1, oids, native_columns(columns), native_cardinality(mode), types, reads}
 
 def native_request(statement: Statement, contract: Maybe<&2, Contract>) -> NativeRequest:
-  Statement{sql, params} = statement
-  match contract:
-    case None{}: NativeRequest{sql, params, 0, [], [], 0, []}
-    case Some{Contract{oids, columns, mode}}:
-      NativeRequest{sql, params, 1, oids, native_columns(columns), native_cardinality(mode), []}
-    case Some{NamedContract{oids, columns, mode, types}}:
-      NativeRequest{sql, params, 1, oids, native_columns(columns), native_cardinality(mode), types}
+  match statement:
+    case Statement{sql, params}: describe_request(sql, params, contract, ["*"])
+    case Observed{sql, params, reads}: describe_request(sql, params, contract, reads)
 
 def native_requests(requests: List<&2, Request>) -> List<&2, NativeRequest>:
   match requests:

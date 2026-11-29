@@ -929,6 +929,9 @@ static void bwf_read_contract(Env e,BwfBatch* b,BwfStatement* s,Term* fields) {
   if(s->parameter_count!=s->count)
     b->error="SQL parameter count mismatch";
 }
+// Each Bend IO activation keeps its IoWork across effects, including worker hops.
+static void (*bwf_observe_read)(IoWork *, const char *);
+
 Term pool_native_run(Env e,Term* f,IoWork* w) {
   w->code=0;
   BwfBatch* b=io_mem(calloc(1,sizeof(*b))); uint64_t len;
@@ -940,8 +943,8 @@ Term pool_native_run(Env e,Term* f,IoWork* w) {
   if(io_nul(b->database,len)) b->error="NUL in connection configuration";
   Term xs=f[4];
   while(term_aux(xs)==CID_CON) {
-    Term pair[2],request[7]; spare_free(e,cls_fit(2),ctr_take(e,xs,2,pair)); xs=pair[1];
-    spare_free(e,cls_fit(7),ctr_take(e,pair[0],7,request));
+    Term pair[2],request[8]; spare_free(e,cls_fit(2),ctr_take(e,xs,2,pair)); xs=pair[1];
+    spare_free(e,cls_fit(8),ctr_take(e,pair[0],8,request));
     b->statements=io_mem(realloc(b->statements,(b->count+1)*sizeof(BwfStatement)));
     BwfStatement* s=&b->statements[b->count++]; memset(s,0,sizeof(*s));
     s->sql=io_cstr(e,request[0],&len); if(io_nul(s->sql,len)) b->error="NUL in SQL";
@@ -955,6 +958,13 @@ Term pool_native_run(Env e,Term* f,IoWork* w) {
       }
       s->params=io_mem(realloc(s->params,(s->count+1)*sizeof(char*))); s->params[s->count++]=val;
       if(s->count>65535) b->error="Too many SQL parameters";
+    }
+    Term reads=request[7];
+    while(term_aux(reads)==CID_CON) {
+      Term read[2]; spare_free(e,cls_fit(2),ctr_take(e,reads,2,read)); reads=read[1];
+      char* table=io_cstr(e,read[0],&len);
+      if (bwf_observe_read) bwf_observe_read(w,table);
+      free(table);
     }
     bwf_read_contract(e,b,s,request);
   }
