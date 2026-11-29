@@ -107,7 +107,7 @@ def query_section() -> Html.Html:
           <h2 id="sql-title">Catch SQL errors at build time.</h2>
         </div>
         <div class="point-copy">
-          <p>Write SQL directly in Bend. At build time, PostgreSQL checks the query against your migrated schema, and BWF checks its parameters and result columns against your Bend types.</p>
+          <p>Write arbitrary SQL queries directly in Bend. At build time, PostgreSQL checks the query against your migrated schema, and BWF checks its parameters and result columns against your Bend types.</p>
           <a class="point-link" href={Api.url_chapter(Api.ChapterSlugSegment{"sql-type", Unit{}})}>Read the TypedSQL guide</a>
         </div>
       </div>
