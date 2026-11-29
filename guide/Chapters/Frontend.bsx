@@ -6,73 +6,81 @@ import ../Guide.openapi.yaml as Api
 
 def assets() -> Book.Chapter:
   Book.Chapter{Api.ChapterSlugSegment{"assets", Unit{}}, "Feuilles de style et assets",
-    "Servez une feuille CSS avec le serveur natif et retrouvez les assets utilisés par le Journal.", [
-    Book.Section{"statique", "Ajouter un fichier statique", <>
-      <p>Créez <code>static/bonjour.css</code> dans votre projet. Sa règle s’appliquera aux titres des pages qui chargent la feuille. Le serveur Bwf sert les fichiers de ce répertoire sous le préfixe <code>/static/</code>.</p>
+    "Vous aimeriez que les titres du Journal aient une autre couleur. La vue sait déjà que ce sont des titres, puisqu’elle produit des balises h1. Une feuille de style peut les habiller tous avec une seule règle.", [
+    Book.Section{"statique", "Servir un premier fichier au navigateur", <>
+      <p>Créez <code>static/bonjour.css</code> à la racine du dépôt et placez-y cette règle.</p>
       <pre><code>{"h1 { color: #17624a; }"}</code></pre>
+      <p>Avec le Journal en marche, ouvrez <code>http://127.0.0.1:18088/static/bonjour.css</code>. Vous devez pouvoir lire la règle elle-même. À ce stade, le fichier a une adresse. Pour qu’il modifie l’apparence d’une page, cette page doit encore demander au navigateur de le charger.</p>
     </>},
-    Book.Section{"layout", "Relier la feuille au layout", <>
-      <p>Importez <code>libs/http/Static.bend</code> sous le nom <code>Static</code> et placez le lien ci-dessous dans le head du layout. Vérifiez ensuite que le navigateur reçoit le CSS avec un statut 200 dans son panneau Réseau. Le guide que vous lisez charge sa propre feuille par ce mécanisme.</p>
+    Book.Section{"layout", "Charger la feuille sur toutes les pages du Journal", <>
+      <p>Dans <code>Web/View/Layout.bsx</code>, ajoutez la ligne suivante dans <code>head</code>, après le lien vers <code>app.css</code>. Le module <code>Static</code> y est déjà importé.</p>
       <pre><code>{"<link rel=\"stylesheet\" href={Static.asset_path(\"bonjour.css\")} />"}</code></pre>
+      <p>Recompilez et relancez le Journal. Ouvrez un article et regardez la requête <code>bonjour.css</code> dans le panneau Réseau. Si elle réussit mais que votre couleur ne s’affiche pas, inspectez le titre dans le panneau Styles. Vous pourrez lire quelle règle s’applique réellement à cet élément.</p>
     </>},
-    Book.Section{"tailwind", "Recompiler les styles du Journal", <>
-      <p>Modifiez <code>tailwind/app.css</code> pour les styles du Journal. <code>scripts/bwf build</code> compile la feuille dans <code>static/app.css</code> et prépare les modules JavaScript que charge le layout. <code>npm ci</code> installe les dépendances utilisées à cette étape.</p>
+    Book.Section{"tailwind", "Retrouver le fichier à modifier la prochaine fois", <>
+      <p>La feuille principale du Journal est produite pendant la construction. Son point d’entrée est <code>tailwind/app.css</code> et son résultat est servi dans <code>static/app.css</code>. <code>npm ci</code> installe les outils attendus, puis <code>scripts/bwf build</code> prépare cette feuille et les modules du navigateur.</p>
+      <p>Une retouche dans le fichier produit disparaîtrait à la compilation suivante. Gardez donc vos changements durables dans le point d’entrée ou dans votre feuille séparée. Vous pouvez maintenant retirer la ligne de l’expérience si vous souhaitez retrouver les couleurs d’origine du Journal.</p>
     </>}
   ]}
 
 def htmx() -> Book.Chapter:
   Book.Chapter{Api.ChapterSlugSegment{"htmx", Unit{}}, "HTMX",
-    "Servez une page complète et sa liste d’articles depuis la même opération GET.", [
-    Book.Section{"activer", "Activer la négociation de fragment", <>
-      <p>Ajoutez <code>Htmx.assets()</code> dans le layout et <code>x-bwf-htmx: true</code> sur l’opération OpenAPI. L’action reçoit alors <code>fragment: Bool</code> après son contexte. Pour le flux du Journal, choisissez <code>Api.Feed200&#123;title, body}</code> pour une page et <code>Api.Feed200Fragment&#123;body}</code> pour la liste seule.</p>
+    "Lorsque vous passez à la deuxième page du flux, les cartes changent. Le titre du site et sa barre de navigation sont déjà en place. Comment garder un lien que l’on peut copier tout en demandant au navigateur de remplacer seulement les cartes ?", [
+    Book.Section{"activer", "Une adresse peut servir deux lectures", <>
+      <p>Si vous ouvrez une adresse dans un nouvel onglet, il vous faut une page entière. Si vous cliquez dans le flux déjà affiché, la liste suffit. HTMX est le script du navigateur qui demande cette seconde représentation et l’insère dans la page.</p>
+      <p>Le layout du Journal charge <code>Htmx.assets()</code>. Dans le contrat, <code>x-bwf-htmx: true</code> indique que l’opération accepte les deux usages. L’action reçoit un booléen <code>fragment</code> et choisit la réponse de page ou celle de fragment. Dans les deux cas, le serveur dessine les cartes avec la même vue.</p>
     </>},
-    Book.Section{"cible", "Cibler la liste dans le navigateur", <>
-      <p>Le lien suivant conserve un href pour la navigation classique. HTMX lit cette même adresse, remplace la liste entière et pousse la nouvelle URL dans l’historique. Ici, <code>page_url</code> désigne le GET de la page souhaitée.</p>
+    Book.Section{"cible", "Lire le lien « Suivant »", <>
+      <p>Dans <code>Web/View/Feed.bsx</code>, regardez <code>page_link</code>. Voici le principe avec <code>page_url</code> pour adresse de destination.</p>
       <pre><code>{"<a href={page_url} hx-boost=\"true\" hx-target=\"#article-feed\"\n" ++
           "   hx-swap=\"outerHTML\" hx-push-url=\"true\">Suivant</a>"}</code></pre>
+      <p><code>href</code> permet d’ouvrir la prochaine page de manière ordinaire. Pendant un clic pris en charge par HTMX, <code>hx-target</code> désigne la liste actuelle et <code>outerHTML</code> demande de remplacer aussi son conteneur. Enfin, <code>hx-push-url</code> inscrit l’adresse dans l’historique. Le lecteur peut revenir en arrière ou partager la page à laquelle il est arrivé.</p>
     </>},
-    Book.Section{"verifier", "Comparer les réponses HTTP", <>
-      <p>Comparez le HTML de ces réponses du Journal. Le GET ordinaire contient le layout. La deuxième commande reçoit le fragment <code>article-feed</code>. Pour une restauration d’historique, le serveur renvoie de nouveau la page complète. L’en-tête <code>Vary</code> permet au cache de distinguer les représentations.</p>
+    Book.Section{"verifier", "Comparer les deux morceaux de HTML", <>
       <pre><code>{"curl -i 'http://127.0.0.1:18088/?page=1'\n" ++
           "curl -i -H 'HX-Request: true' 'http://127.0.0.1:18088/?page=1'"}</code></pre>
+      <p>Cherchez <code>{"<html"}</code> dans la première réponse et <code>id="article-feed"</code> dans la seconde. Même si votre revue est encore trop petite pour remplir une deuxième page, vous pouvez observer la différence entre le document et le fragment. L’en-tête <code>Vary</code> indique au cache que les en-têtes de requête comptent dans ce choix.</p>
     </>}
   ]}
 
 def auto_refresh() -> Book.Chapter:
   Book.Chapter{Api.ChapterSlugSegment{"auto-refresh", Unit{}}, "Auto Refresh",
-    "Actualisez une page d’article quand un commentaire est validé dans PostgreSQL.", [
-    Book.Section{"serveur", "Ouvrir une WebSocket de rendu", <>
-      <p>Démarrez le serveur avec le point d’entrée ci-dessous. Dans le layout, insérez <code>AutoRefresh.assets()</code>. L’onglet ouvre une WebSocket sur <code>/_bwf/live</code> et y inscrit ses pages et fragments actifs. Dans le panneau Réseau, filtrez sur WS et vérifiez le statut 101.</p>
+    "Camille lit votre billet et commence une réponse. Vous publiez un commentaire depuis une autre fenêtre. Comment Camille peut-elle voir votre message tout en gardant les mots qu’elle est en train d’écrire ?", [
+    Book.Section{"serveur", "Commencer par les deux fenêtres", <>
+      <p>Ouvrez un article dans deux sessions du Journal. Connectez-vous dans les deux et commencez un commentaire dans la seconde. Dans la première, publiez un commentaire différent avec « Post comment ». Observez la seconde fenêtre. La liste doit accueillir le commentaire publié et le champ doit encore contenir le brouillon.</p>
+      <p>Dans le panneau Réseau, choisissez le filtre WS. Une WebSocket est une connexion qui reste ouverte après le chargement initial. Elle permet ici au serveur d’envoyer le nouveau HTML à un lecteur qui n’a cliqué sur aucun bouton. Le Journal ouvre une WebSocket sur <code>/_bwf/live</code>. Une même connexion transporte les mises à jour de la page et de ses fragments dans l’onglet.</p>
+    </>},
+    Book.Section{"sujets", "Comment le serveur sait-il quelle page relire ?", <>
+      <p>Dans <code>Web/View/Article.bsx</code>, la vue contient ce marqueur.</p>
+      <pre><code>{"{AutoRefresh.watch_page()}"}</code></pre>
+      <p>Pendant le rendu suivi, Bwf retient les tables lues par les requêtes TypedSQL exécutées. La page lit notamment les commentaires. Quand PostgreSQL valide une écriture sur une table suivie, le serveur peut refaire cette lecture avec la session du lecteur et comparer le HTML obtenu au dernier rendu.</p>
+      <p>Pourquoi attendre la validation de la transaction ? Un commentaire dont l’enregistrement est annulé ne doit apparaître chez personne. Et pourquoi comparer le HTML ? Un commentaire publié sous un autre article peut toucher la même table sans changer une ligne de la page de Camille.</p>
+    </>},
+    Book.Section{"essayer", "Regarder ce qui traverse la connexion", <>
+      <p>Le Journal démarre son serveur avec l’entrée ci-dessous et charge <code>AutoRefresh.assets()</code> dans son layout. Les migrations installent les déclencheurs PostgreSQL qui signalent les écritures validées.</p>
       <pre><code>{"Server.serve_with_refresh(~Controller.Config, ~Web.app, ~Controller.database, config, host, port)"}</code></pre>
-    </>},
-    Book.Section{"sujets", "Abonner la page et publier un changement", <>
-      <p>Marquez la vue et appliquez les migrations avec <code>scripts/bwf migrate</code>. Pendant le rendu, Bwf enregistre les tables lues par les requêtes TypedSQL. Après une écriture validée sur une de ces tables, le serveur rejoue l’action avec la session du lecteur et envoie le nouveau HTML si son empreinte a changé.</p>
-      <pre><code>{"<>\n" ++
-          "  {AutoRefresh.watch_page()}\n" ++
-          "  <h1>{title}</h1>\n" ++
-          "  {comments}\n" ++
-          "</>"}</code></pre>
-    </>},
-    Book.Section{"essayer", "Vérifier avec deux lecteurs", <>
-      <p>Ouvrez le même article dans deux fenêtres, puis publiez un commentaire dans la première. Après le commit, la seconde reçoit directement le HTML dans sa WebSocket. Le commentaire apparaît et la saisie déjà commencée dans cette fenêtre est conservée. Une transaction annulée ne publie aucun changement.</p>
+      <p>Gardez la WebSocket sélectionnée et publiez un autre commentaire. Dans les messages reçus, cherchez le texte que vous venez de saisir. Le serveur a produit le HTML pour ce lecteur. Le script du navigateur le rapproche de la page affichée et préserve les champs en cours d’édition. Votre brouillon est une façon très concrète de vérifier le résultat.</p>
     </>}
   ]}
 
 def fragments_actifs() -> Book.Chapter:
   Book.Chapter{Api.ChapterSlugSegment{"fragments-actifs", Unit{}}, "Auto Refresh des fragments HTMX",
-    "Gardez un fragment à jour après une pagination, un échange HTMX ou une reconnexion.", [
-    Book.Section{"outer", "Remplacer un conteneur avec outerHTML", <>
-      <p>Attribuez au composant un identifiant stable et unique dans la page. Passez son URL de lecture exacte, filtres et pagination compris. La réponse GET doit renvoyer le conteneur avec le même identifiant. Dans le flux du Journal, ce choix permet de rester sur la page d’articles en cours.</p>
+    "Reprenez le flux et sélectionnez le tag « carnet ». Pendant que vous lisez cette sélection, quelqu’un ajoute un favori. La liste devrait pouvoir se mettre à jour en vous laissant sur le même tag et à la même page.", [
+    Book.Section{"outer", "Donner une adresse à cette liste précise", <>
+      <p>Dans <code>Web/View/Feed.bsx</code>, <code>live_list</code> construit l’adresse du flux avec la page et les filtres actuels. Le principe tient dans cet appel, où <code>cards</code> est le contenu déjà rendu.</p>
       <pre><code>{"AutoRefresh.watch_fragment(\"article-feed\", feed_url, cards)"}</code></pre>
+      <p><code>article-feed</code> indique quel élément de la page remplacer. <code>feed_url</code> indique quelles données relire. Ces deux renseignements ont des rôles différents. Deux lecteurs peuvent avoir à l’écran un conteneur de même nom et regarder deux sélections d’articles différentes.</p>
     </>},
-    Book.Section{"inner", "Actualiser les enfants avec innerHTML", <>
-      <p>Quand HTMX conserve le conteneur existant, donnez-lui un <code>id</code> et placez le résultat de <code>contents</code> directement parmi ses enfants. Fournissez le même marqueur dans les futures réponses de contenu. Le serveur rejoue l’action du fragment avec <code>HX-Request</code> et <code>HX-Target</code>.</p>
+    Book.Section{"inner", "Garder le cadre, renouveler ce qu’il contient", <>
+      <p>Certains échanges remplacent le conteneur entier, d’autres seulement ses enfants. Imaginons une zone de commentaires dont le cadre doit rester en place. On peut marquer son contenu de cette façon, avec l’adresse GET qui sait rendre la liste.</p>
       <pre><code>{"<div id=\"comments\">\n" ++
           "  {AutoRefresh.watch_contents(comments_url, comment_list)}\n" ++
           "</div>"}</code></pre>
+      <p>Ici, le cadre porte l’identifiant <code>comments</code>. La réponse renouvelée doit fournir de nouveau le marqueur parmi ses enfants pour que la prochaine mise à jour ait encore une cible. Lorsqu’il relit le fragment, le serveur précise <code>HX-Request</code> et <code>HX-Target</code> à l’action.</p>
     </>},
-    Book.Section{"mutation", "Conserver la bonne URL après un POST", <>
-      <p>Un formulaire Favori peut être remplacé par la réponse de son POST. Si le composant doit ensuite s’actualiser, fournissez au marqueur l’adresse du GET qui relit l’état. Lors du prochain événement, le serveur relit le compteur avec la session de chaque lecteur. La page et les fragments partagent une WebSocket. Chaque message porte l’identifiant de l’abonnement à rafraîchir. Une pagination remplace l’abonnement du flux et retirer un fragment annule son abonnement.</p>
+    Book.Section{"mutation", "Un clic sur Favori et une mise à jour ultérieure", <>
+      <p>Le bouton Favori envoie un POST parce qu’il change la base. Pour rendre le compteur quelques secondes plus tard, le serveur a seulement besoin de relire la sélection. C’est pourquoi l’adresse conservée pour le rafraîchissement doit être le GET du composant.</p>
+      <p>Pour l’essayer, ouvrez le flux filtré dans une fenêtre et changez un favori visible depuis un autre compte. Surveillez la liste, le compteur et l’adresse du premier lecteur. Chaque fragment actif a son identifiant d’abonnement sur la WebSocket de l’onglet. Une pagination remplace l’abonnement du flux. Quand un conteneur disparaît, le navigateur annule son abonnement.</p>
     </>}
   ]}
 

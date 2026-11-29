@@ -6,37 +6,42 @@ import ../Guide.openapi.yaml as Api
 
 def pagination() -> Book.Chapter:
   Book.Chapter{Api.ChapterSlugSegment{"pagination", Unit{}}, "Pagination et filtres",
-    "Conservez le filtre courant et proposez une page suivante seulement si elle contient des articles.", [
-    Book.Section{"query", "Lire le numéro de page", <>
-      <p>Le GET d’accueil reçoit <code>Api.HomeQuery</code>. Le champ facultatif <code>page</code> commence à zéro. <code>Pages.number</code> convertit l’absence de paramètre en première page. Essayez les deux adresses suivantes dans le Journal.</p>
+    "Vous avez dix articles à l’écran. Faut-il proposer « Next » ? S’il y en a exactement dix en base, le bouton conduira sur une page vide. Le Journal résout la question en demandant une seule ligne de plus.", [
+    Book.Section{"query", "Une page est une position dans une sélection", <>
+      <p>Dans le Journal local, ouvrez successivement ces deux adresses.</p>
       <pre><code>{"http://127.0.0.1:18088/?tag=bend\n" ++
           "http://127.0.0.1:18088/?tag=bend&page=1"}</code></pre>
+      <p>La première demande le début des articles portant le tag <code>bend</code>. Dans la seconde, <code>page=1</code> demande la deuxième page, car le compteur commence à zéro. Si vous avez utilisé le tag <code>carnet</code> pendant le tutoriel, remplacez <code>bend</code> par <code>carnet</code> pour retrouver votre billet.</p>
     </>},
-    Book.Section{"requete", "Lire une ligne supplémentaire", <>
-      <p>Le Journal affiche dix cartes. Sa requête demande onze lignes après le décalage calculé. La présence d’une onzième ligne permet d’afficher « Next » sans compter tous les articles. Le tri départage les dates identiques par identifiant.</p>
+    Book.Section{"requete", "Le rôle du onzième article", <>
+      <p>Le serveur saute les lignes déjà parcourues, puis lit au plus onze articles. La fin de sa requête est la suivante.</p>
       <pre><code>{"ORDER BY a.created_at DESC, a.id DESC LIMIT 11 OFFSET ${offset}::bigint"}</code></pre>
+      <p>Avec onze lignes, la vue dessine les dix premières et sait qu’elle peut proposer la suite. Avec dix lignes ou moins, elle dessine tout ce qu’elle a reçu. Le onzième article apparaîtra en tête de la page suivante. <code>a.id</code> sert à départager deux articles publiés à la même date pour que leur ordre soit défini.</p>
     </>},
-    Book.Section{"lien", "Construire le lien suivant", <>
-      <p>Le module <code>Application/FeedPages.bend</code> conserve le filtre de tag, le flux suivi ou le profil courant dans une valeur <code>Feed</code>. Il reconstruit l’URL avec le nouveau numéro validé. Dans un jeu de données avec au moins onze articles du même tag, cliquez sur « Next » puis revenez en arrière. Le tag doit rester dans l’adresse.</p>
+    Book.Section{"lien", "Emporter le filtre à la page suivante", <>
+      <p>Imaginez onze articles portant le tag « carnet » et dix autres sur la cuisine. Si « Next » conservait seulement <code>page=1</code>, vous tomberiez au milieu de tous les articles. Le numéro seul a perdu le sens de votre sélection.</p>
+      <p>Dans <code>Application/FeedPages.bend</code>, <code>Feed</code> conserve les paramètres du flux. La fonction <code>url</code> reçoit ce flux et le nouveau numéro. Avec plus de dix articles du même tag, cliquez sur « Next », copiez l’adresse et ouvrez-la dans un nouvel onglet. Le même filtre et la même page doivent s’y retrouver.</p>
     </>}
   ]}
 
 def json() -> Book.Chapter:
   Book.Chapter{Api.ChapterSlugSegment{"json", Unit{}}, "API JSON",
-    "Exposez les articles en JSON à partir du même contrat que les pages du Journal.", [
-    Book.Section{"contrat", "Lire la réponse dans OpenAPI", <>
-      <p>Ouvrez <code>/docs/openapi.json</code> sur le Journal. Cherchez <code>/api/articles</code> puis <code>ArticleSummary</code>. Le contrat déclare les champs exposés. L’action et le sérialiseur généré partagent ce type.</p>
+    "Une personne veut afficher les derniers titres du Journal dans un autre programme. Lui demander de repérer des balises dans les cartes rendrait son programme dépendant du dessin du site. Donnons-lui directement des valeurs qu’il pourra lire.", [
+    Book.Section{"contrat", "Découvrir la forme d’un article", <>
+      <p>Ouvrez <code>/docs/openapi.json</code> sur le Journal local et cherchez <code>ArticleSummary</code>. Ce type décrit un article tel que la route <code>/api/articles</code> l’expose. Les noms de ses champs forment un accord entre le Journal et les programmes qui le consultent.</p>
+      <p>Vous pouvez maintenant modifier le style des cartes du flux sans obliger les lecteurs de l’API à adapter leur code. En revanche, renommer un champ de ce résumé touche directement ces lecteurs.</p>
     </>},
-    Book.Section{"action", "Traduire le résultat SQL", <>
-      <p>Dans <code>Web/Controller/Api/Articles.bend</code>, la branche de succès fournit les lignes au constructeur JSON. La branche d’échec produit la réponse d’erreur déclarée. Le sérialiseur s’occupe de l’échappement des chaînes.</p>
+    Book.Section{"action", "Une liste vide est déjà une réponse", <>
+      <p>Dans <code>Web/Controller/Api/Articles.bend</code>, l’action appelle <code>Articles.list_articles</code>. Voici comment elle transforme le résultat de la base en réponse HTTP.</p>
       <pre><code>{"match result:\n" ++
           "  case Done{rows}: Api.Articles200{rows}\n" ++
           "  case Fail{_}: Api.Articles500{\"Request failed\"}"}</code></pre>
+      <p>La lecture a réussi avec zéro ligne ? <code>rows</code> est une liste vide et le serveur répond 200 avec <code>[]</code>. La base est indisponible ? L’action répond 500. Cette différence permet au programme qui lit le Journal de distinguer une revue encore vide d’un service à réessayer plus tard.</p>
     </>},
-    Book.Section{"sortie", "Interroger le serveur", <>
-      <p>Avec la base du Journal disponible, la première requête renvoie le statut 200, le type de contenu JSON et le tableau des articles. Une base vide donne un tableau vide. La deuxième commande affiche le contrat effectivement servi par ce binaire.</p>
+    Book.Section{"sortie", "Reconnaître son billet dans la réponse", <>
       <pre><code>{"curl -i http://127.0.0.1:18088/api/articles\n" ++
           "curl -s http://127.0.0.1:18088/docs/openapi.json | python3 -m json.tool"}</code></pre>
+      <p>Dans la première réponse, lisez le type de contenu, puis cherchez le titre de votre billet dans le tableau. La requête de <code>Application/Articles.bend</code> prend les cent articles les plus récents. La deuxième commande affiche la description des opérations. Gardez ces deux adresses sous la main quand vous faites évoluer les données que vous exposez.</p>
     </>}
   ]}
 
