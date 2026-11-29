@@ -1,0 +1,30 @@
+#!/bin/sh
+set -eu
+root=$1 mode=$2 entry=$3 output=$4 target=$5 fresh=$6 package=$7
+app=${BWF_PROJECT_ROOT:-"$root"}
+case $entry in '') entry=$app/main.bend ;; /*) ;; *) entry=$app/$entry ;; esac
+case $output in '') ;; /*) ;; *) output=$PWD/$output ;; esac
+store=
+if [ "$package" = 1 ] || [ "$app" != "$root" ]; then
+    store=${BEND_LIB:-"$app/.bwf/bend-lib"}
+    case $store in '~') store=$HOME ;; '~/'*) store=$HOME/${store#??} ;; /*) ;; *) store=$PWD/$store ;; esac
+    BEND_LIB=$store
+    export BEND_LIB
+fi
+binary=$("$root/scripts/bend-tool" Compiler --binary)
+scratch=$(mktemp -d "${TMPDIR:-/tmp}/bwf-bend-XXXXXXXX")
+artifacts=
+cleanup() {
+    [ -z "$artifacts" ] || rm -rf -- "$artifacts"
+    rm -rf -- "$scratch"
+}
+trap cleanup EXIT
+trap 'exit 1' HUP INT TERM
+if [ -n "$output" ]; then
+    parent=$(dirname -- "$output")
+    mkdir -p -- "$parent"
+    artifacts=$(mktemp -d "$parent/.bwf-native-XXXXXXXX")
+fi
+scratch=$(cd -- "$scratch" && pwd -P)
+cd "$app"
+"$binary" "$root" "$mode" "$entry" "$output" "$target" "$fresh" "$store" "$scratch" "$artifacts"

@@ -1,0 +1,16 @@
+# Locate an application owned by the caller, with the framework as the legacy default.
+bwf_project_root() {
+    directory=$1
+    while [ "$directory" != / ]; do
+        if [ "$directory" = "$2" ]; then
+            break
+        fi
+        if [ -f "$directory/.bwf-project" ]; then
+            printf '%s\n' "$directory"
+            return
+        fi
+        directory=${directory%/*}
+        directory=${directory:-/}
+    done
+    printf '%s\n' "$2"
+}

@@ -1,0 +1,12 @@
+import Base
+import Bwf.Sql as Sql
+
+type Article is Data:
+  Article{id: Sql.Id<"articles">, title: String}
+
+def check(db: String, id: Bool) -> IO(Unit):
+  do IO<Unit>:
+    article <- sql(db) as Article """
+      QUERY
+    """
+    return Unit{}

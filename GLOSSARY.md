@@ -1,0 +1,69 @@
+# Bwf
+
+Bwf est un framework web pour Bend. Le routage relie les requêtes HTTP aux actions de l’application.
+
+## Routage
+
+### Route
+
+Une méthode HTTP et un motif de chemin nommés, avec les valeurs attendues dans les segments variables du chemin.
+
+### Liaison de route
+
+L’association d’une **route** à l’action qui la traite et aux conditions d’accès à cette action.
+
+### Contrat OpenAPI
+
+Le document qui décrit un ensemble de **routes** d’une application Bwf et précise leurs paramètres, leurs corps de requête et leurs réponses HTTP.
+
+### Réponse négociée
+
+La réponse d’une **route** dont le **contrat OpenAPI** propose plusieurs représentations pour un même statut. La requête indique laquelle le client préfère recevoir.
+
+### Réponse d’erreur du framework
+
+Une réponse HTTP que Bwf construit pour un échec de routage ou un incident interne qu’il traite.
+
+## Vues
+
+### Layout persistant
+
+La partie commune de la page qui reste en place pendant une navigation interne, par exemple le menu et les zones globales de l’application.
+
+### Réponse fragment
+
+Une réponse HTML qui contient la partie d’une page qu’une interaction met à jour. La page complète et la réponse fragment peuvent partager la même **route**.
+
+### Région autonome
+
+Une zone de la page dotée d’une identité propre et pouvant recevoir une **réponse fragment**.
+
+### Rendu suivi
+
+La production d’une page ou d’une **réponse fragment** dont le contrôleur déclare les tables et le prédicat qui déterminent quand la remettre à jour.
+
+### Abonnement de rendu
+
+L’association entre une page ou une **région autonome** affichée par un lecteur et le **rendu suivi** dont elle reçoit les mises à jour.
+
+### Lot de changements
+
+Les écritures validées que Bwf a regroupées pour une décision de rafraîchissement d’un **abonnement de rendu**. Chaque modification de ligne conserve la table concernée et les versions disponibles avant et après l’écriture.
+
+### Redirection douce
+
+Une navigation vers une autre **route** qui conserve le **layout persistant**.
+
+### Redirection complète
+
+Une navigation vers une autre **route** qui reconstruit le **layout persistant** et le contexte de la page.
+
+## Traductions
+
+### Catalogue de messages
+
+L’ensemble des messages d’interface disponibles dans les locales d’une application.
+
+### Locale de référence
+
+La locale qui définit les messages et les paramètres attendus dans le **catalogue de messages**.

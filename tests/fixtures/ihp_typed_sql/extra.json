@@ -1,0 +1,90 @@
+[
+  {
+    "line": 70,
+    "name": "explicit schema",
+    "sql": "SELECT name FROM public.typed_sql_test_items LIMIT 1",
+    "type": "Maybe<&2, String>"
+  },
+  {
+    "line": 70,
+    "name": "quoted identifiers",
+    "sql": "SELECT \"name\" FROM \"typed_sql_test_items\" LIMIT 1",
+    "type": "Maybe<&2, String>"
+  },
+  {
+    "line": 70,
+    "name": "composite expansion",
+    "sql": "SELECT (ROW(name, views)::typed_sql_test_pair).* FROM typed_sql_test_items LIMIT 1",
+    "type": "Maybe<&2, Sql.Pair(Maybe<&2, String>, Maybe<&2, Sql.Integer>)>"
+  },
+  {
+    "line": 70,
+    "name": "nullable foreign-key field",
+    "sql": "SELECT author_id FROM typed_sql_test_items LIMIT 1",
+    "type": "Maybe<&2, Maybe<&2, Sql.Id<\"typed_sql_test_authors\">>>"
+  },
+  {
+    "line": 70,
+    "name": "foreign-key ANY list",
+    "sql": "SELECT name FROM typed_sql_test_items WHERE id = ANY(${ids}) LIMIT 1",
+    "type": "Maybe<&2, String>",
+    "params": ", ids: List<&2, Sql.Uuid>"
+  },
+  {
+    "line": 70,
+    "name": "qualified star with table alias",
+    "sql": "SELECT a.* FROM typed_sql_test_authors a LIMIT 1",
+    "type": "Maybe<&2, Sql.Pair(Sql.Id<\"typed_sql_test_authors\">, String)>"
+  },
+  {
+    "line": 844,
+    "name": "typed enum parameter",
+    "sql": "SELECT name FROM typed_sql_test_enum_items WHERE mood = ${mood}",
+    "type": "List<&2, String>",
+    "params": ", mood: Sql.Enum<\"public.typed_sql_test_mood\">"
+  },
+  {
+    "line": 844,
+    "name": "nullable enum parameter",
+    "sql": "SELECT name FROM typed_sql_test_enum_items WHERE opt_mood IS NOT DISTINCT FROM ${mood}",
+    "type": "List<&2, String>",
+    "params": ", mood: Maybe<&2, Sql.Enum<\"public.typed_sql_test_mood\">>"
+  },
+  {
+    "line": 844,
+    "name": "array of nullable enum values",
+    "sql": "SELECT name FROM typed_sql_test_enum_items WHERE opt_mood = ANY(${moods})",
+    "type": "List<&2, String>",
+    "params": ", moods: List<&2, Maybe<&2, Sql.Enum<\"public.typed_sql_test_mood\">>>"
+  },
+  {
+    "line": 751,
+    "name": "bytea field",
+    "sql": "SELECT payload FROM typed_sql_test_extras LIMIT 1",
+    "type": "Maybe<&2, Maybe<&2, Sql.Bytes>>"
+  },
+  {
+    "line": 751,
+    "name": "JSONB field",
+    "sql": "SELECT metadata FROM typed_sql_test_extras LIMIT 1",
+    "type": "Maybe<&2, Maybe<&2, Json.Json>>"
+  },
+  {
+    "line": 612,
+    "name": "affected-row result",
+    "sql": "UPDATE typed_sql_test_items SET name = 'x' WHERE id = ${Sql.Uuid{\"10000000-0000-0000-0000-000000000001\"}}",
+    "type": "Sql.Integer"
+  },
+  {
+    "line": 612,
+    "name": "transaction utility command",
+    "sql": "SET CONSTRAINTS ALL DEFERRED",
+    "type": "Unit"
+  },
+  {
+    "line": 390,
+    "name": "wide mixed row with an array",
+    "sql": "SELECT name, views, score, author_id IS NULL, tags FROM typed_sql_test_items LIMIT 1",
+    "type": "Maybe<&2, Sql.Pair(String, Sql.Pair(Sql.Integer, Sql.Pair(Maybe<&2, Sql.Decimal>, Sql.Pair(Bool, List<&2, Maybe<&2, String>>))))>"
+  }
+]

@@ -1,0 +1,42 @@
+import Base
+import ../libs/html/Html.bend as Html
+import ../libs/http/Text.bend as Text
+import ../src/Bwf/I18n.bend as I18n
+import ../examples/canonical/messages.mf2.json as Messages
+import ./Guide.openapi.yaml as Api
+
+def preview(+language: String) -> Html.Html:
+  +locale = I18n.preferred(~Messages.Locale, ~Messages.locale_from_code, Messages.default_locale(), language)
+  +code = Messages.locale_code(locale)
+  <div class="translation-result" data-language={language}>
+    <code>{ "lang=\"" ++ code ++ "\"" }</code>
+    <strong lang={code}>{Messages.sign_in(locale)}</strong>
+  </div>
+
+def section() -> Html.Html:
+  <section class="selling-point point-translations" id="translations" aria-labelledby="translations-title">
+    <div class="wrap point-layout">
+      <div class="point-copy">
+        <p class="point-name">Typed translations</p>
+        <h2 id="translations-title">Catch missing translations at build time.</h2>
+        <p>Import a MessageFormat 2 catalog and each message becomes a typed Bend function. If a translation drops a key or changes an argument’s type, the build fails.</p>
+        <p>The Journal reads the browser’s language to render its sign-in link. Try <code>fr-CA</code> for French, or <code>de</code> to see the catalog’s English fallback.</p>
+        <a class="point-link" href={Api.url_chapter(Api.ChapterSlugSegment{"traductions", Unit{}})}>Read the translation guide</a>
+      </div>
+      <div class="example translation-demo">
+        <p class="file-name">messages.mf2.json</p>
+        <pre tabindex="0" aria-label="Sign-in entries in the Journal catalog"><code><span class="code-key">{"\"locales\""}</span>{": {\n  \"en\": { \"sign_in\": "}<span class="code-string">{"\"" ++ Messages.sign_in(Messages.En{}) ++ "\""}</span>{" },\n  \"fr\": { \"sign_in\": "}<span class="code-string">{"\"" ++ Messages.sign_in(Messages.Fr{}) ++ "\""}</span>{" }\n}"}</code></pre>
+        <p class="file-name">View/Layout.bsx</p>
+        <pre tabindex="0" aria-label="Journal sign-in link"><code><span class="code-key">import</span>{" ../messages.mf2.json "}<span class="code-key">as</span>{" Messages\n\n"}<span class="code-tag">{"<a"}</span>{" href={url("}<span class="code-string">{"\"/login\""}</span>{")}"}<span class="code-tag">{">"}</span>{"\n  {"}<span class="code-fn">Messages.sign_in</span>{"(locale)}\n"}<span class="code-tag">{"</a>"}</span></code></pre>
+        <fieldset class="translation-locales">
+          <legend>Accept-Language</legend>
+          <label><input type="radio" name="translation-language" value="en" checked />en</label>
+          <label><input type="radio" name="translation-language" value="fr-CA" />fr-CA</label>
+          <label><input type="radio" name="translation-language" value="de" />de</label>
+        </fieldset>
+        <div aria-live="polite" aria-atomic="true">
+          {preview("en")}{preview("fr-CA")}{preview("de")}
+        </div>
+      </div>
+    </div>
+  </section>

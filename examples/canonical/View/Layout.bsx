@@ -1,0 +1,33 @@
+import Base
+import Bwf.AutoRefresh as AutoRefresh
+import Bwf.Htmx as Htmx
+import ../openapi.yaml as Api
+import ../messages.mf2.json as Messages
+import Bwf.Text as Text
+import Bwf.Html as Html
+import Bwf.Static as Static
+
+def default_layout(+locale: Messages.Locale, body: Html.Html) -> Html.Html:
+  <html lang="en">
+    <head>
+      <meta charset="utf-8" />
+      <meta name="viewport" content="width=device-width, initial-scale=1" />
+      <title>Bwf / Journal</title>
+      <link rel="stylesheet" href={Static.asset_path("app.css")} />
+      {Htmx.assets()}
+      {AutoRefresh.assets()}
+      {Html.script_module(Static.asset_path("journal.mjs"))}
+    </head>
+    <body>
+      <nav lang={Messages.locale_code(locale)} aria-label={Messages.main_navigation(locale)} class="flex items-center gap-6">
+        <a class="brand" href={url("/")}>Journal</a>
+        <div class="nav-links">
+          <a class="btn" data-variant="ghost" data-size="sm" href={url("/settings")}>{Messages.settings(locale)}</a>
+          <a class="btn" data-variant="ghost" data-size="sm" href={url("/login")}>{Messages.sign_in(locale)}</a>
+          <a class="btn" data-variant="outline" data-size="sm" href={url("/register")}>{Messages.register(locale)}</a>
+          <a class="btn" data-size="sm" href={url("/editor")}>{Messages.write_article(locale)}</a>
+        </div>
+      </nav>
+      <main>{body}</main>
+    </body>
+  </html>

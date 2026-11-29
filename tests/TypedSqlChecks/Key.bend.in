@@ -1,0 +1,9 @@
+import Base
+import Bwf.Sql as Sql
+
+def check(db: String, id: Sql.Id<"articles">) -> IO(Unit):
+  do IO<Unit>:
+    comments <- sql(db) """
+      QUERY
+    """
+    return Unit{}

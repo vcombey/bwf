@@ -1,0 +1,24 @@
+#!/bin/sh
+set -eu
+root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+test_binary=$("$root/scripts/bend-tool" HttpSmoke --binary)
+scratch=$(mktemp -d /tmp/bwf-http.XXXXXXXX)
+server=
+cleanup() {
+    if [ -n "$server" ]; then
+        kill "$server" 2>/dev/null || true
+        wait "$server" 2>/dev/null || true
+    fi
+    find "$scratch" -depth -delete
+}
+trap cleanup EXIT
+trap 'exit 1' HUP INT TERM
+"$test_binary" fixtures "$scratch"
+cd "$scratch"
+if [ "${BWF_TEST_TARGET:-}" = js ]; then
+    bun "$root/build/server.js" > server.log &
+else
+    "$root/build/server" > server.log &
+fi
+server=$!
+"$test_binary" verify "$scratch/server.log"

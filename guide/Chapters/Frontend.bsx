@@ -1,0 +1,171 @@
+import Base
+import ../../libs/http/Text.bend as Text
+import ../../libs/html/Html.bend as Html
+import ../Book.bend as Book
+import ../Guide.openapi.yaml as Api
+
+def assets() -> Book.Chapter:
+  Book.Chapter{Api.ChapterSlugSegment{"assets", Unit{}}, "Feuilles de style et assets",
+    "Vous aimeriez que les titres du Journal aient une autre couleur. La vue sait déjà que ce sont des titres, puisqu’elle produit des balises h1. Une feuille de style peut les habiller tous avec une seule règle.", [
+    Book.Section{"statique", "Servir un premier fichier au navigateur", <>
+      <p>Créez <code>static/bonjour.css</code> à la racine du dépôt et placez-y cette règle.</p>
+      <pre><code data-language="css">{"h1 { color: #17624a; }"}</code></pre>
+      <p>Avec le Journal en marche, ouvrez <code>http://127.0.0.1:18088/static/bonjour.css</code>. Vous devez pouvoir lire la règle elle-même. À ce stade, le fichier a une adresse. Pour qu’il modifie l’apparence d’une page, cette page doit encore demander au navigateur de le charger.</p>
+    </>},
+    Book.Section{"layout", "Charger la feuille sur toutes les pages du Journal", <>
+      <p>Dans <code>View/Layout.bsx</code>, ajoutez la ligne suivante dans <code>head</code>, après le lien vers <code>app.css</code>. Le module <code>Static</code> y est déjà importé.</p>
+      <pre><code data-language="bsx">{"<link rel=\"stylesheet\" href={Static.asset_path(\"bonjour.css\")} />"}</code></pre>
+      <p>Recompilez et relancez le Journal. Ouvrez un article et regardez la requête <code>bonjour.css</code> dans le panneau Réseau. Si elle réussit mais que votre couleur ne s’affiche pas, inspectez le titre dans le panneau Styles. Vous pourrez lire quelle règle s’applique réellement à cet élément.</p>
+    </>},
+    Book.Section{"tailwind", "Retrouver le fichier à modifier la prochaine fois", <>
+      <p>La feuille principale du Journal est produite pendant la construction. Son point d’entrée est <code>tailwind/app.css</code> et son résultat est servi dans <code>static/app.css</code>. <code>npm ci</code> installe les outils attendus, puis <code>scripts/bwf build</code> prépare cette feuille et les modules du navigateur.</p>
+      <p>Une retouche dans le fichier produit disparaîtrait à la compilation suivante. Gardez donc vos changements durables dans le point d’entrée ou dans votre feuille séparée. Vous pouvez maintenant retirer la ligne de l’expérience si vous souhaitez retrouver les couleurs d’origine du Journal.</p>
+    </>}
+  ]}
+
+def htmx() -> Book.Chapter:
+  Book.Chapter{Api.ChapterSlugSegment{"htmx", Unit{}}, "HTMX",
+    "Lorsque vous passez à la deuxième page du flux, les cartes changent. Le titre du site et sa barre de navigation sont déjà en place. Comment garder un lien que l’on peut copier tout en demandant au navigateur de remplacer seulement les cartes ?", [
+    Book.Section{"activer", "Une adresse peut servir deux lectures", <>
+      <p>Si vous ouvrez une adresse dans un nouvel onglet, il vous faut une page entière. Si vous cliquez dans le flux déjà affiché, la liste suffit. HTMX est le script du navigateur qui demande cette seconde représentation et l’insère dans la page.</p>
+      <p>Le layout du Journal charge <code>Htmx.assets()</code>. Dans le contrat, <code>x-bwf-htmx: true</code> indique que l’opération accepte les deux usages. L’action reçoit un booléen <code>fragment</code> et choisit la réponse de page ou celle de fragment. Dans les deux cas, le serveur dessine les cartes avec la même vue.</p>
+    </>},
+    Book.Section{"cible", "Lire le lien « Suivant »", <>
+      <p>Dans <code>View/Feed.bsx</code>, regardez <code>page_link</code>. Voici le principe avec <code>page_url</code> pour adresse de destination.</p>
+      <pre><code data-language="bsx">{"<a href={page_url} hx-boost=\"true\" hx-target=\"#article-feed\"\n" ++
+          "   hx-swap=\"outerHTML\" hx-push-url=\"true\">Suivant</a>"}</code></pre>
+      <p><code>href</code> permet d’ouvrir la prochaine page de manière ordinaire. Pendant un clic pris en charge par HTMX, <code>hx-target</code> désigne la liste actuelle et <code>outerHTML</code> demande de remplacer aussi son conteneur. Enfin, <code>hx-push-url</code> inscrit l’adresse dans l’historique. Le lecteur peut revenir en arrière ou partager la page à laquelle il est arrivé.</p>
+    </>},
+    Book.Section{"verifier", "Comparer les deux morceaux de HTML", <>
+      <pre><code data-language="shell">{"curl -i 'http://127.0.0.1:18088/?page=1'\n" ++
+          "curl -i -H 'HX-Request: true' 'http://127.0.0.1:18088/?page=1'"}</code></pre>
+      <p>Cherchez <code>{"<html"}</code> dans la première réponse et <code>id="article-feed"</code> dans la seconde. Même si votre revue est encore trop petite pour remplir une deuxième page, vous pouvez observer la différence entre le document et le fragment. L’en-tête <code>Vary</code> indique au cache que les en-têtes de requête comptent dans ce choix.</p>
+    </>}
+  ]}
+
+def auto_refresh() -> Book.Chapter:
+  Book.Chapter{Api.ChapterSlugSegment{"auto-refresh", Unit{}}, "Auto Refresh",
+    "Une page HTML décrit ce que son lecteur pouvait voir au moment du GET. Si les données changent pendant qu’il la consulte, quelle version devrait-il voir maintenant ? Avec Auto Refresh, le même contrôleur répond à cette question au premier affichage et aux mises à jour suivantes.", [
+    Book.Section{"serveur", "Pourquoi refaire le rendu sur le serveur ?", <>
+      <p>Pour afficher une liste, le contrôleur sait déjà sélectionner les lignes visibles, appliquer les droits du lecteur et choisir leur ordre. Le principe d’Auto Refresh est de réutiliser ce travail. Une écriture en base signale que la réponse a peut-être changé. Le serveur peut alors recalculer la vue pour le lecteur qui l’a ouverte.</p>
+      <p>Avec une interrogation périodique du serveur, il faut choisir un intervalle. Un intervalle court multiplie les requêtes pendant les périodes calmes. Un intervalle long retarde l’affichage d’une modification. Auto Refresh réagit aux écritures validées par PostgreSQL, y compris celles d’une tâche de fond. En contrepartie, PostgreSQL enregistre ces changements et le serveur maintient des abonnements pour les vues ouvertes.</p>
+      <p>Une autre approche consiste à envoyer un événement métier au navigateur et à lui faire modifier la liste. Cela convient si le client gère déjà sa propre représentation des données. Pour une vue HTML rendue sur le serveur, il faudrait aussi expliquer au client comment un élément entre dans la sélection, en sort ou change de place. En rejouant le GET, BWF réutilise les règles qui produisent déjà le bon résultat. Le coût de ce choix est celui des requêtes et du rendu pour chaque lecteur concerné.</p>
+    </>},
+    Book.Section{"sujets", "Du premier GET à la mise à jour de la page", <>
+      <ol>
+        <li><strong>Le contrôleur déclare les tables et rend la page.</strong> Avec <code>Db.watch</code>, il choisit les écritures qui peuvent rendre son HTML périmé. BWF conserve cette liste, le GET et une empreinte du HTML pour ce lecteur. Les requêtes SQL du rendu peuvent évoluer indépendamment de cet abonnement.</li>
+        <li><strong>Le navigateur rattache la page à ce rendu.</strong> Le HTML contient un identifiant d’abonnement. Le navigateur le présente avec l’empreinte sur la WebSocket de l’onglet. Si le premier rendu est encore à jour, BWF le réutilise. Si une table déclarée a changé entre le premier rendu et le rattachement, BWF rejoue le GET pour rattraper le changement.</li>
+        <li><strong>Une transaction modifie la base.</strong> Au commit, PostgreSQL avertit BWF. Le serveur sélectionne les abonnements qui ont déclaré les tables touchées et regroupe leurs changements en attente. Une transaction annulée ne déclenche aucune mise à jour.</li>
+        <li><strong>Le contrôleur décide.</strong> Pour un abonnement concerné, BWF repasse par le routeur et les contrôles d’accès avec les cookies de la connexion. Au moment d’entrer dans le bloc, le prédicat décide si les changements peuvent affecter ce rendu. S’il répond faux, BWF saute le bloc et garde le HTML affiché. S’il répond vrai, le bloc relit les données et produit le HTML courant.</li>
+        <li><strong>Le navigateur applique le HTML qui a changé.</strong> BWF compare les empreintes avant d’envoyer la nouvelle page ou le nouveau fragment. Le client met à jour le DOM avec morphdom et préserve la saisie dans les champs en cours d’édition.</li>
+      </ol>
+    </>},
+    Book.Section{"activation", "Pourquoi le contrôleur choisit les tables à surveiller", <>
+      <p>Une même route peut produire du JSON, une page HTML ou un fragment. Le contrôleur peut activer Auto Refresh pour sa branche HTML et y déclarer les tables pertinentes pour ce rendu. Le montage des routes reste <code>Api.mount(~handler)</code>.</p>
+      <p>La liste passée à <code>Db.watch_lists</code> détermine les tables qui réveillent ce GET. Une table lue dans le bloc peut en être absente. Une table déclarée peut réveiller la page même lorsqu’une branche conditionnelle ne l’a pas lue. L’emplacement du bloc détermine le travail que le prédicat permet d’éviter. Les vérifications et les lectures placées avant le bloc s’exécutent à chaque rejeu.</p>
+    </>},
+    Book.Section{"postgresql", "Ce que PostgreSQL conserve d’une écriture", <>
+      <p>Le nom de la table suffit pour savoir quelles vues examiner. Il faut davantage d’information pour savoir lesquelles recalculer. Sur une table ordinaire, BWF conserve la ligne complète après une insertion, avant une suppression, et dans ses deux états pour une modification. Ces valeurs permettent notamment de voir qu’une ligne a quitté une sélection, même si sa nouvelle valeur ne satisfait plus le filtre.</p>
+      <p><code>scripts/bwf migrate</code> installe les triggers après les migrations de chaque application. Ils couvrent ses schémas et distinguent les tables de même nom par leur schéma. Le trigger écrit dans la table privée <code>bwf_runtime.change_notifications</code>, dans la transaction de l’écriture. Au commit, <code>NOTIFY</code> transmet une référence que le serveur utilise pour lire les valeurs. Les triggers couvrent les tables applicatives. Le serveur charge les lignes privées quand au moins un abonnement actif a déclaré la table. Le navigateur reçoit le HTML que son lecteur est autorisé à voir.</p>
+      <p>BWF regroupe les notifications en attente pour prendre une décision par abonnement. Un lot peut couvrir plusieurs commits ou une partie des notifications d’un commit. Une écriture ultérieure peut purger les lignes de plus de 30 secondes. Ce stockage temporaire sert à décider si une relecture est utile. Pour connaître l’état à afficher, le contrôleur interroge la base.</p>
+    </>},
+    Book.Section{"filtre", "Quand peut-on éviter un rendu ?", <>
+      <p>Le prédicat répond à une question précise. Parmi ces changements, l’un d’eux pourrait-il modifier ce que voit ce lecteur ? Répondre toujours vrai est un choix valable. Chaque lot pertinent peut alors entraîner un rendu par abonnement, même si la comparaison finale économise l’envoi du HTML. Un filtre plus précis devient intéressant quand une table change souvent et que chaque lecteur en voit peu de lignes.</p>
+      <p>Pour refaire le rendu à chaque lot concernant les articles ou leurs commentaires, déclarez les deux tables et acceptez le lot. Pour affiner la décision, remplacez la fonction ci-dessous par votre prédicat. Il recevra une liste par table déclarée.</p>
+      <pre><code data-language="bend">{"Db.watch_lists([Db.table.Article{}, Db.table.ArticleComment{}], _ => _ => True{})"}</code></pre>
+      <p>Une réponse fausse laisse le HTML en place. Si votre filtre oublie un cas, le lecteur peut conserver une vue périmée. Examinez les lignes qui entrent dans la sélection, celles qui en sortent et les changements qui modifient un total ou un ordre de tri. Une ligne encore absente de l’écran peut déjà compter pour la décision.</p>
+    </>},
+    Book.Section{"type-des-changements", "Quel type reçoit le prédicat ?", <>
+      <p><code>Db.watch_lists</code> donne une liste de changements par table au même prédicat, dans l’ordre de la déclaration. Avec les articles et les commentaires, si seul un commentaire a changé, la liste des articles est vide. Si le lot contient des écritures sur les deux tables, la fonction peut examiner les deux listes pour rendre une seule décision.</p>
+      <p>Ce filtre accepte toutes les écritures sur les articles et seulement les insertions de commentaires. La dernière branche correspond à une liste d’articles non vide.</p>
+      <pre><code data-language="bend">{"def has_insert(comments: Db.change_list(Db.table.ArticleComment{})) -> Bool:\n  match comments:\n    case Nil{}: False{}\n    case Refresh.Insert{_} <> _: True{}\n    case _ <> rest: has_insert(rest)\n\ndef should_refresh(articles: Db.change_list(Db.table.Article{}),\n                   comments: Db.change_list(Db.table.ArticleComment{})) -> Bool:\n  match articles:\n    case Nil{}: has_insert(comments)\n    case _: True{}\n\ndef filter() -> Refresh.Filter:\n  Db.watch_lists([Db.table.Article{}, Db.table.ArticleComment{}], should_refresh)"}</code></pre>
+      <p>Chaque élément de <code>comments</code> porte directement une insertion, une modification ou une suppression. Dans <code>{"Refresh.Update{old, new}"}</code>, les deux lignes ont le type <code>Db.ArticleComment</code>. On peut lire leur clé étrangère avec <code>Db.ArticleComment.article_id</code>. BWF génère ces modèles depuis PostgreSQL. Bend vérifie que le prédicat accepte exactement les listes des tables déclarées.</p>
+      <p>Chaque liste conserve l’ordre des opérations de sa table. Pour parcourir les opérations de plusieurs tables dans l’ordre du lot reçu, <code>Db.watch</code> expose aussi le lot complet.</p>
+    </>},
+    Book.Section{"plusieurs-tables", "Exemple du Journal — un commentaire change d’article", <>
+      <p>Deux lecteurs consultent des articles différents, A et B. Un commentaire est déplacé de A vers B. PostgreSQL signale une seule mise à jour. La page de A perd un commentaire et celle de B en gagne un. Un troisième article C, dont aucun commentaire n’a bougé, peut garder son rendu.</p>
+      <p>Le contrôleur du Journal connaît l’adresse de l’article et résout son identifiant avant d’entrer dans le bloc. Dans la branche HTML, il confie le chargement du détail au bloc suivi.</p>
+      <pre><code data-language="bend">{"Live.autoRefreshWith(Api.ArticlePageResponse<Accept.Html{}>,\n  article_filter(address, id), Api.ArticlePageUnchanged{},\n  load(context, Accept.Html{}, address))"}</code></pre>
+      <p>La fiche déclare cinq tables. Elle filtre les écritures sur les articles et les commentaires par rapport à l’article ouvert. Pour les favoris, les utilisateurs et les relations de suivi, elle accepte toute écriture.</p>
+      <pre><code data-language="bend">{"def article_filter(address: String, article: Sql.Id<\"articles\">) -> Refresh.Filter:\n  Db.watch_lists([Db.table.Article{}, Db.table.ArticleComment{}, Db.table.ArticleFavorite{}, Db.table.User{}, Db.table.Follow{}],\n    should_refresh(address, article))"}</code></pre>
+      <pre><code data-language="bend">{"def should_refresh(address: String, article: Sql.Id<\"articles\">,\n                   articles: Db.change_list(Db.table.Article{}), comments: Db.change_list(Db.table.ArticleComment{}),\n                   favorites: Db.change_list(Db.table.ArticleFavorite{}), users: Db.change_list(Db.table.User{}),\n                   follows: Db.change_list(Db.table.Follow{})) -> Bool:\n  match favorites users follows:\n    case Nil{} Nil{} Nil{}:\n      Db.any_change(~Db.table.Article{}, ~String, ~matches_address, address, articles) ||\n        Db.any_change(~Db.table.ArticleComment{}, ~Sql.Id<\"articles\">, ~comment_matches, article, comments)\n    case _ _ _: True{}"}</code></pre>
+      <p>Pour un article, <code>matches_address</code> vérifie l’identifiant, le slug et l’ancienne adresse. Pour un commentaire, <code>comment_matches</code> compare sa clé étrangère <code>article_id</code> à l’article ouvert. Sur une mise à jour, <code>Db.any_change</code> teste la ligne avant et après. A correspond à l’ancienne valeur, B à la nouvelle. Pour C, <code>ArticlePageUnchanged</code> permet au contrôleur de terminer le rejeu avant de charger le détail de la page.</p>
+      <p>Pour le flux et les profils, la table <code>follows</code> indique qui le lecteur suit. Le filtre compare <code>Db.Follow.follower(row)</code> à l’identifiant du lecteur. Si Alice suit Bob, le flux « Following » d’Alice peut changer. Celui de Claire garde son rendu. Pour un visiteur anonyme, aucune relation de suivi ne correspond. Le flux déclare également les articles, les favoris et les utilisateurs. Une écriture sur ces tables peut donc déclencher un rendu.</p>
+    </>},
+    Book.Section{"rejeu", "Que se passe-t-il si le serveur manque d’information ?", <>
+      <p>Pour une table déclarée, BWF recalcule le rendu si la référence a expiré, si le décodeur ne peut pas reconstituer la ligne, si le lot dépasse 64 Kio ou si PostgreSQL signale une opération globale comme <code>TRUNCATE</code>. Les tables partitionnées et <code>bwf_sessions</code> émettent également des notifications à l’échelle de l’instruction. Dans ces cas, une nouvelle lecture permet de retrouver l’état visible.</p>
+      <p>Après une coupure, le navigateur rattache les vues encore présentes avec leur dernière empreinte. Le serveur peut refaire le GET de rattrapage. L’identifiant appartient à la session du premier GET, ou à un cookie HttpOnly pour un visiteur anonyme. Comme les abonnements résident dans le processus serveur, le GET et la WebSocket doivent arriver sur la même instance. Un abonnement expiré entraîne un rechargement de la page.</p>
+    </>},
+    Book.Section{"essayer", "Observer une mise à jour dans le Journal", <>
+      <p>Le Journal utilise <code>Server.serve_with_refresh</code> et charge <code>AutoRefresh.assets()</code> dans son layout. Pour observer le résultat avec deux sessions connectées, ouvrez le même article dans deux fenêtres.</p>
+      <ol>
+        <li>Dans la première fenêtre, commencez un commentaire et laissez le brouillon dans le formulaire.</li>
+        <li>Dans la seconde, publiez un autre commentaire. La première fenêtre affiche le nouveau commentaire et conserve le brouillon.</li>
+        <li>Dans la première fenêtre, sélectionnez la connexion <code>/_bwf/live</code> dans le panneau Réseau, filtre WS. Publiez encore un commentaire depuis la seconde fenêtre et retrouvez son texte dans le HTML reçu.</li>
+      </ol>
+      <p>Une page et les fragments chargés séparément peuvent partager cette connexion. Le chapitre <a href={"/fr" ++ Api.url_chapter(Api.ChapterSlugSegment{"fragments-actifs", Unit{}})}>Auto Refresh des fragments HTMX</a> explique comment garder chaque fragment sur sa propre page de résultats.</p>
+    </>}
+  ]}
+
+def fragments_actifs() -> Book.Chapter:
+  Book.Chapter{Api.ChapterSlugSegment{"fragments-actifs", Unit{}}, "Auto Refresh des fragments HTMX",
+    "Une page peut contenir plusieurs vues qui évoluent indépendamment. HTMX permet au lecteur de choisir une nouvelle sélection. Auto Refresh garde ensuite cette sélection à jour quand les données changent.", [
+    Book.Section{"outer", "Rendre le conteneur du fragment", <>
+      <p>Au premier GET du flux, les cartes font partie du rendu de la page. Le clic sur « Suivant » envoie un GET HTMX avec la pagination et les filtres. Le contrôleur exécute son bloc suivi et renvoie <code>Feed200Fragment</code>. Cette réponse crée l’abonnement autonome de la liste.</p>
+      <pre><code data-language="bsx">{"<div id=\"article-feed\">{list_content(destination, rows, signed_in, page)}</div>"}</code></pre>
+      <p>La racine unique avec un identifiant stable permet au client de remplacer le conteneur entier. BWF y place l’identifiant de l’abonnement. Le serveur conserve la requête complète, y compris les en-têtes HTMX, et peut donc reproduire cette sélection.</p>
+    </>},
+    Book.Section{"inner", "Mettre à jour les enfants d’une cible", <>
+      <p>Pour une réponse qui rend les enfants d’un conteneur, donnez un identifiant stable à la cible HTMX, par exemple <code>comments</code>. Renvoyez le contenu depuis son propre GET suivi. Si le fragment ne présente pas une racine unique avec identifiant, BWF ajoute un marqueur en tête du contenu. Le parent de ce marqueur est la cible du prochain rendu.</p>
+    </>},
+    Book.Section{"mutation", "Un clic sur Favori et une mise à jour ultérieure", <>
+      <p>Le bouton Favori envoie un POST parce qu’il change la base. Pour rendre le compteur quelques secondes plus tard, le serveur a seulement besoin de relire la sélection. C’est pourquoi l’adresse conservée pour le rafraîchissement doit être le GET du composant.</p>
+      <p>Pour l’essayer, ouvrez le flux filtré dans une fenêtre et changez un favori visible depuis un autre compte. Surveillez la liste, le compteur et l’adresse du premier lecteur. Chaque fragment actif a son identifiant d’abonnement sur la WebSocket de l’onglet. Une pagination remplace l’abonnement du flux. Quand un conteneur disparaît, le navigateur annule son abonnement.</p>
+    </>}
+  ]}
+
+def translations() -> Book.Chapter:
+  Book.Chapter{Api.ChapterSlugSegment{"traductions", Unit{}}, "Traductions typées",
+    "Le Journal affiche « Sign in » ou « Se connecter » selon la langue de la requête. Suivez ce libellé de l’en-tête HTTP jusqu’à la vue BSX, puis ajoutez un message avec un pluriel.", [
+    Book.Section{"journal", "Changer la langue de la navigation", <>
+      <p>Démarrez le Journal depuis la racine du dépôt avec <code>scripts/bwf dev</code>, puis comparez ces deux requêtes dans un autre terminal. La page 404 utilise le layout du Journal, ce qui permet d’observer la navigation sans créer de compte.</p>
+      <pre><code data-language="shell">{"curl -i -H 'Accept-Language: en' http://127.0.0.1:18088/introuvable\n" ++
+          "curl -i -H 'Accept-Language: fr-CA' http://127.0.0.1:18088/introuvable"}</code></pre>
+      <p>Cherchez <code>Sign in</code> dans le premier HTML et <code>Se connecter</code> dans le second. La navigation porte alors <code>lang="fr"</code>. L’en-tête <code>Vary: Accept-Language, Accept</code> indique aux caches que la langue et le format demandés peuvent changer la réponse.</p>
+      <p>Dans <code>examples/canonical/RouteBindings.bend</code>, le Journal passe la valeur de l’en-tête à <code>Bwf.I18n.preferred</code>. Cette fonction tient compte des priorités de la requête et choisit <code>fr</code> si <code>fr-CA</code> est demandé et que seul <code>fr</code> figure au catalogue. Si aucune langue demandée n’est disponible, elle prend la langue par défaut du catalogue. Le routeur passe cette valeur au layout, qui l’utilise dans des appels comme <code>Messages.sign_in(locale)</code>.</p>
+    </>},
+    Book.Section{"catalogue", "Définir un message au singulier et au pluriel", <>
+      <p>Créez <code>messages.mf2.json</code> près du point d’entrée de votre application. Le Journal a son propre catalogue dans <code>examples/canonical/messages.mf2.json</code>. Voici un catalogue pour afficher le nombre d’articles.</p>
+      <pre><code data-language="json">{"{\n" ++
+          "  \"default\": \"en\",\n" ++
+          "  \"locales\": {\n" ++
+          "    \"en\": {\n" ++
+          "      \"article_count\": \".input {$count :integer}\\n.match $count\\n0 {{No articles}}\\none {{One article}}\\n* {{{$count} articles}}\"\n" ++
+          "    },\n" ++
+          "    \"fr\": {\n" ++
+          "      \"article_count\": \".input {$count :integer}\\n.match $count\\n0 {{Aucun article}}\\none {{Un article}}\\n* {{{$count} articles}}\"\n" ++
+          "    }\n" ++
+          "  }\n" ++
+          "}"}</code></pre>
+      <p>Les chaînes suivent le standard Unicode MessageFormat 2. <code>.input</code> déclare un paramètre et son type. <code>{".match $count"}</code> choisit d’abord un nombre exact comme <code>0</code>, puis une catégorie de pluriel comme <code>one</code> selon la langue. La branche <code>*</code> couvre les autres cas. Dans cette branche, <code>{"{$count}"}</code> affiche le nombre avec les chiffres et les séparateurs de la langue choisie.</p>
+    </>},
+    Book.Section{"vue", "Appeler le message dans une vue BSX", <>
+      <p>Créez <code>ArticleCount.bsx</code> à côté du catalogue pour utiliser cet import relatif. La vue reçoit la langue et le compteur, puis utilise le résultat comme texte HTML.</p>
+      <pre><code data-language="bsx">{"import Base\n" ++
+          "import Bwf.Html as Html\n" ++
+          "import Bwf.Text as Text\n" ++
+          "import ./messages.mf2.json as Messages\n\n" ++
+          "def summary(+locale: Messages.Locale, count: Nat) -> Html.Html:\n" ++
+          "  <p lang={Messages.locale_code(locale)}>{Messages.article_count(locale, count)}</p>"}</code></pre>
+      <p>L’appel <code>{"summary(Messages.Fr{}, 3n)"}</code> affiche « 3 articles ». Avec <code>0n</code>, il affiche « Aucun article ». BSX applique son échappement HTML habituel au texte de la traduction.</p>
+    </>},
+    Book.Section{"verification", "Vérifier le contrat à la compilation", <>
+      <p>Depuis la racine du dépôt Bwf, installez les dépendances avec <code>npm ci</code>. Si la vue est à la racine, lancez <code>scripts/bwf check --entry ArticleCount.bsx</code>. Si elle est ailleurs, indiquez son chemin.</p>
+      <p>La langue indiquée par <code>default</code> définit le contrat. Chaque langue doit reprendre les mêmes clés et les mêmes paramètres, avec les mêmes types. Bwf génère un type <code>Locale</code> et une fonction par clé. Le premier argument est la langue, puis les paramètres suivent l’ordre alphabétique de leurs noms. Les entrées MF2 <code>:string</code> et <code>:integer</code> deviennent des arguments Bend <code>String</code> et <code>Nat</code>.</p>
+      <p>Pour voir la vérification en action, remplacez chaque <code>$count</code> par <code>$total</code> dans le message français et relancez le contrôle. Le build signale le paramètre manquant en français. Rétablissez le nom, puis passez <code>"3"</code> à <code>article_count</code> dans la vue. Bend attend un <code>Nat</code> et rejette cet appel. Le build rejette aussi les formes MF2 hors du sous-ensemble pris en charge, comme les dates, le balisage et les sélections multiples.</p>
+      <p>Bwf compile les messages et les règles de pluriel Unicode CLDR en Bend. Le même code produit le texte sur Bun et en natif. Le catalogue sert à la compilation et le rendu s’exécute dans l’application compilée.</p>
+    </>}
+  ]}
+
+def part() -> Book.Part:
+  Book.Part{"interface", "Interface et temps réel", [assets(), translations(), htmx(), auto_refresh(), fragments_actifs()]}

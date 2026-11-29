@@ -1,0 +1,57 @@
+import Base
+import ../openapi.yaml as Api
+import Bwf.Text as Text
+import Bwf.Html as Html
+
+def login() -> Html.Html:
+  <>
+    <head><title>Sign in</title></head>
+    <section class="form-page auth-page">
+      <h1>Sign in</h1>
+      <p><a href={url("/register")}>Create an account</a></p>
+      <form class="card" action={url("/login")} method="post">
+        <section class="form-fields">
+          <label class="field">Email<input class="input" name="email" type="email" autocomplete="email" required /></label>
+          <label class="field">Password<input class="input" name="password" type="password" autocomplete="current-password" required /></label>
+          <button class="btn" type="submit">Sign in</button>
+        </section>
+      </form>
+    </section>
+  </>
+
+def register() -> Html.Html:
+  <>
+    <head><title>Create an account</title></head>
+    <section class="form-page auth-page">
+      <h1>Create an account</h1>
+      <p><a href={url("/login")}>Already have an account?</a></p>
+      <form class="card" action={url("/register")} method="post">
+        <section class="form-fields">
+          <label class="field">Username<input class="input" name="username" autocomplete="username" maxlength="64" required /></label>
+          <label class="field">Email<input class="input" name="email" type="email" autocomplete="email" required /></label>
+          <label class="field">Password<input class="input" name="password" type="password" autocomplete="new-password" minlength="8" required /></label>
+          <button class="btn" type="submit">Create account</button>
+        </section>
+      </form>
+    </section>
+  </>
+
+def settings(profile: Api.AccountSettings) -> Html.Html:
+  Api.AccountSettings{username, email, bio, image} = profile
+  <>
+    <head><title>Settings</title></head>
+    <section class="form-page">
+      <h1>Settings</h1>
+      <form class="card" action={url("/settings")} method="post">
+        <section class="form-fields">
+          <label class="field">Profile image URL<input class="input" name="image" type="url" value={image} maxlength="2048" /></label>
+          <label class="field">Username<input class="input" name="username" value={username} maxlength="64" required /></label>
+          <label class="field">Bio<textarea class="textarea" name="bio" rows="4" maxlength="4000">{bio}</textarea></label>
+          <label class="field">Email<input class="input" name="email" type="email" value={email} maxlength="254" required /></label>
+          <label class="field">New password <small>Leave blank to keep your password.</small><input class="input" name="password" type="password" autocomplete="new-password" minlength="8" /></label>
+          <button class="btn" type="submit">Save settings</button>
+        </section>
+      </form>
+      <form action={url("/logout")} method="post"><button class="btn" data-variant="outline" type="submit">Sign out</button></form>
+    </section>
+  </>

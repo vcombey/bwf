@@ -1,0 +1,124 @@
+import Base
+import ../Tooling/Document.bend as Doc
+import ../Tooling/Syntax.bend as Lex
+import ../../libs/json/Json.bend as Json
+import ../../libs/http/Text.bend as Text
+import ../SqlSyntax/Declarations.bend as Declarations
+import ./QueryCompile.bend as Compile
+
+def first(parts: String & String) -> String:
+  (a,_) = parts
+  a
+
+type Def is Data:
+  Def{end: Nat, params: List<&2, Text.Field>}
+
+def definition(items: List<&2, Declarations.Function>, +at: Nat) -> Def:
+  match items:
+    case Declarations.Function{start, end, _, _, params} <> rest:
+      Lex.select(Def, Nat.is_lt(start, at), _ => Def{end, params}, _ => definition(rest, at))
+    case _: Def{0n,[]}
+
+def before_binding(source: String, +rev: String) -> String:
+  match source:
+    case SNil{}: ""
+    case SCon{'<',SCon{'-',_}}: String.trim(String.reverse(rev))
+    case SCon{'=',_}: String.trim(String.reverse(rev))
+    case SCon{c,tail}: before_binding(tail,SCon{c,rev})
+
+def local(pair: String & Lex.Cursor) -> Maybe<&2,Text.Field>:
+  (+name,end) = pair
+  +rest = String.trim_start(Lex.text(end))
+  +kind = before_binding(String.drop(rest,1n),"")
+  Text.choose(Maybe<&2,Text.Field>,Bool.not(String.is_empty(name) || String.is_empty(kind)) && String.starts_with(rest,":"),
+    Some{Text.Field{name,kind}},None{})
+
+def insert(value: Maybe<&2,Text.Field>, vars: List<&2,Text.Field>) -> List<&2,Text.Field>:
+  match value:
+    case None{}: vars
+    case Some{item}: item <> vars
+
+def locals(lines: List<&2,String>, vars: List<&2,Text.Field>) -> List<&2,Text.Field>:
+  match lines:
+    case Nil{}: vars
+    case line <> tail:
+      +trim = String.trim_start(line)
+      +name = Text.choose(String,String.starts_with(trim,"+"),String.drop(trim,1n),trim)
+      locals(tail,insert(local(Lex.token(Lex.Cursor{name,0n},Lex.Identifier{})),vars))
+
+def add_unique(vars: List<&2,Text.Field>, +seen: List<&2,String>) -> List<&2,Text.Field>:
+  match vars:
+    case Nil{}: []
+    case Text.Field{+name,kind} <> +tail:
+      Lex.select(List<&2,Text.Field>,List.contains(~String,~String.eq,seen,name), _ => add_unique(tail,seen),
+        _ => Text.Field{name,kind} <> add_unique(tail,name <> seen))
+
+def indent(+line: String) -> Nat:
+  Nat.sub(String.length(line),String.length(String.trim_start(line)))
+
+def monad_name(pair: String & Lex.Cursor) -> String:
+  (name,end) = pair
+  Text.choose(String,String.starts_with(String.trim_start(Lex.text(end)),"<"),name,"")
+
+def monad(text: String, boundary: Bool) -> String:
+  match text:
+    case SNil{}: ""
+    case SCon{+c,+tail}:
+      +s : String = SCon{c,tail}
+      Lex.select(String,boundary && (String.starts_with(s,"do ") || String.starts_with(s,"do\t")),
+        _ => monad_name(Lex.token(Lex.Cursor{String.trim_start(String.drop(s,2n)),0n},Lex.Qualified{})),
+        _ => monad(tail,Char.is_eq(c,' ') || Char.is_eq(c,'=')))
+
+def previous(lines: List<&2,String>, +offset: Nat, +depth: Nat, +sessions: List<&2,Json.Json>) -> String:
+  match lines:
+    case Nil{}: ""
+    case +line <> +rest:
+      +at = Nat.sub(offset,Nat.add(String.length(line),1n))
+      +name = monad(line,True{})
+      Lex.select(String,String.is_empty(String.trim(line)) || Nat.is_ge(indent(line),depth),
+        _ => previous(rest,at,depth,sessions), _ =>
+          Lex.select(String,String.starts_with(line,"def ") || String.starts_with(line,"@unsafe def "), _ => "", _ =>
+            Lex.select(String,String.is_empty(name), _ => previous(rest,at,depth,sessions),
+              _ => Text.choose(String,Doc.contains(sessions,name),Nat.show(at),""))))
+
+def session_lines(reversed: List<&2,String>, +at: Nat, sessions: List<&2,Json.Json>) -> String:
+  match reversed:
+    case +prefix <> rest: previous(rest,Nat.sub(at,String.length(prefix)),indent(prefix),sessions)
+    case _: ""
+
+def session(syntax: String, +at: Nat, sessions: List<&2,Json.Json>) -> String:
+  session_lines(List.reverse(&2,String,String.lines(String.take(syntax,at))),at,sessions)
+
+def compact(text: String) -> String:
+  match text:
+    case SNil{}: ""
+    case SCon{+c,+rest}: Lex.select(String,Char.is_space(c), _ => compact(rest), _ => SCon{c,compact(rest)})
+
+def nullable_value(text: String, boundary: Bool) -> Bool:
+  match text:
+    case SNil{}: False{}
+    case SCon{+c,+rest}:
+      +value : String = SCon{c,rest}
+      (boundary && (String.starts_with(value,"Some{") || String.starts_with(value,"None{"))) ||
+        nullable_value(rest,Bool.not(Lex.in_class(Lex.Identifier{},c)))
+
+def uuid_parts(items: List<&2,String>) -> Bool:
+  match items:
+    case "Uuid" <> Nil{}: True{}
+    case _ <> "Uuid" <> Nil{}: True{}
+    case _: False{}
+
+def literal_hint(+raw: String) -> String:
+  +text = String.trim(raw)
+  +tight = compact(text)
+  Lex.select(String,String.starts_with(text,"Some{") || String.starts_with(text,"None{") ||
+    (String.starts_with(text,"{") && String.contains(tight,":Maybe<")), _ => "Maybe<", _ =>
+    Lex.select(String,String.starts_with(text,"["), _ => Text.choose(String,nullable_value(tight,True{}),"List<&2, Maybe<","List<"), _ =>
+      Text.choose(String, String.contains(tight,"{") && uuid_parts(String.split(first(Text.split_first(tight,'{')),'.')),"Sql.Uuid","")))
+
+def hint(+expression: String, vars: List<&2,Text.Field>) -> Compile.Hint:
+  +kind = Text.value_or(Text.lookup(vars,String.trim(expression)),literal_hint(expression))
+  +tight = compact(kind)
+  Compile.Hint{String.starts_with(kind,"List<"), String.starts_with(kind,"Maybe<"),
+    String.contains(tight,"List<Maybe<") || String.contains(tight,"List<&2,Maybe<"),
+    String.is_empty(kind) || String.contains(kind,"Id<")}

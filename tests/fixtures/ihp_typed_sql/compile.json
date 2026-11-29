@@ -1,0 +1,456 @@
+[
+  {
+    "line": 77,
+    "name": "fails when a scalar parameter has the wrong type",
+    "sql": "SELECT name FROM typed_sql_test_items WHERE views = ${\"not an int\"} LIMIT 1",
+    "type": "Maybe<&2, String>",
+    "reject": "expected :"
+  },
+  {
+    "line": 82,
+    "name": "fails when a foreign-key parameter has the wrong type",
+    "sql": "SELECT name FROM typed_sql_test_items WHERE author_id = ${\"not-an-id\"} LIMIT 1",
+    "type": "Maybe<&2, String>",
+    "reject": "expected :"
+  },
+  {
+    "line": 87,
+    "name": "fails when an IN parameter has the wrong element type",
+    "sql": "SELECT name FROM typed_sql_test_items WHERE author_id IN (${authorIds}) LIMIT 1",
+    "type": "Maybe<&2, String>",
+    "params": ", authorIds: List<&2, String>",
+    "reject": "expected :"
+  },
+  {
+    "line": 92,
+    "name": "fails when a placeholder expression is invalid Haskell",
+    "sql": "SELECT name FROM typed_sql_test_items WHERE views = ${(} LIMIT 1",
+    "type": "Maybe<&2, String>",
+    "reject": "Error:"
+  },
+  {
+    "line": 97,
+    "name": "fails when SQL parameter count does not match ${...} placeholders",
+    "sql": "SELECT name FROM typed_sql_test_items WHERE views = $1 LIMIT 1",
+    "type": "Maybe<&2, String>",
+    "reject": "positional SQL parameter"
+  },
+  {
+    "line": 102,
+    "name": "fails when selecting a single composite value without expansion",
+    "sql": "SELECT ROW(name, views)::typed_sql_test_pair FROM typed_sql_test_items LIMIT 1",
+    "type": "Maybe<&2, String>",
+    "reject": "Unsupported PostgreSQL type"
+  },
+  {
+    "line": 107,
+    "name": "fails when using SELECT * (bare asterisk)",
+    "sql": "SELECT * FROM typed_sql_test_items LIMIT 1",
+    "type": "Maybe<&2, Sql.Pair(Sql.Id<\"typed_sql_test_items\">, Sql.Pair(Maybe<&2, Sql.Id<\"typed_sql_test_authors\">>, Sql.Pair(String, Sql.Pair(Sql.Integer, Sql.Pair(Maybe<&2, Sql.Decimal>, List<&2, Maybe<&2, String>>)))))>"
+  },
+  {
+    "line": 112,
+    "name": "fails when using SELECT table.*",
+    "sql": "SELECT typed_sql_test_items.* FROM typed_sql_test_items LIMIT 1",
+    "type": "Maybe<&2, Sql.Pair(Sql.Id<\"typed_sql_test_items\">, Sql.Pair(Maybe<&2, Sql.Id<\"typed_sql_test_authors\">>, Sql.Pair(String, Sql.Pair(Sql.Integer, Sql.Pair(Maybe<&2, Sql.Decimal>, List<&2, Maybe<&2, String>>)))))>"
+  },
+  {
+    "line": 117,
+    "name": "fails when INSERT VALUES has no explicit column list",
+    "sql": "INSERT INTO typed_sql_test_items VALUES ('00000000-0000-0000-0000-000000000099'::uuid, '00000000-0000-0000-0000-000000000001'::uuid, 'X', 1, 1.0, ARRAY['x']::text[]) RETURNING name",
+    "type": "Maybe<&2, String>",
+    "canonical": "(id, author_id, name, views, score, tags)"
+  },
+  {
+    "line": 122,
+    "name": "fails when SQL references an unknown column",
+    "sql": "SELECT no_such_column FROM typed_sql_test_items LIMIT 1",
+    "type": "Maybe<&2, String>",
+    "reject": "does not exist"
+  },
+  {
+    "line": 127,
+    "name": "fails when primary-key result type is annotated as UUID instead of Id",
+    "sql": "SELECT id FROM typed_sql_test_items LIMIT 1",
+    "type": "Maybe<&2, Sql.Uuid>",
+    "reject": "expected :"
+  },
+  {
+    "line": 132,
+    "name": "fails when nullable column result is annotated as non-Maybe",
+    "sql": "SELECT score FROM typed_sql_test_items LIMIT 1",
+    "type": "Maybe<&2, Sql.Decimal>",
+    "reject": "expected :"
+  },
+  {
+    "line": 137,
+    "name": "fails when multi-column result is annotated as a tuple",
+    "sql": "SELECT i.name, a.name FROM typed_sql_test_items i LEFT JOIN typed_sql_test_authors a ON a.id = i.author_id LIMIT 1",
+    "type": "Maybe<&2, Sql.Pair(String, String)>",
+    "reject": "expected :"
+  },
+  {
+    "line": 142,
+    "name": "fails when multi-column result is annotated as a scalar",
+    "sql": "SELECT name, views FROM typed_sql_test_items LIMIT 1",
+    "type": "Maybe<&2, String>",
+    "reject": "expected :"
+  },
+  {
+    "line": 147,
+    "name": "fails when boolean expression result is annotated as Int",
+    "sql": "SELECT author_id IS NULL FROM typed_sql_test_items LIMIT 1",
+    "type": "Maybe<&2, Sql.Integer>",
+    "reject": "expected :"
+  },
+  {
+    "line": 152,
+    "name": "fails when boolean expression result is annotated as non-Maybe Bool",
+    "sql": "SELECT author_id IS NULL FROM typed_sql_test_items LIMIT 1",
+    "type": "Maybe<&2, Maybe<&2, Bool>>",
+    "reject": "expected :",
+    "adaptation": "Bwf proves the result field is non-null"
+  },
+  {
+    "line": 157,
+    "name": "fails when COUNT(*) result is annotated as Maybe Int64",
+    "sql": "SELECT COUNT(*) FROM typed_sql_test_items",
+    "type": "Maybe<&2, Sql.Integer>",
+    "reject": "expected :"
+  },
+  {
+    "line": 162,
+    "name": "fails when COALESCE multi-column result is annotated as a tuple",
+    "sql": "SELECT COALESCE(i.name, '(no-item)'), a.name FROM typed_sql_test_items i RIGHT JOIN typed_sql_test_authors a ON a.id = i.author_id LIMIT 1",
+    "type": "Maybe<&2, Maybe<&2, Sql.Pair(String, String)>>",
+    "reject": "expected :"
+  },
+  {
+    "line": 167,
+    "name": "fails when literal expression result is annotated as Maybe Int",
+    "sql": "SELECT 1",
+    "type": "Maybe<&2, Sql.Integer>",
+    "reject": "expected :"
+  },
+  {
+    "line": 172,
+    "name": "fails when arithmetic expression result is annotated as non-Maybe Int",
+    "sql": "SELECT views + 1 FROM typed_sql_test_items LIMIT 1",
+    "type": "Maybe<&2, Sql.Integer>",
+    "reject": "expected :"
+  },
+  {
+    "line": 177,
+    "name": "fails when CASE expression result is annotated as non-Maybe Text",
+    "sql": "SELECT CASE WHEN views > 5 THEN name ELSE 'low' END FROM typed_sql_test_items LIMIT 1",
+    "type": "Maybe<&2, Maybe<&2, String>>",
+    "reject": "expected :",
+    "adaptation": "Bwf proves the result field is non-null"
+  },
+  {
+    "line": 182,
+    "name": "fails when EXISTS expression result is annotated as Maybe Bool",
+    "sql": "SELECT EXISTS(SELECT 1 FROM typed_sql_test_items WHERE views > 7)",
+    "type": "Maybe<&2, Bool>",
+    "reject": "expected :"
+  },
+  {
+    "line": 187,
+    "name": "fails when NULL literal result is annotated as non-Maybe Text",
+    "sql": "SELECT NULL::text",
+    "type": "String",
+    "reject": "expected :"
+  },
+  {
+    "line": 192,
+    "name": "fails when CTE result is annotated as Maybe Text",
+    "sql": "WITH item_names AS (SELECT name FROM typed_sql_test_items WHERE views > 6) SELECT name FROM item_names LIMIT 1",
+    "type": "Maybe<&2, Maybe<&2, String>>",
+    "reject": "expected :"
+  },
+  {
+    "line": 197,
+    "name": "fails when subquery result is annotated as Maybe Text",
+    "sql": "SELECT name FROM (SELECT name FROM typed_sql_test_items WHERE views < 6) sub LIMIT 1",
+    "type": "Maybe<&2, Maybe<&2, String>>",
+    "reject": "expected :"
+  },
+  {
+    "line": 202,
+    "name": "fails when UNION result is annotated as non-Maybe Text",
+    "sql": "SELECT name FROM typed_sql_test_items WHERE views > 6 UNION ALL SELECT name FROM typed_sql_test_items WHERE views < 6",
+    "type": "List<&2, Maybe<&2, String>>",
+    "reject": "expected :",
+    "adaptation": "Bwf proves the result field is non-null"
+  },
+  {
+    "line": 207,
+    "name": "fails when window function result is annotated as Maybe Int64",
+    "sql": "SELECT row_number() OVER (ORDER BY name) FROM typed_sql_test_items LIMIT 1",
+    "type": "Maybe<&2, Maybe<&2, Sql.Integer>>",
+    "reject": "expected :"
+  },
+  {
+    "line": 212,
+    "name": "fails when grouped COUNT(*) result is annotated as a tuple",
+    "sql": "SELECT name, COUNT(*) FROM typed_sql_test_items GROUP BY name ORDER BY name LIMIT 1",
+    "type": "Maybe<&2, Sql.Pair(String, Maybe<&2, Sql.Integer>)>",
+    "reject": "expected :"
+  },
+  {
+    "line": 217,
+    "name": "fails when array literal result is annotated as non-Maybe [Text]",
+    "sql": "SELECT ARRAY['x','y']::text[]",
+    "type": "List<&2, Maybe<&2, String>>",
+    "reject": "expected :"
+  },
+  {
+    "line": 222,
+    "name": "fails when NULLIF expression result is annotated as non-Maybe Text",
+    "sql": "SELECT NULLIF(name, 'First') FROM typed_sql_test_items LIMIT 1",
+    "type": "Maybe<&2, String>",
+    "reject": "expected :"
+  },
+  {
+    "line": 227,
+    "name": "explains polymorphic-argument inference failure with placeholder context",
+    "sql": "SELECT CONCAT(name, ${chunk}) FROM typed_sql_test_items LIMIT 1",
+    "type": "Maybe<&2, String>",
+    "params": ", chunk: String",
+    "reject": "could not determine data type of parameter",
+    "diagnostics": [
+      "${chunk}",
+      "Add an explicit SQL cast."
+    ]
+  },
+  {
+    "line": 232,
+    "name": "fails when sqlExecTyped is used for a row-returning query",
+    "sql": "SELECT name FROM typed_sql_test_items",
+    "type": "Unit",
+    "reject": "expected :"
+  },
+  {
+    "line": 687,
+    "name": "primary key inferred as Id'",
+    "sql": "SELECT id FROM typed_sql_test_items LIMIT 1",
+    "type": "Maybe<&2, Sql.Id<\"typed_sql_test_items\">>"
+  },
+  {
+    "line": 691,
+    "name": "nullable column inferred as Maybe",
+    "sql": "SELECT score FROM typed_sql_test_items LIMIT 1",
+    "type": "Maybe<&2, Maybe<&2, Sql.Decimal>>"
+  },
+  {
+    "line": 695,
+    "name": "LEFT JOIN right side inferred as Maybe",
+    "sql": "SELECT i.name, a.name FROM typed_sql_test_items i LEFT JOIN typed_sql_test_authors a ON a.id = i.author_id LIMIT 1",
+    "type": "Maybe<&2, Sql.Pair(String, Maybe<&2, String>)>"
+  },
+  {
+    "line": 699,
+    "name": "RIGHT JOIN left side inferred as Maybe",
+    "sql": "SELECT i.name, a.name FROM typed_sql_test_items i RIGHT JOIN typed_sql_test_authors a ON a.id = i.author_id ORDER BY a.name LIMIT 1",
+    "type": "Maybe<&2, Sql.Pair(Maybe<&2, String>, String)>"
+  },
+  {
+    "line": 703,
+    "name": "multi-column ad-hoc returns SqlRow",
+    "sql": "SELECT name, views FROM typed_sql_test_items LIMIT 1",
+    "type": "Maybe<&2, Sql.Pair(String, Sql.Integer)>"
+  },
+  {
+    "line": 709,
+    "name": "supports more than 10 selected columns",
+    "sql": "SELECT 1 AS c1, 2 AS c2, 3 AS c3, 4 AS c4, 5 AS c5, 6 AS c6, 7 AS c7, 8 AS c8, 9 AS c9, 10 AS c10, 11 AS c11",
+    "type": "Sql.Pair(Sql.Integer, Sql.Pair(Sql.Integer, Sql.Pair(Sql.Integer, Sql.Pair(Sql.Integer, Sql.Pair(Sql.Integer, Sql.Pair(Sql.Integer, Sql.Pair(Sql.Integer, Sql.Pair(Sql.Integer, Sql.Pair(Sql.Integer, Sql.Pair(Sql.Integer, Sql.Integer))))))))))"
+  },
+  {
+    "line": 714,
+    "name": "supports 16 selected columns",
+    "sql": "SELECT 1 AS c1, 2 AS c2, 3 AS c3, 4 AS c4, 5 AS c5, 6 AS c6, 7 AS c7, 8 AS c8, 9 AS c9, 10 AS c10, 11 AS c11, 12 AS c12, 13 AS c13, 14 AS c14, 15 AS c15, 16 AS c16",
+    "type": "Sql.Pair(Sql.Integer, Sql.Pair(Sql.Integer, Sql.Pair(Sql.Integer, Sql.Pair(Sql.Integer, Sql.Pair(Sql.Integer, Sql.Pair(Sql.Integer, Sql.Pair(Sql.Integer, Sql.Pair(Sql.Integer, Sql.Pair(Sql.Integer, Sql.Pair(Sql.Integer, Sql.Pair(Sql.Integer, Sql.Pair(Sql.Integer, Sql.Pair(Sql.Integer, Sql.Pair(Sql.Integer, Sql.Pair(Sql.Integer, Sql.Integer)))))))))))))))"
+  },
+  {
+    "line": 719,
+    "name": "boolean expression inferred as Maybe Bool",
+    "sql": "SELECT author_id IS NULL FROM typed_sql_test_items LIMIT 1",
+    "type": "Maybe<&2, Bool>",
+    "adaptation": "Bwf proves the result field is non-null"
+  },
+  {
+    "line": 723,
+    "name": "COUNT(*) inferred as Int64",
+    "sql": "SELECT COUNT(*) FROM typed_sql_test_items",
+    "type": "Sql.Integer"
+  },
+  {
+    "line": 727,
+    "name": "COALESCE with non-null fallback inferred as non-Maybe",
+    "sql": "SELECT COALESCE(i.name, '(no-item)'), a.name FROM typed_sql_test_items i RIGHT JOIN typed_sql_test_authors a ON a.id = i.author_id LIMIT 1",
+    "type": "Maybe<&2, Sql.Pair(String, String)>"
+  },
+  {
+    "line": 731,
+    "name": "literal expression inferred as Int",
+    "sql": "SELECT 1",
+    "type": "Sql.Integer"
+  },
+  {
+    "line": 735,
+    "name": "arithmetic expression inferred as Maybe Int",
+    "sql": "SELECT views + 1 FROM typed_sql_test_items LIMIT 1",
+    "type": "Maybe<&2, Maybe<&2, Sql.Integer>>"
+  },
+  {
+    "line": 739,
+    "name": "CASE expression inferred as Maybe Text",
+    "sql": "SELECT CASE WHEN views > 5 THEN name ELSE 'low' END FROM typed_sql_test_items LIMIT 1",
+    "type": "Maybe<&2, String>",
+    "adaptation": "Bwf proves the result field is non-null"
+  },
+  {
+    "line": 743,
+    "name": "EXISTS expression inferred as Bool",
+    "sql": "SELECT EXISTS(SELECT 1 FROM typed_sql_test_items WHERE views > 7)",
+    "type": "Bool"
+  },
+  {
+    "line": 747,
+    "name": "NULL literal inferred as Maybe Text",
+    "sql": "SELECT NULL::text",
+    "type": "Maybe<&2, String>"
+  },
+  {
+    "line": 751,
+    "name": "CTE preserves column type",
+    "sql": "WITH item_names AS (SELECT name FROM typed_sql_test_items WHERE views > 6) SELECT name FROM item_names LIMIT 1",
+    "type": "Maybe<&2, String>"
+  },
+  {
+    "line": 755,
+    "name": "subquery preserves column type",
+    "sql": "SELECT name FROM (SELECT name FROM typed_sql_test_items WHERE views < 6) sub LIMIT 1",
+    "type": "Maybe<&2, String>"
+  },
+  {
+    "line": 759,
+    "name": "UNION inferred as Maybe",
+    "sql": "SELECT name FROM typed_sql_test_items WHERE views > 6 UNION ALL SELECT name FROM typed_sql_test_items WHERE views < 6",
+    "type": "List<&2, String>",
+    "adaptation": "Bwf proves the result field is non-null"
+  },
+  {
+    "line": 763,
+    "name": "window function inferred as Int64",
+    "sql": "SELECT row_number() OVER (ORDER BY name) FROM typed_sql_test_items LIMIT 1",
+    "type": "Maybe<&2, Sql.Integer>"
+  },
+  {
+    "line": 767,
+    "name": "grouped COUNT(*) returns SqlRow",
+    "sql": "SELECT name, COUNT(*) FROM typed_sql_test_items GROUP BY name ORDER BY name LIMIT 1",
+    "type": "Maybe<&2, Sql.Pair(String, Sql.Integer)>"
+  },
+  {
+    "line": 771,
+    "name": "array literal inferred as Maybe [Text]",
+    "sql": "SELECT ARRAY['x','y']::text[]",
+    "type": "Maybe<&2, List<&2, Maybe<&2, String>>>"
+  },
+  {
+    "line": 775,
+    "name": "NULLIF inferred as Maybe Text",
+    "sql": "SELECT NULLIF(name, 'First') FROM typed_sql_test_items LIMIT 1",
+    "type": "Maybe<&2, Maybe<&2, String>>"
+  },
+  {
+    "line": 779,
+    "name": "scalar parameter accepts correct type",
+    "sql": "SELECT name FROM typed_sql_test_items WHERE views = ${Sql.Integer{\"5\"}} LIMIT 1",
+    "type": "Maybe<&2, String>"
+  },
+  {
+    "line": 783,
+    "name": "foreign-key parameter accepts Id' type",
+    "sql": "SELECT name FROM typed_sql_test_items WHERE author_id = ${authorId} LIMIT 1",
+    "type": "Maybe<&2, String>",
+    "params": ", authorId: Sql.Id<\"typed_sql_test_authors\">"
+  },
+  {
+    "line": 787,
+    "name": "foreign-key parameter accepts raw primary key list",
+    "sql": "SELECT name FROM typed_sql_test_items WHERE author_id IN (${authorIds}) LIMIT 1",
+    "type": "Maybe<&2, String>",
+    "params": ", authorIds: List<&2, Sql.Uuid>"
+  },
+  {
+    "line": 791,
+    "name": "foreign-key parameter accepts Maybe raw primary key",
+    "sql": "SELECT name FROM typed_sql_test_items WHERE author_id IS NOT DISTINCT FROM ${authorId} LIMIT 1",
+    "type": "Maybe<&2, String>",
+    "params": ", authorId: Maybe<&2, Sql.Uuid>"
+  },
+  {
+    "line": 795,
+    "name": "foreign-key parameter accepts maybe raw primary key list",
+    "sql": "SELECT name FROM typed_sql_test_items WHERE author_id = ANY(${authorIds}) LIMIT 1",
+    "type": "Maybe<&2, String>",
+    "params": ", authorIds: List<&2, Maybe<&2, Sql.Uuid>>"
+  },
+  {
+    "line": 799,
+    "name": "Maybe parameter accepts unannotated Nothing",
+    "sql": "SELECT name FROM typed_sql_test_items WHERE score IS NOT DISTINCT FROM ${None{}} LIMIT 1",
+    "type": "Maybe<&2, String>"
+  },
+  {
+    "line": 803,
+    "name": "list parameter accepts unannotated empty list",
+    "sql": "SELECT name FROM typed_sql_test_items WHERE name IN (${[]}) LIMIT 1",
+    "type": "Maybe<&2, String>"
+  },
+  {
+    "line": 807,
+    "name": "list-of-Maybe parameter accepts unannotated Nothing list",
+    "sql": "SELECT name FROM typed_sql_test_items WHERE score = ANY(${[None{}]}) LIMIT 1",
+    "type": "Maybe<&2, String>"
+  },
+  {
+    "line": 811,
+    "name": "INNER JOIN columns are non-Maybe",
+    "sql": "SELECT i.name, a.name FROM typed_sql_test_items i INNER JOIN typed_sql_test_authors a ON a.id = i.author_id LIMIT 1",
+    "type": "Maybe<&2, Sql.Pair(String, String)>"
+  },
+  {
+    "line": 815,
+    "name": "COUNT through subquery alias inferred as Int64",
+    "sql": "SELECT p.c FROM (SELECT count(*) AS c FROM typed_sql_test_items) AS p",
+    "type": "Sql.Integer"
+  },
+  {
+    "line": 819,
+    "name": "SUM through subquery alias remains Maybe",
+    "sql": "SELECT p.s FROM (SELECT sum(views) AS s FROM typed_sql_test_items) AS p",
+    "type": "Maybe<&2, Sql.Integer>"
+  },
+  {
+    "line": 823,
+    "name": "COUNT through CTE inferred as Int64",
+    "sql": "WITH item_counts AS (SELECT count(*) AS c FROM typed_sql_test_items) SELECT c FROM item_counts",
+    "type": "Sql.Integer"
+  },
+  {
+    "line": 827,
+    "name": "jsonb_build_object inferred as non-Maybe JSON",
+    "sql": "SELECT jsonb_build_object('name', NULL::text)",
+    "type": "Json.Json"
+  },
+  {
+    "line": 831,
+    "name": "json_build_array inferred as non-Maybe JSON",
+    "sql": "SELECT json_build_array(NULL::text)",
+    "type": "Json.Json"
+  }
+]

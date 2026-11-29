@@ -1,0 +1,12 @@
+/.bwf/
+/build/
+/generated/
+/node_modules/
+/.env
+/static/app.css
+/static/bwf-auto-refresh.mjs
+/static/htmx.min.js
+/static/marked.mjs
+/static/morphdom.mjs
+/static/purify.mjs
+/static/swagger-ui/

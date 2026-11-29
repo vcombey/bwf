@@ -1,0 +1,38 @@
+#!/bin/sh
+set -eu
+: "${DATABASE_URL:?DATABASE_URL required for Journal tests}"
+root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+probe=$("$root/scripts/bend-tool" JournalSmoke --binary)
+scratch=$(mktemp -d "${TMPDIR:-/tmp}/bwf-journal.XXXXXXXX")
+server=
+stop_server() {
+    if [ -n "$server" ]; then
+        kill "$server" 2>/dev/null || true
+        wait "$server" 2>/dev/null || true
+        server=
+    fi
+}
+trap 'stop_server; rm -rf -- "$scratch"' EXIT
+trap 'exit 1' HUP INT TERM
+cd "$root"
+if [ "${BWF_TEST_TARGET:-}" = js ]; then set -- bun "$root/build/test-journal.js"
+else set -- "$root/build/test-journal"
+fi
+for mode in offline online; do
+    BWF_TEST_PORT=$("$probe" port)
+    export BWF_TEST_PORT
+    if [ "$mode" = offline ]; then
+        DATABASE_URL='host=127.0.0.1 port=1 dbname=postgres connect_timeout=2' "$@" >"$scratch/server.log" &
+    else
+        "$@" >"$scratch/server.log" &
+    fi
+    server=$!
+    tries=0
+    until grep -q '^Bwf listening$' "$scratch/server.log"; do
+        kill -0 "$server" && [ "$tries" -lt 500 ] || { echo "Journal failed to start" >&2; exit 1; }
+        sleep .02
+        tries=$((tries + 1))
+    done
+    "$probe" "$mode" "$BWF_TEST_PORT" "$scratch"
+    stop_server
+done

@@ -1,0 +1,278 @@
+import Base
+import ../libs/html/Html.bend as Html
+import ../libs/http/Static.bend as Static
+import ../libs/http/Text.bend as Text
+import ../src/Bwf/Htmx.bsx as Htmx
+import ./Guide.openapi.yaml as Api
+import ./HtmxDemo.bsx as HtmxDemo
+import ./HtmlExample.bsx as HtmlExample
+import ./JournalProof.bsx as JournalProof
+import ./OpenApiDemo.bsx as OpenApiDemo
+import ./TranslationDemo.bsx as TranslationDemo
+
+def brand() -> Html.Html:
+  <a class="brand" href={url("/")} aria-label="BWF home">
+    <span class="brand-orbit" aria-hidden="true"></span>BWF
+  </a>
+
+def hero() -> Html.Html:
+  <section class="hero" aria-labelledby="hero-title">
+    <div class="singularity" aria-hidden="true">
+      <div class="scene">
+        <img class="scene-poster" src={Static.asset_path("singularity/horizon.webp")} alt="" fetchpriority="high" />
+        <canvas class="scene-canvas"></canvas>
+      </div>
+    </div>
+    <div class="wrap hero-inner">
+      <div class="hero-copy">
+        <p class="framework-name">Bend Web Framework</p>
+        <h1 id="hero-title">The Singularity<br /><em>Framework.</em></h1>
+        <p class="hero-summary">Build full-stack web apps in Bend. Let the compiler check your routes, views and PostgreSQL queries.</p>
+        <div class="actions">
+          <a class="button button-primary" href={Api.url_chapter(Api.ChapterSlugSegment{"installation", Unit{}})}>Get started</a>
+          <a class="button button-secondary" href="#framework">Explore BWF</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+def article_alias(+path: String) -> Html.Html:
+  <span class="contract-token" data-type="response" data-link={path}>{"\"" ++ path ++ "\""}</span>
+
+def projection_field(+path: String, kind: String) -> Html.Html:
+  <div class="projection-field"><dt data-link-source={path}>{path}</dt><dd>{kind}</dd></div>
+
+def article_query() -> Html.Html:
+  <pre tabindex="0" aria-label="Article query and surrounding Bend function"><code><span class="code-key">def</span> <span class="code-fn">load_article</span>(
+  database: <span class="code-type">String</span>,
+  +viewer: <span class="code-type">{"Maybe<&2, Sql.Id<"}</span><span class="code-string">"users"</span><span class="code-type">>></span>,
+  +address: <span class="contract-token contract-input" data-type="request" data-link="address">String</span>
+) -> <span class="code-type">{"IO(Sql.Outcome(Maybe<&2, Api.ArticleView>))"}</span>:
+  <span class="code-key">do</span> <span class="code-type">{"IO<Sql.Outcome(Maybe<&2, Api.ArticleView>)>"}</span>:
+    article &lt;- <span class="code-key">sql</span>(database) <span class="code-key">as</span> <span class="code-type">Api.ArticleView</span> <span class="code-string">"""</span>{"\n      "}<span class="code-key">SELECT</span>
+        a.slug <span class="code-key">AS</span> {article_alias("article.slug")},
+        a.title <span class="code-key">AS</span> {article_alias("article.title")},
+        a.description <span class="code-key">AS</span> {article_alias("article.description")},
+        a.body <span class="code-key">AS</span> {article_alias("article.body")},
+        u.username <span class="code-key">AS</span> {article_alias("article.author.username")},
+        <span class="code-key">EXISTS</span> (
+          <span class="code-key">SELECT FROM</span> follows f
+          <span class="code-key">WHERE</span> f.followed = a.author_id <span class="code-key">AND</span> f.follower = <span class="code-param">{"${viewer}"}</span>
+        ) <span class="code-key">AS</span> {article_alias("article.author.following")},
+        <span class="code-fn">COALESCE</span>(<span class="code-fn">array_remove</span>(a.tags, <span class="code-literal">NULL</span>::<span class="code-type">text</span>), <span class="code-string">{"'{}'"}</span>::<span class="code-type">text[]</span>)
+          <span class="code-key">AS</span> <span class="code-string">"article.tagList"</span>,
+        <span class="code-fn">COALESCE</span>((<span class="code-key">SELECT</span> <span class="code-fn">count</span>(*) <span class="code-key">FROM</span> article_favorites f
+          <span class="code-key">WHERE</span> f.article_id = a.id), <span class="code-literal">0</span>) <span class="code-key">AS</span> <span class="code-string">"article.favoritesCount"</span>,
+        <span class="code-key">EXISTS</span> (<span class="code-key">SELECT FROM</span> article_favorites f
+          <span class="code-key">WHERE</span> f.article_id = a.id <span class="code-key">AND</span> f.user_id = <span class="code-param">{"${viewer}"}</span>)
+          <span class="code-key">AS</span> <span class="code-string">"article.favorited"</span>,
+        <span class="code-fn">COALESCE</span>(<span class="code-fn">to_char</span>(a.created_at, <span class="code-string">'Mon DD, YYYY'</span>), <span class="code-string">''</span>) <span class="code-key">AS</span> published,
+        <span class="code-fn">COALESCE</span>(a.author_id = <span class="code-param">{"${viewer}"}</span>, <span class="code-literal">false</span>) <span class="code-key">AS</span> owner
+      <span class="code-key">FROM</span> articles a <span class="code-key">JOIN</span> users u <span class="code-key">ON</span> u.id = a.author_id
+      <span class="code-key">WHERE</span> a.slug = <span class="contract-token" data-type="request" data-link-source="address">{"${address}"}</span> <span class="code-key">OR</span> a.legacy_id = <span class="code-param">{"${address}"}</span>{"\n         "}<span class="code-key">OR</span> a.id = <span class="code-key">CASE</span>{"\n           "}<span class="code-key">WHEN</span> <span class="code-param">{"${address}"}</span>::<span class="code-type">text</span> ~ <span class="code-string">{"'^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$'"}</span>{"\n           "}<span class="code-key">THEN</span> <span class="code-param">{"${address}"}</span>::<span class="code-type">text</span>::<span class="code-type">uuid</span> <span class="code-key">END</span>{"\n      "}<span class="code-key">ORDER BY</span> (a.slug = <span class="code-param">{"${address}"}</span>) <span class="code-key">DESC LIMIT</span> <span class="code-literal">1</span>{"\n    "}<span class="code-string">"""</span>{"\n    "}<span class="code-key">return</span> article</code></pre>
+
+def query_demo() -> Html.Html:
+  <div class="example contract-demo sql-demo" data-feature-animation data-animation-duration="4600" data-mismatch-type="U32">
+    <div class="contract-heading">
+      <p class="file-name">Controller/Articles/Show.bend</p>
+      <span class="contract-status">Type check succeeded</span>
+    </div>
+    <div class="sql-projection-layout">
+      <div class="contract-source">{article_query()}</div>
+      <aside class="projection-record" aria-label="Selected fields of the Bend result type">
+        <p class="file-name">openapi.yaml</p>
+        <p class="projection-type"><code>Api.ArticleView</code></p>
+        <dl>
+          {projection_field("article.slug", "String")}
+          {projection_field("article.title", "String")}
+          {projection_field("article.description", "String")}
+          {projection_field("article.body", "String")}
+          {projection_field("article.author.username", "String")}
+          {projection_field("article.author.following", "Bool")}
+        </dl>
+        <div class="projection-notes">
+          <p class="projection-note projection-correct"><code>u.username</code> supplies a String. <code>EXISTS</code> supplies a Bool. Swapping their aliases fails the build.</p>
+          <p class="projection-note projection-error">Aliases swapped. <code>username</code> received a Bool. <code>following</code> received a String.</p>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+def query_section() -> Html.Html:
+  <section class="selling-point point-sql" id="typedsql" aria-labelledby="sql-title">
+    <div class="wrap sql-layout">
+      <div class="sql-intro">
+        <div class="point-copy">
+          <p class="point-name">TypedSQL</p>
+          <h2 id="sql-title">Catch SQL errors at build time.</h2>
+        </div>
+        <div class="point-copy">
+          <p>Write SQL directly in Bend. At build time, PostgreSQL checks the query against your migrated schema, and BWF checks its parameters and result columns against your Bend types.</p>
+          <p>The Journal loads an article and its author into <code>Api.ArticleView</code>. Swap the aliases for <code>username</code> and <code>following</code> and the query puts text where Bend expects a boolean. The build fails.</p>
+          <a class="point-link" href={Api.url_chapter(Api.ChapterSlugSegment{"sql-type", Unit{}})}>Read the TypedSQL guide</a>
+        </div>
+      </div>
+      {query_demo()}
+    </div>
+  </section>
+
+def route_section() -> Html.Html:
+  <section class="selling-point point-openapi" id="openapi" aria-labelledby="route-title">
+    <div class="wrap openapi-layout">
+      <div class="openapi-intro">
+        <div class="point-copy">
+          <p class="point-name">OpenAPI</p>
+          <h2 id="route-title">Give your forms and controllers one contract.</h2>
+        </div>
+        <div class="point-copy">
+          <p>Define an endpoint in OpenAPI. BWF checks the form’s action and field names at build time, then decodes submissions into the type your controller expects.</p>
+          <p>The Journal’s article editor requires <code>title</code>, <code>description</code> and <code>body</code>, with optional <code>tags</code>. Rename the form field <code>title</code> to <code>headline</code> and the build points to the unknown field.</p>
+          <a class="point-link" href={Api.url_chapter(Api.ChapterSlugSegment{"routage", Unit{}})}>Read the OpenAPI guide</a>
+        </div>
+      </div>
+      {OpenApiDemo.demo()}
+    </div>
+  </section>
+
+def refresh_section() -> Html.Html:
+  <section class="selling-point point-live" id="auto-refresh" aria-labelledby="refresh-title">
+    <div class="wrap point-layout">
+      <div class="point-copy">
+        <p class="point-name">Auto Refresh</p>
+        <h2 id="refresh-title">Make your existing views live.</h2>
+        <p>Wrap a page loader in <code>autoRefreshWith</code> and choose which changes it watches. BWF reruns the same loader when the data changes.</p>
+        <p>When Camille posts a comment in the Journal, Alex sees it appear on the article and keeps typing in the same draft.</p>
+        <div class="example refresh-write">
+          <div class="file-name">Controller/Articles/Comments/Add.bend</div>
+          <pre class="refresh-code" tabindex="0" aria-label="Save a comment in Comments/Add.bend"><code>result &lt;- <span class="code-key">sql</span>{" \"\"\"\n  "}<span class="code-key">INSERT INTO</span>{" article_comments\n    (article_id, author_id, body)\n  "}<span class="code-key">SELECT</span>{" id, ${user}, ${body}\n  "}<span class="code-key">FROM</span>{" articles WHERE slug = ${address}\n\"\"\"\n"}<span class="code-key">return</span>{" comment_response(result, live, slug)"}</code></pre>
+        </div>
+        <a class="point-link" href={Api.url_chapter(Api.ChapterSlugSegment{"auto-refresh", Unit{}})}>Read the Auto Refresh guide</a>
+      </div>
+      <div class="example refresh-demo" data-feature-animation data-animation-duration="4200">
+        <p class="file-name">Controller/Articles/Show.bend</p>
+        <pre class="refresh-code" tabindex="0" aria-label="Enable Auto Refresh around the article loader in Articles/Show.bend"><code>Live.<mark class="refresh-call">autoRefreshWith</mark>{"(\n  Api.ArticlePageResponse<Accept.Html{}>,\n  article_filter(address, id),\n  Api.ArticlePageUnchanged{},\n  "}<span class="code-fn">load</span>{"(context, Accept.Html{}, address)\n)"}</code></pre>
+        <figure class="collab-demo" data-animation-trigger aria-label="Illustration of two Journal tabs syncing a comment">
+          <div class="collab-windows">
+            <div class="collab-window collab-author">
+              <p class="collab-tab">Camille’s tab</p>
+              <div class="collab-body">
+                <p class="collab-title">Observatory notes</p>
+                <p class="collab-message"><strong>Camille</strong><span>The photos are in.</span></p>
+                <div class="collab-compose">
+                  <span class="collab-draft-sent" aria-hidden="true">The photos are in.</span>
+                  <span class="collab-placeholder">Write a comment…</span>
+                </div>
+                <div class="collab-actions">
+                  <span class="collab-post-target"><span class="collab-post">Post</span><span class="collab-cursor" aria-hidden="true"><span>Camille</span></span></span>
+                </div>
+              </div>
+            </div>
+            <div class="collab-window collab-reader">
+              <p class="collab-tab">Alex’s tab</p>
+              <div class="collab-body">
+                <p class="collab-title">Observatory notes</p>
+                <p class="collab-message"><strong>Camille</strong><span>The photos are in.</span></p>
+                <div class="collab-compose" aria-label="Alex’s draft">I’ll add the{" "}<span class="collab-word"><span class="collab-typed"><span class="collab-letters">captions.</span><span class="collab-cursor" aria-hidden="true"><span>Alex</span></span></span></span></div>
+                <span class="collab-draft-label">Draft preserved</span>
+              </div>
+            </div>
+          </div>
+          <figcaption class="collab-status">
+            <span>WebSocket</span>
+            <span class="collab-wire" aria-hidden="true"></span>
+            <strong>Comment synced</strong>
+          </figcaption>
+        </figure>
+      </div>
+    </div>
+  </section>
+
+def htmx_section(results: HtmxDemo.Results) -> Html.Html:
+  <section class="selling-point point-htmx" id="htmx" aria-labelledby="htmx-title">
+    <div class="wrap point-layout">
+      <div class="point-copy">
+        <p class="point-name">HTMX</p>
+        <h2 id="htmx-title">Forms and links are all you need.</h2>
+        <p>BWF returns HTML. HTMX handles the rest declaratively. A few attributes tell the browser when to send a request and which part of the page to update.</p>
+        <p>Search the guide below. The form replaces the list as you type. Scroll to the last link and it loads the next chapters.</p>
+        <a class="point-link" href={Api.url_chapter(Api.ChapterSlugSegment{"htmx", Unit{}})}>Read the HTMX guide</a>
+      </div>
+      <div class="htmx-showcase">
+        {HtmxDemo.demo(results)}
+        <div class="example htmx-markup">
+          <p class="file-name">guide/HtmxDemo.bsx</p>
+          <pre tabindex="0"><code><span class="code-tag">{"<form"}</span>{" method=\"get\" action=\"/browse#htmx\"\n  hx-get=\"/browse#htmx\"\n  "}<span class="code-key">hx-trigger</span>{"=\""}<span class="code-string">input delay:300ms, submit</span>{"\"\n  hx-target=\"#htmx-results\" hx-swap=\"outerHTML show:none\"\n  hx-push-url=\"true\" hx-indicator=\"#htmx-loading\">\n  "}<span class="code-tag">{"<input"}</span>{" name=\"q\" type=\"search\" />\n"}<span class="code-tag">{"</form>"}</span></code></pre>
+          <pre tabindex="0"><code>{HtmlExample.nodes([HtmxDemo.more_link(Api.url_browse(None{}, Some{Api.BrowsePage{2, Unit{}}}))], "")}</code></pre>
+        </div>
+      </div>
+    </div>
+  </section>
+
+def framework(results: HtmxDemo.Results) -> Html.Html:
+  <div id="framework">
+    {route_section()}
+    {JournalProof.section()}
+    {query_section()}
+    {htmx_section(results)}
+    {refresh_section()}
+    {TranslationDemo.section()}
+  </div>
+
+def journal() -> Html.Html:
+  <section class="journal" id="journal" aria-labelledby="journal-title">
+    <div class="wrap journal-inner">
+      <div>
+        <h2 id="journal-title">Build the Journal.</h2>
+        <p>Run BWF’s example app and follow a feature from its route to the database. The guide walks through accounts, article publishing and comments that update live.</p>
+        <a class="button button-primary" href={Api.url_chapter(Api.ChapterSlugSegment{"journal", Unit{}})}>Start the tutorial</a>
+      </div>
+      <div class="launch">
+        <div class="launch-head">
+          <span>README.md</span>
+          <button class="copy-command" type="button" hidden>Copy commands</button>
+        </div>
+        <pre tabindex="0"><code id="launch-code">{"npm ci\nscripts/bwf install-compiler\nscripts/bwf dev"}</code></pre>
+        <p class="copy-feedback" role="status"></p>
+      </div>
+    </div>
+  </section>
+
+def page(results: HtmxDemo.Results) -> Html.Html:
+  <html lang="en">
+    <head>
+      <meta charset="utf-8" />
+      <meta name="viewport" content="width=device-width, initial-scale=1" />
+      <meta name="description" content="BWF is the Bend Web Framework. Build full-stack web apps with server-rendered BSX, PostgreSQL-checked SQL and typed OpenAPI routes." />
+      <meta name="theme-color" content="#090809" />
+      <title>BWF — The Singularity Framework</title>
+      <link rel="icon" href={Static.asset_path("singularity/mark.png")} />
+      <link rel="stylesheet" href={Static.asset_path("singularity/landing.css")} />
+      {Htmx.assets()}
+      {Html.script_module(Static.asset_path("singularity/landing.mjs"))}
+    </head>
+    <body>
+      <a class="skip-link" href="#main">Skip to content</a>
+      <header class="site-header">
+        <div class="wrap site-nav">
+          {brand()}
+          <nav aria-label="Main navigation">
+            <a href="#framework">Framework</a>
+            <a href="#journal">Journal</a>
+            <a href={url("/guide")}>Docs</a>
+          </nav>
+        </div>
+      </header>
+      <main id="main">
+        {hero()}
+        {framework(results)}
+        {journal()}
+      </main>
+      <footer class="site-footer">
+        <div class="wrap footer-inner">
+          {brand()}
+          <p>Built with Bend and BWF.</p>
+          <a href={url("/guide")}>Documentation</a>
+        </div>
+      </footer>
+    </body>
+  </html>

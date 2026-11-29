@@ -1,0 +1,539 @@
+[
+  {
+    "name": "runner reads ordered rows",
+    "sql": "SELECT name FROM typed_sql_test_items ORDER BY name",
+    "type": "List<&2, String>",
+    "rows": [
+      [
+        "First"
+      ],
+      [
+        "Second"
+      ]
+    ]
+  },
+  {
+    "name": "repeat read returns the same rows",
+    "sql": "SELECT name FROM typed_sql_test_items ORDER BY name",
+    "type": "List<&2, String>",
+    "rows": [
+      [
+        "First"
+      ],
+      [
+        "Second"
+      ]
+    ]
+  },
+  {
+    "name": "explicit rows equivalent",
+    "sql": "SELECT name FROM typed_sql_test_items ORDER BY name",
+    "type": "List<&2, String>",
+    "rows": [
+      [
+        "First"
+      ],
+      [
+        "Second"
+      ]
+    ]
+  },
+  {
+    "name": "optional row",
+    "sql": "SELECT name FROM typed_sql_test_items ORDER BY name LIMIT 1",
+    "type": "Maybe<&2, String>",
+    "rows": [
+      [
+        "First"
+      ]
+    ]
+  },
+  {
+    "name": "singleton count",
+    "sql": "SELECT COUNT(*) FROM typed_sql_test_items",
+    "type": "Sql.Integer",
+    "rows": [
+      [
+        "2"
+      ]
+    ]
+  },
+  {
+    "name": "nullable value and optional row",
+    "sql": "SELECT score FROM typed_sql_test_items WHERE id = ${Sql.Uuid{\"10000000-0000-0000-0000-000000000001\"}}",
+    "type": "Maybe<&2, Maybe<&2, Sql.Decimal>>",
+    "rows": [
+      [
+        "1.5"
+      ]
+    ]
+  },
+  {
+    "name": "optional row with a NULL value",
+    "sql": "SELECT score FROM typed_sql_test_items WHERE name = 'Second' LIMIT 1",
+    "type": "Maybe<&2, Maybe<&2, Sql.Decimal>>",
+    "rows": [
+      [
+        null
+      ]
+    ]
+  },
+  {
+    "name": "absent optional row",
+    "sql": "SELECT score FROM typed_sql_test_items WHERE name = 'Missing' LIMIT 1",
+    "type": "Maybe<&2, Maybe<&2, Sql.Decimal>>",
+    "rows": []
+  },
+  {
+    "name": "IS NULL",
+    "sql": "SELECT author_id IS NULL FROM typed_sql_test_items ORDER BY name",
+    "type": "List<&2, Bool>",
+    "rows": [
+      [
+        "f"
+      ],
+      [
+        "f"
+      ]
+    ]
+  },
+  {
+    "name": "COUNT",
+    "sql": "SELECT COUNT(*) FROM typed_sql_test_items",
+    "type": "Sql.Integer",
+    "rows": [
+      [
+        "2"
+      ]
+    ]
+  },
+  {
+    "name": "constant",
+    "sql": "SELECT 1",
+    "type": "Sql.Integer",
+    "rows": [
+      [
+        "1"
+      ]
+    ]
+  },
+  {
+    "name": "arithmetic",
+    "sql": "SELECT views + 1 FROM typed_sql_test_items ORDER BY name",
+    "type": "List<&2, Maybe<&2, Sql.Integer>>",
+    "rows": [
+      [
+        "6"
+      ],
+      [
+        "9"
+      ]
+    ]
+  },
+  {
+    "name": "CASE",
+    "sql": "SELECT CASE WHEN views > 5 THEN name ELSE 'low' END FROM typed_sql_test_items ORDER BY name",
+    "type": "List<&2, String>",
+    "rows": [
+      [
+        "low"
+      ],
+      [
+        "Second"
+      ]
+    ]
+  },
+  {
+    "name": "EXISTS",
+    "sql": "SELECT EXISTS(SELECT 1 FROM typed_sql_test_items WHERE views > 7)",
+    "type": "Bool",
+    "rows": [
+      [
+        "t"
+      ]
+    ]
+  },
+  {
+    "name": "NULL literal",
+    "sql": "SELECT NULL::text",
+    "type": "Maybe<&2, String>",
+    "rows": [
+      [
+        null
+      ]
+    ]
+  },
+  {
+    "name": "CTE projection",
+    "sql": "WITH source AS (SELECT name FROM typed_sql_test_items WHERE views > 6) SELECT name FROM source",
+    "type": "List<&2, String>",
+    "rows": [
+      [
+        "Second"
+      ]
+    ]
+  },
+  {
+    "name": "subquery projection",
+    "sql": "SELECT name FROM (SELECT name FROM typed_sql_test_items WHERE views < 6) src",
+    "type": "List<&2, String>",
+    "rows": [
+      [
+        "First"
+      ]
+    ]
+  },
+  {
+    "name": "UNION",
+    "sql": "SELECT name FROM typed_sql_test_items WHERE views > 6 UNION ALL SELECT name FROM typed_sql_test_items WHERE views < 6 ORDER BY name",
+    "type": "List<&2, String>",
+    "rows": [
+      [
+        "First"
+      ],
+      [
+        "Second"
+      ]
+    ]
+  },
+  {
+    "name": "window rank",
+    "sql": "SELECT row_number() OVER (ORDER BY name) FROM typed_sql_test_items ORDER BY name",
+    "type": "List<&2, Sql.Integer>",
+    "rows": [
+      [
+        "1"
+      ],
+      [
+        "2"
+      ]
+    ]
+  },
+  {
+    "name": "group aggregate",
+    "sql": "SELECT name, COUNT(*) FROM typed_sql_test_items GROUP BY name ORDER BY name",
+    "type": "List<&2, Sql.Pair(String, Sql.Integer)>",
+    "rows": [
+      [
+        "First",
+        "1"
+      ],
+      [
+        "Second",
+        "1"
+      ]
+    ]
+  },
+  {
+    "name": "NULLIF",
+    "sql": "SELECT NULLIF(name, 'First') FROM typed_sql_test_items ORDER BY name",
+    "type": "List<&2, Maybe<&2, String>>",
+    "rows": [
+      [
+        null
+      ],
+      [
+        "Second"
+      ]
+    ]
+  },
+  {
+    "name": "inner join",
+    "sql": "SELECT i.name, a.name FROM typed_sql_test_items i JOIN typed_sql_test_authors a ON i.author_id = a.id ORDER BY i.name",
+    "type": "List<&2, Sql.Pair(String, String)>",
+    "rows": [
+      [
+        "First",
+        "Alice"
+      ],
+      [
+        "Second",
+        "Alice"
+      ]
+    ]
+  },
+  {
+    "name": "left join",
+    "sql": "SELECT i.name, a.name FROM typed_sql_test_items i LEFT JOIN typed_sql_test_authors a ON i.author_id = a.id ORDER BY i.name",
+    "type": "List<&2, Sql.Pair(String, Maybe<&2, String>)>",
+    "rows": [
+      [
+        "First",
+        "Alice"
+      ],
+      [
+        "Second",
+        "Alice"
+      ]
+    ]
+  },
+  {
+    "name": "right join",
+    "sql": "SELECT i.name, a.name FROM typed_sql_test_items i RIGHT JOIN typed_sql_test_authors a ON i.author_id = a.id ORDER BY a.name,i.name NULLS LAST",
+    "type": "List<&2, Sql.Pair(Maybe<&2, String>, String)>",
+    "rows": [
+      [
+        "First",
+        "Alice"
+      ],
+      [
+        "Second",
+        "Alice"
+      ],
+      [
+        null,
+        "Bob"
+      ]
+    ]
+  },
+  {
+    "name": "coalesced right join",
+    "sql": "SELECT COALESCE(i.name,'(no-item)'), a.name FROM typed_sql_test_items i RIGHT JOIN typed_sql_test_authors a ON i.author_id = a.id ORDER BY a.name,i.name NULLS LAST",
+    "type": "List<&2, Sql.Pair(String, String)>",
+    "rows": [
+      [
+        "First",
+        "Alice"
+      ],
+      [
+        "Second",
+        "Alice"
+      ],
+      [
+        "(no-item)",
+        "Bob"
+      ]
+    ]
+  },
+  {
+    "name": "empty results",
+    "sql": "SELECT name FROM typed_sql_test_items WHERE views < 0",
+    "type": "List<&2, String>",
+    "rows": []
+  },
+  {
+    "name": "count over empty results",
+    "sql": "SELECT COUNT(*) FROM typed_sql_test_items WHERE views < 0",
+    "type": "Sql.Integer",
+    "rows": [
+      [
+        "0"
+      ]
+    ]
+  },
+  {
+    "name": "AND with two parameters",
+    "sql": "SELECT name FROM typed_sql_test_items WHERE views = ${Sql.Integer{\"5\"}} AND name = ${\"First\"}",
+    "type": "List<&2, String>",
+    "rows": [
+      [
+        "First"
+      ]
+    ]
+  },
+  {
+    "name": "OR with two parameters",
+    "sql": "SELECT name FROM typed_sql_test_items WHERE views = ${Sql.Integer{\"5\"}} OR views = ${Sql.Integer{\"8\"}} ORDER BY name",
+    "type": "List<&2, String>",
+    "rows": [
+      [
+        "First"
+      ],
+      [
+        "Second"
+      ]
+    ]
+  },
+  {
+    "name": "smallint",
+    "sql": "SELECT small_count FROM typed_sql_test_extras LIMIT 1",
+    "type": "Maybe<&2, Sql.Integer>",
+    "rows": [
+      [
+        "7"
+      ]
+    ]
+  },
+  {
+    "name": "bigint",
+    "sql": "SELECT big_count FROM typed_sql_test_extras LIMIT 1",
+    "type": "Maybe<&2, Sql.Integer>",
+    "rows": [
+      [
+        "1000000000"
+      ]
+    ]
+  },
+  {
+    "name": "numeric",
+    "sql": "SELECT amount FROM typed_sql_test_extras LIMIT 1",
+    "type": "Maybe<&2, Maybe<&2, Sql.Decimal>>",
+    "rows": [
+      [
+        "99.95"
+      ]
+    ]
+  },
+  {
+    "name": "boolean",
+    "sql": "SELECT active FROM typed_sql_test_extras LIMIT 1",
+    "type": "Maybe<&2, Bool>",
+    "rows": [
+      [
+        "t"
+      ]
+    ]
+  },
+  {
+    "name": "timestamp",
+    "sql": "SELECT created_at FROM typed_sql_test_extras LIMIT 1",
+    "type": "Maybe<&2, Sql.Timestamp>",
+    "rows": [
+      [
+        "2025-06-15 12:00:00+00"
+      ]
+    ]
+  },
+  {
+    "name": "date",
+    "sql": "SELECT due_date FROM typed_sql_test_extras LIMIT 1",
+    "type": "Maybe<&2, Maybe<&2, Sql.Timestamp>>",
+    "rows": [
+      [
+        "2025-06-15"
+      ]
+    ]
+  },
+  {
+    "name": "multiple scalar codecs",
+    "sql": "SELECT small_count, big_count, active FROM typed_sql_test_extras LIMIT 1",
+    "type": "Maybe<&2, Sql.Pair(Sql.Integer, Sql.Pair(Sql.Integer, Bool))>",
+    "rows": [
+      [
+        "7",
+        "1000000000",
+        "t"
+      ]
+    ]
+  },
+  {
+    "name": "integration insert returning",
+    "sql": "INSERT INTO typed_sql_test_items(id,name,views) VALUES ('10000000-0000-0000-0000-000000000003', ${\"Typed Post\"}, ${Sql.Integer{\"0\"}}) RETURNING name",
+    "type": "Maybe<&2, String>",
+    "rows": [
+      [
+        "Typed Post"
+      ]
+    ]
+  },
+  {
+    "name": "integration select after insert",
+    "sql": "SELECT name FROM typed_sql_test_items WHERE name = ${\"Typed Post\"}",
+    "type": "List<&2, String>",
+    "rows": [
+      [
+        "Typed Post"
+      ]
+    ]
+  },
+  {
+    "name": "integration parameterized update",
+    "sql": "UPDATE typed_sql_test_items SET name = ${\"After\"} WHERE id = ${Sql.Uuid{\"10000000-0000-0000-0000-000000000001\"}} RETURNING name",
+    "type": "Maybe<&2, String>",
+    "rows": [
+      [
+        "After"
+      ]
+    ]
+  },
+  {
+    "name": "integration read updated value",
+    "sql": "SELECT name FROM typed_sql_test_items WHERE id = ${Sql.Uuid{\"10000000-0000-0000-0000-000000000001\"}}",
+    "type": "Maybe<&2, String>",
+    "rows": [
+      [
+        "After"
+      ]
+    ]
+  },
+  {
+    "name": "update several fields",
+    "sql": "UPDATE typed_sql_test_items SET name = ${\"Updated\"}, views = ${Sql.Integer{\"99\"}} WHERE id = ${Sql.Uuid{\"10000000-0000-0000-0000-000000000001\"}} RETURNING name, views",
+    "type": "Maybe<&2, Sql.Pair(String, Sql.Integer)>",
+    "rows": [
+      [
+        "Updated",
+        "99"
+      ]
+    ]
+  },
+  {
+    "name": "update no matching rows",
+    "sql": "UPDATE typed_sql_test_items SET name = 'Missing' WHERE id = '00000000-0000-0000-0000-000000000000' RETURNING name",
+    "type": "Maybe<&2, String>",
+    "rows": []
+  },
+  {
+    "name": "delete using parameter",
+    "sql": "DELETE FROM typed_sql_test_items WHERE id = ${Sql.Uuid{\"10000000-0000-0000-0000-000000000001\"}} RETURNING name",
+    "type": "Maybe<&2, String>",
+    "rows": [
+      [
+        "Updated"
+      ]
+    ]
+  },
+  {
+    "name": "read after delete",
+    "sql": "SELECT name FROM typed_sql_test_items WHERE id = ${Sql.Uuid{\"10000000-0000-0000-0000-000000000001\"}}",
+    "type": "Maybe<&2, String>",
+    "rows": []
+  },
+  {
+    "name": "command without projection",
+    "sql": "DELETE FROM typed_sql_test_items WHERE name = 'Typed Post'",
+    "type": "Sql.Integer",
+    "rows": []
+  },
+  {
+    "name": "remaining rows",
+    "sql": "SELECT name FROM typed_sql_test_items ORDER BY name",
+    "type": "List<&2, String>",
+    "rows": [
+      [
+        "Second"
+      ]
+    ]
+  },
+  {
+    "name": "explicit pagination with offset",
+    "sql": "SELECT lpad(i::text,3,'0') FROM generate_series(1,100) AS i ORDER BY i LIMIT 3 OFFSET 50",
+    "type": "List<&2, Maybe<&2, String>>",
+    "rows": [
+      [
+        "051"
+      ],
+      [
+        "052"
+      ],
+      [
+        "053"
+      ]
+    ]
+  },
+  {
+    "name": "unqualified wildcard on supported columns",
+    "sql": "SELECT * FROM typed_sql_test_authors ORDER BY name",
+    "type": "List<&2, Sql.Pair(Sql.Id<\"typed_sql_test_authors\">, String)>",
+    "rows": [
+      [
+        "00000000-0000-0000-0000-000000000001",
+        "Alice"
+      ],
+      [
+        "00000000-0000-0000-0000-000000000002",
+        "Bob"
+      ]
+    ]
+  }
+]

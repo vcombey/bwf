@@ -1,0 +1,99 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "test",
+    "version": "1"
+  },
+  "paths": {
+    "/find": {
+      "get": {
+        "operationId": "find",
+        "parameters": [
+          {
+            "name": "tag",
+            "in": "query",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "name": "id",
+            "in": "query",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "format": "uint32"
+              }
+            },
+            "required": true
+          },
+          {
+            "in": "header",
+            "name": "X-Revision",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "uint32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "Link": {
+                "schema": {
+                  "type": "string"
+                },
+                "required": true
+              },
+              "X-Total": {
+                "schema": {
+                  "type": "integer",
+                  "format": "uint32"
+                }
+              }
+            }
+          },
+          "2XX": {
+            "description": "other success"
+          },
+          "default": {
+            "description": "unmatched"
+          }
+        }
+      }
+    },
+    "/issue": {
+      "post": {
+        "operationId": "issue",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/vnd.bwf.issue+json": {
+              "schema": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/vnd.bwf.issue+json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

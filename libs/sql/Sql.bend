@@ -1,0 +1,397 @@
+import Base
+import ../postgres_runtime/Postgres.bend as Pg
+import ../json/Json.bend as Json
+import ../http/Text.bend as Text
+
+def Row() -> Data:
+  List<&2, Maybe<&2, String>>
+
+def Rows() -> Data:
+  List<&2, Row>
+
+def Pair(-A: Data, -B: Data) -> Data:
+  Sigma<&2, &2, A, _ => B>
+
+type Query<-P: Data, -R: Data> is Type:
+  Query{sql: String, encode: P -> List<&2, Maybe<&2, String>>, decode: Row -> Result<&2, &2, String, R>}
+
+def first(result: Result<&1, &1, U32 & String, List<&2, Rows>>) -> Result<&2, &2, String, Rows>:
+  match result:
+    case Fail{(code, message)}: Fail{message}
+    case Done{rows <> Nil{}}: Done{rows}
+    case Done{_}: Fail{"Expected one SQL result"}
+
+def query(database: String, sql: String, params: List<&2, Maybe<&2, String>>) -> IO(Result<&2, &2, String, Rows>):
+  do IO<Result<&2, &2, String, Rows>>:
+    result : Result<&1, &1, U32 & String, List<&2, Rows>> <- Pg.transaction(database, [Pg.Statement{sql, params}])
+    return first(result)
+
+def checked_query(database: String, sql: String, params: List<&2, Maybe<&2, String>>, parameter_oids: List<&2, U32>, columns: List<&2, Pg.Column>, cardinality: Pg.Cardinality) -> IO(Result<&2, &2, String, Rows>):
+  do IO<Result<&2, &2, String, Rows>>:
+    result : Result<&1, &1, U32 & String, List<&2, Rows>> <- Pg.transaction_with_contract(database, [Pg.Statement{sql, params}], Some{Pg.Contract{parameter_oids, columns, cardinality}})
+    return first(result)
+
+def observed_query(database: String, sql: String, params: List<&2, Maybe<&2, String>>, reads: List<&2, String>, contract: Maybe<&2, Pg.Contract>) -> IO(Result<&2, &2, String, Rows>):
+  do IO<Result<&2, &2, String, Rows>>:
+    result : Result<&1, &1, U32 & String, List<&2, Rows>> <- Pg.transaction_with_contract(database, [Pg.Statement{sql, params}], contract)
+    return first(result)
+
+def checked_typed_query(database: String, sql: String, params: List<&2, Maybe<&2, String>>, contract: Pg.Contract) -> IO(Result<&2, &2, String, Rows>):
+  do IO<Result<&2, &2, String, Rows>>:
+    result : Result<&1, &1, U32 & String, List<&2, Rows>> <- Pg.transaction_with_contract(database, [Pg.Statement{sql, params}], Some{contract})
+    return first(result)
+
+# Distinct wrappers retain PostgreSQL precision and prevent mixing scalar kinds.
+type Integer is Data:
+  Integer{decimal: String}
+
+type Decimal is Data:
+  Decimal{decimal: String}
+
+type Uuid is Data:
+  Uuid{value: String}
+
+type Timestamp is Data:
+  Timestamp{value: String}
+
+type Id<-table: String> is Data:
+  Id{value: String}
+
+type Bytes is Data:
+  Bytes{hex: String}
+
+type Enum<-name: String> is Data:
+  Enum{label: String}
+
+type JsonText is Data:
+  JsonText{value: String}
+
+def text_cell(cell: Maybe<&2, String>) -> Result<&2, &2, String, String>:
+  match cell:
+    case None{}: Fail{"Unexpected SQL NULL"}
+    case Some{value}: Done{value}
+
+def boolean_value(value: String) -> Result<&2, &2, String, Bool>:
+  match value:
+    case SCon{'t', SNil{}}: Done{True{}}
+    case SCon{'f', SNil{}}: Done{False{}}
+    case _: Fail{"Invalid PostgreSQL boolean"}
+
+def boolean_cell(cell: Maybe<&2, String>) -> Result<&2, &2, String, Bool>:
+  do Result<&2, &2, String, Bool>:
+    value : String <- text_cell(cell)
+    boolean_value(value)
+
+def integer_cell(cell: Maybe<&2, String>) -> Result<&2, &2, String, Integer>:
+  do Result<&2, &2, String, Integer>:
+    value : String <- text_cell(cell)
+    return Integer{value}
+
+def decimal_cell(cell: Maybe<&2, String>) -> Result<&2, &2, String, Decimal>:
+  do Result<&2, &2, String, Decimal>:
+    value : String <- text_cell(cell)
+    return Decimal{value}
+
+def uuid_cell(cell: Maybe<&2, String>) -> Result<&2, &2, String, Uuid>:
+  do Result<&2, &2, String, Uuid>:
+    value : String <- text_cell(cell)
+    return Uuid{value}
+
+def timestamp_cell(cell: Maybe<&2, String>) -> Result<&2, &2, String, Timestamp>:
+  do Result<&2, &2, String, Timestamp>:
+    value : String <- text_cell(cell)
+    return Timestamp{value}
+
+def id_cell(-table: String, cell: Maybe<&2, String>) -> Result<&2, &2, String, Id<table>>:
+  do Result<&2, &2, String, Id<table>>:
+    value : String <- text_cell(cell)
+    return Id{value}
+
+def enum_cell(-name: String, cell: Maybe<&2, String>) -> Result<&2, &2, String, Enum<name>>:
+  do Result<&2, &2, String, Enum<name>>:
+    value : String <- text_cell(cell)
+    return Enum{value}
+
+def bytes_cell(cell: Maybe<&2, String>) -> Result<&2, &2, String, Bytes>:
+  match cell:
+    case Some{SCon{'\\', SCon{'x', hex}}}: Done{Bytes{hex}}
+    case _: Fail{"Expected hexadecimal PostgreSQL bytea"}
+
+def json_cell(cell: Maybe<&2, String>) -> Result<&2, &2, String, Json.Json>:
+  do Result<&2, &2, String, Json.Json>:
+    value : String <- text_cell(cell)
+    Json.parse(value)
+
+def array_items(value: Json.Json) -> Result<&2, &2, String, List<&2, Json.Json>>:
+  match value:
+    case Json.Arr{items}: Done{items}
+    case _: Fail{"Invalid PostgreSQL array result"}
+
+def array_escape(text: String) -> String:
+  match text:
+    case SNil{}: ""
+    case SCon{'\\', tail}: "\\\\" ++ array_escape(tail)
+    case SCon{'"', tail}: "\\\"" ++ array_escape(tail)
+    case SCon{c, tail}: SCon{c, array_escape(tail)}
+
+def array_element(value: Maybe<&2, String>) -> String:
+  match value:
+    case None{}: "NULL"
+    case Some{text}: "\"" ++ array_escape(text) ++ "\""
+
+def array_join(items: List<&2, Maybe<&2, String>>) -> String:
+  match items:
+    case Nil{}: ""
+    case item <> Nil{}: array_element(item)
+    case item <> rest: array_element(item) ++ "," ++ array_join(rest)
+
+def Outcome(-R: Data) -> Data:
+  Result<&2, &2, String, R>
+
+def application_query(sql: String, params: List<&2, Maybe<&2, String>>, reads: List<&2, String>, contract: Maybe<&2, Pg.Contract>) -> IO(Outcome(Rows)):
+  do IO<Outcome(Rows)>:
+    reply : Pg.Reply <- Pg.pool_native(11, 0, 1, "",
+      Pg.native_requests([Pg.Request{Pg.Statement{sql, params}, contract}]))
+    return first(Pg.tables(reply))
+
+def application_typed_query(sql: String, params: List<&2, Maybe<&2, String>>, contract: Pg.Contract) -> IO(Outcome(Rows)):
+  application_query(sql, params, [], Some{contract})
+
+type Pool is Data:
+  Pool{handle: U32}
+
+type Connection is Data:
+  Connection{handle: U32}
+
+type Session<-R: Data> is Type:
+  Session{run: Connection -> IO(Outcome(R))}
+
+type Statement<-R: Data> is Type:
+  Statement{request: Pg.Request, decode: Rows -> Outcome(R)}
+
+type Pipeline<-R: Data> is Type:
+  Pipeline{requests: List<&2, Pg.Request>, decode: Pg.Tables -> Outcome(Pair(R, Pg.Tables))}
+
+def Session.run(-R: Data, action: Session<R>, connection: Connection) -> IO(Outcome(R)):
+  Session{invoke} = action
+  invoke(connection)
+
+def Session.pure(-R: Data, value: R) -> Session<R>:
+  Session{_ => do IO<Outcome(R)>: return Done{value}}
+
+def Session.next(-A: Data, -B: Data, next: A -> Session<B>, connection: Connection, result: Outcome(A)) -> IO(Outcome(B)):
+  match result:
+    case Fail{error}:
+      do IO<Outcome(B)>:
+        return Fail{error}
+    case Done{value}: Session.run(B, next(value), connection)
+
+def Session.bind(-A: Data, -B: Data, step: Session<A>, next: A -> Session<B>) -> Session<B>:
+  Session{+connection => IO.bind(Outcome(A), Outcome(B), Session.run(A, step, connection), Session.next(A, B, next, connection))}
+
+def Session.fail(-R: Data, error: String) -> Session<R>:
+  Session{_ => do IO<Outcome(R)>: return Fail{error}}
+
+def Session.connection() -> Session<Connection>:
+  Session{connection => do IO<Outcome(Connection)>: return Done{connection}}
+
+def Session.lift(-R: Data, operation: IO(R)) -> Session<R>:
+  Session{_ => IO.bind(R, Outcome(R), operation, value => do IO<Outcome(R)>: return Done{value})}
+
+def finish_pool(-R: Data, result: Outcome(R), closed: Outcome(Unit)) -> Outcome(R):
+  match result closed:
+    case Fail{error} _: Fail{error}
+    case Done{_} Fail{error}: Fail{error}
+    case Done{value} Done{_}: Done{value}
+
+def unit_reply(reply: Pg.Reply) -> Outcome(Unit):
+  match reply:
+    case Fail{(_, error)}: Fail{error}
+    case Done{_}: Done{Unit{}}
+
+def finish_transaction(-R: Data, +handle: U32, result: Outcome(R)) -> IO(Outcome(R)):
+  match result:
+    case Fail{error}:
+      do IO<Outcome(R)>:
+        _ : Pg.Reply <- Pg.pool_native(3, handle, 0, "", [])
+        return Fail{error}
+    case Done{value}:
+      do IO<Outcome(R)>:
+        reply : Pg.Reply <- Pg.pool_native(3, handle, 1, "", [])
+        return finish_pool(R, Done{value}, unit_reply(reply))
+
+def run_transaction(-R: Data, action: Session<R>, acquired: Pg.Reply) -> IO(Outcome(R)):
+  match acquired:
+    case Fail{(_, error)}:
+      do IO<Outcome(R)>:
+        return Fail{error}
+    case Done{(+handle, _)}:
+      do IO<Outcome(R)>:
+        result : Outcome(R) <- Session.run(R, action, Connection{handle})
+        finish_transaction(R, handle, result)
+
+def transaction(-R: Data, pool: Pool, action: Session<R>) -> IO(Outcome(R)):
+  Pool{handle} = pool
+  IO.bind(Pg.Reply, Outcome(R), Pg.pool_native(2, handle, 0, "", []), run_transaction(R, action))
+
+def application_transaction(-R: Data, action: Session<R>) -> IO(Outcome(R)):
+  IO.bind(Pg.Reply, Outcome(R), Pg.pool_native(12, 0, 0, "", []), run_transaction(R, action))
+
+def savepoint_outcome(-R: Data, result: Outcome(R), reply: Pg.Reply) -> Outcome(Outcome(R)):
+  match reply:
+    case Fail{(_, error)}: Fail{error}
+    case Done{(0, _)}: Done{result}
+    case Done{_}: Done{Fail{"PostgreSQL nested transaction already failed"}}
+
+def end_savepoint(-R: Data, handle: U32, commit: U32, result: Outcome(R)) -> IO(Outcome(Outcome(R))):
+  do IO<Outcome(Outcome(R))>:
+    reply : Pg.Reply <- Pg.pool_native(9, handle, commit, "", [])
+    return savepoint_outcome(R, result, reply)
+
+def finish_savepoint(-R: Data, handle: U32, result: Outcome(R)) -> IO(Outcome(Outcome(R))):
+  match result:
+    case Fail{error}: end_savepoint(R, handle, 0, Fail{error})
+    case Done{value}: end_savepoint(R, handle, 1, Done{value})
+
+def run_savepoint(-R: Data, action: Session<R>, started: Pg.Reply) -> IO(Outcome(Outcome(R))):
+  match started:
+    case Fail{(_, error)}:
+      do IO<Outcome(Outcome(R))>:
+        return Fail{error}
+    case Done{(+handle, _)}:
+      do IO<Outcome(Outcome(R))>:
+        result : Outcome(R) <- Session.run(R, action, Connection{handle})
+        finish_savepoint(R, handle, result)
+
+def open_savepoint(-R: Data, action: Session<R>, connection: Connection) -> IO(Outcome(Outcome(R))):
+  Connection{handle} = connection
+  IO.bind(Pg.Reply, Outcome(Outcome(R)), Pg.pool_native(8, handle, 0, "", []), run_savepoint(R, action))
+
+def Session.attempt(-R: Data, action: Session<R>) -> Session<Outcome(R)>:
+  Session{connection => open_savepoint(R, action, connection)}
+
+def flatten_savepoint(-R: Data, result: Outcome(Outcome(R))) -> Outcome(R):
+  match result:
+    case Fail{error}: Fail{error}
+    case Done{inner}: inner
+
+def nested_transaction_on(-R: Data, action: Session<R>, connection: Connection) -> IO(Outcome(R)):
+  do IO<Outcome(R)>:
+    result : Outcome(Outcome(R)) <- open_savepoint(R, action, connection)
+    return flatten_savepoint(R, result)
+
+def Session.transaction(-R: Data, action: Session<R>) -> Session<R>:
+  Session{connection => nested_transaction_on(R, action, connection)}
+
+def decode_statement(-R: Data, decode: Rows -> Outcome(R), result: Outcome(Rows)) -> Outcome(R):
+  match result:
+    case Fail{error}: Fail{error}
+    case Done{rows}: decode(rows)
+
+def execute_on(-R: Data, request: Pg.Request, decode: Rows -> Outcome(R), connection: Connection) -> IO(Outcome(R)):
+  Connection{handle} = connection
+  do IO<Outcome(R)>:
+    reply : Pg.Reply <- Pg.pool_native(4, handle, 0, "", Pg.native_requests([request]))
+    return decode_statement(R, decode, first(Pg.tables(reply)))
+
+def execute(-R: Data, statement: Statement<R>) -> Session<R>:
+  Statement{request, decode} = statement
+  Session{connection => execute_on(R, request, decode, connection)}
+
+def run(-R: Data, pool: Pool, statement: Statement<R>) -> IO(Outcome(R)):
+  transaction(R, pool, execute(R, statement))
+
+def match_pool(reply: Pg.Reply) -> Outcome(Pool):
+  match reply:
+    case Fail{(_, error)}: Fail{error}
+    case Done{(handle, _)}: Done{Pool{handle}}
+
+def open_pool(database: String, size: U32) -> IO(Outcome(Pool)):
+  do IO<Outcome(Pool)>:
+    reply : Pg.Reply <- Pg.pool_native(0, 0, size, database, [])
+    return match_pool(reply)
+
+def close_pool(pool: Pool) -> IO(Outcome(Unit)):
+  Pool{handle} = pool
+  do IO<Outcome(Unit)>:
+    reply : Pg.Reply <- Pg.pool_native(1, handle, 0, "", [])
+    return unit_reply(reply)
+
+def using_pool(-R: Data, use: @+pool: Pool -> IO(Outcome(R)), opened: Outcome(Pool)) -> IO(Outcome(R)):
+  match opened:
+    case Fail{error}:
+      do IO<Outcome(R)>:
+        return Fail{error}
+    case Done{+pool}:
+      do IO<Outcome(R)>:
+        result : Outcome(R) <- use(pool)
+        closed : Outcome(Unit) <- close_pool(pool)
+        return finish_pool(R, result, closed)
+
+def with_pool(-R: Data, database: String, size: U32, use: @+pool: Pool -> IO(Outcome(R))) -> IO(Outcome(R)):
+  IO.bind(Outcome(Pool), Outcome(R), open_pool(database, size), using_pool(R, use))
+
+# Install one database pool for the lifetime of the application callback.
+def with_application_pool(-R: Data, database: String, size: U32, use: @+pool: Pool -> IO(Outcome(R))) -> IO(Outcome(R)):
+  do IO<Outcome(R)>:
+    reply : Pg.Reply <- Pg.pool_native(10, 0, size, database, [])
+    using_pool(R, use, match_pool(reply))
+
+def cancel(connection: Connection) -> IO(Outcome(Unit)):
+  Connection{handle} = connection
+  do IO<Outcome(Unit)>:
+    reply : Pg.Reply <- Pg.pool_native(6, handle, 0, "", [])
+    return unit_reply(reply)
+
+def pipeline_decode(-R: Data, decode: Rows -> Outcome(R), tables: Pg.Tables) -> Outcome(Pair(R, Pg.Tables)):
+  match tables:
+    case Nil{}: Fail{"Missing SQL pipeline result"}
+    case rows <> rest:
+      do Result<&2, &2, String, Pair(R, Pg.Tables)>:
+        value : R <- decode(rows)
+        return (value, rest)
+
+def pipeline_statement(-R: Data, statement: Statement<R>) -> Pipeline<R>:
+  Statement{request, decode} = statement
+  Pipeline{[request], pipeline_decode(R, decode)}
+
+def pipeline_pair_result(-A: Data, -B: Data, a: A, right_result: Pair(B, Pg.Tables)) -> Pair(Pair(A, B), Pg.Tables):
+  (b, rest) = right_result
+  ((a, b), rest)
+
+def pipeline_pair_right(-A: Data, -B: Data, left_result: Pair(A, Pg.Tables), right: Pg.Tables -> Outcome(Pair(B, Pg.Tables))) -> Outcome(Pair(Pair(A, B), Pg.Tables)):
+  (a, remaining) = left_result
+  do Result<&2, &2, String, Pair(Pair(A, B), Pg.Tables)>:
+    right_result : Pair(B, Pg.Tables) <- right(remaining)
+    return pipeline_pair_result(A, B, a, right_result)
+
+def pipeline_pair_decode(-A: Data, -B: Data, left: Pg.Tables -> Outcome(Pair(A, Pg.Tables)), right: Pg.Tables -> Outcome(Pair(B, Pg.Tables)), tables: Pg.Tables) -> Outcome(Pair(Pair(A, B), Pg.Tables)):
+  do Result<&2, &2, String, Pair(Pair(A, B), Pg.Tables)>:
+    left_result : Pair(A, Pg.Tables) <- left(tables)
+    pipeline_pair_right(A, B, left_result, right)
+
+def pipeline_pair(-A: Data, -B: Data, left: Pipeline<A>, right: Pipeline<B>) -> Pipeline<Pair(A, B)>:
+  Pipeline{first_requests, first_decode} = left
+  Pipeline{next_requests, next_decode} = right
+  Pipeline{List.append(&2, Pg.Request, first_requests, next_requests), pipeline_pair_decode(A, B, first_decode, next_decode)}
+
+def pipeline_end(-R: Data, result: Outcome(Pair(R, Pg.Tables))) -> Outcome(R):
+  match result:
+    case Fail{error}: Fail{error}
+    case Done{(value, Nil{})}: Done{value}
+    case Done{_}: Fail{"Unexpected extra SQL pipeline result"}
+
+def pipeline_outcome(-R: Data, decode: Pg.Tables -> Outcome(Pair(R, Pg.Tables)), reply: Pg.Reply) -> Outcome(R):
+  match reply:
+    case Fail{(_, error)}: Fail{error}
+    case Done{(_, tables)}: pipeline_end(R, decode(tables))
+
+def pipeline_on(-R: Data, requests: List<&2, Pg.Request>, decode: Pg.Tables -> Outcome(Pair(R, Pg.Tables)), connection: Connection) -> IO(Outcome(R)):
+  Connection{handle} = connection
+  do IO<Outcome(R)>:
+    reply : Pg.Reply <- Pg.pool_native(5, handle, 0, "", Pg.native_requests(requests))
+    return pipeline_outcome(R, decode, reply)
+
+def pipeline(-R: Data, queries: Pipeline<R>) -> Session<R>:
+  Pipeline{requests, decode} = queries
+  Session{connection => pipeline_on(R, requests, decode, connection)}

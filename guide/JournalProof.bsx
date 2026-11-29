@@ -1,0 +1,27 @@
+import Base
+import ../libs/html/Html.bend as Html
+import ../libs/http/Text.bend as Text
+
+def section() -> Html.Html:
+  <section class="selling-point point-proofs" id="proofs" aria-labelledby="proofs-title">
+    <div class="wrap point-layout">
+      <div class="point-copy">
+        <p class="point-name">Dependent types</p>
+        <h2 id="proofs-title">Let your agent prove laws about your code.</h2>
+        <p>A test checks the inputs you give it. With Bend’s dependent types, you can write a law and ask your agent to prove it. Once Bend checks the proof, the law holds for every input it covers.</p>
+        <p>The Journal’s law says that two different article slugs must encode to different strings. Keeping only the first five characters can give different slugs the same encoding. Bend then rejects the proof.</p>
+      </div>
+      <div class="example contract-demo proof-example" data-feature-animation data-animation-duration="4900" data-mismatch-type="String.take(value, 5n)" data-failed-status="Proof failed">
+        <p class="file-name">generated/openapi/openapi.yaml.bend</p>
+        <pre tabindex="0" aria-label="Article slug encoder"><code><span class="code-key">def</span> <span class="code-fn">encode_ArticleSlug</span>{"(v: ArticleSlug) -> String:\n  ArticleSlug{value, _} = v\n  "}<span class="contract-input proof-value">Url.string(value)</span></code></pre>
+        <div class="contract-heading">
+          <p class="file-name">LAWS.bend</p>
+          <span class="contract-status">Proof passed</span>
+        </div>
+        <pre class="journal-law" tabindex="0" aria-label="Journal slug law"><code><span class="code-key">law</span> <span class="code-fn">article_slug_encoding_is_injective</span>{":\n  "}<span class="code-key">for</span>{" left: "}<span class="code-type">Api.ArticleSlug</span>{"\n  "}<span class="code-key">for</span>{" right: "}<span class="code-type">Api.ArticleSlug</span>{"\n  "}<span class="code-key">for</span>{" same: {Api.encode_ArticleSlug(left)\n          == Api.encode_ArticleSlug(right) : String}\n  {slug_text(left) == slug_text(right) : String}"}</code></pre>
+        <p class="file-name">PROOF.bend</p>
+        <pre tabindex="0" aria-label="Journal slug proof"><code><span class="code-key">def</span> <span class="code-fn">Laws.article_slug_encoding_is_injective</span>{"(left, right, same):\n  "}<span class="code-key">match</span>{" left:\n    "}<span class="code-key">case</span>{" Api.ArticleSlug{a, _}:\n      "}<span class="code-key">match</span>{" right:\n        "}<span class="code-key">case</span>{" Api.ArticleSlug{b, _}: "}<span class="code-param">same</span></code></pre>
+        <p class="proof-explanation">With the original encoder, the premise reduces to <code>a == b</code>, exactly the required proof. Equality of two five-character prefixes cannot prove that.</p>
+      </div>
+    </div>
+  </section>

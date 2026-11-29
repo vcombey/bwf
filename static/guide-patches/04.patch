@@ -1,0 +1,42 @@
+diff --git a/examples/canonical/Web/View/Article.bsx b/examples/canonical/Web/View/Article.bsx
+index 69f4055..97f7b89 100644
+--- a/examples/canonical/Web/View/Article.bsx
++++ b/examples/canonical/Web/View/Article.bsx
+@@ -33,5 +33,6 @@ def content(+slug: Api.ArticleSlug, entry: Journal.Entry, rows: List<&2, Journal
+     </header>
+     <div class="reading">
+       <div class="markdown whitespace-pre-wrap">{body}</div>
++      <div class="tags">{Feed.tag_links(String.split(tags, ','))}</div>
+     </div>
+   </>
+diff --git a/examples/canonical/Web/View/Feed.bsx b/examples/canonical/Web/View/Feed.bsx
+index 5084274..52fe707 100644
+--- a/examples/canonical/Web/View/Feed.bsx
++++ b/examples/canonical/Web/View/Feed.bsx
+@@ -34,6 +34,7 @@ def card(entry: Journal.Entry, signed_in: Bool) -> Html.Html:
+     </div>
+     <h2>{article_link(Api.make_ArticleSlug(slug), title)}</h2>
+     <p>{description}</p>
++    <div class="tags">{tag_links(String.split(tags, ','))}</div>
+   </article>
+ 
+ def cards(rows: List<&2, Journal.Entry>, +signed_in: Bool, fuel: Nat) -> Html.Html:
+@@ -62,6 +63,7 @@ def list_content(+rows: List<&2, Journal.Entry>, signed_in: Bool, +pages: Pages.
+     case _:
+       <>
+         {cards(rows, signed_in, 10n)}
++        <div class="pagination">{previous(pages, page)}{next(pages, page, Nat.is_gt(List.length(&2, Journal.Entry, rows), 10n))}</div>
+       </>
+ 
+ 
+diff --git a/examples/canonical/Web/View/Home.bsx b/examples/canonical/Web/View/Home.bsx
+index 5b5f430..346d25b 100644
+--- a/examples/canonical/Web/View/Home.bsx
++++ b/examples/canonical/Web/View/Home.bsx
+@@ -21,5 +21,6 @@ def page(rows: List<&2, Journal.Entry>, tags: List<&2, String>, +signed_in: Bool
+         </nav>
+         {Feed.list(rows, signed_in, pages, page)}
+       </section>
++      <aside class="topic-panel"><h2>Popular tags</h2><div class="tags">{Feed.tag_links(tags)}</div></aside>
+     </div>
+   </>

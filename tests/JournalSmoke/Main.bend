@@ -1,0 +1,339 @@
+import Base
+import ./Client.bend as C
+import ../Probe.bend as Probe
+import ../../scripts/Tooling/Host.bend as Host
+import ../../scripts/Tooling/Document.bend as Doc
+import ../../scripts/Tooling/Syntax.bend as Lex
+import ../../libs/http/Text.bend as Text
+
+def free_port() -> IO(Result<&1, &1, U32 & String, U32>):
+  import "./port.c"
+
+def occurrences(page: String, key: String) -> Nat:
+  List.length(&2, String, C.values(page, key))
+
+def layout(+page: String, title: String) -> IO(Unit):
+  Probe.expect(String.starts_with(page, "<!doctype html><html lang=\"en\">") &&
+    Nat.is_eq(occurrences(page, "<!doctype html>"), 1n) && Nat.is_eq(occurrences(page, "<main>"), 1n) &&
+    Nat.is_eq(occurrences(page, "<nav lang=\"en\" aria-label=\"Main navigation\" class=\"flex items-center gap-6\">"), 1n) &&
+    String.contains(page, "<title>" ++ title ++ "</title>") && String.contains(page, "<link rel=\"stylesheet\" href=\"/static/app.css\">"), "Incorrect Journal layout")
+
+def no_cookie(r: C.Reply) -> IO(Unit):
+  Probe.expect(String.is_empty(C.header(r, "set-cookie")), "Unexpected session cookie")
+
+def bad_queries(xs: List<&2, String>, +guest: C.Client) -> IO(Unit):
+  match xs:
+    case Nil{}:
+      do IO<Unit>:
+        return Unit{}
+    case q <> rest:
+      do IO<Unit>:
+        r : C.Reply <- C.get(guest, "/?" ++ q, "400")
+        no_cookie(r)
+        bad_queries(rest, guest)
+
+def allowed(header: String) -> Bool:
+  +names = String.split(header, ',')
+  +trimmed = Doc.map2(~String, ~String, ~String.trim, names)
+  Nat.is_eq(List.length(&2, String, trimmed), 3n) && List.contains(~String, ~String.eq, trimmed, "GET") &&
+    List.contains(~String, ~String.eq, trimmed, "HEAD") && List.contains(~String, ~String.eq, trimmed, "POST")
+
+def error_pages(+guest: C.Client) -> IO(Unit):
+  do IO<Unit>:
+    +missing : C.Reply <- C.get(guest, "/does-not-exist", "404")
+    Probe.expect(String.eq(C.header(missing, "vary"), "Accept-Language, Accept") && String.contains(C.body(missing), "<title>Page not found · Journal</title>"), "Expected the Journal 404 view")
+    +json : C.Reply <- C.request_with_headers(guest, "GET", "/does-not-exist", [], ["Accept: application/json"], "404")
+    Probe.expect(String.eq(C.header(json, "content-type"), "application/json; charset=utf-8") &&
+      String.eq(C.body(json), "{\"statusCode\":404,\"message\":\"Not found\"}"), "Expected a JSON 404")
+    plain : C.Reply <- C.request_with_headers(guest, "GET", "/does-not-exist", [], ["Accept: text/plain"], "404")
+    Probe.expect(String.eq(C.body(plain), "Not found"), "Expected a plain-text fallback")
+    empty : C.Reply <- C.request_with_headers(guest, "GET", "/does-not-exist", [], ["Accept: application/xml"], "404")
+    Probe.expect(String.is_empty(C.body(empty)), "Expected a 404 with an empty body")
+    +failure : C.Reply <- C.get(guest, "/login", "500")
+    +page : String = C.body(failure)
+    Probe.expect(String.contains(page, "<title>Journal unavailable</title>") &&
+      Bool.not(String.contains(page, "Main navigation")) && String.eq(C.header(failure, "vary"), "Accept-Language, Accept"), "Expected the standalone Journal 500 view")
+
+def offline(+guest: C.Client) -> IO(Unit):
+  do IO<Unit>:
+    +health : C.Reply <- C.get(guest, "/healthz", "200")
+    no_cookie(health)
+    Probe.expect(String.eq(C.body(health), "ok"), "Unexpected health response")
+    +head : C.Reply <- C.request(guest, "HEAD", "/healthz", [], "200")
+    Probe.expect(String.is_empty(C.body(head)) && String.eq(C.header(head, "content-length"), "2"), "Invalid HEAD response")
+    _ : C.Reply <- C.get(guest, "/api/articles", "404")
+    _ : C.Reply <- C.get(guest, "/docs/openapi.json", "404")
+    +swagger : C.Reply <- C.get(guest, "/docs", "200")
+    no_cookie(swagger)
+    +page : String = C.body(swagger)
+    Probe.expect(String.starts_with(page, "<!doctype html><html lang=\"en\">") &&
+      Nat.is_eq(occurrences(page, "<!doctype html>"), 1n), "Invalid standalone Swagger document")
+    C.contains(page, "<title>API documentation</title>", True{})
+    C.contains(page, "id=\"swagger-ui\" data-openapi=", True{})
+    C.contains(page, "/static/swagger-ui/swagger-ui.css", True{})
+    C.contains(page, "/static/app.css", False{})
+    C.contains(page, "aria-label=\"Main navigation\"", False{})
+    C.contains(page, "&quot;/healthz&quot;", True{})
+    C.contains(page, "A published Journal article with favorite information for the signed-in reader.", True{})
+    C.contains(page, "Public identifier used in the article URL.", True{})
+    C.contains(page, "data-submit-methods=\"GET\"", True{})
+    _ : C.Reply <- C.request(guest, "HEAD", "/static/swagger-ui/swagger-ui.css", [], "200")
+    _ : C.Reply <- C.request(guest, "HEAD", "/static/swagger-ui/swagger-ui-bundle.js", [], "200")
+    _ : C.Reply <- C.request(guest, "HEAD", "/static/swagger-ui/swagger-ui-init.js", [], "200")
+    bad_queries(["page=wrong", "page=4294967296", "page=0&page=1", "feed=typo"], guest)
+    +css : C.Reply <- C.get(guest, "/static/app.css", "200")
+    no_cookie(css)
+    +styles : String = C.body(css)
+    Probe.expect(String.eq(C.header(css, "content-type"), "text/css; charset=utf-8") && String.contains(styles, ".flex{display:flex}") &&
+      String.contains(styles, ".gap-6{") && String.contains(styles, ".whitespace-pre-wrap{white-space:pre-wrap}") &&
+      Bool.not(String.contains(styles, "@import \"tailwindcss")), "Unexpected Tailwind stylesheet")
+    error_pages(guest)
+    method : C.Reply <- C.request(guest, "PUT", "/login", [], "405")
+    Probe.expect(allowed(C.header(method, "allow")), "Invalid Allow header")
+    +redirect : C.Reply <- C.get(guest, "/articles/new", "303")
+    no_cookie(redirect)
+    Probe.expect(String.eq(C.header(redirect, "location"), "/login"), "Expected login redirect")
+    unavailable : C.Reply <- C.request_with_headers(guest, "GET", "/article/unknown", [], ["Accept: application/xml"], "406")
+    Probe.expect(String.eq(C.header(unavailable, "vary"), "Accept"), "Expected negotiation before opening a database session")
+    IO.print("PASS routing, HEAD and session-free endpoints with PostgreSQL unavailable")
+
+def password() -> String:
+  "password=correct horse battery staple"
+
+def tokens(xs: List<&2, String>, +value: String) -> Bool:
+  match xs:
+    case Nil{}: True{}
+    case x <> rest: String.eq(x, value) && tokens(rest, value)
+
+def check_token(+page: String, +token: String, unique: Bool) -> IO(Unit):
+  +xs = C.values(page, C.token_field())
+  Probe.expect(Bool.not(String.is_empty(token) || List.is_empty(&2, String, xs)) && tokens(xs, token) &&
+    (Bool.not(unique) || Nat.is_eq(List.length(&2, String, xs), 1n)), "Unexpected CSRF token in form")
+
+def register(+alice: C.Client, name: String, +email: String) -> IO(Unit):
+  do IO<Unit>:
+    +home : String <- C.page(alice, "/")
+    layout(home, "Bwf / Journal")
+    C.contains(home, "name=\"_csrf\"", False{})
+    _ : C.Reply <- C.get(alice, "/healthz", "200")
+    _ : C.Reply <- C.get(alice, "/does-not-exist", "404")
+    _ : C.Reply <- C.request(alice, "DELETE", "/articles", [], "405")
+    _ : C.Reply <- C.request(alice, "POST", "/articles/new", [], "405")
+    +login : C.Reply <- C.get(alice, "/login", "200")
+    layout(C.body(login), "Sign in")
+    +anonymous : String <- C.saved(alice, "cookie")
+    +csrf : String <- C.saved(alice, "csrf")
+    check_token(C.body(login), csrf, True{})
+    +cookie : String = C.header(login, "set-cookie")
+    Probe.expect(String.contains(cookie, "HttpOnly") && String.contains(cookie, "SameSite=Lax"), "Missing cookie attributes")
+    _ : C.Reply <- C.request(alice, "POST", "/articles", [], "400")
+    _ : C.Reply <- C.request(alice, "POST", "/articles", ["title=Missing CSRF"], "403")
+    redirect : C.Reply <- C.post(alice, "/articles", ["title=Anonymous"], "303")
+    unchanged : String <- C.saved(alice, "cookie")
+    Probe.expect(String.eq(C.header(redirect, "location"), "/login") && String.eq(unchanged, anonymous), "Expected anonymous redirect")
+    _ : C.Reply <- C.request(alice, "POST", "/register", ["email=" ++ email, password()], "403")
+    success : C.Reply <- C.post(alice, "/register", ["username=" ++ name, "email=" ++ email, password()], "303")
+    changed : String <- C.saved(alice, "cookie")
+    Probe.expect(String.is_empty(C.body(success)) && Bool.not(String.eq(changed, anonymous)), "Registration must rotate the session")
+    +page : String <- C.page(alice, "/articles/new")
+    layout(page, "Write an article")
+    +new : String <- C.saved(alice, "csrf")
+    Probe.expect(Bool.not(String.eq(new, csrf)), "Registration must rotate CSRF")
+    check_token(page, new, True{})
+    _ : C.Reply <- C.post(alice, "/articles", ["title=", "body="], "422")
+    return Unit{}
+
+def payload() -> String:
+  "<script>alert('x')</script> café 😀"
+
+def hex_chars(s: String) -> Bool:
+  match s:
+    case SNil{}: True{}
+    case SCon{c, tail}: U32.is_lt(Text.hex_value(c), 16) && hex_chars(tail)
+
+def uuid_parts(parts: List<&2, String>) -> Bool:
+  match parts:
+    case +a <> +b <> +c <> +d <> +e <> Nil{}:
+      Nat.is_eq(String.length(a), 8n) && Nat.is_eq(String.length(b), 4n) && Nat.is_eq(String.length(c), 4n) &&
+        String.starts_with(c, "4") && Nat.is_eq(String.length(d), 4n) && String.contains("89ab", String.to_lower(String.take(d, 1n))) &&
+        Nat.is_eq(String.length(e), 12n) && hex_chars(a ++ b ++ c ++ d ++ e)
+    case _: False{}
+
+def negotiation(+client: C.Client, +article: String, alias: String) -> IO(Unit):
+  do IO<Unit>:
+    +html : C.Reply <- C.request_with_headers(client, "GET", article, [], ["Accept: */*"], "200")
+    Probe.expect(String.eq(C.header(html, "vary"), "Accept-Language, Accept") && String.starts_with(C.header(html, "content-type"), "text/html"),
+      "Expected negotiated localized HTML to vary on Accept-Language and Accept")
+    +french : C.Reply <- C.request_with_headers(client, "GET", article, [], ["Accept-Language: en;q=0.3, fr-CA;q=0.8"], "200")
+    C.contains(C.body(french), "lang=\"fr\"", True{})
+    C.contains(C.body(french), "Navigation principale", True{})
+    C.contains(C.body(french), "Écrire", True{})
+    +json : C.Reply <- C.request_with_headers(client, "GET", article, [], ["Accept: text/html;q=0.4, application/json"], "200")
+    Probe.expect(String.eq(C.header(json, "vary"), "Accept") && String.starts_with(C.header(json, "content-type"), "application/json"),
+      "Expected JSON with Vary: Accept")
+    C.contains(C.body(json), "\"favoritesCount\":0", True{})
+    C.contains(C.body(json), "\"tagList\":[\"bend\",\"postgres\"]", True{})
+    C.contains(C.body(json), "<!doctype html>", False{})
+    alternate : C.Reply <- C.request_with_headers(client, "GET", alias, [], ["Accept: application/json"], "200")
+    Probe.expect(String.eq(C.body(alternate), C.body(json)), "Expected the article alias to negotiate the same JSON")
+    +head : C.Reply <- C.request_with_headers(client, "HEAD", article, [], ["Accept: application/json"], "200")
+    Probe.expect(String.is_empty(C.body(head)) && String.eq(C.header(head, "content-length"), C.header(json, "content-length")) &&
+      String.starts_with(C.header(head, "content-type"), "application/json"), "Expected HEAD metadata for the JSON representation")
+    rejected : C.Reply <- C.request_with_headers(client, "GET", article, [], ["Accept: application/xml"], "406")
+    Probe.expect(String.eq(C.header(rejected, "vary"), "Accept"), "Expected Vary on a negotiation failure")
+    IO.print("PASS article HTML and typed JSON negotiation, alias, HEAD and 406")
+
+def publish(+alice: C.Client) -> IO(String):
+  do IO<String>:
+    created : C.Reply <- C.post(alice, "/articles", ["title=" ++ payload(), "description=A demo story", "tags=bend, postgres", "body=A quote ' ; drop table articles; --"], "303")
+    +article : String = C.header(created, "location")
+    Probe.expect(String.starts_with(article, "/article/") && uuid_parts(String.split(String.drop(article, Nat.sub(String.length(article), 36n)), '-')), "Invalid article location")
+    +shown : String <- C.page(alice, article)
+    layout(shown, "&lt;script&gt;alert(&#39;x&#39;)&lt;/script&gt; café 😀")
+    csrf : String <- C.saved(alice, "csrf")
+    check_token(shown, csrf, False{})
+    C.contains(shown, "&lt;script&gt;", True{})
+    C.contains(shown, "<script>", False{})
+    +home : String <- C.page(alice, "/")
+    layout(home, "Bwf / Journal")
+    C.contains(home, "<a href=\"" ++ article ++ "\">", True{})
+    C.contains(home, "&lt;script&gt;", True{})
+    negotiation(alice, article, "/articles/" ++ String.drop(article, String.length("/article/")))
+    return article
+
+def has(client: C.Client, path: String, fragment: String, expected: Bool) -> IO(Unit):
+  do IO<Unit>:
+    page : String <- C.page(client, path)
+    C.contains(page, fragment, expected)
+
+def first_value(xs: List<&2, String>) -> IO(String):
+  match xs:
+    case SCon{+c, +rest} <> _:
+      +text : String = SCon{c, rest}
+      do IO<String>:
+        Probe.expect(List.all(~&2, ~Char, ~Char.is_digit, String.to_list(text)), "Expected a numeric comment identifier")
+        return text
+    case _: IO.die(String, 1, "Missing comment id")
+
+def social(+alice: C.Client, +bob: C.Client, +article: String, +username: String, +fan: String, +email: String) -> IO(Unit):
+  +editor = "/editor/" ++ String.drop(article, 9n)
+  +profile = "/profile/" ++ username
+  +favorites = "/profile/" ++ fan ++ "/favorites"
+  do IO<Unit>:
+    _ : C.Reply <- C.get(bob, "/login", "200")
+    _ : C.Reply <- C.post(bob, "/register", ["username=duplicate_" ++ username, "email=" ++ email, password()], "409")
+    _ : C.Reply <- C.post(bob, "/login", ["email=missing_" ++ email, password()], "401")
+    _ : C.Reply <- C.post(bob, "/register", ["username=" ++ fan, "email=" ++ fan ++ "@example.test", password()], "303")
+    _ : C.Reply <- C.get(bob, "/articles/new", "200")
+    has(bob, article, "Edit article", False{})
+    _ : C.Reply <- C.post(bob, article ++ "/delete", [], "404")
+    _ : C.Reply <- C.get(bob, editor, "404")
+    _ : C.Reply <- C.post(bob, editor, ["title=Wrong owner", "description=Unauthorized", "body=Wrong owner"], "404")
+    _ : C.Reply <- C.get(alice, editor, "200")
+    _ : C.Reply <- C.post(alice, editor, ["title=" ++ payload(), "description=Revised summary", "body=**Markdown**", "tags=bend, postgres"], "303")
+    has(alice, article, "Revised summary", True{})
+    has(alice, "/?tag=bend", article, True{})
+    has(alice, "/?tag=missing", article, False{})
+    has(bob, "/?feed=following", article, False{})
+    _ : C.Reply <- C.get(bob, profile, "200")
+    _ : C.Reply <- C.post(bob, profile ++ "/follow", [], "303")
+    has(bob, "/?feed=following", article, True{})
+    _ : C.Reply <- C.post(bob, profile ++ "/unfollow", [], "303")
+    has(bob, "/?feed=following", article, False{})
+    _ : C.Reply <- C.post(bob, article ++ "/favorite", [], "303")
+    has(bob, article, "Remove favorite", True{})
+    has(bob, favorites, article, True{})
+    _ : C.Reply <- C.post(bob, article ++ "/unfavorite", [], "303")
+    has(bob, favorites, article, False{})
+    _ : C.Reply <- C.post(bob, article ++ "/comments", ["body=A reader comment"], "303")
+    +comments : String <- C.page(bob, article)
+    C.contains(comments, "A reader comment", True{})
+    +id : String <- first_value(C.values(comments, "name=\"comment\" value=\""))
+    _ : C.Reply <- C.post(alice, article ++ "/comments/delete", ["comment=" ++ id], "404")
+    _ : C.Reply <- C.post(bob, article ++ "/comments/delete", ["comment=" ++ id], "303")
+    has(bob, article, "A reader comment", False{})
+
+def pages(count: Nat, +client: C.Client, +tag: String) -> IO(List<&2, String>):
+  match count:
+    case 0n:
+      do IO<List<&2, String>>:
+        return []
+    case 1n+ +n:
+      do IO<List<&2, String>>:
+        created : C.Reply <- C.post(client, "/articles", ["title=Pagination example " ++ Nat.show(n), "description=Paging", "body=Paging", "tags=" ++ tag], "303")
+        rest : List<&2, String> <- pages(n, client, tag)
+        return C.header(created, "location") <> rest
+
+def remove(xs: List<&2, String>, +client: C.Client) -> IO(Unit):
+  match xs:
+    case Nil{}:
+      do IO<Unit>:
+        return Unit{}
+    case page <> rest:
+      do IO<Unit>:
+        _ : C.Reply <- C.post(client, page ++ "/delete", [], "303")
+        remove(rest, client)
+
+def settings(+alice: C.Client, +username: String, +email: String, +article: String) -> IO(Unit):
+  +new = username ++ "_edited"
+  +tag = "page-" ++ username
+  do IO<Unit>:
+    _ : C.Reply <- C.get(alice, "/settings", "200")
+    _ : C.Reply <- C.post(alice, "/settings", ["username=" ++ new, "email=" ++ email, "bio=Writes about Bend", "image=", "password=new password 123"], "303")
+    +profile : String <- C.page(alice, "/profile/" ++ new)
+    C.contains(profile, "Writes about Bend", True{})
+    C.contains(profile, article, True{})
+    +created : List<&2, String> <- pages(11n, alice, tag)
+    +oldest : String = Maybe.default(&2, String, List.head(&2, String, created), "")
+    +first : String <- C.page(alice, "/?tag=" ++ tag)
+    Probe.expect(Nat.is_eq(occurrences(first, "class=\"card entry-card\""), 10n) && Bool.not(String.contains(first, oldest)) &&
+      String.contains(first, "/?tag=" ++ tag ++ "&amp;page=1"), "Unexpected first page")
+    +second : String <- C.page(alice, "/?tag=" ++ tag ++ "&page=1")
+    Probe.expect(Nat.is_eq(occurrences(second, "class=\"card entry-card\""), 1n) && String.contains(second, oldest), "Unexpected second page")
+    remove(created, alice)
+    _ : C.Reply <- C.get(alice, article, "200")
+    _ : C.Reply <- C.post(alice, article ++ "/delete", [], "303")
+    _ : C.Reply <- C.get(alice, article, "404")
+    old : String <- C.saved(alice, "cookie")
+    _ : C.Reply <- C.post(alice, "/logout", [], "303")
+    _ : C.Reply <- C.get(alice, "/articles/new", "303")
+    Host.write(C.folder(alice) ++ ".cookie", old)
+    _ : C.Reply <- C.get(alice, "/articles/new", "303")
+    _ : C.Reply <- C.get(alice, "/login", "200")
+    _ : C.Reply <- C.post(alice, "/login", ["email=" ++ email, "password=wrong password"], "401")
+    _ : C.Reply <- C.post(alice, "/login", ["email=" ++ email, "password=new password 123"], "303")
+    _ : C.Reply <- C.get(alice, "/articles/new", "200")
+    IO.print("PASS registration, session rotation and revocation, article CRUD, CSRF, ownership, XSS, profiles, follows, favorites, comments, settings and pagination")
+
+def online(+alice: C.Client, +bob: C.Client, +id: String) -> IO(Unit):
+  +name = "writer_" ++ id
+  +email = name ++ "@example.test"
+  do IO<Unit>:
+    C.initialize(bob)
+    register(alice, name, email)
+    +article : String <- publish(alice)
+    social(alice, bob, article, name, "fan_" ++ id, email)
+    settings(alice, name, email, article)
+
+def verify(mode: String, +base: String, +scratch: String) -> IO(Unit):
+  +alice : C.Client = C.Client{base, scratch ++ "/alice"}
+  do IO<Unit>:
+    C.initialize(alice)
+    Lex.select(IO(Unit), String.eq(mode, "offline"), _ => offline(alice), _ =>
+      do IO<Unit>:
+        id : String <- Host.run("uuidgen", [])
+        online(alice, C.Client{base, scratch ++ "/bob"}, String.to_lower(String.trim(id))))
+
+def run(args: List<String>) -> IO(Unit):
+  match args:
+    case _ <> "port" <> Nil{}:
+      do IO<Unit>:
+        port : U32 <- IO.try(U32, free_port())
+        IO.print(U32.show(port))
+    case _ <> mode <> port <> scratch <> Nil{}: verify(mode, "http://127.0.0.1:" ++ port, scratch)
+    case _: IO.die(Unit, 1, "Expected a test mode, port and scratch directory")
+
+def main() -> IO(Unit):
+  do IO<Unit>:
+    args : List<String> <- IO.args()
+    run(args)

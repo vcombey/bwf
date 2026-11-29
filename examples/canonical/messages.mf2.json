@@ -1,0 +1,19 @@
+{
+  "default": "en",
+  "locales": {
+    "en": {
+      "main_navigation": "Main navigation",
+      "settings": "Settings",
+      "sign_in": "Sign in",
+      "register": "Register",
+      "write_article": "Write"
+    },
+    "fr": {
+      "main_navigation": "Navigation principale",
+      "settings": "Paramètres",
+      "sign_in": "Se connecter",
+      "register": "Créer un compte",
+      "write_article": "Écrire"
+    }
+  }
+}

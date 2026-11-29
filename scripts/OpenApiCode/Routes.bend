@@ -1,0 +1,163 @@
+import Base
+import ./Parameters.bend as Params
+import ../Tooling/Syntax.bend as Lex
+import ../../libs/http/Text.bend as Text
+
+type Segment is Data:
+  Fixed{value: String}
+  Variable{name: String}
+
+def segment(+text: String) -> Segment:
+  Text.choose(Segment, String.starts_with(text, "{") && String.ends_with(text, "}"),
+    Variable{String.take(String.drop(text, 1n), Nat.sub(String.length(text), 2n))}, Fixed{text})
+
+def segments(parts: List<&2, String>) -> List<&2, Segment>:
+  match parts:
+    case Nil{}: []
+    case head <> rest: segment(head) <> segments(rest)
+
+def path_segments(path: String) -> List<&2, Segment>:
+  segments(List.drop(&2, String, String.split(path, '/'), 1n))
+
+def lookup(+name: String, captures: List<&2, Params.Parameter>, +index: U32) -> String:
+  match captures:
+    case Nil{}: ""
+    case Params.Parameter{label, _, _, encode, _, _, _} <> rest:
+      Lex.select(String, String.eq(label, name), _ => "Text.encode(" ++ encode ++ "(" ++ Params.variable(index) ++ "))",
+        _ => lookup(name, rest, U32.add(index, 1)))
+
+def expressions(parts: List<&2, Segment>, +captures: List<&2, Params.Parameter>) -> List<&2, String>:
+  match parts:
+    case Nil{}: []
+    case Fixed{part} <> rest: String.quote("/" ++ part) <> expressions(rest, captures)
+    case Variable{name} <> rest: "\"/\"" <> lookup(name, captures, 0) <> expressions(rest, captures)
+
+def captures_for(parts: List<&2, Segment>) -> List<&2, String>:
+  match parts:
+    case Nil{}: []
+    case Fixed{value} <> rest: value <> captures_for(rest)
+    case Variable{name} <> rest: (":" ++ name) <> captures_for(rest)
+
+def append_parameter(repeated: Bool, required: Bool, kind: String, encoder: String,
+                     input: String, label: String, variable: String) -> String:
+  match repeated required:
+    case True{} True{}:
+      "Url.append_values(~" ++ kind ++ ", ~" ++ encoder ++ ", " ++ input ++ ", " ++ label ++ ", " ++ variable ++ ")"
+    case True{} False{}:
+      "Url.optional_values(~" ++ kind ++ ", ~" ++ encoder ++ ", " ++ input ++ ", " ++ label ++ ", " ++ variable ++ ")"
+    case False{} True{}:
+      "Url.append(" ++ input ++ ", " ++ label ++ ", " ++ encoder ++ "(" ++ variable ++ "))"
+    case False{} False{}:
+      "Url.optional(" ++ kind ++ ", " ++ encoder ++ ", " ++ input ++ ", " ++ label ++ ", " ++ variable ++ ")"
+
+def query_body(parameters: List<&2, Params.Parameter>, +index: U32, current: String, call: String) -> String:
+  match parameters:
+    case Nil{}: "  " ++ call ++ " ++ " ++ current
+    case Params.Parameter{label, _, kind, encoder, _, required, repeated} <> rest:
+      +next = "q" ++ U32.show(index)
+      "  " ++ next ++ " = " ++ append_parameter(repeated, required, kind, encoder, current,
+        String.quote(label), Params.variable(index)) ++ "\n" ++ query_body(rest, U32.add(index, 1), next, call)
+
+def url_body(query: List<&2, Params.Parameter>, count: Nat, call: String) -> String:
+  match query:
+    case Nil{}: "  " ++ call
+    case _: query_body(query, U32.from_nat(count), "\"\"", call)
+
+def urls(+symbol: String, path: String, +captures: List<&2, Params.Parameter>, +query: List<&2, Params.Parameter>) -> String:
+  +count = List.length(&2, Params.Parameter, captures)
+  "def path_" ++ symbol ++ "(" ++ String.join(Params.declaration(captures, 0), ", ") ++ ") -> String:\n  " ++
+  String.join(expressions(path_segments(path), captures), " ++ ") ++ "\n\n" ++
+  "def url_" ++ symbol ++ "(" ++ String.join(Params.declaration(List.append(&2, Params.Parameter, captures, query), 0), ", ") ++
+  ") -> String:\n" ++ url_body(query, count, "path_" ++ symbol ++ "(" ++ String.join(Params.arguments(count, 0), ", ") ++ ")")
+
+def uppercase_first(name: String) -> String:
+  match name:
+    case SNil{}: ""
+    case SCon{head, rest}: SCon{Char.to_upper(head), rest}
+
+def record_type(operation: String, suffix: String) -> String:
+  uppercase_first(operation) ++ suffix
+
+def result(name: String) -> String:
+  "Result<&2, &2, String, " ++ name ++ ">"
+
+def known(closed: Bool, parameters: List<&2, Params.Parameter>) -> String:
+  match closed:
+    case False{}: ""
+    case True{}: "    checked : Unit <- Url.known(fields, [" ++ String.join("\"_csrf\"" <> Params.labels(parameters), ", ") ++ "])\n"
+
+def read_value(required: Bool, +kind: String, decoder: String, label: String, value: String) -> String:
+  match required:
+    case True{}: "Url.required(" ++ kind ++ ", " ++ decoder ++ ", " ++ label ++ ", " ++ value ++ ")"
+    case False{}: "Url.read_optional(" ++ kind ++ ", " ++ decoder ++ ", " ++ value ++ ")"
+
+def read_values(required: Bool, kind: String, label: String, value: String) -> String:
+  match required:
+    case True{}: "Url.require_values(~" ++ kind ++ ", " ++ label ++ ", " ++ value ++ ")"
+    case False{}: "Done{Url.present_values(~" ++ kind ++ ", " ++ value ++ ")}"
+
+def read_field(repeated: Bool, +required: Bool, +kind: String, +decoder: String, +label: String,
+               +variable: String, +value: String) -> String:
+  match repeated:
+    case True{}:
+      "    " ++ value ++ " : List<&2, " ++ kind ++ "> <- Url.collect_values(~" ++ kind ++ ", ~" ++ decoder ++ ", " ++ label ++ ", fields)\n" ++
+      "    " ++ variable ++ " : " ++ Params.type_for(kind, required, True{}) ++ " <- " ++ read_values(required, kind, label, value) ++ "\n"
+    case False{}:
+      "    " ++ value ++ " : Maybe<&2, String> <- Url.unique(fields, " ++ label ++ ")\n" ++
+      "    " ++ variable ++ " : " ++ Params.type_for(kind, required, False{}) ++ " <- " ++ read_value(required, kind, decoder, label, value) ++ "\n"
+
+def readers(parameters: List<&2, Params.Parameter>, +index: U32, +headers: Bool) -> String:
+  match parameters:
+    case Nil{}: ""
+    case Params.Parameter{+label, _, kind, _, decoder, required, repeated} <> rest:
+      read_field(repeated, required, kind, decoder, String.quote(Text.choose(String, headers, String.to_lower(label), label)),
+        Params.variable(index), "v" ++ U32.show(index)) ++ readers(rest, U32.add(index, 1), headers)
+
+def record(+name: String, +parameters: List<&2, Params.Parameter>, closed: Bool, headers: Bool) -> String:
+  +kind = result(name)
+  "type " ++ name ++ " is Data:\n  " ++ name ++ "{" ++ String.join(Params.fields(parameters), ", ") ++ "}\n\n" ++
+  "def decode_" ++ name ++ "(input: List<&2, Text.Field>) -> " ++ kind ++ ":\n  +fields = input\n  do " ++ kind ++ ":\n" ++
+  known(closed, parameters) ++ readers(parameters, 0, headers) ++
+  "    return " ++ name ++ "{" ++ String.join(Params.arguments(List.length(&2, Params.Parameter, parameters), 0), ", ") ++ "}"
+
+def encode_fields(parameters: List<&2, Params.Parameter>, +index: U32) -> List<&2, String>:
+  match parameters:
+    case Nil{}: []
+    case Params.Parameter{label, _, _, encoder, _, _, _} <> tail:
+      ("Text.Field{" ++ String.quote(label) ++ ", " ++ encoder ++ "(" ++ Params.variable(index) ++ ")}") <>
+      encode_fields(tail, U32.add(index, 1))
+
+def capture_encoder(+kind: String, +captures: List<&2, Params.Parameter>) -> String:
+  "def encode_" ++ kind ++ "(value: " ++ kind ++ ") -> List<&2, Text.Field>:\n  " ++ kind ++ "{" ++
+  String.join(Params.arguments(List.length(&2, Params.Parameter, captures), 0), ", ") ++ "} = value\n  [" ++
+  String.join(encode_fields(captures, 0), ", ") ++ "]"
+
+def route_header(symbol: String, kind: String) -> String:
+  "def route_" ++ symbol ++ "() -> Route.Route<" ++ kind ++ ">:\n  "
+
+def route(+symbol: String, method: String, path: String, +captures: List<&2, Params.Parameter>) -> String:
+  match captures:
+    case Nil{}: route_header(symbol, "Unit") ++ "Route.static(" ++ String.quote(method) ++ ", " ++ String.quote(path) ++ ")"
+    case _:
+      +kind = record_type(symbol, "Path")
+      record(kind, captures, False{}, False{}) ++ "\n\n" ++ capture_encoder(kind, captures) ++ "\n\n" ++
+      route_header(symbol, kind) ++ "Route.Route{" ++ String.quote(method) ++ ", " ++
+      String.quote("/" ++ String.join(captures_for(path_segments(path)), "/")) ++ ", decode_" ++ kind ++ ", encode_" ++ kind ++ "}"
+
+def record_if_present(parameters: List<&2, Params.Parameter>, name: String, headers: Bool) -> String:
+  match parameters:
+    case Nil{}: ""
+    case _: "\n\n" ++ record(name, parameters, False{}, headers)
+
+def body(form: Maybe<&2, List<&2, Params.Parameter>>, name: String, closed: Bool, predeclared: Bool) -> String:
+  match form predeclared:
+    case Some{parameters} False{}: "\n\n" ++ record(name, parameters, closed, False{})
+    case _ _: ""
+
+def routes(+symbol: String, method: String, path: String, captures: List<&2, Params.Parameter>,
+           queries: List<&2, Params.Parameter>, headers: List<&2, Params.Parameter>,
+           form: Maybe<&2, List<&2, Params.Parameter>>, closed: Bool, predeclared: Bool) -> String:
+  route(symbol, method, path, captures) ++
+  record_if_present(queries, record_type(symbol, "Query"), False{}) ++
+  record_if_present(headers, record_type(symbol, "RequestHeaders"), True{}) ++
+  body(form, record_type(symbol, "Body"), closed, predeclared)

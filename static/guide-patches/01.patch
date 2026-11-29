@@ -1,0 +1,28 @@
+diff --git a/examples/canonical/Web/View/Home.bsx b/examples/canonical/Web/View/Home.bsx
+new file mode 100644
+index 0000000..094a0f4
+--- /dev/null
++++ b/examples/canonical/Web/View/Home.bsx
+@@ -0,0 +1,5 @@
++import Base
++import ../../../../libs/html/Html.bend as Html
++
++def page() -> Html.Html:
++  <main><h1>Journal</h1><p>There are no articles here yet.</p></main>
+diff --git a/main.bend b/main.bend
+new file mode 100644
+index 0000000..8271019
+--- /dev/null
++++ b/main.bend
+@@ -0,0 +1,11 @@
++import Base
++import ./libs/http/Http.bend as Http
++import ./libs/html/Html.bend as Html
++import ./src/Bwf/Server.bend as Server
++import ./examples/canonical/Web/View/Home.bsx as Home
++
++def home(request: Http.Request) -> IO(Http.Response):
++  IO.pure(Http.Response, Http.html(200, Html.render(Home.page())))
++
++def main() -> IO(Unit):
++  Server.serve(~home, "127.0.0.1", 18088)

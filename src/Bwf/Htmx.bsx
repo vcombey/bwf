@@ -1,0 +1,10 @@
+import Base
+import ../../libs/http/Text.bend as Text
+import ../../libs/http/Static.bend as Static
+import ../../libs/html/Html.bend as Html
+
+def assets() -> Html.Html:
+  <>
+    <meta name="htmx-config" content='{"historyRestoreAsHxRequest":false,"allowScriptTags":false}' />
+    {Html.script_defer(Static.asset_path("htmx.min.js"))}
+  </>

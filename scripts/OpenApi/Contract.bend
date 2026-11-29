@@ -1,0 +1,118 @@
+import Base
+import ./Paths.bend as Paths
+import ./Responses.bend as Responses
+import ./Session.bend as S
+import ./Types.bend as Types
+import ../Tooling/Document.bend as Doc
+import ../../libs/http/Text.bend as Text
+import ../../libs/json/Json.bend as Json
+
+def digits(s: String) -> Bool:
+  match s:
+    case SNil{}: True{}
+    case SCon{c,tail}: Char.is_digit(c) && digits(tail)
+
+def version(parts: List<&2,String>) -> Bool:
+  match parts:
+    case "3" <> minor <> +patch <> Nil{}: S.contains(["0","1"],minor) && Bool.not(String.is_empty(patch)) && digits(patch)
+    case _: False{}
+
+def string(value: Json.Json) -> Bool:
+  match value:
+    case Json.Str{_}: True{}
+    case _: False{}
+
+def declarations(xs: List<&2,Json.Json>, +col: Nat) -> List<&2,String>:
+  match xs:
+    case Nil{}: []
+    case row <> rest: Doc.text(S.at(row,col)) <> declarations(rest,col)
+
+def default_error(rows: List<&2, Json.Json>, +code: String) -> String:
+  match rows:
+    case Nil{}: ""
+    case +row <> rest:
+      Text.choose(String, String.eq(Doc.text(S.at(row, 3n)), code), Doc.text(S.at(row, 4n)), default_error(rest, code))
+
+def action_helpers(+family: String, +reply: String, indexed: Bool, +rows: List<&2, Json.Json>) -> String:
+  +failure = default_error(rows, "500")
+  +missing = default_error(rows, "404")
+  +params = Text.choose(String, indexed, "-representation: Contract.Representation, -A: Data, ", "-A: Data, ")
+  +typ = "Action.Task<" ++ reply ++ ", A>"
+  +args = reply ++ ", A, query, "
+  Text.choose(String, String.is_empty(failure), "",
+    "\n\ndef attempt_" ++ family ++ "(" ++ params ++ "query: IO(Sql.Outcome(A))) -> " ++ typ ++ ":\n  Action.attempt(" ++ args ++ failure ++ ")" ++
+    Text.choose(String, String.is_empty(missing), "",
+      "\n\ndef require_" ++ family ++ "(" ++ params ++ "query: IO(Sql.Outcome(Maybe<&2, A>))) -> " ++ typ ++ ":\n  Action.require(" ++ args ++ missing ++ ", " ++ failure ++ ")"))
+
+def families(xs: Doc.Fields) -> List<&2,Json.Json>:
+  match xs:
+    case (+key,Json.Arr{+rows}) <> tail:
+      +name = key ++ "Response"
+      +negotiated = Responses.negotiated(rows)
+      index = Text.choose(String, negotiated, "<-representation: Contract.Representation> is Type:\n", " is Data:\n")
+      +html = String.contains(String.join(declarations(rows,0n),""), "Html.Html")
+      +skip = key ++ "Unchanged"
+      typ = "type " ++ name ++ index ++ String.join(declarations(rows,0n),"\n") ++ Text.choose(String, html, "\n  " ++ skip ++ "{}", "")
+      media = Text.choose(String, negotiated, "representation: Contract.Representation, ", "")
+      +reply = name ++ Text.choose(String, negotiated, "<representation>", "")
+      fn = "def render_" ++ name ++ "(" ++ media ++ "response: " ++ reply ++ ") -> IO(Controller.Response):\n  match response:\n" ++ String.join(declarations(rows,1n),"\n") ++
+        Text.choose(String, html, "\n    case " ++ skip ++ "{}: do IO<Controller.Response>: return Controller.unchanged()", "")
+      Json.Str{typ} <> Json.Str{fn ++ action_helpers(key, reply, negotiated, rows)} <> families(tail)
+    case _: []
+
+def redirects(xs: List<&2,Json.Json>) -> Bool:
+  match xs:
+    case Nil{}: False{}
+    case Json.Str{source} <> rest: String.contains(source,"Contract.redirect(") || redirects(rest)
+    case _ <> rest: redirects(rest)
+
+def all(name: String) -> S.Job<List<&2,Json.Json>>:
+  do S.Job<List<&2,Json.Json>>:
+    obj : Json.Json <- S.table(name)
+    return S.values(S.fields(obj))
+
+def models(items: List<&2, Json.Json>) -> S.Job<Unit>:
+  match items:
+    case Nil{}: S.Job.pure(Unit, Unit{})
+    case Json.Str{+name} <> rest:
+      do S.Job<Unit>:
+        +reference : String = "#/components/schemas/" ++ name
+        model : Json.Json <- Types.node(Json.Obj{[("$ref", Json.Str{reference})]}, name, [])
+        Types.include_reader(Doc.text(S.at(model,0n)))
+        models(rest)
+    case _: S.fail(Unit, "x-bwf-models must list component schema names")
+
+def export_models(value: Json.Json) -> S.Job<Unit>:
+  match value:
+    case Json.Null{}: S.Job.pure(Unit, Unit{})
+    case Json.Arr{items}: models(items)
+    case _: S.fail(Unit, "x-bwf-models must list component schema names")
+
+def source(modules: Json.Json, document: String) -> S.Job<Json.Json>:
+  do S.Job<Json.Json>:
+    enums : Json.Json <- S.table("enums")
+    defs : List<&2,Json.Json> <- all("definitions")
+    bodies : List<&2,Json.Json> <- all("bodies")
+    ops : List<&2,Json.Json> <- all("operations")
+    writers : List<&2,Json.Json> <- all("writers")
+    readers : List<&2,Json.Json> <- all("readers")
+    proofs : List<&2,Json.Json> <- all("replyDefinitions")
+    fs : Json.Json <- S.table("families")
+    +replies : List<&2,Json.Json> = families(S.fields(fs))
+    chunks : List<&2,Json.Json> = List.append(&2,Json.Json,writers,List.append(&2,Json.Json,readers,List.append(&2,Json.Json,proofs,replies)))
+    code : Json.Json <- S.emit("module",[Json.Arr{S.entries(S.fields(modules))},Json.Str{document},Json.Arr{S.entries(S.fields(enums))},
+      Json.Arr{defs},Json.Arr{bodies},Json.Arr{ops},Json.Arr{chunks},Json.Boolean{redirects(replies)}])
+    forms : Json.Json <- S.table("forms")
+    return Json.Arr{[code,Json.Obj{S.fields(forms)}]}
+
+def compile(+doc: Json.Json, imports: Json.Json, document: String) -> S.Job<Json.Json>:
+  +info = Doc.get(doc,"info")
+  +paths = Doc.get(doc,"paths")
+  do S.Job<Json.Json>:
+    S.require(version(String.split(S.string(doc,"openapi"),'.')),"Expected OpenAPI 3.0.x or 3.1.x")
+    S.require(string(Doc.get(info,"title")) && string(Doc.get(info,"version")),"Expected info.title and info.version strings")
+    S.require(Bool.not(Paths.present(Doc.get(doc,"webhooks"))),"Unsupported webhooks")
+    S.require(Types.object(paths),"Expected OpenAPI paths")
+    Paths.paths(S.fields(paths),Doc.get(doc,"security"),[])
+    export_models(Doc.get(doc,"x-bwf-models"))
+    source(imports,document)
