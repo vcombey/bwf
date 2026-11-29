@@ -52,7 +52,9 @@ def compiling(+mode: String) -> Bool:
 
 def emitted(reply: Json.Json, positions: Json.Json) -> IO(Unit):
   match reply:
-    case Json.Str{SNil{}}: IO.pure(Unit,Unit{})
+    case Json.Str{SNil{}}:
+      do IO<Unit>:
+        return Unit{}
     case Json.Str{+error}: IO.die(Unit,1,error ++ "\n" ++ diagnostics(fields(positions),error))
     case _: IO.die(Unit,1,"Invalid development checker reply")
 
@@ -88,12 +90,12 @@ type Cache is Data:
 
 def journal(+cfg: Config, +bin: String, +pg: String, +key: String) -> IO(String):
   Config{root,entry,_,_,_,_,_} = cfg
-  Lex.select(IO(String),String.is_empty(pg) || String.is_empty(key),_ => IO.pure(String,""),_ => cached(bin,["journal",root,entry,pg,key]))
+  Lex.select(IO(String),String.is_empty(pg) || String.is_empty(key),_ => do IO<String>: return "",_ => cached(bin,["journal",root,entry,pg,key]))
 
 def dev_key(+bin: String, compiler: String, wrapper: String, +clang: String) -> IO(String):
   do IO<String>:
     +key : String <- cached("env",["-u","CC",bin,"tools",compiler])
-    Lex.select(IO(String),String.is_empty(key),_ => IO.pure(String,""),_ =>
+    Lex.select(IO(String),String.is_empty(key),_ => do IO<String>: return "",_ =>
       do IO<String>:
         driver : String <- Hash.file(wrapper)
         actual : String <- Hash.file(clang)
@@ -115,19 +117,19 @@ def cache(+cfg: Config) -> IO(Cache):
     +key : String <- tools(bin,compiler,root,mode)
     +key2 : String = Lex.select(String,String.is_empty(key) || String.is_empty(store),_ => key,_ => key ++ ":bend-package")
     +pg : String <- Lex.select(IO(String),String.eq(entry,root ++ "/main.bend") && Bool.not(String.is_empty(key2) || managed(mode)),_ =>
-      cached(root ++ "/scripts/bend-tool",["BuildPostgres","locate",""]),_ => IO.pure(String,""))
+      cached(root ++ "/scripts/bend-tool",["BuildPostgres","locate",""]),_ => do IO<String>: return "")
     before : String <- journal(cfg,bin,pg,key2)
     return Cache{bin,compiler,key2,pg,before}
 
 def reuse(bin: String, +output: String, key: String, journal: String) -> IO(String):
   do IO<String>:
     +digest : String <- cached(bin,["reuse",output,key,journal])
-    Lex.select(IO(Unit),String.is_empty(digest),_ => IO.pure(Unit,Unit{}),_ => IO.print("Up to date: " ++ output))
+    Lex.select(IO(Unit),String.is_empty(digest),_ => do IO<Unit>: return Unit{},_ => IO.print("Up to date: " ++ output))
     return digest
 
 def unchanged(cfg: Config, original: Cache) -> IO(String):
   Cache{bin,_,key,pg,+prior} = original
-  Lex.select(IO(String),String.is_empty(prior),_ => IO.pure(String,""),_ =>
+  Lex.select(IO(String),String.is_empty(prior),_ => do IO<String>: return "",_ =>
     do IO<String>:
       now : String <- journal(cfg,bin,pg,key)
       return Text.choose(String,String.eq(now,prior),prior,""))
@@ -136,13 +138,13 @@ def publish(+cfg: Config, +cache: Cache, source: String, +key: String, +tmp: Str
   Config{_,_,+out,mode,_,fresh,_} = cfg
   Cache{+bin,compiler,_,_,+journal} = cache
   do IO<Unit>:
-    +hash : String <- Lex.select(IO(String),fresh,_ => IO.pure(String,""),_ => reuse(bin,out,key,""))
+    +hash : String <- Lex.select(IO(String),fresh,_ => do IO<String>: return "",_ => reuse(bin,out,key,""))
     Lex.select(IO(Unit),String.is_empty(hash),_ =>
       do IO<Unit>:
         emit(compiler,mode,source,pending,loc)
         valid : String <- unchanged(cfg,cache)
         Host.command(bin,["publish",out,pending,key,valid]),_ =>
-      Lex.select(IO(Unit),String.is_empty(journal),_ => IO.pure(Unit,Unit{}),_ =>
+      Lex.select(IO(Unit),String.is_empty(journal),_ => do IO<Unit>: return Unit{},_ =>
         do IO<Unit>:
           valid : String <- unchanged(cfg,cache)
           Host.command(bin,["refresh",out,tmp,hash,key,valid])))
@@ -158,5 +160,5 @@ def native(+cfg: Config, +cache: Cache, +source: String, +stage: String, tmp: St
   do IO<Unit>:
     stat : U32 & (String & String) <- IO.try(U32 & (String & String),Process.run("test",["-L",out],"",1024,10000))
     +eligible : Bool = Bool.not(symlink(stat) || String.is_empty(stage) || String.is_empty(toolchain) || String.ends_with(out,".c") || String.ends_with(out,".js"))
-    +key : String <- Lex.select(IO(String),eligible,_ => cached(bin,["stage",stage,source,toolchain]),_ => IO.pure(String,""))
+    +key : String <- Lex.select(IO(String),eligible,_ => cached(bin,["stage",stage,source,toolchain]),_ => do IO<String>: return "")
     Lex.select(IO(Unit),String.is_empty(key),_ => emit(compiler,mode,source,out,loc),_ => publish(cfg,cache,source,key,tmp,pending,loc))

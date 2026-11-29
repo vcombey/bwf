@@ -11,7 +11,9 @@ def ResultOf(-A: Type) -> Type:
 
 def proceed(-A: Type, -B: Type, result: ResultOf(A), next: A -> IO(ResultOf(B))) -> IO(ResultOf(B)):
   match result:
-    case Fail{failure}: IO.pure(ResultOf(B), Fail{failure})
+    case Fail{failure}:
+      do IO<ResultOf(B)>:
+        return Fail{failure}
     case Done{value}: next(value)
 
 def pg_oids_equal(left: List<&2, U32>, right: List<&2, U32>) -> Bool:
@@ -40,7 +42,9 @@ def column_oids(lines: List<&2, Pg.Column>) -> List<&2, U32>:
 
 def validate_types(oids: List<&2, U32>) -> IO(ResultOf(Unit)):
   match oids:
-    case Nil{}: IO.pure(ResultOf(Unit), Done{Unit{}})
+    case Nil{}:
+      do IO<ResultOf(Unit)>:
+        return Done{Unit{}}
     case oid <> rest:
       do IO<ResultOf(Unit)>:
         codec : Codecs.Outcome <- Codecs.codec(oid, None{})
@@ -87,7 +91,7 @@ def positions(fields: List<&2, String>, +values: List<&2, String>) -> List<&2, U
     case field <> rest: position(field, values, 0) <> positions(rest, values)
 
 type Record is Data:
-  Record{name: String, fields: List<&2, String>}
+  Record{name: String, fields: List<&2, String>, conversions: List<&2, Text.Field>}
 
 def order_differences(differences: List<&2, String>, record: String, fields: List<&2, String>,
                       available: List<&2, String>) -> ResultOf(Maybe<&2, List<&2, U32>>):
@@ -112,7 +116,12 @@ def order_labels(+name: String, fields: List<&2, String>, +available: List<&2, S
 def order(record: Maybe<&2, Record>, columns: List<&2, Pg.Column>) -> ResultOf(Maybe<&2, List<&2, U32>>):
   match record:
     case None{}: Done{None{}}
-    case Some{Record{name, fields}}: order_labels(name, fields, labels(columns))
+    case Some{Record{name, fields, _}}: order_labels(name, fields, labels(columns))
+
+def conversions(record: Maybe<&2, Record>) -> List<&2, Text.Field>:
+  match record:
+    case Some{Record{_, _, fields}}: fields
+    case None{}: []
 
 type Hint is Data:
   Hint{array: Bool, nullable: Bool, nullable_items: Bool, nominal: Bool}
@@ -161,15 +170,33 @@ def inputs(oids: List<&2, U32>, hints: List<&2, Hint>, +index: U32, +keys: List<
           do IO<ResultOf(List<&2, Encode.Parameter>)>:
             tail : ResultOf(List<&2, Encode.Parameter>) <- inputs(rest, following, U32.add(index, 1), keys)
             return prepend(Encode.Parameter, Encode.Parameter{U32.show(oid), item, outer, inner}, tail))
-    case _ _: IO.pure(ResultOf(List<&2, Encode.Parameter>), Done{[]})
+    case _ _:
+      do IO<ResultOf(List<&2, Encode.Parameter>)>:
+        return Done{[]}
 
-def outputs(columns: List<&2, Pg.Column>, facts: List<&2, Bool>) -> IO(ResultOf(List<&2, Decode.Column>)):
+def integer_column(+label: String, oid: String, nullable: Bool, +kind: String) -> ResultOf(Decode.Column):
+  Text.choose(ResultOf(Decode.Column), String.eq(kind, "Sql.Integer") && Bool.not(nullable),
+    Done{Decode.Column{label, oid, Codecs.scalar("String", "text_cell", ""), False{}, False{}}},
+    Fail{(2, "SQL field " ++ label ++ " requires a non-null PostgreSQL integer for the OpenAPI type")})
+
+def output(mode: Maybe<&2, String>, +label: String, oid: String, +codec: Codecs.Codec, nullable: Bool) -> ResultOf(Decode.Column):
+  match mode:
+    case Some{"integer"}:
+      Codecs.Codec{kind, _, _, _, _} = codec
+      integer_column(label, oid, nullable, kind)
+    case Some{"array"}: Done{Decode.Column{label, oid, codec, nullable, True{}}}
+    case _: Done{Decode.Column{label, oid, codec, nullable, False{}}}
+
+def outputs(columns: List<&2, Pg.Column>, facts: List<&2, Bool>, +adapters: List<&2, Text.Field>) -> IO(ResultOf(List<&2, Decode.Column>)):
   match columns facts:
-    case Pg.Column{label, +oid, relation, index} <> rest optional <> following:
+    case Pg.Column{+label, +oid, relation, index} <> rest optional <> following:
       do IO<ResultOf(List<&2, Decode.Column>)>:
         codec : Codecs.Outcome <- Codecs.column(oid, relation, index)
         proceed(Codecs.Codec, List<&2, Decode.Column>, codec, item =>
-          do IO<ResultOf(List<&2, Decode.Column>)>:
-            tail : ResultOf(List<&2, Decode.Column>) <- outputs(rest, following)
-            return prepend(Decode.Column, Decode.Column{label, U32.show(oid), item, optional}, tail))
-    case _ _: IO.pure(ResultOf(List<&2, Decode.Column>), Done{[]})
+          proceed(Decode.Column, List<&2, Decode.Column>, output(Text.lookup(adapters, label), label, U32.show(oid), item, optional), column =>
+            do IO<ResultOf(List<&2, Decode.Column>)>:
+              tail : ResultOf(List<&2, Decode.Column>) <- outputs(rest, following, adapters)
+              return prepend(Decode.Column, column, tail)))
+    case _ _:
+      do IO<ResultOf(List<&2, Decode.Column>)>:
+        return Done{[]}

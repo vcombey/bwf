@@ -11,11 +11,13 @@ import ../../libs/json/Json.bend as Json
 
 def manifest(result: Inputs.Files, +root: String, context: String, journal: Bool) -> IO(String):
   match result:
-    case Inputs.External{}: IO.pure(String, "")
+    case Inputs.External{}:
+      do IO<String>:
+        return ""
     case Inputs.Cacheable{+names}:
       do IO<String>:
         contents : String <- Hash.checksums(root, names)
-        meta : String <- Lex.select(IO(String), journal, _ => Files.identities(Files.absolute_paths(root, names)), _ => IO.pure(String, ""))
+        meta : String <- Lex.select(IO(String), journal, _ => Files.identities(Files.absolute_paths(root, names)), _ => do IO<String>: return "")
         Hash.digest(context ++ "\n" ++ meta ++ contents, 64n)
 
 def stage(+root: String, entry: String, key: String) -> IO(String):
@@ -39,9 +41,9 @@ def journal(+root: String, +entry: String, +bin: String, key: String) -> IO(Stri
       do IO<String>:
         env : String <- Host.run("env", ["-0"])
         tools : String <- Files.identities(Files.absolute_paths(bin, ["postgres", "initdb", "pg_ctl"]))
-        files : Inputs.Files <- Inputs.files(root, roots, entry <> roots, True{})
+        files : Inputs.Files <- Inputs.files(root, roots, entry <> (root ++ "/package-lock.json") <> roots, True{})
         manifest(files, root, key ++ "\n" ++ tools ++ String.join(List.sort(~String, ~String.is_le,
-          pg_settings(String.split(env, Chr{0}))), "\n"), True{}), _ => IO.pure(String, ""))
+          pg_settings(String.split(env, Chr{0}))), "\n"), True{}), _ => do IO<String>: return "")
 
 def emit(result: IO(String)) -> IO(Unit):
   do IO<Unit>:

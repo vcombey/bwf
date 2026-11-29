@@ -58,7 +58,7 @@ def diagnostic(+server: Server, +offset: Nat, +needle: String, +start: Nat) -> I
   do IO<Unit>:
     output : String <- Host.read(log)
     +suffix : String = String.drop(output, offset)
-    Lex.select(IO(Unit), String.contains(suffix, needle) && String.contains(suffix, "Bwf dev:"), _ => IO.pure(Unit, Unit{}), _ =>
+    Lex.select(IO(Unit), String.contains(suffix, needle) && String.contains(suffix, "Bwf dev:"), _ => do IO<Unit>: return Unit{}, _ =>
       do IO<Unit>:
         pending(server, start, 45000n, "Missing diagnostic for " ++ needle)
         diagnostic(server, offset, needle, start))
@@ -75,7 +75,9 @@ def applied(log: String, +file: String) -> IO(Unit):
 
 def checker(lines: List<&2, String>, +count: Nat) -> IO(Nat):
   match lines:
-    case Nil{}: IO.pure(Nat, count)
+    case Nil{}:
+      do IO<Nat>:
+        return count
     case +text <> +rest:
       Lex.select(IO(Nat), String.starts_with(text, "Bwf typecheck:"), _ =>
         do IO<Nat>:

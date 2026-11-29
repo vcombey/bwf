@@ -3,7 +3,7 @@ import ../libs/postgres_runtime/Postgres.bend as Pg
 import ../libs/sql/Sql.bend as Sql
 import ../src/Bwf/Controller.bend as Controller
 import ../src/Bwf/Session.bend as Session
-import ../examples/canonical/Application/Journal.openapi.yaml as Api
+import ../examples/canonical/openapi.yaml as Api
 
 def joined(config: Controller.Config) -> IO(Result<&2, &2, String, List<&2, Sql.Pair(String, Maybe<&2, String>)>>):
   do IO<Result<&2, &2, String, List<&2, Sql.Pair(String, Maybe<&2, String>)>>>:
@@ -57,12 +57,32 @@ def verify_named_settings(result: Sql.Outcome(Api.AccountSettings)) -> IO(Unit):
       IO.print("PASS TypedSQL constructs an OpenAPI record by column label")
     case _: IO.die(Unit, 1, "TypedSQL assigned a column to the wrong field")
 
+type ProjectedAuthor is Data:
+  ProjectedAuthor{name: String, bio: Maybe<&2, String>, tags: List<&2, String>}
+
+type ProjectedArticle is Data:
+  ProjectedArticle{title: String, author: ProjectedAuthor}
+
+def projected_article(db: String, tags: List<&2, Maybe<&2, String>>) -> IO(Sql.Outcome(ProjectedArticle)):
+  do IO<Sql.Outcome(ProjectedArticle)>:
+    article <- sql(db) as ProjectedArticle """
+      SELECT NULL::text AS "author.bio", 'Bend'::text AS title,
+        COALESCE(${tags}::text[], '{}'::text[]) AS "author.tags", 'Alice'::text AS "author.name"
+    """
+    return article
+
+def verify_projection(good: Sql.Outcome(ProjectedArticle), bad: Sql.Outcome(ProjectedArticle)) -> IO(Unit):
+  match good bad:
+    case Done{ProjectedArticle{"Bend", ProjectedAuthor{"Alice", None{}, ["sql"]}}} Fail{"Unexpected SQL NULL array element"}:
+      IO.print("PASS TypedSQL projects nested records, reorders columns and rejects unexpected NULL elements")
+    case _ _: IO.die(Unit, 1, "Unexpected nested TypedSQL projection")
+
 def verify_rollback_error(ok: Bool) -> IO(Unit):
   match ok:
     case True{}: IO.print("PASS TypedSQL validates RETURNING before commit")
     case False{}: IO.die(Unit, 1, "Unexpected SQL contract error")
 
-def verify_rollback(write: Result<&2, &2, String, Sql.Rows>, read: Result<&2, &2, String, Maybe<&2, String>>) -> IO(Unit):
+def verify_rollback(write: Result<&2, &2, String, Sql.Rows>, read: Sql.Outcome(Maybe<&2, Sql.Id<"users">>)) -> IO(Unit):
   match write read:
     case Fail{error} Done{None{}}:
       verify_rollback_error(String.eq(error, "SQL result column name or type changed"))
@@ -77,11 +97,14 @@ def main() -> IO(Unit):
     verify_quotes(quotes)
     settings : Sql.Outcome(Api.AccountSettings) <- named_settings(db)
     verify_named_settings(settings)
+    good : Sql.Outcome(ProjectedArticle) <- projected_article(db, [Some{"sql"}])
+    bad : Sql.Outcome(ProjectedArticle) <- projected_article(db, [None{}])
+    verify_projection(good, bad)
     +id : String <- Session.random_token(8n)
     write : Result<&2, &2, String, Sql.Rows> <- Sql.checked_query(db,
-      "insert into users (id, email, password_hash) values ($1, $1, 'unused') returning id",
+      "insert into users (email, password_hash) values ($1, 'unused') returning id",
       [Some{id}], [25], [Pg.Column{"id", 16, False{}}], Pg.Optional{})
     read <- sql(db) """
-      SELECT id FROM users WHERE id = ${id}
+      SELECT id FROM users WHERE email = ${id}
     """
     verify_rollback(write, read)

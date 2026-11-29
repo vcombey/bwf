@@ -33,19 +33,27 @@ def operands(+catalog: Catalog.Catalog, +query: Tree.Tree, elements: List<&2, Tr
       List.append(&2, Text.Field, operand(catalog, query, left, right), operand(catalog, query, right, left))
     case _: []
 
-def targets(+catalog: Catalog.Catalog, +relation: Tree.Tree, items: List<&2, Tree.Tree>) -> List<&2, Text.Field>:
+def projected_parameter(+query: Tree.Tree, +value: Tree.Tree) -> Tree.Tree:
+  +index = Tree.string(value, "varattno")
+  +source = Tree.at(Tree.child(query, "rtable"), Tree.string(value, "varno"))
+  +target = Tree.at(Tree.targets(Tree.field(source, "subquery")), index)
+  Lex.select(Tree.Tree, Tree.tagged(value, "VAR") && Tree.member(value, "varlevelsup", "0") &&
+    Tree.member(source, "rtekind", "1") && Tree.member(target, "resno", index),
+    _ => Tree.without_relabel(Tree.field(target, "expr")), _ => value)
+
+def targets(+catalog: Catalog.Catalog, +query: Tree.Tree, +relation: Tree.Tree, items: List<&2, Tree.Tree>) -> List<&2, Text.Field>:
   match items:
     case Nil{}: []
     case +target <> rest:
-      +value = Tree.without_relabel(Tree.field(target, "expr"))
-      +tail = targets(catalog, relation, rest)
+      +value = projected_parameter(query, Tree.without_relabel(Tree.field(target, "expr")))
+      +tail = targets(catalog, query, relation, rest)
       Lex.select(List<&2, Text.Field>, Tree.tagged(value, "PARAM") && Tree.member(value, "paramtype", "2950"),
         _ => List.append(&2, Text.Field, parameter(catalog, relation, Tree.string(target, "resno"), value), tail),
         _ => tail)
 
 def mutation(catalog: Catalog.Catalog, +query: Tree.Tree, +relation: Tree.Tree) -> List<&2, Text.Field>:
   Lex.select(List<&2, Text.Field>, Tree.tagged(relation, "RANGETBLENTRY") && Tree.truth(relation, "relid"),
-    _ => targets(catalog, relation, Tree.child(query, "targetList")), _ => [])
+    _ => targets(catalog, query, relation, Tree.child(query, "targetList")), _ => [])
 
 def assigns(+catalog: Catalog.Catalog, +owner: Tree.Tree, +item: Tree.Tree, name: String) -> List<&2, Text.Field>:
   match name:

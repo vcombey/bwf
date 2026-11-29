@@ -18,15 +18,17 @@ def Job.run(-A: Type, job: Job<A>, state: State) -> IO(State & ResultOf(A)):
   action(state)
 
 def Job.pure(-A: Type, value: A) -> Job<A>:
-  Job{state => IO.pure(State & ResultOf(A),(state,Done{value}))}
+  Job{state => do IO<State & ResultOf(A)>: return (state,Done{value})}
 
 def fail(-A: Type, error: String) -> Job<A>:
-  Job{state => IO.pure(State & ResultOf(A),(state,Fail{error}))}
+  Job{state => do IO<State & ResultOf(A)>: return (state,Fail{error})}
 
 def chain(-A: Type, -B: Type, result: ResultOf(A), state: State, next: A -> Job<B>) -> IO(State & ResultOf(B)):
   match result:
     case Done{v}: Job.run(B,next(v),state)
-    case Fail{e}: IO.pure(State & ResultOf(B),(state,Fail{e}))
+    case Fail{e}:
+      do IO<State & ResultOf(B)>:
+        return (state,Fail{e})
 
 def continued(-A: Type, -B: Type, first: State & ResultOf(A), next: A -> Job<B>) -> IO(State & ResultOf(B)):
   (state,result) = first
@@ -58,14 +60,14 @@ def store(state: State, key: String, val: Json.Json) -> State:
   State{graph,emitter,Doc.put(tables,key,val)}
 
 def put(key: String, val: Json.Json) -> Job<Unit>:
-  Job{state => IO.pure(State & ResultOf(Unit),(store(state,key,val),Done{Unit{}}))}
+  Job{state => do IO<State & ResultOf(Unit)>: return (store(state,key,val),Done{Unit{}})}
 
 def get(state: State, name: String) -> State & ResultOf(Json.Json):
   State{graph,emitter,+tables} = state
   (State{graph,emitter,tables},Done{Doc.get(Json.Obj{tables},name)})
 
 def table(name: String) -> Job<Json.Json>:
-  Job{state => IO.pure(State & ResultOf(Json.Json),get(state,name))}
+  Job{state => do IO<State & ResultOf(Json.Json)>: return get(state,name)}
 
 def save(+table_name: String, key: String, value: Json.Json) -> Job<Unit>:
   do Job<Unit>:

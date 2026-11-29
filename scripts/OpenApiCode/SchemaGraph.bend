@@ -13,7 +13,7 @@ def Output() -> Type:
   Result<&2, &2, String, Json.Json>
 
 type Node is Data:
-  Node{name: Json.Json, value: Json.Json}
+  Node{name: Json.Json, value: Json.Json, description: Json.Json}
 
 def ResultNode() -> Type:
   Result<&2, &2, String, Node>
@@ -44,9 +44,10 @@ def pointer(path: List<&2, String>, value: Maybe<&2, Json.Json>, +ref: String) -
     case key <> tail Some{v}: pointer(tail, member(v, key), ref)
 
 @unsafe
-def follow(step: Json.Json, +doc: Json.Json, +legacy: Bool, +seen: List<&2, String>, +name: Json.Json) -> ResultNode:
+def follow(step: Json.Json, +doc: Json.Json, +legacy: Bool, +seen: List<&2, String>, +name: Json.Json, +description: Json.Json) -> ResultNode:
   match step:
-    case Json.Arr{Json.Null{} <> v <> Nil{}}: Done{Node{name, v}}
+    case Json.Arr{Json.Null{} <> +v <> Nil{}}:
+      Done{Node{name, v, Text.choose(Json.Json, Doc.exists(description), description, Doc.get(v, "description"))}}
     case Json.Arr{Json.Str{+ref} <> Json.Arr{xs} <> Nil{}}:
       +keys = Doc.strings(xs)
       do Result<&2, &2, String, Node>:
@@ -56,10 +57,10 @@ def follow(step: Json.Json, +doc: Json.Json, +legacy: Bool, +seen: List<&2, Stri
           Json.Str{Maybe.default(&2, String, List.last(&2, String, keys), "")}))
     case _: Fail{"Invalid reference descriptor"}
 
-def resolve(raw: Json.Json, doc: Json.Json, +legacy: Bool, seen: List<&2, String>, name: Json.Json) -> ResultNode:
+def resolve(+raw: Json.Json, doc: Json.Json, +legacy: Bool, seen: List<&2, String>, name: Json.Json) -> ResultNode:
   do Result<&2, &2, String, Node>:
     step : Json.Json <- Ref.resolve(raw, legacy)
-    follow(step, doc, legacy, seen, name)
+    follow(step, doc, legacy, seen, name, Doc.get(raw, "description"))
 
 def object(value: Json.Json) -> Doc.Fields:
   match value:
@@ -117,7 +118,7 @@ def included(xs: List<&2, Json.Json>, +allowed: List<&2, Json.Json>) -> Bool:
 
 def satisfies(item: Node, +allowed: List<&2, Json.Json>, legacy: Bool) -> Bool:
   match item:
-    case Node{_, Json.Obj{+fields}}:
+    case Node{_, Json.Obj{+fields}, _}:
       included(kinds(Doc.get(Json.Obj{fields}, "type")), allowed) &&
         (Bool.not(legacy && Doc.truth(Doc.get(Json.Obj{fields}, "nullable"))) || Doc.contains(allowed, "null"))
     case _: False{}
@@ -150,7 +151,7 @@ def simplify(shape: Json.Json, +doc: Json.Json, +legacy: Bool) -> Output:
     case _: Done{shape}
 
 def value(node: Node) -> Json.Json:
-  Node{_, v} = node
+  Node{_, v, _} = node
   v
 
 @unsafe
@@ -175,25 +176,27 @@ def merged(branches: Json.Json, +shape: Json.Json, +doc: Json.Json, +legacy: Boo
     case _: simplify(shape, doc, legacy)
 
 def normalized(resolved: Node, doc: Json.Json, +legacy: Bool, ref: Json.Json, parents: List<&2, String>) -> ResultNode:
-  Node{name, raw} = resolved
+  Node{name, raw, description} = resolved
   do Result<&2, &2, String, Node>:
     +shape : Json.Json <- Normalize.basic(raw, legacy)
     v : Json.Json <- merged(Doc.get(shape, "allOf"), shape, doc, legacy, ref, parents)
-    return Node{name, v}
+    return Node{name, v, description}
 
 def schema(+raw: Json.Json, +doc: Json.Json, +legacy: Bool, parents: List<&2, String>) -> ResultNode:
   do Result<&2, &2, String, Node>:
     node : Node <- resolve(raw, doc, legacy, [], Json.Null{})
     normalized(node, doc, legacy, Doc.get(raw, "$ref"), parents)
 
-def describe(item: Node) -> Json.Json:
-  Node{name, v} = item
-  Json.Arr{[name, v]}
+def describe(item: Node, normalized: Bool) -> Json.Json:
+  Node{name, v, description} = item
+  match normalized:
+    case True{}: Json.Arr{[name, v, description]}
+    case False{}: Json.Arr{[name, v]}
 
-def query(args: List<&2, Json.Json>, +doc: Json.Json, normalized: Bool) -> Output:
+def query(args: List<&2, Json.Json>, +doc: Json.Json, +normalized: Bool) -> Output:
   match args:
     case +raw <> Json.Boolean{+legacy} <> Nil{}:
       do Result<&2, &2, String, Json.Json>:
         node : Node <- Lex.select(ResultNode, normalized, _ => schema(raw, doc, legacy, []), _ => resolve(raw, doc, legacy, [], Json.Null{}))
-        return describe(node)
+        return describe(node, normalized)
     case _: Fail{"Expected schema and version"}

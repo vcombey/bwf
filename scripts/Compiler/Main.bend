@@ -34,10 +34,12 @@ type Source is Data:
 
 def sources(result: Stage.Plan, +root: String, +tmp: String, dev: Bool) -> IO(Source):
   match result:
-    case Stage.Direct{path}: IO.pure(Source,Source{path,"",Json.Null{}})
+    case Stage.Direct{path}:
+      do IO<Source>:
+        return Source{path,"",Json.Null{}}
     case Stage.Staged{path,db,api}:
       do IO<Source>:
-        Lex.select(IO(Unit),api,_ => Child.run([root ++ "/scripts/bend-tool","OpenApi","--stage",root,tmp]),_ => IO.pure(Unit,Unit{}))
+        Lex.select(IO(Unit),api,_ => Child.run([root ++ "/scripts/bend-tool","OpenApi","--stage",root,tmp]),_ => do IO<Unit>: return Unit{})
         positions : Json.Json <- prepare(root,tmp,db,dev)
         return Source{path,tmp ++ "/source",positions}
 
@@ -53,12 +55,12 @@ def execute(+cfg: Build.Config, +cache: Build.Cache, +tmp: String, artifacts: St
   Build.Config{+root,entry,+out,+mode,_,fresh,store} = cfg
   Build.Cache{bin,_,_,_,+prior} = cache
   do IO<Unit>:
-    hit : String <- Lex.select(IO(String),fresh || String.is_empty(prior),_ => IO.pure(String,""),_ => Build.reuse(bin,out,"",prior))
+    hit : String <- Lex.select(IO(String),fresh || String.is_empty(prior),_ => do IO<String>: return "",_ => Build.reuse(bin,out,"",prior))
     Lex.select(IO(Unit),String.is_empty(hit),_ =>
       do IO<Unit>:
         plan : Stage.Plan <- Stage.inspect(root,entry,tmp,Build.compiling(mode),store)
         src : Source <- sources(plan,root,tmp,Build.managed(mode))
-        compile(src,cfg,cache,artifacts),_ => IO.pure(Unit,Unit{}))
+        compile(src,cfg,cache,artifacts),_ => do IO<Unit>: return Unit{})
 
 def run(args: List<String>) -> IO(Unit):
   match args:
@@ -67,7 +69,7 @@ def run(args: List<String>) -> IO(Unit):
         path : String <- Host.canonical_path(entry)
         +cfg : Build.Config = Build.Config{root,path,out,mode,target,String.eq(fresh,"1"),store}
         cache : Build.Cache <- Lex.select(IO(Build.Cache),Build.compiling(mode) && String.eq(target,"native"),_ => Build.cache(cfg),
-          _ => IO.pure(Build.Cache,Build.Cache{"","","","",""}))
+          _ => do IO<Build.Cache>: return Build.Cache{"","","","",""})
         execute(cfg,cache,tmp,artifacts)
     case _: IO.die(Unit,2,"Expected compiler inputs")
 

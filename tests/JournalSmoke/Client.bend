@@ -64,7 +64,9 @@ def initialize(+client: Client) -> IO(Unit):
 
 def remember(path: String, value: String) -> IO(Unit):
   match value:
-    case SNil{}: IO.pure(Unit, Unit{})
+    case SNil{}:
+      do IO<Unit>:
+        return Unit{}
     case _: Host.write(path, value)
 
 def form_args(fields: List<&2, String>) -> List<String>:
@@ -90,7 +92,7 @@ def request_with_headers(+client: Client, +method: String, +path: String, fields
       List.append(&1, String, header_args(request_headers), List.append(&1, String, form_args(fields), [base ++ path]))))
     Probe.expect(String.eq(actual, status), method ++ " " ++ path ++ " expected " ++ status ++ ", got " ++ actual)
     hs : String <- Host.read(headers)
-    text : String <- Lex.select(IO(String), head, _ => IO.pure(String, ""), _ => Host.read(file))
+    text : String <- Lex.select(IO(String), head, _ => do IO<String>: return "", _ => Host.read(file))
     +response : Reply = Reply{hs, text}
     remember(state ++ ".cookie", first(Text.split_first(header(response, "set-cookie"), ';')))
     remember(state ++ ".csrf", Maybe.default(&2, String, List.head(&2, String, values(body(response), token_field())), ""))

@@ -14,7 +14,9 @@ def check_rows(rows: List<&2, String>) -> IO(Unit):
       do IO<Unit>:
         IO.print(Result.default(&2, &2, String, String, read(raw), "!"))
         check_rows(rest)
-    case Nil{}: IO.pure(Unit, Unit{})
+    case Nil{}:
+      do IO<Unit>:
+        return Unit{}
 
 def main() -> IO(Unit):
   do IO<Unit>:

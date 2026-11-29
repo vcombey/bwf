@@ -3,11 +3,16 @@ import ./Cluster.bend as Cluster
 import ./Migrations.bend as Migrations
 import ../Tooling/Host.bend as Host
 import ../Tooling/JsonIO.bend as JsonIO
+import ../Tooling/Project.bend as Project
 import ../../libs/http/Text.bend as Text
 import ../../libs/json/Json.bend as Json
 
+type MigrationSource is Data:
+  Directory{path: String}
+  Application{framework: String}
+
 type Config is Data:
-  Config{binaries: String, migrations: String, runner: String}
+  Config{binaries: String, migrations: MigrationSource, runner: String}
 
 type State is Data:
   Empty{}
@@ -68,6 +73,13 @@ def connect(state: State, +config: Config, +sources: Migrations.Snapshot, force:
         status : Maybe<U32> <- Cluster.child_status()
         connected(Bool.not(force || Maybe.is_some(&1, U32, status)) && Migrations.equal(prior, sources), directory, state, config, sources)
 
+def migration_path(source: MigrationSource) -> IO(String):
+  match source:
+    case Directory{path}:
+      do IO<String>:
+        return path
+    case Application{framework}: Project.migrations(framework)
+
 def next(line: File & Result<&1, &1, U32 & String, String>, +config: Config, state: State) -> IO(Unit):
   match line:
     case (file, Done{SNil{}}): File.close(file)
@@ -75,7 +87,8 @@ def next(line: File & Result<&1, &1, U32 & String, String>, +config: Config, sta
       Config{_, migrations, _} = config
       do IO<Unit>:
         File.close(file)
-        sources : Migrations.Snapshot <- Migrations.snapshot(migrations)
+        path : String <- migration_path(migrations)
+        sources : Migrations.Snapshot <- Migrations.snapshot(path)
         connect(state, config, sources, String.eq(String.trim(request), "reset"))
     case (file, Fail{(code, error)}):
       do IO<Unit>:
@@ -89,4 +102,7 @@ def session(config: Config, state: State) -> IO(Unit):
     next(line, config, state)
 
 def open(binaries: String, migrations: String, runner: String) -> IO(Unit):
-  session(Config{binaries, migrations, runner}, Empty{})
+  session(Config{binaries, Directory{migrations}, runner}, Empty{})
+
+def open_project(binaries: String, framework: String, runner: String) -> IO(Unit):
+  session(Config{binaries, Application{framework}, runner}, Empty{})

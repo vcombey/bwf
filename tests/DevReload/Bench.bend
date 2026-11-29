@@ -12,7 +12,9 @@ type Options is Data:
 
 def flags(args: List<String>, target: String, samples: Nat, csv: String) -> IO(Options):
   match args:
-    case Nil{}: IO.pure(Options, Options{target, samples, csv})
+    case Nil{}:
+      do IO<Options>:
+        return Options{target, samples, csv}
     case "--target" <> +value <> rest:
       do IO<Options>:
         Probe.expect(List.contains(~String, ~String.eq, ["js","native","both"], value), "Expected --target js, native or both")
@@ -29,19 +31,19 @@ def config(tmp: String, options: Options) -> IO(Unit):
   Options{+target, _, +csv} = options
   do IO<Unit>:
     Host.write(tmp ++ "/targets", Text.choose(String, String.eq(target, "both"), "js\nnative", target) ++ "\n")
-    Lex.select(IO(Unit), String.is_empty(csv), _ => IO.pure(Unit, Unit{}), _ =>
+    Lex.select(IO(Unit), String.is_empty(csv), _ => do IO<Unit>: return Unit{}, _ =>
       Host.write(csv, "target,round,change,assets_ms,compile_ms,runtime_migration_ms,save_to_http_ms\n"))
 
 def seed(+tmp: String) -> IO(Unit):
   +app = tmp ++ "/examples/canonical"
-  +feed = app ++ "/Web/Controller/Articles/Index.bend"
+  +feed = app ++ "/Controller/Articles/Index.bend"
   do IO<Unit>:
     +sql : String <- Host.read(feed)
-    F.edit(feed, sql, "'description', a.description,", "'description', COALESCE(row_to_json(a)::text, ''),")
+    F.edit(feed, sql, "a.description AS \"article.description\"", "COALESCE(row_to_json(a)::text, '') AS \"article.description\"")
     +projection : String <- Host.read(feed)
     F.edit(feed, projection, "FROM articles a JOIN users u ON u.id = a.author_id\n      WHERE (${tag}",
       "FROM (SELECT * FROM articles) a JOIN users u ON u.id = a.author_id\n      WHERE (${tag}")
-    Host.write(app ++ "/Application/Migrations/006_benchmark.sql", "INSERT INTO users (id,email,password_hash) VALUES ('bench','bench@example.test','unused');\nINSERT INTO articles (id,slug,title,body,author_id) VALUES ('probe','probe','Benchmark','Initial body','bench');\n")
+    Host.write(app ++ "/Migrations/007_benchmark.sql", "INSERT INTO users (email,password_hash) VALUES ('bench@example.test','unused');\nINSERT INTO articles (slug,title,body,author_id) SELECT 'probe','Benchmark','Initial body',id FROM users WHERE email = 'bench@example.test';\n")
 
 def probe_link() -> String:
   "<a href=\"/article/probe\">Benchmark</a>"
@@ -76,7 +78,7 @@ def await_response(+s: O.Server, +offset: Nat, +path: String, +expect: Expect, +
     ok : Bool <- Lex.select(IO(Bool), String.contains(recent, "Bwf dev: started "), _ =>
       do IO<Bool>:
         value : Maybe<&2, String> <- O.fetch(base, path)
-        return matches(expect, value, path), _ => IO.pure(Bool, False{}))
+        return matches(expect, value, path), _ => do IO<Bool>: return False{})
     Lex.select(IO(Observation), ok, _ =>
       do IO<Observation>:
         at : Nat <- Clock.microseconds()
@@ -101,18 +103,20 @@ def change(+case_name: String, files: Files, +n: Nat) -> Edit:
   +app = root ++ "/examples/canonical"
   +i = Nat.show(n)
   Lex.select(Edit, String.eq(case_name, "controller"), _ =>
-    Edit{app ++ "/Web/Controller/Health/Check.bend", Probe.replace(controller, "Health200{\"ok\"}", "Health200{\"revision-\" ++ U32.show(U32.add(" ++ i ++ ", 100))}"),
+    Edit{app ++ "/Controller/Health/Check.bend", Probe.replace(controller, "Health200{\"ok\"}", "Health200{\"revision-\" ++ U32.show(U32.add(" ++ i ++ ", 100))}"),
       "/healthz", Page{"revision-" ++ Nat.show(Nat.add(n,100n))}, ""}, _ =>
     Lex.select(Edit, String.eq(case_name, "view"), _ =>
       +heading = "<h1 class=\"italic\">Sign in " ++ tag ++ "</h1>"
-      Edit{app ++ "/Web/View/Account.bsx", Probe.replace(view, "<h1>Sign in</h1>", heading), "/login", Page{heading}, ""}, _ =>
+      Edit{app ++ "/View/Account.bsx", Probe.replace(view, "<h1>Sign in</h1>", heading), "/login", Page{heading}, ""}, _ =>
       +name = pad(Nat.add(n,6n),3n) ++ "_" ++ tag ++ ".sql"
-      Edit{app ++ "/Application/Migrations/" ++ name, "ALTER TABLE articles ADD COLUMN " ++ tag ++ " text NOT NULL DEFAULT 'value_" ++ i ++ "';\n",
+      Edit{app ++ "/Migrations/" ++ name, "ALTER TABLE articles ADD COLUMN " ++ tag ++ " text NOT NULL DEFAULT 'value_" ++ i ++ "';\n",
         "/", Column{tag, "value_" ++ i}, name}))
 
 def precondition(expect: Expect, file: String, base: String) -> IO(Unit):
   match expect:
-    case Page{_}: IO.pure(Unit, Unit{})
+    case Page{_}:
+      do IO<Unit>:
+        return Unit{}
     case Column{tag, _}:
       do IO<Unit>:
         exists : Bool <- Host.is_file(file)
@@ -121,7 +125,8 @@ def precondition(expect: Expect, file: String, base: String) -> IO(Unit):
 
 def elapsed(observation: Observation, start: Nat) -> IO(Observation):
   Observed{end, log} = observation
-  IO.pure(Observation, Observed{Nat.sub(end, start), log})
+  do IO<Observation>:
+    return Observed{Nat.sub(end, start), log}
 
 def measure(+s: O.Server, edit: Edit, +tmp: String) -> IO(Observation):
   O.Server{base, log, _, _} = s
@@ -183,7 +188,7 @@ def record(xs: List<&2, Phase>, +log: String, +target: String, +round: Nat, +lab
       do IO<Row>:
         Probe.expect(String.eq(phase_name, target ++ "_entry") && String.contains(log, "Bwf typecheck: reused"), log)
         migrated : Nat <- migration(rest, name, log)
-        Lex.select(IO(Unit), String.is_empty(csv), _ => IO.pure(Unit, Unit{}), _ =>
+        Lex.select(IO(Unit), String.is_empty(csv), _ => do IO<Unit>: return Unit{}, _ =>
           append(csv, String.join([target, Nat.show(round), label, ms(assets), ms(compiled), ms(migrated), ms(http)], ",")))
         IO.print(target ++ " " ++ pad(round,2n) ++ " " ++ label ++ " compile " ++ ms(compiled) ++ " ms, save-to-HTTP " ++ ms(http) ++ " ms")
         return Row{label, compiled, http}
@@ -196,7 +201,9 @@ def received(observed: Observation, edit: Edit, target: String, round: Nat, labe
 
 def cases(xs: List<&2, String>, +s: O.Server, +files: Files, +target: String, +round: Nat, +csv: String, rows: List<&2, Row>) -> IO(List<&2, Row>):
   match xs:
-    case Nil{}: IO.pure(List<&2, Row>, rows)
+    case Nil{}:
+      do IO<List<&2, Row>>:
+        return rows
     case +label <> rest:
       Files{tmp, _, _} = files
       +edit = change(label, files, round)
@@ -216,7 +223,9 @@ def order(i: Nat) -> List<&2, String>:
 
 def rounds(left: Nat, +i: Nat, +s: O.Server, +files: Files, +target: String, +csv: String, rows: List<&2, Row>) -> IO(List<&2, Row>):
   match left:
-    case Zero{}: IO.pure(List<&2, Row>, rows)
+    case Zero{}:
+      do IO<List<&2, Row>>:
+        return rows
     case Succ{n}:
       do IO<List<&2, Row>>:
         more : List<&2, Row> <- cases(order(Nat.mod(Nat.sub(i,1n),6n)), s, files, target, i, csv, rows)
@@ -245,7 +254,7 @@ def report(+rows: List<&2, Row>, +label: String, target: String) -> IO(Unit):
 def run(+s: O.Server, +tmp: String, +target: String, options: Options) -> IO(Unit):
   O.Server{+base, _, _, _} = s
   Options{_, n, csv} = options
-  +app = tmp ++ "/examples/canonical/Web"
+  +app = tmp ++ "/examples/canonical"
   do IO<Unit>:
     start : Nat <- IO.now()
     _ : Observation <- await_response(s, 0n, "/", Page{probe_link()}, start, 1800000n)

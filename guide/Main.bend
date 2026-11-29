@@ -6,10 +6,30 @@ import ../src/Bwf/Controller.bend as Controller
 import ../src/Bwf/Router.bend as Router
 import ./Guide.openapi.yaml as Api
 import ./View.bsx as View
+import ./HtmxDemo.bsx as HtmxDemo
+import ./Landing.bsx as Landing
+import ./OpenApiDemo.bsx as OpenApiDemo
 
 def index(config: Controller.Config) -> IO(Api.IndexResponse):
   do IO<Api.IndexResponse>:
-    return Api.Index200{View.index()}
+    return Api.Index200{Landing.page(HtmxDemo.search(Api.BrowseQuery{None{}, None{}}))}
+
+def browse(config: Controller.Config, fragment: Bool, query: Api.BrowseQuery) -> IO(Api.BrowseResponse):
+  match fragment:
+    case True{}:
+      do IO<Api.BrowseResponse>:
+        return Api.Browse200Fragment{HtmxDemo.fragment(HtmxDemo.search(query))}
+    case False{}:
+      do IO<Api.BrowseResponse>:
+        return Api.Browse200{Landing.page(HtmxDemo.search(query))}
+
+def guide(config: Controller.Config) -> IO(Api.GuideResponse):
+  do IO<Api.GuideResponse>:
+    return Api.Guide200{View.index()}
+
+def openapi_preview(config: Controller.Config) -> IO(Api.OpenapiPreviewResponse):
+  do IO<Api.OpenapiPreviewResponse>:
+    return Api.OpenapiPreview200{OpenApiDemo.swagger()}
 
 def chapter_response(page: Maybe<&2, Html.Html>) -> IO(Api.ChapterResponse):
   match page:
@@ -31,6 +51,9 @@ def search(config: Controller.Config, query: Api.SearchQuery) -> IO(Api.SearchRe
 def handler(op: Api.Operation) -> Api.Handler(op):
   match op:
     case Api.OnIndex{}: index
+    case Api.OnBrowse{}: browse
+    case Api.OnGuide{}: guide
+    case Api.OnOpenapiPreview{}: openapi_preview
     case Api.OnChapter{}: chapter
     case Api.OnSearch{}: search
 

@@ -107,7 +107,9 @@ def line(+node: Graph.Node, +modules: List<&2, Signature>, +views: Bool) -> IO(U
 
 def output(nodes: List<&2, Graph.Node>, +modules: List<&2, Signature>, +views: Bool) -> IO(Unit):
   match nodes:
-    case Nil{}: IO.pure(Unit, Unit{})
+    case Nil{}:
+      do IO<Unit>:
+        return Unit{}
     case head <> rest:
       do IO<Unit>:
         line(head, modules, views)

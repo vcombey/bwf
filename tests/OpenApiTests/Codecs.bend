@@ -56,7 +56,8 @@ def row(input: Json.Json) -> IO(Row):
       +field = "v" ++ i
       return_row : Row = Row{"{" ++ Json.quote(field) ++ ":" ++ raw ++ "}",
         Text.choose(Json.Json, Doc.exists(expected), Json.Obj{[(field, expected)]}, Json.Null{})}
-      IO.pure(Row, return_row)
+      do IO<Row>:
+        return return_row
     case _: IO.die(Row, 1, "Invalid JSON codec case")
 
 def inputs(rows: List<&2, Row>) -> List<&2, String>:
@@ -74,7 +75,9 @@ def verify(+value: Json.Json, +answer: String, original: String) -> IO(Unit):
 
 def answers(rows: List<&2, Row>, output: List<&2, String>) -> IO(Unit):
   match rows output:
-    case Nil{} Nil{}: IO.pure(Unit, Unit{})
+    case Nil{} Nil{}:
+      do IO<Unit>:
+        return Unit{}
     case Row{original, expected} <> rest answer <> more:
       do IO<Unit>:
         verify(expected, answer, original)
@@ -95,7 +98,9 @@ def batch(+root: String, +tmp: String, +spec: Json.Json, +rows: List<&2, Row>) -
 
 def flush(+root: String, +tmp: String, spec: Json.Json, rows: List<&2, Row>) -> IO(Unit):
   match rows:
-    case Nil{}: IO.pure(Unit, Unit{})
+    case Nil{}:
+      do IO<Unit>:
+        return Unit{}
     case _: batch(root, tmp, spec, List.reverse(&2, Row, rows))
 
 @unsafe

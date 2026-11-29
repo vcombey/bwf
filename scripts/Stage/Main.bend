@@ -26,7 +26,9 @@ def union(xs: Json.Json, rest: Doc.Fields) -> Doc.Fields:
 
 def add(row: Json.Json, path: String, state: Prepared) -> IO(Prepared):
   match row state:
-    case Json.Arr{source <> locations <> Nil{}} Prepared{files,positions}: IO.pure(Prepared,Prepared{(path,source) <> files,union(locations,positions)})
+    case Json.Arr{source <> locations <> Nil{}} Prepared{files,positions}:
+      do IO<Prepared>:
+        return Prepared{(path,source) <> files,union(locations,positions)}
     case _ _: IO.die(Prepared,1,"Invalid TypedSQL staging reply")
 
 def lower(files: List<&2,S.FileInfo>, +layout: Layout, +sources: Json.Json, +models: Json.Json, pending: Prepared) -> Db.Session<Prepared>:
@@ -107,7 +109,7 @@ def effects(+folder: String, +target: String) -> IO(Unit):
     Lex.select(IO(Unit),found,_ =>
       do IO<Unit>:
         copied : Bool <- directory(dest)
-        Lex.select(IO(Unit),copied,_ => IO.pure(Unit,Unit{}),_ => Host.command("cp",["-R","-L","--",source,dest])),_ => IO.pure(Unit,Unit{}))
+        Lex.select(IO(Unit),copied,_ => do IO<Unit>: return Unit{},_ => Host.command("cp",["-R","-L","--",source,dest])),_ => do IO<Unit>: return Unit{})
 
 def stylesheet(tool: String, path: String) -> IO(String):
   do IO<String>:
@@ -116,17 +118,21 @@ def stylesheet(tool: String, path: String) -> IO(String):
 
 def write(files: List<&2,S.FileInfo>, +layout: Layout, +lowered: Json.Json, +asset: String) -> IO(Unit):
   match files:
-    case Nil{}: IO.pure(Unit,Unit{})
+    case Nil{}:
+      do IO<Unit>:
+        return Unit{}
     case S.FileInfo{+path,+source,_,_,_,_} <> rest:
       Layout{_,dir,base,+libs,+generated} = layout
       +target = S.output(S.staged(dir,base,path))
       +parent = Host.parent(target)
       do IO<Unit>:
         exists : Bool <- Host.is_file(target)
-        Lex.select(IO(Unit),exists,_ => IO.die(Unit,1,"Multiple sources produce " ++ S.output(path)),_ => IO.pure(Unit,Unit{}))
+        Lex.select(IO(Unit),exists,_ => IO.die(Unit,1,"Multiple sources produce " ++ S.output(path)),_ => do IO<Unit>: return Unit{})
         Host.command("mkdir",["-p","--",parent])
-        +code : String <- Lex.select(IO(String),String.ends_with(path,".css"),_ => stylesheet(asset,path),_ => IO.pure(String,
-          Doc.text(Maybe.default(&2,Json.Json,Json.field(lowered,path),Maybe.default(&2,Json.Json,Json.field(generated,path),Json.Str{source})))))
+        +code : String <- Lex.select(IO(String),String.ends_with(path,".css"),_ => stylesheet(asset,path),_ =>
+          do IO<String>:
+            return Doc.text(Maybe.default(&2,Json.Json,Json.field(lowered,path),
+              Maybe.default(&2,Json.Json,Json.field(generated,path),Json.Str{source}))))
         Host.write(target,String.join(S.lines(String.lines(code),Paths.relative(parent,model_file(libs))),"\n"))
         effects(Host.parent(path),parent)
         write(rest,layout,lowered,asset)
@@ -149,18 +155,35 @@ def render(views: Json.Json, +root: String, +tmp: String, supplied: Bool) -> IO(
   match views:
     case Json.Obj{_ <> _}:
       do IO<Json.Json>:
-        Lex.select(IO(Unit),supplied,_ => IO.pure(Unit,Unit{}),_ => JF.write(tmp ++ "/forms",Json.Obj{[]}))
+        Lex.select(IO(Unit),supplied,_ => do IO<Unit>: return Unit{},_ => JF.write(tmp ++ "/forms",Json.Obj{[]}))
         data : String <- Host.run(root ++ "/scripts/bend-tool",["Bsx","--views",tmp ++ "/views",tmp ++ "/forms",root ++ "/scripts/Bsx/entities.json"])
         JF.parsed(Json.parse(data))
-    case _: IO.pure(Json.Json,Json.Null{})
+    case _:
+      do IO<Json.Json>:
+        return Json.Null{}
 
-def artifacts(+root: String, +tmp: String) -> IO(Json.Json):
+def catalogs(files: List<&2,S.FileInfo>, +root: String, +generated: Doc.Fields) -> IO(Doc.Fields):
+  match files:
+    case Nil{}:
+      do IO<Doc.Fields>:
+        return generated
+    case S.FileInfo{+path,source,_,_,_,_} <> +rest:
+      Lex.select(IO(Doc.Fields),S.catalog(path),_ =>
+        do IO<Doc.Fields>:
+          result : U32 & (String & String) <- IO.try(U32 & (String & String),
+            Process.run("bun",[root ++ "/scripts/I18n/compile.mjs",path],source,67108864,120000))
+          code : String <- Host.process_result(result)
+          catalogs(rest,root,(path,Json.Str{code}) <> generated),
+        _ => catalogs(rest,root,generated))
+
+def artifacts(+root: String, +tmp: String, files: List<&2,S.FileInfo>) -> IO(Json.Json):
   do IO<Json.Json>:
     +views : Json.Json <- JF.read(tmp ++ "/views")
     +contracts : Bool <- Host.is_file(tmp ++ "/generated")
-    source : Json.Json <- Lex.select(IO(Json.Json),contracts,_ => JF.read(tmp ++ "/generated"),_ => IO.pure(Json.Json,Json.Null{}))
+    source : Json.Json <- Lex.select(IO(Json.Json),contracts,_ => JF.read(tmp ++ "/generated"),_ => do IO<Json.Json>: return Json.Null{})
     rendered : Json.Json <- render(views,root,tmp,contracts)
-    return Json.Obj{union(rendered,union(source,[]))}
+    result : Doc.Fields <- catalogs(files,root,union(rendered,union(source,[])))
+    return Json.Obj{result}
 
 def planned(+tmp: String) -> IO(Unit):
   do IO<Unit>:
@@ -170,16 +193,16 @@ def planned(+tmp: String) -> IO(Unit):
     +base : String = Dialect.text(input,"base")
     +all : List<&2,S.FileInfo> <- S.files(Doc.items(Doc.get(input,"files")))
     +dialect : String <- Lex.select(IO(String),Doc.truth(Doc.get(input,"modern")) || Bool.not(String.is_empty(Dialect.text(input,"store"))),
-      _ => Binary.path(root,"Dialect"),_ => IO.pure(String,""))
+      _ => Binary.path(root,"Dialect"),_ => do IO<String>: return "")
     pack : Json.Json <- Dialect.package(input,dialect)
     +pkg : Json.Json = Dialect.selection(all,root,Dialect.text(input,"entry"),pack,[])
     +files : List<&2,S.FileInfo> = local(all,pkg)
-    +generated : Json.Json <- artifacts(root,tmp)
+    +generated : Json.Json <- artifacts(root,tmp,files)
     +layout : Layout = Layout{root,dir,base,S.staged(dir,base,root ++ "/libs"),generated}
     state : Prepared <- Lex.select(IO(Prepared),required(files,True{}),_ =>
       do IO<Prepared>:
         meta : String <- Binary.path(root,"SqlMetadata")
-        prepare(files,layout,meta,S.syntax(all,generated,[])),_ => IO.pure(Prepared,Prepared{[],[]}))
+        prepare(files,layout,meta,S.syntax(all,generated,[])),_ => do IO<Prepared>: return Prepared{[],[]})
     asset : String <- Binary.path(root,"Assets")
     finish(state,files,layout,asset)
     Dialect.adapt(input,all,pkg,tmp,dialect)

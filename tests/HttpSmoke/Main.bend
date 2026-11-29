@@ -18,7 +18,9 @@ def equal(left: Bytes, right: Bytes) -> Bool:
 
 def assert(ok: Bool, message: String) -> IO(Unit):
   match ok:
-    case True{}: IO.pure(Unit, Unit{})
+    case True{}:
+      do IO<Unit>:
+        return Unit{}
     case False{}: IO.die(Unit, 1, message)
 
 def byte_range(size: Nat, +start: U32) -> Bytes:
@@ -57,7 +59,9 @@ def Sent() -> Type:
 
 def after_send(sent: Socket & Sent) -> IO(Socket):
   match sent:
-    case (socket, Ready{Done{_}}): IO.pure(Socket, socket)
+    case (socket, Ready{Done{_}}):
+      do IO<Socket>:
+        return socket
     case (socket, _):
       do IO<Socket>:
         Socket.close(socket)
@@ -65,7 +69,9 @@ def after_send(sent: Socket & Sent) -> IO(Socket):
 
 def send(parts: List<&2, Bytes>, socket: Socket) -> IO(Socket):
   match parts:
-    case Nil{}: IO.pure(Socket, socket)
+    case Nil{}:
+      do IO<Socket>:
+        return socket
     case part <> rest:
       do IO<Socket>:
         result : Socket & Sent <- TCP.try_send_bytes(socket, part, 3000)
@@ -146,7 +152,9 @@ def absent(response: Response, path: String) -> IO(Unit):
 
 def missing_assets(paths: List<&2, String>) -> IO(Unit):
   match paths:
-    case Nil{}: IO.pure(Unit, Unit{})
+    case Nil{}:
+      do IO<Unit>:
+        return Unit{}
     case +path <> rest:
       do IO<Unit>:
         response : Response <- request([packet("GET", path, "")])
@@ -208,7 +216,9 @@ def client() -> IO(Bool):
 
 def join_clients(clients: List<&2, Chan(Bool)>) -> IO(Unit):
   match clients:
-    case Nil{}: IO.pure(Unit, Unit{})
+    case Nil{}:
+      do IO<Unit>:
+        return Unit{}
     case handle <> rest:
       do IO<Unit>:
         ok : Bool <- IO.join(Bool, handle)
@@ -234,7 +244,9 @@ def verify() -> IO(Unit):
 
 def ready(read: Bool, file: String) -> IO(Bool):
   match read:
-    case False{}: IO.pure(Bool, False{})
+    case False{}:
+      do IO<Bool>:
+        return False{}
     case True{}:
       do IO<Bool>:
         log : String <- Host.read(file)

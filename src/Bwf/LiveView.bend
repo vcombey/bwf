@@ -4,6 +4,24 @@ import ../../libs/http/Http.bend as Http
 import ../../libs/http/Text.bend as Text
 import ./Crypto.bend as Crypto
 
+def page_marker() -> Html.Html:
+  Html.Void{"meta", [Text.Field{"name", "bwf-auto-refresh"}]}
+
+def mark_body(nodes: List<&2, Html.Html>) -> List<&2, Html.Html>:
+  match nodes:
+    case Nil{}: [page_marker()]
+    case Html.Element{"body", attributes, children} <> rest:
+      Html.Element{"body", attributes, page_marker() <> children} <> rest
+    case node <> rest: node <> mark_body(rest)
+
+def mark_view(nodes: List<&2, Html.Html>, original: Html.Html) -> Html.Html:
+  match nodes:
+    case [Html.Element{"html", attributes, children}]: Html.Element{"html", attributes, mark_body(Html.flatten(children))}
+    case _: Html.Fragment{[page_marker(), original]}
+
+def watch_page(+view: Html.Html) -> Html.Html:
+  mark_view(Html.document_nodes(Html.flatten([view])), view)
+
 # A marker carries a digest of the rendered bytes, including escaped content and CSRF.
 # A socket can catch up after the HTTP response without resending that response.
 def marker_name(outer: Maybe<&2, String>, tag: String, fields: List<&2, Text.Field>) -> String:
@@ -42,7 +60,9 @@ def stamp(fields: List<&2, Text.Field>, hash: String) -> List<&2, Text.Field>:
 
 def attributes(kind: String, fields: List<&2, Text.Field>, page: String, siblings: List<&2, Html.Html>, node: Html.Html) -> IO(List<&2, Text.Field>):
   match kind:
-    case "bwf-auto-refresh": IO.pure(List<&2, Text.Field>, stamp(fields, page))
+    case "bwf-auto-refresh":
+      do IO<List<&2, Text.Field>>:
+        return stamp(fields, page)
     case "bwf-refresh-contents":
       do IO<List<&2, Text.Field>>:
         hash : String <- digest(Html.render_all(siblings))
@@ -51,11 +71,15 @@ def attributes(kind: String, fields: List<&2, Text.Field>, page: String, sibling
       do IO<List<&2, Text.Field>>:
         hash : String <- digest(Html.render(node))
         return stamp(fields, hash)
-    case _: IO.pure(List<&2, Text.Field>, fields)
+    case _:
+      do IO<List<&2, Text.Field>>:
+        return fields
 
 def decorate(nodes: List<&2, Html.Html>, +siblings: List<&2, Html.Html>, +page: String) -> IO(List<&2, Html.Html>):
   match nodes:
-    case Nil{}: IO.pure(List<&2, Html.Html>, [])
+    case Nil{}:
+      do IO<List<&2, Html.Html>>:
+        return []
     case Html.Element{+tag, +fields, +children} <> rest:
       do IO<List<&2, Html.Html>>:
         attrs : List<&2, Text.Field> <- attributes(marker(tag, fields), fields, page, siblings, Html.Element{tag, fields, children})
@@ -79,7 +103,9 @@ def decorate(nodes: List<&2, Html.Html>, +siblings: List<&2, Html.Html>, +page: 
 
 def rendered(enabled: Bool, +prefix: String, +nodes: List<&2, Html.Html>) -> IO(Http.Response):
   match enabled:
-    case False{}: IO.pure(Http.Response, Http.html(200, prefix ++ Html.render_all(nodes)))
+    case False{}:
+      do IO<Http.Response>:
+        return Http.html(200, prefix ++ Html.render_all(nodes))
     case True{}:
       do IO<Http.Response>:
         +hash : String <- digest(prefix ++ Html.render_all(nodes))

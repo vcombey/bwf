@@ -18,17 +18,18 @@ def extension(path: String, endings: List<&2, String>) -> Bool:
       String.ends_with(name, suffix) || extension(name, rest)
 
 def journal_input(+path: String) -> Bool:
-  extension(path, [".bend", ".bsx", ".css", ".yaml", ".yml", ".json", ".sql", ".h", ".c", ".js", ".ts", ".patch"]) ||
+  String.starts_with(path, "scripts/I18n/") ||
+    extension(path, [".bend", ".bsx", ".css", ".yaml", ".yml", ".json", ".sql", ".h", ".c", ".js", ".ts", ".patch"]) ||
     List.contains(~String, ~String.eq, ["scripts/bwf", "scripts/bwf-compile", "scripts/dev-cc", "scripts/bend-tool", "scripts/bwf-migrate", "scripts/install-bend"], path)
 
 def relative_import(roots: List<&2, String>, directory: String, +name: String, journal: Bool) -> IO(Bool):
-  Lex.select(IO(Bool), String.eq(name, "Base") || String.eq(name, "Bwf.Db"), _ => IO.pure(Bool, True{}), _ =>
+  Lex.select(IO(Bool), String.eq(name, "Base") || String.eq(name, "Bwf.Db"), _ => do IO<Bool>: return True{}, _ =>
     Lex.select(IO(Bool), (String.starts_with(name, "./") || String.starts_with(name, "../")) &&
       Bool.not(journal && String.ends_with(name, ".css")), _ =>
       do IO<Bool>:
         +resolved : String <- Host.canonical_path(directory ++ "/" ++ name)
         present : Bool <- Host.is_file(resolved)
-        return present && inside(roots, Source.normalize(resolved)), _ => IO.pure(Bool, False{})))
+        return present && inside(roots, Source.normalize(resolved)), _ => do IO<Bool>: return False{}))
 
 def strip_quotes(text: String) -> String:
   match text:
@@ -37,7 +38,9 @@ def strip_quotes(text: String) -> String:
 
 def imports(lines: List<&2, String>, +roots: List<&2, String>, +dir: String, +journal: Bool) -> IO(Bool):
   match lines:
-    case Nil{}: IO.pure(Bool, True{})
+    case Nil{}:
+      do IO<Bool>:
+        return True{}
     case raw <> +rest:
       +text = String.trim_start(raw)
       +after = Lex.advance(Lex.Cursor{text, 0n}, 6n)
@@ -46,7 +49,7 @@ def imports(lines: List<&2, String>, +roots: List<&2, String>, +dir: String, +jo
           +start : Lex.Cursor = Source.scan(after, Lex.Horizontal{})
           name : String = String.reverse(strip_quotes(String.reverse(strip_quotes(Source.section(start, Source.path_end(start))))))
           safe : Bool <- relative_import(roots, dir, name, journal)
-          Lex.select(IO(Bool), safe, _ => imports(rest, roots, dir, journal), _ => IO.pure(Bool, False{})),
+          Lex.select(IO(Bool), safe, _ => imports(rest, roots, dir, journal), _ => do IO<Bool>: return False{}),
         _ => imports(rest, roots, dir, journal))
 
 def header_target(path: String) -> Bool:
@@ -78,7 +81,7 @@ def safe(+file: String, roots: List<&2, String>, +journal: Bool) -> IO(Bool):
     Lex.select(IO(Bool), Bool.not(journal) && extension(file, [".c", ".h"]), _ =>
       do IO<Bool>:
         source : String <- Host.read(file)
-        return Bool.not(local_header(String.lines(source))), _ => IO.pure(Bool, True{})))
+        return Bool.not(local_header(String.lines(source))), _ => do IO<Bool>: return True{}))
 
 type Files is Data:
   Cacheable{names: List<&2, String>}
@@ -91,7 +94,9 @@ def append_path(result: Files, name: String) -> Files:
 
 def collect(pathnames: List<&2, String>, +base: String, +roots: List<&2, String>, +journal: Bool) -> IO(Files):
   match pathnames:
-    case Nil{}: IO.pure(Files, Cacheable{[]})
+    case Nil{}:
+      do IO<Files>:
+        return Cacheable{[]}
     case +path <> +rest:
       +name = String.drop(path, Nat.add(String.length(base), 1n))
       Lex.select(IO(Files), String.is_empty(path) || (journal && Bool.not(journal_input(name))), _ => collect(rest, base, roots, journal), _ =>
@@ -103,16 +108,18 @@ def collect(pathnames: List<&2, String>, +base: String, +roots: List<&2, String>
               Lex.select(IO(Files), ok, _ =>
                 do IO<Files>:
                   tail : Files <- collect(rest, base, roots, journal)
-                  return append_path(tail, name), _ => IO.pure(Files, External{})),
+                  return append_path(tail, name), _ => do IO<Files>: return External{}),
             _ => collect(rest, base, roots, journal)))
 
 def existing(paths: List<&2, String>) -> IO(List<&2, String>):
   match paths:
-    case Nil{}: IO.pure(List<&2, String>, [])
+    case Nil{}:
+      do IO<List<&2, String>>:
+        return []
     case +path <> rest:
       do IO<List<&2, String>>:
         +file : Bool <- Host.is_file(path)
-        names : List<&2, String> <- Lex.select(IO(List<&2, String>), file, _ => IO.pure(List<&2, String>, []), _ => Host.directory_names(path))
+        names : List<&2, String> <- Lex.select(IO(List<&2, String>), file, _ => do IO<List<&2, String>>: return [], _ => Host.directory_names(path))
         +tail : List<&2, String> <- existing(rest)
         return Text.choose(List<&2, String>, file || Bool.not(List.is_empty(&2, String, names)), path <> tail, tail)
 

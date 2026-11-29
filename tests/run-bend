@@ -83,7 +83,7 @@ elif [ "$tool" = TypedSqlChecks ]; then
     postgres=$("$supervisor" locate '')
     runner=$("$root/scripts/bend-tool" Migrate --binary)
     metadata=$("$root/scripts/bend-tool" SqlMetadata --binary)
-    cp -R "$root/examples/canonical/Application/Migrations" "$scratch/migrations"
+    cp -R "$root/examples/canonical/Migrations" "$scratch/migrations"
     mkfifo "$scratch/requests" "$scratch/replies"
     "$supervisor" session "$postgres" "$scratch/migrations" "$runner" <"$scratch/requests" >"$scratch/replies" &
     worker=$!
@@ -101,7 +101,7 @@ elif [ "$tool" = SqlModels ]; then
     IFS= read -r socket <"$scratch/socket"
     DATABASE_URL="postgresql:///postgres?host=$socket&port=55492&connect_timeout=3"
     export DATABASE_URL
-    "$root/scripts/bend-tool" Migrate "$root/examples/canonical/Application/Migrations" "$socket/postgres"
+    "$root/scripts/bend-tool" Migrate "$root/examples/canonical/Migrations" "$socket/postgres"
     "$binary" "$root" "$(cd "$scratch" && pwd -P)" 3>&-
 else
     "$binary" "$root" "$(cd "$scratch" && pwd -P)" "$@"

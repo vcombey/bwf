@@ -1,0 +1,84 @@
+import Base
+import ../openapi.yaml as Api
+import Bwf.Text as Text
+import Bwf.Html as Html
+import ./Feed.bsx as Feed
+
+def edit_actions(+slug: Api.ArticleSlug, owner: Bool) -> Html.Html:
+  match owner:
+    case False{}: <></>
+    case True{}:
+      <>
+        <a class="btn" data-variant="outline" data-size="sm" href={url("/editor/{slug}")}>Edit article</a>
+        <form class="inline-action" action={url("/article/{slug}/delete")} method="post">
+          <button class="btn" data-variant="destructive" data-size="sm" type="submit">Delete article</button>
+        </form>
+      </>
+
+def comment_delete(slug: Api.ArticleSlug, id: String, owner: Bool) -> Html.Html:
+  match owner:
+    case False{}: <></>
+    case True{}:
+      <form hx-boost="true" hx-push-url="false" hx-target="this" hx-swap="none" data-journal-live-write="true" class="inline-action" method="post" action={url("/article/{slug}/comments/delete")}>
+        <input type="hidden" name="comment" value={id} />
+        <button class="btn" data-variant="destructive" data-size="sm" type="submit">Delete comment</button>
+      </form>
+
+def comments(rows: List<&2, Api.Comment>, +slug: Api.ArticleSlug) -> Html.Html:
+  match rows:
+    case Nil{}: <></>
+    case Api.Comment{id, +username, body, published, owner} <> rest:
+      <>
+        <article class="card comment">
+          <section><p class="whitespace-pre-wrap">{body}</p></section>
+          <footer class="entry-meta">
+            <div>{Feed.author(username)}<small>{published}</small></div>
+            {comment_delete(slug, id, owner)}
+          </footer>
+        </article>
+        {comments(rest, slug)}
+      </>
+
+def comment_form(slug: Api.ArticleSlug, signed: Bool) -> Html.Html:
+  match signed:
+    case False{}: <p><a href={url("/login")}>Sign in</a> or <a href={url("/register")}>create an account</a> to leave a comment.</p>
+    case True{}:
+      <form class="card" hx-boost="true" hx-push-url="false" hx-target="this" hx-swap="none" data-journal-live-write="true" method="post" action={url("/article/{slug}/comments")}>
+        <section class="form-fields">
+          <label class="field">Write a comment<textarea class="textarea" name="body" rows="3" maxlength="20000" required></textarea></label>
+          <button class="btn" type="submit">Post comment</button>
+        </section>
+      </form>
+
+def follow_author(name: Result<&2, &2, String, Api.Username>, following: Bool, owner: Bool, signed: Bool) -> Html.Html:
+  match name:
+    case Done{username}: Feed.follow_control(username, following, owner, signed)
+    case Fail{_}: <></>
+
+def content(+slug: Api.ArticleSlug, article: Api.ArticleView, rows: List<&2, Api.Comment>, +signed: Bool) -> Html.Html:
+  Api.ArticleView{Api.Article{_, +title, +description, body, Api.ArticleAuthor{+username, following}, tags, favorites_count, favorited}, published, +owner} = article
+  <>
+    <head>
+      <title>{title}</title>
+      <meta name="description" content={description} />
+    </head>
+    <header class="journal-hero article-hero">
+      <h1>{title}</h1>
+      <p>{description}</p>
+      <div class="article-actions">
+        <div>{Feed.author(username)}<small>{published}</small></div>
+        {edit_actions(slug, owner)}
+        {follow_author(Api.make_Username(username), following, owner, signed)}
+        {Feed.favorite_control(slug, Api.encode_ArticleFavoritesCount(favorites_count), favorited, signed)}
+      </div>
+    </header>
+    <div class="reading">
+      <div class="markdown whitespace-pre-wrap" hx-disable="true" data-markdown="true">{body}</div>
+      <div class="tags">{Feed.tag_links(tags)}</div>
+      <section class="comment-section">
+        <h2>Comments</h2>
+        {comment_form(slug, signed)}
+        {comments(rows, slug)}
+      </section>
+    </div>
+  </>

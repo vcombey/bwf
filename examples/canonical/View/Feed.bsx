@@ -1,0 +1,115 @@
+import Base
+import Bwf.AutoRefresh as AutoRefresh
+import ../openapi.yaml as Api
+import Bwf.Text as Text
+import Bwf.Html as Html
+
+def tag_links(tags: List<&2, String>) -> Html.Html:
+  match tags:
+    case Nil{}: <></>
+    case "" <> rest: tag_links(rest)
+    case +tag <> rest:
+      selected = {Some{tag} : Maybe<&2, String>}
+      <><a class="badge" data-variant="secondary" href={url("/?tag={selected}")}>{tag}</a>{tag_links(rest)}</>
+
+def favorite_control(+slug: Api.ArticleSlug, count: String, mine: Bool, signed_in: Bool) -> Html.Html:
+  match mine signed_in:
+    case _ False{}: <a class="btn" data-variant="outline" data-size="sm" href={url("/login")} aria-label="Sign in to favorite">{"♡ " ++ count}</a>
+    case True{} True{}:
+      <form hx-boost="true" hx-push-url="false" hx-target="this" hx-swap="none" data-journal-live-write="true" class="inline-action" method="post" action={url("/article/{slug}/unfavorite")}>
+        <button class="btn" data-variant="secondary" data-size="sm" type="submit" aria-label="Remove favorite">{"♥ " ++ count}</button>
+      </form>
+    case False{} True{}:
+      <form hx-boost="true" hx-push-url="false" hx-target="this" hx-swap="none" data-journal-live-write="true" class="inline-action" method="post" action={url("/article/{slug}/favorite")}>
+        <button class="btn" data-variant="outline" data-size="sm" type="submit" aria-label="Favorite article">{"♡ " ++ count}</button>
+      </form>
+
+def favorite_article(article: Result<&2, &2, String, Api.ArticleSlug>, favorites_count: String, mine: Bool, signed: Bool) -> Html.Html:
+  match article:
+    case Done{slug}: favorite_control(slug, favorites_count, mine, signed)
+    case Fail{_}: <></>
+
+def follow_control(+username: Api.Username, following: Bool, owner: Bool, signed_in: Bool) -> Html.Html:
+  match following owner signed_in:
+    case _ True{} _: <a class="btn" data-variant="outline" data-size="sm" href={url("/settings")}>Edit profile</a>
+    case _ False{} False{}: <a class="btn" data-variant="outline" data-size="sm" href={url("/login")}>{"Follow " ++ Api.encode_Username(username)}</a>
+    case True{} False{} True{}:
+      <form hx-boost="true" hx-push-url="false" hx-target="this" hx-swap="none" data-journal-live-write="true" class="inline-action" method="post" action={url("/profile/{username}/unfollow")}>
+        <button class="btn" data-variant="secondary" data-size="sm" type="submit">{"Unfollow " ++ Api.encode_Username(username)}</button>
+      </form>
+    case False{} False{} True{}:
+      <form hx-boost="true" hx-push-url="false" hx-target="this" hx-swap="none" data-journal-live-write="true" class="inline-action" method="post" action={url("/profile/{username}/follow")}>
+        <button class="btn" data-variant="outline" data-size="sm" type="submit">{"Follow " ++ Api.encode_Username(username)}</button>
+      </form>
+
+def author_link(result: Result<&2, &2, String, Api.Username>, label: String) -> Html.Html:
+  match result:
+    case Done{username}: <a href={url("/profile/{username}")}>{label}</a>
+    case Fail{_}: <span>{label}</span>
+
+def author(+name: String) -> Html.Html:
+  author_link(Api.make_Username(name), name)
+
+def article_link(result: Result<&2, &2, String, Api.ArticleSlug>, title: String) -> Html.Html:
+  match result:
+    case Done{slug}: <a href={url("/article/{slug}")}>{title}</a>
+    case Fail{_}: <span>{title}</span>
+
+def card(article: Api.ArticleView, signed_in: Bool) -> Html.Html:
+  Api.ArticleView{Api.Article{+slug, title, description, _, Api.ArticleAuthor{username, _}, tags, favorites_count, favorited}, published, _} = article
+  <article class="card entry-card">
+    <header class="entry-meta">
+      <div>{author(username)}<small>{published}</small></div>
+      {favorite_article(Api.make_ArticleSlug(slug), Api.encode_ArticleFavoritesCount(favorites_count), favorited, signed_in)}
+    </header>
+    <section>
+      <h2>{article_link(Api.make_ArticleSlug(slug), title)}</h2>
+      <p>{description}</p>
+    </section>
+    <footer class="tags">{tag_links(tags)}</footer>
+  </article>
+
+def cards(rows: List<&2, Api.ArticleView>, +signed_in: Bool, fuel: Nat) -> Html.Html:
+  match rows fuel:
+    case row <> rest 1n+n: <>{card(row, signed_in)}{cards(rest, signed_in, n)}</>
+    case _ _: <></>
+
+def page_url(destination: Api.Destination, number: Api.PageNumber) -> String:
+  match destination:
+    case Api.ToHome{tag, filter, _}: Api.url_home(tag, filter, Some{number})
+    case Api.ToProfile{username, _}: Api.url_profile(username, Some{number})
+    case Api.ToProfileFavorites{username, _}: Api.url_profileFavorites(username, Some{number})
+    case other: Api.location(other)
+
+def page_link(+destination: Api.Destination, page: Result<&2, &2, String, Api.PageNumber>, label: String) -> Html.Html:
+  match page:
+    case Done{n}: <a class="btn" data-variant="outline" data-size="sm" hx-boost="true" hx-target="#article-feed" hx-swap="outerHTML" hx-push-url="true" href={page_url(destination, n)}>{label}</a>
+    case Fail{_}: <></>
+
+def previous(+destination: Api.Destination, +page: U32) -> Html.Html:
+  Text.choose(Html.Html, U32.is_eq(page, 0), <></>,
+    page_link(destination, Api.make_PageNumber(U32.sub(page, 1)), "Previous"))
+
+def next(+destination: Api.Destination, page: U32, more: Bool) -> Html.Html:
+  match more:
+    case True{}: page_link(destination, Api.make_PageNumber(U32.add(page, 1)), "Next")
+    case False{}: <></>
+
+def list_content(+destination: Api.Destination, +rows: List<&2, Api.ArticleView>, signed_in: Bool, +page: U32) -> Html.Html:
+  match rows:
+    case Nil{}: <><p class="empty">There are no articles here yet.</p>{previous(destination, page)}</>
+    case _:
+      <>
+        {cards(rows, signed_in, 10n)}
+        <div class="pagination">{previous(destination, page)}{next(destination, page, Nat.is_gt(List.length(&2, Api.ArticleView, rows), 10n))}</div>
+      </>
+
+
+def live_list(+destination: Api.Destination, number: Result<&2, &2, String, Api.PageNumber>, body: Html.Html) -> Html.Html:
+  match number:
+    case Done{n}: AutoRefresh.watch_fragment("article-feed", page_url(destination, n), body)
+    case Fail{_}: <div id="article-feed">{body}</div>
+
+def list(+destination: Api.Destination, rows: List<&2, Api.ArticleView>, signed_in: Bool, +page: U32) -> Html.Html:
+  body = list_content(destination, rows, signed_in, page)
+  live_list(destination, Api.make_PageNumber(page), body)

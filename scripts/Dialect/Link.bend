@@ -33,7 +33,9 @@ def lines(parts: List<&2, String>, +directory: String, +targets: List<&2, Text.F
 def write(changed: Bool, path: String, contents: String) -> IO(Unit):
   match changed:
     case True{}: Host.write(path, contents)
-    case False{}: IO.pure(Unit, Unit{})
+    case False{}:
+      do IO<Unit>:
+        return Unit{}
 
 def rewrite(+path: String, targets: List<&2, Text.Field>) -> IO(Unit):
   do IO<Unit>:
@@ -43,7 +45,9 @@ def rewrite(+path: String, targets: List<&2, Text.Field>) -> IO(Unit):
 
 def files(entries: List<&2, String>, +targets: List<&2, Text.Field>) -> IO(Unit):
   match entries:
-    case Nil{}: IO.pure(Unit, Unit{})
+    case Nil{}:
+      do IO<Unit>:
+        return Unit{}
     case SNil{} <> rest: files(rest, targets)
     case path <> rest:
       do IO<Unit>:

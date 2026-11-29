@@ -1,6 +1,8 @@
 import Base
 import ./Lower.bend as Lower
+import ./Projection.bend as Projection
 import ../SqlSyntax/Declarations.bend as D
+import ../SqlSyntax/Graph.bend as Graph
 import ../Tooling/Document.bend as Doc
 import ../Tooling/Hash.bend as Hash
 import ../Tooling/Host.bend as Host
@@ -23,18 +25,15 @@ def model(maybe: Maybe<&2, Json.Json>, +name: String) -> Json.Json:
     case Some{fields}: Json.Arr{[Json.Str{name}, fields]}
     case None{}: Json.Str{"Unknown Bwf.Db model " ++ name ++ " in the migrated database"}
 
-def definition(record: Json.Json, prefix: String, name: String) -> Json.Json:
+def definition(+record: Json.Json, name: String) -> Json.Json:
   match record:
-    case Json.Arr{Json.Str{ctor} <> fields <> Nil{}}: Json.Arr{[Json.Str{prefix ++ ctor}, fields]}
+    case Json.Arr{_}: record
     case _: Json.Str{"SQL record " ++ name ++ " must be a non-generic Bend Data type with one named-field constructor"}
 
-def local(source: String, member: String, prefix: String, name: String) -> Json.Json:
-  definition(D.record(Lex.Cursor{D.mask(Lex.Cursor{source, 0n}), 0n}, member), prefix, name)
-
-def declared(mod: Maybe<&2, Json.Json>, source: String, +name: String, alias: String, member: String) -> Json.Json:
+def declared(mod: Maybe<&2, Json.Json>, source: String, +name: String, alias: String, member: String, openapi: Bool) -> Json.Json:
   match mod:
-    case Some{Json.Str{text}}: local(text, member, alias ++ ".", name)
-    case _: local(source, name, "", name)
+    case Some{Json.Str{text}}: definition(Projection.local(text, member, alias ++ ".", openapi), name)
+    case _: definition(Projection.local(source, name, "", False{}), name)
 
 def resolve(parts: String & String, +name: String, +input: Json.Json) -> Json.Json:
   (+alias, +member) = parts
@@ -42,7 +41,7 @@ def resolve(parts: String & String, +name: String, +input: Json.Json) -> Json.Js
   Lex.select(Json.Json, qualified && Doc.contains(Doc.items(Doc.get(input, "modelAliases")), alias),
     _ => model(Json.field(Doc.get(input, "models"), member), name),
     _ => declared(Text.choose(Maybe<&2, Json.Json>, qualified, Json.field(Doc.get(input, "modules"), alias), None{}),
-      get(input, "syntax"), name, alias, member))
+      get(input, "syntax"), name, alias, member, Graph.contract(get(Doc.get(input, "aliases"), alias))))
 
 def records(xs: List<&2, Json.Json>, +input: Json.Json) -> Fields:
   match xs:
@@ -87,8 +86,12 @@ def write(output: Reply, target: String) -> IO(Reply):
       do IO<Reply>:
         Host.write(target, code)
         return Done{Json.Arr{[lowered, positions]}}
-    case Fail{error}: IO.pure(Reply, Fail{error})
-    case _: IO.pure(Reply, Fail{(1, "Invalid TypedSQL module output")})
+    case Fail{error}:
+      do IO<Reply>:
+        return Fail{error}
+    case _:
+      do IO<Reply>:
+        return Fail{(1, "Invalid TypedSQL module output")}
 
 def stage(+input: Json.Json, compile: Lower.Context -> Lower.Step -> IO(Reply)) -> IO(Reply):
   +path = get(input, "path")
@@ -98,7 +101,7 @@ def stage(+input: Json.Json, compile: Lower.Context -> Lower.Step -> IO(Reply)) 
     +module : String = "BwfSql_" ++ short
     +file : String = directory ++ "/" ++ module ++ ".bend"
     exists : Bool <- Host.is_file(file)
-    Lex.select(IO(Reply), exists, _ => IO.pure(Reply, Fail{(2, path ++ ": internal SQL module conflicts with " ++ module ++ ".bend")}), _ =>
+    Lex.select(IO(Reply), exists, _ => do IO<Reply>: return Fail{(2, path ++ ": internal SQL module conflicts with " ++ module ++ ".bend")}, _ =>
       do IO<Reply>:
         +ctx : Lower.Context = context(imports(Doc.get(input, "aliases"), get(input, "root")), input, module)
         output : Reply <- compile(ctx, Lower.start(ctx, Json.Obj{[("imports", Json.Str{headers(directory, get(input, "libs"))})]}))

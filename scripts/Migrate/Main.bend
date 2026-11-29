@@ -10,7 +10,9 @@ def command(sql: String) -> IO(Unit):
 
 def verify_digest(name: String, same: Bool) -> IO(Unit):
   match same:
-    case True{}: IO.pure(Unit, Unit{})
+    case True{}:
+      do IO<Unit>:
+        return Unit{}
     case False{}: IO.die(Unit, 1, "Applied migration changed: " ++ name)
 
 def apply_file(+name: String, source: String, +digest: String, previous: String) -> IO(Unit):
@@ -24,7 +26,9 @@ def apply_file(+name: String, source: String, +digest: String, previous: String)
 
 def apply_all(files: List<&2, String>, +directory: String) -> IO(Unit):
   match files:
-    case Nil{}: IO.pure(Unit, Unit{})
+    case Nil{}:
+      do IO<Unit>:
+        return Unit{}
     case +name <> rest:
       do IO<Unit>:
         +source : String <- SourceText.read(directory ++ "/" ++ name, "Invalid UTF-8 in migration file")
@@ -35,7 +39,9 @@ def apply_all(files: List<&2, String>, +directory: String) -> IO(Unit):
 
 def refresh(path: String) -> IO(Unit):
   match path:
-    case SNil{}: IO.pure(Unit, Unit{})
+    case SNil{}:
+      do IO<Unit>:
+        return Unit{}
     case SCon{head, tail}:
       do IO<Unit>:
         sql : String <- SourceText.read(SCon{head, tail}, "Invalid UTF-8 in refresh triggers")
@@ -61,7 +67,9 @@ def same_directory(a: String, b: String) -> IO(Bool):
 
 def check_directory(expected: String) -> IO(Bool):
   match expected:
-    case SNil{}: IO.pure(Bool, True{})
+    case SNil{}:
+      do IO<Bool>:
+        return True{}
     case SCon{c, rest}:
       do IO<Bool>:
         actual : String <- IO.try(String, Pg.first_cell("show data_directory", []))

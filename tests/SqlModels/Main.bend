@@ -24,7 +24,7 @@ def verify(output: Json.Json, evolved: Bool) -> IO(Unit):
       do IO<Unit>:
         Probe.expect(String.eq(names, "Article ArticleComment ArticleFavorite AuditEvent AuditEventsRecent AuditPerson BwfSession Follow User"), names)
         Probe.expect(String.eq(String.join(columns, ","), "id,article_id,state,payload,display name,parent"), "Incorrect audit.people fields")
-        Probe.expect(contains_all(source, ["AuditEvent{id: Sql.Integer}", "id: Sql.Id<\"audit.people\">",
+        Probe.expect(contains_all(source, ["AuditEvent{id: Sql.Integer}", "id: Sql.Id<\"audit.people\">", "article_id: Maybe<&2, Sql.Id<\"articles\">>",
           "parent: Maybe<&2, Sql.Id<\"audit.people\">>", "state: Sql.Enum<\"audit.state\">", "payload: Maybe<&2, Json.Json>"]), "Incorrect catalog types")
         Probe.expect(Bool.not(evolved) || (String.ends_with(String.join(article, ","), ",teaser") &&
           String.contains(source, "teaser: Maybe<&2, String>")), "Additive migration missing from the regenerated model")
@@ -53,7 +53,7 @@ def rejected(result: U32 & (String & String)) -> IO(Unit):
 
 def check(+root: String, +scratch: String) -> IO(Unit):
   +fixture = root ++ "/tests/SqlModels"
-  +migrations = scratch ++ "/examples/canonical/Application/Migrations"
+  +migrations = scratch ++ "/examples/canonical/Migrations"
   +cli = scratch ++ "/scripts/bwf"
   +entry = scratch ++ "/Main.bend"
   +binary = scratch ++ "/article"
@@ -62,7 +62,7 @@ def check(+root: String, +scratch: String) -> IO(Unit):
     Host.command("cp", ["-R", root ++ "/scripts", root ++ "/src", root ++ "/libs", scratch])
     Host.command("ln", ["-s", root ++ "/.bwf/tools", scratch ++ "/.bwf/tools"])
     Host.command("ln", ["-s", root ++ "/.bwf/toolchains", scratch ++ "/.bwf/toolchains"])
-    Host.command("cp", ["-R", root ++ "/examples/canonical/Application/Migrations/.", migrations])
+    Host.command("cp", ["-R", root ++ "/examples/canonical/Migrations/.", migrations])
     +schema : String <- Host.read(fixture ++ "/schema.sql")
     Host.write(migrations ++ "/900_audit.sql", schema)
     tool_path : String <- Host.run(root ++ "/scripts/bend-tool", ["SqlMetadata", "--binary"])

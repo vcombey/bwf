@@ -10,7 +10,9 @@ type Session is Data:
 # Eight independently sampled words; separators make the encoding injective.
 def random_token(fuel: Nat) -> IO(String):
   match fuel:
-    case 0n: IO.pure(String, "")
+    case 0n:
+      do IO<String>:
+        return ""
     case 1n+n:
       do IO<String>:
         word : U32 <- IO.try(U32, IO.random_u32())
@@ -42,7 +44,9 @@ def loaded(result: Result<&2, &2, String, Sql.Rows>) -> Result<&2, &2, String, M
 
 def load_token(database: String, token: Maybe<&2, String>) -> IO(Result<&2, &2, String, Maybe<&2, Session>>):
   match token:
-    case None{}: IO.pure(Result<&2, &2, String, Maybe<&2, Session>>, Done{None{}})
+    case None{}:
+      do IO<Result<&2, &2, String, Maybe<&2, Session>>>:
+        return Done{None{}}
     case Some{id}:
       do IO<Result<&2, &2, String, Maybe<&2, Session>>>:
         rows : Result<&2, &2, String, Sql.Rows> <- Sql.observed_query(database, "select token, csrf, user_id from bwf_sessions where token=$1 and expires_at>now()", [Some{id}], ["bwf_sessions"], None{})

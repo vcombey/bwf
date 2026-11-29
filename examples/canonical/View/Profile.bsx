@@ -1,0 +1,30 @@
+import Base
+import ../openapi.yaml as Api
+import Bwf.Text as Text
+import Bwf.Html as Html
+import ./Feed.bsx as Feed
+
+def show_avatar(visible: Bool, image: String) -> Html.Html:
+  match visible:
+    case True{}: <span class="avatar" data-size="lg"><img src={image} alt="" referrerpolicy="no-referrer" /></span>
+    case False{}: <></>
+
+def avatar(+image: String) -> Html.Html:
+  show_avatar(String.starts_with(image, "https://") || String.starts_with(image, "http://"), image)
+
+def page(+destination: Api.Destination, +username: Api.Username, profile: Api.Profile, rows: List<&2, Api.ArticleView>, +signed_in: Bool, page: U32) -> Html.Html:
+  Api.Profile{name, bio, image, following, owner} = profile
+  <>
+    <head><title>Profile • Journal</title></head>
+    <header class="journal-hero profile-hero">
+      {avatar(image)}
+      <h1>{name}</h1>
+      <p>{bio}</p>
+      {Feed.follow_control(username, following, owner, signed_in)}
+    </header>
+    <nav class="feed-tabs" aria-label="Profile feeds">
+      <a class="btn" data-variant="outline" data-size="sm" href={url("/profile/{username}")}>Published articles</a>
+      <a class="btn" data-variant="outline" data-size="sm" href={url("/profile/{username}/favorites")}>Favorited articles</a>
+    </nav>
+    {Feed.list(destination, rows, signed_in, page)}
+  </>

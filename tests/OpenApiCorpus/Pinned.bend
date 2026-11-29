@@ -31,8 +31,8 @@ def collect(rows: List<&2,J.Json>, +schemas: J.Json, +index: Nat,names: List<&2,
       collect(rest,schemas,Nat.add(index,1n),name <> names,(name,schema) <> defs,List.append(&2,String,lines,more),version)
 
 def fixture(+schemas: J.Json) -> IO(String):
-  Lex.select(IO(String),Doc.exists(Doc.get(schemas,"simple-user")),_ => IO.pure(String,"github"),_ =>
-    Lex.select(IO(String),Doc.exists(Doc.get(schemas,"invoice_setting_custom_field")),_ => IO.pure(String,"stripe"),_ => IO.die(String,1,"No pinned Bend samples for this corpus")))
+  Lex.select(IO(String),Doc.exists(Doc.get(schemas,"simple-user")),_ => do IO<String>: return "github",_ =>
+    Lex.select(IO(String),Doc.exists(Doc.get(schemas,"invoice_setting_custom_field")),_ => do IO<String>: return "stripe",_ => IO.die(String,1,"No pinned Bend samples for this corpus")))
 
 def verify(+root: String,+tmp: String,+doc: J.Json) -> IO(Unit):
   +schemas = Doc.get(Doc.get(doc,"components"),"schemas")

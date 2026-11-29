@@ -16,6 +16,7 @@ def run(args: List<String>) -> IO(Unit):
     case _ <> "start" <> binaries <> data <> socket <> port <> Nil{}:
       Development.start(binaries, data, socket, port, False{})
     case _ <> "session" <> binaries <> migrations <> runner <> Nil{}: Owner.open(binaries, migrations, runner)
+    case _ <> "project-session" <> binaries <> framework <> runner <> Nil{}: Owner.open_project(binaries, framework, runner)
     case _ <> binaries <> Nil{}:
       do IO<Unit>:
         +directory : String <- IO.try(String, Cluster.private_directory())

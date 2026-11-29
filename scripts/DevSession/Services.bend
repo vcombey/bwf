@@ -5,7 +5,6 @@ import ../Tooling/Channel.bend as C
 import ../Tooling/Document.bend as Doc
 import ../Tooling/Hash.bend as Hash
 import ../Tooling/Host.bend as Host
-import ../Tooling/Project.bend as Project
 import ../Tooling/JsonFile.bend as JF
 import ../Tooling/JsonIO.bend as JsonIO
 import ../Tooling/Syntax.bend as Lex
@@ -26,23 +25,21 @@ def cc(+root: String, native: Bool) -> IO(List<&2,String>):
     Lex.select(IO(List<&2,String>),native && String.is_empty(external),_ =>
       do IO<List<&2,String>>:
         lookup : U32 & (String & String) <- IO.try(U32 & (String & String),Process.run("sh",["-c","command -v clang"],"",4096,10000))
-        return flags(lookup,root),_ => IO.pure(List<&2,String>,[]))
+        return flags(lookup,root),_ => do IO<List<&2,String>>: return [])
 
 def checker(+root: String, +native: Bool, env: List<&2,String>) -> IO(Maybe<C.Channel>):
   +installed = root ++ "/.bwf/toolchains/2.0.40/bin/bend"
   do IO<Maybe<C.Channel>>:
     +dialect : String <- Binary.path(root,"Dialect")
-    compiler : String <- Lex.select(IO(String),native,_ => IO.pure(String,installed),_ => Host.run(dialect,["bun-base",installed,"2.0.40"]))
+    compiler : String <- Lex.select(IO(String),native,_ => do IO<String>: return installed,_ => Host.run(dialect,["bun-base",installed,"2.0.40"]))
     sources : String <- Host.run(dialect,["checker",String.trim_end(compiler),root ++ "/scripts/bend-dev-checker.patch","2.0.40"])
     worker : C.Channel <- C.spawn("env" <> Hash.argv(List.append(&2,String,env,["bun",root ++ "/scripts/checker_worker.ts",String.trim_end(sources)])))
     return Some{worker}
 
 def start(+root: String, +native: Bool, cache: Bool, env: List<&2,String>) -> IO(Services):
   do IO<Services>:
-    migrations : String <- Project.migrations(root)
-    config : Owner.Config <- Owner.config(root,migrations)
-    db : C.Channel <- Owner.spawn(config)
-    verified : Maybe<C.Channel> <- Lex.select(IO(Maybe<C.Channel>),cache,_ => checker(root,native,env),_ => IO.pure(Maybe<C.Channel>,None{}))
+    db : C.Channel <- Owner.spawn_project(root)
+    verified : Maybe<C.Channel> <- Lex.select(IO(Maybe<C.Channel>),cache,_ => checker(root,native,env),_ => do IO<Maybe<C.Channel>>: return None{})
     return Services{db,verified}
 
 def number(value: Json.Json) -> String:
@@ -56,7 +53,7 @@ def checked(+row: Json.Json) -> IO(String):
   state = Text.choose(String,String.eq(count,"0"),"uncached",Text.choose(String,Doc.truth(Doc.get(row,"hit")),"reused","primed"))
   do IO<String>:
     Lex.select(IO(Unit),String.is_empty(err),_ => IO.print("Bwf typecheck: " ++ state ++ " " ++ count ++ " Base/Bwf declarations; checked " ++
-      number(Doc.get(row,"checked")) ++ " declarations in " ++ number(Doc.get(row,"checkMs")) ++ " ms"),_ => IO.pure(Unit,Unit{}))
+      number(Doc.get(row,"checked")) ++ " declarations in " ++ number(Doc.get(row,"checkMs")) ++ " ms"),_ => do IO<Unit>: return Unit{})
     return Json.quote(err)
 
 @unsafe
@@ -76,7 +73,9 @@ def logged(answer: Bool, worker: C.Channel, line: String) -> IO(C.Channel & Stri
 @unsafe
 def check_result(reply: C.Channel & String) -> IO(C.Channel & String):
   match reply:
-    case (worker,SNil{}): IO.pure(C.Channel & String,(worker,Json.quote("Bend development checker disconnected")))
+    case (worker,SNil{}):
+      do IO<C.Channel & String>:
+        return (worker,Json.quote("Bend development checker disconnected"))
     case (worker,+line): logged(String.starts_with(line,"BWF-CHECK "),worker,line)
 
 def db_reply(reply: C.Channel & String, checker: Maybe<C.Channel>) -> Services & String:
@@ -89,7 +88,9 @@ def checked_reply(reply: C.Channel & String, db: C.Channel) -> Services & String
 
 def compile(checker: Maybe<C.Channel>, db: C.Channel, query: Json.Json) -> IO(Services & String):
   match checker:
-    case None{}: IO.pure(Services & String,(Services{db,None{}},Json.quote("The development checker is unavailable")))
+    case None{}:
+      do IO<Services & String>:
+        return (Services{db,None{}},Json.quote("The development checker is unavailable"))
     case Some{worker}:
       do IO<Services & String>:
         value : String <- IO.pass(String,JsonIO.scalar_text(Json.render(query)))
@@ -107,7 +108,9 @@ def request(query: Json.Json, service: Services) -> IO(Services & String):
 
 def close_check(checker: Maybe<C.Channel>) -> IO(Unit):
   match checker:
-    case None{}: IO.pure(Unit,Unit{})
+    case None{}:
+      do IO<Unit>:
+        return Unit{}
     case Some{c}: C.close(c)
 
 def close(services: Services) -> IO(Unit):

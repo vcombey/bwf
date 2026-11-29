@@ -8,7 +8,7 @@ def routage() -> Book.Chapter:
   Book.Chapter{Api.ChapterSlugSegment{"routage", Unit{}}, "Routage et OpenAPI",
     "Un lecteur doit pouvoir copier le lien d’un article et l’envoyer à quelqu’un. Pour que ce lien continue à mener au bon endroit, la vue qui l’écrit et le serveur qui le reçoit doivent s’accorder sur la forme de l’adresse.", [
     Book.Section{"operation", "Lire une route de haut en bas", <>
-      <p>Commençons par une adresse sans paramètre. Dans <code>Application/Journal.openapi.yaml</code>, <code>/healthz</code> permet de demander au serveur s’il répond. Voici sa déclaration sous <code>paths</code>, avec la réponse écrite en entier.</p>
+      <p>Commençons par une adresse sans paramètre. Dans <code>openapi.yaml</code>, <code>/healthz</code> permet de demander au serveur s’il répond. Voici sa déclaration sous <code>paths</code>, avec la réponse écrite en entier.</p>
       <pre><code>{"/healthz:\n" ++
           "  get:\n" ++
           "    operationId: health\n" ++
@@ -23,7 +23,7 @@ def routage() -> Book.Chapter:
     Book.Section{"url", "Construire le lien d’un article", <>
       <p>Revenons à votre billet. Sa route contient une partie variable. Dans une vue BSX qui importe le contrat sous le nom <code>Api</code> et dispose d’un <code>slug</code> de type <code>Api.ArticleSlug</code>, son lien s’écrit ainsi.</p>
       <pre><code>{"<a href={url(\"/article/{slug}\")}>Lire l’article</a>"}</code></pre>
-      <p>Les accolades intérieures désignent le paramètre attendu par la route. Si le slug arrive de la base sous forme de chaîne, <code>Api.make_ArticleSlug</code> vérifie qu’il convient. Cherchez <code>article_link</code> dans <code>Web/View/Feed.bsx</code> pour voir comment la carte affiche le lien quand cette vérification réussit.</p>
+      <p>Les accolades intérieures désignent le paramètre attendu par la route. Si le slug arrive de la base sous forme de chaîne, <code>Api.make_ArticleSlug</code> vérifie qu’il convient. Cherchez <code>article_link</code> dans <code>View/Feed.bsx</code> pour voir comment la carte affiche le lien quand cette vérification réussit.</p>
     </>},
     Book.Section{"verifier", "Une adresse et une méthode forment une paire", <>
       <pre><code>{"curl -i http://127.0.0.1:18088/healthz\n" ++
@@ -39,16 +39,17 @@ def controleurs() -> Book.Chapter:
     Book.Section{"signature", "Commencer par une action qui répond tout de suite", <>
       <p>Avant d’enregistrer un billet, regardez le cas le plus court. Voici l’action de la sonde de santé.</p>
       <pre><code>{"def action(config: Controller.Config) -> IO(Api.HealthResponse):\n" ++
-          "  IO.pure(Api.HealthResponse, Api.Health200{\"ok\"})"}</code></pre>
-      <p>Lisez sa signature comme une promesse. L’action reçoit la configuration et produira une réponse de la famille <code>HealthResponse</code>. <code>Health200</code> indique le statut, et <code>"ok"</code> fournit le corps. Ici, la valeur est déjà connue, d’où <code>IO.pure</code>. Une action qui consulte la base aura d’abord une lecture à effectuer.</p>
+          "  do IO<Api.HealthResponse>:\n" ++
+          "    return Api.Health200{\"ok\"}"}</code></pre>
+      <p>Lisez sa signature comme une promesse. L’action reçoit la configuration et produira une réponse de la famille <code>HealthResponse</code>. <code>Health200</code> indique le statut, et <code>"ok"</code> fournit le corps. Ici, <code>return</code> renvoie directement la réponse depuis le bloc <code>do</code>. Une action qui consulte la base aura d’abord une lecture à effectuer.</p>
     </>},
     Book.Section{"brancher", "Relier la déclaration à la fonction", <>
-      <p>Le routeur a reconnu la sonde. Il lui faut maintenant trouver l’action ci-dessus. Le lien se fait dans <code>Web/RouteBindings.bend</code>.</p>
+      <p>Le routeur a reconnu la sonde. Il lui faut maintenant trouver l’action ci-dessus. Le lien se fait dans <code>RouteBindings.bend</code>.</p>
       <pre><code>{"case Api.OnHealth{}: HealthCheck.action"}</code></pre>
       <p>Si vous ajoutez votre propre opération dans le YAML, c’est ici que vous indiquerez quelle fonction appeler. <code>scripts/bwf check</code> vérifie que cette fonction accepte les paramètres annoncés et renvoie une réponse prévue pour cette opération.</p>
     </>},
     Book.Section{"redirection", "Pourquoi l’enregistrement se termine par un GET", <>
-      <p>Dans <code>Web/Controller/Articles/Create.bend</code>, l’écriture en base renvoie le slug du nouveau billet. Le contrôleur peut alors répondre avec une adresse.</p>
+      <p>Dans <code>Controller/Articles/Create.bend</code>, l’écriture en base renvoie le slug du nouveau billet. Le contrôleur peut alors répondre avec une adresse.</p>
       <pre><code>{"Api.ArticleWrite303{Contract.To{Api.target_article(slug)}}"}</code></pre>
       <p>Pour le voir, ouvrez le panneau Réseau, activez la conservation du journal et publiez un deuxième billet. Le POST enregistre le texte. La réponse 303 demande d’aller lire l’adresse de l’article. Le navigateur effectue ce GET et l’affiche dans la barre d’adresse. Appuyez sur Recharger. C’est la lecture du billet que vous répétez.</p>
     </>}
@@ -78,7 +79,7 @@ def vues_bsx() -> Book.Chapter:
       <p>Appelez <code>introduction()</code> à la place de <code>heading("carnet")</code>, recompilez et ouvrez le code source de la page. Vous y retrouvez deux paragraphes successifs. Les délimiteurs du fragment ont servi à construire la valeur dans le programme.</p>
     </>},
     Book.Section{"discussion", "Améliorer la discussion d’un billet encore sans commentaire", <>
-      <p>Sur la page d’un billet neuf, on voit le formulaire et un espace vide. Une petite phrase pourrait inviter le premier lecteur à participer. Ouvrez <code>Web/View/Article.bsx</code>. La fonction <code>comments</code> dessine un commentaire puis se rappelle avec le reste de la liste. Même une longue discussion finit donc par passer par sa branche vide.</p>
+      <p>Sur la page d’un billet neuf, on voit le formulaire et un espace vide. Une petite phrase pourrait inviter le premier lecteur à participer. Ouvrez <code>View/Article.bsx</code>. La fonction <code>comments</code> dessine un commentaire puis se rappelle avec le reste de la liste. Même une longue discussion finit donc par passer par sa branche vide.</p>
       <p>Si vous mettiez votre invitation dans cette branche, elle apparaîtrait aussi sous le dernier commentaire ! Prenez la décision une seule fois, avant de commencer à parcourir la liste. Ajoutez cette fonction juste après <code>comments</code>.</p>
       <pre><code>{"def discussion(rows: List<&2, Api.Comment>, slug: Api.ArticleSlug) -> Html.Html:\n" ++
           "  match rows:\n" ++
@@ -92,7 +93,7 @@ def formulaires() -> Book.Chapter:
   Book.Chapter{Api.ChapterSlugSegment{"formulaires", Unit{}}, "Formulaires et validation",
     "Dans l’éditeur, effacez le titre et cliquez sur « Save article ». Le navigateur vous demande de remplir le champ. Entrez maintenant trois espaces. Pour le navigateur, il y a du texte. Pour la revue, il manque toujours un titre. Où exprimer cette différence ?", [
     Book.Section{"contrat", "Suivre les champs jusqu’à l’action", <>
-      <p>Dans <code>Web/View/Editor.bsx</code>, chaque contrôle porte un <code>name</code>. C’est ce nom qui accompagne la valeur lors du POST. Voici une version courte du formulaire de modification, dans une vue qui dispose du slug.</p>
+      <p>Dans <code>View/Editor.bsx</code>, chaque contrôle porte un <code>name</code>. C’est ce nom qui accompagne la valeur lors du POST. Voici une version courte du formulaire de modification, dans une vue qui dispose du slug.</p>
       <pre><code>{"<form method=\"post\" action={url(\"/editor/{slug}\")}>\n" ++
           "  <input name=\"title\" required />\n" ++
           "  <input name=\"description\" required />\n" ++
@@ -106,7 +107,7 @@ def formulaires() -> Book.Chapter:
       <p>Un cookie accompagne automatiquement les requêtes concernées. Pour une écriture, Bwf vérifie aussi que la soumission contient le jeton attendu. Un échec à cette étape produit un statut 403 avant que l’article soit modifié.</p>
     </>},
     Book.Section{"valider", "Définir ce que la revue accepte de publier", <>
-      <p>Ouvrez <code>Application/ArticleDraft.bend</code>. Les actions de création et de modification partagent ces règles. La fonction <code>normalized</code> retire les espaces aux extrémités du titre et de la description. <code>valid_length</code> vérifie ensuite qu’un champ obligatoire contient encore du texte et tient dans sa limite.</p>
+      <p>Ouvrez <code>Model/Article/Draft.bend</code>. Les actions de création et de modification appellent toutes les deux <code>prepare</code>. Cette fonction retire les espaces aux extrémités du titre et de la description, puis vérifie les limites du formulaire. Elle renvoie le formulaire prêt à enregistrer ou <code>None</code> si un champ ne respecte pas les règles.</p>
       <p>Complétez le corps et la description, puis soumettez le titre de trois espaces. Dans Réseau, observez la réponse 422. Revenez au formulaire, donnez un vrai titre et recommencez. Vous devez cette fois arriver sur la page de lecture. Vous avez vérifié les deux issues de la même règle métier.</p>
     </>}
   ]}

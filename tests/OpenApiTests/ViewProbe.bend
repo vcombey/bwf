@@ -34,7 +34,9 @@ type Edit is Data:
 
 def edits(+driver: String, +entry: String, +source: String, cases: List<&2, Edit>) -> IO(Unit):
   match cases:
-    case Nil{}: IO.pure(Unit, Unit{})
+    case Nil{}:
+      do IO<Unit>:
+        return Unit{}
     case Edit{+before, after, expected} <> rest:
       do IO<Unit>:
         Probe.expect(String.contains(source, before), "Missing fixture text " ++ before)

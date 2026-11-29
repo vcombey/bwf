@@ -21,7 +21,8 @@ def when(-A: Type, condition: Bool, yes: Unit -> IO(A), no: Unit -> IO(A)) -> IO
     case False{}: no(Unit{})
 
 def stop() -> IO(Unit):
-  IO.pure(Unit, Unit{})
+  do IO<Unit>:
+    return Unit{}
 
 @unsafe
 def wait_for_owner() -> IO(Unit):
@@ -36,7 +37,9 @@ def until(-A: Type, +deadline: Nat, error: String, retry: Unit -> IO(A)) -> IO(A
 
 def init_status(status: Maybe<U32>, pending: Unit -> IO(Bool)) -> IO(Bool):
   match status:
-    case Some{0}: IO.pure(Bool, True{})
+    case Some{0}:
+      do IO<Bool>:
+        return True{}
     case Some{_}: IO.die(Bool, 1, "Could not initialize the build database")
     case None{}: pending(Unit{})
 
@@ -44,7 +47,7 @@ def init_status(status: Maybe<U32>, pending: Unit -> IO(Bool)) -> IO(Bool):
 def wait_for_init(+deadline: Nat) -> IO(Bool):
   do IO<Bool>:
     closed : Bool <- owner_gone(50)
-    when(Bool, closed, _ => IO.pure(Bool, False{}), _ =>
+    when(Bool, closed, _ => do IO<Bool>: return False{}, _ =>
       do IO<Bool>:
         status : Maybe<U32> <- child_status()
         init_status(status, _ => until(Bool, deadline, "Timed out initializing the build database", _ => wait_for_init(deadline))))
@@ -63,21 +66,21 @@ def announce(directory: String) -> IO(Unit):
 def wait_for_server(+binaries: String, +directory: String, +deadline: Nat) -> IO(Bool):
   do IO<Bool>:
     closed : Bool <- owner_gone(50)
-    when(Bool, closed, _ => IO.pure(Bool, False{}), _ =>
+    when(Bool, closed, _ => do IO<Bool>: return False{}, _ =>
       do IO<Bool>:
         status : Maybe<U32> <- child_status()
         when(Bool, Maybe.is_some(&1, U32, status), _ => IO.die(Bool, 1, "Could not start the build database"), _ =>
           do IO<Bool>:
             ready : Result<&1, &1, U32 & String, U32 & (String & String)> <-
               Process.run(binaries ++ "/pg_isready", ["-q", "-h", directory, "-p", "55492", "-d", "postgres", "-t", "1"], "", 4096, 1500)
-            when(Bool, connected(ready), _ => IO.pure(Bool, True{}),
+            when(Bool, connected(ready), _ => do IO<Bool>: return True{},
               _ => until(Bool, deadline, "Could not start the build database",
                          _ => wait_for_server(binaries, directory, deadline)))))
 
 def start_postgres(+binaries: String, +directory: String) -> IO(Bool):
   do IO<Bool>:
     closed : Bool <- owner_gone(0)
-    when(Bool, closed, _ => IO.pure(Bool, False{}), _ =>
+    when(Bool, closed, _ => do IO<Bool>: return False{}, _ =>
       do IO<Bool>:
         _ : Unit <- IO.try(Unit, start_child(directory ++ "/postgres.log", binaries ++ "/postgres",
           ["-D", directory ++ "/postgres", "-k", directory, "-p", "55492", "-h", ""], False{}))
@@ -90,4 +93,4 @@ def supervise(+binaries: String, +directory: String) -> IO(Bool):
       ["-D", directory ++ "/postgres", "--no-locale", "--encoding=UTF8", "--auth-local=trust", "--auth-host=reject"], True{}))
     start : Nat <- IO.now()
     initialized : Bool <- wait_for_init(Nat.add(start, 60000n))
-    when(Bool, initialized, _ => start_postgres(binaries, directory), _ => IO.pure(Bool, False{}))
+    when(Bool, initialized, _ => start_postgres(binaries, directory), _ => do IO<Bool>: return False{})

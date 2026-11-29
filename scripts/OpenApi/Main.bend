@@ -35,7 +35,9 @@ def close(state: S.State) -> IO(Unit):
 
 def parsed(path: String, result: W.Output) -> IO(Json.Json):
   match result:
-    case Done{v}: IO.pure(Json.Json,v)
+    case Done{v}:
+      do IO<Json.Json>:
+        return v
     case Fail{e}: IO.die(Json.Json,1,path ++ ": " ++ e)
 
 def converted(result: U32 & (String & String), path: String) -> IO(Json.Json):

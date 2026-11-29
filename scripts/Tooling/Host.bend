@@ -59,7 +59,7 @@ def write(path: String, contents: String) -> IO(Unit):
 
 def process_output(+code: U32, streams: String & String) -> IO(String):
   (out, +errors) = streams
-  Text.choose(IO(String), U32.is_eq(code, 0), IO.pure(String, out),
+  Text.choose(IO(String), U32.is_eq(code, 0), do IO<String>: return out,
     IO.die(String, code, Text.choose(String, String.is_empty(errors), "Command failed", String.trim(errors))))
 
 def process_result(result: U32 & (String & String)) -> IO(String):

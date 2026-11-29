@@ -42,12 +42,14 @@ def query(test: Json.Json, +db: Db.Database) -> IO(Unit):
         Lex.select(IO(Unit), String.contains(sql, " JOIN "), _ =>
           do IO<Unit>:
             inferred : Json.Json <- Db.request(db, [Json.Str{"infer"}, Json.Str{older(Doc.text(item(analysis, 1n)))}, size])
-            facts(inferred, nullable, mode, sql), _ => IO.pure(Unit, Unit{}))
+            facts(inferred, nullable, mode, sql), _ => do IO<Unit>: return Unit{})
     case _: IO.die(Unit, 1, "Invalid analysis fixture")
 
 def queries(lines: List<&2, String>, +db: Db.Database) -> IO(Unit):
   match lines:
-    case Nil{}: IO.pure(Unit, Unit{})
+    case Nil{}:
+      do IO<Unit>:
+        return Unit{}
     case head <> rest:
       do IO<Unit>:
         test : Json.Json <- Probe.parse(Json.parse(head))

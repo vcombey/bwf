@@ -80,7 +80,9 @@ def Next() -> Type:
 
 def reject(running: Bool, file: File, previous: Watch) -> IO(Next):
   match running:
-    case True{}: IO.pure(Next, (file, Some{previous}))
+    case True{}:
+      do IO<Next>:
+        return (file, Some{previous})
     case False{}: IO.die(Next, 1, "Bwf dev could not start")
 
 def migrated(reply: File & String, project: Project, +current: Stamps, previous: Watch, running: Bool) -> IO(Next):
@@ -89,18 +91,24 @@ def migrated(reply: File & String, project: Project, +current: Stamps, previous:
       do IO<Next>:
         start(project)
         return (file, Some{Watch{Some{current}, current, False{}, True{}}})
-    case (file, SNil{}): IO.pure(Next, (file, None{}))
+    case (file, SNil{}):
+      do IO<Next>:
+        return (file, None{})
     case (file, _): reject(running, file, previous)
 
 def migration(needed: Bool, file: File, enabled: Bool) -> IO(File & String):
   match needed:
     case True{}: phase(enabled, file, "MIGRATE", "prepare_dev_database")
-    case False{}: IO.pure(File & String, (file, "ok"))
+    case False{}:
+      do IO<File & String>:
+        return (file, "ok")
 
 def publish(stable: Bool, file: File, +project: Project, +current: Stamps, +served: Stamps,
             +fresh: Bool, +running: Bool, changed_sql: Bool) -> IO(Next):
   match stable:
-    case False{}: IO.pure(Next, (file, Some{Watch{None{}, served, fresh, running}}))
+    case False{}:
+      do IO<Next>:
+        return (file, Some{Watch{None{}, served, fresh, running}})
     case True{}:
       do IO<Next>:
         response : File & String <- migration(changed_sql, file, benchmark(project))
@@ -109,8 +117,12 @@ def publish(stable: Bool, file: File, +project: Project, +current: Stamps, +serv
 def compiled(reply: File & String, +project: Project, +current: Stamps, served: Stamps,
              fresh: Bool, +running: Bool, changed_sql: Bool) -> IO(Next):
   match reply:
-    case (file, SNil{}): IO.pure(Next, (file, None{}))
-    case (file, "assets"): IO.pure(Next, (file, Some{Watch{Some{current}, current, fresh, running}}))
+    case (file, SNil{}):
+      do IO<Next>:
+        return (file, None{})
+    case (file, "assets"):
+      do IO<Next>:
+        return (file, Some{Watch{Some{current}, current, fresh, running}})
     case (file, "built"):
       do IO<Next>:
         now : Stamps <- read(project)
@@ -125,7 +137,9 @@ def build(reply: File & String, project: Project, fresh: Bool) -> IO(File & Stri
     case (file, "ok"):
       Project{_, _, _, +arg, _, enabled} = project
       phase(enabled, file, "BUILD " ++ flag(fresh), Text.choose(String, String.is_empty(arg), "native_entry", "js_entry"))
-    case _: IO.pure(File & String, reply)
+    case _:
+      do IO<File & String>:
+        return reply
 
 def step(unchanged: Bool, +project: Project, +state: Watch, +current: Stamps, file: File) -> IO(Next):
   match unchanged:
@@ -149,7 +163,9 @@ def check(+status: U32, +project: Project, +state: Watch, file: File) -> IO(Next
       do IO<Next>:
         +current : Stamps <- read(project)
         step(equal(previous, current), project, state, current, file)
-    case 1: IO.pure(Next, (file, None{}))
+    case 1:
+      do IO<Next>:
+        return (file, None{})
     case _: IO.die(Next, 1, "Development server exited with " ++ U32.show(U32.sub(status, 2)))
 
 @unsafe

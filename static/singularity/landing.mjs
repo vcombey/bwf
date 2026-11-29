@@ -1,0 +1,355 @@
+import { mountHorizon } from './horizon.mjs'
+
+const scene = document.querySelector('.scene')
+if (scene) mountHorizon(scene)
+
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
+const demos = document.querySelectorAll('[data-feature-animation]')
+const visible = new Set()
+const timers = new WeakMap()
+const contracts = new WeakMap()
+
+for (const demo of demos) {
+  if (!demo.hasAttribute('data-mismatch-type')) continue
+
+  const inputs = Array.from(demo.querySelectorAll('.contract-input'), input => ({
+    input,
+    valid: input.textContent,
+    invalid: input.dataset.invalidValue ?? demo.dataset.mismatchType,
+  }))
+  const status = demo.querySelector('.contract-status')
+  contracts.set(demo, { inputs, status, validStatus: status.textContent })
+}
+
+function showTypecheck(demo, mismatch) {
+  const contract = contracts.get(demo)
+  if (!contract || demo.hasAttribute('data-mismatch') === mismatch) return
+
+  const { inputs, status, validStatus } = contract
+  demo.toggleAttribute('data-mismatch', mismatch)
+  for (const { input, valid, invalid } of inputs) input.textContent = mismatch ? invalid : valid
+  status.textContent = mismatch ? (demo.dataset.failedStatus ?? 'Type check failed') : validStatus
+}
+
+const sqlDemo = document.querySelector('.sql-demo')
+let sqlStep = 0
+
+function showSqlStep(step) {
+  const swapped = step === 1
+  if (sqlDemo.hasAttribute('data-alias-swap') !== swapped) {
+    sqlDemo.toggleAttribute('data-alias-swap', swapped)
+    const username = sqlDemo.querySelector('[data-link="article.author.username"]')
+    const following = sqlDemo.querySelector('[data-link="article.author.following"]')
+    const next = username.nextSibling
+    following.replaceWith(username)
+    next.before(following)
+  }
+  showTypecheck(sqlDemo, step === 3)
+  const { status, validStatus } = contracts.get(sqlDemo)
+  status.textContent = swapped ? 'Build failed · aliases' : step === 3 ? 'Build failed · address' : validStatus
+}
+
+const searchDemo = document.querySelector('#htmx-demo')
+let searchTypingTimer
+let previewSearch = location.pathname === '/'
+let previewHasTyped = false
+
+// Demonstrate the same debounced request a visitor makes, without adding history entries.
+function typePreviewSearch(term) {
+  if (!window.htmx) return
+  const input = searchDemo.querySelector('input[name="q"]')
+  input.form.setAttribute('hx-push-url', 'false')
+  previewHasTyped = true
+  let length = 0
+  function typeNext() {
+    input.value = term.slice(0, ++length)
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    if (length < term.length) searchTypingTimer = setTimeout(typeNext, 120)
+  }
+  typeNext()
+}
+
+if (searchDemo) {
+  // Cover the debounce interval; HTMX owns the indicator while the request is in flight.
+  searchDemo.addEventListener('input', event => {
+    if (event.target.id === 'htmx-query' && window.htmx) searchDemo.setAttribute('data-search-pending', '')
+  })
+  const clearPending = () => searchDemo.removeAttribute('data-search-pending')
+  searchDemo.addEventListener('htmx:beforeRequest', clearPending)
+  addEventListener('popstate', clearPending)
+  searchDemo.addEventListener('htmx:beforeSwap', event => {
+    // HTMX has saved the history URL. Skip its post-swap scroll to the section.
+    if (event.detail.target.id === 'htmx-results') event.detail.pathInfo.anchor = ''
+  })
+
+  function stopPreview() {
+    if (!previewSearch) return
+    previewSearch = false
+    stopAnimation(searchDemo)
+  }
+  for (const event of ['pointerdown', 'focusin']) searchDemo.addEventListener(event, stopPreview)
+  addEventListener('popstate', stopPreview)
+  searchDemo.addEventListener('focusin', event => {
+    if (previewHasTyped && event.target.id === 'htmx-query') event.target.select()
+  })
+  function manualSearch(event) {
+    if (event.type === 'input' && !event.isTrusted) return
+    stopPreview()
+    const form = event.target.closest('.htmx-search')
+    if (!form) return
+    if (form.getAttribute('hx-push-url') === 'false') window.htmx?.trigger(form, 'htmx:abort')
+    form.setAttribute('hx-push-url', 'true')
+    previewHasTyped = false
+  }
+  searchDemo.addEventListener('input', manualSearch, true)
+  searchDemo.addEventListener('submit', manualSearch, true)
+  // HTMX history serializes attributes. Save the query for the results being left.
+  document.addEventListener('htmx:beforeHistorySave', () => {
+    const input = searchDemo.querySelector('#htmx-query')
+    if (input) input.defaultValue = searchDemo.querySelector('#htmx-results').dataset.query
+  })
+}
+
+function stopAnimation(demo) {
+  if (demo === searchDemo) clearTimeout(searchTypingTimer)
+  clearTimeout(timers.get(demo))
+  timers.delete(demo)
+  demo.removeAttribute('data-playing')
+  const links = linkStates.get(demo)
+  if (links) links.auto = false
+  if (demo === sqlDemo) {
+    sqlStep = 0
+    showSqlStep(sqlStep)
+  } else showTypecheck(demo, false)
+  renderLinks(demo)
+}
+
+function playAnimation(demo, mismatch = true) {
+  if (demo.hasAttribute('data-playing')) {
+    demo.removeAttribute('data-playing')
+    void demo.offsetWidth
+  }
+  const links = linkStates.get(demo)
+  if (links) links.auto = true
+  if (demo === searchDemo) typePreviewSearch(mismatch ? 'HTMX' : 'SQL')
+  if (demo === sqlDemo) {
+    showSqlStep(sqlStep)
+    sqlStep = (sqlStep + 1) % 4
+  } else showTypecheck(demo, mismatch)
+  demo.setAttribute('data-playing', '')
+  renderLinks(demo, true)
+  const duration = Number(demo.dataset.animationDuration) || 2800
+  timers.set(demo, setTimeout(() => playAnimation(demo, !mismatch), duration))
+}
+
+function syncAnimation(demo) {
+  if (reducedMotion.matches || document.hidden || !visible.has(demo)) {
+    stopAnimation(demo)
+  } else if (!timers.has(demo) && (demo !== searchDemo || previewSearch)) {
+    playAnimation(demo)
+  }
+}
+
+function syncVisibleAnimations() {
+  for (const demo of visible) syncAnimation(demo)
+}
+
+// ── Type links: animated arrows between a type and every place it is checked ──
+const SVG_NS = 'http://www.w3.org/2000/svg'
+const linkStates = new WeakMap()
+
+function svg(name, attributes = {}) {
+  const element = document.createElementNS(SVG_NS, name)
+  for (const [key, value] of Object.entries(attributes)) element.setAttribute(key, value)
+  return element
+}
+
+function edgeGeometry(origin, source, target) {
+  const s = source.getBoundingClientRect()
+  const t = target.getBoundingClientRect()
+  const sx = s.left + s.width / 2 - origin.left, sy = s.top + s.height / 2 - origin.top
+  const tx = t.left + t.width / 2 - origin.left, ty = t.top + t.height / 2 - origin.top
+  const gap = 4
+  let start, end, c1, c2
+  const separatedVertically = t.top > s.bottom + 6 || t.bottom < s.top - 6
+  if (separatedVertically && Math.abs(ty - sy) > Math.abs(tx - sx) * 0.35) {
+    const down = ty > sy
+    start = [sx, (down ? s.bottom : s.top) - origin.top + (down ? 2 : -2)]
+    end = [tx, (down ? t.top : t.bottom) - origin.top + (down ? -gap : gap)]
+    const bend = Math.max(36, Math.abs(end[1] - start[1]) * 0.5) * (down ? 1 : -1)
+    c1 = [start[0], start[1] + bend]
+    c2 = [end[0], end[1] - bend]
+  } else {
+    const right = tx > sx
+    start = [(right ? s.right : s.left) - origin.left + (right ? 2 : -2), sy]
+    end = [(right ? t.left : t.right) - origin.left + (right ? -gap : gap), ty]
+    const bend = Math.max(36, Math.abs(end[0] - start[0]) * 0.5) * (right ? 1 : -1)
+    c1 = [start[0] + bend, start[1]]
+    c2 = [end[0] - bend, end[1]]
+  }
+  return { start, end, c1, c2, d: `M${start} C${c1} ${c2} ${end}` }
+}
+
+function arrowHead([ex, ey], [cx, cy]) {
+  const length = Math.hypot(ex - cx, ey - cy) || 1
+  const ux = (ex - cx) / length, uy = (ey - cy) / length
+  const bx = ex - ux * 9, by = ey - uy * 9
+  return `${ex},${ey} ${bx - uy * 4.5},${by + ux * 4.5} ${bx + uy * 4.5},${by - ux * 4.5}`
+}
+
+function renderLinks(demo, animate = false) {
+  const state = linkStates.get(demo)
+  if (!state) return
+  const focus = state.pinned ?? state.hover
+  demo.toggleAttribute('data-link-focus', Boolean(focus))
+  for (const token of state.tokens) token.classList.toggle('is-linked', token.dataset.linkKey === focus)
+  let edges = focus ? state.edges.filter(edge => edge.key === focus) : state.auto ? state.edges : []
+  if (!focus && demo === sqlDemo) {
+    if (demo.hasAttribute('data-alias-swap')) edges = edges.filter(edge => edge.key.startsWith('article.author.'))
+    else if (demo.hasAttribute('data-mismatch')) edges = edges.filter(edge => edge.key === 'address')
+  }
+  const origin = demo.getBoundingClientRect()
+  state.layer.setAttribute('viewBox', `0 0 ${origin.width} ${origin.height}`)
+  state.layer.classList.toggle('is-static', !animate && !focus)
+  state.layer.replaceChildren()
+  for (const [index, edge] of edges.entries()) {
+    if (![edge.source, edge.target].every(token => {
+      const rect = token.getBoundingClientRect()
+      const clip = token.closest('pre')?.getBoundingClientRect()
+      return rect.width && rect.height && (!clip || (rect.top >= clip.top && rect.bottom <= clip.bottom))
+    })) continue
+    const geometry = edgeGeometry(origin, edge.source, edge.target)
+    const color = getComputedStyle(edge.source).getPropertyValue('--trace').trim() || '#ffd7b7'
+    const delay = focus ? 0 : demo === sqlDemo ? 180 + index * 390 : edge.delay
+    const group = svg('g', { class: 'type-link', style: `--link-color: ${color}; --link-delay: ${delay}ms` })
+    group.append(
+      svg('path', { class: 'type-link-glow', d: geometry.d, pathLength: 1 }),
+      svg('path', { class: 'type-link-path', d: geometry.d, pathLength: 1 }),
+      svg('path', { class: 'type-link-comet', d: geometry.d, pathLength: 1 }),
+      svg('circle', { class: 'type-link-dot', cx: geometry.start[0], cy: geometry.start[1], r: 2.6 }),
+      svg('polygon', { class: 'type-link-head', points: arrowHead(geometry.end, geometry.c2) }),
+    )
+    state.layer.append(group)
+  }
+}
+
+function setupLinks(demo) {
+  const sources = demo.querySelectorAll('[data-link-source]')
+  if (!sources.length) return
+  const layer = svg('svg', { class: 'type-links', 'aria-hidden': 'true' })
+  demo.append(layer)
+  const tokens = Array.from(demo.querySelectorAll('[data-link-source], [data-link]'))
+  const edges = []
+  for (const source of sources) {
+    const key = source.dataset.linkSource
+    const delay = 180 + Array.from(sources).indexOf(source) * 780
+    for (const target of demo.querySelectorAll(`[data-link="${key}"]`)) edges.push({ key, source, target, delay })
+  }
+  const state = { layer, tokens, edges, hover: null, pinned: null, auto: false }
+  linkStates.set(demo, state)
+
+  for (const token of tokens) {
+    const key = token.dataset.linkSource ?? token.dataset.link
+    token.dataset.linkKey = key
+    token.classList.add('link-token')
+    if (!token.hasAttribute('tabindex')) token.tabIndex = 0
+    token.setAttribute('role', 'button')
+    token.setAttribute('aria-pressed', 'false')
+    token.title = 'Click to trace this type'
+    const enter = () => { state.hover = key; renderLinks(demo) }
+    const leave = () => { if (state.hover === key) state.hover = null; renderLinks(demo) }
+    token.addEventListener('pointerenter', enter)
+    token.addEventListener('pointerleave', leave)
+    token.addEventListener('focus', enter)
+    token.addEventListener('blur', leave)
+    const toggle = event => {
+      event.preventDefault()
+      event.stopPropagation()
+      state.pinned = state.pinned === key ? null : key
+      for (const other of tokens) other.setAttribute('aria-pressed', String(other.dataset.linkKey === state.pinned))
+      renderLinks(demo)
+    }
+    token.addEventListener('click', toggle)
+    token.addEventListener('keydown', event => { if (event.key === 'Enter' || event.key === ' ') toggle(event) })
+  }
+  document.addEventListener('click', event => {
+    if (!state.pinned || event.target.closest('.link-token')) return
+    state.pinned = null
+    for (const token of tokens) token.setAttribute('aria-pressed', 'false')
+    renderLinks(demo)
+  })
+  new ResizeObserver(() => renderLinks(demo)).observe(demo)
+  for (const pre of demo.querySelectorAll('pre')) pre.addEventListener('scroll', () => renderLinks(demo), { passive: true })
+}
+
+for (const demo of demos) setupLinks(demo)
+addEventListener('load', () => { for (const demo of demos) renderLinks(demo) })
+
+const revealThreshold = 0.6
+const autoplay = new IntersectionObserver(entries => {
+  for (const entry of entries) {
+    const demo = entry.target.closest('[data-feature-animation]')
+    if (entry.intersectionRatio === 0) visible.delete(demo)
+    else if (entry.intersectionRatio >= revealThreshold || demo === searchDemo || demo.classList.contains('contract-demo')) visible.add(demo)
+    syncAnimation(demo)
+  }
+}, { rootMargin: '-40px 0px -70px', threshold: [0, 0.01, revealThreshold] })
+
+for (const demo of demos) autoplay.observe(demo.querySelector('[data-animation-trigger]') || demo)
+reducedMotion.addEventListener('change', syncVisibleAnimations)
+document.addEventListener('visibilitychange', syncVisibleAnimations)
+
+const addressLabel = document.querySelector('.browser-address .browser-url')
+if (addressLabel) {
+  const link = addressLabel.closest('a')
+  addressLabel.textContent = link.host + link.pathname
+}
+
+const copy = document.querySelector('.copy-command')
+if (navigator.clipboard) {
+  const feedback = document.querySelector('.copy-feedback')
+  copy.hidden = false
+  copy.addEventListener('click', async () => {
+    feedback.textContent = ''
+    try {
+      await navigator.clipboard.writeText(document.getElementById('launch-code').textContent)
+      feedback.textContent = 'Commands copied'
+    } catch {
+      feedback.textContent = 'Select the commands to copy them.'
+    }
+  })
+}
+
+const revealable = Array.from(document.querySelectorAll(
+  '.selling-point .point-copy, .selling-point .example, .htmx-showcase, .openapi-contract, .openapi-box, .journal-inner > *',
+)).filter(element => !element.matches('.openapi-demo') && !element.parentElement.closest('.htmx-showcase'))
+
+if (!reducedMotion.matches && 'IntersectionObserver' in window) {
+  document.documentElement.classList.add('motion')
+  const groups = new Map()
+  for (const element of revealable) {
+    const group = element.closest('section') || document.body
+    const index = groups.get(group) ?? 0
+    groups.set(group, index + 1)
+    element.dataset.reveal = ''
+    element.style.setProperty('--reveal-delay', `${Math.min(index, 5) * 90}ms`)
+  }
+  const reveal = new IntersectionObserver(entries => {
+    for (const entry of entries) {
+      if (!entry.isIntersecting) continue
+      entry.target.setAttribute('data-revealed', '')
+      reveal.unobserve(entry.target)
+    }
+  }, { rootMargin: '0px 0px -8% 0px', threshold: 0.12 })
+  for (const element of revealable) reveal.observe(element)
+}
+
+if (matchMedia('(hover: hover) and (pointer: fine)').matches) {
+  for (const card of document.querySelectorAll('.example:not(.openapi-demo), .openapi-box, .openapi-contract, .launch')) {
+    card.addEventListener('pointermove', event => {
+      const bounds = card.getBoundingClientRect()
+      card.style.setProperty('--mx', `${event.clientX - bounds.left}px`)
+      card.style.setProperty('--my', `${event.clientY - bounds.top}px`)
+    })
+  }
+}

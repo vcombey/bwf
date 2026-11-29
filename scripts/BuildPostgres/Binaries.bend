@@ -21,7 +21,9 @@ def if_found(yes: Bool, use: Unit -> IO(String), skip: Unit -> IO(String)) -> IO
 
 def valid_version(found: Bool, directory: String, +major: String) -> IO(Bool):
   match found:
-    case False{}: IO.pure(Bool, False{})
+    case False{}:
+      do IO<Bool>:
+        return False{}
     case True{}:
       do IO<Bool>:
         version : String <- Host.run(directory ++ "/pg_ctl", ["--version"])
@@ -77,7 +79,9 @@ def expand_home(path: String) -> IO(String):
       do IO<String>:
         home : String <- IO.try(String, IO.get_env("HOME"))
         return home ++ "/" ++ rest
-    case _: IO.pure(String, path)
+    case _:
+      do IO<String>:
+        return path
 
 def locate(override: String, +major: String) -> IO(String):
   match override:
@@ -92,7 +96,9 @@ def locate(override: String, +major: String) -> IO(String):
 
 def required_major(+path: String) -> IO(String):
   match path:
-    case SNil{}: IO.pure(String, "")
+    case SNil{}:
+      do IO<String>:
+        return ""
     case _:
       do IO<String>:
         present : Bool <- Host.is_file(path)
@@ -100,7 +106,7 @@ def required_major(+path: String) -> IO(String):
           do IO<String>:
             major : String <- Host.read(path)
             return String.trim(major),
-          _ => IO.pure(String, ""))
+          _ => do IO<String>: return "")
 
 def directory(version_file: String) -> IO(String):
   do IO<String>:

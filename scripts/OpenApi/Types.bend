@@ -133,11 +133,11 @@ type Inputs is Data:
 def properties(xs: Doc.Fields, +req: List<&2,Json.Json>, +name: String, +parents: List<&2,String>) -> S.Job<Inputs>:
   match xs:
     case Nil{}: S.Job.pure(Inputs,Inputs{[],[]})
-    case (+key,spec) <> tail:
+    case (+key,+spec) <> tail:
       do S.Job<Inputs>:
         +child : Json.Json <- node(spec,name ++ Names.type_name(key),parents)
         more : Inputs <- properties(tail,req,name,parents)
-        return prepend(more,Json.Arr{[Json.Str{key},Json.Boolean{Doc.contains(req,key)},S.at(child,1n)]},S.at(child,0n))
+        return prepend(more,Json.Arr{[Json.Str{key},Json.Boolean{Doc.contains(req,key)},S.at(child,1n),Doc.get(spec,"description")]},S.at(child,0n))
 
 def prepend(more: Inputs, field: Json.Json, name: Json.Json) -> Inputs:
   Inputs{fields,children} = more
@@ -148,16 +148,16 @@ def object(v: Json.Json) -> Bool:
     case Json.Obj{_}: True{}
     case _: False{}
 
-def emit_record(inputs: Inputs, +extra: Json.Json, +props: Json.Json, +name: String, closed: Bool) -> S.Job<Json.Json>:
+def emit_record(inputs: Inputs, +extra: Json.Json, +props: Json.Json, +name: String, closed: Bool, description: Json.Json) -> S.Job<Json.Json>:
   Inputs{fields,children} = inputs
   +is_extra = Doc.exists(extra)
   +label = extra_name(Nat.add(List.length(&2,Sigma<&2,&2,String,_ => Json.Json>,S.fields(props)),1n),props,"extra")
   do S.Job<Json.Json>:
-    out : Json.Json <- emitted("record",name,[("fields",Json.Arr{fields}),("extra",S.at(extra,1n)),("label",Json.Str{label}),("closed",Json.Boolean{closed})])
+    out : Json.Json <- emitted("record",name,[("fields",Json.Arr{fields}),("extra",S.at(extra,1n)),("label",Json.Str{label}),("closed",Json.Boolean{closed}),("description",description)])
     record(name,out,List.append(&2,Json.Json,children,Text.choose(List<&2,Json.Json>,is_extra,[S.at(extra,0n)],[])))
 
 @unsafe
-def mapping(+name: String, +shape: Json.Json, +parents: List<&2,String>) -> S.Job<Json.Json>:
+def mapping(+name: String, +shape: Json.Json, +parents: List<&2,String>, description: Json.Json) -> S.Job<Json.Json>:
   +props = Doc.get(shape,"properties")
   +fields = S.fields(props)
   +req = Doc.items(Doc.get(shape,"required"))
@@ -172,7 +172,7 @@ def mapping(+name: String, +shape: Json.Json, +parents: List<&2,String>) -> S.Jo
       S.require(required(req,S.keys(fields)) && additional(extra),name ++ ": unsupported JSON object properties")
       inputs : Inputs <- properties(fields,req,name,parents)
       child : Json.Json <- Lex.select(S.Job<Json.Json>,object(extra),_ => node(extra,name ++ "ExtraValue",parents),_ => S.Job.pure(Json.Json,Json.Null{}))
-      emit_record(inputs,child,props,name,closed))
+      emit_record(inputs,child,props,name,closed,description))
 
 def scalar_wire(+s: String) -> Bool:
   S.contains(["string","boolean","integer","number"],s)
@@ -212,7 +212,7 @@ def emit_union(arms: Inputs, key: Json.Json, +name: String) -> S.Job<Json.Json>:
     record(name,out,children)
 
 @unsafe
-def base(+name: String, +raw: Json.Json, +shape: Json.Json, +parents: List<&2,String>) -> S.Job<Json.Json>:
+def base(+name: String, +raw: Json.Json, +shape: Json.Json, +parents: List<&2,String>, description: Json.Json) -> S.Job<Json.Json>:
   +kind = S.string(shape,"type")
   +fields = S.fields(shape)
   Lex.select(S.Job<Json.Json>,String.eq(kind,"null") && keys_supported(fields,["type"]),_ => record(name,simple(codec("Unit","Contract.json_null","Contract.read_null")),[]),_ =>
@@ -226,20 +226,20 @@ def base(+name: String, +raw: Json.Json, +shape: Json.Json, +parents: List<&2,St
         do S.Job<Json.Json>:
           S.require(String.eq(kind,"object") && keys_supported(fields,List.append(&2,String,annotation_keys(),["properties","required","additionalProperties"])),
             name ++ ": unsupported JSON schema (type='" ++ kind ++ "', keywords=" ++ String.join(S.keys(fields),", ") ++ ")")
-          mapping(name,shape,parents))))
+          mapping(name,shape,parents,description))))
 
 @unsafe
-def union(+name: String, raw: Json.Json, +shape: Json.Json, +parents: List<&2,String>) -> S.Job<Json.Json>:
+def union(+name: String, raw: Json.Json, +shape: Json.Json, +parents: List<&2,String>, description: Json.Json) -> S.Job<Json.Json>:
   do S.Job<Json.Json>:
     +choices : Json.Json <- S.resolve("union",shape)
     +arms : List<&2,Json.Json> = Doc.items(S.at(choices,1n))
-    Lex.select(S.Job<Json.Json>,List.is_empty(&2,Json.Json,arms),_ => base(name,raw,shape,parents),_ =>
+    Lex.select(S.Job<Json.Json>,List.is_empty(&2,Json.Json,arms),_ => base(name,raw,shape,parents,description),_ =>
       do S.Job<Json.Json>:
         inputs : Inputs <- alternatives(arms,name,parents)
         emit_union(inputs,S.at(choices,0n),name))
 
 @unsafe
-def nonempty(+name: String, raw: Json.Json, +shape: Json.Json, +parents: List<&2,String>) -> S.Job<Json.Json>:
+def nonempty(+name: String, raw: Json.Json, +shape: Json.Json, +parents: List<&2,String>, description: Json.Json) -> S.Job<Json.Json>:
   do S.Job<Json.Json>:
     +branch : Json.Json <- S.emit("nullable",[shape])
     +allows : Bool = Doc.truth(S.at(branch,0n))
@@ -249,7 +249,7 @@ def nonempty(+name: String, raw: Json.Json, +shape: Json.Json, +parents: List<&2
         +child : Json.Json <- node(inner,name ++ "Value",parents)
         +codec : Json.Json = S.at(child,1n)
         out : Json.Json <- Lex.select(S.Job<Json.Json>,allows,_ => emitted("maybe",name,[("child",codec)]),_ => S.Job.pure(Json.Json,simple(codec)))
-        record(name,out,[S.at(child,0n)]),_ => union(name,raw,shape,parents))
+        record(name,out,[S.at(child,0n)]),_ => union(name,raw,shape,parents,description))
 
 @unsafe
 def node(+raw: Json.Json, suggested: String, +parents: List<&2,String>) -> S.Job<Json.Json>:
@@ -262,4 +262,4 @@ def node(+raw: Json.Json, suggested: String, +parents: List<&2,String>) -> S.Job
     +found : Json.Json <- S.lookup("codecs",name)
     Lex.select(S.Job<Json.Json>,Doc.exists(found),_ => S.Job.pure(Json.Json,Json.Arr{[Json.Str{name},found]}),_ =>
       Lex.select(S.Job<Json.Json>,Equal.equal(shape,S.empty()),_ => record(name,simple(codec("Json.Json","value => value","Contract.json_identity")),[]),
-        _ => nonempty(name,raw,shape,name <> parents)))
+        _ => nonempty(name,raw,shape,name <> parents,S.at(resolved,2n))))

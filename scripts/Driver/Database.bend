@@ -15,16 +15,24 @@ def config(+root: String, migrations: String) -> IO(Config):
     pg : String <- Host.run(supervisor,["locate",""])
     return Config{supervisor,String.trim(pg),migrations,root ++ "/scripts/bwf-migrate"}
 
-def spawn(config: Config) -> IO(Channel.Channel):
+def spawn_session(config: Config, mode: String) -> IO(Channel.Channel):
   Config{supervisor,pg,migrations,runner} = config
-  Channel.spawn([supervisor,"session",pg,migrations,runner])
+  Channel.spawn([supervisor,mode,pg,migrations,runner])
+
+def spawn(config: Config) -> IO(Channel.Channel):
+  spawn_session(config,"session")
+
+def spawn_project(+root: String) -> IO(Channel.Channel):
+  do IO<Channel.Channel>:
+    owner : Config <- config(root,root)
+    spawn_session(owner,"project-session")
 
 def validated(row: Json.Json) -> IO(String):
   match row:
     case Json.Arr{Json.Str{+url} <> Json.Str{logs} <> Json.Str{error} <> Nil{}}:
       do IO<String>:
         IO.write(logs)
-        Lex.select(IO(String),String.is_empty(url),_ => IO.die(String,1,error),_ => IO.pure(String,url))
+        Lex.select(IO(String),String.is_empty(url),_ => IO.die(String,1,error),_ => do IO<String>: return url)
     case _: IO.die(String,1,"Build database supervisor disconnected")
 
 def connected(reply: Channel.Channel & String) -> IO(Channel.Channel & String):

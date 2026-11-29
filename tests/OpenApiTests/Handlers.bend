@@ -10,6 +10,22 @@ def body_case(+driver: String, +entry: String, +source: String, input: String, e
   escaped = String.take(String.drop(quoted, 1n), Nat.sub(String.length(quoted), 2n))
   V.compile(driver, entry, Probe.replace(source, "{{body}}", escaped), V.Output{expected})
 
+def verify_comments(reply: Json.Json) -> IO(Unit):
+  match reply:
+    case Json.Arr{Json.Str{"ok"} <> Json.Arr{Json.Str{source} <> _ <> Nil{}} <> Nil{}}:
+      Probe.expect(String.contains(source, "# A message sent to the service.\n# text: Message body.\n#   Keep spaces as supplied by the sender.\ntype Message is Data:"),
+        "Expected OpenAPI descriptions above the generated Message record")
+    case _: IO.die(Unit, 1, "Expected generated source for the documented OpenAPI schema")
+
+def schema_comments(+root: String, fixture: String) -> IO(Unit):
+  do IO<Unit>:
+    spec : String <- Host.read(fixture)
+    result : U32 & (String & String) <- Probe.command(root ++ "/scripts/bend-tool",
+      ["OpenApi", "--worker", root], "[\"compile\"," ++ Probe.replace(String.trim(spec), "\n", " ") ++ "]\n")
+    output : String <- Host.process_result(result)
+    reply : Json.Json <- Probe.parse(Json.parse(String.trim(output)))
+    verify_comments(reply)
+
 def handlers(+root: String, +tmp: String) -> IO(Unit):
   +driver = root ++ "/scripts/bwf"
   +entry = tmp ++ "/Test.bend"
@@ -17,6 +33,7 @@ def handlers(+root: String, +tmp: String) -> IO(Unit):
   +payload : String = "{\"text\":\"a & b\",\"labels\":[\"x\",\"y\"],\"urgent\":true}"
   +empty : String = "{\"text\":\"\",\"labels\":[]}"
   do IO<Unit>:
+    schema_comments(root, fixtures ++ "/service.json")
     Host.command("cp", [fixtures ++ "/service.json", tmp ++ "/service.json"])
     +template : String <- Host.read(fixtures ++ "/Handler.template.bend")
     body_case(driver, entry, template, payload, payload)

@@ -13,7 +13,9 @@ import ../../libs/json/Json.bend as Json
 
 def string(v: Json.Json) -> IO(Json.Json):
   match v:
-    case Json.Str{_}: IO.pure(Json.Json,v)
+    case Json.Str{_}:
+      do IO<Json.Json>:
+        return v
     case _: IO.die(Json.Json,1,"Expected a quoted runtime parameter")
 
 def value(result: P.Parameter) -> IO(Json.Json):
@@ -30,7 +32,9 @@ def value(result: P.Parameter) -> IO(Json.Json):
 
 def arguments(xs: List<&2, P.Parameter>) -> IO(List<&2, Json.Json>):
   match xs:
-    case Nil{}: IO.pure(List<&2, Json.Json>,[])
+    case Nil{}:
+      do IO<List<&2, Json.Json>>:
+        return []
     case h <> rest:
       do IO<List<&2, Json.Json>>:
         v : Json.Json <- value(h)
@@ -65,7 +69,9 @@ def parsed(scan: P.Queries, cases: List<&2, Json.Json>) -> Db.Session<Unit>:
 
 def accepted(build: Q.Build) -> IO(Unit):
   match build:
-    case Q.Accepted{}: IO.pure(Unit,Unit{})
+    case Q.Accepted{}:
+      do IO<Unit>:
+        return Unit{}
     case Q.Rejected{err}: IO.die(Unit,1,err)
 
 @unsafe

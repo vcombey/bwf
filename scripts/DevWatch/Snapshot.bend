@@ -1,4 +1,5 @@
 import Base
+import ../Tooling/Host.bend as Host
 import ../Tooling/Syntax.bend as Lex
 import ../../libs/http/Text.bend as Text
 
@@ -12,10 +13,24 @@ def sorted(left: Stamp, right: Stamp) -> Bool:
   match left right:
     case Stamp{path, _} Stamp{other, _}: String.is_le(path, other)
 
-def read(+root: String, entry: String) -> IO(List<&2, Stamp>):
+def root_sources(names: List<&2, String>, +root: String, +entry: String) -> List<String>:
+  match names:
+    case Nil{}: []
+    case +name <> +rest:
+      +path = root ++ "/" ++ name
+      source = String.ends_with(name, ".bend") || String.ends_with(name, ".yaml") ||
+        String.ends_with(name, ".yml") || String.ends_with(name, ".json")
+      Lex.select(List<String>, source && Bool.not(String.eq(path, entry)),
+        _ => path <> root_sources(rest, root, entry), _ => root_sources(rest, root, entry))
+
+def read(+root: String, +entry: String) -> IO(List<&2, Stamp>):
   do IO<List<&2, Stamp>>:
-    files : List<&2, Stamp> <- read_paths([entry, root ++ "/Application", root ++ "/Web", root ++ "/examples/canonical", root ++ "/libs",
-      root ++ "/src", root ++ "/tailwind", root ++ "/scripts/bun"])
+    names : List<&2, String> <- Host.directory_names(root)
+    files : List<&2, Stamp> <- read_paths(List.append(&1, String,
+      [entry, root ++ "/Controller", root ++ "/View", root ++ "/Model", root ++ "/Migrations",
+       root ++ "/Application", root ++ "/Web", root ++ "/examples/canonical", root ++ "/libs",
+       root ++ "/src", root ++ "/tailwind", root ++ "/scripts/bun", root ++ "/scripts/I18n",
+       root ++ "/locales"], root_sources(names, root, entry)))
     return List.sort(~Stamp, ~sorted, files)
 
 def paths(stamps: List<&2, Stamp>) -> List<&2, String>:

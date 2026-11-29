@@ -69,7 +69,9 @@ def path_to(-A: Data, route: Route<A>, value: A) -> Result<&2, &2, String, Strin
 # Closed templates can be called repeatedly without copying an affine closure.
 def handle(~A: Data, ~route: Route<A>, ~handler: A -> Http.Request -> IO(Http.Response), input: Result<&2, &2, String, A>, request: Http.Request) -> IO(Http.Response):
   match input:
-    case Fail{message}: IO.pure(Http.Response, Http.text(404, message))
+    case Fail{message}:
+      do IO<Http.Response>:
+        return Http.text(404, message)
     case Done{value}: handler(value, request)
 
 
@@ -86,4 +88,4 @@ def dispatch(~A: Data, ~route: Route<A>, ~handler: A -> Http.Request -> IO(Http.
   +actual = Http.request_method(request)
   Text.choose(IO(Http.Response), String.eq(actual, expected) || (String.eq(actual, "HEAD") && String.eq(expected, "GET")),
     handle(~A, ~route, ~handler, match_path(A, route, request), request),
-    IO.pure(Http.Response, Http.with_header("Allow", expected, Http.text(405, "Method not allowed"))))
+    do IO<Http.Response>: return Http.with_header("Allow", expected, Http.text(405, "Method not allowed")))

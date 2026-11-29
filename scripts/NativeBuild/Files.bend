@@ -13,7 +13,7 @@ def identities(+paths: List<&2, String>) -> IO(String):
   do IO<String>:
     +stats : List<&2, Snapshot.Stamp> <- Snapshot.read_paths(Hash.argv(paths))
     Lex.select(IO(String), Nat.is_eq(List.length(&2, String, paths), List.length(&2, Snapshot.Stamp, stats)),
-      _ => IO.pure(String, stamps(List.sort(~Snapshot.Stamp, ~Snapshot.sorted, stats))), _ => IO.die(String, 1, "Input file changed"))
+      _ => do IO<String>: return stamps(List.sort(~Snapshot.Stamp, ~Snapshot.sorted, stats)), _ => IO.die(String, 1, "Input file changed"))
 
 def absolute_paths(+root: String, names: List<&2, String>) -> List<&2, String>:
   match names:

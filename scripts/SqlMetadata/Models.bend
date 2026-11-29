@@ -14,7 +14,9 @@ def Outcome(-A: Type) -> Type:
 def checking(-A: Type, -B: Type, result: Outcome(A), next: A -> IO(Outcome(B))) -> IO(Outcome(B)):
   match result:
     case Done{value}: next(value)
-    case Fail{failure}: IO.pure(Outcome(B), Fail{failure})
+    case Fail{failure}:
+      do IO<Outcome(B)>:
+        return Fail{failure}
 
 type Field is Data:
   Field{label: String, identifier: String, kind: String}
@@ -29,7 +31,8 @@ def field_result(answer: Codecs.Outcome, +label: String, nullable: String, quali
     case Fail{(code, error)}: Fail{(code, "Bwf.Db: " ++ qualified ++ "." ++ Codecs.identifier(label) ++ ": " ++ error)}
 
 def invalid_catalog(-A: Type) -> IO(Outcome(A)):
-  IO.pure(Outcome(A), Fail{(2, "Unexpected PostgreSQL model catalog response")})
+  do IO<Outcome(A)>:
+    return Fail{(2, "Unexpected PostgreSQL model catalog response")}
 
 def field(+table_oid: U32, oid: Result<&2, &2, String, U32>, attribute: Result<&2, &2, String, U32>,
           label: String, nullable: String, qualified: String) -> IO(Outcome(Field)):
@@ -43,7 +46,9 @@ def field(+table_oid: U32, oid: Result<&2, &2, String, U32>, attribute: Result<&
 @unsafe
 def fields(rows: Pg.Rows, +table_oid: U32, +qualified: String) -> IO(Outcome(List<&2, Field>)):
   match rows:
-    case Nil{}: IO.pure(Outcome(List<&2, Field>), Done{[]})
+    case Nil{}:
+      do IO<Outcome(List<&2, Field>)>:
+        return Done{[]}
     case (Some{label} <> Some{oid} <> Some{attribute} <> Some{is_nullable} <> Nil{}) <> rest:
       do IO<Outcome(List<&2, Field>)>:
         column : Outcome(Field) <- field(table_oid, Url.parse_u32(oid), Url.parse_u32(attribute), label, is_nullable, qualified)
@@ -132,7 +137,9 @@ def render(+models: List<&2, Model>) -> Json.Json:
 @unsafe
 def collect(rows: Pg.Rows, +models: List<&2, Model>) -> IO(Outcome(Json.Json)):
   match rows:
-    case Nil{}: IO.pure(Outcome(Json.Json), Done{render(List.reverse(&2, Model, models))})
+    case Nil{}:
+      do IO<Outcome(Json.Json)>:
+        return Done{render(List.reverse(&2, Model, models))}
     case (Some{+schema} <> Some{+table} <> Some{oid} <> Nil{}) <> rest:
       +name = Models.name(schema, table)
       +qualified = Codecs.identifier(schema) ++ "." ++ Codecs.identifier(table)
@@ -142,8 +149,10 @@ def collect(rows: Pg.Rows, +models: List<&2, Model>) -> IO(Outcome(Json.Json)):
 def add(collision: Maybe<&2, String>, +name: String, +qualified: String, oid: String,
         remaining: Pg.Rows, models: List<&2, Model>) -> IO(Outcome(Json.Json)):
   match collision:
-    case Some{other}: IO.pure(Outcome(Json.Json), Fail{(2, "Bwf.Db model name collision: " ++ qualified ++
-      " and " ++ other ++ " both map to " ++ name)})
+    case Some{other}:
+      do IO<Outcome(Json.Json)>:
+        return Fail{(2, "Bwf.Db model name collision: " ++ qualified ++
+      " and " ++ other ++ " both map to " ++ name)}
     case None{}:
       do IO<Outcome(Json.Json)>:
         result : Outcome(List<&2, Field>) <- fields_for(Url.parse_u32(oid), qualified)
@@ -153,7 +162,7 @@ def generate() -> IO(Outcome(Json.Json)):
   do IO<Outcome(Json.Json)>:
     result : Outcome(Pg.Rows) <- Pg.query(
       "select n.nspname, c.relname, c.oid from pg_catalog.pg_class c join pg_catalog.pg_namespace n on n.oid = c.relnamespace " ++
-      "where c.relkind in ('r', 'p') and n.nspname !~ '^pg_' and n.nspname <> 'information_schema' " ++
+      "where c.relkind in ('r', 'p') and n.nspname !~ '^pg_' and n.nspname not in ('information_schema', 'bwf_runtime') " ++
       "and (n.nspname, c.relname) <> ('public', 'bwf_migrations') " ++
       "and not exists (select from pg_catalog.pg_depend d where d.classid = 'pg_catalog.pg_class'::regclass " ++
       "and d.objid = c.oid and d.deptype = 'e') order by n.nspname, c.relname")

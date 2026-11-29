@@ -49,3 +49,13 @@ Une navigation vers une autre **route** qui conserve le **layout persistant**.
 ### Redirection complète
 
 Une navigation vers une autre **route** qui reconstruit le **layout persistant** et le contexte de la page.
+
+## Traductions
+
+### Catalogue de messages
+
+L’ensemble des messages d’interface disponibles dans les locales d’une application.
+
+### Locale de référence
+
+La locale qui définit les messages et les paramètres attendus dans le **catalogue de messages**.

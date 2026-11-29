@@ -21,7 +21,7 @@ def names(paths: List<&2, String>, +prefix: Nat) -> List<&2, String>:
 
 def convert(+modern: Bool, +path: String, +raw: String, modules: Source.Modules) -> IO(String):
   Lex.select(IO(String), modern && String.ends_with(path, ".bend"),
-    _ => Source.adapted(path, raw, modules), _ => IO.pure(String, raw))
+    _ => Source.adapted(path, raw, modules), _ => do IO<String>: return raw)
 
 type FileEntry is Data:
   FileEntry{name: String, contents: String, digest: String}
@@ -40,7 +40,9 @@ def add_file(readable: Bool, +path: String, name: String, modern: Bool, modules:
 
 def sources(paths: List<&2, String>, +root: String, +modern: Bool, +modules: Source.Modules) -> IO(List<&2, FileEntry>):
   match paths:
-    case Nil{}: IO.pure(List<&2, FileEntry>, [])
+    case Nil{}:
+      do IO<List<&2, FileEntry>>:
+        return []
     case +name <> rest:
       do IO<List<&2, FileEntry>>:
         +path : String = root ++ "/" ++ name
@@ -62,7 +64,9 @@ def directories(inputs: List<&2, FileEntry>, +root: String, +items: List<&2, Str
 
 def write(inputs: List<&2, FileEntry>, +root: String) -> IO(Unit):
   match inputs:
-    case Nil{}: IO.pure(Unit, Unit{})
+    case Nil{}:
+      do IO<Unit>:
+        return Unit{}
     case FileEntry{name, contents, _} <> rest:
       do IO<Unit>:
         Host.write(root ++ "/" ++ name, contents)
@@ -73,12 +77,14 @@ def discard(temporary: String) -> IO(Unit):
 
 def publish_result(code: U32, +temporary: String, destination: String) -> IO(Unit):
   match code:
-    case 0: IO.pure(Unit, Unit{})
+    case 0:
+      do IO<Unit>:
+        return Unit{}
     case _:
       do IO<Unit>:
         installed : Bool <- Host.is_file(destination ++ "/manifest")
         discard(temporary)
-        Lex.select(IO(Unit), installed, _ => IO.pure(Unit, Unit{}),
+        Lex.select(IO(Unit), installed, _ => do IO<Unit>: return Unit{},
           _ => IO.die(Unit, code, "Could not install the Bend framework package"))
 
 def write_package(+store: String, +destination: String, +inputs: List<&2, FileEntry>, manifest: String) -> IO(Unit):
@@ -94,7 +100,7 @@ def write_package(+store: String, +destination: String, +inputs: List<&2, FileEn
 def install(store: String, +destination: String, data: List<&2, FileEntry>, manifest: String) -> IO(Unit):
   do IO<Unit>:
     available : Bool <- Host.is_file(destination ++ "/manifest")
-    Lex.select(IO(Unit), available, _ => IO.pure(Unit, Unit{}),
+    Lex.select(IO(Unit), available, _ => do IO<Unit>: return Unit{},
       _ => write_package(store, destination, data, manifest))
 
 def address(inputs: List<&2, FileEntry>, +key: String) -> List<&2, Sigma<&2, &2, String, _ => Json.Json>>:

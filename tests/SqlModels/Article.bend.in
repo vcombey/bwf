@@ -14,9 +14,9 @@ def verify(result: Sql.Outcome(Maybe<&2, Db.Article>)) -> IO(Unit):
 def main() -> IO(Unit):
   do IO<Unit>:
     +database : String <- IO.try(String, IO.get_env("DATABASE_URL"))
-    article <- sql(database) as Db.Article """SELECT a.* FROM articles a WHERE a.id = 'model-test'"""
+    article <- sql(database) as Db.Article """SELECT a.* FROM articles a WHERE a.id = '00000000-0000-4000-8000-000000000011'"""
     verify(article)
     updated <- sql(database) as Db.Article """
-      UPDATE articles SET title = 'updated model' WHERE id = 'model-test' RETURNING *
+      UPDATE articles SET title = 'updated model' WHERE id = '00000000-0000-4000-8000-000000000011' RETURNING *
     """
     verify(updated)

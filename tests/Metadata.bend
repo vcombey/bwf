@@ -6,7 +6,9 @@ import ../libs/json/Json.bend as Json
 
 def rendered(result: Result<&2, &2, String, String>) -> IO(String):
   match result:
-    case Done{value}: IO.pure(String, value)
+    case Done{value}:
+      do IO<String>:
+        return value
     case Fail{error}: IO.die(String, 1, error)
 
 def response(lines: List<&2, String>) -> IO(Json.Json):
@@ -23,7 +25,9 @@ def run(program: String, args: List<String>, request: List<&2, Json.Json>) -> IO
 
 def ok(reply: Json.Json) -> IO(Json.Json):
   match reply:
-    case Json.Obj{("ok", value) <> Nil{}}: IO.pure(Json.Json, value)
+    case Json.Obj{("ok", value) <> Nil{}}:
+      do IO<Json.Json>:
+        return value
     case _: IO.die(Json.Json, 1, Doc.text(Doc.get(reply, "error")))
 
 type Database is Data:

@@ -10,8 +10,12 @@ type Plan is Data:
 
 def plan(value: Json.Json) -> IO(Plan):
   match value:
-    case Json.Str{entry}: IO.pure(Plan,Direct{entry})
-    case Json.Arr{Json.Str{entry} <> Json.Boolean{db} <> Json.Boolean{api} <> Nil{}}: IO.pure(Plan,Staged{entry,db,api})
+    case Json.Str{entry}:
+      do IO<Plan>:
+        return Direct{entry}
+    case Json.Arr{Json.Str{entry} <> Json.Boolean{db} <> Json.Boolean{api} <> Nil{}}:
+      do IO<Plan>:
+        return Staged{entry,db,api}
     case _: IO.die(Plan,1,"Invalid Bend project plan")
 
 def inspect(+root: String, entry: String, +tmp: String, modern: Bool, store: String) -> IO(Plan):

@@ -7,5 +7,7 @@ def root(framework: String) -> IO(String):
 
 def migrations(+framework: String) -> IO(String):
   do IO<String>:
-    +app : String <- root(framework)
-    return Text.choose(String,String.eq(app,framework),app ++ "/examples/canonical",app) ++ "/Application/Migrations"
+    +project : String <- root(framework)
+    +app : String = Text.choose(String,String.eq(project,framework),project ++ "/examples/canonical",project)
+    entries : List<&2, String> <- Host.directory_names(app)
+    return app ++ Text.choose(String,List.contains(~String,~String.eq,entries,"Migrations"),"/Migrations","/Application/Migrations")

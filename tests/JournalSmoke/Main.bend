@@ -15,7 +15,7 @@ def occurrences(page: String, key: String) -> Nat:
 def layout(+page: String, title: String) -> IO(Unit):
   Probe.expect(String.starts_with(page, "<!doctype html><html lang=\"en\">") &&
     Nat.is_eq(occurrences(page, "<!doctype html>"), 1n) && Nat.is_eq(occurrences(page, "<main>"), 1n) &&
-    Nat.is_eq(occurrences(page, "<nav aria-label=\"Main navigation\" class=\"flex items-center gap-6\">"), 1n) &&
+    Nat.is_eq(occurrences(page, "<nav lang=\"en\" aria-label=\"Main navigation\" class=\"flex items-center gap-6\">"), 1n) &&
     String.contains(page, "<title>" ++ title ++ "</title>") && String.contains(page, "<link rel=\"stylesheet\" href=\"/static/app.css\">"), "Incorrect Journal layout")
 
 def no_cookie(r: C.Reply) -> IO(Unit):
@@ -23,7 +23,9 @@ def no_cookie(r: C.Reply) -> IO(Unit):
 
 def bad_queries(xs: List<&2, String>, +guest: C.Client) -> IO(Unit):
   match xs:
-    case Nil{}: IO.pure(Unit, Unit{})
+    case Nil{}:
+      do IO<Unit>:
+        return Unit{}
     case q <> rest:
       do IO<Unit>:
         r : C.Reply <- C.get(guest, "/?" ++ q, "400")
@@ -39,7 +41,7 @@ def allowed(header: String) -> Bool:
 def error_pages(+guest: C.Client) -> IO(Unit):
   do IO<Unit>:
     +missing : C.Reply <- C.get(guest, "/does-not-exist", "404")
-    Probe.expect(String.eq(C.header(missing, "vary"), "Accept") && String.contains(C.body(missing), "<title>Page not found · Journal</title>"), "Expected the Journal 404 view")
+    Probe.expect(String.eq(C.header(missing, "vary"), "Accept-Language, Accept") && String.contains(C.body(missing), "<title>Page not found · Journal</title>"), "Expected the Journal 404 view")
     +json : C.Reply <- C.request_with_headers(guest, "GET", "/does-not-exist", [], ["Accept: application/json"], "404")
     Probe.expect(String.eq(C.header(json, "content-type"), "application/json; charset=utf-8") &&
       String.eq(C.body(json), "{\"statusCode\":404,\"message\":\"Not found\"}"), "Expected a JSON 404")
@@ -50,7 +52,7 @@ def error_pages(+guest: C.Client) -> IO(Unit):
     +failure : C.Reply <- C.get(guest, "/login", "500")
     +page : String = C.body(failure)
     Probe.expect(String.contains(page, "<title>Journal unavailable</title>") &&
-      Bool.not(String.contains(page, "Main navigation")) && String.eq(C.header(failure, "vary"), "Accept"), "Expected the standalone Journal 500 view")
+      Bool.not(String.contains(page, "Main navigation")) && String.eq(C.header(failure, "vary"), "Accept-Language, Accept"), "Expected the standalone Journal 500 view")
 
 def offline(+guest: C.Client) -> IO(Unit):
   do IO<Unit>:
@@ -160,8 +162,12 @@ def uuid_parts(parts: List<&2, String>) -> Bool:
 def negotiation(+client: C.Client, +article: String, alias: String) -> IO(Unit):
   do IO<Unit>:
     +html : C.Reply <- C.request_with_headers(client, "GET", article, [], ["Accept: */*"], "200")
-    Probe.expect(String.eq(C.header(html, "vary"), "Accept") && String.starts_with(C.header(html, "content-type"), "text/html"),
-      "Expected HTML with Vary: Accept")
+    Probe.expect(String.eq(C.header(html, "vary"), "Accept-Language, Accept") && String.starts_with(C.header(html, "content-type"), "text/html"),
+      "Expected negotiated localized HTML to vary on Accept-Language and Accept")
+    +french : C.Reply <- C.request_with_headers(client, "GET", article, [], ["Accept-Language: en;q=0.3, fr-CA;q=0.8"], "200")
+    C.contains(C.body(french), "lang=\"fr\"", True{})
+    C.contains(C.body(french), "Navigation principale", True{})
+    C.contains(C.body(french), "Écrire", True{})
     +json : C.Reply <- C.request_with_headers(client, "GET", article, [], ["Accept: text/html;q=0.4, application/json"], "200")
     Probe.expect(String.eq(C.header(json, "vary"), "Accept") && String.starts_with(C.header(json, "content-type"), "application/json"),
       "Expected JSON with Vary: Accept")
@@ -249,7 +255,9 @@ def social(+alice: C.Client, +bob: C.Client, +article: String, +username: String
 
 def pages(count: Nat, +client: C.Client, +tag: String) -> IO(List<&2, String>):
   match count:
-    case 0n: IO.pure(List<&2, String>, [])
+    case 0n:
+      do IO<List<&2, String>>:
+        return []
     case 1n+ +n:
       do IO<List<&2, String>>:
         created : C.Reply <- C.post(client, "/articles", ["title=Pagination example " ++ Nat.show(n), "description=Paging", "body=Paging", "tags=" ++ tag], "303")
@@ -258,7 +266,9 @@ def pages(count: Nat, +client: C.Client, +tag: String) -> IO(List<&2, String>):
 
 def remove(xs: List<&2, String>, +client: C.Client) -> IO(Unit):
   match xs:
-    case Nil{}: IO.pure(Unit, Unit{})
+    case Nil{}:
+      do IO<Unit>:
+        return Unit{}
     case page <> rest:
       do IO<Unit>:
         _ : C.Reply <- C.post(client, page ++ "/delete", [], "303")
@@ -276,10 +286,10 @@ def settings(+alice: C.Client, +username: String, +email: String, +article: Stri
     +created : List<&2, String> <- pages(11n, alice, tag)
     +oldest : String = Maybe.default(&2, String, List.head(&2, String, created), "")
     +first : String <- C.page(alice, "/?tag=" ++ tag)
-    Probe.expect(Nat.is_eq(occurrences(first, "class=\"entry-card\""), 10n) && Bool.not(String.contains(first, oldest)) &&
+    Probe.expect(Nat.is_eq(occurrences(first, "class=\"card entry-card\""), 10n) && Bool.not(String.contains(first, oldest)) &&
       String.contains(first, "/?tag=" ++ tag ++ "&amp;page=1"), "Unexpected first page")
     +second : String <- C.page(alice, "/?tag=" ++ tag ++ "&page=1")
-    Probe.expect(Nat.is_eq(occurrences(second, "class=\"entry-card\""), 1n) && String.contains(second, oldest), "Unexpected second page")
+    Probe.expect(Nat.is_eq(occurrences(second, "class=\"card entry-card\""), 1n) && String.contains(second, oldest), "Unexpected second page")
     remove(created, alice)
     _ : C.Reply <- C.get(alice, article, "200")
     _ : C.Reply <- C.post(alice, article ++ "/delete", [], "303")

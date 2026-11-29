@@ -23,11 +23,15 @@ def expect_value(result: Sql.Outcome(Total)) -> IO(Unit):
 def finish(result: Sql.Outcome(Unit)) -> IO(Unit):
   match result:
     case Fail{error}: IO.die(Unit, 1, error)
-    case Done{unit}: IO.pure(Unit, unit)
+    case Done{unit}:
+      do IO<Unit>:
+        return unit
 
 def integer_value(result: Sql.Outcome(Sql.Integer)) -> IO(String):
   match result:
-    case Done{Sql.Integer{value}}: IO.pure(String, value)
+    case Done{Sql.Integer{value}}:
+      do IO<String>:
+        return value
     case Fail{error}: IO.die(String, 1, error)
 
 def check(ok: Bool, +message: String) -> IO(Unit):
@@ -57,7 +61,9 @@ def fail_write() -> Sql.Session<Sql.Integer>:
 
 def expect_failure(result: Sql.Outcome(Sql.Integer)) -> IO(Unit):
   match result:
-    case Fail{_}: IO.pure(Unit, Unit{})
+    case Fail{_}:
+      do IO<Unit>:
+        return Unit{}
     case Done{_}: IO.die(Unit, 1, "Expected PostgreSQL failure")
 
 def verify_rollback(+pool: Sql.Pool) -> IO(Unit):
@@ -127,7 +133,9 @@ def failed_pipeline() -> Sql.Session<Sql.Pair(Sql.Integer, Sql.Pair(Sql.Integer,
 
 def expect_pipeline_failure(result: Sql.Outcome(Sql.Pair(Sql.Integer, Sql.Pair(Sql.Integer, Sql.Integer)))) -> IO(Unit):
   match result:
-    case Fail{_}: IO.pure(Unit, Unit{})
+    case Fail{_}:
+      do IO<Unit>:
+        return Unit{}
     case Done{_}: IO.die(Unit, 1, "Expected the middle pipeline statement to fail")
 
 def verify_pipeline(+pool: Sql.Pool) -> IO(Unit):
@@ -164,7 +172,9 @@ def slow_transaction() -> Sql.Session<Unit>:
 
 def verify_cancelled(result: Sql.Outcome(Unit)) -> IO(Unit):
   match result:
-    case Fail{"PostgreSQL query cancelled"}: IO.pure(Unit, Unit{})
+    case Fail{"PostgreSQL query cancelled"}:
+      do IO<Unit>:
+        return Unit{}
     case Fail{error}: IO.die(Unit, 1, error)
     case Done{_}: IO.die(Unit, 1, "Long PostgreSQL query should have been cancelled")
 

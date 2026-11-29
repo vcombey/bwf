@@ -10,7 +10,7 @@ function bwf_effect(name) {
   return (...args) => {
     const k = args.pop();
     bwf_binding ??= require(BWF_EFFECTS_MODULE);
-    if (name === "exchange" && args[1] === 0) {
+    if (name === "exchange" && (args[1] === 0 || args[1] === 3)) {
       io_active.owner = ++bwf_last_owner;
     }
     function finish(value) {

@@ -27,8 +27,10 @@ def matches(parsed: Result<&2, &2, String, Json.Json>, +key: String, +journal: S
       Lex.select(IO(String), valid, _ =>
         do IO<String>:
           +hash : String <- Hash.file(file)
-          return Text.choose(String, String.eq(hash, Doc.text(Doc.get(row, "binary"))), hash, ""), _ => IO.pure(String, ""))
-    case Fail{_}: IO.pure(String, "")
+          return Text.choose(String, String.eq(hash, Doc.text(Doc.get(row, "binary"))), hash, ""), _ => do IO<String>: return "")
+    case Fail{_}:
+      do IO<String>:
+        return ""
 
 def reuse(+output: String, key: String, journal: String) -> IO(String):
   +path = record(output)
@@ -40,7 +42,7 @@ def reuse(+output: String, key: String, journal: String) -> IO(String):
     Lex.select(IO(String), present && executable && Bool.not(gpu || link), _ =>
       do IO<String>:
         data : String <- Host.read(path)
-        matches(Json.parse(data), key, journal, output), _ => IO.pure(String, ""))
+        matches(Json.parse(data), key, journal, output), _ => do IO<String>: return "")
 
 def stamp(path: String, binary: String, key: String, +journal: String) -> IO(Unit):
   value = Text.choose(String, String.is_empty(journal), "null", Json.quote(journal))

@@ -15,7 +15,7 @@ listener.stop();
 const origin = `http://127.0.0.1:${port}`;
 const sockets = [];
 const slug = randomUUID().replaceAll("-", "");
-const anchor = slug + "-anchor";
+const anchor = randomUUID();
 const conditional = "/conditional?slug=" + slug;
 const server = spawn(executable.endsWith(".js") ? "bun" : executable, executable.endsWith(".js") ? [executable] : [],
   { env: { ...process.env, BWF_TEST_PORT: String(port) }, stdio: ["ignore", "pipe", "pipe"] });
@@ -95,6 +95,7 @@ try {
   sql(`insert into users(id,email,password_hash) values ('${slug}', '${slug}@test.invalid', 'fixture')`);
   savedUser = true;
   insertArticle(anchor);
+  sql(`insert into article_comments(article_id,author_id,body) values ('${anchor}','${slug}','Anchor')`);
 
   // Confirm origin validation independently from the WebSocket client's handshake.
   const denied = await fetch(origin + "/_bwf/live", {
@@ -122,7 +123,7 @@ try {
   sql("begin; update articles set body=body where false; rollback");
   await quiet(live);
   assert.deepEqual(views.map(renders), counts);
-  sql("update article_comments set body=body where false");
+  sql(`update article_comments set body=body where article_id='${anchor}'`);
   await until(() => renders("comments") > counts[0], "Tracked table did not wake its action");
   await quiet(live);
   assert.deepEqual(views.slice(1).map(renders), counts.slice(1));
@@ -141,7 +142,7 @@ try {
   sql(`delete from articles where id='${slug}'`);
   assert((await receive(live, "2", "3"))["3"][1].includes(">off<"));
   const previousConditional = renders("conditional");
-  sql("update article_comments set body=body where false");
+  sql(`update article_comments set body=body where article_id='${anchor}'`);
   await quiet(live);
   assert.equal(renders("conditional"), previousConditional);
 
@@ -155,6 +156,50 @@ try {
   subscribe(resumed, "6", "/comments", "inner", "comments", initial["bwf-refresh-contents"]);
   subscribe(resumed, "7", "/articles", "outer", "articles");
   assert((await receive(resumed, "6", "7"))["6"][1].includes("bwf-refresh-contents"));
+
+  const selected = "/selected?slug=" + anchor;
+  const selectedSnapshot = (await snapshot(selected))["bwf-auto-refresh"];
+  assert.match(selectedSnapshot, /^[0-9a-f]{64}$/);
+  const ordinary = await fetch(origin + selected, { headers: { "X-Bwf-Refresh-Changes": "[]" } });
+  assert.equal(ordinary.status, 200, "A browser cannot set the internal changes header");
+  const filtered = await open();
+  const beforeAttach = renders("selected");
+  subscribe(filtered, "8", selected, "page", "", selectedSnapshot);
+  await quiet(filtered);
+  assert.equal(renders("selected"), beforeAttach, "A valid first GET should provide the read set without re-rendering");
+  const beforeUnrelated = renders("selected");
+  sql(`insert into articles(id,slug,author_id,title,body) values ('${slug}','${slug}','${slug}','Wide',repeat('x',12000))`);
+  await quiet(filtered);
+  assert.equal(renders("selected"), beforeUnrelated, "The predicate must get the complete stored row above the NOTIFY size limit");
+  sql(`insert into article_comments(article_id,author_id,body) values ('${slug}','${slug}','Unrelated')`);
+  await quiet(filtered);
+  assert.equal(renders("selected"), beforeUnrelated, "The predicate must also reject unrelated rows from the other table");
+  sql(`insert into article_comments(article_id,author_id,body) values ('${anchor}','${slug}','Hide article')`);
+  assert.match((await receive(filtered, "8"))["8"][1], /<body[^>]*>[\s\S]*>0<\/body>/);
+  sql(`delete from article_comments where article_id='${anchor}' and body='Hide article'`);
+  assert.match((await receive(filtered, "8"))["8"][1], /<body[^>]*>[\s\S]*>1<\/body>/);
+
+  // Check both sides of the UPDATE, then ensure a skipped event kept the reads.
+  sql(`update articles set slug='${anchor}-moved' where id='${anchor}'`);
+  assert.match((await receive(filtered, "8"))["8"][1], /<body[^>]*>[\s\S]*>0<\/body>/);
+  sql(`update articles set slug='${anchor}' where id='${anchor}'`);
+  assert.match((await receive(filtered, "8"))["8"][1], /<body[^>]*>[\s\S]*>1<\/body>/);
+  const beforeUnknown = renders("selected");
+  sql("select pg_notify('bwf_table_changed', 'articles')");
+  await until(() => renders("selected") > beforeUnknown, "Unknown change did not rerender");
+  await quiet(filtered);
+  const beforeExpired = renders("selected");
+  sql("select pg_notify('bwf_table_changed', 'articles' || chr(10) || '@9223372036854775807')");
+  await until(() => renders("selected") > beforeExpired, "Missing change reference did not rerender");
+  await quiet(filtered);
+
+  const beforeCommit = (await snapshot(selected))["bwf-auto-refresh"];
+  sql(`update articles set slug='${anchor}-moved' where id='${anchor}'`);
+  await receive(filtered, "8");
+  const catchup = await open();
+  subscribe(catchup, "9", selected, "page", "", beforeCommit);
+  assert.match((await receive(catchup, "9"))["9"][1], /<body[^>]*>[\s\S]*>0<\/body>/);
+  console.log("PASS controller opt-in, first GET reuse, commit before attach, typed old/new filters across tables, irrelevant and unknown changes");
   console.log("PASS one WebSocket, addressed HTML, per-scope errors and removal, rollback, dynamic reads and reconnect");
 } catch (error) {
   console.error(log);

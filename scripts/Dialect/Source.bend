@@ -91,7 +91,9 @@ def import_path(directory: String, +path: String) -> String:
 
 def import_rules(lines: List<&2, String>, directory: String, modules: Modules) -> IO(List<&2, Text.Field>):
   match lines:
-    case Nil{}: IO.pure(List<&2, Text.Field>, [])
+    case Nil{}:
+      do IO<List<&2, Text.Field>>:
+        return []
     case line <> more: used_import(import_line(line), directory, modules, more)
 
 def local_rule(rule: Maybe<&2, Text.Field>, imported: List<&2, Text.Field>) -> List<&2, Text.Field>:

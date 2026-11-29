@@ -3,6 +3,7 @@ import ../Tooling/SourceText.bend as SourceText
 import ./Emit.bend as Emit
 import ./Scope.bend as Scope
 import ./QueryCompile.bend as Compile
+import ./Projection.bend as Projection
 import ./Arrays.bend as Arrays
 import ../SqlSyntax/Declarations.bend as Declarations
 import ../SqlSyntax/Parser.bend as P
@@ -56,16 +57,6 @@ def positions(args: List<&2,P.Parameter>, +path: String, +source: String) -> Lis
     case Nil{}: []
     case P.Parameter{_,pos} <> rest: Json.Str{SourceText.at(path,source,pos)} <> positions(rest,path,source)
 
-def vars(count: Nat, +i: Nat) -> List<&2,String>:
-  match count:
-    case 0n: []
-    case 1n+n: ("field_" ++ Nat.show(i)) <> vars(n,Nat.add(i,1n))
-
-def record_args(+record: String, constructor: String, n: Nat) -> List<&2,String>:
-  +names = vars(n,0n)
-  body = constructor ++ "{" ++ String.join(names,", ") ++ "}"
-  ["~" ++ record, "~(" ++ String.join(List.append(&2,String,names,[body])," => ") ++ ")"]
-
 def newline_count(text: String) -> Nat:
   match text:
     case SNil{}: 0n
@@ -106,24 +97,24 @@ def exec_mode(bind: String, db: String, scope: String) -> Emit.Execution:
     case _ _ _: Emit.Database{}
 
 type Row is Data:
-  Row{constructor: String, fields: List<&2,String>}
+  Row{constructor: String, fields: List<&2,Json.Json>}
 
 def row(name: String, value: Json.Json) -> Result<&2,&2,String,Maybe<&2,Row>>:
   match name value:
     case SNil{} _: Done{None{}}
     case _ Json.Str{message}: Fail{message}
-    case _ Json.Arr{Json.Str{ctor} <> Json.Arr{names} <> Nil{}}: Done{Some{Row{ctor,Doc.strings(names)}}}
+    case _ Json.Arr{Json.Str{ctor} <> Json.Arr{fields} <> Nil{}}: Done{Some{Row{ctor,fields}}}
     case _ _: Fail{"Unknown SQL record " ++ name}
 
 def record(name: String, r: Maybe<&2,Row>) -> Maybe<&2,Compile.Record>:
   match r:
     case None{}: None{}
-    case Some{Row{_,fields}}: Some{Compile.Record{name,fields}}
+    case Some{Row{_,+fields}}: Some{Compile.Record{name,Projection.paths(fields),Projection.conversions(fields)}}
 
 def captures(name: String, r: Maybe<&2,Row>) -> List<&2,String>:
   match r:
     case None{}: []
-    case Some{Row{ctor,fields}}: record_args(name,ctor,List.length(&2,String,fields))
+    case Some{Row{ctor,fields}}: Projection.captures(name,ctor,fields)
 
 def session_key(mode: Emit.Execution, key: String) -> String:
   match mode:

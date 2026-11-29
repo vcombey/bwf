@@ -78,26 +78,28 @@ def repair(+s: O.Server, view: Source, +before: String, ctrl: Bool) -> IO(Unit):
 def schema(+s: O.Server, +app: String, action: Source) -> IO(Unit):
   O.Server{base, +log, _, _} = s
   Source{action_file, action_text, _, _} = action
-  +feed = app ++ "/Web/Controller/Articles/Index.bend"
+  +feed = app ++ "/Controller/Articles/Index.bend"
   do IO<Unit>:
     offset : Nat <- log_offset(log)
     query : String <- Host.read(feed)
     start : Nat <- IO.now()
-    F.edit(feed, query, "'body', ''::text,", "'body', a.reload_body,")
+    F.edit(feed, query, "''::text AS \"article.body\"", "a.reload_body AS \"article.body\"")
     O.diagnostic(s, offset, "reload_body", start)
     verify_page(base, "/healthz", "ok")
     F.edit(action_file, action_text, health(), "Health200{\"schema ready\"}")
+    Host.command("mkdir", [app ++ "/Application"])
+    Host.command("mv", [app ++ "/Migrations", app ++ "/Application/Migrations"])
     save : Nat <- IO.now()
-    Host.write(app ++ "/Application/Migrations/004_reload_column.sql", "ALTER TABLE articles ADD COLUMN reload_body text NOT NULL DEFAULT '';")
+    Host.write(app ++ "/Application/Migrations/008_reload_column.sql", "ALTER TABLE articles ADD COLUMN reload_body text NOT NULL DEFAULT '';")
     _ : Nat <- O.wait_page(s, "/healthz", "schema ready", save, 90000n)
-    O.applied(log, "004_reload_column.sql")
-    IO.print("PASS SQL edit rejected against old schema and served after migration")
+    O.applied(log, "008_reload_column.sql")
+    IO.print("PASS SQL edit rejected against old schema and served after moving and updating migrations")
 
 def verify(+tmp: String, +server: O.Server, +ctrl: Bool, cache: Bool, start: Nat) -> IO(Unit):
   O.Server{_, log, _, +binary} = server
   +app = tmp ++ "/examples/canonical"
-  +view_file = app ++ "/Web/View/Account.bsx"
-  +health_file = app ++ "/Web/Controller/Health/Check.bend"
+  +view_file = app ++ "/View/Account.bsx"
+  +health_file = app ++ "/Controller/Health/Check.bend"
   do IO<Unit>:
     first : Nat <- O.wait_page(server, "/login", login(), start, 1800000n)
     IO.print("Cold dev to first HTTP 200: " ++ Nat.show(first) ++ " ms")
@@ -109,10 +111,10 @@ def verify(+tmp: String, +server: O.Server, +ctrl: Bool, cache: Bool, start: Nat
     action_text : String <- Host.read(health_file)
     +action : Source = Source{health_file, action_text, health(), "/healthz"}
     hash : String <- Lex.select(IO(String), ctrl, _ => edits(server, action, ["edited A", "edited B", "edited C", "ok"], True{}, compiled, []),
-      _ => IO.pure(String, compiled))
-    Lex.select(IO(Unit), cache, _ => repair(server, view, hash, ctrl), _ => IO.pure(Unit, Unit{}))
-    O.applied(log, "001_initial.sql")
-    Lex.select(IO(Unit), ctrl, _ => schema(server, app, action), _ => IO.pure(Unit, Unit{}))
+      _ => do IO<String>: return compiled)
+    Lex.select(IO(Unit), cache, _ => repair(server, view, hash, ctrl), _ => do IO<Unit>: return Unit{})
+    O.applied(log, "007_journal_schema.sql")
+    Lex.select(IO(Unit), ctrl, _ => schema(server, app, action), _ => do IO<Unit>: return Unit{})
 
 def probe(+tmp: String, pid: String, options: F.Options) -> IO(Unit):
   F.Options{target, ctrl, _, cache} = options

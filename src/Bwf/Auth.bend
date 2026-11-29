@@ -22,15 +22,19 @@ def hash(password: String) -> IO(Result<&1, &1, U32 & String, String>):
 
 def verified(result: Result<&1, &1, U32 & String, String>, expected: String) -> IO(Bool):
   match result:
-    case Fail{e}: IO.pure(Bool, False{})
+    case Fail{e}:
+      do IO<Bool>:
+        return False{}
     case Done{actual}: Crypto.equal(actual, expected)
 
 def verify_parts(parts: List<&2, String>, password: String) -> IO(Bool):
   match parts:
     case version <> n <> r <> p <> salt <> expected <> Nil{}:
       Text.choose(IO(Bool), String.eq(version, "scrypt") && String.eq(n, "32768") && String.eq(r, "8") && String.eq(p, "1"),
-        IO.bind(Result<&1, &1, U32 & String, String>, Bool, Crypto.password_hash(password, salt), result => verified(result, expected)), IO.pure(Bool, False{}))
-    case _: IO.pure(Bool, False{})
+        IO.bind(Result<&1, &1, U32 & String, String>, Bool, Crypto.password_hash(password, salt), result => verified(result, expected)), do IO<Bool>: return False{})
+    case _:
+      do IO<Bool>:
+        return False{}
 
 def verify(password: String, encoded: String) -> IO(Bool):
   verify_parts(String.split(encoded, '$'), password)

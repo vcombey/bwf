@@ -10,11 +10,14 @@ import ../../libs/json/Json.bend as Json
 type FileInfo is Data:
   FileInfo{path: String, source: String, syntax: String, blocks: List<&2,Json.Json>, imports: Json.Json, models: List<&2,Json.Json>}
 
+def catalog(path: String) -> Bool:
+  String.ends_with(path,".mf2.json")
+
 def contract(+path: String) -> Bool:
-  String.ends_with(path,".json") || String.ends_with(path,".yaml") || String.ends_with(path,".yml")
+  (String.ends_with(path,".json") && Bool.not(catalog(path))) || String.ends_with(path,".yaml") || String.ends_with(path,".yml")
 
 def generated(+path: String) -> Bool:
-  contract(path) || String.ends_with(path,".bsx") || String.ends_with(path,".css")
+  contract(path) || catalog(path) || String.ends_with(path,".bsx") || String.ends_with(path,".css")
 
 def stem(parts: String & String, contract: Bool) -> String:
   (_,reversed) = parts
@@ -24,7 +27,7 @@ def stem(parts: String & String, contract: Bool) -> String:
 def output(+path: String) -> String:
   +name = Paths.basename(path)
   Lex.select(String,generated(path), _ =>
-    String.take(path,Nat.sub(String.length(path),String.length(name))) ++ stem(Text.split_first(String.reverse(name),'.'),contract(path)), _ => path)
+    String.take(path,Nat.sub(String.length(path),String.length(name))) ++ stem(Text.split_first(String.reverse(name),'.'),contract(path) || catalog(path)), _ => path)
 
 def staged(+stage: String, +base: String, file: String) -> String:
   stage ++ "/" ++ String.drop(file,Nat.add(String.length(base),Text.choose(Nat,String.eq(base,"/"),0n,1n)))
@@ -68,7 +71,9 @@ def files(rows: List<&2,Json.Json>) -> IO(List<&2,FileInfo>):
       do IO<List<&2,FileInfo>>:
         tail : List<&2,FileInfo> <- files(rest)
         return source_file(path,raw,masked,blocks,imports) <> tail
-    case Nil{}: IO.pure(List<&2,FileInfo>,[])
+    case Nil{}:
+      do IO<List<&2,FileInfo>>:
+        return []
     case _: IO.die(List<&2,FileInfo>,1,"Invalid staged module")
 
 def rewrite_path(+line: String, +after: Lex.Cursor) -> String:

@@ -41,7 +41,9 @@ def verify_recovery(result: Sql.Outcome(List<&2, Sql.Integer>)) -> IO(Unit):
 def require_unit(result: Sql.Outcome(Unit)) -> IO(Unit):
   match result:
     case Fail{error}: IO.die(Unit, 1, error)
-    case Done{value}: IO.pure(Unit, value)
+    case Done{value}:
+      do IO<Unit>:
+        return value
 
 def check(action: Sql.Session<Unit>, verify_result: Sql.Outcome(Unit) -> IO(Unit), verify_rows: Sql.Outcome(List<&2, Sql.Integer>) -> IO(Unit), +pool: Sql.Pool) -> IO(Sql.Outcome(Unit)):
   do IO<Sql.Outcome(Unit)>:
@@ -97,7 +99,9 @@ def propagate() -> Sql.Session<Unit>:
 
 def require_failure(result: Sql.Outcome(Unit)) -> IO(Unit):
   match result:
-    case Fail{"inner rejected"}: IO.pure(Unit, Unit{})
+    case Fail{"inner rejected"}:
+      do IO<Unit>:
+        return Unit{}
     case Fail{error}: IO.die(Unit, 1, error)
     case Done{_}: IO.die(Unit, 1, "Expected the nested failure to reach the outer transaction")
 
@@ -147,7 +151,9 @@ def cancel_outer() -> Sql.Session<Unit>:
 
 def require_cancellation(result: Sql.Outcome(Unit)) -> IO(Unit):
   match result:
-    case Fail{"PostgreSQL query cancelled"}: IO.pure(Unit, Unit{})
+    case Fail{"PostgreSQL query cancelled"}:
+      do IO<Unit>:
+        return Unit{}
     case Fail{error}: IO.die(Unit, 1, error)
     case Done{_}: IO.die(Unit, 1, "Expected cancellation to end the outer transaction")
 

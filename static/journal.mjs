@@ -35,7 +35,9 @@ document.addEventListener('htmx:afterRequest', ({ detail: { xhr } }) => {
   if (xhr.status === 204) {
     if (draft && draft.value === submitted) draft.value = '';
   } else if (form.isConnected && (xhr.status >= 400 || xhr.status === 0)) {
-    const error = document.createElement('p');
+    const error = document.createElement('section');
+    error.className = 'alert';
+    error.dataset.variant = 'destructive';
     error.setAttribute('role', 'alert');
     error.textContent = xhr.responseText || 'Request failed. Try again.';
     form.append(error);

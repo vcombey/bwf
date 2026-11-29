@@ -17,7 +17,10 @@ static struct {
   ArConnection *(*connect)(const char *const *, const char *const *, int);
   int (*status)(const ArConnection *);
   ArResult *(*exec)(ArConnection *, const char *);
+  ArResult *(*exec_params)(ArConnection *, const char *, int, const unsigned *, const char *const *, const int *, const int *, int);
   int (*result_status)(const ArResult *);
+  int (*rows)(const ArResult *);
+  char *(*value)(const ArResult *, int, int);
   void (*clear)(ArResult *);
   void (*finish)(ArConnection *);
   int (*socket)(const ArConnection *);
@@ -38,6 +41,7 @@ static void ar_load(void) {
 #define AR_LOAD(member, name) if (!(*(void **)(&ar_pg.member) = dlsym(lib, name))) { dlclose(lib); return; }
   AR_LOAD(connect, "PQconnectdbParams"); AR_LOAD(status, "PQstatus");
   AR_LOAD(exec, "PQexec"); AR_LOAD(result_status, "PQresultStatus"); AR_LOAD(clear, "PQclear");
+  AR_LOAD(exec_params, "PQexecParams"); AR_LOAD(rows, "PQntuples"); AR_LOAD(value, "PQgetvalue");
   AR_LOAD(finish, "PQfinish"); AR_LOAD(socket, "PQsocket"); AR_LOAD(consume, "PQconsumeInput");
   AR_LOAD(next, "PQnotifies"); AR_LOAD(release, "PQfreemem");
 #undef AR_LOAD
@@ -48,19 +52,40 @@ static void ar_load(void) {
 #define ar_owner(w) ((uintptr_t)(w))
 #endif
 
-enum { AR_LIMIT = 256, AR_SCOPES = 256, AR_TABLES = 64, AR_COMMAND = 8192 };
+enum { AR_LIMIT = 256, AR_SCOPES = 256, AR_TABLES = 64, AR_COMMAND = 8192, AR_CHANGES = 65536,
+       AR_PENDING_BYTES = 16777216, AR_SNAPSHOTS = 128 };
 
 typedef struct {
-  char id[17], previous[65], reads[AR_TABLES][64];
+  char tables[AR_TABLES][64];
+  size_t count;
+  int wildcard;
+} ArReads;
+
+typedef struct {
+  char id[17], previous[65];
   char *descriptor; // mode, encoded target and local URL, separated by newlines
-  size_t nreads;
-  int dirty, wildcard;
+  ArReads reads;
+  char *changes;
+  size_t changes_len;
+  int dirty, full, fresh;
 } ArScope;
+
+typedef struct {
+  uint64_t owner, revision;
+  ArReads reads;
+} ArCapture;
+
+typedef struct {
+  uint64_t revision, expires;
+  char key[65], hash[65];
+  ArReads reads;
+} ArSnapshot;
 
 typedef struct {
   uint64_t owner;
   int fd, wake[2], events;
   ArScope *scopes[AR_SCOPES], *rendering;
+  ArReads observed;
   size_t count, cursor, used, message_len;
   unsigned char input[AR_COMMAND+14];
   char message[AR_COMMAND+1];
@@ -72,6 +97,13 @@ static pthread_mutex_t ar_mutex = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t ar_wake = PTHREAD_COND_INITIALIZER;
 static ArClient *ar_clients[AR_LIMIT];
 static size_t ar_count;
+static ArCapture ar_captures[AR_LIMIT];
+static size_t ar_capture_count;
+static ArSnapshot ar_snapshots[AR_SNAPSHOTS];
+static size_t ar_snapshot_cursor;
+static uint64_t ar_revision;
+static size_t ar_pending_bytes;
+static int ar_listening;
 static char *ar_database;
 static void (*bwf_observe_read)(IoWork *, const char *);
 
@@ -83,20 +115,31 @@ static ArClient *ar_find(IoWork *w) {
   return NULL;
 }
 
-static int ar_reads(ArScope *s, const char *name) {
-  for (size_t i = 0; i < s->nreads; i++)
-    if (!strcmp(s->reads[i], name)) return 1;
+static int ar_reads(ArReads *reads, const char *name) {
+  for (size_t i = 0; i < reads->count; i++)
+    if (!strcmp(reads->tables[i], name)) return 1;
   return 0;
+}
+
+static ArCapture *ar_capture(uint64_t owner) {
+  if (!owner) return NULL;
+  for (size_t i = 0; i < ar_capture_count; i++)
+    if (ar_captures[i].owner == owner) return &ar_captures[i];
+  return NULL;
 }
 
 static void ar_observe(IoWork *owner, const char *name) {
   pthread_mutex_lock(&ar_mutex);
   ArClient *client = ar_find(owner);
-  ArScope *s = client ? client->rendering : NULL;
-  if (s && !s->wildcard && !ar_reads(s, name)) {
-    if (!strcmp(name, "*") || strlen(name) >= sizeof(s->reads[0]) || s->nreads == AR_TABLES)
-      s->wildcard = 1;
-    else strcpy(s->reads[s->nreads++], name);
+  ArReads *reads = client && client->rendering ? &client->observed : NULL;
+  if (!reads) {
+    ArCapture *capture = ar_capture(ar_owner(owner));
+    if (capture) reads = &capture->reads;
+  }
+  if (reads && !reads->wildcard && !ar_reads(reads, name)) {
+    if (!strcmp(name, "*") || strlen(name) >= sizeof(reads->tables[0]) || reads->count == AR_TABLES)
+      reads->wildcard = 1;
+    else strcpy(reads->tables[reads->count++], name);
   }
   pthread_mutex_unlock(&ar_mutex);
 }
@@ -117,17 +160,49 @@ static Term ar_spawn(Env e, Term *f, IoWork *w) {
 }
 #endif
 
-// Coalesce before waking. Changes during a render must survive snapshot publication.
-static void ar_changed(const char *table) {
+static void ar_clear_changes(ArScope *scope) {
+  free(scope->changes);
+  ar_pending_bytes -= scope->changes_len;
+  scope->changes = NULL;
+  scope->changes_len = 0;
+}
+
+static void ar_full_refresh(ArScope *scope) {
+  ar_clear_changes(scope);
+  scope->full = 1;
+}
+
+static void ar_queue_change(ArScope *scope, const char *event) {
+  if (scope->full) return;
+  size_t len = event ? strlen(event) : 0;
+  size_t needed = len + (scope->changes_len != 0);
+  if (!len || scope->changes_len + needed > AR_CHANGES || ar_pending_bytes + needed > AR_PENDING_BYTES) {
+    ar_full_refresh(scope);
+    return;
+  }
+  char *changes = realloc(scope->changes, scope->changes_len + needed);
+  if (!changes) { ar_full_refresh(scope); return; }
+  scope->changes = changes;
+  if (scope->changes_len) changes[scope->changes_len++] = ',';
+  memcpy(changes + scope->changes_len, event, len);
+  scope->changes_len += len;
+  ar_pending_bytes += needed;
+}
+
+// Batch committed events per subscription. Changes during a render cannot be
+// tested against dependencies that have yet to be discovered by that render.
+static void ar_changed(const char *table, const char *event) {
   pthread_mutex_lock(&ar_mutex);
+  ar_revision++;
   for (size_t i = 0; i < ar_count; i++) {
     ArClient *s = ar_clients[i];
     int changed = 0;
     for (size_t j = 0; j < s->count; j++) {
       ArScope *scope = s->scopes[j];
-      if (!scope->dirty && (!table || scope == s->rendering || scope->wildcard || ar_reads(scope, table))) {
+      if (!table || scope == s->rendering || scope->reads.wildcard || ar_reads(&scope->reads, table)) {
+        ar_queue_change(scope, event);
+        changed = changed || !scope->dirty;
         scope->dirty = 1;
-        changed = 1;
       }
     }
     if (changed) {
@@ -139,12 +214,41 @@ static void ar_changed(const char *table) {
   pthread_mutex_unlock(&ar_mutex);
 }
 
+static void ar_notification(ArConnection *conn, char *notice) {
+  char *event = strchr(notice, '\n');
+  if (event) *event++ = 0;
+  const char *table = *notice ? notice : NULL;
+  if (!event || *event != '@') {
+    ar_changed(table, event && !strchr(event, '\n') ? event : NULL);
+    return;
+  }
+  const char *id = event + 1;
+  size_t length = strlen(id);
+  if (!table || !length || length > 19 || strspn(id, "0123456789") != length) {
+    ar_changed(table, NULL);
+    return;
+  }
+  char limit[12];
+  snprintf(limit, sizeof(limit), "%d", AR_CHANGES);
+  const char *params[] = {id, table, limit};
+  ArResult *payload = ar_pg.exec_params(conn,
+    "SELECT payload::text FROM bwf_runtime.change_notifications "
+    "WHERE id = $1::bigint AND payload->>'table' = $2 AND octet_length(payload::text) <= $3::int",
+    3, NULL, params, NULL, NULL, 0);
+  const char *row = payload && ar_pg.result_status(payload) == 2 && ar_pg.rows(payload) == 1 ? ar_pg.value(payload, 0, 0) : NULL;
+  ar_changed(table, row);
+  if (payload) ar_pg.clear(payload);
+}
+
 static void ar_listen(ArConnection *conn) {
   ArResult *result = ar_pg.exec(conn, "LISTEN bwf_table_changed");
   int listening = result && ar_pg.result_status(result) == 1;
   if (result) ar_pg.clear(result);
   if (!listening) return;
-  ar_changed(NULL); // Close the gap before LISTEN became effective, including reconnects.
+  ar_changed(NULL, NULL); // Close the gap before LISTEN became effective, including reconnects.
+  pthread_mutex_lock(&ar_mutex);
+  ar_listening = 1;
+  pthread_mutex_unlock(&ar_mutex);
   struct pollfd pg = {.fd = ar_pg.socket(conn), .events = POLLIN};
   for (;;) {
     int n = poll(&pg, 1, 5000);
@@ -153,14 +257,17 @@ static void ar_listen(ArConnection *conn) {
     if (n && !ar_pg.consume(conn)) break;
     ArNotify *notice;
     while ((notice = ar_pg.next(conn))) {
-      ar_changed(notice->payload);
+      ar_notification(conn, notice->payload);
       ar_pg.release(notice);
     }
     pthread_mutex_lock(&ar_mutex);
-    int active = ar_count != 0;
+    int active = ar_count != 0 || ar_capture_count != 0;
     pthread_mutex_unlock(&ar_mutex);
     if (!active) break;
   }
+  pthread_mutex_lock(&ar_mutex);
+  ar_listening = 0;
+  pthread_mutex_unlock(&ar_mutex);
 }
 
 static void *ar_worker(void *database) {
@@ -200,8 +307,71 @@ static int ar_events(int socket, int wake) {
 
 static void ar_remove(ArClient *s, size_t index) {
   free(s->scopes[index]->descriptor);
+  ar_clear_changes(s->scopes[index]);
   free(s->scopes[index]);
   s->scopes[index] = s->scopes[--s->count];
+}
+
+// Caller holds ar_mutex. There is one listener per serving process.
+static void ar_start_listener(const char *database) {
+  if (!ar_database && ar_loaded) {
+    pthread_t thread;
+    char *copy = strdup(database);
+    if (copy && !pthread_create(&thread, NULL, ar_worker, copy)) {
+      ar_database = copy;
+      pthread_detach(thread);
+    } else free(copy);
+  }
+  pthread_cond_signal(&ar_wake);
+}
+
+static void ar_begin_capture(IoWork *w) {
+  uint64_t owner = ar_owner(w);
+  pthread_mutex_lock(&ar_mutex);
+  if (owner && ar_capture_count < AR_LIMIT) {
+    ArCapture *capture = &ar_captures[ar_capture_count++];
+    capture->owner = owner;
+    capture->revision = ar_listening ? ar_revision : 0;
+    capture->reads.count = capture->reads.wildcard = 0;
+  }
+  pthread_mutex_unlock(&ar_mutex);
+}
+
+static void ar_save_capture(IoWork *w, const char *key, const char *hash) {
+  pthread_mutex_lock(&ar_mutex);
+  ArCapture *capture = ar_capture(ar_owner(w));
+  if (capture) {
+    if (strlen(key) == 64 && strlen(hash) == 64 && ar_listening && capture->revision == ar_revision) {
+      ArSnapshot *snapshot = &ar_snapshots[ar_snapshot_cursor++ % AR_SNAPSHOTS];
+      snapshot->revision = capture->revision;
+      snapshot->expires = io_tick() + 10000000000ull;
+      strcpy(snapshot->key, key);
+      strcpy(snapshot->hash, hash);
+      snapshot->reads = capture->reads;
+    }
+    *capture = ar_captures[--ar_capture_count];
+  }
+  pthread_mutex_unlock(&ar_mutex);
+}
+
+static int ar_reuse_capture(IoWork *w, const char *key) {
+  int reused = 0;
+  pthread_mutex_lock(&ar_mutex);
+  ArClient *client = ar_find(w);
+  ArScope *scope = client ? client->rendering : NULL;
+  if (scope && scope->fresh && ar_listening && strlen(key) == 64 && scope->previous[0] != '-') {
+    uint64_t now = io_tick();
+    for (size_t i = 0; i < AR_SNAPSHOTS; i++) {
+      ArSnapshot *snapshot = &ar_snapshots[i];
+      if (snapshot->revision != ar_revision || snapshot->expires <= now || strcmp(snapshot->hash, scope->previous) || strcmp(snapshot->key, key)) continue;
+      scope->reads = snapshot->reads;
+      reused = 1;
+      break;
+    }
+  }
+  if (scope) scope->fresh = 0;
+  pthread_mutex_unlock(&ar_mutex);
+  return reused;
 }
 
 static ArClient *ar_join(IoWork *owner, int fd, const char *database) {
@@ -215,14 +385,7 @@ static ArClient *ar_join(IoWork *owner, int fd, const char *database) {
   }
   pthread_once(&ar_pg_once, ar_load);
   pthread_mutex_lock(&ar_mutex);
-  if (!ar_database && ar_loaded) {
-    pthread_t thread;
-    char *copy = strdup(database);
-    if (copy && !pthread_create(&thread, NULL, ar_worker, copy)) {
-      ar_database = copy;
-      pthread_detach(thread);
-    } else free(copy);
-  }
+  ar_start_listener(database);
   if (!ar_database || strcmp(ar_database, database) || ar_count == AR_LIMIT) {
     pthread_mutex_unlock(&ar_mutex);
     goto failed;
@@ -326,6 +489,8 @@ static int ar_command(ArClient *s, char *message) {
     strcpy(scope->id, id);
     strcpy(scope->previous, hash);
     scope->dirty = 1;
+    scope->full = 1;
+    scope->fresh = 1;
   }
   int code = 0;
   pthread_mutex_lock(&ar_mutex);
@@ -396,6 +561,23 @@ static Term ar_answer(Env e, int fd, const char *job) {
   return io_tup(e, io_hand(fd), io_str(e, job, strlen(job)));
 }
 
+static char *ar_job(ArScope *scope) {
+  size_t descriptor = strlen(scope->descriptor);
+  char *job = io_mem(malloc(descriptor + scope->changes_len + 4));
+  memcpy(job, scope->descriptor, descriptor);
+  job[descriptor++] = '\n';
+  if (scope->full || !scope->changes_len) {
+    strcpy(job + descriptor, "*");
+  } else {
+    job[descriptor++] = '[';
+    memcpy(job + descriptor, scope->changes, scope->changes_len);
+    strcpy(job + descriptor + scope->changes_len, "]");
+  }
+  ar_clear_changes(scope);
+  scope->dirty = scope->full = 0;
+  return job;
+}
+
 static Term ar_next(Env e, IoWork *w) {
   ArClient *s = (ArClient *)w->data;
   int fd = s->fd;
@@ -423,10 +605,13 @@ static Term ar_next(Env e, IoWork *w) {
     size_t i = (s->cursor+j) % s->count;
     ArScope *scope = s->scopes[i];
     if (!scope->dirty) continue;
-    scope->dirty = 0; scope->nreads = 0; scope->wildcard = 0;
+    char *job = ar_job(scope);
+    s->observed.count = s->observed.wildcard = 0;
     s->rendering = scope; s->cursor = i+1;
     pthread_mutex_unlock(&ar_mutex);
-    return ar_answer(e, fd, scope->descriptor);
+    Term answer = ar_answer(e, fd, job);
+    free(job);
+    return answer;
   }
   pthread_mutex_unlock(&ar_mutex);
   return io_wait_on(w, s->events, POLLIN, code < 0 ? now : s->ping + 20000000000ull, ar_next);
@@ -513,7 +698,15 @@ Term exchange_run(Env e, Term *f, IoWork *w) {
   char *args[4];
   for (int i = 0; i < 4; i++) args[i] = io_cstr(e, f[2+i], &len[i]);
   Term answer;
-  if (op == 0) {
+  if (op == 3) {
+    ar_begin_capture(w);
+    answer = ar_answer(e, fd, "");
+  } else if (op == 4) {
+    ar_save_capture(w, args[0], args[1]);
+    answer = ar_answer(e, fd, "");
+  } else if (op == 5) {
+    answer = ar_answer(e, fd, ar_reuse_capture(w, args[0]) ? "cached" : "");
+  } else if (op == 0) {
     char response[1400];
     int n = ar_handshake(response, args[0], args[1], args[3]);
     ArClient *s = n ? ar_join(w, fd, args[2]) : NULL;
@@ -530,6 +723,7 @@ Term exchange_run(Env e, Term *f, IoWork *w) {
     ArClient *s = ar_find(w);
     ArScope *scope = s ? s->rendering : NULL;
     if (s) s->rendering = NULL;
+    if (scope && op == 1) scope->reads = s->observed;
     pthread_mutex_unlock(&ar_mutex);
     if (!s) {
       const char err[] = "HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\n\r\n";
@@ -538,6 +732,9 @@ Term exchange_run(Env e, Term *f, IoWork *w) {
     } else if (!scope) {
       ar_leave(s);
       answer = ar_answer(e, fd, "");
+    } else if (op == 2) {
+      w->data = (char *)s;
+      answer = ar_next(e, w);
     } else {
       const char *status = op == 1 && len[0] == 64 ? args[0] :
                            op == 4401 ? "auth" : op == 4404 ? "gone" : "retry";

@@ -16,7 +16,9 @@ def request(value: Json.Json) -> IO(Json.Json):
 def required(url: String, error: String) -> IO(String):
   match url:
     case SNil{}: IO.die(String,1,error)
-    case _: IO.pure(String,url)
+    case _:
+      do IO<String>:
+        return url
 
 def address(reply: Json.Json) -> IO(String):
   match reply:

@@ -59,7 +59,7 @@ def stylesheet(+path: String) -> IO(String):
   do IO<String>:
     +contents : String <- Host.read(path)
     with_tailwind(String, tailwind_import(contents),
-      _ => find_tailwind(path, Host.parent(path)), _ => IO.pure(String, contents))
+      _ => find_tailwind(path, Host.parent(path)), _ => do IO<String>: return contents)
 
 def publish(+root: String, +directory: String, css: String, framework: String) -> IO(Unit):
   +output = root ++ "/static"
@@ -98,26 +98,46 @@ def publish_swagger(+root: String, +dist: String, framework: String) -> IO(Unit)
       temporary ++ "/swagger-ui-init.js", output])
     Host.command("rmdir", ["--", temporary])
 
+def swagger_assets(+root: String, framework: String) -> IO(Unit):
+  +swagger = root ++ "/node_modules/swagger-ui-dist"
+  do IO<Unit>:
+    installed : Bool <- Host.is_file(swagger ++ "/swagger-ui.css")
+    Lex.select(IO(Unit), installed, _ => publish_swagger(root, swagger, framework), _ => do IO<Unit>: return Unit{})
+
 def assets(+framework: String) -> IO(Unit):
   do IO<Unit>:
     +root : String <- Project.root(framework)
     +source : String = root ++ "/tailwind/app.css"
-    +swagger : String = root ++ "/node_modules/swagger-ui-dist"
     found : Bool <- Host.is_file(source)
-    with_tailwind(Unit, found, _ => build(root, source, framework), _ => IO.pure(Unit, Unit{}))
-    swagger_installed : Bool <- Host.is_file(swagger ++ "/swagger-ui.css")
-    Lex.select(IO(Unit), swagger_installed, _ => publish_swagger(root, swagger, framework), _ => IO.pure(Unit, Unit{}))
+    with_tailwind(Unit, found, _ => build(root, source, framework), _ => do IO<Unit>: return Unit{})
+    swagger_assets(root, framework)
 
 def emit(path: String) -> IO(Unit):
   do IO<Unit>:
     css : String <- stylesheet(path)
     IO.write(css)
 
+def publish_htmx(+root: String) -> IO(Unit):
+  +source = root ++ "/node_modules/htmx.org/dist/htmx.min.js"
+  +output = root ++ "/static"
+  do IO<Unit>:
+    installed : Bool <- Host.is_file(source)
+    Lex.select(IO(Unit), installed, _ =>
+      do IO<Unit>:
+        +temporary : String <- IO.try(String, Host.temporary_directory(output ++ "/.htmx-"))
+        +file : String = temporary ++ "/htmx.min.js"
+        Host.command("cp", ["--", source, file])
+        Host.command("mv", ["-f", "--", file, output ++ "/htmx.min.js"])
+        Host.command("rmdir", ["--", temporary]),
+      _ => do IO<Unit>: return Unit{})
+
 def run(args: List<String>) -> IO(Unit):
   match args:
     case _ <> "stylesheet" <> file <> Nil{}: emit(file)
     case _ <> "build" <> root <> Nil{}: assets(root)
-    case _: IO.die(Unit, 1, "Expected stylesheet PATH or build ROOT")
+    case _ <> "htmx" <> root <> Nil{}: publish_htmx(root)
+    case _ <> "swagger" <> +root <> Nil{}: swagger_assets(root, root)
+    case _: IO.die(Unit, 1, "Expected stylesheet PATH, build ROOT, htmx ROOT, or swagger ROOT")
 
 def main() -> IO(Unit):
   do IO<Unit>:

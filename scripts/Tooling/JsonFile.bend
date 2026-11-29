@@ -6,7 +6,9 @@ import ../../libs/json/Json.bend as Json
 def parsed(result: Result<&2,&2,String,Json.Json>) -> IO(Json.Json):
   match result:
     case Fail{error}: IO.die(Json.Json,1,error)
-    case Done{value}: IO.pure(Json.Json,value)
+    case Done{value}:
+      do IO<Json.Json>:
+        return value
 
 def read(path: String) -> IO(Json.Json):
   do IO<Json.Json>:

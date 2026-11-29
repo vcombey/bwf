@@ -35,6 +35,13 @@ def render(view: Html.Html) -> Response:
 def render_fragment(body: Html.Html) -> Response:
   Fragment{Html.fragment_body(body), [], None{}}
 
+def watch_page(response: Response) -> Response:
+  match response:
+    case WithStatus{200, inner}: WithStatus{200, watch_page(inner)}
+    case Page{body, headers, csrf}:
+      Page{LiveView.watch_page(body), headers, csrf}
+    case other: other
+
 def raw(response: Http.Response) -> Response:
   Raw{response}
 
@@ -128,11 +135,11 @@ def finish_with_errors(~layout: Html.Html -> Html.Html, +views: ErrorPage.Views,
     case FrameworkError{error, headers, csrf}: finish_error(layout, views, request_headers, error, headers, csrf)
     case Raw{wire}: wire
 
-def finish_live_with_errors(~layout: Html.Html -> Html.Html, +views: ErrorPage.Views, +request_headers: List<&2, Text.Field>, response: Response) -> IO(Http.Response):
+def finish_live_with_layout(layout: Html.Html -> Html.Html, +views: ErrorPage.Views, +request_headers: List<&2, Text.Field>, response: Response) -> IO(Http.Response):
   match response:
     case WithStatus{status, inner}:
       do IO<Http.Response>:
-        wire : Http.Response <- finish_live_with_errors(~layout, views, request_headers, inner)
+        wire : Http.Response <- finish_live_with_layout(layout, views, request_headers, inner)
         return at_status(status, wire)
     case Page{body, headers, csrf}:
       do IO<Http.Response>:
@@ -148,6 +155,9 @@ def finish_live_with_errors(~layout: Html.Html -> Html.Html, +views: ErrorPage.V
     case Raw{wire}:
       do IO<Http.Response>:
         return wire
+
+def finish_live_with_errors(~layout: Html.Html -> Html.Html, views: ErrorPage.Views, request_headers: List<&2, Text.Field>, response: Response) -> IO(Http.Response):
+  finish_live_with_layout(layout, views, request_headers, response)
 
 def finish(~layout: Html.Html -> Html.Html, response: Response) -> Http.Response:
   finish_with_errors(~layout, ErrorPage.defaults(), [], response)
@@ -205,7 +215,9 @@ def redirect_to(-A: Data, route: Route.Route<A>, value: A) -> Response:
 
 def session_created(result: Result<&2, &2, String, Session.Session>, +config: Config, next: Context -> IO(Response)) -> IO(Response):
   match result:
-    case Fail{_}: IO.pure(Response, server_error())
+    case Fail{_}:
+      do IO<Response>:
+        return server_error()
     case Done{+session}:
       do IO<Response>:
         response : Response <- next(Context{config, session})
@@ -213,7 +225,9 @@ def session_created(result: Result<&2, &2, String, Session.Session>, +config: Co
 
 def session_loaded(result: Result<&2, &2, String, Maybe<&2, Session.Session>>, +config: Config, next: Context -> IO(Response)) -> IO(Response):
   match result:
-    case Fail{_}: IO.pure(Response, server_error())
+    case Fail{_}:
+      do IO<Response>:
+        return server_error()
     case Done{Some{session}}: in_session(config, session, next)
     case Done{None{}}:
       do IO<Response>:
@@ -227,8 +241,12 @@ def with_session(+config: Config, request: Http.Request, next: Context -> IO(Res
 
 def existing_loaded(result: Result<&2, &2, String, Maybe<&2, Session.Session>>, config: Config, missing: Response, next: Context -> IO(Response)) -> IO(Response):
   match result:
-    case Fail{_}: IO.pure(Response, server_error())
-    case Done{None{}}: IO.pure(Response, missing)
+    case Fail{_}:
+      do IO<Response>:
+        return server_error()
+    case Done{None{}}:
+      do IO<Response>:
+        return missing
     case Done{Some{session}}: in_session(config, session, next)
 
 def existing_session(+config: Config, request: Http.Request, missing: Response, next: Context -> IO(Response)) -> IO(Response):
@@ -238,7 +256,9 @@ def existing_session(+config: Config, request: Http.Request, missing: Response, 
 
 def identified(user: Maybe<&2, String>, config: Config, session: Session.Session, next: SignedIn -> IO(Response)) -> IO(Response):
   match user:
-    case None{}: IO.pure(Response, login_redirect(config))
+    case None{}:
+      do IO<Response>:
+        return login_redirect(config)
     case Some{id}: next(SignedIn{database(config), id, session})
 
 def require_user(context: Context, next: SignedIn -> IO(Response)) -> IO(Response):
@@ -255,11 +275,13 @@ def verify_csrf(+context: Context, request: Http.Request, +fields: List<&2, Text
   Context{config, session} = context
   do IO<Response>:
     valid : Bool <- Csrf.validate(session, request, fields)
-    Text.choose(IO(Response), valid, next(context, fields), IO.pure(Response, invalid_csrf()))
+    Text.choose(IO(Response), valid, next(context, fields), do IO<Response>: return invalid_csrf())
 
 def parsed_form(decoded: Result<&2, &2, String, List<&2, Text.Field>>, config: Config, +request: Http.Request, next: Context -> List<&2, Text.Field> -> IO(Response)) -> IO(Response):
   match decoded:
-    case Fail{error}: IO.pure(Response, text(400, error))
+    case Fail{error}:
+      do IO<Response>:
+        return text(400, error)
     case Done{fields}:
       existing_session(config, request, invalid_csrf(), context => verify_csrf(context, request, fields, next))
 

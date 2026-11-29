@@ -11,7 +11,9 @@ def sql(name: String) -> Bool:
 
 def read_files(names: List<&2, String>, +directory: String) -> IO(Snapshot):
   match names:
-    case Nil{}: IO.pure(Snapshot, [])
+    case Nil{}:
+      do IO<Snapshot>:
+        return []
     case +name <> rest:
       do IO<Snapshot>:
         text : String <- SourceText.read(directory ++ "/" ++ name, "Invalid UTF-8 in migration file")
@@ -32,7 +34,9 @@ def equal(left: Snapshot, right: Snapshot) -> Bool:
 
 def write(files: Snapshot, +directory: String) -> IO(Unit):
   match files:
-    case Nil{}: IO.pure(Unit, Unit{})
+    case Nil{}:
+      do IO<Unit>:
+        return Unit{}
     case Text.Field{name, text} <> rest:
       do IO<Unit>:
         Host.write(directory ++ "/" ++ name, text)

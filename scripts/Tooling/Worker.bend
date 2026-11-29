@@ -25,8 +25,12 @@ def Line() -> Type:
 
 def line(input: File & Result<&1, &1, U32 & String, String>) -> IO(Line):
   match input:
-    case (file, Done{SNil{}}): IO.pure(Line, (file, None{}))
-    case (file, Done{text}): IO.pure(Line, (file, Some{parse(Json.parse(text))}))
+    case (file, Done{SNil{}}):
+      do IO<Line>:
+        return (file, None{})
+    case (file, Done{text}):
+      do IO<Line>:
+        return (file, Some{parse(Json.parse(text))})
     case (file, Fail{(code, error)}):
       do IO<Line>:
         File.close(file)

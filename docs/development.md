@@ -47,7 +47,7 @@ successful version until the edit is fixed.
 scripts/bwf dev --target native           # develop using the native executable
 scripts/bwf build --target js             # write build/app.js and its effects module
 bun build/app.js                          # with DATABASE_URL exported for a migrated database
-scripts/bwf check --entry examples/canonical/Web/View/Account.bsx
+scripts/bwf check --entry examples/canonical/View/Account.bsx
 tests/run-bend DevReload --target js --controller
 tests/run-bend DevBench --target both --samples 12 --csv build/recompile.csv
 ```
@@ -114,7 +114,7 @@ The compiler resolves local JSON Pointers and generates URL builders for whole-s
 
 Responses are Bend variants keyed by HTTP status and media type. Supported outputs include HTML, text, empty replies, typed 303 redirects to GET operations and JSON. JSON inputs and outputs share component types. A contract can opt into a common reply type for operations with identical responses using `x-bwf-response-type`. For nullability, numbers, dictionaries, unions, format semantics and measured coverage, see [OpenAPI compatibility](openapi-compatibility.md).
 
-Provide an exhaustive Bend function `handler(op: Api.Operation) -> Api.Handler(op)` and mount it with `Api.mount(~handler)`. Each branch receives the access context, captures, query record and body specified by its operation. The Journal configures middleware with `x-bwf-access` in [its OpenAPI contract](../examples/canonical/Application/Journal.openapi.yaml). See the [controller walkthrough](controller.md). When a static path such as `/articles/new` shares a prefix with `/articles/{id}`, reserve `new` in the ID schema. The router gives the static segment precedence in either binding order.
+Provide an exhaustive Bend function `handler(op: Api.Operation) -> Api.Handler(op)` and mount it with `Api.mount(~handler)`. Each branch receives the access context, captures, query record and body specified by its operation. The Journal configures middleware with `x-bwf-access` in [its OpenAPI contract](../examples/canonical/openapi.yaml). See the [controller walkthrough](controller.md). When a static path such as `/articles/new` shares a prefix with `/articles/{id}`, reserve `new` in the ID schema. The router gives the static segment precedence in either binding order.
 
 Run the example and the positive and negative checks from the project root.
 
@@ -144,8 +144,8 @@ from the same origin and embeds the full contract in the HTML response. To
 serve the raw JSON too, declare a separate GET operation that returns
 `Api.document_json()` as `application/json` and set its `x-bwf-access` policy.
 
-[Journal contract](../examples/canonical/Application/Journal.openapi.yaml) ·
-[Journal route bindings](../examples/canonical/Web/RouteBindings.bend)
+[Journal contract](../examples/canonical/openapi.yaml) ·
+[Journal route bindings](../examples/canonical/RouteBindings.bend)
 
 ## Serve HTML and JSON from one action
 
@@ -177,8 +177,8 @@ curl -H 'Accept: text/html' http://127.0.0.1:18088/article/ARTICLE_SLUG
 curl -H 'Accept: application/json' http://127.0.0.1:18088/article/ARTICLE_SLUG
 ```
 
-[Journal contract](../examples/canonical/Application/Journal.openapi.yaml) ·
-[Article controller](../examples/canonical/Web/Controller/Articles/Show.bend)
+[Journal contract](../examples/canonical/openapi.yaml) ·
+[Article controller](../examples/canonical/Controller/Articles/Show.bend)
 
 To generate Bend types for component schemas used only by application code,
 list their names in `x-bwf-models` at the top level of the OpenAPI document.
@@ -301,6 +301,27 @@ to rename a column or disambiguate a join. Bend checks the inferred field types,
 including `Maybe` for nullable values. The SQL still determines whether the
 result is a list, an optional row, or a single row. The same `as RecordName`
 syntax works with `sql` inside `Sql.Session` and with `statement` blocks.
+
+For required nested records declared in the same module as the outer record,
+use quoted SQL aliases with the full field path. For example,
+`u.username AS "article.author.username"` fills `ArticleView.article.author.username`.
+Use Bend field names and preserve their case. Column order is unrestricted and
+missing, extra, or duplicate paths are build errors. The query supplies the
+joins, filters, and expressions as ordinary SQL. See the
+[Journal article query](../examples/canonical/Controller/Articles/Show.bend).
+
+A named projection can fill a `List<&2, A>` field from a one-dimensional
+PostgreSQL array. A SQL NULL element fails decoding for this field type.
+Use `List<&2, Maybe<&2, A>>` to preserve NULL elements. A nullable array
+column still requires an outer `Maybe`. When an OpenAPI integer field is
+represented by a generated type backed by `String`, the projection takes
+a non-null PostgreSQL integer. The generated constructor checks its OpenAPI
+constraints when decoding the row.
+
+Optional nested records, records nested across module boundaries, and
+automatic decoding of JSONB columns into OpenAPI records are outside this
+projection syntax. For a left join, you can project nullable scalar fields
+inside a required nested record.
 
 Bwf uses PostgreSQL's resolved expressions to track outer-join nullability,
 including self-joins and projections through CTEs and subqueries. Non-null

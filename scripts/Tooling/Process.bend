@@ -12,7 +12,9 @@ def wait_child(pid: U32) -> IO(Result<&1, &1, U32 & String, U32>):
 
 def completed(code: U32) -> IO(Unit):
   match code:
-    case 0: IO.pure(Unit, Unit{})
+    case 0:
+      do IO<Unit>:
+        return Unit{}
     case _: IO.exit(code)
 
 def run(args: List<String>) -> IO(Unit):

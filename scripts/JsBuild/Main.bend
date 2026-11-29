@@ -18,7 +18,9 @@ def suffix_files(names: List<&2, String>, +directory: String, +suffix: String) -
 
 def library_sources(+root: String, libraries: List<&2, String>) -> IO(List<&2, String>):
   match libraries:
-    case Nil{}: IO.pure(List<&2, String>, [])
+    case Nil{}:
+      do IO<List<&2, String>>:
+        return []
     case library <> rest:
       do IO<List<&2, String>>:
         +directory : String = "libs/" ++ library ++ "/effs"
@@ -54,7 +56,7 @@ def install_module(+root: String, +scratch: String, +destination: String, +name:
   +object = destination ++ "/" ++ name
   do IO<Unit>:
     cached : Bool <- Host.is_file(object)
-    selecting(Unit, cached, _ => IO.pure(Unit, Unit{}), _ =>
+    selecting(Unit, cached, _ => do IO<Unit>: return Unit{}, _ =>
       do IO<Unit>:
         +temporary : String = scratch ++ "/" ++ name
         Host.command("clang", Hash.argv((root ++ "/scripts/bun/effects.c") <>

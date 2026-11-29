@@ -12,7 +12,7 @@ def text(+plan: Json.Json, key: String) -> String:
 
 def package(+plan: Json.Json, +bin: String) -> IO(Json.Json):
   +store = text(plan,"store")
-  Lex.select(IO(Json.Json),String.is_empty(store),_ => IO.pure(Json.Json,Json.Null{}),_ =>
+  Lex.select(IO(Json.Json),String.is_empty(store),_ => do IO<Json.Json>: return Json.Null{},_ =>
     do IO<Json.Json>:
       data : String <- Host.run(bin,["package",text(plan,"project"),store,Text.choose(String,Doc.truth(Doc.get(plan,"modern")),"modern","legacy")])
       JF.parsed(Json.parse(data)))
@@ -33,11 +33,13 @@ def redirect(xs: Doc.Fields, +stage: String, +base: String) -> Doc.Fields:
 def link(paths: Json.Json, +dir: String, base: String, +file: String, bin: String) -> IO(Unit):
   match paths:
     case Json.Obj{+items}:
-      Lex.select(IO(Unit),List.is_empty(&2,Sigma<&2,&2,String,_ => Json.Json>,items),_ => IO.pure(Unit,Unit{}),_ =>
+      Lex.select(IO(Unit),List.is_empty(&2,Sigma<&2,&2,String,_ => Json.Json>,items),_ => do IO<Unit>: return Unit{},_ =>
         do IO<Unit>:
           JF.write(file,Json.Obj{redirect(items,dir,base)})
           Host.command(bin,["link",dir,file]))
-    case _: IO.pure(Unit,Unit{})
+    case _:
+      do IO<Unit>:
+        return Unit{}
 
 def module(+path: String, files: List<&2,S.FileInfo>, +dir: String, +base: String) -> String:
   match files:
@@ -52,5 +54,5 @@ def adapt(+plan: Json.Json, +files: List<&2,S.FileInfo>, +pkg: Json.Json, +tmp: 
   do IO<Unit>:
     Lex.select(IO(Unit),Doc.truth(Doc.get(plan,"modern")),_ =>
       Host.command(bin,["stage",dir,module(root ++ "/libs/html/Html.bend",files,dir,base),module(root ++ "/libs/sql/Sql.bend",files,dir,base),
-        module(root ++ "/libs/http/Transport.bend",files,dir,base)]),_ => IO.pure(Unit,Unit{}))
+        module(root ++ "/libs/http/Transport.bend",files,dir,base)]),_ => do IO<Unit>: return Unit{})
     link(pkg,dir,base,tmp ++ "/links",bin)

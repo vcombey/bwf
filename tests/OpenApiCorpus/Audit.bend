@@ -124,7 +124,9 @@ def note(answer: Api.Answer) -> String:
 @unsafe
 def scan(xs: List<&2,Location>, worker: C.Channel, stats: Stats, +legacy: J.Json, +previous: String, +message: String) -> IO(C.Channel & J.Json):
   match xs:
-    case Nil{}: IO.pure(C.Channel & J.Json,(worker,finish(stats)))
+    case Nil{}:
+      do IO<C.Channel & J.Json>:
+        return (worker,finish(stats))
     case Location{+key,path,schema} <> rest:
       scan_one(String.eq(key,previous),worker,stats,key,path,schema,rest,legacy,message)
 

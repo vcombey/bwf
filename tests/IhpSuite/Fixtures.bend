@@ -77,7 +77,7 @@ def active(db: Db.Database) -> IO(Bool):
 def observe(+db: Db.Database, +deadline: Nat) -> IO(Unit):
   do IO<Unit>:
     running : Bool <- active(db)
-    Lex.select(IO(Unit),running,_ => IO.pure(Unit,Unit{}),_ =>
+    Lex.select(IO(Unit),running,_ => do IO<Unit>: return Unit{},_ =>
       do IO<Unit>:
         now : Nat <- IO.now()
         Probe.expect(Nat.is_lt(now,deadline),"The query never became active before cancellation")
@@ -108,13 +108,15 @@ def compare(args: List<String>, +expected: String) -> IO(Unit):
 
 def run_checks(xs: List<&2,Check>, +group: String, +target: String, +db: Db.Database, +js: Bool) -> IO(Nat):
   match xs:
-    case Nil{}: IO.pure(Nat,0n)
+    case Nil{}:
+      do IO<Nat>:
+        return 0n
     case Check{+name,+lines} <> rest:
       Db.Database{_,url} = db
       +args : List<&2,String> = ("DATABASE_URL=" ++ url) <> ("BWF_IHP_PROBE=" ++ name) <> "PGTZ=UTC" <> Text.choose(List<&2,String>,js,["bun",target],[target])
       +expected = String.join(lines,"\n")
       do IO<Nat>:
-        _ : Json.Json <- Lex.select(IO(Json.Json),String.eq(group,"Savepoints"),_ => Db.execute(db,"truncate typed_sql_port_savepoints"),_ => IO.pure(Json.Json,Json.Null{}))
+        _ : Json.Json <- Lex.select(IO(Json.Json),String.eq(group,"Savepoints"),_ => Db.execute(db,"truncate typed_sql_port_savepoints"),_ => do IO<Json.Json>: return Json.Null{})
         Lex.select(IO(Unit),String.eq(name,"cancellation_probe"),_ => cancel(Hash.argv(args),db,expected),_ => compare(Hash.argv(args),expected))
         IO.print(expected)
         count : Nat <- run_checks(rest,group,target,db,js)

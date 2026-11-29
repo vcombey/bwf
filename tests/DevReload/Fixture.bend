@@ -9,7 +9,9 @@ type Options is Data:
 
 def flags(args: List<String>, target: String, ctrl: Bool, pkg: Bool, cache: Bool) -> IO(Options):
   match args:
-    case Nil{}: IO.pure(Options, Options{target, ctrl, pkg, cache})
+    case Nil{}:
+      do IO<Options>:
+        return Options{target, ctrl, pkg, cache}
     case "--target" <> +value <> rest:
       do IO<Options>:
         Probe.expect(String.eq(value, "js") || String.eq(value, "native"), "Expected --target js or native")

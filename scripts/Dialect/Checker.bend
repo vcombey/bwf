@@ -24,7 +24,7 @@ def hash_entries(entries: List<&2, Text.Field>) -> List<&2, String>:
     case Text.Field{name, digest} <> rest: (Json.quote(name) ++ ": " ++ Json.quote(digest)) <> hash_entries(rest)
 
 def valid(digest: String, expected: String, name: String) -> IO(Unit):
-  Lex.select(IO(Unit), String.eq(digest, expected), _ => IO.pure(Unit, Unit{}),
+  Lex.select(IO(Unit), String.eq(digest, expected), _ => do IO<Unit>: return Unit{},
     _ => IO.die(Unit, 1, "Bend source checksum mismatch for " ++ name))
 
 def fetch(item: Text.Field, directory: String, version: String) -> IO(Unit):
@@ -50,12 +50,14 @@ def sources(+directory: String, +version: String) -> IO(Unit):
 
 def result(code: U32, temporary: String, destination: String) -> IO(Unit):
   match code:
-    case 0: IO.pure(Unit, Unit{})
+    case 0:
+      do IO<Unit>:
+        return Unit{}
     case _:
       do IO<Unit>:
         available : Bool <- Host.is_file(destination ++ "/bend.ts")
         Package.discard(temporary)
-        Lex.select(IO(Unit), available, _ => IO.pure(Unit, Unit{}),
+        Lex.select(IO(Unit), available, _ => do IO<Unit>: return Unit{},
           _ => IO.die(Unit, code, "Could not install the development checker sources"))
 
 def download(distribution: String, patch: String, version: String, +destination: String) -> IO(Unit):

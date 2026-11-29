@@ -34,7 +34,7 @@ def printed(+c: Json.Json, +label: String, +ok: Bool, reason: String, counts: Co
   +known = Bool.not(String.is_empty(gap))
   do IO<Counts>:
     Lex.select(IO(Unit), Bool.not(ok), _ => IO.print("FAIL " ++ label ++ "\n" ++ reason), _ =>
-      Lex.select(IO(Unit), known, _ => IO.print("GAP " ++ label ++ " | " ++ gap), _ => IO.pure(Unit,Unit{})))
+      Lex.select(IO(Unit), known, _ => IO.print("GAP " ++ label ++ " | " ++ gap), _ => do IO<Unit>: return Unit{}))
     return count(ok,known,counts)
 
 def shape_columns(xs: List<&2, Json.Json>) -> List<&2, Json.Json>:
@@ -61,7 +61,7 @@ def analysis(+db: Db.Database, +c: Json.Json) -> IO(Bool):
 
 def canonical(+db: Db.Database, +c: Json.Json) -> IO(Bool):
   +wanted = Q.name(c,"canonical")
-  Lex.select(IO(Bool), String.is_empty(wanted), _ => IO.pure(Bool,True{}), _ =>
+  Lex.select(IO(Bool), String.is_empty(wanted), _ => do IO<Bool>: return True{}, _ =>
     do IO<Bool>:
       row : Json.Json <- Db.request(db,[Json.Str{"analyze"},Doc.get(c,"sql"),Json.Arr{[]}])
       return String.contains(Doc.text(A.item(row,0n)),wanted))
@@ -74,12 +74,14 @@ def evaluate(+which: String, +c: Json.Json, +label: String, id: String, +project
       printed(c,label,ok,"Unexpected query expansion or nullability",counts), _ =>
     do IO<Counts>:
       +built : Q.Build <- Q.build(project,id,Q.definition("probe",c))
-      ok : Bool <- Lex.select(IO(Bool), Q.verify(built,c), _ => canonical(db,c), _ => IO.pure(Bool,False{}))
+      ok : Bool <- Lex.select(IO(Bool), Q.verify(built,c), _ => canonical(db,c), _ => do IO<Bool>: return False{})
       printed(c,label,ok,Q.message(built),counts))
 
 def run_cases(xs: List<&2, Json.Json>, +which: String, +project: Q.Project, +i: Nat, counts: Counts) -> IO(Counts):
   match xs:
-    case Nil{}: IO.pure(Counts,counts)
+    case Nil{}:
+      do IO<Counts>:
+        return counts
     case +c <> rest:
       +label = which ++ ":" ++ line(Doc.get(c,"line")) ++ " " ++ Q.name(c,"name")
       do IO<Counts>:

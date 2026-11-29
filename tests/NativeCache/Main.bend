@@ -46,7 +46,7 @@ def artifacts(+cli: String, +tmp: String) -> IO(Unit):
     Probe.expect(String.eq(last, "third\n"), "Build failed to recover")
 
 def journal(+tool: String, +tmp: String) -> IO(Unit):
-  +migrations = tmp ++ "/examples/canonical/Application/Migrations"
+  +migrations = tmp ++ "/examples/canonical/Migrations"
   +pg = tmp ++ "/postgres-toolchain"
   +entry = tmp ++ "/main.bend"
   +sql = migrations ++ "/001_init.sql"

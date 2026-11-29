@@ -22,7 +22,9 @@ def rejection(reply: Api.Answer, +reason: String) -> IO(Unit):
 @unsafe
 def rejected(rows: List<&2,J.Json>, worker: C.Channel) -> IO(C.Channel):
   match rows:
-    case Nil{}: IO.pure(C.Channel,worker)
+    case Nil{}:
+      do IO<C.Channel>:
+        return worker
     case +row <> rest:
       do IO<C.Channel>:
         response : C.Channel & Api.Answer <- Api.ask(worker,"compile",[Samples.model("S",Api.at(row,0n))])
@@ -121,19 +123,23 @@ def run(+root: String, +tmp: String, options: Options) -> IO(Unit):
     checked : C.Channel <- tested(route,count,seed)
     models : List<&2,J.Json> <- generate(count,0n,sample,seed,checked,[])
     IO.print("PASS seed=" ++ U32.show(seed) ++ " " ++ Nat.show(count) ++ " generated contracts")
-    Lex.select(IO(Unit),only,_ => IO.pure(Unit,Unit{}),_ =>
+    Lex.select(IO(Unit),only,_ => do IO<Unit>: return Unit{},_ =>
       do IO<Unit>:
         fixed : J.Json <- JF.read(dir ++ "boundaries.json")
         batches(List.append(&2,J.Json,models,Doc.items(fixed)),seed,root,tmp,0n))
 
 def number(value: Maybe<&2,Nat>) -> IO(Nat):
   match value:
-    case Some{n}: IO.pure(Nat,n)
+    case Some{n}:
+      do IO<Nat>:
+        return n
     case _: IO.die(Nat,2,"Expected a nonnegative integer")
 
 def seed_digits(text: String, acc: U32) -> IO(U32):
   match text:
-    case SNil{}: IO.pure(U32,acc)
+    case SNil{}:
+      do IO<U32>:
+        return acc
     case SCon{+c,rest}: Lex.select(IO(U32),Char.is_digit(c),
       _ => seed_digits(rest,U32.add(U32.mul(acc,10),U32.sub(Char.to_u32(c),48))),
       _ => IO.die(U32,2,"Expected an integer seed"))
@@ -145,7 +151,9 @@ def seed_value(+text: String) -> IO(U32):
 @unsafe
 def options(args: List<String>, seed: U32, count: Nat, sample: Nat, only: Bool) -> IO(Options):
   match args:
-    case Nil{}: IO.pure(Options,Options{seed,count,sample,only})
+    case Nil{}:
+      do IO<Options>:
+        return Options{seed,count,sample,only}
     case "--generate-only" <> rest: options(rest,seed,count,sample,True{})
     case "--seed" <> value <> rest:
       do IO<Options>:

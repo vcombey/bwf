@@ -48,12 +48,12 @@ def pick(order: List<&2, U32>, +items: List<&2, String>) -> List<&2, String>:
     case n <> tail: Text.value_or(List.get(&2, String, items, U32.to_nat(n)), "") <> pick(tail, items)
 
 def make_row(kind: String, fields: String) -> Selection:
-  Selection{"Record", "~Record: Data", "~Record: Data, ~make_row: " ++ kind ++ " -> Record, ",
+  Selection{"Record", "~Record: Data", "~Record: Data, ~make_row: " ++ kind ++ " -> " ++ Decode.outcome("Record") ++ ", ",
     "~Record, ~make_row, ", "make_row(" ++ fields ++ ")"}
 
 def select_row(order: Maybe<&2, List<&2, U32>>, kinds: List<&2, String>, values: List<&2, String>) -> Selection:
   match order:
-    case None{}: Selection{nested_kind(kinds), "", "", "", nested_pair(values)}
+    case None{}: Selection{nested_kind(kinds), "", "", "", "return " ++ nested_pair(values)}
     case Some{+indices}:
       make_row(String.join(pick(indices, kinds), " -> "), String.join(pick(indices, values), ", "))
 
@@ -79,7 +79,7 @@ def decode_row(cells: List<&2, String>, +suffix: String, +row: String, parameter
       +result = Decode.outcome(row)
       "def decode_" ++ suffix ++ "(" ++ parameters ++ "row: Sql.Row) -> " ++ result ++ ":\n" ++
       "  match row:\n    case [" ++ String.join(cells, ", ") ++ "]:\n      do " ++ result ++ ":\n" ++
-      String.join(checks, "") ++ "        return " ++ decoded ++ "\n" ++
+      String.join(checks, "") ++ "        " ++ decoded ++ "\n" ++
       "    case _: Fail{\"SQL row shape mismatch\"}\n\n"
 
 def collect(fields: Bool, mode: Mode, +suffix: String, +row: String, parameters: String,

@@ -59,7 +59,7 @@ Depuis la racine du dépôt, lancez la documentation avec la commande suivante.
 scripts/bwf guide
 ```
 
-Ouvrez [le guide local](http://127.0.0.1:18089). Le parcours commence par une page BSX que vous pouvez compiler, puis suit les routes, le SQL, les formulaires, HTMX et Auto Refresh du Journal. Le guide est lui-même [une application Bwf](guide/Main.bend), avec [son contrat OpenAPI](guide/Guide.openapi.yaml) et [ses chapitres en BSX](guide/Chapters). Ses routes sont publiques et fonctionnent sans base de données.
+Le serveur affiche [la page d’accueil de Bwf](http://127.0.0.1:18089) et [le guide local](http://127.0.0.1:18089/guide). Le parcours commence par une page BSX que vous pouvez compiler, puis suit les routes, le SQL, les formulaires, HTMX et Auto Refresh du Journal. Le guide est lui-même [une application Bwf](guide/Main.bend), avec [son contrat OpenAPI](guide/Guide.openapi.yaml) et [ses chapitres en BSX](guide/Chapters). Ses routes sont publiques et fonctionnent sans base de données.
 
 ## Journal demo
 
@@ -72,7 +72,9 @@ and comment. Authors can publish and edit articles or delete their own articles
 and comments.
 
 The pages use Bwf's cookie sessions and CSRF-protected HTML forms. The article
-page renders sanitized Markdown in the browser. After starting the Journal,
+page renders sanitized Markdown in the browser. The navigation uses
+[typed MessageFormat 2 translations](docs/translations.md).
+After starting the Journal,
 open [Swagger UI](http://127.0.0.1:18088/docs) to explore its OpenAPI contract and
 try `GET /healthz`. See [how to add Swagger UI to your app](docs/development.md#serve-swagger-ui).
 
@@ -140,9 +142,9 @@ renderer escapes it. In children, the same syntax inserts `Html.Html` values
 when their types are known from function signatures or simple local bindings.
 For more complex HTML expressions, `{@expression}` selects an HTML child
 explicitly. Use `<>...</>` to group several siblings.
-See the [Journal views](examples/canonical/Web/View/) for forms and page
+See the [Journal views](examples/canonical/View/) for forms and page
 contents written in BSX. The router applies the
-[default layout](examples/canonical/Web/View/Layout.bsx) automatically to pages
+[default layout](examples/canonical/View/Layout.bsx) automatically to pages
 returned by `Controller.render(view)`. Put a top-level `<head>` in your view to
 set the page’s `<title>` or add metadata and assets to the layout’s head.
 Use a single `<html>` root to render a standalone document through the same
@@ -192,7 +194,7 @@ Bwf describes the query against the project migrations before Bend checks the
 parameters and the result. This example returns a `Result` containing
 `Maybe<&2, Sql.Pair(String, String)>`. On success, `None{}` means the article
 is absent and `Some{(title, body)}` contains its fields. The query and
-decoder are generated during the build. See the [show controller](examples/canonical/Web/Controller/Articles/Show.bend)
+decoder are generated during the build. See the [show controller](examples/canonical/Controller/Articles/Show.bend)
 and the [development guide](docs/development.md#sql-contracts).
 
 Use `SELECT *`, `SELECT alias.*` or `RETURNING *` to select every column.

@@ -46,7 +46,9 @@ def checked(value: Forms.Checked(String)) -> Result<&1,&1,U32 & String,String>:
 @unsafe
 def rounds(n: Nat, +seed: U32, +route: J.Json) -> IO(Unit):
   match n:
-    case 0n: IO.pure(Unit,Unit{})
+    case 0n:
+      do IO<Unit>:
+        return Unit{}
     case 1n+left:
       round(query(["page","sort-by","order","filter","active"],seed),left,seed,route)
 

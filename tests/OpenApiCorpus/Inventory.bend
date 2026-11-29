@@ -76,7 +76,9 @@ def status(answer: Api.Answer) -> String:
 @unsafe
 def assess(xs: List<&2,Case>, worker: C.Channel, rows: Doc.Fields, +previous: String) -> IO(C.Channel & J.Json):
   match xs:
-    case Nil{}: IO.pure(C.Channel & J.Json,(worker,J.Obj{List.reverse(&2,Sigma<&2,&2,String,_ => J.Json>,rows)}))
+    case Nil{}:
+      do IO<C.Channel & J.Json>:
+        return (worker,J.Obj{List.reverse(&2,Sigma<&2,&2,String,_ => J.Json>,rows)})
     case Same{name} <> rest: assess(rest,worker,(name,J.Str{previous}) <> rows,previous)
     case Assess{name,data} <> rest:
       do IO<C.Channel & J.Json>:

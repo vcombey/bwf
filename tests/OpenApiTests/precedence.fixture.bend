@@ -10,8 +10,8 @@ def first(found: List<&1, Router.Candidate>) -> String:
     case Nil{}: ""
 
 def endpoints() -> List<&1, Router.Endpoint>:
-  [Router.handled_by(~Api.ShowArticlePath, ~Api.route_showArticle(), ~(cfg => args => IO.pure(Controller.Response, Controller.text(200, "show")))),
-   Router.handled_by(~Unit, ~Api.route_newArticle(), ~(cfg => args => IO.pure(Controller.Response, Controller.text(200, "new"))))]
+  [Router.handled_by(~Api.ShowArticlePath, ~Api.route_showArticle(), ~(cfg => args => do IO<Controller.Response>: return Controller.text(200, "show"))),
+   Router.handled_by(~Unit, ~Api.route_newArticle(), ~(cfg => args => do IO<Controller.Response>: return Controller.text(200, "new")))]
 
 def chosen(request: Http.Request) -> String:
   first(Router.candidates(endpoints(), Controller.Config{"", "", False{}}, request, String.split("/articles/new", '/')))

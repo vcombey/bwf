@@ -32,7 +32,9 @@ def result(words: List<&2,String>) -> Counts:
 
 def report(lines: List<&2,String>, +group: String) -> IO(Counts):
   match lines:
-    case line <> Nil{}: IO.pure(Counts,result(String.split(line,' ')))
+    case line <> Nil{}:
+      do IO<Counts>:
+        return result(String.split(line,' '))
     case line <> tail:
       do IO<Counts>:
         IO.print(line)
@@ -59,7 +61,9 @@ def url(db: Db.Database) -> String:
 
 def groups(xs: List<&2,String>, +fixtures: Bool, +build: Db.Database, +runtime: Db.Database, +config: Config, total: Counts) -> IO(Counts):
   match xs:
-    case Nil{}: IO.pure(Counts,total)
+    case Nil{}:
+      do IO<Counts>:
+        return total
     case +group <> rest:
       Config{program,queries,root,tmp,tool} = config
       +flags : List<&2,String> = [root,tmp,group,tool]
@@ -81,7 +85,7 @@ def summary(count: Counts, architecture: Nat, parity: Bool) -> IO(Unit):
   do IO<Unit>:
     IO.print("IHP TypedSQL port: " ++ Nat.show(p) ++ " pass, " ++ Nat.show(g) ++ " feature gaps, " ++ Nat.show(architecture) ++
       " architecture-specific cases, " ++ Nat.show(f) ++ " failures")
-    Lex.select(IO(Unit),Nat.is_gt(f,0n) || parity && Nat.is_gt(g,0n),_ => IO.exit(1),_ => IO.pure(Unit,Unit{}))
+    Lex.select(IO(Unit),Nat.is_gt(f,0n) || parity && Nat.is_gt(g,0n),_ => IO.exit(1),_ => do IO<Unit>: return Unit{})
 
 def platform(xs: List<&2,Json.Json>, count: Counts, architecture: Nat, +parity: Bool) -> IO(Unit):
   match xs:
@@ -108,7 +112,7 @@ def pair(first: Channel.Channel, second: Channel.Channel, +config: Config, schem
 
 def hold(+root: String, marker: String, tool: String) -> IO(Unit):
   do IO<Unit>:
-    cfg : Owner.Config <- Owner.config(root,root ++ "/examples/canonical/Application/Migrations")
+    cfg : Owner.Config <- Owner.config(root,root ++ "/examples/canonical/Migrations")
     cluster : Life.Cluster <- Life.open(cfg,tool)
     Life.hold_cluster(cluster,marker)
 
@@ -119,7 +123,7 @@ def supervisor(config: Owner.Config) -> String:
 def run(+program: String, +root: String, tmp: String, parity: Bool) -> IO(Unit):
   do IO<Unit>:
     +dir : String <- Host.canonical_path(tmp)
-    +owner : Owner.Config <- Owner.config(root,root ++ "/examples/canonical/Application/Migrations")
+    +owner : Owner.Config <- Owner.config(root,root ++ "/examples/canonical/Migrations")
     +tool : String <- Binary.path(root,"SqlMetadata")
     schema : String <- Host.read(root ++ "/tests/fixtures/ihp_typed_sql/schema.sql")
     first : Channel.Channel <- Owner.spawn(owner)

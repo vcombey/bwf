@@ -10,7 +10,7 @@ import ../Tooling/Syntax.bend as Lex
 def change(before: String, +after: String, destination: String, writing: Bool) -> IO(Unit):
   match writing:
     case False{}: IO.write(after)
-    case True{}: Lex.select(IO(Unit), String.eq(before, after), _ => IO.pure(Unit, Unit{}),
+    case True{}: Lex.select(IO(Unit), String.eq(before, after), _ => do IO<Unit>: return Unit{},
       _ => Host.write(destination, after))
 
 def process_file(+path: String, snapshot: String, modules: Source.Modules, writing: Bool) -> IO(Unit):
@@ -21,7 +21,9 @@ def process_file(+path: String, snapshot: String, modules: Source.Modules, writi
 
 def files(paths: List<&2, String>, +modules: Source.Modules) -> IO(Unit):
   match paths:
-    case Nil{}: IO.pure(Unit, Unit{})
+    case Nil{}:
+      do IO<Unit>:
+        return Unit{}
     case SNil{} <> rest: files(rest, modules)
     case +path <> rest:
       do IO<Unit>:

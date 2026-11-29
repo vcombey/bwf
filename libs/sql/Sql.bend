@@ -168,24 +168,26 @@ def Session.run(-R: Data, action: Session<R>, connection: Connection) -> IO(Outc
   invoke(connection)
 
 def Session.pure(-R: Data, value: R) -> Session<R>:
-  Session{_ => IO.pure(Outcome(R), Done{value})}
+  Session{_ => do IO<Outcome(R)>: return Done{value}}
 
 def Session.next(-A: Data, -B: Data, next: A -> Session<B>, connection: Connection, result: Outcome(A)) -> IO(Outcome(B)):
   match result:
-    case Fail{error}: IO.pure(Outcome(B), Fail{error})
+    case Fail{error}:
+      do IO<Outcome(B)>:
+        return Fail{error}
     case Done{value}: Session.run(B, next(value), connection)
 
 def Session.bind(-A: Data, -B: Data, step: Session<A>, next: A -> Session<B>) -> Session<B>:
   Session{+connection => IO.bind(Outcome(A), Outcome(B), Session.run(A, step, connection), Session.next(A, B, next, connection))}
 
 def Session.fail(-R: Data, error: String) -> Session<R>:
-  Session{_ => IO.pure(Outcome(R), Fail{error})}
+  Session{_ => do IO<Outcome(R)>: return Fail{error}}
 
 def Session.connection() -> Session<Connection>:
-  Session{connection => IO.pure(Outcome(Connection), Done{connection})}
+  Session{connection => do IO<Outcome(Connection)>: return Done{connection}}
 
 def Session.lift(-R: Data, operation: IO(R)) -> Session<R>:
-  Session{_ => IO.bind(R, Outcome(R), operation, value => IO.pure(Outcome(R), Done{value}))}
+  Session{_ => IO.bind(R, Outcome(R), operation, value => do IO<Outcome(R)>: return Done{value})}
 
 def finish_pool(-R: Data, result: Outcome(R), closed: Outcome(Unit)) -> Outcome(R):
   match result closed:
@@ -211,7 +213,9 @@ def finish_transaction(-R: Data, +handle: U32, result: Outcome(R)) -> IO(Outcome
 
 def run_transaction(-R: Data, action: Session<R>, acquired: Pg.Reply) -> IO(Outcome(R)):
   match acquired:
-    case Fail{(_, error)}: IO.pure(Outcome(R), Fail{error})
+    case Fail{(_, error)}:
+      do IO<Outcome(R)>:
+        return Fail{error}
     case Done{(+handle, _)}:
       do IO<Outcome(R)>:
         result : Outcome(R) <- Session.run(R, action, Connection{handle})
@@ -239,7 +243,9 @@ def finish_savepoint(-R: Data, handle: U32, result: Outcome(R)) -> IO(Outcome(Ou
 
 def run_savepoint(-R: Data, action: Session<R>, started: Pg.Reply) -> IO(Outcome(Outcome(R))):
   match started:
-    case Fail{(_, error)}: IO.pure(Outcome(Outcome(R)), Fail{error})
+    case Fail{(_, error)}:
+      do IO<Outcome(Outcome(R))>:
+        return Fail{error}
     case Done{(+handle, _)}:
       do IO<Outcome(Outcome(R))>:
         result : Outcome(R) <- Session.run(R, action, Connection{handle})
@@ -301,7 +307,9 @@ def close_pool(pool: Pool) -> IO(Outcome(Unit)):
 
 def using_pool(-R: Data, use: @+pool: Pool -> IO(Outcome(R)), opened: Outcome(Pool)) -> IO(Outcome(R)):
   match opened:
-    case Fail{error}: IO.pure(Outcome(R), Fail{error})
+    case Fail{error}:
+      do IO<Outcome(R)>:
+        return Fail{error}
     case Done{+pool}:
       do IO<Outcome(R)>:
         result : Outcome(R) <- use(pool)

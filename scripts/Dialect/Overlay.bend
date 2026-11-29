@@ -37,12 +37,16 @@ def patch(+source: List<&2, String>) -> Parts:
 
 def symlink(+name: String, release: String, destination: String) -> IO(Unit):
   match name:
-    case "base.bend": IO.pure(Unit, Unit{})
+    case "base.bend":
+      do IO<Unit>:
+        return Unit{}
     case _: Host.command("ln", ["-s", "--", "../../" ++ release ++ "/bend2/" ++ name, destination ++ "/" ++ name])
 
 def entries(names: List<&2, String>, +release: String, +destination: String) -> IO(Unit):
   match names:
-    case Nil{}: IO.pure(Unit, Unit{})
+    case Nil{}:
+      do IO<Unit>:
+        return Unit{}
     case name <> rest:
       do IO<Unit>:
         symlink(name, release, destination)
@@ -50,12 +54,14 @@ def entries(names: List<&2, String>, +release: String, +destination: String) -> 
 
 def size_status(code: U32, temporary: String, executable: String) -> IO(Unit):
   match code:
-    case 0: IO.pure(Unit, Unit{})
+    case 0:
+      do IO<Unit>:
+        return Unit{}
     case _:
       do IO<Unit>:
         available : Bool <- Host.executable(executable)
         Package.discard(temporary)
-        Lex.select(IO(Unit), available, _ => IO.pure(Unit, Unit{}),
+        Lex.select(IO(Unit), available, _ => do IO<Unit>: return Unit{},
           _ => IO.die(Unit, code, "Could not install the Bun compiler overlay"))
 
 def layout(compiler: String, +release_dir: String, +release_name: String, +destination: String, base: String) -> IO(Unit):

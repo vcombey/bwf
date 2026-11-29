@@ -85,7 +85,9 @@ def codec(+oid: U32, +id: Maybe<&2, String>) -> IO(Outcome):
 @unsafe
 def codec_from(known: Maybe<&2, Codec>, +oid: U32, id: Maybe<&2, String>) -> IO(Outcome):
   match known:
-    case Some{item}: IO.pure(Outcome, Done{item})
+    case Some{item}:
+      do IO<Outcome>:
+        return Done{item}
     case None{}:
       do IO<Outcome>:
         result : Result<&1, &1, U32 & String, Pg.Rows> <- Pg.query(
@@ -101,10 +103,14 @@ def qualified(+schema: String, name: String) -> String:
 @unsafe
 def loaded(result: Result<&1, &1, U32 & String, Pg.Rows>, oid: U32, id: Maybe<&2, String>) -> IO(Outcome):
   match result:
-    case Fail{failure}: IO.pure(Outcome, Fail{failure})
+    case Fail{failure}:
+      do IO<Outcome>:
+        return Fail{failure}
     case Done{(Some{schema} <> Some{name} <> Some{kind} <> Some{element} <> Some{is_array} <> Nil{}) <> Nil{}}:
       catalog_type(is_array, kind, schema, name, element, oid, id)
-    case _: IO.pure(Outcome, missing(oid))
+    case _:
+      do IO<Outcome>:
+        return missing(oid)
 
 def nested(parsed: Result<&2, &2, String, U32>, id: Maybe<&2, String>, sql_type: String) -> IO(Outcome):
   match parsed:
@@ -112,14 +118,20 @@ def nested(parsed: Result<&2, &2, String, U32>, id: Maybe<&2, String>, sql_type:
       do IO<Outcome>:
         inner : Outcome <- codec(oid, id)
         return array(inner, sql_type)
-    case Fail{message}: IO.pure(Outcome, Fail{(2, message)})
+    case Fail{message}:
+      do IO<Outcome>:
+        return Fail{(2, message)}
 
 def catalog_type(is_array: String, kind: String, +schema: String, +name: String, element: String,
                  oid: U32, id: Maybe<&2, String>) -> IO(Outcome):
   match is_array kind:
     case "t" _: nested(Url.parse_u32(element), id, qualified(schema, name))
-    case _ "e": IO.pure(Outcome, Done{enumeration(schema ++ "." ++ name, qualified(schema, name))})
-    case _ _: IO.pure(Outcome, missing(oid))
+    case _ "e":
+      do IO<Outcome>:
+        return Done{enumeration(schema ++ "." ++ name, qualified(schema, name))}
+    case _ _:
+      do IO<Outcome>:
+        return missing(oid)
 
 def key_result(result: Result<&1, &1, U32 & String, Pg.Rows>) -> Result<&1, &1, U32 & String, Maybe<&2, String>>:
   match result:
@@ -130,7 +142,9 @@ def key_result(result: Result<&1, &1, U32 & String, Pg.Rows>) -> Result<&1, &1, 
 
 def with_key(result: Result<&1, &1, U32 & String, Maybe<&2, String>>, oid: U32) -> IO(Outcome):
   match result:
-    case Fail{failure}: IO.pure(Outcome, Fail{failure})
+    case Fail{failure}:
+      do IO<Outcome>:
+        return Fail{failure}
     case Done{id}: codec(oid, id)
 
 def resolve_id(+oid: U32, +table: U32, +column: U32, lookup: Bool) -> IO(Outcome):

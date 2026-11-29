@@ -15,18 +15,22 @@ def run_postgres(program: String, args: List<String>, +quiet: Bool) -> IO(Unit):
   do IO<Unit>:
     +output : String <- Host.run(program, args)
     Text.choose(IO(Unit), quiet || String.is_empty(output),
-      IO.pure(Unit, Unit{}), IO.print_err(String.trim(output)))
+      do IO<Unit>: return Unit{}, IO.print_err(String.trim(output)))
 
 def initialize(ready: Bool, binaries: String, data: String, quiet: Bool) -> IO(Unit):
   match ready:
-    case True{}: IO.pure(Unit, Unit{})
+    case True{}:
+      do IO<Unit>:
+        return Unit{}
     case False{}: run_postgres(binaries ++ "/initdb",
       ["-D", data, "--no-locale", "--encoding=UTF8", "--auth-local=trust", "--auth-host=reject"], quiet)
 
 def start_status(result: U32 & (String & String), controller: String, +data: String,
                  socket: String, port: String, quiet: Bool) -> IO(Unit):
   match result:
-    case (0, _): IO.pure(Unit, Unit{})
+    case (0, _):
+      do IO<Unit>:
+        return Unit{}
     case (3, _):
       options = "-k " ++ shell_argument(socket) ++ " -p " ++ shell_argument(port) ++ " -h ''"
       run_postgres(controller,

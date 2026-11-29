@@ -23,6 +23,8 @@ def test(+root: String, +options: O.Options) -> IO(Unit):
 def guide(+root: String) -> IO(Unit):
   +out = root ++ "/build/guide"
   do IO<Unit>:
+    Child.run([root ++ "/scripts/bend-tool", "Assets", "htmx", root])
+    Child.run([root ++ "/scripts/bend-tool", "Assets", "swagger", root])
     C.compile(root, "compile", "guide/Main.bend", out, "native", False{}, False{})
     IO.print("Guide Bwf — http://127.0.0.1:18089")
     C.serve(root, out, "native")

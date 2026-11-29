@@ -16,8 +16,12 @@ type Answer is Data:
 
 def decoded(worker: C.Channel, raw: Result<&2,&2,String,Json.Json>) -> IO(C.Channel & Answer):
   match raw:
-    case Done{Json.Arr{Json.Str{"ok"} <> value <> Nil{}}}: IO.pure(C.Channel & Answer,(worker,Ok{value}))
-    case Done{Json.Arr{Json.Str{"error"} <> Json.Str{message} <> Nil{}}}: IO.pure(C.Channel & Answer,(worker,Error{message}))
+    case Done{Json.Arr{Json.Str{"ok"} <> value <> Nil{}}}:
+      do IO<C.Channel & Answer>:
+        return (worker,Ok{value})
+    case Done{Json.Arr{Json.Str{"error"} <> Json.Str{message} <> Nil{}}}:
+      do IO<C.Channel & Answer>:
+        return (worker,Error{message})
     case _: IO.die(C.Channel & Answer,1,"OpenAPI worker returned an invalid response")
 
 def received(reply: C.Channel & String) -> IO(C.Channel & Answer):
@@ -34,5 +38,7 @@ def at(row: Json.Json, i: Nat) -> Json.Json:
 
 def success(a: Answer) -> IO(Json.Json):
   match a:
-    case Ok{v}: IO.pure(Json.Json,v)
+    case Ok{v}:
+      do IO<Json.Json>:
+        return v
     case Error{e}: IO.die(Json.Json,1,e)

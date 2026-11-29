@@ -43,7 +43,9 @@ def check(response: Json.Json, +entry: String) -> IO(Build):
         Host.write(entry,source)
         result : U32 & (String & String) <- Probe.command("bend",[entry,"--check-only"],"")
         return completed(result)
-    case _: IO.pure(Build,Rejected{Doc.text(Doc.get(response,"error"))})
+    case _:
+      do IO<Build>:
+        return Rejected{Doc.text(Doc.get(response,"error"))}
 
 def stage(scan: Module.Scan, params: Project, +dir: String, +entry: String, source: String) -> IO(Build):
   Module.Scan{syntax,records} = scan
@@ -59,7 +61,9 @@ def stage(scan: Module.Scan, params: Project, +dir: String, +entry: String, sour
 
 def compile(queries: P.Queries, project: Project, dir: String, +entry: String, +source: String) -> IO(Build):
   match queries:
-    case P.Failure{at,msg}: IO.pure(Build, Rejected{Source.at(entry,source,at) ++ ": " ++ msg})
+    case P.Failure{at,msg}:
+      do IO<Build>:
+        return Rejected{Source.at(entry,source,at) ++ ": " ++ msg}
     case P.Queries{blocks}: stage(Module.masked(blocks,source,0n,[],[]),project,dir,entry,source)
 
 def build(+project: Project, id: String, body: String) -> IO(Build):

@@ -1,0 +1,34 @@
+import Base
+import ../openapi.yaml as Api
+import Bwf.Text as Text
+import Bwf.Html as Html
+import ./Feed.bsx as Feed
+
+def feed_link(signed_in: Bool) -> Html.Html:
+  match signed_in:
+    case True{}:
+      feed = {Some{Api.Following{}} : Maybe<&2, Api.FeedFilter>}
+      <a class="btn" data-variant="ghost" data-size="sm" href={url("/?{feed}")}>Following</a>
+    case False{}: <></>
+
+def page(+destination: Api.Destination, rows: List<&2, Api.ArticleView>, tags: List<&2, String>, +signed_in: Bool, active: String, page: U32) -> Html.Html:
+  <>
+    <header class="journal-hero">
+      <h1>Journal</h1>
+      <p>Read, write, and follow the people whose stories you want to keep up with.</p>
+    </header>
+    <div class="feed-grid">
+      <section>
+        <nav class="feed-tabs" aria-label="Article feeds">
+          <a class="btn" data-variant="ghost" data-size="sm" href={url("/")}>Global feed</a>
+          {feed_link(signed_in)}
+          <strong>{active}</strong>
+        </nav>
+        {Feed.list(destination, rows, signed_in, page)}
+      </section>
+      <aside class="card topic-panel">
+        <header><h2>Popular tags</h2></header>
+        <section class="tags">{Feed.tag_links(tags)}</section>
+      </aside>
+    </div>
+  </>

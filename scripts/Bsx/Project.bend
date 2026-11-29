@@ -22,11 +22,14 @@ def parsed(result: P.Parsed, +path: String, +source: String, +meta: Json.Json, e
     case P.Invalid{at,msg}: issue(Module,path,source,at,msg)
     case P.Parsed{nodes,_}:
       view : R.View = R.View{source,Doc.items(Doc.get(meta,"functions")),Doc.items(Doc.get(meta,"scopes")),Doc.get(meta,"routes"),entities}
-      IO.pure(Module,Module{path,nodes,view,Doc.get(meta,"components"),Doc.get(meta,"imports")})
+      do IO<Module>:
+        return Module{path,nodes,view,Doc.get(meta,"components"),Doc.get(meta,"imports")}
 
 def modules(rows: Doc.Fields, +entities: Json.Json) -> IO(List<&2,Module>):
   match rows:
-    case Nil{}: IO.pure(List<&2,Module>,[])
+    case Nil{}:
+      do IO<List<&2,Module>>:
+        return []
     case (path,+meta) <> rest:
       +source = Doc.text(Doc.get(meta,"source"))
       do IO<List<&2,Module>>:
@@ -56,7 +59,9 @@ def calls(xs: List<&2,Json.Json>, +path: String, +imports: Json.Json) -> List<&2
 def render_result(result: R.ResultOf(R.Piece), path: String, view: R.View) -> IO(R.Piece):
   match result:
     case Fail{R.At{at,msg}}: issue(R.Piece,path,R.source(view),at,msg)
-    case Done{piece}: IO.pure(R.Piece,piece)
+    case Done{piece}:
+      do IO<R.Piece>:
+        return piece
 
 def references(piece: R.Piece, path: String, imports: Json.Json) -> List<&2,Call>:
   R.Piece{_,refs} = piece
@@ -72,17 +77,23 @@ def scope(span: Json.Json, +path: String, nodes: List<&2,P.Node>, +view: R.View,
       do IO<List<&2,Call>>:
         piece : R.Piece <- render_result(R.render(nodes,R.Code{Scope.offset(start),Scope.offset(end)},view,form),path,view)
         return references(piece,path,imports)
-    case _: IO.pure(List<&2,Call>,[])
+    case _:
+      do IO<List<&2,Call>>:
+        return []
 
 def nested(module: Maybe<&2,Module>, name: String, form: Json.Json) -> IO(List<&2,Call>):
   match module:
-    case None{}: IO.pure(List<&2,Call>,[])
+    case None{}:
+      do IO<List<&2,Call>>:
+        return []
     case Some{Module{path,nodes,view,spans,imports}}: scope(Doc.get(spans,name),path,nodes,view,imports,form)
 
 @unsafe
 def check(todo: List<&2,Call>, +all: List<&2,Module>, +seen: List<&2,String>) -> IO(List<&2,String>):
   match todo:
-    case Nil{}: IO.pure(List<&2,String>,seen)
+    case Nil{}:
+      do IO<List<&2,String>>:
+        return seen
     case Call{+path,+name,+form} <> +rest:
       key : Json.Json = Json.Arr{[Json.Str{path},Json.Str{name},Doc.get(form,"name"),Doc.get(form,"allowed")]}
       +id = Result.default(&2,&2,String,String,Json.render(key),"")
@@ -93,7 +104,9 @@ def check(todo: List<&2,Call>, +all: List<&2,Module>, +seen: List<&2,String>) ->
 
 def compile(rows: List<&2,Module>, +all: List<&2,Module>, seen: List<&2,String>) -> IO(Doc.Fields):
   match rows:
-    case Nil{}: IO.pure(Doc.Fields,[])
+    case Nil{}:
+      do IO<Doc.Fields>:
+        return []
     case Module{+path,nodes,+view,_,imports} <> rest:
       do IO<Doc.Fields>:
         +piece : R.Piece <- render_result(R.render(nodes,R.Code{0n,String.length(R.source(view))},view,Json.Null{}),path,view)

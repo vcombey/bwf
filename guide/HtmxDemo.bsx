@@ -1,0 +1,80 @@
+import Base
+import ../libs/html/Html.bend as Html
+import ../libs/http/Text.bend as Text
+import ./Guide.openapi.yaml as Api
+import ./Catalog.bend as Catalog
+import ./View.bsx as View
+
+type Results is Data:
+  Results{term: String, page: U32, pages: U32, total: Nat, items: List<&2, Html.Html>}
+
+def search(query: Api.BrowseQuery) -> Results:
+  Api.BrowseQuery{needle, number} = query
+  +term = String.trim(Text.value_or(needle, ""))
+  +matches = View.results(String.to_lower(term), View.all_chapters(Catalog.parts()))
+  +total = List.length(&2, Html.Html, matches)
+  +count = U32.div(U32.add(U32.from_nat(total), 1), 2)
+  +pages = Text.choose(U32, U32.is_eq(count, 0), 1, count)
+  +requested = Maybe.default(&2, U32, Maybe.map(&2, Api.BrowsePage, U32, \{Api.BrowsePage: value => _ => value}, number), 1)
+  +page = Text.choose(U32, U32.is_gt(requested, pages), pages, requested)
+  offset = U32.to_nat(U32.mul(U32.sub(page, 1), 2))
+  Results{term, page, pages, total, List.take(&2, Html.Html, List.drop(&2, Html.Html, matches, offset), 2n)}
+
+def count_label(+count: Nat) -> String:
+  Nat.show(count) ++ Text.choose(String, Nat.is_eq(count, 1n), " chapter", " chapters")
+
+def search_form(term: String) -> Html.Html:
+  +action = Api.url_browse(None{}, None{}) ++ "#htmx"
+  <form class="htmx-search" method="get" action={action} hx-get={action}
+    hx-trigger="input delay:300ms, submit" hx-target="#htmx-results"
+    hx-swap="outerHTML show:none" hx-push-url="true" hx-indicator="#htmx-loading">
+    <div class="htmx-search-label">
+      <label for="htmx-query">Search the guide</label>
+      <span id="htmx-loading" class="htmx-indicator" role="status">Searching…</span>
+    </div>
+    <input id="htmx-query" type="search" name="q" value={term} placeholder="Try HTMX or SQL" />
+  </form>
+
+def page_link(+term: String, number: Result<&2, &2, String, Api.BrowsePage>, label: String, rel: String) -> Html.Html:
+  match number:
+    case Fail{_}: <></>
+    case Done{page}:
+      q = Text.choose(Maybe<&2, String>, String.is_empty(term), None{}, Some{term})
+      href = Api.url_browse(q, Some{page}) ++ "#htmx"
+      <a href={href} rel={rel} hx-boost="true" hx-target="#htmx-results" hx-swap="outerHTML show:none"
+        hx-push-url="true" hx-indicator="#htmx-loading">{label}</a>
+
+def chapters(items: List<&2, Html.Html>) -> Html.Html:
+  match items:
+    case Nil{}: <p class="htmx-empty">No chapters match this search.</p>
+    case _ <> _: <ul class="htmx-chapters" lang="fr">{@Html.Fragment{items}}</ul>
+
+def region(results: Results) -> Html.Html:
+  Results{+term, +page, +pages, _, items} = results
+  <div id="htmx-results" data-query={term}>
+    {chapters(items)}
+    <nav class="htmx-pagination" aria-label="Guide results pages">
+      <span>{"Page " ++ U32.show(page) ++ " of " ++ U32.show(pages)}</span>
+      <div>
+        {page_link(term, Api.make_BrowsePage(U32.sub(page, 1)), "Previous", "prev")}
+        {@Text.choose(Html.Html, U32.is_lt(page, pages),
+          page_link(term, Api.make_BrowsePage(U32.add(page, 1)), "Next", "next"), <></>)}
+      </div>
+    </nav>
+  </div>
+
+def demo(+results: Results) -> Html.Html:
+  Results{term, _, _, total, _} = results
+  <div class="example htmx-demo" id="htmx-demo" data-feature-animation data-animation-duration="4400" hx-history-elt hx-sync="this:replace">
+    <div class="htmx-demo-head">
+      <p>Browse the BWF guide</p>
+      <span id="htmx-guide-count" role="status">{count_label(total)}</span>
+    </div>
+    {search_form(term)}
+    {region(results)}
+    <p class="htmx-demo-foot">Search runs 300 ms after the last keystroke.</p>
+  </div>
+
+def fragment(+results: Results) -> Html.Html:
+  Results{_, _, _, total, _} = results
+  <>{region(results)}<span id="htmx-guide-count" hx-swap-oob="innerHTML">{count_label(total)}</span></>

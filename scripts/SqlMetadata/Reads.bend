@@ -49,5 +49,7 @@ def tables(query: Result<&2, &2, String, Tree.Tree>) -> IO(List<&2, String>):
   match query:
     case Done{+tree}:
       Text.choose(IO(List<&2, String>), Tree.member(tree, "commandType", "1"),
-        load(dependencies([tree], [], [])), IO.pure(List<&2, String>, ["*"]))
-    case Fail{_}: IO.pure(List<&2, String>, ["*"])
+        load(dependencies([tree], [], [])), do IO<List<&2, String>>: return ["*"])
+    case Fail{_}:
+      do IO<List<&2, String>>:
+        return ["*"]

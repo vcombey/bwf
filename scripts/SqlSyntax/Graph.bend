@@ -34,8 +34,8 @@ def dependency(+parent: String, +relative: String, +alias: String, +path: String
     +resolved : String <- Host.canonical_path(Source.import_path(parent, relative))
     +present : Bool <- Host.is_file(resolved)
     Lex.select(IO(Imports), Bool.not(present) && contract(relative),
-      _ => IO.die(Imports, 1, path ++ ": OpenAPI import not found: " ++ relative),
-      _ => IO.pure(Imports, add(imports, Source.normalize(resolved), alias, present)))
+      _ => IO.die(Imports, 1, path ++ Text.choose(String,String.ends_with(relative,".mf2.json"),": message catalog not found: ",": OpenAPI import not found: ") ++ relative),
+      _ => do IO<Imports>: return add(imports, Source.normalize(resolved), alias, present))
 
 def named(+end: Lex.Cursor) -> String:
   +start = Source.scan(Lex.advance(Source.scan(end, Lex.Horizontal{}), 2n), Lex.Horizontal{})
@@ -44,17 +44,19 @@ def named(+end: Lex.Cursor) -> String:
 
 def imported(start: Lex.Cursor, +end: Lex.Cursor, parent: String, path: String, +imports: Imports) -> IO(Imports):
   +relative = Source.section(start, end)
-  Lex.select(IO(Imports), supported(relative), _ => dependency(parent, relative, named(end), path, imports), _ => IO.pure(Imports, imports))
+  Lex.select(IO(Imports), supported(relative), _ => dependency(parent, relative, named(end), path, imports), _ => do IO<Imports>: return imports)
 
 def line(+text: String, parent: String, path: String, +imports: Imports) -> IO(Imports):
   +after = Lex.advance(Lex.Cursor{text, 0n}, 6n)
   Lex.select(IO(Imports), String.starts_with(text, "import") && Source.first_is_space(after), _ =>
     +start = Source.scan(after, Lex.Horizontal{})
-    imported(start, Source.path_end(start), parent, path, imports), _ => IO.pure(Imports, imports))
+    imported(start, Source.path_end(start), parent, path, imports), _ => do IO<Imports>: return imports)
 
 def dependencies(lines: List<&2, String>, +parent: String, +path: String, imports: Imports) -> IO(Imports):
   match lines:
-    case Nil{}: IO.pure(Imports, imports)
+    case Nil{}:
+      do IO<Imports>:
+        return imports
     case first <> rest:
       do IO<Imports>:
         found : Imports <- line(first, parent, path, imports)
@@ -62,13 +64,15 @@ def dependencies(lines: List<&2, String>, +parent: String, +path: String, import
 
 def scan(queries: P.Queries, +source: String, +path: String) -> IO(Module.Scan):
   match queries:
-    case P.Queries{blocks}: IO.pure(Module.Scan, Module.masked(blocks, source, 0n, [], []))
+    case P.Queries{blocks}:
+      do IO<Module.Scan>:
+        return Module.masked(blocks, source, 0n, [], [])
     case P.Failure{offset, message}: IO.die(Module.Scan, 1, SourceText.at(path, source, offset) ++ ": " ++ message)
 
 def parse(+path: String, +source: String) -> IO(Module.Scan):
   Lex.select(IO(Module.Scan), String.ends_with(path, ".bend") && (String.contains(source, "sql") || String.contains(source, "statement")),
     _ => scan(P.source_scan(source, Lex.Cursor{source, 0n}, []), source, path),
-    _ => IO.pure(Module.Scan, Module.Scan{Text.choose(String, contract(path), "", source), []}))
+    _ => do IO<Module.Scan>: return Module.Scan{Text.choose(String, contract(path), "", source), []})
 
 type Node is Data:
   Node{file: String, source: String, syntax: String, records: List<&2, Json.Json>, imports: Imports}
@@ -91,7 +95,9 @@ def node(parsed: Module.Scan, +path: String, source: String) -> IO(Node):
 @unsafe
 def walk_with(pending: List<&2, String>, +seen: List<&2, String>, +nodes: List<&2, Node>, +framework: String) -> IO(List<&2, Node>):
   match pending:
-    case Nil{}: IO.pure(List<&2, Node>, List.reverse(&2, Node, nodes))
+    case Nil{}:
+      do IO<List<&2, Node>>:
+        return List.reverse(&2, Node, nodes)
     case +path <> +rest:
       Lex.select(IO(List<&2, Node>), List.contains(~String, ~String.eq, seen, path), _ => walk_with(rest, seen, nodes, framework), _ =>
         do IO<List<&2, Node>>:

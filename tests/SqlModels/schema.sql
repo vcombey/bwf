@@ -1,6 +1,6 @@
 create schema audit;
 create type audit.state as enum ('open', 'closed');
-create table audit.people (id uuid primary key, article_id text references articles(id),
+create table audit.people (id uuid primary key, article_id uuid references articles(id),
     state audit.state not null, payload jsonb, "display name" text, obsolete boolean);
 alter table audit.people drop column obsolete;
 alter table audit.people add column parent uuid references audit.people(id);

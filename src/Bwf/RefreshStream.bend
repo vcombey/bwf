@@ -1,6 +1,8 @@
 import Base
 import ../../libs/http/Http.bend as Http
 import ../../libs/http/Text.bend as Text
+import ../../libs/json/Json.bend as Json
+import ./LiveView.bend as Live
 
 # The native scheduler selects one dirty subscription at a time on this socket.
 # An empty descriptor signals disconnect. Each action uses the authenticated HTTP headers.
@@ -10,6 +12,50 @@ def exchange(socket: Socket, operation: U32, a: String, b: String, c: String, d:
 
 def header(request: Http.Request, name: String) -> String:
   Text.value_or(Http.header(request, name), "")
+
+def field_keys(fields: List<&2, Text.Field>) -> String:
+  match fields:
+    case Nil{}: ""
+    case Text.Field{name, value} <> rest: Json.quote(name) ++ Json.quote(value) ++ field_keys(rest)
+
+def capture_key(+request: Http.Request) -> IO(String):
+  fragment = String.eq(header(request, "hx-request"), "true") && Bool.not(String.eq(header(request, "hx-history-restore-request"), "true"))
+  mode = Text.choose(String, fragment, "fragment:" ++ header(request, "hx-target"), "page")
+  Live.digest(Json.quote(Http.request_path(request)) ++ Json.quote(header(request, "cookie")) ++ Json.quote(mode) ++
+    field_keys(Http.request_query(request)))
+
+def begin_http(socket: Socket) -> IO(Socket & String):
+  exchange(socket, 3, "", "", "", "")
+
+def response_header(field: Text.Field) -> Bool:
+  Text.Field{name, _} = field
+  Bool.not(String.eq(String.to_lower(name), "x-bwf-refresh"))
+
+def saved(result: Socket & String, response: Http.Response) -> Socket & Http.Response:
+  (next, _) = result
+  Http.Response{status, fields, body} = response
+  (next, Http.Response{status, List.filter(~Text.Field, ~response_header, fields), body})
+
+def save_http(socket: Socket, key: String, hash: String, response: Http.Response) -> IO(Socket & Http.Response):
+  do IO<Socket & Http.Response>:
+    result : Socket & String <- exchange(socket, 4, key, hash, "", "")
+    return saved(result, response)
+
+def capture_http(eligible: Bool, socket: Socket, request: Http.Request, hash: String, response: Http.Response) -> IO(Socket & Http.Response):
+  match eligible:
+    case False{}: save_http(socket, "", "", response)
+    case True{}:
+      do IO<Socket & Http.Response>:
+        key : String <- capture_key(request)
+        save_http(socket, key, hash, response)
+
+def finish_http(socket: Socket, +request: Http.Request, +response: Http.Response) -> IO(Socket & Http.Response):
+  Http.Response{status, +fields, _} = response
+  +hash = Text.value_or(Text.lookup(fields, "X-Bwf-Snapshot"), "")
+  eligible = U32.is_eq(status, 200) && String.eq(Text.value_or(Text.lookup(fields, "X-Bwf-Refresh"), ""), "capture") &&
+    Maybe.is_none(&2, String, Text.lookup(fields, "Set-Cookie")) && Bool.not(String.is_empty(hash)) &&
+    String.is_empty(Http.request_body(request))
+  capture_http(eligible, socket, request, hash, response)
 
 def upgrade_token(s: String) -> Bool:
   String.eq(String.to_lower(String.trim(s)), "upgrade")
@@ -30,14 +76,19 @@ def deliver(socket: Socket, response: Http.Response) -> IO(Socket & String):
     U32.is_eq(status, 401) || U32.is_eq(status, 403) || U32.is_eq(status, 303) ||
     Bool.not(Maybe.is_none(&2, String, Text.lookup(fields, "HX-Redirect")))
   ok = U32.is_eq(status, 200) && Bool.not(String.is_empty(hash))
-  code = Text.choose(U32, session_changed, 4401, Text.choose(U32, ok, 1, Text.choose(U32, U32.is_ge(status, 500), 1011, 4404)))
+  skip = U32.is_eq(status, 204) && String.eq(Text.value_or(Text.lookup(fields, "X-Bwf-Refresh"), ""), "skip")
+  code = Text.choose(U32, session_changed, 4401, Text.choose(U32, skip, 2, Text.choose(U32, ok, 1, Text.choose(U32, U32.is_ge(status, 500), 1011, 4404))))
   exchange(socket, code, hash, body, "", "")
+
+def public_header(field: Text.Field) -> Bool:
+  Text.Field{name, _} = field
+  Bool.not(String.eq(String.to_lower(name), "x-bwf-refresh-changes"))
 
 def request_headers(fields: List<&2, Text.Field>) -> List<&2, Text.Field>:
   match fields:
     case Nil{}: []
     case Text.Field{+key, value} <> rest:
-      hop = String.eq(key, "connection") || String.eq(key, "upgrade") || String.eq(key, "accept") || String.starts_with(key, "sec-websocket-") || String.starts_with(key, "hx-")
+      hop = String.eq(key, "connection") || String.eq(key, "upgrade") || String.eq(key, "accept") || String.starts_with(key, "sec-websocket-") || String.starts_with(key, "hx-") || String.eq(key, "x-bwf-refresh-changes")
       +tail = request_headers(rest)
       Text.choose(List<&2, Text.Field>, hop, tail, Text.Field{key, value} <> tail)
 
@@ -55,16 +106,25 @@ def render_target(+fields: List<&2, Text.Field>, mode: String, url: String, deco
 
 def subscription(fields: List<&2, Text.Field>, parts: List<&2, String>) -> Result<&2, &2, String, Http.Request>:
   match parts:
-    case [mode, encoded, url]: render_target(fields, mode, url, Text.decode(encoded, False{}))
+    case [mode, encoded, url, changes]: render_target(Text.Field{"x-bwf-refresh-changes", changes} <> fields, mode, url, Text.decode(encoded, False{}))
     case _: Fail{"Invalid subscription"}
+
+def render_cached(~C: Data, ~handler: C -> Http.Request -> IO(Http.Response), context: C, request: Http.Request, lookup: Socket & String) -> IO(Socket & String):
+  match lookup:
+    case (socket, "cached"): exchange(socket, 2, "", "", "", "")
+    case (socket, _):
+      do IO<Socket & String>:
+        response : Http.Response <- handler(context, request)
+        deliver(socket, response)
 
 def render(~C: Data, ~handler: C -> Http.Request -> IO(Http.Response), context: C, socket: Socket, parsed: Result<&2, &2, String, Http.Request>) -> IO(Socket & String):
   match parsed:
     case Fail{_}: exchange(socket, 4404, "", "", "", "")
-    case Done{request}:
+    case Done{+request}:
       do IO<Socket & String>:
-        response : Http.Response <- handler(context, request)
-        deliver(socket, response)
+        key : String <- capture_key(request)
+        lookup : Socket & String <- exchange(socket, 5, key, "", "", "")
+        render_cached(~C, ~handler, context, request, lookup)
 
 @unsafe def render_loop(~C: Data, ~handler: C -> Http.Request -> IO(Http.Response), +context: C, +fields: List<&2, Text.Field>, state: Socket & String) -> IO(Unit):
   match state:

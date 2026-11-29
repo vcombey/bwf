@@ -9,7 +9,9 @@ def suite(target: String, argv: List<String>) -> IO(Unit):
 
 def native_suites(+root: String, names: List<&2, String>) -> IO(Unit):
   match names:
-    case Nil{}: IO.pure(Unit, Unit{})
+    case Nil{}:
+      do IO<Unit>:
+        return Unit{}
     case name <> rest:
       do IO<Unit>:
         Child.run([root ++ "/tests/run-bend", name])
@@ -18,7 +20,9 @@ def native_suites(+root: String, names: List<&2, String>) -> IO(Unit):
 def required(missing: Bool) -> IO(Unit):
   match missing:
     case True{}: IO.die(Unit, 1, "DATABASE_URL required for database tests")
-    case False{}: IO.pure(Unit, Unit{})
+    case False{}:
+      do IO<Unit>:
+        return Unit{}
 
 def database() -> IO(Unit):
   do IO<Unit>:
@@ -29,7 +33,7 @@ def build_js(+root: String, +name: String, +artifact: String, run: Bool) -> IO(U
   +file = root ++ "/build/" ++ artifact ++ ".js"
   do IO<Unit>:
     C.compile(root,"compile",root ++ "/tests/" ++ name ++ ".bend",file,"js",False{},False{})
-    Text.choose(IO(Unit),run,Child.run(["bun",file]),IO.pure(Unit,Unit{}))
+    Text.choose(IO(Unit),run,Child.run(["bun",file]),do IO<Unit>: return Unit{})
 
 def http(+root: String, target: String) -> IO(Unit):
   suite(target, [root ++ "/tests/http-smoke"])
@@ -40,6 +44,9 @@ def ihp(+root: String, target: String) -> IO(Unit):
 def journal(+root: String, target: String) -> IO(Unit):
   suite(target,[root ++ "/tests/journal-smoke"])
 
+def journal_laws(root: String) -> IO(Unit):
+  C.compile(root, "check", "examples/canonical/PROOF.bend", "", "native", False{}, True{})
+
 def auto_refresh(+root: String, +target: String) -> IO(Unit):
   +file = root ++ "/build/test-live-views" ++ Text.choose(String, String.eq(target, "js"), ".js", "")
   do IO<Unit>:
@@ -48,6 +55,8 @@ def auto_refresh(+root: String, +target: String) -> IO(Unit):
 
 def js(+root: String) -> IO(Unit):
   do IO<Unit>:
+    Child.run(["python3", root ++ "/tests/i18n.py", "js"])
+    journal_laws(root)
     Child.run([root ++ "/tests/run-bend","DevTypecheck"])
     database()
     build_js(root,"Security","security",True{})
@@ -67,6 +76,8 @@ def native(+root: String) -> IO(Unit):
   +test = root ++ "/tests/"
   +out = root ++ "/build/"
   do IO<Unit>:
+    Child.run(["python3", root ++ "/tests/i18n.py", "native"])
+    journal_laws(root)
     Child.run(["bend",test ++ "Core.bend"])
     Child.run(["bend",test ++ "Json.bend"])
     C.compile(root,"interpret",test ++ "Bsx.bsx","","native",False{},False{})

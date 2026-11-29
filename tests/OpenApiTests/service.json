@@ -65,6 +65,7 @@
   "components": {
     "schemas": {
       "Message": {
+        "description": "A message sent to the service.",
         "type": "object",
         "additionalProperties": false,
         "required": [
@@ -73,7 +74,8 @@
         ],
         "properties": {
           "text": {
-            "type": "string"
+            "type": "string",
+            "description": "Message body.\r\nKeep spaces as supplied by the sender."
           },
           "labels": {
             "type": "array",

@@ -3,17 +3,23 @@ import ../libs/json/Json.bend as Json
 
 def expect(ok: Bool, message: String) -> IO(Unit):
   match ok:
-    case True{}: IO.pure(Unit, Unit{})
+    case True{}:
+      do IO<Unit>:
+        return Unit{}
     case False{}: IO.die(Unit, 1, message)
 
 def parse(result: Result<&2, &2, String, Json.Json>) -> IO(Json.Json):
   match result:
-    case Done{value}: IO.pure(Json.Json, value)
+    case Done{value}:
+      do IO<Json.Json>:
+        return value
     case Fail{error}: IO.die(Json.Json, 1, error)
 
 def string(value: Maybe<&2, Json.Json>) -> IO(String):
   match value:
-    case Some{Json.Str{text}}: IO.pure(String, text)
+    case Some{Json.Str{text}}:
+      do IO<String>:
+        return text
     case _: IO.die(String, 1, "Expected a JSON string")
 
 def command(program: String, args: List<String>, stdin: String) -> IO(U32 & (String & String)):

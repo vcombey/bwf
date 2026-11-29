@@ -34,7 +34,9 @@ def request(worker: Channel.Channel, args: List<&2, Json.Json>) -> IO(Channel.Ch
 
 def accepted(reply: Answer, worker: Channel.Channel) -> IO(Channel.Channel):
   match reply:
-    case Done{_}: IO.pure(Channel.Channel,worker)
+    case Done{_}:
+      do IO<Channel.Channel>:
+        return worker
     case Fail{error}:
       do IO<Channel.Channel>:
         Channel.close(worker)
@@ -58,7 +60,7 @@ def Session.run(-A: Type, session: Session<A>, worker: Channel.Channel) -> IO(Ch
   action(worker)
 
 def Session.pure(-A: Type, value: A) -> Session<A>:
-  Session{worker => IO.pure(Channel.Channel & A,(worker,value))}
+  Session{worker => do IO<Channel.Channel & A>: return (worker,value)}
 
 def Session.next(-A: Type, -B: Type, reply: Channel.Channel & A, next: A -> Session<B>) -> IO(Channel.Channel & B):
   (worker,value) = reply
@@ -72,7 +74,9 @@ def Session.bind(-A: Type, -B: Type, action: Session<A>, next: A -> Session<B>) 
 
 def checked(response: Channel.Channel & Answer) -> IO(Channel.Channel & Json.Json):
   match response:
-    case (worker,Done{value}): IO.pure(Channel.Channel & Json.Json,(worker,value))
+    case (worker,Done{value}):
+      do IO<Channel.Channel & Json.Json>:
+        return (worker,value)
     case (worker,Fail{error}):
       do IO<Channel.Channel & Json.Json>:
         Channel.close(worker)

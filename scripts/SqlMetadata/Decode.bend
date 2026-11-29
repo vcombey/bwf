@@ -4,7 +4,7 @@ import ./Encode.bend as Encode
 import ../../libs/http/Text.bend as Text
 
 type Column is Data:
-  Column{label: String, oid: String, codec: Codecs.Codec, nullable: Bool}
+  Column{label: String, oid: String, codec: Codecs.Codec, nullable: Bool, required_elements: Bool}
 
 type Decoder is Data:
   Decoder{kind: String, call: String, source: String}
@@ -18,27 +18,34 @@ def field_header(name: String, kind: String) -> String:
 def scalar_body(+template: String) -> String:
   String.take(template, Nat.sub(String.length(template), 5n)) ++ "cell)"
 
-def array_body(item: Decoder, +name: String, +kind: String, +scan: String, +result: String) -> Decoder:
+def null_element(required: Bool, +kind: String, scan: String) -> String:
+  match required:
+    case True{}: "    case Json.Null{} <> _: Fail{\"Unexpected SQL NULL array element\"}\n"
+    case False{}: "    case Json.Null{} <> tail:\n      do " ++ outcome(kind) ++ ":\n" ++
+      "        rest : " ++ kind ++ " <- " ++ scan ++ "(tail)\n        return None{} <> rest\n"
+
+def array_body(item: Decoder, +name: String, +kind: String, +required: Bool) -> Decoder:
   Decoder{item_kind, item_call, implementation} = item
+  +scan = name ++ "_array"
+  +result = outcome(kind)
   Decoder{kind, name, implementation ++
     "def " ++ scan ++ "(items: List<&2, Json.Json>) -> " ++ result ++ ":\n" ++
-    "  match items:\n    case Nil{}: Done{[]}\n" ++
-    "    case Json.Null{} <> tail:\n      do " ++ result ++ ":\n" ++
-    "        rest : " ++ kind ++ " <- " ++ scan ++ "(tail)\n        return None{} <> rest\n" ++
+    "  match items:\n    case Nil{}: Done{[]}\n" ++ null_element(required, kind, scan) ++
     "    case Json.Str{text} <> tail:\n      do " ++ result ++ ":\n" ++
     "        value : " ++ item_kind ++ " <- " ++ item_call ++ "(Some{text})\n" ++
-    "        rest : " ++ kind ++ " <- " ++ scan ++ "(tail)\n        return Some{value} <> rest\n" ++
+    "        rest : " ++ kind ++ " <- " ++ scan ++ "(tail)\n        return " ++ Text.choose(String, required, "value", "Some{value}") ++ " <> rest\n" ++
     "    case _: Fail{\"Invalid PostgreSQL array element\"}\n\n" ++
     field_header(name, kind) ++ "  do " ++ result ++ ":\n" ++
     "    json : Json.Json <- Sql.json_cell(cell)\n    items : List<&2, Json.Json> <- Sql.array_items(json)\n" ++
     "    " ++ scan ++ "(items)\n\n"}
 
-def field(codec: Codecs.Codec, +name: String) -> Decoder:
+def field(codec: Codecs.Codec, +name: String, +required: Bool) -> Decoder:
   match codec:
     case Codecs.Codec{+kind, template, _, _, None{}}:
       Decoder{kind, name, field_header(name, kind) ++ "  " ++ scalar_body(template) ++ "\n\n"}
-    case Codecs.Codec{+kind, _, _, _, Some{inner}}:
-      array_body(field(inner, name ++ "_element"), name, kind, name ++ "_array", outcome(kind))
+    case Codecs.Codec{kind, _, _, _, Some{+inner}}:
+      Codecs.Codec{item, _, _, _, _} = inner
+      array_body(field(inner, name ++ "_element", False{}), name, Text.choose(String, required, "List<&2, " ++ item ++ ">", kind), required)
 
 def optional_kind(+kind: String, +wrapped: String, call: String, +name: String, implementation: String) -> Decoder:
   Decoder{wrapped, name, implementation ++
@@ -80,7 +87,7 @@ def add(decoder: Decoder, +index: String, +description: String, +describe_column
 def columns(items: List<&2, Column>, +suffix: String, +index: U32, +include_contract: Bool) -> Columns:
   match items:
     case Nil{}: Columns{[], [], [], [], [], ""}
-    case Column{label, oid, +codec, +nullable} <> rest:
+    case Column{label, oid, +codec, +nullable, required} <> rest:
       +position = U32.show(index)
-      add(optional(nullable, field(codec, "cell_" ++ suffix ++ "_" ++ position)), position,
+      add(optional(nullable, field(codec, "cell_" ++ suffix ++ "_" ++ position, required)), position,
         describe(label, oid, nullable, codec), include_contract, columns(rest, suffix, U32.add(index, 1), include_contract))

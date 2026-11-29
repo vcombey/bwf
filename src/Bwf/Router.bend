@@ -23,7 +23,9 @@ def not_found() -> Controller.Response:
 def decoded(~A: Data, handler: Controller.Config -> A -> Http.Request -> IO(Controller.Response), result: Result<&2, &2, String, A>, config: Controller.Config, request: Http.Request) -> IO(Controller.Response):
   match result:
     case Done{params}: handler(config, params, request)
-    case Fail{_}: IO.pure(Controller.Response, not_found())
+    case Fail{_}:
+      do IO<Controller.Response>:
+        return not_found()
 
 def prepare(~A: Data, handler: Controller.Config -> A -> Http.Request -> IO(Controller.Response), result: Result<&2, &2, String, A>, config: Controller.Config, request: Http.Request) -> Maybe<&1, Unit -> IO(Controller.Response)>:
   match result:
@@ -50,7 +52,9 @@ def signed_in(~A: Data, ~route: Route.Route<A>, ~handler: Controller.SignedIn ->
 def form_value(~A: Data, ~F: Data, ~C: Data, handler: C -> A -> F -> IO(Controller.Response), result: Result<&2, &2, String, F>, context: C, params: A) -> IO(Controller.Response):
   match result:
     case Done{form}: handler(context, params, form)
-    case Fail{error}: IO.pure(Controller.Response, Controller.text(422, error))
+    case Fail{error}:
+      do IO<Controller.Response>:
+        return Controller.text(422, error)
 
 def form(~A: Data, ~F: Data, ~route: Route.Route<A>, ~decode: List<&2, Text.Field> -> Result<&2, &2, String, F>, ~handler: Controller.Context -> A -> F -> IO(Controller.Response)) -> Endpoint:
   bind_runtime(~A, route, (config => params => request => Controller.with_form(config, request, context => fields =>
@@ -144,18 +148,24 @@ def respond(selection: Selection) -> IO(Controller.Response):
     case Selected{run}: run(Unit{})
     case Alternatives{_, Some{run}}: run(Unit{})
     case Alternatives{methods, None{}}:
-      IO.pure(Controller.Response, Controller.with_header(Text.Field{"Allow", String.join(methods, ", ")}, Controller.text(405, "Method not allowed")))
+      do IO<Controller.Response>:
+        return Controller.with_header(Text.Field{"Allow", String.join(methods, ", ")}, Controller.text(405, "Method not allowed"))
 
 def select(routes: List<&1, Candidate>, method: String) -> IO(Controller.Response):
   match routes:
-    case Nil{}: IO.pure(Controller.Response, not_found())
+    case Nil{}:
+      do IO<Controller.Response>:
+        return not_found()
     case Candidate{verb, +pattern, run} <> rest:
       respond(select_method(Candidate{verb, pattern, run} <> rest, pattern, method))
 
-def dispatch_with_errors(~layout: Html.Html -> Html.Html, views: ErrorPage.Views, endpoints: List<&1, Endpoint>, config: Controller.Config, +request: Http.Request) -> IO(Http.Response):
+def dispatch_with_layout(layout: Html.Html -> Html.Html, views: ErrorPage.Views, endpoints: List<&1, Endpoint>, config: Controller.Config, +request: Http.Request) -> IO(Http.Response):
   do IO<Http.Response>:
     response : Controller.Response <- select(candidates(endpoints, config, request, String.split(Http.request_path(request), '/')), Http.request_method(request))
-    Controller.finish_live_with_errors(~layout, views, Http.request_headers(request), response)
+    Controller.finish_live_with_layout(layout, views, Http.request_headers(request), response)
+
+def dispatch_with_errors(~layout: Html.Html -> Html.Html, views: ErrorPage.Views, endpoints: List<&1, Endpoint>, config: Controller.Config, request: Http.Request) -> IO(Http.Response):
+  dispatch_with_layout(layout, views, endpoints, config, request)
 
 def dispatch(~layout: Html.Html -> Html.Html, endpoints: List<&1, Endpoint>, config: Controller.Config, request: Http.Request) -> IO(Http.Response):
   dispatch_with_errors(~layout, ErrorPage.defaults(), endpoints, config, request)

@@ -45,7 +45,9 @@ def command(args: List<String>) -> IO(String):
       do IO<String>:
         output : U32 & (String & String) <- IO.try(U32 & (String & String),Process.run(program,rest,"",16777216,600000))
         status(output)
-    case _: IO.pure(String,"failed")
+    case _:
+      do IO<String>:
+        return "failed"
 
 def migration(result: U32 & (String & String), root: String) -> IO(String):
   match result:
@@ -62,7 +64,7 @@ def assets(+root: String, entry: String, css: Bool) -> IO(String):
       do IO<String>:
         app : String <- P.root(root)
         contains : String <- Host.run(root ++ "/scripts/bend-tool",["SqlSyntax","--contains",entry,app ++ "/tailwind/app.css"])
-        return Text.choose(String,String.eq(String.trim(contains),"false"),"assets","ok"),_ => IO.pure(String,result))
+        return Text.choose(String,String.eq(String.trim(contains),"false"),"assets","ok"),_ => do IO<String>: return result)
 
 def forward(answer: S.Services & String, compiler: C.Channel) -> IO(C.Channel & S.Services):
   (services,reply) = answer
@@ -73,7 +75,7 @@ def forward(answer: S.Services & String, compiler: C.Channel) -> IO(C.Channel & 
 def build_end(worker: C.Channel, services: S.Services) -> IO(S.Services & String):
   do IO<S.Services & String>:
     +code : U32 <- C.reap(worker)
-    Lex.select(IO(Unit),U32.is_eq(code,0),_ => IO.pure(Unit,Unit{}),_ => IO.print_err("Bwf dev: compilation failed"))
+    Lex.select(IO(Unit),U32.is_eq(code,0),_ => do IO<Unit>: return Unit{},_ => IO.print_err("Bwf dev: compilation failed"))
     return (services,Text.choose(String,U32.is_eq(code,0),"built","failed"))
 
 @unsafe

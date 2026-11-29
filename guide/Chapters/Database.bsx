@@ -7,12 +7,12 @@ import ../Guide.openapi.yaml as Api
 def migrations() -> Book.Chapter:
   Book.Chapter{Api.ChapterSlugSegment{"migrations", Unit{}}, "PostgreSQL et migrations",
     "Votre billet doit être encore là demain, même si le programme a été recompilé. Le Journal le garde dans PostgreSQL. Une autre question se pose quand vous modifiez l’application. Comment faire évoluer aussi bien la base d’un collègue qui démarre aujourd’hui que la vôtre, qui contient déjà des articles ?", [
-    Book.Section{"schema", "Lire l’histoire d’une table", <>
-      <p>Ouvrez <code>examples/canonical/Application/Migrations/001_initial.sql</code>. Dans <code>articles</code>, chaque article possède un identifiant et un <code>author_id</code> qui renvoie à la table <code>users</code>. Cette relation donne un sens précis à la question « qui a écrit ce billet ? ».</p>
-      <p>Parcourez ensuite les noms des fichiers SQL dans l’ordre. Chaque fichier décrit un changement à appliquer à l’état précédent. En partant d’une base vide et en parcourant ces changements dans le même ordre, deux installations peuvent atteindre le même schéma.</p>
+    Book.Section{"schema", "Lire le schéma initial", <>
+      <p>Ouvrez <code>examples/canonical/Migrations/007_journal_schema.sql</code>. Dans <code>articles</code>, chaque article possède un identifiant et un <code>author_id</code> qui renvoie à la table <code>users</code>. Cette relation donne un sens précis à la question « qui a écrit ce billet ? ».</p>
+      <p>La migration crée les tables du Journal sur une base vide. Une base qui utilise déjà les migrations historiques passe par le chemin de mise à niveau du même fichier.</p>
     </>},
     Book.Section{"ajouter", "Essayer un changement sur la base de développement", <>
-      <p>Imaginons que la rédaction veuille garder des notes de travail. Pour essayer le mécanisme, ajoutez <code>006_article_notes.sql</code> après la migration 005 de cette version. Commencez modestement avec un identifiant et le texte de la note.</p>
+      <p>Imaginons que la rédaction veuille garder des notes de travail. Pour essayer le mécanisme, ajoutez <code>008_article_notes.sql</code> après la migration du schéma. Commencez modestement avec un identifiant et le texte de la note.</p>
       <pre><code>{"CREATE TABLE article_notes (\n" ++
           "  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n" ++
           "  note text NOT NULL\n" ++
@@ -31,7 +31,7 @@ def sql_type() -> Book.Chapter:
   Book.Chapter{Api.ChapterSlugSegment{"sql-type", Unit{}}, "TypedSQL",
     "Une personne saisit son adresse pour se connecter. Avant de vérifier son mot de passe, le Journal doit retrouver le compte correspondant. Cette lecture tient en quelques lignes de SQL. Regardons ce que Bwf peut vérifier avant même la première connexion.", [
     Book.Section{"parametres", "Une adresse entre, au plus un compte sort", <>
-      <p>Voici un extrait de <code>Web/Controller/Account/Login/Submit.bend</code>. À cet endroit, <code>email</code> contient l’adresse débarrassée de ses espaces extérieurs et passée en minuscules.</p>
+      <p>Voici un extrait de <code>Controller/Account/Login/Submit.bend</code>. À cet endroit, <code>email</code> contient l’adresse débarrassée de ses espaces extérieurs et passée en minuscules.</p>
       <pre><code>{"user <- sql(Controller.context_database(current)) \"\"\"\n" ++
           "  SELECT id, password_hash\n" ++
           "  FROM users\n" ++
@@ -40,7 +40,7 @@ def sql_type() -> Book.Chapter:
       <p>Le bloc lie la valeur Bend à un paramètre PostgreSQL. La structure de la requête reste la même pour toutes les adresses. La colonne <code>email</code> est unique. L’action peut donc recevoir une paire identifiant–empreinte, ou une lecture réussie sans ligne. Dans ce dernier cas, personne ne possède cette adresse. Une erreur de base suit une troisième branche, car le serveur ignore alors si le compte existe.</p>
     </>},
     Book.Section{"projection", "Remplir un record à partir du résultat SQL", <>
-      <p>Dans <code>Web/Controller/Account/Settings/Show.bend</code>, TypedSQL remplit le record <code>Api.AccountSettings</code> généré depuis le contrat OpenAPI. La vue reçoit directement ce record.</p>
+      <p>Dans <code>Controller/Account/Settings/Show.bend</code>, TypedSQL remplit le record <code>Api.AccountSettings</code> généré depuis le contrat OpenAPI. La vue reçoit directement ce record.</p>
       <pre><code>{"profile <- sql(database) as Api.AccountSettings \"\"\"\n" ++
           "  SELECT username, email, COALESCE(bio, '') AS bio,\n" ++
           "    COALESCE(image, '') AS image\n" ++
@@ -62,12 +62,12 @@ def sessions() -> Book.Chapter:
       <p>La sonde de santé utilise <code>public</code>. Une lecture personnalisable peut utiliser <code>visitor</code>. Le formulaire de connexion utilise une session pour préparer sa soumission. L’éditeur exige <code>signed-in</code>, car un article à publier doit pouvoir être attribué à quelqu’un. En lisant le contrat, vous savez donc déjà quelles actions un visiteur peut essayer.</p>
     </>},
     Book.Section{"connexion", "Du formulaire de connexion au prochain clic", <>
-      <p>Dans <code>Web/Controller/Account/Login/Submit.bend</code>, le Journal cherche le compte par adresse et compare le mot de passe à l’empreinte stockée avec <code>Auth.verify</code>. Une vérification réussie mène à cette réponse.</p>
+      <p>Dans <code>Controller/Account/Login/Submit.bend</code>, le Journal cherche le compte par adresse et compare le mot de passe à l’empreinte stockée avec <code>Auth.verify</code>. Une vérification réussie mène à cette réponse.</p>
       <pre><code>{"Api.Login303{Contract.SignIn{context, id, Api.target_home(None{}, None{}, None{})}}"}</code></pre>
       <p><code>id</code> désigne le compte identifié. <code>SignIn</code> l’associe à la session et la réponse dirige le navigateur vers l’accueil. Lors du GET suivant, le cookie permet au serveur de retrouver ce lecteur sans lui redemander son mot de passe à chaque clic.</p>
     </>},
     Book.Section{"auteur", "Réserver la modification à la bonne personne", <>
-      <p>Toute personne connectée peut écrire un article. Pour modifier celui qui est ouvert, il faut aussi en être l’auteur. Dans <code>Web/Controller/Articles/Update.bend</code>, cherchez la condition de la requête d’édition.</p>
+      <p>Toute personne connectée peut écrire un article. Pour modifier celui qui est ouvert, il faut aussi en être l’auteur. Dans <code>Controller/Articles/Update.bend</code>, cherchez la condition de la requête d’édition.</p>
       <pre><code>{"WHERE slug = ${slug} AND author_id = ${author}"}</code></pre>
       <p>Le slug vient de l’adresse, l’auteur de la session. Les deux doivent correspondre à la même ligne. Dans votre fenêtre privée, connectez-vous avec un second compte et relisez le premier billet. Vous pouvez le commenter. La possibilité de l’éditer appartient toujours au premier compte.</p>
     </>}

@@ -367,7 +367,9 @@ def apply_catalog(result: Result<&1, &1, U32 & String, Catalog.Catalog>, tree: T
 
 def infer(parsed: Result<&2, &2, String, Tree.Tree>, count: Nat) -> IO(Result<&1, &1, U32 & String, Facts>):
   match parsed:
-    case Fail{message}: IO.pure(Result<&1, &1, U32 & String, Facts>, Fail{(2, message)})
+    case Fail{message}:
+      do IO<Result<&1, &1, U32 & String, Facts>>:
+        return Fail{(2, message)}
     case Done{+tree}:
       do IO<Result<&1, &1, U32 & String, Facts>>:
         catalog : Result<&1, &1, U32 & String, Catalog.Catalog> <- Catalog.load(tree)

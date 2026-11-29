@@ -104,7 +104,9 @@ def prepared_description(result: Result<&1, &1, U32 & String, Pg.Description>, v
 def after_deallocate(result: Result<&1, &1, U32 & String, Pg.Rows>,
                      sql: String, values: List<&2, U32>, verbose: Bool) -> IO(Compile.ResultOf(Pg.Description)):
   match result:
-    case Fail{failure}: IO.pure(Compile.ResultOf(Pg.Description), Fail{failure})
+    case Fail{failure}:
+      do IO<Compile.ResultOf(Pg.Description)>:
+        return Fail{failure}
     case Done{_}: Pg.prepare(sql, values, verbose)
 
 def prepare(sql: String, values: List<&2, U32>, verbose: Bool) -> IO(Compile.ResultOf(Pg.Description)):
@@ -114,7 +116,9 @@ def prepare(sql: String, values: List<&2, U32>, verbose: Bool) -> IO(Compile.Res
 
 def describe(arguments: Result<&2, &2, String, List<&2, U32>>, sql: String, +verbose: Bool) -> IO(Reply):
   match arguments:
-    case Fail{e}: IO.pure(Reply, Fail{(1, e)})
+    case Fail{e}:
+      do IO<Reply>:
+        return Fail{(1, e)}
     case Done{values}:
       do IO<Reply>:
         shape : Compile.ResultOf(Pg.Description) <- prepare(sql, values, verbose)
@@ -122,7 +126,9 @@ def describe(arguments: Result<&2, &2, String, List<&2, U32>>, sql: String, +ver
 
 def run_prepared(arguments: Result<&2, &2, String, List<&2, Maybe<&2, String>>>) -> IO(Reply):
   match arguments:
-    case Fail{e}: IO.pure(Reply, Fail{(1, e)})
+    case Fail{e}:
+      do IO<Reply>:
+        return Fail{(1, e)}
     case Done{values}:
       do IO<Reply>:
         result : Result<&1, &1, U32 & String, Pg.Rows> <- Pg.prepared(values)
@@ -131,7 +137,9 @@ def run_prepared(arguments: Result<&2, &2, String, List<&2, Maybe<&2, String>>>)
 def use_rows(-A: Type, outcome: Result<&1, &1, U32 & String, Pg.Rows>,
              next: Pg.Rows -> IO(Result<&1, &1, U32 & String, A>)) -> IO(Result<&1, &1, U32 & String, A>):
   match outcome:
-    case Fail{failure}: IO.pure(Result<&1, &1, U32 & String, A>, Fail{failure})
+    case Fail{failure}:
+      do IO<Result<&1, &1, U32 & String, A>>:
+        return Fail{failure}
     case Done{rows}: next(rows)
 
 def formatted(rows: Pg.Rows) -> Result<&2, &2, String, List<&2, String>>:
@@ -159,8 +167,12 @@ def atomic_body(+sql: String, tree: String) -> Compile.ResultOf(Analyzed):
 
 def analyzed(rows: Pg.Rows) -> IO(Compile.ResultOf(Analyzed)):
   match rows:
-    case (Some{sql} <> Some{tree} <> Nil{}) <> Nil{}: IO.pure(Compile.ResultOf(Analyzed), atomic_body(sql, tree))
-    case _: IO.pure(Compile.ResultOf(Analyzed), Fail{(2, "Unexpected PostgreSQL SQL body format")})
+    case (Some{sql} <> Some{tree} <> Nil{}) <> Nil{}:
+      do IO<Compile.ResultOf(Analyzed)>:
+        return atomic_body(sql, tree)
+    case _:
+      do IO<Compile.ResultOf(Analyzed)>:
+        return Fail{(2, "Unexpected PostgreSQL SQL body format")}
 
 def analysis_body(names: List<&2, String>, sql: String) -> IO(Compile.ResultOf(Analyzed)):
   do IO<Compile.ResultOf(Analyzed)>:
@@ -187,7 +199,9 @@ def rollback(result: Compile.ResultOf(Analyzed), ended: Result<&1, &1, U32 & Str
 
 def transaction(names: Result<&2, &2, String, List<&2, String>>, sql: String) -> IO(Compile.ResultOf(Analyzed)):
   match names:
-    case Fail{message}: IO.pure(Compile.ResultOf(Analyzed), Fail{(1, message)})
+    case Fail{message}:
+      do IO<Compile.ResultOf(Analyzed)>:
+        return Fail{(1, message)}
     case Done{types}:
       do IO<Compile.ResultOf(Analyzed)>:
         begun : Result<&1, &1, U32 & String, Pg.Rows> <- Pg.query("begin")
@@ -224,25 +238,33 @@ def encode_facts(facts: Infer.Facts) -> Json.Json:
 
 def infer(size: Result<&2, &2, String, U32>, tree: String) -> IO(Reply):
   match size:
-    case Fail{message}: IO.pure(Reply, Fail{(1, message)})
+    case Fail{message}:
+      do IO<Reply>:
+        return Fail{(1, message)}
     case Done{count}:
       do IO<Reply>:
         facts : Compile.ResultOf(Infer.Facts) <- Infer.infer(Tree.query(tree), U32.to_nat(count))
-        Compile.proceed(Infer.Facts, Json.Json, facts, value => IO.pure(Reply, Done{encode_facts(value)}))
+        Compile.proceed(Infer.Facts, Json.Json, facts, value => do IO<Reply>: return Done{encode_facts(value)})
 
 def analysis_report(parsed: Analyzed, size: Maybe<&2, String>) -> IO(Reply):
   match parsed size:
-    case Analyzed{statement, tree} None{}: IO.pure(Reply, Done{Json.Arr{[Json.Str{statement}, Json.Str{tree}]}})
+    case Analyzed{statement, tree} None{}:
+      do IO<Reply>:
+        return Done{Json.Arr{[Json.Str{statement}, Json.Str{tree}]}}
     case Analyzed{statement, +tree} Some{count}:
       do IO<Reply>:
         report : Reply <- infer(Url.parse_u32(count), tree)
         Compile.proceed(Json.Json, Json.Json, report, facts =>
-          IO.pure(Reply, Done{Json.Arr{[Json.Str{statement}, Json.Str{tree}, facts]}}))
+          do IO<Reply>: return Done{Json.Arr{[Json.Str{statement}, Json.Str{tree}, facts]}})
 
 def analyze(version_ok: Bool, types: Result<&2, &2, String, List<&2, U32>>, sql: String, size: Maybe<&2, String>) -> IO(Reply):
   match version_ok types:
-    case False{} _: IO.pure(Reply, Fail{(2, "TypedSQL builds require PostgreSQL 14 or later")})
-    case True{} Fail{message}: IO.pure(Reply, Fail{(1, message)})
+    case False{} _:
+      do IO<Reply>:
+        return Fail{(2, "TypedSQL builds require PostgreSQL 14 or later")}
+    case True{} Fail{message}:
+      do IO<Reply>:
+        return Fail{(1, message)}
     case True{} Done{oids}:
       do IO<Reply>:
         parsed : Compile.ResultOf(Analyzed) <- analyze_oids(oids, sql)
@@ -261,7 +283,7 @@ def BuildResult() -> Type:
   Compile.ResultOf(Emit.Code)
 
 def finish_build(build: Lower.Build, sql: String, prepared: Pg.Description, shape: Shape) -> IO(BuildResult):
-  Lower.Build{suffix, execution, _, hints, record} = build
+  Lower.Build{suffix, execution, _, hints, +record} = build
   (types, +fields) = prepared
   Shape{mode, +affected, nullability, keys, reads} = shape
   Compile.proceed(Maybe<&2, List<&2, U32>>, Emit.Code, Compile.order(record, fields), order =>
@@ -270,14 +292,16 @@ def finish_build(build: Lower.Build, sql: String, prepared: Pg.Description, shap
       Compile.proceed(List<&2, Encode.Parameter>, Emit.Code, binds, args =>
         do IO<BuildResult>:
           results : Compile.ResultOf(List<&2, Decode.Column>) <- Compile.outputs(change_projection(affected, fields),
-            Text.choose(List<&2, Bool>, affected, [False{}], nullability))
+            Text.choose(List<&2, Bool>, affected, [False{}], nullability), Compile.conversions(record))
           Compile.proceed(List<&2, Decode.Column>, Emit.Code, results, columns =>
-            IO.pure(BuildResult, Done{Emit.emit(suffix, execution, Text.choose(Emit.Mode, affected, Emit.One{}, mode),
-              affected, sql, reads, order, args, columns)}))))
+            do IO<BuildResult>: return Done{Emit.emit(suffix, execution, Text.choose(Emit.Mode, affected, Emit.One{}, mode),
+              affected, sql, reads, order, args, columns)})))
 
 def canonical(same: Bool, build: Lower.Build, sql: String, +after: Pg.Description, facts: Infer.Facts, tree: Result<&2, &2, String, Tree.Tree>) -> IO(BuildResult):
   match same:
-    case False{}: IO.pure(BuildResult, Fail{(2, "Expanding the SQL changed its parameter or result contract")})
+    case False{}:
+      do IO<BuildResult>:
+        return Fail{(2, "Expanding the SQL changed its parameter or result contract")}
     case True{}:
       (_, fields) = after
       Infer.Facts{mode, nullable, keys, command} = facts
@@ -300,7 +324,9 @@ def expanded(parsed: Analyzed, build: Lower.Build, +before: Pg.Description) -> I
 def analyze_build(constraints: Bool, old_version: Bool, +project: Lower.Build, +sql: String, +prepared: Pg.Description) -> IO(BuildResult):
   match constraints old_version:
     case True{} _: finish_build(project, sql, prepared, Shape{Emit.Many{}, False{}, [], [], ["*"]})
-    case False{} True{}: IO.pure(BuildResult, Fail{(2, "TypedSQL builds require PostgreSQL 14 or later")})
+    case False{} True{}:
+      do IO<BuildResult>:
+        return Fail{(2, "TypedSQL builds require PostgreSQL 14 or later")}
     case False{} False{}:
       (+types, +columns) = prepared
       do IO<BuildResult>:
@@ -314,7 +340,9 @@ def match_arity(matches: Bool, constraints: Bool, old_version: Bool, build: Lowe
                 prepared: Pg.Description) -> IO(BuildResult):
   match matches:
     case True{}: analyze_build(constraints, old_version, build, sql, prepared)
-    case False{}: IO.pure(BuildResult, Fail{(2, "SQL interpolations must be used as separate PostgreSQL values")})
+    case False{}:
+      do IO<BuildResult>:
+        return Fail{(2, "SQL interpolations must be used as separate PostgreSQL values")}
 
 def described(+build: Lower.Build, sql: String, +prepared: Pg.Description, version: U32) -> IO(BuildResult):
   Lower.Build{_, _, constraints, hints, _} = build
@@ -331,8 +359,12 @@ def compile_query(query: Lower.SourceQuery, version: U32) -> IO(BuildResult):
 @unsafe
 def lower_loop(step: Lower.Step, +ctx: Lower.Context, +version: U32) -> IO(Reply):
   match step:
-    case Lower.Invalid{error}: IO.pure(Reply,Fail{(2,error)})
-    case Lower.Finished{value}: IO.pure(Reply,Done{value})
+    case Lower.Invalid{error}:
+      do IO<Reply>:
+        return Fail{(2,error)}
+    case Lower.Finished{value}:
+      do IO<Reply>:
+        return Done{value}
     case Lower.Generate{query,next,scope,name,record,at,args}:
       do IO<Reply>:
         result : BuildResult <- compile_query(query, version)
@@ -364,11 +396,15 @@ def dispatch(request: Json.Json, version: U32) -> IO(Reply):
     case Json.Arr{Json.Str{"lower"} <> +input <> Nil{}}:
       +ctx = Lower.context(input)
       lower_loop(Lower.start(ctx,input),ctx,version)
-    case _: IO.pure(Reply, invalid())
+    case _:
+      do IO<Reply>:
+        return invalid()
 
 def read_request(parsed: Result<&2, &2, String, Json.Json>, version: U32) -> IO(Reply):
   match parsed:
-    case Fail{message}: IO.pure(Reply, Fail{(1, message)})
+    case Fail{message}:
+      do IO<Reply>:
+        return Fail{(1, message)}
     case Done{request}: dispatch(request, version)
 
 def next_line(input: File & Result<&1, &1, U32 & String, String>,

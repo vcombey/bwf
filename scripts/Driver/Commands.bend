@@ -21,12 +21,12 @@ def run_test(+root: String, +entry: String, +out: String, +target: String, +pkg:
 def check(+root: String, +entry: String, +pkg: Bool) -> IO(Unit):
   do IO<Unit>:
     app : String <- Project.root(root)
-    Lex.select(IO(Unit),String.is_empty(entry) && String.eq(app,root),_ => compile(root,"check","tests/All.bend","","native",False{},pkg),_ => IO.pure(Unit,Unit{}))
+    Lex.select(IO(Unit),String.is_empty(entry) && String.eq(app,root),_ => compile(root,"check","tests/All.bend","","native",False{},pkg),_ => do IO<Unit>: return Unit{})
     compile(root,"check",entry,"","native",False{},pkg)
 
 def artifact(+root: String, +out: String, target: String) -> IO(String):
-  Lex.select(IO(String),String.is_empty(out),_ => IO.pure(String,root ++ "/build/app" ++ Text.choose(String,String.eq(target,"js"),".js","")),_ =>
-    Lex.select(IO(String),String.starts_with(out,"/"),_ => IO.pure(String,out),_ =>
+  Lex.select(IO(String),String.is_empty(out),_ => do IO<String>: return root ++ "/build/app" ++ Text.choose(String,String.eq(target,"js"),".js",""),_ =>
+    Lex.select(IO(String),String.starts_with(out,"/"),_ => do IO<String>: return out,_ =>
       do IO<String>:
         cwd : String <- Host.run("pwd",["-P"])
         return String.trim_end(cwd) ++ "/" ++ out))
@@ -47,4 +47,4 @@ def action(+cmd: String, +root: String, +entry: String, +output: String, +target
         do IO<Unit>:
           assets(root)
           compile(root,"compile",entry,out,target,fresh,pkg)
-          Lex.select(IO(Unit),String.eq(cmd,"serve"),_ => serve(app,out,target),_ => IO.pure(Unit,Unit{}))))
+          Lex.select(IO(Unit),String.eq(cmd,"serve"),_ => serve(app,out,target),_ => do IO<Unit>: return Unit{})))

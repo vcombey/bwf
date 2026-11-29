@@ -6,10 +6,12 @@ import ../../../libs/http/Http.bend as Http
 import ../../../libs/json/Json.bend as Json
 
 def view(config: Controller.Config) -> IO(Api.ViewResponse):
-  IO.pure(Api.ViewResponse, Api.View200{"ready"})
+  do IO<Api.ViewResponse>:
+    return Api.View200{"ready"}
 
 def store(config: Controller.Config, record: Api.Message) -> IO(Api.StoreResponse):
-  IO.pure(Api.StoreResponse, Api.Store201{record})
+  do IO<Api.StoreResponse>:
+    return Api.Store201{record}
 
 def dispatch(op: Api.Operation) -> Api.Handler(op):
   match op:

@@ -34,7 +34,9 @@ def decode_bytes(bytes: List<&2, U32>, state: Text.DecodeState) -> Result<&2, &2
 
 def decoded(result: Result<&2, &2, String, String>, error: String) -> IO(String):
   match result:
-    case Done{text}: IO.pure(String, normalize(text))
+    case Done{text}:
+      do IO<String>:
+        return normalize(text)
     case Fail{_}: IO.die(String, 1, error)
 
 def close_source(pair: File & Result<&1, &1, U32 & String, List<&2, U32>>, error: String) -> IO(String):

@@ -58,7 +58,7 @@ def depannage() -> Book.Chapter:
       <p>Pour un POST qui reçoit 403, regardez la session et la présence du champ <code>_csrf</code>. Avec 422, vérifiez les noms des champs, les valeurs envoyées et les limites du formulaire. Reprenez l’essai du titre composé de trois espaces pour reconnaître un cas où le serveur a compris les données mais refuse de publier le billet.</p>
     </>},
     Book.Section{"websocket", "L’article est lisible, mais les commentaires restent figés", <>
-      <p id="sse">Ouvrez Réseau, filtrez sur WS et rechargez l’article. La connexion <code>/_bwf/live</code> affiche le statut 101. En l’absence de connexion, vérifiez le marqueur de la vue et le chargement du script. Si l’ouverture est refusée derrière un proxy, examinez l’origine publique et la transmission de l’upgrade WebSocket.</p>
+      <p id="sse">Ouvrez Réseau, filtrez sur WS et rechargez l’article. La connexion <code>/_bwf/live</code> affiche le statut 101. En l’absence de connexion, vérifiez la politique du contrôleur, le marqueur dans la réponse HTML et le chargement du script. Si l’ouverture est refusée derrière un proxy, examinez l’origine publique et la transmission de l’upgrade WebSocket.</p>
       <p>Si la connexion est ouverte, publiez un commentaire sur cet article dans une autre fenêtre et cherchez le message texte qui contient son HTML, l’identifiant de l’abonnement et son empreinte. Une modification qui laisse le rendu identique peut garder la connexion silencieuse. Sur la base de développement, cette requête aide à vérifier que les migrations ont équipé les tables du déclencheur attendu.</p>
       <pre><code>{"SELECT tgrelid::regclass FROM pg_trigger WHERE tgname = 'bwf_table_changed';"}</code></pre>
     </>}

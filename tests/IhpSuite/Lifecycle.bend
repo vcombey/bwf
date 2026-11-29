@@ -42,7 +42,7 @@ def wait_dir(+path: String, +deadline: Nat) -> IO(Unit):
         now : Nat <- IO.now()
         Probe.expect(Nat.is_lt(now,deadline),"Build database was left behind: " ++ path)
         IO.sleep(50)
-        wait_dir(path,deadline),_ => IO.pure(Unit,Unit{}))
+        wait_dir(path,deadline),_ => do IO<Unit>: return Unit{})
 
 def removed(path: String) -> IO(Unit):
   do IO<Unit>:
@@ -98,13 +98,13 @@ def hold_cluster(cluster: Cluster, marker: String) -> IO(Unit):
 def marker(+file: String, +deadline: Nat) -> IO(String):
   do IO<String>:
     ready : Bool <- Host.is_file(file)
-    +path : String <- Lex.select(IO(String),ready,_ => Host.read(file),_ => IO.pure(String,""))
+    +path : String <- Lex.select(IO(String),ready,_ => Host.read(file),_ => do IO<String>: return "")
     Lex.select(IO(String),String.is_empty(path),_ =>
       do IO<String>:
         now : Nat <- IO.now()
         Probe.expect(Nat.is_lt(now,deadline),"Database owner timed out: " ++ file)
         IO.sleep(50)
-        marker(file,deadline),_ => IO.pure(String,path))
+        marker(file,deadline),_ => do IO<String>: return path)
 
 def kill_owner(worker: Channel.Channel) -> IO(Unit):
   Channel.Channel{+pid,input,output} = worker

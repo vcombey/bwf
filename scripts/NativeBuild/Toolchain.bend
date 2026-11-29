@@ -7,11 +7,13 @@ import ../../libs/http/Text.bend as Text
 
 def overridden(names: List<&2, String>) -> IO(Bool):
   match names:
-    case Nil{}: IO.pure(Bool, False{})
+    case Nil{}:
+      do IO<Bool>:
+        return False{}
     case name <> rest:
       do IO<Bool>:
         value : String <- Host.environment(name, "")
-        Lex.select(IO(Bool), String.is_empty(value), _ => overridden(rest), _ => IO.pure(Bool, True{}))
+        Lex.select(IO(Bool), String.is_empty(value), _ => overridden(rest), _ => do IO<Bool>: return True{})
 
 def digits(text: String) -> Bool:
   match text:
@@ -20,7 +22,9 @@ def digits(text: String) -> Bool:
 
 def clangs(names: List<&2, String>, +dir: String) -> IO(List<&2, String>):
   match names:
-    case Nil{}: IO.pure(List<&2, String>, [])
+    case Nil{}:
+      do IO<List<&2, String>>:
+        return []
     case +name <> rest:
       +number = String.drop(name, 6n)
       do IO<List<&2, String>>:
@@ -29,11 +33,13 @@ def clangs(names: List<&2, String>, +dir: String) -> IO(List<&2, String>):
           do IO<List<&2, String>>:
             +path : String = dir ++ "/" ++ name
             present : Bool <- Host.is_file(path)
-            return Text.choose(List<&2, String>, present, path <> tail, tail), _ => IO.pure(List<&2, String>, tail))
+            return Text.choose(List<&2, String>, present, path <> tail, tail), _ => do IO<List<&2, String>>: return tail)
 
 def candidates(paths: List<&2, String>) -> IO(List<&2, String>):
   match paths:
-    case Nil{}: IO.pure(List<&2, String>, [])
+    case Nil{}:
+      do IO<List<&2, String>>:
+        return []
     case +entry <> rest:
       +dir = Text.choose(String, String.is_empty(entry), ".", entry)
       do IO<List<&2, String>>:
@@ -49,7 +55,9 @@ def system_tool(name: String) -> IO(String):
 
 def sdk_files(+path: String, names: List<&2, String>) -> IO(List<&2, String>):
   match names:
-    case Nil{}: IO.pure(List<&2, String>, [])
+    case Nil{}:
+      do IO<List<&2, String>>:
+        return []
     case +name <> rest:
       do IO<List<&2, String>>:
         found : Bool <- Host.is_file(path ++ "/" ++ name)
@@ -64,7 +72,7 @@ def sdk(+clang: String, mac: Bool) -> IO(String & String):
       +path : String = String.trim(raw)
       files : List<&2, String> <- sdk_files(path, ["SDKSettings.json", "SDKSettings.plist"])
       hashes : String <- Hash.checksums(path, files)
-      return (String.trim(cc), path ++ "\n" ++ hashes), _ => IO.pure(String & String, (clang, "")))
+      return (String.trim(cc), path ++ "\n" ++ hashes), _ => do IO<String & String>: return (clang, ""))
 
 def contents(+distribution: String) -> IO(String):
   do IO<String>:
@@ -94,13 +102,13 @@ def installed(+compiler: String) -> IO(String):
         clang : String <- system_tool("clang")
         os : String <- Host.run("uname", ["-s"])
         info : String & String <- sdk(clang, String.eq(String.trim(os), "Darwin"))
-        finger(info, compiler, distribution), _ => IO.pure(String, ""))
+        finger(info, compiler, distribution), _ => do IO<String>: return "")
 
 def key(+compiler: String) -> IO(String):
   do IO<String>:
     disabled : Bool <- overridden(["CC", "CUDA_HOME", "CPATH", "C_INCLUDE_PATH", "CPLUS_INCLUDE_PATH", "OBJC_INCLUDE_PATH",
       "LIBRARY_PATH", "SDKROOT", "DEVELOPER_DIR", "TOOLCHAINS"])
-    Lex.select(IO(String), disabled, _ => IO.pure(String, ""), _ =>
+    Lex.select(IO(String), disabled, _ => do IO<String>: return "", _ =>
       do IO<String>:
         path : String <- Lex.select(IO(String), String.is_empty(compiler), _ => system_tool("bend"), _ => Host.canonical_path(compiler))
         installed(path))

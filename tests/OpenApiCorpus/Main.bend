@@ -37,7 +37,9 @@ def argument(state: Parser,+text: String) -> Parser:
     case invalid: invalid
 def finish(state: Parser) -> IO(Options):
   match state:
-    case Parser{0,Options{first <> rest,r,i,v}}: IO.pure(Options,Options{List.reverse(&2,String,first <> rest),r,i,v})
+    case Parser{0,Options{first <> rest,r,i,v}}:
+      do IO<Options>:
+        return Options{List.reverse(&2,String,first <> rest),r,i,v}
     case _: IO.die(Options,2,"Expected input files, --report FILE, --schema-issues FILE or --verify-bend")
 def flags(args: List<String>,state: Parser) -> IO(Options):
   match args:
@@ -78,7 +80,9 @@ def task(program: String,root: String,file: String,mode: String,+out: String) ->
 
 def write(path: String, obj: J.Json) -> IO(Unit):
   match path:
-    case SNil{}: IO.pure(Unit,Unit{})
+    case SNil{}:
+      do IO<Unit>:
+        return Unit{}
     case file: JF.write(file,obj)
 
 @unsafe
@@ -94,8 +98,8 @@ def files(opts: Options,+program: String,+root: String,+tmp: String,rows: Doc.Fi
         +file : String <- Host.canonical_path(path)
         +data : J.Json <- task(program,root,file,"inventory",tmp ++ "/inventory")
         Summary.print(name,data)
-        audit : J.Json <- Lex.select(IO(J.Json),String.is_empty(notes),_ => IO.pure(J.Json,J.Null{}),_ => task(program,root,file,"audit",tmp ++ "/issues"))
-        Lex.select(IO(Unit),verify,_ => Child.run([program,"samples",root,file,tmp]),_ => IO.pure(Unit,Unit{}))
+        audit : J.Json <- Lex.select(IO(J.Json),String.is_empty(notes),_ => do IO<J.Json>: return J.Null{},_ => task(program,root,file,"audit",tmp ++ "/issues"))
+        Lex.select(IO(Unit),verify,_ => Child.run([program,"samples",root,file,tmp]),_ => do IO<Unit>: return Unit{})
         files(Options{rest,report,notes,verify},program,root,tmp,(name,data) <> rows,(name,audit) <> issues)
 
 def run(args: List<String>) -> IO(Unit):

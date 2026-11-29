@@ -19,7 +19,7 @@ def layout(body: Html.Html) -> Html.Html:
     <body>
       <a class="skip" href="#contenu">Aller au contenu</a>
       <header class="mast"><div class="bar">
-        <a class="brand" href={url("/")} aria-label="Bwf, accueil du guide">Bwf<span>/ Guide</span></a>
+        <a class="brand" href={url("/guide")} aria-label="Bwf, accueil du guide">Bwf<span>/ Guide</span></a>
         <form role="search" method="get" action={url("/recherche")}>
           <input type="search" name="q" aria-label="Rechercher dans le guide" placeholder="Rechercher dans le guide" />
           <button type="submit">Chercher</button>
@@ -50,7 +50,7 @@ def frame(active: String, content: Html.Html, aside: Html.Html) -> Html.Html:
   <div class="spread">
     <nav class="library" aria-label="Chapitres du guide">
       <details open><summary>Sommaire du guide</summary>
-        <a class="overview" href={url("/")}>Parcours de lecture</a>
+        <a class="overview" href={url("/guide")}>Parcours de lecture</a>
         {groups(Catalog.parts(), active)}
       </details>
     </nav>
@@ -125,7 +125,7 @@ def all_chapters(parts: List<&2, Book.Part>) -> List<&2, Book.Chapter>:
 
 def read_chapter(ch: Book.Chapter, prev: Maybe<&2, Book.Chapter>, next: Maybe<&2, Book.Chapter>) -> Html.Html:
   Book.Chapter{slug, +title, intro, +items} = ch
-  content = {<><a class="context" href={url("/")}>Guide Bwf</a><h1>{title}</h1><p class="lede">{intro}</p>
+  content = {<><a class="context" href={url("/guide")}>Guide Bwf</a><h1>{title}</h1><p class="lede">{intro}</p>
     {sections(items)}
     <nav class="pager" aria-label="Suite du parcours">{neighbor("Précédent", prev)}{neighbor("Suivant", next)}</nav></> : Html.Html}
   <>
@@ -154,7 +154,7 @@ def chapter(slug: String) -> Maybe<&2, Html.Html>:
 def missing() -> Html.Html:
   <>
     <head><title>Chapitre introuvable · Bwf</title></head>
-    {frame("", <><h1>Chapitre introuvable</h1><p><a href={url("/")}>Retrouver le parcours de lecture</a></p></>, <></>)}
+    {frame("", <><h1>Chapitre introuvable</h1><p><a href={url("/guide")}>Retrouver le parcours de lecture</a></p></>, <></>)}
   </>
 
 def words(nodes: List<&2, Html.Html>) -> String:

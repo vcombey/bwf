@@ -138,24 +138,25 @@ def body_end(+cursor: Lex.Cursor) -> Lex.Cursor:
     case Lex.Cursor{SCon{c, _}, _}:
       Lex.select(Lex.Cursor, Char.is_space(c), _ => body_end(next_line(cursor)), _ => cursor)
 
-def shape(close: Maybe<&2, Lex.Cursor>, +name: String, start: Lex.Cursor) -> Json.Json:
+def shape(close: Maybe<&2, Lex.Cursor>, +name: String, start: Lex.Cursor, typed: Bool) -> Json.Json:
   match close:
     case None{}: Json.Null{}
     case Some{+end}:
-      +fields = field_names(parameters(P.source_part(start, end), "", "", []))
+      +params = parameters(P.source_part(start, end), "", "", [])
+      +fields = Text.choose(List<&2, Json.Json>, typed, pairs(params), field_names(params))
       Text.choose(Json.Json, Bool.not(String.is_empty(name) || List.is_empty(&2, Json.Json, fields)) &&
         String.is_empty(String.trim(Lex.text(Lex.advance(end, 1n)))), Json.Arr{[Json.Str{name}, Json.Arr{fields}]}, Json.Null{})
 
-def constructor(content: Lex.Cursor) -> Json.Json:
+def constructor(content: Lex.Cursor, typed: Bool) -> Json.Json:
   +begin = skip(content)
   +tail = word(begin)
   name = P.source_part(begin, tail)
   +open = skip(tail)
   +start = Lex.advance(open, 1n)
-  Lex.select(Json.Json, Lex.begins(open, "{"), _ => shape(Lex.balanced("{", "}", 1n, start), name, start), _ => Json.Null{})
+  Lex.select(Json.Json, Lex.begins(open, "{"), _ => shape(Lex.balanced("{", "}", 1n, start), name, start, typed), _ => Json.Null{})
 
 @unsafe
-def record(+cursor: Lex.Cursor, +member: String) -> Json.Json:
+def record_with_types(+cursor: Lex.Cursor, +member: String, +typed: Bool) -> Json.Json:
   match cursor:
     case Lex.Cursor{SNil{}, _}: Json.Null{}
     case Lex.Cursor{_, _}:
@@ -165,4 +166,8 @@ def record(+cursor: Lex.Cursor, +member: String) -> Json.Json:
       name = P.source_part(start, end)
       +colon = after_keyword(after_keyword(P.whitespace(end), "is"), "Data")
       Lex.select(Json.Json, String.eq(name, member) && Lex.begins(colon, ":"), _ =>
-        constructor(Lex.Cursor{P.source_part(Lex.advance(colon, 1n), body_end(line)), 0n}), _ => record(line, member))
+        constructor(Lex.Cursor{P.source_part(Lex.advance(colon, 1n), body_end(line)), 0n}, typed),
+        _ => record_with_types(line, member, typed))
+
+def record(cursor: Lex.Cursor, member: String) -> Json.Json:
+  record_with_types(cursor, member, False{})
