@@ -52,13 +52,31 @@ def execute(command: Worker.Command) -> Output:
     case Worker.Invalid{error}: Fail{error}
     case Worker.Call{name, args}: dispatch(name, args)
 
+# Encode generated modules in chunks so the JSON string fits the Bun stack.
+@unsafe
+def write_source(+source: String) -> IO(Unit):
+  match source:
+    case SNil{}: IO.print("\"]")
+    case _:
+      do IO<Unit>:
+        IO.write(Json.escape(String.take(source, 1024n)))
+        write_source(String.drop(source, 1024n))
+
+def response(output: Output) -> IO(Unit):
+  match output:
+    case Done{Json.Str{source}}:
+      do IO<Unit>:
+        IO.write("[\"ok\",\"")
+        write_source(source)
+    case other: Worker.response(other)
+
 @unsafe
 def serve(input: Worker.Line) -> IO(Unit):
   match input:
     case (file, None{}): File.close(file)
     case (file, Some{command}):
       do IO<Unit>:
-        Worker.response(execute(command))
+        response(execute(command))
         line : Worker.Line <- Worker.read(file)
         serve(line)
 
