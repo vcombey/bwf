@@ -193,7 +193,7 @@ def htmx_section(demo: Html.Html, static: Bool) -> Html.Html:
         <p class="point-name">HTMX</p>
         <h2 id="htmx-title">Forms and links are all you need.</h2>
         <p>BWF returns HTML. HTMX handles the rest declaratively. A few attributes tell the browser when to send a request and which part of the page to update.</p>
-        <p>{Text.choose(String, static, "Search the guide below. This static edition filters chapters in your browser. The example shows how the server-backed version updates the list with HTMX.", "Search the guide below. The form replaces the list as you type. Scroll to the last link and it loads the next chapters.")}</p>
+        <p>{Text.choose(String, static, "A form shouldn’t need hundreds of lines of JavaScript.", "Search the guide below. The form replaces the list as you type. Scroll to the last link and it loads the next chapters.")}</p>
         <a class="point-link" href={Api.url_chapter(Api.ChapterSlugSegment{"htmx", Unit{}})}>Read the HTMX guide</a>
       </div>
       <div class="htmx-showcase">
