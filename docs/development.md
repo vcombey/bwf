@@ -57,6 +57,36 @@ tests/run-bend DevBench --target both --samples 12 --csv build/recompile.csv
 dedicated test database named in `DATABASE_URL`. The reload benchmark creates
 its own Journal copy and database and checks the HTTP response after each save. The fixtures share the installed compiler and content-addressed Bwf tools. Each run builds the application from scratch.
 
+## Static entry points
+
+A static entry point calls `Bwf.StaticSite.export` with a request handler and
+the public paths to render. Select paths that can return a complete HTML page
+for an anonymous GET at build time. List each concrete path for a parameterized
+route. The export accepts HTTP 200 HTML responses.
+
+```bend
+import Base
+import Bwf.StaticSite as StaticSite
+import ./main.bend as App
+
+def main() -> IO(Unit):
+  StaticSite.export(~App.app, ["/", "/about", "/articles/first-post"])
+```
+
+Save that entry as `static.bend` in a Bwf application and run
+`bwf static --output build/site`. Use `--entry` to select another entry.
+From the framework checkout, `bwf static` defaults to
+[`guide/Static.bend`](../guide/Static.bend), which uses the guide's chapter catalog
+to enumerate both languages.
+
+The export writes a directory index for each path, copies the app's public
+`static/` directory and adds `.nojekyll` for GitHub Pages. It adjusts internal
+HTML links and asset URLs to `--base-path`. Use asset-relative URLs within CSS
+and JavaScript so they work under the same prefix. Build-time paths omit query
+strings. Interactions that need them can use client-side code or link to a
+running service. A successful export replaces a previous Bwf export at that
+location.
+
 ## Framework package and development typechecking
 
 The Journal watcher (`scripts/bwf dev`) builds with Bend's standard

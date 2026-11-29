@@ -41,6 +41,12 @@ def deploiement() -> Book.Chapter:
       <pre><code data-language="shell">{"curl -i http://127.0.0.1:18088/healthz\n" ++
           "curl -i http://127.0.0.1:18088/"}</code></pre>
       <p>La sonde de santé renvoie <code>ok</code> sans lire d’article. L’accueil lit PostgreSQL et rend le flux en HTML. Pour finir, ouvrez un billet depuis l’adresse publique et essayez le parcours à deux fenêtres du chapitre Auto Refresh.</p>
+    </>},
+    Book.Section{"statique", "Exporter un site statique pour GitHub Pages", <>
+      <p><code>bwf static</code> rend les routes publiques déclarées dans <code>static.bend</code>. Chaque route doit renvoyer une page HTML avec un statut 200 à une requête GET anonyme. Un projet créé avec <code>bwf new</code> exporte déjà sa page d’accueil.</p>
+      <pre><code data-language="shell">{"bwf static --base-path /mon-site"}</code></pre>
+      <p>Le dossier <code>build/site/</code> contient le HTML, les assets et le fichier <code>.nojekyll</code>. Publiez ce dossier sur GitHub Pages et remplacez <code>/mon-site</code> par le préfixe du dépôt. Omettez <code>--base-path</code> si le site est servi à la racine du domaine.</p>
+      <p>Depuis la racine de Bwf, <code>bwf static --base-path /bwf</code> exporte la landing et les deux versions de ce guide. La recherche fonctionne alors dans le navigateur.</p>
     </>}
   ]}
 

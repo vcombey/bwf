@@ -5,19 +5,21 @@ import ../../libs/http/Text.bend as Text
 import ../../libs/json/Json.bend as Json
 
 def help() -> String:
-  "Usage: bwf {dev,check,build,serve,migrate,test,install-compiler,guide} [options]\n\n" ++
-  "--entry PATH              Bend or BSX entry point\n--output PATH             Compiled artifact\n" ++
+  "Usage: bwf {dev,check,build,serve,migrate,test,install-compiler,guide,static} [options]\n" ++
+  "       bwf new DIRECTORY\n\n" ++
+  "--entry PATH              Bend or BSX entry point\n--output PATH             Compiled artifact or static output directory\n" ++
+  "--base-path PATH          Mount static URLs under a prefix, e.g. /bwf\n" ++
   "--target {js,native}      Compiler backend (dev defaults to js)\n--fresh                   Force native recompilation\n" ++
   "--framework-package       Compile against the private Bend framework package\n--no-typecheck-cache      Use the stock compiler for development"
 
 def names() -> List<&2, String>:
-  ["dev", "check", "build", "serve", "migrate", "test", "install-compiler", "guide"]
+  ["dev", "check", "build", "serve", "migrate", "test", "install-compiler", "guide", "static"]
 
 def contains(values: List<&2, String>, key: String) -> Bool:
   List.contains(~String, ~String.eq, values, key)
 
 type Options is Data:
-  Options{command: String, entry: String, output: String, target: String, fresh: Bool, package: Bool, stock: Bool}
+  Options{command: String, entry: String, output: String, target: String, fresh: Bool, package: Bool, stock: Bool, base_path: String}
 
 def member(+fields: Json.Json, key: String) -> String:
   Doc.text(Doc.get(fields, key))
@@ -35,6 +37,7 @@ def validate(+v: Json.Json) -> Result<&2, &2, String, Options>:
   +target = member(v,"--target")
   +entry = member(v,"--entry")
   +output = member(v,"--output")
+  +base_path = member(v,"--base-path")
   +fresh = Doc.truth(Doc.get(v,"--fresh"))
   +pkg = Doc.truth(Doc.get(v,"--framework-package"))
   +stock = Doc.truth(Doc.get(v,"--no-typecheck-cache"))
@@ -44,11 +47,12 @@ def validate(+v: Json.Json) -> Result<&2, &2, String, Options>:
     _ : Unit <- require(contains(names(),cmd), "Expected a Bwf command")
     _ : Unit <- require(contains(["js","native"],backend), "Expected --target js or native")
     _ : Unit <- require(Bool.not(stock) || dev, "--no-typecheck-cache applies to dev")
-    _ : Unit <- require(Bool.not(pkg) || contains(["dev","serve","build","check"],cmd), "--framework-package applies to check, build, dev and serve")
+    _ : Unit <- require(Bool.not(pkg) || contains(["dev","serve","build","check","static"],cmd), "--framework-package applies to check, build, dev, serve and static")
+    _ : Unit <- require(String.is_empty(base_path) || String.eq(cmd,"static"), "--base-path applies to static")
     _ : Unit <- require(String.is_empty(target) || contains(["build","dev","serve","test"],cmd), "--target applies to build, dev, serve and test")
     _ : Unit <- require(Bool.not(String.eq(target,"native") && js(output)), "Choose a native output filename without the JavaScript suffix")
     _ : Unit <- require(Bool.not(contains(["dev","serve"],cmd) && String.ends_with(output,".mjs")), "Use .js for a runnable server. Bend emits an importable library for .mjs.")
-    return Options{cmd,entry,output,backend,fresh,pkg,stock}
+    return Options{cmd,entry,output,backend,fresh,pkg,stock,base_path}
 
 def copy(xs: List<String>) -> List<&2, String>:
   match xs:
@@ -59,7 +63,7 @@ def Parsed() -> Type:
   Result<&2, &2, String, Options>
 
 def takes_value(key: String) -> Bool:
-  contains(["--entry","--output","--target"],key)
+  contains(["--entry","--output","--target","--base-path"],key)
 
 @unsafe
 def next(+key: String, args: List<&2, String>, fields: Doc.Fields) -> Parsed:

@@ -1,0 +1,5 @@
+/build/
+/.bwf/
+/generated/openapi/
+/node_modules/
+.env

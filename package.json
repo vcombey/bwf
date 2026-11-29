@@ -12,6 +12,7 @@
     "jsonc-parser": "3.3.1",
     "messageformat": "4.1.0",
     "node-api-headers": "1.9.0",
+    "parse5": "7.3.0",
     "tailwindcss": "4.3.5",
     "ws": "8.23.1"
   },

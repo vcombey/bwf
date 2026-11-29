@@ -27,6 +27,7 @@ def public_path(name: String) -> String:
     case "Route": "src/Bwf/Route.bend"
     case "Router": "src/Bwf/Router.bend"
     case "Server": "src/Bwf/Server.bend"
+    case "StaticSite": "src/Bwf/StaticSite.bend"
     case "Session": "src/Bwf/Session.bend"
     case _: ""
 

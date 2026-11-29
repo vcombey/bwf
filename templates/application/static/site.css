@@ -1,0 +1,10 @@
+:root {
+  color-scheme: light dark;
+  font: 1.125rem/1.6 system-ui, sans-serif;
+}
+
+main {
+  margin: clamp(2rem, 8vw, 6rem) auto;
+  max-width: 42rem;
+  padding-inline: 1.25rem;
+}

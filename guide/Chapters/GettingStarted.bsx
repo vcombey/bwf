@@ -6,7 +6,7 @@ import ../Guide.openapi.yaml as Api
 
 def installation() -> Book.Chapter:
   Book.Chapter{Api.ChapterSlugSegment{"installation", Unit{}}, "Installation",
-    "Le Journal est une petite revue en ligne. Vous allez y publier un billet, puis ouvrir son adresse dans une autre fenêtre. Les outils de ce chapitre servent à faire tourner votre propre exemplaire sur votre machine.", [
+    "Installez la commande Bwf, créez un premier projet et lancez le Journal, la revue qui sert d’exemple dans ce guide.", [
     Book.Section{"outils", "Ce qui tourne sur votre machine", <>
       <p>Placez-vous dans votre copie du dépôt Bwf, dans le dossier qui contient <code>main.bend</code> et <code>scripts/bwf</code>. Quand un lecteur ouvre un article, un programme Bend reçoit la requête et lit l’article dans PostgreSQL. Vous allez donc préparer deux choses, le programme et sa base.</p>
       <p>Bwf compile le Journal avec Bend 2.0.40 et le lance avec Bun. Installez aussi clang, libpq, OpenSSL 3 et libyaml avec ses en-têtes. Pour la base locale, installez aussi les outils serveur de PostgreSQL, dont <code>initdb</code> et <code>pg_ctl</code>. Ces commandes vous permettent de vérifier quels outils votre terminal trouve.</p>
@@ -15,13 +15,24 @@ def installation() -> Book.Chapter:
           "pg_config --version\n" ++
           "node --version"}</code></pre>
     </>},
-    Book.Section{"dependances", "Préparer le premier lancement", <>
-      <p>Node.js 20 ou ultérieur et npm préparent la feuille de style et les scripts du navigateur. Depuis la racine du dépôt, installez les dépendances et le compilateur.</p>
+    Book.Section{"dependances", "Installer la commande bwf", <>
+      <p>Depuis la racine du dépôt Bwf, installez les dépendances avec Node.js 20 ou ultérieur et npm, puis ajoutez la commande à votre terminal.</p>
       <pre><code data-language="shell">{"npm ci\n" ++
-          "scripts/bwf install-compiler"}</code></pre>
+          "scripts/install-cli\n" ++
+          "bwf --help"}</code></pre>
+      <p>L’installation crée un lien dans <code>~/.local/bin</code>. Gardez ce répertoire dans votre <code>PATH</code> et conservez la copie du framework. Bwf installe le compilateur Bend épinglé lors de la première compilation.</p>
+    </>},
+    Book.Section{"nouveau-projet", "Créer un projet avec bwf new", <>
+      <p>Depuis la racine de Bwf, créez un projet voisin et ouvrez sa page d’accueil.</p>
+      <pre><code data-language="shell">{"bwf new ../mon-site\n" ++
+          "cd ../mon-site\n" ++
+          "bwf dev"}</code></pre>
+      <p>Ouvrez <code>http://127.0.0.1:18088/</code> et modifiez <code>View/Home.bsx</code> pour voir la page se recharger. La route est déclarée dans <code>openapi.yaml</code> et traitée par <code>Controller/Home.bend</code>. Le dossier <code>Migrations/</code> est prêt pour vos migrations.</p>
+      <p>Le fichier <code>static.bend</code> réutilise le même routeur pour <a href="/fr/chapitres/deploiement#statique">générer un site statique</a>.</p>
     </>},
     Book.Section{"journal", "Ouvrir la revue", <>
-      <pre><code data-language="shell">{"scripts/bwf dev"}</code></pre>
+      <p>Pour essayer le Journal, arrêtez le serveur de votre nouveau projet et revenez à la racine du dépôt Bwf.</p>
+      <pre><code data-language="shell">{"bwf dev"}</code></pre>
       <p>Au premier lancement, cette commande prépare une base dans <code>.bwf/postgres</code>, y crée les tables du Journal, compile le serveur et se met à l’écoute. Laissez le terminal ouvert et rendez-vous sur <code>http://127.0.0.1:18088</code>. Si le flux affiche « There are no articles here yet. », vous êtes arrivé au bon endroit. Une revue neuve attend son premier article.</p>
       <p>Cliquez sur « Register », créez un compte de développement, puis choisissez « Write ». Appelez votre billet « Les carnets du dimanche », donnez-lui une description, quelques lignes de texte et le tag <code>carnet</code>. Cliquez sur « Save article » et gardez l’adresse obtenue. Copiez-la dans une fenêtre privée. Vous venez de passer de la place de l’auteur à celle d’un lecteur.</p>
     </>}

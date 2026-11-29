@@ -1,0 +1,15 @@
+openapi: 3.1.0
+info:
+  title: "__BWF_PROJECT_NAME__"
+  version: 0.1.0
+paths:
+  /:
+    get:
+      operationId: home
+      x-bwf-access: public
+      responses:
+        '200':
+          description: Home page
+          content:
+            text/html:
+              schema: {type: string}

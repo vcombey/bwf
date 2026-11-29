@@ -7,12 +7,12 @@ import ../Tooling/Project.bend as Project
 import ../Tooling/Syntax.bend as Lex
 
 def backend(+root: String, options: O.Options) -> IO(Unit):
-  O.Options{+cmd, +entry, +output, +target, +fresh, +pkg, stock} = options
+  O.Options{+cmd, +entry, +output, +target, +fresh, +pkg, stock, _} = options
   Lex.select(IO(Unit),String.eq(cmd,"dev"),_ => Child.exec([root ++ "/scripts/bwf-dev",root,entry,output,target,C.bit(fresh),C.bit(pkg),C.bit(stock)]),
     _ => C.action(cmd,root,entry,output,target,fresh,pkg))
 
 def test(+root: String, +options: O.Options) -> IO(Unit):
-  O.Options{_, entry, _, +target, _, _, _} = options
+  O.Options{_, entry, _, +target, _, _, _, _} = options
   do IO<Unit>:
     app : String <- Project.root(root)
     Lex.select(IO(Unit), String.is_empty(entry) && String.eq(app,root), _ =>
@@ -29,16 +29,23 @@ def guide(+root: String) -> IO(Unit):
     IO.print("Guide Bwf — http://127.0.0.1:18089")
     C.serve(root, out, "native")
 
+def static_site(+root: String, options: O.Options) -> IO(Unit):
+  O.Options{_, entry, output, _, fresh, pkg, _, base_path} = options
+  do IO<Unit>:
+    app : String <- Project.root(root)
+    Child.exec(["node", root ++ "/scripts/static-site.mjs", root, app, entry, output, base_path, C.bit(fresh), C.bit(pkg)])
+
 def route(cmd: String, +root: String, options: O.Options) -> IO(Unit):
   match cmd:
     case "install-compiler": Child.exec([root ++ "/scripts/install-bend", root])
     case "guide": guide(root)
+    case "static": static_site(root, options)
     case "test": test(root,options)
     case "migrate": Child.exec([root ++ "/scripts/bwf-migrate"])
     case _: backend(root, options)
 
 def launch(+root: String, +options: O.Options) -> IO(Unit):
-  O.Options{cmd, _, _, _, _, _, _} = options
+  O.Options{cmd, _, _, _, _, _, _, _} = options
   route(cmd, root, options)
 
 def checked(result: O.Parsed, root: String) -> IO(Unit):

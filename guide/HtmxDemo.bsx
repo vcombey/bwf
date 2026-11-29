@@ -76,6 +76,21 @@ def demo(+results: Results) -> Html.Html:
     <p class="htmx-demo-foot"><span>Scroll for more chapters ↓</span><span id="htmx-guide-count" role="status">{count_label(total)}</span></p>
   </div>
 
+def static_demo() -> Html.Html:
+  +items = View.static_results(False{}, View.all_chapters(Catalog.parts(False{})))
+  <div class="example htmx-demo" id="htmx-demo" data-static-search>
+    {Browser.header(<>BWF Guide</>, Api.url_search(None{}), "", "Open the guide search in a new tab")}
+    <form class="htmx-search" method="get" action={Api.url_search(None{})}>
+      <div class="htmx-search-label"><label for="htmx-query">Search the guide</label></div>
+      <input id="htmx-query" type="search" name="q" placeholder="Try HTMX or SQL" />
+    </form>
+    <div id="htmx-results" tabindex="0" role="region" aria-label="Search results">
+      <ul class="htmx-chapters" lang="en">{@Html.Fragment{items}}</ul>
+      <p class="htmx-empty" data-search-empty hidden>No chapters match this search.</p>
+    </div>
+    <p class="htmx-demo-foot"><span>Scroll for more chapters ↓</span><span id="htmx-guide-count" data-search-count role="status">{count_label(List.length(&2, Html.Html, items))}</span></p>
+  </div>
+
 def count_update(count: String) -> Html.Html:
   <span id="htmx-guide-count" hx-swap-oob="innerHTML">{count}</span>
 

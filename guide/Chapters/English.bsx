@@ -609,6 +609,11 @@ def deploiement() -> Book.Chapter:
       "<pre><code data-language=\"shell\">curl -fsS http://127.0.0.1:18088/healthz\n" ++
       "curl -fsS http://127.0.0.1:18088/api/articles\n" ++
       "curl -fsSI http://127.0.0.1:18088/static/app.css</code></pre>"}},
+    Book.Section{"statique", "Export a static site for GitHub Pages", Html.Trusted{
+      "<p><code>bwf static</code> renders the public routes declared in <code>static.bend</code>. Each must return a complete HTML page with status 200 for an anonymous GET. An application created with <code>bwf new</code> can already export its home page.</p>\n" ++
+      "<pre><code data-language=\"shell\">bwf static --base-path /my-site</code></pre>\n" ++
+      "<p>Publish <code>build/site/</code> to GitHub Pages. It contains HTML, public assets and <code>.nojekyll</code>. Set the base path to your repository’s URL prefix or omit it when the site is served at the domain root.</p>\n" ++
+      "<p>From the Bwf repository root, <code>bwf static --base-path /bwf</code> exports the landing page and both languages of this guide. Search runs in the browser in the static edition.</p>"}},
     Book.Section{"exemple-journal", "In the Journal example", Html.Trusted{
       "<a class=\"\" href=\"/chapitres/journal#journal-vivant\">Update the Journal in place</a>"}}
   ]}

@@ -1,6 +1,18 @@
 #!/bin/sh
 set -eu
-root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd -P)
+launcher=$0
+while [ -L "$launcher" ]; do
+    target=$(readlink "$launcher")
+    case $target in
+        /*) launcher=$target ;;
+        *) launcher=$(dirname -- "$launcher")/$target ;;
+    esac
+done
+root=$(CDPATH= cd -- "$(dirname -- "$launcher")/.." && pwd -P)
+if [ "${1:-}" = new ]; then
+    shift
+    exec node "$root/scripts/new-project.mjs" "$@"
+fi
 . "$root/scripts/bwf-project-root"
 BWF_PROJECT_ROOT=$(bwf_project_root "$(pwd -P)" "$root")
 export BWF_PROJECT_ROOT

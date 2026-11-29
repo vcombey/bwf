@@ -212,3 +212,26 @@ def search(+french: Bool, query: Maybe<&2, String>) -> Html.Html:
   +title = Catalog.label(french, "Search", "Recherche")
   +path = Text.choose(String, String.is_empty(term), "/recherche", "/recherche?q=" ++ Text.encode(term))
   layout(french, path, term, title, frame(french, "", search_page(french, title, String.is_empty(term), term), <></>))
+
+def section_text(items: List<&2, Book.Section>) -> String:
+  match items:
+    case Nil{}: ""
+    case Book.Section{_, heading, body} <> rest:
+      " " ++ heading ++ " " ++ words([body]) ++ section_text(rest)
+
+def static_results(+french: Bool, chapters: List<&2, Book.Chapter>) -> List<&2, Html.Html>:
+  match chapters:
+    case Nil{}: []
+    case Book.Chapter{+slug, +title, +intro, sections} <> rest:
+      text = Api.encode_ChapterSlugSegment(slug) ++ " " ++ title ++ " " ++ intro ++ section_text(sections)
+      <li data-search-text={text}><a href={localized(french, Api.url_chapter(slug))}>{title}</a><p>{intro}</p></li> <> static_results(french, rest)
+
+def static_search(+french: Bool) -> Html.Html:
+  +title = Catalog.label(french, "Search", "Recherche")
+  content = {<section data-static-search>
+    <h1>{title}</h1>
+    <ul class="results">{@Html.Fragment{static_results(french, all_chapters(Catalog.parts(french)))}}</ul>
+    <p data-search-empty hidden>{Catalog.label(french, "No chapters found.", "Aucun chapitre trouvé.")}</p>
+    {Html.script_module(Static.asset_path("guide-static-search.mjs"))}
+  </section> : Html.Html}
+  layout(french, "/recherche", "", title, frame(french, "", content, <></>))

@@ -1,0 +1,31 @@
+#!/bin/sh
+set -eu
+case ${1:-} in
+    -h|--help)
+        printf '%s\n' 'Usage: scripts/install-cli [BIN_DIRECTORY]' 'The default is ~/.local/bin.'
+        exit 0
+        ;;
+esac
+if [ "$#" -gt 1 ]; then
+    printf '%s\n' 'Usage: scripts/install-cli [BIN_DIRECTORY]' >&2
+    exit 2
+fi
+root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd -P)
+bin=${1:-"$HOME/.local/bin"}
+mkdir -p -- "$bin"
+bin=$(CDPATH= cd -- "$bin" && pwd -P)
+link=$bin/bwf
+launcher=$root/scripts/bwf
+if [ -e "$link" ] || [ -L "$link" ]; then
+    if [ "$(readlink "$link" 2>/dev/null || true)" != "$launcher" ]; then
+        printf 'Refusing to replace %s\n' "$link" >&2
+        exit 1
+    fi
+else
+    ln -s "$launcher" "$link"
+fi
+printf 'Bwf CLI available at %s\n' "$link"
+case :$PATH: in
+    *:"$bin":*) ;;
+    *) printf 'Add %s to PATH to run bwf by name.\n' "$bin" ;;
+esac

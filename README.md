@@ -51,7 +51,27 @@ example migrations against an existing application database.
 The database used during development in this checkout is isolated under `.bwf/`.
 No Iwf or Elron database is used. See [local development](docs/development.md).
 
+## Create an application
+
+Install the `bwf` command from this checkout, then create a project beside it.
+
+```sh
+npm ci
+scripts/install-cli
+bwf new ../my-site
+cd ../my-site
+bwf dev
+```
+
+The installer links `bwf` into `~/.local/bin`. Pass another bin directory to
+`scripts/install-cli` if needed. Keep this checkout available as the CLI's
+framework source. The generated project includes an OpenAPI route, a Bend
+controller, a BSX view, public assets and a migrations directory. It uses
+the same route handler for development and `bwf static`.
+
 ## Bwf developer guide
+
+Read the [Bwf guide on GitHub Pages](https://vcombey.github.io/bwf/guide/).
 
 Start the guide from the repository root.
 
@@ -60,6 +80,20 @@ scripts/bwf guide
 ```
 
 Open the [Bwf guide](http://127.0.0.1:18089/guide) and select **Français** in the header to switch languages. Start with **Build the Journal** for the eight-step tutorial or use the chapter navigation to look up a feature. The guide runs without a database and uses the same Bwf server as the [landing page](http://127.0.0.1:18089).
+
+## Export a static site
+
+```sh
+npm ci
+scripts/bwf static --base-path /bwf
+```
+
+The command exports the landing page, both languages of the guide and their
+assets to `build/site`. The output can be uploaded to GitHub Pages as a static
+site. Use `--base-path /bwf` for a project site mounted at `/bwf/` and omit it
+for a site hosted at the domain root. Search runs in the browser in the static
+edition. See [static entry points](docs/development.md#static-entry-points)
+to export the public routes of another Bwf application.
 
 ## Journal demo
 

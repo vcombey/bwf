@@ -5,16 +5,21 @@ import ../Book.bend as Book
 
 def installation_en() -> Book.Chapter:
   Book.Chapter{Api.ChapterSlugSegment{"installation", Unit{}}, "Installation and prerequisites",
-    "Install the tools for this checkout, then start the Journal and open it in your browser.", [
+    "Install the Bwf command, create an application, and start the Journal example.", [
     Book.Section{"outils", "Toolchain", Html.Trusted{
-      "<p>Install Bun, clang, libpq, OpenSSL 3, libyaml and its headers, the PostgreSQL server tools, and Node.js 20 or later with npm. The dev command runs the Journal on Bun and uses PostgreSQL to check TypedSQL queries. Install the supported compiler from the repository root.</p>\n" ++
-      "<pre><code data-language=\"shell\">scripts/bwf install-compiler</code></pre>"}},
-    Book.Section{"dependances", "Install project dependencies", Html.Trusted{
-      "<p>Install the pinned npm dependencies from the repository root.</p>\n" ++
-      "<pre><code data-language=\"shell\">npm ci</code></pre>"}},
+      "<p>Install Bun, clang, libpq, OpenSSL 3, libyaml and its headers, the PostgreSQL server tools, and Node.js 20 or later with npm. The dev command runs the Journal on Bun and uses PostgreSQL to check TypedSQL queries. Bwf installs its pinned Bend compiler on the first build.</p>"}},
+    Book.Section{"dependances", "Install the bwf command", Html.Trusted{
+      "<p>Install the pinned npm dependencies and the CLI from the repository root.</p>\n" ++
+      "<pre><code data-language=\"shell\">npm ci\nscripts/install-cli\nbwf --help</code></pre>\n" ++
+      "<p>The installer creates a link in <code>~/.local/bin</code>. Keep that directory on your <code>PATH</code> and keep this framework checkout available.</p>"}},
+    Book.Section{"nouveau-projet", "Create a project with bwf new", Html.Trusted{
+      "<p>From the Bwf repository root, create a sibling project and start its development server.</p>\n" ++
+      "<pre><code data-language=\"shell\">bwf new ../my-site\ncd ../my-site\nbwf dev</code></pre>\n" ++
+      "<p>Open <code>http://127.0.0.1:18088/</code> and edit <code>View/Home.bsx</code> to see the page reload. The route is declared in <code>openapi.yaml</code> and handled by <code>Controller/Home.bend</code>. Add database migrations in <code>Migrations/</code>.</p>\n" ++
+      "<p>The generated <code>static.bend</code> uses the same router to <a href=\"/chapitres/deploiement#statique\">export a static site</a>.</p>"}},
     Book.Section{"journal", "Start the Journal", Html.Trusted{
-      "<p>Start the Journal in one terminal and check readiness from another.</p>\n" ++
-      "<pre><code data-language=\"shell\">scripts/bwf dev\n" ++
+      "<p>Stop your new project’s server and return to the Bwf repository root. Start the Journal in one terminal and check readiness from another.</p>\n" ++
+      "<pre><code data-language=\"shell\">bwf dev\n" ++
       "curl -fsS http://127.0.0.1:18088/healthz</code></pre>\n" ++
       "<p>Open <a href=\"http://127.0.0.1:18088/\">the local Journal</a>. To build the application from its first page, follow <a href=\"/chapitres/journal\">Build the Journal</a>, which pins the framework revision used by its patches.</p>"}}
   ]}

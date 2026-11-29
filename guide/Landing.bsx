@@ -187,18 +187,18 @@ def refresh_section() -> Html.Html:
     </div>
   </section>
 
-def htmx_section(results: HtmxDemo.Results) -> Html.Html:
+def htmx_section(demo: Html.Html, static: Bool) -> Html.Html:
   <section class="selling-point point-htmx" id="htmx" aria-labelledby="htmx-title">
     <div class="wrap point-layout">
       <div class="point-copy">
         <p class="point-name">HTMX</p>
         <h2 id="htmx-title">Forms and links are all you need.</h2>
         <p>BWF returns HTML. HTMX handles the rest declaratively. A few attributes tell the browser when to send a request and which part of the page to update.</p>
-        <p>Search the guide below. The form replaces the list as you type. Scroll to the last link and it loads the next chapters.</p>
+        <p>{Text.choose(String, static, "Search the guide below. This static edition filters chapters in your browser. The example shows how the server-backed version updates the list with HTMX.", "Search the guide below. The form replaces the list as you type. Scroll to the last link and it loads the next chapters.")}</p>
         <a class="point-link" href={Api.url_chapter(Api.ChapterSlugSegment{"htmx", Unit{}})}>Read the HTMX guide</a>
       </div>
       <div class="htmx-showcase">
-        {HtmxDemo.demo(results)}
+        {demo}
         <div class="example htmx-markup">
           <p class="file-name">guide/HtmxDemo.bsx</p>
           <pre tabindex="0"><code><span class="code-tag">{"<form"}</span>{" method=\"get\" action=\"/browse#htmx\"\n  hx-get=\"/browse#htmx\"\n  "}<span class="code-key">hx-trigger</span>{"=\""}<span class="code-string">input delay:300ms, submit</span>{"\"\n  hx-target=\"#htmx-results\" hx-swap=\"outerHTML show:none\"\n  hx-push-url=\"true\" hx-indicator=\"#htmx-loading\">\n  "}<span class="code-tag">{"<input"}</span>{" name=\"q\" type=\"search\" />\n"}<span class="code-tag">{"</form>"}</span></code></pre>
@@ -208,12 +208,12 @@ def htmx_section(results: HtmxDemo.Results) -> Html.Html:
     </div>
   </section>
 
-def framework(results: HtmxDemo.Results) -> Html.Html:
+def framework(demo: Html.Html, static: Bool) -> Html.Html:
   <div id="framework">
     {route_section()}
     {JournalProof.section()}
     {query_section()}
-    {htmx_section(results)}
+    {htmx_section(demo, static)}
     {refresh_section()}
     {TranslationDemo.section()}
   </div>
@@ -237,7 +237,7 @@ def journal() -> Html.Html:
     </div>
   </section>
 
-def page(results: HtmxDemo.Results) -> Html.Html:
+def document(demo: Html.Html, +static: Bool) -> Html.Html:
   <html lang="en">
     <head>
       <meta charset="utf-8" />
@@ -247,7 +247,7 @@ def page(results: HtmxDemo.Results) -> Html.Html:
       <title>BWF — The Singularity Framework</title>
       <link rel="icon" href={Static.asset_path("singularity/mark.png")} />
       <link rel="stylesheet" href={Static.asset_path("singularity/landing.css")} />
-      {Htmx.assets()}
+      {@Text.choose(Html.Html, static, Html.script_module(Static.asset_path("guide-static-search.mjs")), Htmx.assets())}
       {Html.script_module(Static.asset_path("singularity/landing.mjs"))}
     </head>
     <body>
@@ -264,7 +264,7 @@ def page(results: HtmxDemo.Results) -> Html.Html:
       </header>
       <main id="main">
         {hero()}
-        {framework(results)}
+        {framework(demo, static)}
         {journal()}
       </main>
       <footer class="site-footer">
@@ -276,3 +276,9 @@ def page(results: HtmxDemo.Results) -> Html.Html:
       </footer>
     </body>
   </html>
+
+def page(results: HtmxDemo.Results) -> Html.Html:
+  document(HtmxDemo.demo(results), False{})
+
+def static_page() -> Html.Html:
+  document(HtmxDemo.static_demo(), True{})
