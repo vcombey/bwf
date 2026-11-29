@@ -1,6 +1,8 @@
 # Local development
 
-All commands run from the repository root. Bend module paths should use letters,
+Run the framework commands in this guide from the repository root. For an
+independent application, see the [Journal example](../examples/canonical/README.md).
+Bend module paths should use letters,
 digits and underscores: Bend 2.0.20's JavaScript output does not sanitize hyphens
 in module names. Import core modules before higher-level modules in aggregate
 entrypoints; this compiler also has limitations around aliases in diamond imports.
@@ -61,8 +63,10 @@ The Journal watcher (`scripts/bwf dev`) builds with Bend's standard
 content-hash imports. The build installs the Bwf modules and their C/JS effects
 in `.bwf/bend-lib` (override with `BEND_LIB`). In the generated application,
 a framework import takes the form `import 0x<hash>/src/Bwf/Router.bend as Router`.
-The package stays local. The checked-in example continues to use workspace
-imports so edits to the framework are picked up on the next build.
+The package stays local. The Journal uses public `Bwf.*` imports and can be
+copied to its own repository. When you run `bwf` from the Journal directory,
+its package store, build output, assets, migrations and generated OpenAPI
+source belong to the application.
 
 Bwf hashes the package manifest in BendHub format. Framework edits produce a
 new hash, while Journal controllers, BSX views, generated OpenAPI routes,

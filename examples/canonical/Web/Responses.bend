@@ -1,8 +1,8 @@
 import Base
 import ../Application/Journal.openapi.yaml as Api
-import ../../../src/Bwf/Contract.bend as Contract
-import ../../../libs/sql/Sql.bend as Sql
-import ../../../libs/json/Json.bend as Json
+import Bwf.Contract as Contract
+import Bwf.Sql as Sql
+import Bwf.Json as Json
 
 def article_rows(rows: Sql.Outcome(List<&2, Json.Json>)) -> Sql.Outcome(List<&2, Api.ArticleView>):
   do Result<&2, &2, String, List<&2, Api.ArticleView>>:

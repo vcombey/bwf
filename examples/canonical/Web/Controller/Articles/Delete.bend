@@ -1,7 +1,7 @@
 import Base
 import ../../../Application/Journal.openapi.yaml as Api
-import ../../../../../src/Bwf/Contract.bend as Contract
-import ../../../../../src/Bwf/Controller.bend as Controller
+import Bwf.Contract as Contract
+import Bwf.Controller as Controller
 
 def deleted(result: Result<&2, &2, String, Maybe<&2, String>>) -> Api.ArticleWriteResponse:
   match result:

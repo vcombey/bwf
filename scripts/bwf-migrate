@@ -1,8 +1,12 @@
 #!/bin/sh
 set -eu
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+app=${BWF_PROJECT_ROOT:-"$root"}
+if [ "$app" = "$root" ]; then
+    app=$root/examples/canonical
+fi
 case $# in
-    0) set -- "$root/examples/canonical/Application/Migrations" "" ;;
+    0) set -- "$app/Application/Migrations" "" ;;
     1) set -- "$1" "" ;;
 esac
 exec "$root/scripts/bend-tool" Migrate "$@" "$root/scripts/refresh_triggers.sql"

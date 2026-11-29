@@ -1,7 +1,7 @@
 import Base
 import ../../../Application/Journal.openapi.yaml as Api
-import ../../../../../src/Bwf/Controller.bend as Controller
-import ../../../../../src/Bwf/SwaggerUi.bsx as SwaggerUi
+import Bwf.Controller as Controller
+import Bwf.SwaggerUi as SwaggerUi
 
 def action(config: Controller.Config) -> IO(Api.SwaggerResponse):
   view = SwaggerUi.view_with_methods(Api.document_json(), ["GET"])

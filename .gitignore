@@ -1,4 +1,5 @@
 /build/
+/generated/openapi/
 /.bwf/
 /node_modules/
 /ports/

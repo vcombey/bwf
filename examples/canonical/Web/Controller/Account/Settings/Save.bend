@@ -1,10 +1,10 @@
 import Base
 import ../../../../Application/Journal.openapi.yaml as Api
-import ../../../../../../src/Bwf/Contract.bend as Contract
-import ../../../../../../libs/http/Text.bend as Text
-import ../../../../../../libs/sql/Sql.bend as Sql
-import ../../../../../../src/Bwf/Auth.bend as Auth
-import ../../../../../../src/Bwf/Controller.bend as Controller
+import Bwf.Contract as Contract
+import Bwf.Text as Text
+import Bwf.Sql as Sql
+import Bwf.Auth as Auth
+import Bwf.Controller as Controller
 import ../../../../Application/AccountValidation.bend as Validation
 
 def redirect_profile(result: Sql.Outcome(Api.Username)) -> Api.SettingsResponse:

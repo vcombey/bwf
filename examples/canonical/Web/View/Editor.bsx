@@ -1,7 +1,7 @@
 import Base
 import ../../Application/Journal.openapi.yaml as Api
-import ../../../../libs/http/Text.bend as Text
-import ../../../../libs/html/Html.bend as Html
+import Bwf.Text as Text
+import Bwf.Html as Html
 
 def fields(title: String, description: String, body: String, tags: String) -> Html.Html:
   <>

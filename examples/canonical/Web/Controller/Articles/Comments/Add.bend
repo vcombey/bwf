@@ -1,6 +1,6 @@
 import Base
 import ../../../../Application/Journal.openapi.yaml as Api
-import ../../../../../../src/Bwf/Controller.bend as Controller
+import Bwf.Controller as Controller
 import ../../../Responses.bend as Responses
 
 def add_valid(valid: Bool, database: String, user: String, live: Bool, +slug: Api.ArticleSlug, body: String) -> IO(Api.CommentResponse):

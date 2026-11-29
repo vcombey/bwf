@@ -1,6 +1,6 @@
 import Base
 import ../../../../Application/Journal.openapi.yaml as Api
-import ../../../../../../src/Bwf/Controller.bend as Controller
+import Bwf.Controller as Controller
 import ../../../View/Editor.bsx as Editor
 
 def action(context: Controller.SignedIn) -> IO(Api.MemberPageResponse):

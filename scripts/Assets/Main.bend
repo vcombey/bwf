@@ -1,5 +1,6 @@
 import Base
 import ../Tooling/Host.bend as Host
+import ../Tooling/Project.bend as Project
 import ../Tooling/Syntax.bend as Lex
 import ../../libs/http/Text.bend as Text
 
@@ -60,12 +61,12 @@ def stylesheet(+path: String) -> IO(String):
     with_tailwind(String, tailwind_import(contents),
       _ => find_tailwind(path, Host.parent(path)), _ => IO.pure(String, contents))
 
-def publish(+root: String, +directory: String, css: String) -> IO(Unit):
+def publish(+root: String, +directory: String, css: String, framework: String) -> IO(Unit):
   +output = root ++ "/static"
   do IO<Unit>:
     Host.command("cp", ["--", root ++ "/node_modules/htmx.org/dist/htmx.min.js", directory ++ "/htmx.min.js"])
     Host.command("cp", ["--", root ++ "/node_modules/morphdom/dist/morphdom-esm.js", directory ++ "/morphdom.mjs"])
-    Host.command("cp", ["--", root ++ "/src/Bwf/bwf-auto-refresh.mjs", directory ++ "/bwf-auto-refresh.mjs"])
+    Host.command("cp", ["--", framework ++ "/src/Bwf/bwf-auto-refresh.mjs", directory ++ "/bwf-auto-refresh.mjs"])
     Host.write(directory ++ "/app.css", css)
     Host.command("cp", ["--", root ++ "/node_modules/marked/lib/marked.esm.js", directory ++ "/marked.mjs"])
     Host.command("cp", ["--", root ++ "/node_modules/dompurify/dist/purify.es.mjs", directory ++ "/purify.mjs"])
@@ -77,34 +78,35 @@ def publish(+root: String, +directory: String, css: String) -> IO(Unit):
     Host.command("mv", ["-f", "--", directory ++ "/bwf-auto-refresh.mjs", output ++ "/bwf-auto-refresh.mjs"])
     Host.command("rmdir", ["--", directory])
 
-def build(+root: String, source: String) -> IO(Unit):
+def build(+root: String, source: String, framework: String) -> IO(Unit):
   do IO<Unit>:
     css : String <- stylesheet(source)
     Host.command("mkdir", ["-p", "--", root ++ "/static"])
     temporary : String <- IO.try(String, Host.temporary_directory(root ++ "/static/.tailwind-"))
-    publish(root, temporary, css)
+    publish(root, temporary, css, framework)
 
-def publish_swagger(+root: String, +dist: String) -> IO(Unit):
+def publish_swagger(+root: String, +dist: String, framework: String) -> IO(Unit):
   +output = root ++ "/static/swagger-ui"
   do IO<Unit>:
     Host.command("mkdir", ["-p", "--", output])
     +temporary : String <- IO.try(String, Host.temporary_directory(root ++ "/static/.swagger-ui-"))
     Host.command("cp", ["--", dist ++ "/swagger-ui.css", dist ++ "/swagger-ui-bundle.js",
       dist ++ "/swagger-ui-bundle.js.LICENSE.txt", dist ++ "/LICENSE", dist ++ "/NOTICE",
-      root ++ "/src/Bwf/swagger-ui-init.js", temporary])
+      framework ++ "/src/Bwf/swagger-ui-init.js", temporary])
     Host.command("mv", ["-f", "--", temporary ++ "/swagger-ui.css", temporary ++ "/swagger-ui-bundle.js",
       temporary ++ "/swagger-ui-bundle.js.LICENSE.txt", temporary ++ "/LICENSE", temporary ++ "/NOTICE",
       temporary ++ "/swagger-ui-init.js", output])
     Host.command("rmdir", ["--", temporary])
 
-def assets(+root: String) -> IO(Unit):
-  +source = root ++ "/tailwind/app.css"
-  +swagger = root ++ "/node_modules/swagger-ui-dist"
+def assets(+framework: String) -> IO(Unit):
   do IO<Unit>:
+    +root : String <- Project.root(framework)
+    +source : String = root ++ "/tailwind/app.css"
+    +swagger : String = root ++ "/node_modules/swagger-ui-dist"
     found : Bool <- Host.is_file(source)
-    with_tailwind(Unit, found, _ => build(root, source), _ => IO.pure(Unit, Unit{}))
+    with_tailwind(Unit, found, _ => build(root, source, framework), _ => IO.pure(Unit, Unit{}))
     swagger_installed : Bool <- Host.is_file(swagger ++ "/swagger-ui.css")
-    Lex.select(IO(Unit), swagger_installed, _ => publish_swagger(root, swagger), _ => IO.pure(Unit, Unit{}))
+    Lex.select(IO(Unit), swagger_installed, _ => publish_swagger(root, swagger, framework), _ => IO.pure(Unit, Unit{}))
 
 def emit(path: String) -> IO(Unit):
   do IO<Unit>:

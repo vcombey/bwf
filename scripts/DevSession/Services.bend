@@ -5,6 +5,7 @@ import ../Tooling/Channel.bend as C
 import ../Tooling/Document.bend as Doc
 import ../Tooling/Hash.bend as Hash
 import ../Tooling/Host.bend as Host
+import ../Tooling/Project.bend as Project
 import ../Tooling/JsonFile.bend as JF
 import ../Tooling/JsonIO.bend as JsonIO
 import ../Tooling/Syntax.bend as Lex
@@ -38,7 +39,8 @@ def checker(+root: String, +native: Bool, env: List<&2,String>) -> IO(Maybe<C.Ch
 
 def start(+root: String, +native: Bool, cache: Bool, env: List<&2,String>) -> IO(Services):
   do IO<Services>:
-    config : Owner.Config <- Owner.config(root,root ++ "/examples/canonical/Application/Migrations")
+    migrations : String <- Project.migrations(root)
+    config : Owner.Config <- Owner.config(root,migrations)
     db : C.Channel <- Owner.spawn(config)
     verified : Maybe<C.Channel> <- Lex.select(IO(Maybe<C.Channel>),cache,_ => checker(root,native,env),_ => IO.pure(Maybe<C.Channel>,None{}))
     return Services{db,verified}

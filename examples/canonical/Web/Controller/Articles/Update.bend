@@ -1,7 +1,7 @@
 import Base
 import ../../../Application/Journal.openapi.yaml as Api
-import ../../../../../libs/http/Text.bend as Text
-import ../../../../../src/Bwf/Controller.bend as Controller
+import Bwf.Text as Text
+import Bwf.Controller as Controller
 import ../../Responses.bend as Responses
 import ../../../Application/ArticleDraft.bend as Draft
 

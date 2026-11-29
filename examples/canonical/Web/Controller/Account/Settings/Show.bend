@@ -1,7 +1,7 @@
 import Base
 import ../../../../Application/Journal.openapi.yaml as Api
-import ../../../../../../libs/sql/Sql.bend as Sql
-import ../../../../../../src/Bwf/Controller.bend as Controller
+import Bwf.Sql as Sql
+import Bwf.Controller as Controller
 import ../../../View/Account.bsx as AccountView
 
 def page(account: Sql.Outcome(Maybe<&2, Api.AccountSettings>)) -> Api.MemberPageResponse:

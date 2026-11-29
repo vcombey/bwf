@@ -1,6 +1,6 @@
 import Base
 import ../../../../Application/Journal.openapi.yaml as Api
-import ../../../../../../src/Bwf/Controller.bend as Controller
+import Bwf.Controller as Controller
 import ../../../Responses.bend as Responses
 
 def action(context: Controller.SignedIn, live: Bool, slug: Api.ArticleSlug) -> IO(Api.FavoriteResponse):

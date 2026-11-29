@@ -1,11 +1,12 @@
 #!/bin/sh
 set -eu
 root=$1 mode=$2 entry=$3 output=$4 target=$5 fresh=$6 package=$7
-case $entry in '') entry=$root/main.bend ;; /*) ;; *) entry=$root/$entry ;; esac
+app=${BWF_PROJECT_ROOT:-"$root"}
+case $entry in '') entry=$app/main.bend ;; /*) ;; *) entry=$app/$entry ;; esac
 case $output in '') ;; /*) ;; *) output=$PWD/$output ;; esac
 store=
-if [ "$package" = 1 ]; then
-    store=${BEND_LIB:-"$root/.bwf/bend-lib"}
+if [ "$package" = 1 ] || [ "$app" != "$root" ]; then
+    store=${BEND_LIB:-"$app/.bwf/bend-lib"}
     case $store in '~') store=$HOME ;; '~/'*) store=$HOME/${store#??} ;; /*) ;; *) store=$PWD/$store ;; esac
     BEND_LIB=$store
     export BEND_LIB
@@ -25,5 +26,5 @@ if [ -n "$output" ]; then
     artifacts=$(mktemp -d "$parent/.bwf-native-XXXXXXXX")
 fi
 scratch=$(cd -- "$scratch" && pwd -P)
-cd "$root"
+cd "$app"
 "$binary" "$root" "$mode" "$entry" "$output" "$target" "$fresh" "$store" "$scratch" "$artifacts"

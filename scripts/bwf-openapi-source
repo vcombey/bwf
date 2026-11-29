@@ -5,9 +5,12 @@ if [ "$#" -ne 1 ]; then
     exit 2
 fi
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd -P)
-cache="$root/.bwf/editor/openapi"
+. "$root/scripts/bwf-project-root"
+folder=$(CDPATH= cd -- "$(dirname -- "$1")" && pwd -P)
+app=$(bwf_project_root "$folder" "$root")
+cache="$app/generated/openapi"
 mkdir -p -- "$cache"
 scratch=$(mktemp -d "$cache/.source.XXXXXXXX")
 trap 'rm -rf -- "$scratch"' EXIT
 trap 'exit 1' HUP INT TERM
-"$root/scripts/bend-tool" OpenApi --source "$root" "$1" "$scratch"
+"$root/scripts/bend-tool" OpenApi --source "$root" "$app" "$1" "$cache" "$scratch"

@@ -1,6 +1,6 @@
 import Base
 import ./Journal.openapi.yaml as Api
-import ../../../libs/http/Text.bend as Text
+import Bwf.Text as Text
 
 def normalized(input: Api.ArticleForm) -> Api.ArticleForm:
   Api.ArticleForm{title, description, body, tags} = input

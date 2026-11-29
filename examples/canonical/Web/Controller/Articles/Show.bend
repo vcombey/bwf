@@ -1,10 +1,10 @@
 import Base
 import ../../../Application/Journal.openapi.yaml as Api
-import ../../../../../libs/http/Text.bend as Text
-import ../../../../../libs/sql/Sql.bend as Sql
-import ../../../../../src/Bwf/Controller.bend as Controller
-import ../../../../../src/Bwf/Session.bend as Session
-import ../../../../../libs/json/Json.bend as Json
+import Bwf.Text as Text
+import Bwf.Sql as Sql
+import Bwf.Controller as Controller
+import Bwf.Session as Session
+import Bwf.Json as Json
 import ../../View/Article.bsx as Article
 
 def rendered(slug: Sql.Outcome(Api.ArticleSlug), comments: Sql.Outcome(List<&2, Api.Comment>), +view: Api.ArticleView, signed: Bool) -> Api.ArticlePageResponse:

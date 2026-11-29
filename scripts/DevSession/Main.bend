@@ -6,6 +6,7 @@ import ../Tooling/Hash.bend as Hash
 import ../Tooling/Host.bend as Host
 import ../Tooling/JsonFile.bend as JF
 import ../Tooling/Process.bend as Child
+import ../Tooling/Project.bend as P
 import ../Tooling/Syntax.bend as Lex
 import ../../libs/http/Text.bend as Text
 import ../../libs/json/Json.bend as Json
@@ -16,7 +17,8 @@ type Project is Data:
 def database(+root: String) -> IO(U32 & (String & String)):
   do IO<U32 & (String & String)>:
     bin : String <- Binary.path(root,"BuildPostgres")
-    IO.try(U32 & (String & String),Process.run(bin,["development",root ++ "/.bwf/postgres",root ++ "/.bwf/postgres-socket","55491"],"",4096,120000))
+    +app : String <- P.root(root)
+    IO.try(U32 & (String & String),Process.run(bin,["development",app ++ "/.bwf/postgres",app ++ "/.bwf/postgres-socket","55491"],"",4096,120000))
 
 def address(root: String) -> IO(String):
   do IO<String>:
@@ -24,8 +26,11 @@ def address(root: String) -> IO(String):
     url : String <- Host.process_result(result)
     return String.trim_end(url)
 
-def migrate(+root: String, url: String) -> List<String>:
-  ["env","DATABASE_URL=" ++ url,root ++ "/scripts/bwf-migrate",root ++ "/examples/canonical/Application/Migrations",root ++ "/.bwf/postgres"]
+def migrate(+root: String, url: String) -> IO(List<String>):
+  do IO<List<String>>:
+    app : String <- P.root(root)
+    migrations : String <- P.migrations(root)
+    return ["env","DATABASE_URL=" ++ url,root ++ "/scripts/bwf-migrate",migrations,app ++ "/.bwf/postgres"]
 
 def status(result: U32 & (String & String)) -> IO(String):
   (code,(out,err)) = result
@@ -44,7 +49,10 @@ def command(args: List<String>) -> IO(String):
 
 def migration(result: U32 & (String & String), root: String) -> IO(String):
   match result:
-    case (0,(url,_)): command(migrate(root,String.trim_end(url)))
+    case (0,(url,_)):
+      do IO<String>:
+        args : List<String> <- migrate(root,String.trim_end(url))
+        command(args)
     case failure: status(failure)
 
 def assets(+root: String, entry: String, css: Bool) -> IO(String):
@@ -52,7 +60,8 @@ def assets(+root: String, entry: String, css: Bool) -> IO(String):
     +result : String <- command([root ++ "/scripts/bend-tool","Assets","build",root])
     Lex.select(IO(String),css && String.eq(result,"ok"),_ =>
       do IO<String>:
-        contains : String <- Host.run(root ++ "/scripts/bend-tool",["SqlSyntax","--contains",entry,root ++ "/tailwind/app.css"])
+        app : String <- P.root(root)
+        contains : String <- Host.run(root ++ "/scripts/bend-tool",["SqlSyntax","--contains",entry,app ++ "/tailwind/app.css"])
         return Text.choose(String,String.eq(String.trim(contains),"false"),"assets","ok"),_ => IO.pure(String,result))
 
 def forward(answer: S.Services & String, compiler: C.Channel) -> IO(C.Channel & S.Services):
@@ -156,8 +165,9 @@ def session(+root: String, +entry: String, +output: String, +target: String, fre
   +native = String.eq(target,"native")
   do IO<Unit>:
     +env : List<&2,String> <- S.cc(root,native)
+    app : String <- P.root(root)
     services : S.Services <- S.start(root,native,cache,env)
-    watcher : C.Channel <- C.spawn(["env","DATABASE_URL=" ++ url,root ++ "/scripts/bend-tool","DevWatch",root,entry,
+    watcher : C.Channel <- C.spawn(["env","DATABASE_URL=" ++ url,root ++ "/scripts/bend-tool","DevWatch",app,entry,
       Text.choose(String,fresh,"fresh","reuse"),Text.choose(String,native,output,"bun"),Text.choose(String,native,"",output),"3"])
     watch(watcher,services,Project{root,entry,output,target,Text.choose(String,cache,"cached-development","development"),env})
 
@@ -166,9 +176,11 @@ def run(args: List<String>) -> IO(Unit):
     case _ <> +root <> entry <> +out <> +target <> +fresh <> pkg <> stock <> Nil{}:
       do IO<Unit>:
         +source : String <- Host.canonical_path(entry)
+        app : String <- P.root(root)
         +url : String <- address(root)
-        Child.run(migrate(root,url))
-        Lex.select(IO(Unit),String.eq(source,root ++ "/main.bend"),_ => session(root,source,out,target,String.eq(fresh,"1"),String.eq(stock,"0"),url),_ =>
+        args : List<String> <- migrate(root,url)
+        Child.run(args)
+        Lex.select(IO(Unit),String.eq(source,app ++ "/main.bend"),_ => session(root,source,out,target,String.eq(fresh,"1"),String.eq(stock,"0"),url),_ =>
           do IO<Unit>:
             Child.run([root ++ "/scripts/bend-tool","Assets","build",root])
             Child.run([root ++ "/scripts/bwf-compile",root,"compile",source,out,target,fresh,pkg])

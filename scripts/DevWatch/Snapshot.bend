@@ -14,7 +14,7 @@ def sorted(left: Stamp, right: Stamp) -> Bool:
 
 def read(+root: String, entry: String) -> IO(List<&2, Stamp>):
   do IO<List<&2, Stamp>>:
-    files : List<&2, Stamp> <- read_paths([entry, root ++ "/examples/canonical", root ++ "/libs",
+    files : List<&2, Stamp> <- read_paths([entry, root ++ "/Application", root ++ "/Web", root ++ "/examples/canonical", root ++ "/libs",
       root ++ "/src", root ++ "/tailwind", root ++ "/scripts/bun"])
     return List.sort(~Stamp, ~sorted, files)
 

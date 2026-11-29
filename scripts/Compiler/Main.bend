@@ -7,6 +7,7 @@ import ../Driver/Staging.bend as Stage
 import ../Tooling/Channel.bend as Channel
 import ../Tooling/Host.bend as Host
 import ../Tooling/Paths.bend as Paths
+import ../Tooling/Project.bend as Project
 import ../Tooling/Syntax.bend as Lex
 import ../../libs/json/Json.bend as Json
 
@@ -23,7 +24,8 @@ def prepare(+root: String, +tmp: String, database: Bool, dev: Bool) -> IO(Json.J
       url : String <- Bridge.database()
       Stage.materialize(root,tmp,url),_ =>
     do IO<Json.Json>:
-      owner : Owner.Config <- Owner.config(root,root ++ "/examples/canonical/Application/Migrations")
+      migrations : String <- Project.migrations(root)
+      owner : Owner.Config <- Owner.config(root,migrations)
       ready : Channel.Channel & String <- Owner.start(owner)
       isolated(ready,root,tmp)),_ => Stage.materialize(root,tmp,""))
 

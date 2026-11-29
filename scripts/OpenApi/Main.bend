@@ -13,7 +13,6 @@ import ../Tooling/JsonFile.bend as JF
 import ../Tooling/JsonIO.bend as JsonIO
 import ../Tooling/Syntax.bend as Lex
 import ../Tooling/SourceText.bend as SourceText
-import ../Tooling/Hash.bend as Hash
 import ../../libs/json/Json.bend as Json
 
 def start(+root: String) -> IO(S.State):
@@ -82,38 +81,38 @@ def staged(answer: S.State & S.ResultOf(Json.Json), +path: String, rest: Doc.Fie
         IO.die(Unit,1,path ++ ": " ++ error)
     case _: IO.die(Unit,1,"Invalid OpenAPI compiler output")
 
-def publish_result(answer: S.ResultOf(Json.Json), +path: String, +stem: String, +tmp: String) -> IO(Unit):
+def publish_result(answer: S.ResultOf(Json.Json), +path: String, +target: String, +tmp: String) -> IO(Unit):
   match answer:
-    case Done{Json.Arr{Json.Str{+code} <> _ <> Nil{}}}:
+    case Done{Json.Arr{Json.Str{code} <> _ <> Nil{}}}:
       do IO<Unit>:
-        hash : String <- Hash.digest(code,64n)
-        +target : String = stem ++ "/" ++ hash ++ ".bend"
-        Host.command("mkdir",["-p","--",stem])
+        Host.command("mkdir",["-p","--",Host.parent(target)])
         Host.write(tmp ++ "/source",code)
-        Host.command("mv",["-f","--",tmp ++ "/source",target])
+        Host.command("sh",["-c","cmp -s \"$1\" \"$2\" || mv -f -- \"$1\" \"$2\"","bwf-publish-source",tmp ++ "/source",target])
         IO.print(target)
     case Fail{error}: IO.die(Unit,1,path ++ ": " ++ error)
     case _: IO.die(Unit,1,"Invalid OpenAPI compiler output")
 
-def publish(answer: S.State & S.ResultOf(Json.Json), path: String, stem: String, tmp: String) -> IO(Unit):
+def publish(answer: S.State & S.ResultOf(Json.Json), path: String, target: String, tmp: String) -> IO(Unit):
   (state,result) = answer
   do IO<Unit>:
     close(state)
-    publish_result(result,path,stem,tmp)
+    publish_result(result,path,target,tmp)
 
-def editor_source(+root: String, +path: String, +tmp: String) -> IO(Unit):
+def editor_source(+root: String, +app: String, +path: String, +directory: String, +tmp: String) -> IO(Unit):
   do IO<Unit>:
     +file : String <- Host.canonical_path(path)
     exists : Bool <- Host.is_file(file)
-    Lex.select(IO(Unit),exists && String.starts_with(file,root ++ "/") &&
+    Lex.select(IO(Unit),exists && String.starts_with(file,app ++ "/") &&
       (String.ends_with(file,".yaml") || String.ends_with(file,".yml") || String.ends_with(file,".json")),_ =>
       do IO<Unit>:
-        +stem : String = root ++ "/.bwf/editor/openapi/" ++ String.drop(file,Nat.add(String.length(root),1n))
+        +target : String = directory ++ "/" ++ String.drop(file,Nat.add(String.length(app),1n)) ++ ".bend"
+        +imports : Doc.Fields = Lex.select(Doc.Fields,String.eq(app,root),_ => Imports.relative(Imports.libraries(root),Host.parent(target)),
+          _ => Imports.named(Imports.libraries(root)))
         text : String <- SourceText.read(file,"Invalid UTF-8 in " ++ file)
         doc : Json.Json <- document(root,tmp ++ "/openapi-input",file,text)
         state : S.State <- start(root)
-        answer : S.State & S.ResultOf(Json.Json) <- S.Job.run(Json.Json,compile_doc(doc,Json.Obj{Imports.relative(Imports.libraries(root),stem)}),state)
-        publish(answer,file,stem,tmp),_ => IO.die(Unit,1,"Expected a YAML or JSON contract inside the Bwf project"))
+        answer : S.State & S.ResultOf(Json.Json) <- S.Job.run(Json.Json,compile_doc(doc,Json.Obj{imports}),state)
+        publish(answer,file,target,tmp),_ => IO.die(Unit,1,"Expected a YAML or JSON contract inside the Bwf project"))
 
 def dispatch(cmd: W.Command) -> S.Job<Json.Json>:
   match cmd:
@@ -169,7 +168,7 @@ def run(args: List<String>) -> IO(Unit):
         rows : Json.Json <- JF.read(tmp ++ "/contracts")
         state : S.State <- start(root)
         stage(S.fields(rows),state,root,tmp,[],[])
-    case _ <> "--source" <> root <> path <> tmp <> Nil{}: editor_source(root,path,tmp)
+    case _ <> "--source" <> root <> app <> path <> directory <> tmp <> Nil{}: editor_source(root,app,path,directory,tmp)
     case _: IO.die(Unit,1,"Expected project and OpenAPI document request")
 
 def main() -> IO(Unit):

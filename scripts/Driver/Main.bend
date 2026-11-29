@@ -3,6 +3,7 @@ import ./Tests.bend as Tests
 import ./Commands.bend as C
 import ./Options.bend as O
 import ../Tooling/Process.bend as Child
+import ../Tooling/Project.bend as Project
 import ../Tooling/Syntax.bend as Lex
 
 def backend(+root: String, options: O.Options) -> IO(Unit):
@@ -12,10 +13,12 @@ def backend(+root: String, options: O.Options) -> IO(Unit):
 
 def test(+root: String, +options: O.Options) -> IO(Unit):
   O.Options{_, entry, _, +target, _, _, _} = options
-  Lex.select(IO(Unit), String.is_empty(entry), _ =>
-    do IO<Unit>:
-      Child.run([root ++ "/scripts/bend-tool","Assets","build",root])
-      Lex.select(IO(Unit), String.eq(target,"js"), _ => Tests.js(root), _ => Tests.native(root)), _ => backend(root,options))
+  do IO<Unit>:
+    app : String <- Project.root(root)
+    Lex.select(IO(Unit), String.is_empty(entry) && String.eq(app,root), _ =>
+      do IO<Unit>:
+        Child.run([root ++ "/scripts/bend-tool","Assets","build",root])
+        Lex.select(IO(Unit), String.eq(target,"js"), _ => Tests.js(root), _ => Tests.native(root)), _ => backend(root,options))
 
 def guide(+root: String) -> IO(Unit):
   +out = root ++ "/build/guide"

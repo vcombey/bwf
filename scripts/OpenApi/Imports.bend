@@ -13,3 +13,8 @@ def relative(xs: Doc.Fields, +dir: String) -> Doc.Fields:
   match xs:
     case (alias,Json.Str{path}) <> rest: (alias,Json.Str{Paths.relative(dir,path)}) <> relative(rest,dir)
     case _: []
+
+def named(xs: Doc.Fields) -> Doc.Fields:
+  match xs:
+    case Nil{}: []
+    case (+alias,_) <> rest: (alias,Json.Str{"Bwf." ++ alias}) <> named(rest)

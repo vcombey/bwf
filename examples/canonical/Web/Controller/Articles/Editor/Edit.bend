@@ -1,8 +1,8 @@
 import Base
 import Bwf.Db as Db
 import ../../../../Application/Journal.openapi.yaml as Api
-import ../../../../../../libs/sql/Sql.bend as Sql
-import ../../../../../../src/Bwf/Controller.bend as Controller
+import Bwf.Sql as Sql
+import Bwf.Controller as Controller
 import ../../../View/Editor.bsx as Editor
 
 def tag_names(tags: List<&2, Maybe<&2, String>>) -> List<&2, String>:

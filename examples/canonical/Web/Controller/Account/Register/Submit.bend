@@ -1,9 +1,9 @@
 import Base
 import ../../../../Application/Journal.openapi.yaml as Api
-import ../../../../../../src/Bwf/Contract.bend as Contract
-import ../../../../../../libs/sql/Sql.bend as Sql
-import ../../../../../../src/Bwf/Controller.bend as Controller
-import ../../../../../../src/Bwf/Auth.bend as Auth
+import Bwf.Contract as Contract
+import Bwf.Sql as Sql
+import Bwf.Controller as Controller
+import Bwf.Auth as Auth
 import ../../../../Application/AccountValidation.bend as Validation
 
 def registered(result: Sql.Outcome(Maybe<&2, String>), context: Controller.Context) -> IO(Api.RegisterResponse):

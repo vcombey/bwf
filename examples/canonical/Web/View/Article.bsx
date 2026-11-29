@@ -1,8 +1,8 @@
 import Base
-import ../../../../src/Bwf/AutoRefresh.bsx as AutoRefresh
+import Bwf.AutoRefresh as AutoRefresh
 import ../../Application/Journal.openapi.yaml as Api
-import ../../../../libs/http/Text.bend as Text
-import ../../../../libs/html/Html.bend as Html
+import Bwf.Text as Text
+import Bwf.Html as Html
 import ./Feed.bsx as Feed
 
 def edit_actions(+slug: Api.ArticleSlug, owner: Bool) -> Html.Html:

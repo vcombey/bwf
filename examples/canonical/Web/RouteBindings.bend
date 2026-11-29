@@ -1,8 +1,8 @@
 import Base
 import ../Application/Journal.openapi.yaml as Api
-import ../../../libs/http/Http.bend as Http
-import ../../../src/Bwf/Controller.bend as Controller
-import ../../../src/Bwf/Router.bend as Router
+import Bwf.Http as Http
+import Bwf.Controller as Controller
+import Bwf.Router as Router
 import ./Controller/Account/Login/Show.bend as LoginShow
 import ./Controller/Account/Login/Submit.bend as LoginSubmit
 import ./Controller/Account/Logout.bend as AccountLogout

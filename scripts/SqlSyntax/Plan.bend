@@ -62,7 +62,7 @@ def plan(+root: String, +entry: String, +dir: String, +scratch: String, +modern:
     Text.choose(List<&2,String>,api,Views.imports(libs),[]))
   Lex.select(IO(Unit),Bool.not(db || generated || modern) && String.is_empty(store), _ => IO.print(Json.quote(entry)), _ =>
     do IO<Unit>:
-      extra : List<&2,G.Node> <- G.walk(more,names(original),[])
+      extra : List<&2,G.Node> <- G.walk_with(more,names(original),[],root)
       +all : List<&2,G.Node> = List.append(&2,G.Node,original,extra)
       +base : String = ancestor(names(all),Paths.parts(Host.parent(entry)))
       +modules : List<&2,Views.Signature> = Views.declarations(original,Views.visible(original))
@@ -75,5 +75,5 @@ def plan(+root: String, +entry: String, +dir: String, +scratch: String, +modern:
 def run(+root: String, entry: String, dir: String, scratch: String, modern: String, store: String) -> IO(Unit):
   do IO<Unit>:
     +path : String <- Host.canonical_path(entry)
-    +nodes : List<&2,G.Node> <- G.walk([path],[],[])
+    +nodes : List<&2,G.Node> <- G.walk_with([path],[],[],root)
     plan(root,path,dir,scratch,String.eq(modern,"modern"),store,nodes,uses(nodes,False{},False{},False{}))

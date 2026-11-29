@@ -5,6 +5,7 @@ import ./Module.bend as Module
 import ./Parser.bend as P
 import ../Dialect/Source.bend as Source
 import ../Tooling/Host.bend as Host
+import ../Tooling/FrameworkImports.bend as Framework
 import ../Tooling/Syntax.bend as Lex
 import ../../libs/http/Text.bend as Text
 import ../../libs/json/Json.bend as Json
@@ -88,13 +89,19 @@ def node(parsed: Module.Scan, +path: String, source: String) -> IO(Node):
     return Node{path, source, syntax, records, imports}
 
 @unsafe
-def walk(pending: List<&2, String>, +seen: List<&2, String>, +nodes: List<&2, Node>) -> IO(List<&2, Node>):
+def walk_with(pending: List<&2, String>, +seen: List<&2, String>, +nodes: List<&2, Node>, +framework: String) -> IO(List<&2, Node>):
   match pending:
     case Nil{}: IO.pure(List<&2, Node>, List.reverse(&2, Node, nodes))
     case +path <> +rest:
-      Lex.select(IO(List<&2, Node>), List.contains(~String, ~String.eq, seen, path), _ => walk(rest, seen, nodes), _ =>
+      Lex.select(IO(List<&2, Node>), List.contains(~String, ~String.eq, seen, path), _ => walk_with(rest, seen, nodes, framework), _ =>
         do IO<List<&2, Node>>:
-          +raw : String <- SourceText.read(path, "Invalid UTF-8 in " ++ path)
+          text : String <- SourceText.read(path, "Invalid UTF-8 in " ++ path)
+          +raw : String = Framework.source(text,framework,Host.parent(path))
           parsed : Module.Scan <- parse(path, raw)
           +current : Node <- node(parsed, path, raw)
-          walk(List.append(&2, String, children(current), rest), path <> seen, current <> nodes))
+          walk_with(List.append(&2, String, children(current), rest), path <> seen, current <> nodes, framework))
+
+def walk(pending: List<&2, String>, seen: List<&2, String>, nodes: List<&2, Node>) -> IO(List<&2, Node>):
+  do IO<List<&2, Node>>:
+    framework : String <- Host.environment("BWF_FRAMEWORK_ROOT","")
+    walk_with(pending,seen,nodes,framework)

@@ -1,9 +1,9 @@
 import Base
 import ../../../Application/Journal.openapi.yaml as Api
-import ../../../../../libs/http/Text.bend as Text
-import ../../../../../libs/sql/Sql.bend as Sql
-import ../../../../../src/Bwf/Controller.bend as Controller
-import ../../../../../src/Bwf/Session.bend as Session
+import Bwf.Text as Text
+import Bwf.Sql as Sql
+import Bwf.Controller as Controller
+import Bwf.Session as Session
 import ../../Responses.bend as Responses
 import ../../View/Feed.bsx as Feed
 import ../../View/Profile.bsx as View

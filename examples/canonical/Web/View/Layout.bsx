@@ -1,10 +1,10 @@
 import Base
-import ../../../../src/Bwf/AutoRefresh.bsx as AutoRefresh
-import ../../../../src/Bwf/Htmx.bsx as Htmx
+import Bwf.AutoRefresh as AutoRefresh
+import Bwf.Htmx as Htmx
 import ../../Application/Journal.openapi.yaml as Api
-import ../../../../libs/http/Text.bend as Text
-import ../../../../libs/html/Html.bend as Html
-import ../../../../libs/http/Static.bend as Static
+import Bwf.Text as Text
+import Bwf.Html as Html
+import Bwf.Static as Static
 
 def default_layout(title: String, body: Html.Html) -> Html.Html:
   <html lang="en">
