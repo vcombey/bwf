@@ -17,11 +17,13 @@ type Redirect<-D: Data> is Data:
 
 def redirect(~D: Data, ~location: D -> String, value: Redirect<D>) -> IO(Controller.Response):
   match value:
-    case To{target}: IO.pure(Controller.Response, Controller.raw(Http.redirect(location(target))))
+    case To{target}:
+      do IO<Controller.Response>:
+        return Controller.raw(Http.redirect(location(target)))
     case SignIn{context, user, target}: Controller.sign_in(context, user, Controller.raw(Http.redirect(location(target))))
     case SignOut{context, target}: Controller.sign_out(context, Controller.raw(Http.redirect(location(target))))
 
-def finish(~A: Type, action: IO(A), encode: A -> IO(Controller.Response)) -> IO(Controller.Response):
+def finish(-A: Type, action: IO(A), encode: A -> IO(Controller.Response)) -> IO(Controller.Response):
   do IO<Controller.Response>:
     answer : A <- action
     encode(answer)
@@ -32,21 +34,25 @@ def Representation() -> Data:
 def representation_response(choice: Maybe<&2, Representation>, next: Representation -> IO(Controller.Response)) -> IO(Controller.Response):
   match choice:
     case Some{representation}: next(representation)
-    case None{}: IO.pure(Controller.Response, Controller.text(406, "Available response types: text/html, application/json"))
+    case None{}:
+      do IO<Controller.Response>:
+        return Controller.text(406, "Available response types: text/html, application/json")
 
 def with_representation(request: Http.Request, next: Representation -> IO(Controller.Response)) -> IO(Controller.Response):
   do IO<Controller.Response>:
     response : Controller.Response <- representation_response(Accept.preferred(Http.request_headers(request)), next)
     return Controller.with_header(Text.Field{"Vary", "Accept"}, response)
 
-def represent(format: Representation, status: U32, page: U32 -> Controller.Response, payload: U32 -> Controller.Response) -> Controller.Response:
+def NegotiatedBody(format: Representation, H: Type, J: Type) -> Type:
   match format:
-    case Accept.Html{}: page(status)
-    case Accept.Json{}: payload(status)
+    case Accept.Html{}: H
+    case Accept.Json{}: J
 
-def html_at(status: U32, view: String & Html.Html) -> Controller.Response:
-  (title, body) = view
-  Controller.WithStatus{status, Controller.render(title, body)}
+def html_at(status: U32, view: Html.Html) -> Controller.Response:
+  Controller.WithStatus{status, Controller.render(view)}
+
+def fragment_at(status: U32, body: Html.Html) -> Controller.Response:
+  Controller.WithStatus{status, Controller.render_fragment(body)}
 
 def fragment_requested(+request: Http.Request) -> Bool:
   String.eq(Text.value_or(Http.header(request, "hx-request"), ""), "true") &&
@@ -80,7 +86,9 @@ def negotiated_htmx(format: Representation, request: Http.Request, next: Bool ->
 def decoded(~A: Data, result: Result<&2, &2, String, A>, status: U32, next: A -> IO(Controller.Response)) -> IO(Controller.Response):
   match result:
     case Done{value}: next(value)
-    case Fail{reason}: IO.pure(Controller.Response, Controller.text(status, reason))
+    case Fail{reason}:
+      do IO<Controller.Response>:
+        return Controller.text(status, reason)
 
 type Visitor is Data:
   Visitor{config: Controller.Config, user: Maybe<&2, String>}
@@ -99,6 +107,12 @@ def with_visitor(cfg: Controller.Config, +request: Http.Request, next: Visitor -
 
 def json(status: U32, payload: Json.Json) -> Controller.Response:
   Controller.text_result(Json.render(payload), text => Controller.raw(Http.json(status, text)))
+
+def negotiated(~H: Type, ~J: Type, format: Representation, status: U32, body: NegotiatedBody(format, H, J),
+               html: U32 -> H -> Controller.Response, encode: J -> Json.Json) -> Controller.Response:
+  match format:
+    case Accept.Html{}: html(status, body)
+    case Accept.Json{}: json(status, encode(body))
 
 def json_as(status: U32, media: String, payload: Json.Json) -> Controller.Response:
   Controller.text_result(Json.render(payload), text => Controller.raw(Http.Response{status, [Text.Field{"Content-Type", media}], text}))

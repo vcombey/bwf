@@ -1,4 +1,4 @@
-{"version": "3.1.0", "models": ["Tags", "Mode", "Path"], "schemas": {"Tags": {"type": "array", "items": {"type": "string"}, "minItems": 1, "maxItems": 2, "uniqueItems": true}, "Mode": {"type": "string", "enum": ["", "ok", "long"], "minLength": 2, "maxLength": 3}, "Path": {"type": "string", "pattern": "^/v1/accounts"}}}
+{"version": "3.1.0", "models": ["Tags", "Mode", "Path", "Address", "Slug"], "schemas": {"Tags": {"type": "array", "items": {"type": "string"}, "minItems": 1, "maxItems": 2, "uniqueItems": true}, "Mode": {"type": "string", "enum": ["", "ok", "long"], "minLength": 2, "maxLength": 3}, "Path": {"type": "string", "pattern": "^/v1/accounts"}, "Address": {"type": "string", "not": {"type": "string", "enum": [".", "..", "new"]}}, "Slug": {"type": "string", "not": {"const": ".", "type": "string"}}}}
 [0, "{\"payload\": [\"a\"]}", {"payload": ["a"]}]
 [0, "{\"payload\": [\"b\", \"a\"]}", {"payload": ["b", "a"]}]
 [0, "{\"payload\": []}", null]
@@ -10,6 +10,12 @@
 [2, "{\"payload\": \"/v1/accounts\"}", {"payload": "/v1/accounts"}]
 [2, "{\"payload\": \"/v1/accounts/me\"}", {"payload": "/v1/accounts/me"}]
 [2, "{\"payload\": \"/v2/accounts\"}", null]
+[3, "{\"payload\": \"an-article\"}", {"payload": "an-article"}]
+[3, "{\"payload\": \".\"}", null]
+[3, "{\"payload\": \"..\"}", null]
+[3, "{\"payload\": \"new\"}", null]
+[4, "{\"payload\": \"a-slug\"}", {"payload": "a-slug"}]
+[4, "{\"payload\": \".\"}", null]
 [2, "{\"payload\": \"x/v1/accounts\"}", null]
 {"version": "3.1.0", "models": ["Exclusive", "Flag", "Level"], "schemas": {"Exclusive": {"type": "integer", "exclusiveMinimum": -3, "exclusiveMaximum": 2}, "Flag": {"type": "boolean", "const": false}, "Level": {"type": "integer", "enum": [-1, 0, 3], "minimum": 0}}}
 [0, "{\"payload\": -2}", {"payload": -2}]

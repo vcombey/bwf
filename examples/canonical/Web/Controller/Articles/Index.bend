@@ -10,7 +10,7 @@ import ../../View/Home.bsx as View
 
 def rendered(+destination: Api.Destination, rows: Sql.Outcome(List<&2, Api.ArticleView>), tags: Sql.Outcome(List<&2, String>), signed: Bool, label: String, page: U32) -> Api.FeedResponse:
   match rows tags:
-    case Done{items} Done{topics}: Api.Feed200{"Bwf / Journal", View.page(destination, items, topics, signed, label, page)}
+    case Done{items} Done{topics}: Api.Feed200{View.page(destination, items, topics, signed, label, page)}
     case _ _: Api.Feed500{"Request failed"}
 
 def feed_response(+destination: Api.Destination, fragment: Bool, rows: Sql.Outcome(List<&2, Api.ArticleView>), database: String, signed: Bool, label: String, page: U32) -> IO(Api.FeedResponse):

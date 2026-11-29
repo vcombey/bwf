@@ -6,12 +6,12 @@ import Bwf.Text as Text
 import Bwf.Html as Html
 import Bwf.Static as Static
 
-def default_layout(title: String, body: Html.Html) -> Html.Html:
+def default_layout(body: Html.Html) -> Html.Html:
   <html lang="en">
     <head>
       <meta charset="utf-8" />
       <meta name="viewport" content="width=device-width, initial-scale=1" />
-      <title>{title}</title>
+      <title>Bwf / Journal</title>
       <link rel="stylesheet" href={Static.asset_path("app.css")} />
       {Htmx.assets()}
       {AutoRefresh.assets()}

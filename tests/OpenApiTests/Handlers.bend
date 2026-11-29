@@ -36,5 +36,7 @@ def handlers(+root: String, +tmp: String) -> IO(Unit):
       V.Edit{"Api.Store201{record}", "Api.View200{\"invalid\"}", V.Error{"StoreResponse"}}])
     Host.command("cp", [fixtures ++ "/negotiation.json", tmp ++ "/negotiation.json"])
     negotiation : String <- Host.read(fixtures ++ "/negotiation.fixture.bend")
+    V.edits(driver, entry, negotiation, [
+      V.Edit{"Api.Preview200{\"JSON page\", headers}", "Api.Preview200{page(), headers}", V.Error{"String"}}])
     V.compile(driver, entry, negotiation, V.Output{"PASS negotiation for HTML, fragments, history restore, JSON and Auto Refresh"})
     IO.print("PASS OpenAPI exhaustive dispatch, typed replies, JSON request and response codecs")

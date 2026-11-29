@@ -55,8 +55,90 @@ def render_all(xs: List<&2, Html>) -> String:
 def render(html: Html) -> String:
   render_all([html])
 
+def flatten(nodes: List<&2, Html>) -> List<&2, Html>:
+  match nodes:
+    case Nil{}: []
+    case Fragment{children} <> rest: List.append(&2, Html, flatten(children), flatten(rest))
+    case node <> rest: node <> flatten(rest)
+
+def doctype() -> String:
+  "<!doctype html>"
+
+def document_nodes(nodes: List<&2, Html>) -> List<&2, Html>:
+  match nodes:
+    case Nil{}: []
+    case Trusted{+text} <> rest:
+      +tail = document_nodes(rest)
+      Text.choose(List<&2, Html>, String.eq(String.to_lower(String.trim(text)), doctype()), tail, Trusted{text} <> tail)
+    case Text{+text} <> rest:
+      +tail = document_nodes(rest)
+      Text.choose(List<&2, Html>, String.is_empty(String.trim(text)), tail, Text{text} <> tail)
+    case node <> rest: node <> document_nodes(rest)
+
+def document(html: Html) -> Html:
+  Fragment{Trusted{doctype()} <> document_nodes(flatten([html]))}
+
 def render_document(html: Html) -> String:
-  "<!doctype html>" ++ render(html)
+  render(document(html))
+
+def split_head(nodes: List<&2, Html>, head: List<&2, Html>, body: List<&2, Html>) -> List<&2, Html> & List<&2, Html>:
+  match nodes:
+    case Nil{}: (List.reverse(&2, Html, head), List.reverse(&2, Html, body))
+    case Element{"head", _, children} <> rest: split_head(rest, Fragment{children} <> head, body)
+    case node <> rest: split_head(rest, head, node <> body)
+
+def head_node(node: Html, +is_title: Bool, tail: Bool & List<&2, Html>) -> Bool & List<&2, Html>:
+  (+has_title, +nodes) = tail
+  (is_title || has_title, Text.choose(List<&2, Html>, is_title && has_title, nodes, node <> nodes))
+
+def head_contents(nodes: List<&2, Html>) -> Bool & List<&2, Html>:
+  match nodes:
+    case Nil{}: (False{}, [])
+    case Element{+tag, attributes, children} <> rest:
+      head_node(Element{tag, attributes, children}, String.eq(String.to_lower(tag), "title"), head_contents(rest))
+    case node <> rest: head_node(node, False{}, head_contents(rest))
+
+def head_element(attributes: List<&2, Text.Field>, nodes: List<&2, Html>) -> Html:
+  Element{"head", attributes, Pair.snd(Bool, List<&2, Html>, head_contents(flatten(nodes)))}
+
+def insert_head(additions: List<&2, Html>, nodes: List<&2, Html>, before: List<&2, Html>) -> List<&2, Html>:
+  match nodes:
+    case Nil{}: head_element([], additions) <> List.reverse(&2, Html, before)
+    case Element{"head", attributes, children} <> rest:
+      List.append(&2, Html, List.reverse(&2, Html, before), head_element(attributes, List.append(&2, Html, children, additions)) <> rest)
+    case node <> rest: insert_head(additions, rest, node <> before)
+
+def merge_document_head(additions: List<&2, Html>, nodes: List<&2, Html>) -> List<&2, Html>:
+  match nodes:
+    case Nil{}: []
+    case Element{"html", attributes, children} <> rest: Element{"html", attributes, insert_head(additions, flatten(children), [])} <> rest
+    case node <> rest: node <> merge_document_head(additions, rest)
+
+def composed(layout: Html -> Html, view: Html, parts: List<&2, Html> & List<&2, Html>) -> Html:
+  match parts:
+    case (Nil{}, _): layout(view)
+    case (head, body): Fragment{merge_document_head(head, flatten([layout(Fragment{body})]))}
+
+def document_root(nodes: List<&2, Html>) -> Bool:
+  match nodes:
+    case Element{tag, _, _} <> Nil{}: String.eq(String.to_lower(tag), "html")
+    case _: False{}
+
+def page_view(standalone: Bool, layout: Html -> Html, +view: Html) -> Html:
+  match standalone:
+    case True{}: view
+    case False{}: composed(layout, view, split_head(flatten([view]), [], []))
+
+def apply_layout(layout: Html -> Html, +view: Html) -> Html:
+  page_view(document_root(document_nodes(flatten([view]))), layout, view)
+
+def without_head(view: Html, parts: List<&2, Html> & List<&2, Html>) -> Html:
+  match parts:
+    case (Nil{}, _): view
+    case (_, body): Fragment{body}
+
+def fragment_body(+view: Html) -> Html:
+  without_head(view, split_head(flatten([view]), [], []))
 
 def script_defer(url: String) -> Html:
   Element{"script", [Text.Field{"defer", "defer"}, Text.Field{"src", url}], []}
@@ -65,6 +147,6 @@ def script_module(url: String) -> Html:
   Element{"script", [Text.Field{"type", "module"}, Text.Field{"src", url}], []}
 
 def page(title: String, body: List<&2, Html>) -> Html:
-  Fragment{[Trusted{"<!doctype html>"}, Element{"html", [Text.Field{"lang", "en"}], [
+  Fragment{[Trusted{doctype()}, Element{"html", [Text.Field{"lang", "en"}], [
     Element{"head", [], [Void{"meta", [Text.Field{"charset", "utf-8"}]}, Void{"meta", [Text.Field{"name", "viewport"}, Text.Field{"content", "width=device-width, initial-scale=1"}]}, Element{"title", [], [Text{title}]}]},
     Element{"body", [], body}]}]}

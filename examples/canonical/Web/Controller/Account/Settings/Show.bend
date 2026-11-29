@@ -6,7 +6,7 @@ import ../../../View/Account.bsx as AccountView
 
 def page(account: Sql.Outcome(Maybe<&2, Api.AccountSettings>)) -> Api.MemberPageResponse:
   match account:
-    case Done{Some{profile}}: Api.MemberPage200{"Settings", AccountView.settings(profile)}
+    case Done{Some{profile}}: Api.MemberPage200{AccountView.settings(profile)}
     case _: Api.MemberPage500{"Request failed"}
 
 def action(context: Controller.SignedIn) -> IO(Api.MemberPageResponse):

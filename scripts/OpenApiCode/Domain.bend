@@ -94,12 +94,23 @@ def string_list(xs: List<&2, Json.Json>) -> Bool:
     case Json.Str{_} <> rest: string_list(rest)
     case _: False{}
 
+def excluded_strings(fields: Doc.Fields) -> Result<&2, &2, String, List<&2, String>>:
+  match fields:
+    case ("const", Json.Str{s}) <> Nil{}: Done{[s]}
+    case ("enum", Json.Arr{+xs}) <> Nil{}:
+      result(List<&2, String>, string_list(xs), Doc.strings(xs), "Only a string const or string enum exclusion is supported")
+    case _: Fail{"Only a string const or string enum exclusion is supported"}
+
+def exclusion_fields(kind: Json.Json, fields: Doc.Fields) -> Result<&2, &2, String, List<&2, String>>:
+  match kind:
+    case Json.Str{"string"}: excluded_strings(Doc.without(fields, "type"))
+    case _: excluded_strings(fields)
+
 def exclusions(value: Maybe<&2, Json.Json>) -> Result<&2, &2, String, List<&2, String>>:
   match value:
     case None{}: Done{[]}
-    case Some{Json.Obj{("const", Json.Str{s}) <> Nil{}}}: Done{[s]}
-    case Some{Json.Obj{("enum", Json.Arr{+xs}) <> Nil{}}}:
-      result(List<&2, String>, string_list(xs), Doc.strings(xs), "Only a string const or string enum exclusion is supported")
+    case Some{Json.Obj{+fields}}:
+      exclusion_fields(Doc.get(Json.Obj{fields}, "type"), fields)
     case _: Fail{"Only a string const or string enum exclusion is supported"}
 
 type Rule is Data:

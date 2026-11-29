@@ -19,8 +19,11 @@ def form(article: Maybe<&2, Api.ArticleSlug>, title: String, description: String
     case Some{slug}:
       <form method="post" action={url("/editor/{slug}")}>{fields(title, description, body, tags)}</form>
 
-def page(heading: String, article: Maybe<&2, Api.ArticleSlug>, title: String, description: String, body: String, tags: String) -> Html.Html:
-  <section class="form-page">
-    <h1>{heading}</h1>
-    {form(article, title, description, body, tags)}
-  </section>
+def page(+heading: String, article: Maybe<&2, Api.ArticleSlug>, title: String, description: String, body: String, tags: String) -> Html.Html:
+  <>
+    <head><title>{heading}</title></head>
+    <section class="form-page">
+      <h1>{heading}</h1>
+      {form(article, title, description, body, tags)}
+    </section>
+  </>

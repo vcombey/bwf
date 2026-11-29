@@ -1,5 +1,6 @@
 import Base
 import ../libs/http/Http.bend as Http
+import ../libs/html/Html.bend as Html
 import ../src/Bwf/Server.bend as Server
 import ../src/Bwf/Controller.bend as Controller
 import ../src/Bwf/Router.bend as Router
@@ -7,19 +8,25 @@ import ./Guide.openapi.yaml as Api
 import ./View.bsx as View
 
 def index(config: Controller.Config) -> IO(Api.IndexResponse):
-  IO.pure(Api.IndexResponse, Api.Index200{"Le guide Bwf", View.index()})
+  do IO<Api.IndexResponse>:
+    return Api.Index200{View.index()}
 
-def chapter_response(page: Maybe<&2, View.Page>) -> IO(Api.ChapterResponse):
+def chapter_response(page: Maybe<&2, Html.Html>) -> IO(Api.ChapterResponse):
   match page:
-    case Some{View.Page{title, body}}: IO.pure(Api.ChapterResponse, Api.Chapter200{title, body})
-    case None{}: IO.pure(Api.ChapterResponse, Api.Chapter404{"Chapitre introuvable", View.missing()})
+    case Some{view}:
+      do IO<Api.ChapterResponse>:
+        return Api.Chapter200{view}
+    case None{}:
+      do IO<Api.ChapterResponse>:
+        return Api.Chapter404{View.missing()}
 
 def chapter(config: Controller.Config, slug: Api.ChapterSlugSegment) -> IO(Api.ChapterResponse):
   chapter_response(View.chapter(Api.encode_ChapterSlugSegment(slug)))
 
 def search(config: Controller.Config, query: Api.SearchQuery) -> IO(Api.SearchResponse):
   Api.SearchQuery{term} = query
-  IO.pure(Api.SearchResponse, Api.Search200{"Recherche", View.search(term)})
+  do IO<Api.SearchResponse>:
+    return Api.Search200{View.search(term)}
 
 def handler(op: Api.Operation) -> Api.Handler(op):
   match op:

@@ -25,7 +25,7 @@ def revision(raw: String) -> Result<&2, &2, String, U32>:
     return get_revision(h)
 
 def print_headers(row: Controller.Response) -> IO(Unit):
-  IO.print(Http.render(Controller.finish(~(title => body => body), row), False{}))
+  IO.print(Http.render(Controller.finish(~(body => body), row), False{}))
 
 def checked(link: Result<&2, &2, String, Api.Find200HeadersLinkValue>) -> IO(Unit):
   match link:

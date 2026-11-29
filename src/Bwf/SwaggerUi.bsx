@@ -4,12 +4,19 @@ import ../../libs/http/Static.bend as Static
 import ../../libs/html/Html.bend as Html
 
 def view_with_methods(document: String, methods: List<&2, String>) -> Html.Html:
-  <>
-    <link rel="stylesheet" href={Static.asset_path("swagger-ui/swagger-ui.css")} />
-    <div id="swagger-ui" data-openapi={document} data-submit-methods={String.join(methods, " ")}></div>
-    {Html.script_defer(Static.asset_path("swagger-ui/swagger-ui-bundle.js"))}
-    {Html.script_defer(Static.asset_path("swagger-ui/swagger-ui-init.js"))}
-  </>
+  <html lang="en">
+    <head>
+      <meta charset="utf-8" />
+      <meta name="viewport" content="width=device-width, initial-scale=1" />
+      <title>API documentation</title>
+      <link rel="stylesheet" href={Static.asset_path("swagger-ui/swagger-ui.css")} />
+    </head>
+    <body>
+      <div id="swagger-ui" data-openapi={document} data-submit-methods={String.join(methods, " ")}></div>
+      {Html.script_defer(Static.asset_path("swagger-ui/swagger-ui-bundle.js"))}
+      {Html.script_defer(Static.asset_path("swagger-ui/swagger-ui-init.js"))}
+    </body>
+  </html>
 
 def view(document: String) -> Html.Html:
   view_with_methods(document, [])

@@ -55,8 +55,12 @@ def follow_author(name: Result<&2, &2, String, Api.Username>, following: Bool, o
     case Fail{_}: <></>
 
 def content(+slug: Api.ArticleSlug, article: Api.ArticleView, rows: List<&2, Api.Comment>, +signed: Bool) -> Html.Html:
-  Api.ArticleView{Api.Article{_, title, description, body, Api.ArticleAuthor{+username, following}, tags, favorites_count, favorited}, published, +owner} = article
+  Api.ArticleView{Api.Article{_, +title, +description, body, Api.ArticleAuthor{+username, following}, tags, favorites_count, favorited}, published, +owner} = article
   <>
+    <head>
+      <title>{title}</title>
+      <meta name="description" content={description} />
+    </head>
     {AutoRefresh.watch_page()}
     <header class="journal-hero article-hero">
       <h1>{title}</h1>

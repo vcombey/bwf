@@ -151,7 +151,7 @@ def select(routes: List<&1, Candidate>, method: String) -> IO(Controller.Respons
     case Candidate{verb, +pattern, run} <> rest:
       respond(select_method(Candidate{verb, pattern, run} <> rest, pattern, method))
 
-def dispatch(~layout: String -> Html.Html -> Html.Html, endpoints: List<&1, Endpoint>, config: Controller.Config, +request: Http.Request) -> IO(Http.Response):
+def dispatch(~layout: Html.Html -> Html.Html, endpoints: List<&1, Endpoint>, config: Controller.Config, +request: Http.Request) -> IO(Http.Response):
   do IO<Http.Response>:
     response : Controller.Response <- select(candidates(endpoints, config, request, String.split(Http.request_path(request), '/')), Http.request_method(request))
     Controller.finish_live(~layout, response)

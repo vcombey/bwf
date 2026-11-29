@@ -59,12 +59,13 @@ def captures(parameters: List<&2, Params.Parameter>, +index: Nat, +signature: Bo
       Text.choose(String, signature, Params.type_for(kind, required, repeated), "v" ++ Nat.show(index)) <>
         captures(rest, Nat.add(index, 1n), signature)
 
-def args(+signature: Bool, +policy: Access, path: List<&2, Params.Parameter>, htmx: Bool, query: Bool, headers: Bool,
+def args(+signature: Bool, +policy: Access, path: List<&2, Params.Parameter>, htmx: Bool, negotiated: Bool, query: Bool, headers: Bool,
          entity: Body, +name: String) -> String:
   +sep = Text.choose(String, signature, " -> ", ", ")
   ctx = Text.choose(String, signature, context(policy), context_arg(policy))
+  format = Text.choose(List<&2, String>, negotiated, [Text.choose(String, signature, "@representation:Contract.Representation", "representation")], [])
   fragment = Text.choose(List<&2, String>, htmx, [Text.choose(String, signature, "Bool", "fragment")], [])
-  first = String.join(ctx <> List.append(&2, String, fragment, captures(path, 0n, signature)), sep)
+  first = String.join(ctx <> List.concat(&2, String, [format, fragment, captures(path, 0n, signature)]), sep)
   q = add_arg(first, Text.choose(String, signature, name ++ "Query", "query"), query, sep)
   h = add_arg(q, Text.choose(String, signature, name ++ "RequestHeaders", "headers"), headers, sep)
   +b = body_arg(entity, signature)
@@ -104,7 +105,7 @@ def wrap_response(htmx: Bool, negotiated: Bool, response: String) -> String:
   match htmx negotiated:
     case True{} True{}:
       "Contract.with_representation(wire, +representation => Contract.negotiated_htmx(representation, wire, fragment => " ++ response ++ "))"
-    case False{} True{}: "Contract.with_representation(wire, representation => " ++ response ++ ")"
+    case False{} True{}: "Contract.with_representation(wire, +representation => " ++ response ++ ")"
     case True{} False{}: "+fragment = Contract.fragment_requested(wire)\n  Contract.htmx_response(fragment, " ++ response ++ ")"
     case False{} False{}: response
 
@@ -116,9 +117,10 @@ def adapter(+symbol: String, +reply: String, +policy: Access, +entity: Body, +pa
   +name = Routes.uppercase_first(symbol)
   +has_path = Bool.not(List.is_empty(&2, Params.Parameter, path))
   +path_type = Text.choose(String, has_path, name ++ "Path", "Unit")
-  +signature = args(True{}, policy, path, htmx, query, headers, entity, name) ++ " -> IO(" ++ reply ++ ")"
-  encode = Text.choose(String, negotiated, "result => render_" ++ reply ++ "(result, representation)", "render_" ++ reply)
-  call = "Contract.finish(~" ++ reply ++ ", handler(" ++ args(False{}, policy, path, htmx, query, headers, entity, name) ++ "), " ++ encode ++ ")"
+  +response_type = reply ++ Text.choose(String, negotiated, "<representation>", "")
+  +signature = args(True{}, policy, path, htmx, negotiated, query, headers, entity, name) ++ " -> IO(" ++ response_type ++ ")"
+  encode = Text.choose(String, negotiated, "result => render_" ++ reply ++ "(representation, result)", "render_" ++ reply)
+  call = "Contract.finish(" ++ response_type ++ ", handler(" ++ args(False{}, policy, path, htmx, negotiated, query, headers, entity, name) ++ "), " ++ encode ++ ")"
   with_headers = decode_part(headers, name ++ "RequestHeaders", "Http.request_headers(wire)", "headers",
     authorize(entity, policy, decode_body(entity, call)))
   response = decode_part(query, name ++ "Query", "Http.request_query(wire)", "query", with_headers)

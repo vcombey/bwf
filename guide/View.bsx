@@ -6,13 +6,13 @@ import ./Guide.openapi.yaml as Api
 import ./Book.bend as Book
 import ./Catalog.bend as Catalog
 
-def layout(title: String, body: Html.Html) -> Html.Html:
+def layout(body: Html.Html) -> Html.Html:
   <html lang="fr">
     <head>
       <meta charset="utf-8" />
       <meta name="viewport" content="width=device-width, initial-scale=1" />
       <link rel="icon" href="data:," />
-      <title>{title ++ " · Bwf"}</title>
+      <title>Bwf</title>
       <link rel="stylesheet" href={Static.asset_path("guide.css")} />
       {Html.script_module(Static.asset_path("guide.mjs"))}
     </head>
@@ -91,7 +91,10 @@ def index() -> Html.Html:
     <p>Bwf est un framework web pour Bend. Le serveur reçoit une adresse, lit des données et envoie du HTML que le navigateur peut afficher. Le Journal, la petite revue livrée avec Bwf, nous servira à suivre ce trajet. Vous pourrez modifier sa présentation, essayer une règle de validation et observer ce qui passe entre deux fenêtres. Les exemples partent du dépôt Bwf et de Bend 2.0.20.</p>
     <a class="start" href={Api.url_chapter(Api.ChapterSlugSegment{"installation", Unit{}})}>Lancer le Journal</a>
     <div class="stages">{stages(part_list)}</div><p>Les exemples suivent la révision <code>410fea1</code> du Journal, qui utilise les WebSockets pour les vues en direct.</p></> : Html.Html}
-  frame("", content, <nav aria-label="Parcours"><h2>Parcours de lecture</h2><ul>{stage_links(Catalog.parts())}</ul></nav>)
+  <>
+    <head><title>Le guide Bwf · Bwf</title></head>
+    {frame("", content, <nav aria-label="Parcours"><h2>Parcours de lecture</h2><ul>{stage_links(Catalog.parts())}</ul></nav>)}
+  </>
 
 def sections(items: List<&2, Book.Section>) -> Html.Html:
   match items:
@@ -121,14 +124,14 @@ def all_chapters(parts: List<&2, Book.Part>) -> List<&2, Book.Chapter>:
     case Book.Part{_, _, chapters} <> rest: List.append(&2, Book.Chapter, chapters, all_chapters(rest))
 
 def read_chapter(ch: Book.Chapter, prev: Maybe<&2, Book.Chapter>, next: Maybe<&2, Book.Chapter>) -> Html.Html:
-  Book.Chapter{slug, title, intro, +items} = ch
+  Book.Chapter{slug, +title, intro, +items} = ch
   content = {<><a class="context" href={url("/")}>Guide Bwf</a><h1>{title}</h1><p class="lede">{intro}</p>
     {sections(items)}
     <nav class="pager" aria-label="Suite du parcours">{neighbor("Précédent", prev)}{neighbor("Suivant", next)}</nav></> : Html.Html}
-  frame(Api.encode_ChapterSlugSegment(slug), content, <nav aria-label="Dans ce chapitre"><h2>Dans ce chapitre</h2><ul>{outline(items)}</ul></nav>)
-
-type Page is Data:
-  Page{title: String, body: Html.Html}
+  <>
+    <head><title>{title ++ " · Bwf"}</title></head>
+    {frame(Api.encode_ChapterSlugSegment(slug), content, <nav aria-label="Dans ce chapitre"><h2>Dans ce chapitre</h2><ul>{outline(items)}</ul></nav>)}
+  </>
 
 type Position is Data:
   Position{current: Book.Chapter, previous: Maybe<&2, Book.Chapter>, next: Maybe<&2, Book.Chapter>}
@@ -140,18 +143,19 @@ def find_chapter(chapters: List<&2, Book.Chapter>, +slug: String, prev: Maybe<&2
       Book.Chapter{id, _, _, _} = ch
       Text.choose(Maybe<&2, Position>, String.eq(Api.encode_ChapterSlugSegment(id), slug), Some{Position{ch, prev, first(rest)}}, find_chapter(rest, slug, Some{ch}))
 
-def at_position(position: Maybe<&2, Position>) -> Maybe<&2, Page>:
+def at_position(position: Maybe<&2, Position>) -> Maybe<&2, Html.Html>:
   match position:
     case None{}: None{}
-    case Some{Position{+ch, prev, next}}:
-      Book.Chapter{_, title, _, _} = ch
-      Some{Page{title, read_chapter(ch, prev, next)}}
+    case Some{Position{ch, prev, next}}: Some{read_chapter(ch, prev, next)}
 
-def chapter(slug: String) -> Maybe<&2, Page>:
+def chapter(slug: String) -> Maybe<&2, Html.Html>:
   at_position(find_chapter(all_chapters(Catalog.parts()), slug, None{}))
 
 def missing() -> Html.Html:
-  frame("", <><h1>Chapitre introuvable</h1><p><a href={url("/")}>Retrouver le parcours de lecture</a></p></>, <></>)
+  <>
+    <head><title>Chapitre introuvable · Bwf</title></head>
+    {frame("", <><h1>Chapitre introuvable</h1><p><a href={url("/")}>Retrouver le parcours de lecture</a></p></>, <></>)}
+  </>
 
 def words(nodes: List<&2, Html.Html>) -> String:
   match nodes:
@@ -201,4 +205,7 @@ def search_page(empty: Bool, +term: String) -> Html.Html:
 
 def search(query: Maybe<&2, String>) -> Html.Html:
   +term = String.trim(Text.value_or(query, ""))
-  search_page(String.is_empty(term), term)
+  <>
+    <head><title>Recherche · Bwf</title></head>
+    {search_page(String.is_empty(term), term)}
+  </>

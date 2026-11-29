@@ -8,7 +8,7 @@ import ../libs/http/Http.bend as Http
 import ../libs/openapi/Url.bend as Url
 import ../libs/sql/Sql.bend as Sql
 
-def layout(title: String, body: Html.Html) -> Html.Html:
+def layout(body: Html.Html) -> Html.Html:
   Html.Element{"html", [], [Html.Element{"head", [], [Live.assets()]}, Html.Element{"body", [], [body]}]}
 
 def show_count(outcome: Sql.Outcome(Sql.Integer)) -> Html.Html:
@@ -66,7 +66,7 @@ def route(+db: String, path: String, slug: String) -> IO(Http.Response):
       do IO<Http.Response>:
         left : Html.Html <- comments(db)
         right : Html.Html <- articles(db)
-        Controller.finish_live(~layout, Controller.render("Live views", Html.Fragment{[Live.watch_page(), Html.Element{"div", [Text.Field{"id", "comments"}], [left]}, right]}))
+        Controller.finish_live(~layout, Controller.render(Html.Fragment{[Html.Element{"head", [], [Html.Element{"title", [], [Html.Text{"Live views"}]}]}, Live.watch_page(), Html.Element{"div", [Text.Field{"id", "comments"}], [left]}, right]}))
     case _: IO.pure(Http.Response, Http.text(404, "Not found"))
 
 def app(db: String, request: Http.Request) -> IO(Http.Response):

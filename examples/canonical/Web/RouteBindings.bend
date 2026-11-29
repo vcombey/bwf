@@ -36,7 +36,7 @@ def handler(op: Api.Operation) -> Api.Handler(op):
   match op:
     case Api.OnHome{}: ArticleIndex.action
     case Api.OnHealth{}: HealthCheck.action
-    case Api.OnSwagger{}: Swagger.action
+    case Api.OnSwagger{}: context => Swagger.action()
     case Api.OnEditor{}: EditorShow.action
     case Api.OnNewArticle{}: EditorNew.action
     case Api.OnSettings{}: SettingsShow.action

@@ -21,16 +21,16 @@ type SignedIn is Data:
   SignedIn{database: String, user_id: String, session: Session.Session}
 
 type Response is Data:
-  Page{title: String, body: Html.Html, headers: List<&2, Text.Field>, csrf: Maybe<&2, String>}
+  Page{body: Html.Html, headers: List<&2, Text.Field>, csrf: Maybe<&2, String>}
   Fragment{body: Html.Html, headers: List<&2, Text.Field>, csrf: Maybe<&2, String>}
   WithStatus{status: U32, response: Response}
   Raw{response: Http.Response}
 
-def render(title: String, body: Html.Html) -> Response:
-  Page{title, body, [], None{}}
+def render(view: Html.Html) -> Response:
+  Page{view, [], None{}}
 
 def render_fragment(body: Html.Html) -> Response:
-  Fragment{body, [], None{}}
+  Fragment{Html.fragment_body(body), [], None{}}
 
 def raw(response: Http.Response) -> Response:
   Raw{response}
@@ -42,29 +42,34 @@ def at_status(status: U32, response: Http.Response) -> Http.Response:
   Http.Response{_, headers, body} = response
   Http.Response{status, headers, body}
 
-def finish(~layout: String -> Html.Html -> Html.Html, response: Response) -> Http.Response:
+def prepare_page(layout: Html.Html -> Html.Html, view: Html.Html, csrf: Maybe<&2, String>) -> Html.Html:
+  Html.document(Csrf.protect_page(csrf, Html.apply_layout(layout, view)))
+
+def finish(~layout: Html.Html -> Html.Html, response: Response) -> Http.Response:
   match response:
     case WithStatus{status, inner}: at_status(status, finish(~layout, inner))
-    case Page{title, body, headers, csrf}:
-      Http.with_headers(headers, Http.html(200, Html.render_document(Csrf.protect_page(csrf, layout(title, body)))))
+    case Page{body, headers, csrf}:
+      Http.with_headers(headers, Http.html(200, Html.render(prepare_page(layout, body, csrf))))
     case Fragment{body, headers, csrf}: Http.with_headers(headers, Http.html(200, Html.render(Csrf.protect_page(csrf, body))))
     case Raw{wire}: wire
 
-def finish_live(~layout: String -> Html.Html -> Html.Html, response: Response) -> IO(Http.Response):
+def finish_live(~layout: Html.Html -> Html.Html, response: Response) -> IO(Http.Response):
   match response:
     case WithStatus{status, inner}:
       do IO<Http.Response>:
         wire : Http.Response <- finish_live(~layout, inner)
         return at_status(status, wire)
-    case Page{title, body, headers, csrf}:
+    case Page{body, headers, csrf}:
       do IO<Http.Response>:
-        wire : Http.Response <- LiveView.render("<!doctype html>", Csrf.protect_page(csrf, layout(title, body)))
+        wire : Http.Response <- LiveView.render("", prepare_page(layout, body, csrf))
         return Http.with_headers(headers, wire)
     case Fragment{body, headers, csrf}:
       do IO<Http.Response>:
         wire : Http.Response <- LiveView.render("", Csrf.protect_page(csrf, body))
         return Http.with_headers(headers, wire)
-    case Raw{wire}: IO.pure(Http.Response, wire)
+    case Raw{wire}:
+      do IO<Http.Response>:
+        return wire
 
 def split_vary(+field: Text.Field, tail: List<&2, String> & List<&2, Text.Field>) -> List<&2, String> & List<&2, Text.Field>:
   Text.Field{name, value} = field
@@ -107,14 +112,14 @@ def response_header(+field: Text.Field, headers: List<&2, Text.Field>) -> List<&
 def with_header(field: Text.Field, response: Response) -> Response:
   match response:
     case WithStatus{status, inner}: WithStatus{status, with_header(field, inner)}
-    case Page{title, body, headers, csrf}: Page{title, body, response_header(field, headers), csrf}
+    case Page{body, headers, csrf}: Page{body, response_header(field, headers), csrf}
     case Fragment{body, headers, csrf}: Fragment{body, response_header(field, headers), csrf}
     case Raw{Http.Response{status, headers, body}}: raw(Http.Response{status, response_header(field, headers), body})
 
 def response_headers(response: Response) -> List<&2, Text.Field>:
   match response:
     case WithStatus{_, inner}: response_headers(inner)
-    case Page{title, body, headers, csrf}: headers
+    case Page{body, headers, csrf}: headers
     case Fragment{body, headers, csrf}: headers
     case Raw{Http.Response{status, headers, body}}: headers
 
@@ -124,7 +129,7 @@ def has_session_cookie(response: Response) -> Bool:
 def with_csrf(token: Maybe<&2, String>, response: Response) -> Response:
   match response:
     case WithStatus{status, inner}: WithStatus{status, with_csrf(token, inner)}
-    case Page{title, body, headers, old}: Page{title, body, headers, token}
+    case Page{body, headers, old}: Page{body, headers, token}
     case Fragment{body, headers, old}: Fragment{body, headers, token}
     case Raw{wire}: raw(wire)
 

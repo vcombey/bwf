@@ -17,7 +17,7 @@ def rendered(fragment: Bool, +username: Api.Username, rows: Sql.Outcome(List<&2,
   match fragment rows:
     case _ Fail{_}: Api.ProfilePage500{"Request failed"}
     case True{} Done{items}: Api.ProfilePage200Fragment{Feed.list(feed_destination(favorites, username), items, Bool.not(String.is_empty(viewer)), page)}
-    case False{} Done{items}: Api.ProfilePage200{"Profile • Journal", View.page(feed_destination(favorites, username), username, profile, items, Bool.not(String.is_empty(viewer)), page)}
+    case False{} Done{items}: Api.ProfilePage200{View.page(feed_destination(favorites, username), username, profile, items, Bool.not(String.is_empty(viewer)), page)}
 
 def found(fragment: Bool, profile: Sql.Outcome(Maybe<&2, Api.Profile>), database: String, +viewer: String, +username: Api.Username, +favorites: Bool, +page: U32) -> IO(Api.ProfilePageResponse):
   match profile:

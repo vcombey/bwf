@@ -4,4 +4,5 @@ import Bwf.Controller as Controller
 import ../../../View/Account.bsx as AccountView
 
 def action(context: Controller.Context) -> IO(Api.AccountPageResponse):
-  IO.pure(Api.AccountPageResponse, Api.AccountPage200{"Sign in", AccountView.login()})
+  do IO<Api.AccountPageResponse>:
+    return Api.AccountPage200{AccountView.login()}

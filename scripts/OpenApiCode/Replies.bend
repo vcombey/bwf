@@ -61,8 +61,8 @@ def body(+media: String, +code: String, typ: String, encoder: String) -> Body:
     case "redirect": Body{"target: Contract.Redirect<Destination>", "v", "Contract.redirect(~Destination, ~location, v)"}
     case "": Body{"", "", "Contract.empty(" ++ code ++ ")"}
     case "text/html":
-      +render : String = "Controller.render(name, body)"
-      Body{"title: String, body: Html.Html","name, body", Text.choose(String,String.eq(code,"200"),render,"Controller.WithStatus{" ++ code ++ ", " ++ render ++ "}")}
+      +render : String = "Controller.render(body)"
+      Body{"body: Html.Html","body", Text.choose(String,String.eq(code,"200"),render,"Controller.WithStatus{" ++ code ++ ", " ++ render ++ "}")}
     case "text/plain": Body{"text: String","v","Controller.text(" ++ code ++ ", v)"}
     case _:
       fn = Text.choose(String, String.eq(String.to_lower(media),"application/json"), "Contract.json(" ++ code,
@@ -70,7 +70,7 @@ def body(+media: String, +code: String, typ: String, encoder: String) -> Body:
       Body{"value: " ++ typ, "v", fn ++ ", (" ++ encoder ++ ")(v))"}
 
 def pure_response(expr: String) -> String:
-  "IO.pure(Controller.Response, " ++ expr ++ ")"
+  "do IO<Controller.Response>: return " ++ expr
 
 def with_headers(+expr: String, +name: String, redirect: Bool) -> String:
   match redirect:
@@ -99,13 +99,11 @@ def html_variants(enabled: Bool, tag: String, status: String, headers: String, +
         "Controller.WithStatus{" ++ code ++ ", Controller.render_fragment(body)}")
       [variant(Body{"body: Html.Html","body",render},tag ++ "Fragment",status,headers,False{}), page]
 
-def negotiated_variant(tag: String, status: String, headers: String, code: String, typ: String, encoder: String, +fragment: Bool) -> Json.Json:
-  html = Text.choose(String,fragment,"Html.Html","(String & Html.Html)")
-  page = Text.choose(String,fragment,"s => Controller.WithStatus{s, Controller.render_fragment(html(Unit{}))}","s => Contract.html_at(s, html(Unit{}))")
-  payload = "s => Contract.json(s, (" ++ encoder ++ ")(json(Unit{})))"
-  expr = "Contract.represent(representation, " ++ code ++ ", " ++ page ++ ", " ++ payload ++ ")"
-  fields = "html: Unit -> " ++ html ++ ", json: Unit -> " ++ typ
-  Json.Arr{List.append(&2,Json.Json,Doc.items(variant(Body{fields,"html, json",expr},tag,status,headers,False{})),[Json.Boolean{True{}}])}
+def negotiated_variant(tag: String, status: String, headers: String, code: String, +typ: String, encoder: String, +fragment: Bool) -> Json.Json:
+  render = Text.choose(String,fragment,"Contract.fragment_at","Contract.html_at")
+  expr = "Contract.negotiated(~Html.Html, ~" ++ typ ++ ", representation, " ++ code ++ ", body, " ++ render ++ ", " ++ encoder ++ ")"
+  field = "body: Contract.NegotiatedBody(representation, Html.Html, " ++ typ ++ ")"
+  Json.Arr{List.append(&2,Json.Json,Doc.items(variant(Body{field,"body",expr},tag,status,headers,False{})),[Json.Boolean{True{}}])}
 
 def response_variants(+tag: String, +sn: String, +hn: String, +code: String, +media: String, +typ: String, +encoder: String, htmx: Bool) -> List<&2, Json.Json>:
   match media:

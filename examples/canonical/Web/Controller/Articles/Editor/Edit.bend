@@ -16,7 +16,7 @@ def editable(slug: Api.ArticleSlug, result: Sql.Outcome(Maybe<&2, Db.Article>)) 
     case Fail{_}: Api.EditorPage500{"Request failed"}
     case Done{Some{+article}}:
       tags = String.join(tag_names(Db.Article.tags(article)), ",")
-      Api.EditorPage200{"Edit article", Editor.page("Edit article", Some{slug},
+      Api.EditorPage200{Editor.page("Edit article", Some{slug},
         Db.Article.title(article), Db.Article.description(article), Db.Article.body(article), tags)}
     case Done{None{}}: Api.EditorPage404{"Article not found or not owned by you"}
 

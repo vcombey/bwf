@@ -8,6 +8,7 @@ def public_path(name: String) -> String:
   match name:
     case "Text": "libs/http/Text.bend"
     case "Http": "libs/http/Http.bend"
+    case "Accept": "libs/http/Accept.bend"
     case "Static": "libs/http/Static.bend"
     case "Html": "libs/html/Html.bend"
     case "Json": "libs/json/Json.bend"

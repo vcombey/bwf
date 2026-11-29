@@ -130,7 +130,7 @@ tests/run-bend OpenApiTests handlers
 1. Add a GET operation with a `200` HTML response to your OpenAPI file.
    Choose its path and set `x-bwf-access` to `public` for unauthenticated access
    or `signed-in` to require a session with a signed-in user.
-2. In your route bindings, import `src/Bwf/SwaggerUi.bsx` and return
+2. In your action, import `Bwf.SwaggerUi` and return
    `SwaggerUi.view(Api.document_json())` as the body of the operation's HTML
    response. To enable **Try it out** for specific HTTP methods, use
    `SwaggerUi.view_with_methods(Api.document_json(), ["GET"])` with your list.
@@ -138,10 +138,11 @@ tests/run-bend OpenApiTests handlers
    In the Journal, visit [`/docs`](http://127.0.0.1:18088/docs) and try
    `GET /healthz`. The response is `200` with body `ok`.
 
-Swagger UI receives the full contract in the HTML response and loads its
-JavaScript and CSS from the same origin. For clients that need raw JSON, you
-can declare a separate GET operation returning `Api.document_json()` as
-`application/json` and give that operation its own `x-bwf-access` policy.
+The Swagger view supplies its own `<html>` root, and Bwf renders it directly
+through the same router as your other pages. It loads its JavaScript and CSS
+from the same origin and embeds the full contract in the HTML response. To
+serve the raw JSON too, declare a separate GET operation that returns
+`Api.document_json()` as `application/json` and set its `x-bwf-access` policy.
 
 [Journal contract](../examples/canonical/Application/Journal.openapi.yaml) ·
 [Journal route bindings](../examples/canonical/Web/RouteBindings.bend)
@@ -150,18 +151,23 @@ can declare a separate GET operation returning `Api.document_json()` as
 
 Declare `text/html` and `application/json` under the same status in
 `responses`. Set the HTML schema to `type: string` and supply the schema of
-the JSON value. The generated response constructor takes two functions.
-For example, the Journal reads an article once and passes two functions to
-`Api.ArticlePage200`.
-The HTML function returns a page title and BSX content. The JSON function
-returns the type generated from the OpenAPI schema. Bwf calls only the selected
-function.
+the JSON value. Bwf passes the negotiated format to your action after its
+context. Import `Bwf.Accept` and match on `Accept.Html{}` or `Accept.Json{}`.
+The return type takes the format as a parameter, for example
+`IO(Api.ArticlePageResponse<format>)`.
+
+Return the status constructor with the body for the selected format. In the
+Journal, `Api.ArticlePage200` takes the BSX view in the HTML branch and an
+`Api.Article` in the JSON branch. Put the title and other page metadata in
+the view’s `<head>`. You can do work specific to a format inside its branch.
+The Journal loads comments for HTML.
 
 Bwf honors `Accept` weights and media ranges, with HTML as the default when
 there is no preference between the two. If neither representation is acceptable,
 Bwf returns `406` before running the action. It adds `Accept` to `Vary`.
-For an operation with `x-bwf-htmx: true`, the fragment constructor takes an
-HTML function returning just the fragment and the same typed JSON function.
+For an operation with `x-bwf-htmx: true`, Bwf passes the fragment flag after
+the format. Return the fragment constructor with the partial HTML when the
+HTML request asks for a fragment.
 
 Try the two representations at the same Journal URL. Replace `ARTICLE_SLUG`
 with the slug of an existing article.

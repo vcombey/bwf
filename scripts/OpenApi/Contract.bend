@@ -32,9 +32,11 @@ def families(xs: Doc.Fields) -> List<&2,Json.Json>:
     case (key,Json.Arr{+rows}) <> tail:
       +name = key ++ "Response"
       +negotiated = Responses.negotiated(rows)
-      typ = "type " ++ name ++ Text.choose(String, negotiated, " is Type:\n", " is Data:\n") ++ String.join(declarations(rows,0n),"\n")
-      media = Text.choose(String, negotiated, ", representation: Contract.Representation", "")
-      fn = "def render_" ++ name ++ "(response: " ++ name ++ media ++ ") -> IO(Controller.Response):\n  match response:\n" ++ String.join(declarations(rows,1n),"\n")
+      index = Text.choose(String, negotiated, "<-representation: Contract.Representation> is Type:\n", " is Data:\n")
+      typ = "type " ++ name ++ index ++ String.join(declarations(rows,0n),"\n")
+      media = Text.choose(String, negotiated, "representation: Contract.Representation, ", "")
+      reply = name ++ Text.choose(String, negotiated, "<representation>", "")
+      fn = "def render_" ++ name ++ "(" ++ media ++ "response: " ++ reply ++ ") -> IO(Controller.Response):\n  match response:\n" ++ String.join(declarations(rows,1n),"\n")
       Json.Str{typ} <> Json.Str{fn} <> families(tail)
     case _: []
 

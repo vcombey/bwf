@@ -16,6 +16,7 @@ def avatar(+image: String) -> Html.Html:
 def page(+destination: Api.Destination, +username: Api.Username, profile: Api.Profile, rows: List<&2, Api.ArticleView>, +signed_in: Bool, page: U32) -> Html.Html:
   Api.Profile{name, bio, image, following, owner} = profile
   <>
+    <head><title>Profile • Journal</title></head>
     {AutoRefresh.watch_page()}
     <header class="journal-hero profile-hero">
       {avatar(image)}

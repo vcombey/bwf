@@ -109,7 +109,8 @@ def welcome() -> Html.Html:
   <h1>Hello, Bend!</h1>
 
 def hello(request: Http.Request) -> IO(Http.Response):
-  IO.pure(Http.Response, Http.html(200, Html.render(welcome())))
+  do IO<Http.Response>:
+    return Http.html(200, Html.render(welcome()))
 
 def main() -> IO(Unit):
   Server.serve(~hello, "127.0.0.1", 8080)
@@ -142,7 +143,10 @@ explicitly. Use `<>...</>` to group several siblings.
 See the [Journal views](examples/canonical/Web/View/) for forms and page
 contents written in BSX. The router applies the
 [default layout](examples/canonical/Web/View/Layout.bsx) automatically to pages
-returned by `Controller.render(title, view)`.
+returned by `Controller.render(view)`. Put a top-level `<head>` in your view to
+set the page’s `<title>` or add metadata and assets to the layout’s head.
+Use a single `<html>` root to render a standalone document through the same
+controller. See [standalone pages](docs/controller.md#rendre-une-page-autonome).
 
 ## HTMX
 
