@@ -4,6 +4,7 @@ paths:
   /:
     get:
       operationId: home
+      x-bwf-htmx: true
       x-bwf-access: visitor
       x-bwf-response-type: Feed
       responses:
@@ -156,6 +157,7 @@ paths:
       - {$ref: '#/components/parameters/username'}
     get:
       operationId: profile
+      x-bwf-htmx: true
       x-bwf-access: session
       x-bwf-response-type: ProfilePage
       responses: &ProfilePageResponses
@@ -170,6 +172,7 @@ paths:
       - {$ref: '#/components/parameters/username'}
     get:
       operationId: profileFavorites
+      x-bwf-htmx: true
       x-bwf-access: session
       x-bwf-response-type: ProfilePage
       responses: *ProfilePageResponses
@@ -217,9 +220,12 @@ paths:
       - {$ref: '#/components/parameters/slug'}
     post:
       operationId: favorite
+      x-bwf-htmx: true
       x-bwf-access: signed-in
-      x-bwf-response-type: Social
-      responses: &SocialResponses
+      x-bwf-response-type: Favorite
+      responses: &FavoriteResponses
+        '200': {$ref: '#/components/responses/Page'}
+        '404': {$ref: '#/components/responses/404'}
         '303': {$ref: '#/components/responses/Redirect'}
         '400': {$ref: '#/components/responses/400'}
         '403': {$ref: '#/components/responses/403'}
@@ -231,9 +237,10 @@ paths:
       - {$ref: '#/components/parameters/slug'}
     post:
       operationId: unfavorite
+      x-bwf-htmx: true
       x-bwf-access: signed-in
-      x-bwf-response-type: Social
-      responses: *SocialResponses
+      x-bwf-response-type: Favorite
+      responses: *FavoriteResponses
       requestBody: {$ref: '#/components/requestBodies/EmptyForm'}
   /article/{slug}/comments:
     parameters:
@@ -266,7 +273,12 @@ paths:
       operationId: follow
       x-bwf-access: signed-in
       x-bwf-response-type: Social
-      responses: *SocialResponses
+      responses: &SocialResponses
+        '303': {$ref: '#/components/responses/Redirect'}
+        '400': {$ref: '#/components/responses/400'}
+        '403': {$ref: '#/components/responses/403'}
+        '422': {$ref: '#/components/responses/422'}
+        '500': {$ref: '#/components/responses/500'}
       requestBody: {$ref: '#/components/requestBodies/EmptyForm'}
   /profile/{username}/unfollow:
     parameters:

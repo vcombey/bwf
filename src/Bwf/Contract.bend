@@ -24,6 +24,26 @@ def finish(~A: Data, action: IO(A), encode: A -> IO(Controller.Response)) -> IO(
     answer : A <- action
     encode(answer)
 
+def fragment_requested(+request: Http.Request) -> Bool:
+  String.eq(Text.value_or(Http.header(request, "hx-request"), ""), "true") &&
+    Bool.not(String.eq(Text.value_or(Http.header(request, "hx-history-restore-request"), ""), "true"))
+
+def redirect_location(redirect: Bool, location: Maybe<&2, String>, status: U32, headers: List<&2, Text.Field>, body: String) -> Controller.Response:
+  match redirect location:
+    case True{} Some{url}: Controller.raw(Http.Response{200, Text.Field{"HX-Redirect", url} <> headers, ""})
+    case _ _: Controller.raw(Http.Response{status, headers, body})
+
+def htmx_redirect(fragment: Bool, response: Controller.Response) -> Controller.Response:
+  match response:
+    case Controller.Raw{Http.Response{+status, +headers, body}}:
+      redirect_location(fragment && U32.is_eq(status, 303), Text.lookup(headers, "Location"), status, headers, body)
+    case other: other
+
+def htmx_response(fragment: Bool, action: IO(Controller.Response)) -> IO(Controller.Response):
+  do IO<Controller.Response>:
+    response : Controller.Response <- action
+    return Controller.with_header(Text.Field{"Vary", "HX-Request, HX-History-Restore-Request"}, htmx_redirect(fragment, response))
+
 def decoded(~A: Data, result: Result<&2, &2, String, A>, status: U32, next: A -> IO(Controller.Response)) -> IO(Controller.Response):
   match result:
     case Done{value}: next(value)

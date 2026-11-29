@@ -1,0 +1,44 @@
+import Base
+import ../../libs/http/Text.bend as Text
+import ../../libs/html/Html.bend as Html
+import ../Book.bend as Book
+import ../Guide.openapi.yaml as Api
+
+def pagination() -> Book.Chapter:
+  Book.Chapter{Api.ChapterSlugSegment{"pagination", Unit{}}, "Pagination et filtres",
+    "Conservez le filtre courant et proposez une page suivante seulement si elle contient des articles.", [
+    Book.Section{"query", "Lire le numéro de page", <>
+      <p>Le GET d’accueil reçoit <code>Api.HomeQuery</code>. Le champ facultatif <code>page</code> commence à zéro. <code>Pages.number</code> convertit l’absence de paramètre en première page. Essayez les deux adresses suivantes dans le Journal.</p>
+      <pre><code>{"http://127.0.0.1:18088/?tag=bend\n" ++
+          "http://127.0.0.1:18088/?tag=bend&page=1"}</code></pre>
+    </>},
+    Book.Section{"requete", "Lire une ligne supplémentaire", <>
+      <p>Le Journal affiche dix cartes. Sa requête demande onze lignes après le décalage calculé. La présence d’une onzième ligne permet d’afficher « Next » sans compter tous les articles. Le tri départage les dates identiques par identifiant.</p>
+      <pre><code>{"ORDER BY a.created_at DESC, a.id DESC LIMIT 11 OFFSET ${offset}::bigint"}</code></pre>
+    </>},
+    Book.Section{"lien", "Construire le lien suivant", <>
+      <p>Le module <code>Application/FeedPages.bend</code> conserve le filtre de tag, le flux suivi ou le profil courant dans une valeur <code>Feed</code>. Il reconstruit l’URL avec le nouveau numéro validé. Dans un jeu de données avec au moins onze articles du même tag, cliquez sur « Next » puis revenez en arrière. Le tag doit rester dans l’adresse.</p>
+    </>}
+  ]}
+
+def json() -> Book.Chapter:
+  Book.Chapter{Api.ChapterSlugSegment{"json", Unit{}}, "API JSON",
+    "Exposez les articles en JSON à partir du même contrat que les pages du Journal.", [
+    Book.Section{"contrat", "Lire la réponse dans OpenAPI", <>
+      <p>Ouvrez <code>/docs/openapi.json</code> sur le Journal. Cherchez <code>/api/articles</code> puis <code>ArticleSummary</code>. Le contrat déclare les champs exposés. L’action et le sérialiseur généré partagent ce type.</p>
+    </>},
+    Book.Section{"action", "Traduire le résultat SQL", <>
+      <p>Dans <code>Web/Controller/Api/Articles.bend</code>, la branche de succès fournit les lignes au constructeur JSON. La branche d’échec produit la réponse d’erreur déclarée. Le sérialiseur s’occupe de l’échappement des chaînes.</p>
+      <pre><code>{"match result:\n" ++
+          "  case Done{rows}: Api.Articles200{rows}\n" ++
+          "  case Fail{_}: Api.Articles500{\"Request failed\"}"}</code></pre>
+    </>},
+    Book.Section{"sortie", "Interroger le serveur", <>
+      <p>Avec la base du Journal disponible, la première requête renvoie le statut 200, le type de contenu JSON et le tableau des articles. Une base vide donne un tableau vide. La deuxième commande affiche le contrat effectivement servi par ce binaire.</p>
+      <pre><code>{"curl -i http://127.0.0.1:18088/api/articles\n" ++
+          "curl -s http://127.0.0.1:18088/docs/openapi.json | python3 -m json.tool"}</code></pre>
+    </>}
+  ]}
+
+def part() -> Book.Part:
+  Book.Part{"fonctionnalites", "Recettes du Journal", [pagination(), json()]}

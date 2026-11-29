@@ -187,6 +187,9 @@ class Server:
                     raise ValueError(f'{op.name}: unsupported request media type or access policy')
                 typ, reader = self.json_reader(media['application/json']['schema'], title(op.name) + 'Input')
                 self.json_inputs[op.name] = typ, reader, body.get('required', False)
+        htmx = spec.get('x-bwf-htmx', False)
+        if not isinstance(htmx, bool):
+            raise ValueError(f'{op.name}: x-bwf-htmx must be a boolean')
         variants = []
         for code, response in sorted(spec['responses'].items(), key=lambda item: str(item[0])):
             if not re.fullmatch(r'[1-5][0-9]{2}', str(code)):
@@ -216,6 +219,12 @@ class Server:
                 1
             ] == {'type': 'string'}:
                 if media == 'text/html':
+                    if htmx:
+                        fragment = 'Controller.render_fragment(body)'
+                        if code != 200:
+                            fragment = f'Controller.WithStatus{{{code}, {fragment}}}'
+                        variants.append((f'  {tag}Fragment{{body: Html.Html}}',
+                                         f'    case {tag}Fragment{{body}}: IO.pure(Controller.Response, {fragment})'))
                     fields, result = 'title: String, body: Html.Html', (
                         'Controller.render(name, body)'
                         if code == 200
@@ -233,11 +242,11 @@ class Server:
         if family in self.families and self.families[family] != variants:
             raise ValueError(f'Conflicting response type {family}')
         self.families[family] = variants
-        self.actions[op.name] = (op, family + 'Response', access)
+        self.actions[op.name] = (op, family + 'Response', access, htmx)
 
     def bindings(self):
         fields, endpoints, adapters = [], [], []
-        for op, reply, access in self.actions.values():
+        for op, reply, access, htmx in self.actions.values():
             name = title(op.name)
             ctx = {
                 'public': 'Controller.Config',
@@ -248,6 +257,9 @@ class Server:
             group = []
             args = ['config' if access == 'public' else 'context']
             types = [ctx]
+            if htmx:
+                types.append('Bool')
+                args.append('fragment')
             for i, capture in enumerate(op.captures):
                 types.append(capture.type)
                 args.append(f'v{i}')
@@ -294,6 +306,9 @@ class Server:
             if op.captures:
                 group.append(f"  {path_type}{{{', '.join(f'v{i}' for i in range(len(op.captures)))}}} = path")
             group.append('  +wire = request')
+            if htmx:
+                group.append('  +fragment = Contract.fragment_requested(wire)')
+                expr = f'Contract.htmx_response(fragment, {expr})'
             group.append('  ' + expr)
             adapters.append(
                 f'def run_{op.name}(handler: {signature}, config: Controller.Config, path: {path_type}, request: Http.Request) -> IO(Controller.Response):\n'

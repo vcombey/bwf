@@ -1,0 +1,196 @@
+import Base
+import ../libs/http/Text.bend as Text
+import ../libs/html/Html.bend as Html
+import ../libs/http/Static.bend as Static
+import ./Guide.openapi.yaml as Api
+import ./Book.bend as Book
+import ./Catalog.bend as Catalog
+
+def layout(title: String, body: Html.Html) -> Html.Html:
+  <html lang="fr">
+    <head>
+      <meta charset="utf-8" />
+      <meta name="viewport" content="width=device-width, initial-scale=1" />
+      <link rel="icon" href="data:," />
+      <title>{title ++ " · Bwf"}</title>
+      <link rel="stylesheet" href={Static.asset_path("guide.css")} />
+      {Html.script_module(Static.asset_path("guide.mjs"))}
+    </head>
+    <body>
+      <a class="skip" href="#contenu">Aller au contenu</a>
+      <header class="mast"><div class="bar">
+        <a class="brand" href={url("/")} aria-label="Bwf, accueil du guide">Bwf<span>/ Guide</span></a>
+        <form role="search" method="get" action={url("/recherche")}>
+          <input type="search" name="q" aria-label="Rechercher dans le guide" placeholder="Rechercher dans le guide" />
+          <button type="submit">Chercher</button>
+        </form>
+      </div></header>
+      {body}
+    </body>
+  </html>
+
+def chapter_link(ch: Book.Chapter) -> Html.Html:
+  Book.Chapter{slug, title, _, _} = ch
+  <a href={url("/chapitres/{slug}")}>{title}</a>
+
+def nav_links(chapters: List<&2, Book.Chapter>, +active: String) -> Html.Html:
+  match chapters:
+    case Nil{}: <></>
+    case Book.Chapter{+slug, title, _, _} <> rest:
+      current = Text.choose(String, String.eq(Api.encode_ChapterSlugSegment(slug), active), "page", "false")
+      <><li><a aria-current={current} href={url("/chapitres/{slug}")}>{title}</a></li>{nav_links(rest, active)}</>
+
+def groups(parts: List<&2, Book.Part>, +active: String) -> Html.Html:
+  match parts:
+    case Nil{}: <></>
+    case Book.Part{_, title, chapters} <> rest:
+      <><div class="nav-group"><h3>{title}</h3><ul>{nav_links(chapters, active)}</ul></div>{groups(rest, active)}</>
+
+def frame(active: String, content: Html.Html, aside: Html.Html) -> Html.Html:
+  <div class="spread">
+    <nav class="library" aria-label="Chapitres du guide">
+      <details open><summary>Sommaire du guide</summary>
+        <a class="overview" href={url("/")}>Parcours de lecture</a>
+        {groups(Catalog.parts(), active)}
+      </details>
+    </nav>
+    <main id="contenu">{content}</main>
+    <aside class="outline">{aside}</aside>
+  </div>
+
+def entries(chapters: List<&2, Book.Chapter>) -> Html.Html:
+  match chapters:
+    case Nil{}: <></>
+    case +ch <> rest:
+      Book.Chapter{_, _, intro, _} = ch
+      <><li>{chapter_link(ch)}<p>{intro}</p></li>{entries(rest)}</>
+
+def stages(parts: List<&2, Book.Part>) -> Html.Html:
+  match parts:
+    case Nil{}: <></>
+    case Book.Part{id, title, chapters} <> rest:
+      <><section class="stage" id={id}><h2>{title}</h2><ul>{entries(chapters)}</ul></section>{stages(rest)}</>
+
+def stage_links(parts: List<&2, Book.Part>) -> Html.Html:
+  match parts:
+    case Nil{}: <></>
+    case Book.Part{id, title, _} <> rest:
+      <><li><a href={"#" ++ id}>{title}</a></li>{stage_links(rest)}</>
+
+def index() -> Html.Html:
+  part_list = Catalog.parts()
+  content = {<><p class="context">Manuel du développeur</p><h1>Le guide Bwf</h1>
+    <p class="lede">Construisez une application web en Bend, de la première page BSX au flux d’articles qui se met à jour dans deux navigateurs.</p>
+    <a class="start" href={Api.url_chapter(Api.ChapterSlugSegment{"installation", Unit{}})}>Commencer par l’installation →</a>
+    <div class="stages">{stages(part_list)}</div></> : Html.Html}
+  frame("", content, <nav aria-label="Parcours"><h2>Parcours de lecture</h2><ul>{stage_links(Catalog.parts())}</ul></nav>)
+
+def sections(items: List<&2, Book.Section>) -> Html.Html:
+  match items:
+    case Nil{}: <></>
+    case Book.Section{id, title, body} <> rest:
+      <><section id={id}><h2>{title}</h2>{@body}</section>{sections(rest)}</>
+
+def outline(items: List<&2, Book.Section>) -> Html.Html:
+  match items:
+    case Nil{}: <></>
+    case Book.Section{id, title, _} <> rest:
+      <><li><a href={"#" ++ id}>{title}</a></li>{outline(rest)}</>
+
+def neighbor(label: String, item: Maybe<&2, Book.Chapter>) -> Html.Html:
+  match item:
+    case None{}: <></>
+    case Some{ch}: <div><small>{label}</small>{chapter_link(ch)}</div>
+
+def first(chapters: List<&2, Book.Chapter>) -> Maybe<&2, Book.Chapter>:
+  match chapters:
+    case ch <> _: Some{ch}
+    case Nil{}: None{}
+
+def all_chapters(parts: List<&2, Book.Part>) -> List<&2, Book.Chapter>:
+  match parts:
+    case Nil{}: []
+    case Book.Part{_, _, chapters} <> rest: List.append(&2, Book.Chapter, chapters, all_chapters(rest))
+
+def read_chapter(ch: Book.Chapter, prev: Maybe<&2, Book.Chapter>, next: Maybe<&2, Book.Chapter>) -> Html.Html:
+  Book.Chapter{slug, title, intro, +items} = ch
+  content = {<><a class="context" href={url("/")}>Guide Bwf</a><h1>{title}</h1><p class="lede">{intro}</p>
+    {sections(items)}
+    <nav class="pager" aria-label="Suite du parcours">{neighbor("Précédent", prev)}{neighbor("Suivant", next)}</nav></> : Html.Html}
+  frame(Api.encode_ChapterSlugSegment(slug), content, <nav aria-label="Dans ce chapitre"><h2>Dans ce chapitre</h2><ul>{outline(items)}</ul></nav>)
+
+type Page is Data:
+  Page{title: String, body: Html.Html}
+
+type Position is Data:
+  Position{current: Book.Chapter, previous: Maybe<&2, Book.Chapter>, next: Maybe<&2, Book.Chapter>}
+
+def find_chapter(chapters: List<&2, Book.Chapter>, +slug: String, prev: Maybe<&2, Book.Chapter>) -> Maybe<&2, Position>:
+  match chapters:
+    case Nil{}: None{}
+    case +ch <> +rest:
+      Book.Chapter{id, _, _, _} = ch
+      Text.choose(Maybe<&2, Position>, String.eq(Api.encode_ChapterSlugSegment(id), slug), Some{Position{ch, prev, first(rest)}}, find_chapter(rest, slug, Some{ch}))
+
+def at_position(position: Maybe<&2, Position>) -> Maybe<&2, Page>:
+  match position:
+    case None{}: None{}
+    case Some{Position{+ch, prev, next}}:
+      Book.Chapter{_, title, _, _} = ch
+      Some{Page{title, read_chapter(ch, prev, next)}}
+
+def chapter(slug: String) -> Maybe<&2, Page>:
+  at_position(find_chapter(all_chapters(Catalog.parts()), slug, None{}))
+
+def missing() -> Html.Html:
+  frame("", <><h1>Chapitre introuvable</h1><p><a href={url("/")}>Retrouver le parcours de lecture</a></p></>, <></>)
+
+def words(nodes: List<&2, Html.Html>) -> String:
+  match nodes:
+    case Nil{}: ""
+    case Html.Text{value} <> rest: value ++ words(rest)
+    case Html.Element{_, _, children} <> rest: words(children) ++ " " ++ words(rest)
+    case Html.Fragment{children} <> rest: words(children) ++ words(rest)
+    case _ <> rest: words(rest)
+
+def section_match(+term: String, items: List<&2, Book.Section>) -> Maybe<&2, String>:
+  match items:
+    case Nil{}: None{}
+    case Book.Section{id, heading, body} <> rest:
+      matches = String.contains(String.to_lower(heading ++ " " ++ words([body])), term)
+      Text.choose(Maybe<&2, String>, matches, Some{id}, section_match(term, rest))
+
+def result_link(ch: Book.Chapter, anchor: String) -> Html.Html:
+  Book.Chapter{slug, title, intro, _} = ch
+  <li><a href={Api.url_chapter(slug) ++ anchor}>{title}</a><p>{intro}</p></li>
+
+def add_result(title_match: Bool, section: Maybe<&2, String>, ch: Book.Chapter, rest: List<&2, Html.Html>) -> List<&2, Html.Html>:
+  match title_match section:
+    case True{} _: result_link(ch, "") <> rest
+    case False{} Some{id}: result_link(ch, "#" ++ id) <> rest
+    case False{} None{}: rest
+
+def results(+term: String, chapters: List<&2, Book.Chapter>) -> List<&2, Html.Html>:
+  match chapters:
+    case Nil{}: []
+    case +ch <> rest:
+      Book.Chapter{slug, title, intro, items} = ch
+      matches = String.contains(String.to_lower(Api.encode_ChapterSlugSegment(slug) ++ " " ++ title ++ " " ++ intro), term)
+      add_result(matches, section_match(term, items), ch, results(term, rest))
+
+def found(items: List<&2, Html.Html>) -> Html.Html:
+  match items:
+    case Nil{}: <p>Aucun chapitre trouvé. Essayez « BSX », « session » ou « HTMX ».</p>
+    case item <> rest: <ul class="results">{@Html.Fragment{item <> rest}}</ul>
+
+def search_page(empty: Bool, +term: String) -> Html.Html:
+  match empty:
+    case True{}: frame("", <><h1>Recherche</h1><p>Saisissez un terme, un nom de fonction ou une commande du guide.</p></>, <></>)
+    case False{}:
+      content = {<><h1>Recherche</h1><p class="lede">Résultats pour « {term} »</p>
+        {found(results(String.to_lower(term), all_chapters(Catalog.parts())))}</> : Html.Html}
+      frame("", content, <></>)
+
+def search(query: Maybe<&2, String>) -> Html.Html:
+  +term = String.trim(Text.value_or(query, ""))
+  search_page(String.is_empty(term), term)

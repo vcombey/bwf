@@ -1,0 +1,95 @@
+import Base
+import ../../libs/http/Text.bend as Text
+import ../../libs/html/Html.bend as Html
+import ../Book.bend as Book
+import ../Guide.openapi.yaml as Api
+
+def routage() -> Book.Chapter:
+  Book.Chapter{Api.ChapterSlugSegment{"routage", Unit{}}, "Routage et OpenAPI",
+    "Déclarez un GET, puis construisez ses liens avec les paramètres attendus par le contrat.", [
+    Book.Section{"operation", "Déclarer une opération", <>
+      <p>Voici la sonde de santé de Journal.openapi.yaml, avec sa réponse écrite en ligne. Placez cette entrée sous <code>paths</code>. L’identifiant <code>health</code> donne son nom à l’opération Bend et <code>public</code> permet de répondre avant toute lecture de session.</p>
+      <pre><code>{"/healthz:\n" ++
+          "  get:\n" ++
+          "    operationId: health\n" ++
+          "    x-bwf-access: public\n" ++
+          "    x-bwf-response-type: Health\n" ++
+          "    responses:\n" ++
+          "      '200':\n" ++
+          "        description: Serveur disponible\n" ++
+          "        content: {text/plain: {schema: {type: string}}}"}</code></pre>
+    </>},
+    Book.Section{"url", "Construire une URL typée", <>
+      <p>Une vue qui importe le contrat sous <code>Api</code> peut écrire ce lien. Ici, <code>slug</code> est une variable de type <code>Api.ArticleSlug</code>. Pour une valeur lue en base, <code>Api.make_ArticleSlug</code> vérifie les contraintes et renvoie un résultat à traiter.</p>
+      <pre><code>{"<a href={url(\"/article/{slug}\")}>Lire l’article</a>"}</code></pre>
+    </>},
+    Book.Section{"verifier", "Observer la sélection de route", <>
+      <p>Avec le Journal démarré, comparez ces requêtes. La première renvoie « ok ». La deuxième reçoit 405 avec les méthodes permises dans <code>Allow</code>. La dernière reçoit 404.</p>
+      <pre><code>{"curl -i http://127.0.0.1:18088/healthz\n" ++
+          "curl -i -X POST http://127.0.0.1:18088/healthz\n" ++
+          "curl -i http://127.0.0.1:18088/route-inconnue"}</code></pre>
+    </>}
+  ]}
+
+def controleurs() -> Book.Chapter:
+  Book.Chapter{Api.ChapterSlugSegment{"controleurs", Unit{}}, "Contrôleurs et actions",
+    "Reliez une opération à une fonction Bend et choisissez la réponse HTTP dans son type de retour.", [
+    Book.Section{"signature", "Écrire une action publique", <>
+      <p>La sonde reçoit la configuration de l’application. Sa seule réponse de succès porte le texte à envoyer. <code>IO.pure</code> suffit pour une action qui peut répondre immédiatement.</p>
+      <pre><code>{"def action(config: Controller.Config) -> IO(Api.HealthResponse):\n" ++
+          "  IO.pure(Api.HealthResponse, Api.Health200{\"ok\"})"}</code></pre>
+    </>},
+    Book.Section{"brancher", "Brancher l’action", <>
+      <p>Importez le module du contrôleur dans <code>Web/RouteBindings.bend</code>. La fonction <code>handler</code> associe chaque constructeur d’opération à son action. Bend vérifie que la signature convient à la branche choisie. Après avoir ajouté une opération dans le YAML, exécutez <code>scripts/bwf check</code> pour repérer les branches à compléter.</p>
+      <pre><code>{"case Api.OnHealth{}: HealthCheck.action"}</code></pre>
+    </>},
+    Book.Section{"redirection", "Rediriger après une écriture", <>
+      <p>Après la création d’un article, le navigateur doit pouvoir recharger la page sans soumettre le formulaire une seconde fois. Avec le slug validé de l’article créé, l’action renvoie une 303 vers le GET de lecture.</p>
+      <pre><code>{"Api.ArticleWrite303{Contract.To{Api.target_article(slug)}}"}</code></pre>
+    </>}
+  ]}
+
+def vues_bsx() -> Book.Chapter:
+  Book.Chapter{Api.ChapterSlugSegment{"vues-bsx", Unit{}}, "Vues et composants BSX",
+    "Composez du HTML à partir de fonctions Bend et observez comment Bwf échappe le texte.", [
+    Book.Section{"composant", "Extraire une fonction de vue", <>
+      <p>Dans un module <code>.bsx</code>, importez <code>Html</code> et <code>Text</code> comme dans la première page. Un composant est une fonction ordinaire. Sa valeur de retour peut être insérée directement dans les enfants d’un autre élément.</p>
+      <pre><code>{"def badge(label: String) -> Html.Html:\n" ++
+          "  <span class=\"tag\">{label}</span>\n" ++
+          "\n" ++
+          "def heading(label: String) -> Html.Html:\n" ++
+          "  <header><h1>Articles</h1>{badge(label)}</header>"}</code></pre>
+    </>},
+    Book.Section{"echappement", "Afficher du texte saisi par un lecteur", <>
+      <p>Appelez <code>heading</code> avec la chaîne ci-dessous. Le navigateur affiche les chevrons littéralement. <code>Html.render</code> échappe le texte et les valeurs d’attribut avant d’émettre le document. Réservez <code>Html.Trusted</code> au HTML dont vous maîtrisez entièrement la provenance.</p>
+      <pre><code>{"Html.render(heading(\"<Bend>\"))"}</code></pre>
+    </>},
+    Book.Section{"fragments", "Renvoyer plusieurs éléments", <>
+      <p>La syntaxe de fragment rassemble des éléments frères. Le résultat peut entrer dans un layout, dans une carte ou dans une réponse HTMX. Lire le code source du navigateur permet de constater que les deux paragraphes sont voisins.</p>
+      <pre><code>{"def introduction() -> Html.Html:\n" ++
+          "  <><p>Bienvenue dans le Journal.</p><p>Choisissez un article.</p></>"}</code></pre>
+    </>}
+  ]}
+
+def formulaires() -> Book.Chapter:
+  Book.Chapter{Api.ChapterSlugSegment{"formulaires", Unit{}}, "Formulaires et validation",
+    "Suivez une soumission de l’éditeur, du formulaire HTML à la vérification des champs.", [
+    Book.Section{"contrat", "Nommer les champs", <>
+      <p>Consultez <code>ArticleForm</code> dans le contrat du Journal et <code>Web/View/Editor.bsx</code>. Les contrôles portent les noms du schéma. Le navigateur envoie leur valeur avec le type <code>application/x-www-form-urlencoded</code>. Pour une modification, l’action du formulaire désigne le slug courant.</p>
+      <pre><code>{"<form method=\"post\" action={url(\"/editor/{slug}\")}>\n" ++
+          "  <input name=\"title\" required />\n" ++
+          "  <input name=\"description\" required />\n" ++
+          "  <textarea name=\"body\" required></textarea>\n" ++
+          "  <button type=\"submit\">Enregistrer</button>\n" ++
+          "</form>"}</code></pre>
+    </>},
+    Book.Section{"csrf", "Comprendre le jeton CSRF", <>
+      <p>Connectez-vous et ouvrez l’éditeur. Inspectez le formulaire rendu. Bwf ajoute un champ caché <code>_csrf</code> lorsqu’une session fournit le jeton. À la soumission, le serveur compare le jeton à celui de la session. Une valeur incorrecte donne 403 avant l’écriture.</p>
+    </>},
+    Book.Section{"valider", "Traiter les règles métier", <>
+      <p>L’action reçoit un <code>Api.ArticleForm</code> déjà décodé. Le Journal enlève les espaces aux extrémités du titre et de la description puis vérifie les longueurs. Essayez un titre composé uniquement d’espaces avec une description et un corps valides. L’action répond 422 et aucun article n’est créé.</p>
+    </>}
+  ]}
+
+def part() -> Book.Part:
+  Book.Part{"fondamentaux", "Fondamentaux du web", [routage(), controleurs(), vues_bsx(), formulaires()]}

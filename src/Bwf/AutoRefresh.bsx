@@ -1,0 +1,16 @@
+import Base
+import ../../libs/http/Text.bend as Text
+import ../../libs/html/Html.bend as Html
+import ../../libs/http/Static.bend as Static
+
+def assets() -> Html.Html:
+  Html.script_module(Static.asset_path("bwf-auto-refresh.mjs"))
+
+def page(topics: String) -> Html.Html:
+  <meta name="bwf-auto-refresh" content={topics} />
+
+def fragment(id: String, url: String, topics: String, body: Html.Html) -> Html.Html:
+  <div id={id} data-bwf-refresh={topics} data-bwf-refresh-url={url}>{body}</div>
+
+def contents(url: String, topics: String, body: Html.Html) -> Html.Html:
+  <><meta name="bwf-refresh-contents" content={topics} data-bwf-refresh-url={url} />{body}</>

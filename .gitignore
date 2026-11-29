@@ -4,6 +4,9 @@
 __pycache__/
 *.pyc
 .env
+/static/htmx.min.js
 /static/app.css
 /static/marked.mjs
 /static/purify.mjs
+/static/bwf-auto-refresh.mjs
+/static/morphdom.mjs

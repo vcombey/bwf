@@ -38,19 +38,23 @@ def bend_entry(entry, *args):
 
 def build_assets():
     source = ROOT / 'tailwind/app.css'
-    if not source.is_file():
-        return
-    css = compile_stylesheet(source, source.read_text())
     directory = ROOT / 'static'
     directory.mkdir(exist_ok=True)
     with TemporaryDirectory(prefix='.tailwind-', dir=directory) as scratch:
-        output = Path(scratch) / 'app.css'
-        output.write_text(css)
-        output.replace(directory / 'app.css')
-        for package_file, asset in (
-            ('marked/lib/marked.esm.js', 'marked.mjs'),
-            ('dompurify/dist/purify.es.mjs', 'purify.mjs'),
-        ):
+        assets = [('htmx.org/dist/htmx.min.js', 'htmx.min.js'),
+                  ('morphdom/dist/morphdom-esm.js', 'morphdom.mjs')]
+        client = 'bwf-auto-refresh.mjs'
+        shutil.copyfile(ROOT / 'src/Bwf' / client, Path(scratch) / client)
+        (Path(scratch) / client).replace(directory / client)
+        if source.is_file():
+            output = Path(scratch) / 'app.css'
+            output.write_text(compile_stylesheet(source, source.read_text()))
+            output.replace(directory / 'app.css')
+            assets.extend([
+                ('marked/lib/marked.esm.js', 'marked.mjs'),
+                ('dompurify/dist/purify.es.mjs', 'purify.mjs'),
+            ])
+        for package_file, asset in assets:
             vendor = Path(scratch) / asset
             shutil.copyfile(ROOT / 'node_modules' / package_file, vendor)
             vendor.replace(directory / asset)
@@ -152,10 +156,17 @@ def build_database():
 
 def main():
     parser=argparse.ArgumentParser(description='Bwf native development tools (Bend 2.0.20)')
-    parser.add_argument('command',choices=['dev','check','build','serve','migrate','test'])
+    parser.add_argument('command',choices=['dev','check','build','serve','migrate','test','guide'])
     parser.add_argument('--entry',type=Path,default=ROOT/'main.bend')
     parser.add_argument('--output',type=Path,default=ROOT/'build/app')
     args=parser.parse_args()
+    if args.command == 'guide':
+        target = ROOT / 'build/guide'
+        target.parent.mkdir(exist_ok=True)
+        bend_entry(ROOT / 'guide/Main.bend', '-o', target)
+        print('Guide Bwf — http://127.0.0.1:18089', flush=True)
+        os.chdir(ROOT)
+        os.execv(target, [str(target)])
     if args.command != 'migrate':
         build_assets()
     if args.command=='migrate':migrate(APP/'Application/Migrations')
@@ -187,6 +198,7 @@ def main():
         run(ROOT/'build/postgres');run(ROOT/'build/security')
         run(ROOT/'build/typedsql')
         run(sys.executable,ROOT/'tests/app_smoke.py')
+        run(sys.executable,ROOT/'tests/auto_refresh.py')
 
 if __name__=='__main__':
     try:main()

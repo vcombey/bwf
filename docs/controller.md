@@ -49,3 +49,11 @@ Une réponse HTML porte le titre et le contenu BSX. Le Journal installe son layo
 ```
 
 Le nom entre accolades désigne une variable Bend. Dans la query, `?{page}&{order}` prend les variables du même nom. `?order={sort_order}` associe la clé publique `order` à une variable locale différente. Une valeur facultative `None{}` omet la clé. Pour un formulaire GET, le navigateur construit la query à partir des contrôles nommés. [Exemple complet avec deux paramètres](../examples/openapi/Article.bsx)
+
+## Servir une page et un fragment avec HTMX
+
+Le layout charge le client local avec `{Htmx.assets()}` depuis `src/Bwf/Htmx.bsx`. Un lien ou un formulaire avec `hx-boost="true"` réutilise son `href` ou son `action`. Pour choisir directement une opération, les attributs `hx-get`, `hx-post`, `hx-put`, `hx-patch` et `hx-delete` acceptent `url("…")`. Le verbe et les paramètres sont vérifiés contre le contrat importé.
+
+Sur une opération avec `x-bwf-htmx: true`, Bwf ajoute le paramètre `fragment: Bool` immédiatement après le contexte. Chaque statut HTML possède un constructeur de page et un constructeur de fragment. Pour le flux du Journal, `Api.Feed200{title, body}` applique le layout et `Api.Feed200Fragment{body}` rend directement la liste. Les deux passent par le traitement CSRF. L’action renvoie une page complète pour une navigation directe ou une restauration d’historique. Bwf ajoute `Vary: HX-Request, HX-History-Restore-Request` aux réponses de l’opération.
+
+Le bouton Favori est un formulaire POST. Avec HTMX, il reçoit le formulaire mis à jour et peut être soumis à nouveau avec son jeton. Son attribut `hx-push-url="false"` conserve l’adresse du flux et sa position dans l’historique. En navigation classique, le même POST redirige vers l’article. Si une requête HTMX reçoit une redirection de connexion, Bwf envoie `HX-Redirect` afin d’ouvrir la page de connexion dans la fenêtre entière. [Vue du Journal](../examples/canonical/Web/View/Feed.bsx) · [Contrôleur Favori](../examples/canonical/Web/Controller/Articles/Favorite.bend)

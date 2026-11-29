@@ -1,0 +1,32 @@
+openapi: 3.1.0
+info: {title: Guide Bwf, version: 1.0.0}
+paths:
+  /:
+    get:
+      operationId: index
+      x-bwf-access: public
+      responses:
+        '200': {$ref: '#/components/responses/Page'}
+  /chapitres/{slug}:
+    get:
+      operationId: chapter
+      x-bwf-access: public
+      parameters:
+        - {name: slug, in: path, required: true, schema: {type: string}}
+      responses:
+        '200': {$ref: '#/components/responses/Page'}
+        '404': {$ref: '#/components/responses/Page'}
+  /recherche:
+    get:
+      operationId: search
+      x-bwf-access: public
+      parameters:
+        - {name: q, in: query, schema: {type: string}}
+      responses:
+        '200': {$ref: '#/components/responses/Page'}
+        '400': {description: Recherche invalide, content: {text/plain: {schema: {type: string}}}}
+components:
+  responses:
+    Page:
+      description: Page du guide
+      content: {text/html: {schema: {type: string}}}

@@ -6,14 +6,16 @@ import ../../../../../libs/sql/Sql.bend as Sql
 import ../../../../../src/Bwf/Controller.bend as Controller
 import ../../../../../src/Bwf/Session.bend as Session
 import ../../../Application/Journal.bend as Journal
+import ../../View/Feed.bsx as Feed
 import ../../View/Profile.bsx as View
 
-def rendered(username: Api.Username, rows: Sql.Outcome(List<&2, Journal.Entry>), profile: Journal.Profile, viewer: String, pages: Pages.Feed, page: U32) -> Api.ProfilePageResponse:
-  match rows:
-    case Fail{_}: Api.ProfilePage500{"Request failed"}
-    case Done{items}: Api.ProfilePage200{"Profile • Journal", View.page(username, profile, items, Bool.not(String.is_empty(viewer)), pages, page)}
+def rendered(fragment: Bool, username: Api.Username, rows: Sql.Outcome(List<&2, Journal.Entry>), profile: Journal.Profile, viewer: String, pages: Pages.Feed, page: U32) -> Api.ProfilePageResponse:
+  match fragment rows:
+    case _ Fail{_}: Api.ProfilePage500{"Request failed"}
+    case True{} Done{items}: Api.ProfilePage200Fragment{Feed.list(items, Bool.not(String.is_empty(viewer)), pages, page)}
+    case False{} Done{items}: Api.ProfilePage200{"Profile • Journal", View.page(username, profile, items, Bool.not(String.is_empty(viewer)), pages, page)}
 
-def found(profile: Sql.Outcome(Maybe<&2, Journal.Profile>), database: String, +viewer: String, +username: Api.Username, +favorites: Bool, +page: U32) -> IO(Api.ProfilePageResponse):
+def found(fragment: Bool, profile: Sql.Outcome(Maybe<&2, Journal.Profile>), database: String, +viewer: String, +username: Api.Username, +favorites: Bool, +page: U32) -> IO(Api.ProfilePageResponse):
   match profile:
     case Fail{_}: IO.pure(Api.ProfilePageResponse, Api.ProfilePage500{"Request failed"})
     case Done{None{}}: IO.pure(Api.ProfilePageResponse, Api.ProfilePage404{"Profile not found"})
@@ -21,21 +23,21 @@ def found(profile: Sql.Outcome(Maybe<&2, Journal.Profile>), database: String, +v
       +name = Api.encode_Username(username)
       do IO<Api.ProfilePageResponse>:
         rows : Sql.Outcome(List<&2, Journal.Entry>) <- Journal.entries(database, viewer, Journal.Filter{"", Text.choose(String, favorites, "", name), Text.choose(String, favorites, name, ""), False{}, Journal.offset_of(page)})
-        return rendered(username, rows, person, viewer, Pages.Profile{username, favorites}, page)
+        return rendered(fragment, username, rows, person, viewer, Pages.Profile{username, favorites}, page)
 
-def display(context: Controller.Context, +username: Api.Username, number: Maybe<&2, Api.PageNumber>, favorites: Bool) -> IO(Api.ProfilePageResponse):
+def display(context: Controller.Context, fragment: Bool, +username: Api.Username, number: Maybe<&2, Api.PageNumber>, favorites: Bool) -> IO(Api.ProfilePageResponse):
   Controller.Context{config, session} = context
   +database = Controller.database(config)
   +viewer = Text.value_or(Session.user_id(session), "")
   page = Pages.number(number)
   do IO<Api.ProfilePageResponse>:
     person : Sql.Outcome(Maybe<&2, Journal.Profile>) <- Journal.profile(database, viewer, Api.encode_Username(username))
-    found(person, database, viewer, username, favorites, page)
+    found(fragment, person, database, viewer, username, favorites, page)
 
-def action(context: Controller.Context, username: Api.Username, query: Api.ProfileQuery) -> IO(Api.ProfilePageResponse):
+def action(context: Controller.Context, fragment: Bool, username: Api.Username, query: Api.ProfileQuery) -> IO(Api.ProfilePageResponse):
   Api.ProfileQuery{number} = query
-  display(context, username, number, False{})
+  display(context, fragment, username, number, False{})
 
-def favorites(context: Controller.Context, username: Api.Username, query: Api.ProfileFavoritesQuery) -> IO(Api.ProfilePageResponse):
+def favorites(context: Controller.Context, fragment: Bool, username: Api.Username, query: Api.ProfileFavoritesQuery) -> IO(Api.ProfilePageResponse):
   Api.ProfileFavoritesQuery{number} = query
-  display(context, username, number, True{})
+  display(context, fragment, username, number, True{})

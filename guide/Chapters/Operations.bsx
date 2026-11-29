@@ -1,0 +1,62 @@
+import Base
+import ../../libs/http/Text.bend as Text
+import ../../libs/html/Html.bend as Html
+import ../Book.bend as Book
+import ../Guide.openapi.yaml as Api
+
+def tests() -> Book.Chapter:
+  Book.Chapter{Api.ChapterSlugSegment{"tests", Unit{}}, "Tester une application",
+    "Choisissez une vérification de compilation, un test du contrat ou un parcours avec une base dédiée.", [
+    Book.Section{"verifier", "Vérifier les types", <>
+      <p>Exécutez la commande suivante à la racine du dépôt. Elle vérifie les modules de test communs et l’entrée de l’application. Corrigez d’abord la première erreur de type signalée. Une URL BSX qui mentionne une opération absente du contrat est détectée à cette étape.</p>
+      <pre><code>{"scripts/bwf check"}</code></pre>
+    </>},
+    Book.Section{"cible", "Vérifier les routes du contrat", <>
+      <p>Les tests ci-dessous compilent des exemples positifs et négatifs. Le premier porte sur les URL construites dans les vues. Le second couvre le lien entre les opérations et leurs handlers.</p>
+      <pre><code>{"python3 tests/openapi_urls.py\n" ++
+          "python3 tests/openapi_handlers.py"}</code></pre>
+    </>},
+    Book.Section{"integration", "Exécuter les tests d’intégration", <>
+      <p>Définissez <code>DATABASE_URL</code> pour une base PostgreSQL dédiée aux tests. Appliquez les migrations, puis lancez la suite. Les scénarios créent des utilisateurs et des articles. Les tests de transport utilisent le serveur natif et les tests d’Auto Refresh observent les notifications de transaction.</p>
+      <pre><code>{"scripts/bwf migrate\n" ++
+          "scripts/bwf test"}</code></pre>
+    </>}
+  ]}
+
+def deploiement() -> Book.Chapter:
+  Book.Chapter{Api.ChapterSlugSegment{"deploiement", Unit{}}, "Compiler et servir",
+    "Préparez un binaire natif, ses fichiers statiques et sa connexion PostgreSQL.", [
+    Book.Section{"binaire", "Construire le Journal", <>
+      <p>À la racine du dépôt, installez les dépendances puis compilez. Le résultat par défaut est <code>build/app</code>. Le répertoire <code>static/</code> contient les ressources lues par le serveur. Livrez-le avec le binaire et démarrez celui-ci depuis le répertoire qui contient <code>static/</code>.</p>
+      <pre><code>{"npm ci\n" ++
+          "scripts/bwf build"}</code></pre>
+    </>},
+    Book.Section{"configuration", "Configurer la base et HTTPS", <>
+      <p>Pour votre application, définissez <code>DATABASE_URL</code> pour la base cible et appliquez les migrations de sa version avant le démarrage. Le Journal de démonstration écoute sur 127.0.0.1:18088. Pour un service HTTPS derrière un proxy, activez le paramètre de cookie sécurisé dans <code>Controller.Config</code>. Pour Auto Refresh, transmettez les réponses SSE en continu et autorisez les connexions longues.</p>
+    </>},
+    Book.Section{"sondes", "Contrôler le démarrage", <>
+      <p>Ces deux appels testent des dépendances différentes. La sonde de santé indique que le processus HTTP répond. La liste JSON effectue une lecture PostgreSQL. Vérifiez les deux après avoir démarré le binaire avec sa configuration.</p>
+      <pre><code>{"curl -i http://127.0.0.1:18088/healthz\n" ++
+          "curl -i http://127.0.0.1:18088/api/articles"}</code></pre>
+    </>}
+  ]}
+
+def depannage() -> Book.Chapter:
+  Book.Chapter{Api.ChapterSlugSegment{"depannage", Unit{}}, "Dépannage",
+    "Identifiez la couche à examiner à partir du message de compilation ou du statut HTTP.", [
+    Book.Section{"postgres", "Le compilateur ne trouve pas PostgreSQL", <>
+      <p>Les blocs TypedSQL ont besoin des outils serveur pendant la compilation. Si Bwf ne trouve pas <code>initdb</code> ou <code>pg_ctl</code>, indiquez leur répertoire dans <code>BWF_PG_BIN</code>. Pour réutiliser un cluster local existant, vérifiez que la version majeure correspond à celle inscrite dans <code>.bwf/postgres/PG_VERSION</code>.</p>
+      <pre><code>{"export BWF_PG_BIN=\"$(pg_config --bindir)\"\n" ++
+          "scripts/bwf check"}</code></pre>
+    </>},
+    Book.Section{"statuts", "Distinguer les erreurs HTTP", <>
+      <p>Un chemin absent du contrat donne 404. Un chemin connu avec un verbe incompatible donne 405 et un en-tête <code>Allow</code>. Une query scalaire invalide donne 400. Pour un formulaire refusé, examinez d’abord le type de contenu, le cookie, le champ CSRF et les noms des contrôles. Un échec de jeton donne 403 et un formulaire incompatible avec son schéma donne 422.</p>
+    </>},
+    Book.Section{"sse", "Diagnostiquer une vue qui ne se rafraîchit pas", <>
+      <p>Vérifiez que le layout charge le client Auto Refresh et que le GET de la vue renvoie le marqueur attendu. Dans le panneau Réseau, regardez si le flux suivant reste ouvert. Si le flux fonctionne, comparez le nom de sujet du trigger à celui de la vue, puis observez le GET du fragment et son identifiant cible.</p>
+      <pre><code>{"curl -N http://127.0.0.1:18088/_bwf/auto-refresh"}</code></pre>
+    </>}
+  ]}
+
+def part() -> Book.Part:
+  Book.Part{"exploitation", "Tests et exploitation", [tests(), deploiement(), depannage()]}

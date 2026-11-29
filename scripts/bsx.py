@@ -309,20 +309,36 @@ class Source:
             name = values['name']
             if not name.startswith('"') or json.loads(name) not in allowed:
                 self.error(f'Unknown form field {name} for {operation.name}')
-        attr = {'form': 'action', 'a': 'href'}.get(tag)
-        value = values.get(attr, '')
-        if not self.contracts or not re.match(r'^\(\s*url\s*\(', value):
-            return fields, None
+        fallback = {'form': 'action', 'a': 'href'}.get(tag)
+        form_op = None
+        lowered = []
+        for key, value in fields:
+            attr = key.lower()
+            hx = attr.removeprefix('data-')
+            is_destination = attr == fallback or hx in ('hx-get', 'hx-post', 'hx-put', 'hx-patch', 'hx-delete')
+            if self.contracts and is_destination and re.match(r'^\(\s*url\s*\(', value):
+                if len(values) != len(fields):
+                    self.error('Duplicate attribute on a typed link or form')
+                if attr == fallback:
+                    method = values.get('method', '"get"') if tag == 'form' else '"get"'
+                    if not method.startswith('"') or json.loads(method).lower() not in ('get', 'post'):
+                        self.error('Use a literal GET or POST method on a typed form')
+                    verb = json.loads(method).upper()
+                else:
+                    verb = hx[3:].upper()
+                value, op = self.typed_url(tag, verb, value, values)
+                if tag == 'form':
+                    if form_op and form_op is not op:
+                        self.error('Typed form destinations must use the same operation')
+                    form_op = op
+            lowered.append((key, value))
+        return lowered, form_op
+
+    def typed_url(self, tag, verb, value, values):
         match = re.fullmatch(r'\(\s*url\s*\(\s*("(?:[^"\\]|\\.)*")\s*\)\s*\)', value)
         if not match:
             self.error('url() needs one literal OpenAPI path template')
-        if len(values) != len(fields):
-            self.error('Duplicate attribute on a typed link or form')
         template = json.loads(match[1])
-        method = values.get('method', '"get"') if tag == 'form' else '"get"'
-        if not method.startswith('"') or json.loads(method).lower() not in ('get', 'post'):
-            self.error('Use a literal GET or POST method on a typed form')
-        verb = json.loads(method).upper()
         if tag == 'form' and verb == 'GET' and '?' in template:
             self.error('GET form query values belong in named form controls')
         path = template.partition('?')[0]
@@ -341,7 +357,7 @@ class Source:
             call = op.call(alias, template, browser_query=tag == 'form' and verb == 'GET')
         except ValueError as e:
             self.error(str(e))
-        return [(key, call if key.lower() == attr else val) for key, val in fields], op
+        return call, op
 
     def children(self, tag):
         nodes = []

@@ -39,6 +39,14 @@ def main():
         valid = compile_view(entry, source)
         assert 'action="/articles/mon-article?page=2&amp;order=recent"' in valid
         assert 'href="/articles/mon-article"' in valid
+        boosted = source.replace(', page:', ', +page:').replace(', order:', ', +order:')
+        boosted = boosted.replace('action=', 'hx-post={url("' + TEMPLATE + '")} action=')
+        boosted = boosted.replace('<a href=', '<a data-hx-get={url("/articles/{id}")} href=')
+        rendered = compile_view(entry, boosted)
+        assert 'hx-post="/articles/mon-article?page=2&amp;order=recent"' in rendered
+        assert 'data-hx-get="/articles/mon-article"' in rendered
+        compile_view(entry, boosted.replace('hx-post=', 'hx-delete='), 'Unknown OpenAPI route DELETE')
+        compile_view(entry, boosted.replace('name="title"', 'name="typo"'), 'Unknown form field')
         rev = source.replace(TEMPLATE, '/articles/{id}?order={sort_order}&{page}').replace(', order:', ', sort_order:')
         assert compile_view(entry, rev) == valid
         none = source.replace('Some{Api.UpdateArticlePage{2, Unit{}}}', 'None{}')

@@ -1,0 +1,81 @@
+import Base
+import ../../libs/http/Text.bend as Text
+import ../../libs/html/Html.bend as Html
+import ../Book.bend as Book
+import ../Guide.openapi.yaml as Api
+
+def installation() -> Book.Chapter:
+  Book.Chapter{Api.ChapterSlugSegment{"installation", Unit{}}, "Installation",
+    "Préparez les outils, puis lancez le Journal avec sa base de développement.", [
+    Book.Section{"outils", "Vérifier les prérequis", <>
+      <p>Depuis la racine du dépôt, vérifiez la version de Bend. Ce projet cible Bend 2.0.20 et compile en C avec clang. Installez aussi PostgreSQL avec ses outils serveur et libpq, OpenSSL 3, Python 3.10 ou ultérieur et Node.js 20 ou ultérieur avec npm.</p>
+      <pre><code>{"bend version\n" ++
+          "clang --version\n" ++
+          "pg_config --version\n" ++
+          "node --version"}</code></pre>
+    </>},
+    Book.Section{"dependances", "Installer les dépendances du dépôt", <>
+      <p>L’environnement Python sert à compiler les vues, les contrats OpenAPI et les requêtes SQL. npm fournit les outils de style et les bibliothèques du navigateur. Ces commandes utilisent les versions déclarées par le projet.</p>
+      <pre><code>{"python3 -m venv .bwf/venv\n" ++
+          "source .bwf/venv/bin/activate\n" ++
+          "python -m pip install -r requirements.txt\n" ++
+          "npm ci"}</code></pre>
+    </>},
+    Book.Section{"journal", "Démarrer le Journal", <>
+      <pre><code>{"scripts/bwf dev"}</code></pre>
+      <p>Ouvrez http://127.0.0.1:18088. Vous devez voir le flux d’articles et les liens de connexion et d’inscription. La commande initialise PostgreSQL dans <code>.bwf/postgres</code>, applique les migrations puis démarre le serveur. Ctrl+C arrête le serveur web. Les données restent disponibles au prochain lancement.</p>
+    </>}
+  ]}
+
+def premiere_page() -> Book.Chapter:
+  Book.Chapter{Api.ChapterSlugSegment{"premiere-page", Unit{}}, "Votre première page",
+    "Écrivez une vue BSX, compilez un serveur et affichez votre première page dans le navigateur.", [
+    Book.Section{"fichier", "Créer Bonjour.bsx", <>
+      <p>Créez <code>Bonjour.bsx</code> à la racine du dépôt, à côté de <code>main.bend</code>. Ce petit serveur renvoie le même message pour chaque requête. Le paramètre de la vue est une chaîne Bend, insérée dans le titre par BSX.</p>
+      <pre><code>{"import Base\n" ++
+          "import ./libs/http/Text.bend as Text\n" ++
+          "import ./libs/http/Http.bend as Http\n" ++
+          "import ./libs/html/Html.bend as Html\n" ++
+          "import ./src/Bwf/Server.bend as Server\n" ++
+          "\n" ++
+          "def welcome(name: String) -> Html.Html:\n" ++
+          "  <h1>Bonjour {name} !</h1>\n" ++
+          "\n" ++
+          "def hello(request: Http.Request) -> IO(Http.Response):\n" ++
+          "  IO.pure(Http.Response, Http.html(200, Html.render(welcome(\"Bend\"))))\n" ++
+          "\n" ++
+          "def main() -> IO(Unit):\n" ++
+          "  Server.serve(~hello, \"127.0.0.1\", 8080)"}</code></pre>
+    </>},
+    Book.Section{"compiler", "Compiler et ouvrir la page", <>
+      <pre><code>{"scripts/bwf build --entry Bonjour.bsx --output build/bonjour\n" ++
+          "./build/bonjour"}</code></pre>
+      <p>Ouvrez http://127.0.0.1:8080. Le navigateur affiche « Bonjour Bend ! ». Dans un autre terminal, <code>curl -i http://127.0.0.1:8080/</code> permet de lire le statut 200 et le HTML envoyé.</p>
+    </>},
+    Book.Section{"modifier", "Faire une première modification", <>
+      <p>Remplacez le nom passé à <code>welcome</code> par votre prénom. Arrêtez le binaire avec Ctrl+C, recompilez et relancez-le. Rechargez la page pour lire le nouveau titre. Le chapitre suivant montre où placer cette vue quand plusieurs actions se partagent le serveur.</p>
+    </>},
+    Book.Section{"journal", "Publier un article dans le Journal", <>
+      <p>Lancez <code>scripts/bwf dev</code>, puis ouvrez le Journal sur le port 18088. Choisissez « Register » et créez un compte. Ouvrez « Write », donnez un titre, une description et un corps à votre article, puis cliquez sur « Save article ».</p>
+      <p>Après la sauvegarde, le navigateur affiche l’article à sa propre adresse. Copiez cette adresse dans une fenêtre privée pour le lire en tant que visiteur. Dans le chapitre suivant, vous retrouverez le GET qui rend cette page et la vue BSX qui affiche votre texte.</p>
+    </>}
+  ]}
+
+def architecture() -> Book.Chapter:
+  Book.Chapter{Api.ChapterSlugSegment{"architecture", Unit{}}, "Architecture du Journal",
+    "Suivez la requête d’un lecteur depuis l’URL d’un article jusqu’au HTML reçu.", [
+    Book.Section{"contrat", "Trouver le point d’entrée", <>
+      <p>Dans <code>examples/canonical/Application/Journal.openapi.yaml</code>, cherchez <code>/article/&#123;slug}</code>. Son GET déclare l’opération <code>article</code>. Dans <code>Web/RouteBindings.bend</code>, la branche correspondante désigne la fonction qui sera appelée.</p>
+      <pre><code>{"case Api.OnArticle{}: ArticleShow.article"}</code></pre>
+    </>},
+    Book.Section{"action", "Passer du contrôleur à la vue", <>
+      <p>Ouvrez <code>Web/Controller/Articles/Show.bend</code>. L’action utilise le slug décodé pour charger l’article et ses commentaires. Les lectures se trouvent dans <code>Application/Journal.bend</code>. Le module <code>Web/View/Article.bsx</code> transforme les données en éléments HTML.</p>
+    </>},
+    Book.Section{"layout", "Partager un layout", <>
+      <p>Le routeur applique la fonction de layout aux réponses de page. Une barre de navigation commune ou une feuille de style se déclare une fois dans <code>Web/View/Layout.bsx</code>. Pour modifier le contenu d’un article, éditez sa vue puis recompilez le Journal.</p>
+      <pre><code>{"Router.dispatch(~Layout.default_layout, Api.mount(~handler), config, request)"}</code></pre>
+    </>}
+  ]}
+
+def part() -> Book.Part:
+  Book.Part{"debuter", "Premiers pas", [installation(), premiere_page(), architecture()]}

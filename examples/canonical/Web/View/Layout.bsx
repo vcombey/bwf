@@ -1,4 +1,6 @@
 import Base
+import ../../../../src/Bwf/AutoRefresh.bsx as AutoRefresh
+import ../../../../src/Bwf/Htmx.bsx as Htmx
 import ../../Application/Journal.openapi.yaml as Api
 import ../../../../libs/http/Text.bend as Text
 import ../../../../libs/html/Html.bend as Html
@@ -11,6 +13,8 @@ def default_layout(title: String, body: Html.Html) -> Html.Html:
       <meta name="viewport" content="width=device-width, initial-scale=1" />
       <title>{title}</title>
       <link rel="stylesheet" href={Static.asset_path("app.css")} />
+      {Htmx.assets()}
+      {AutoRefresh.assets()}
       {Html.script_module(Static.asset_path("journal.mjs"))}
     </head>
     <body>

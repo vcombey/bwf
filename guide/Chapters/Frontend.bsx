@@ -1,0 +1,80 @@
+import Base
+import ../../libs/http/Text.bend as Text
+import ../../libs/html/Html.bend as Html
+import ../Book.bend as Book
+import ../Guide.openapi.yaml as Api
+
+def assets() -> Book.Chapter:
+  Book.Chapter{Api.ChapterSlugSegment{"assets", Unit{}}, "Feuilles de style et assets",
+    "Servez une feuille CSS avec le serveur natif et retrouvez les assets utilisés par le Journal.", [
+    Book.Section{"statique", "Ajouter un fichier statique", <>
+      <p>Créez <code>static/bonjour.css</code> dans votre projet. Sa règle s’appliquera aux titres des pages qui chargent la feuille. Le serveur Bwf sert les fichiers de ce répertoire sous le préfixe <code>/static/</code>.</p>
+      <pre><code>{"h1 { color: #17624a; }"}</code></pre>
+    </>},
+    Book.Section{"layout", "Relier la feuille au layout", <>
+      <p>Importez <code>libs/http/Static.bend</code> sous le nom <code>Static</code> et placez le lien ci-dessous dans le head du layout. Vérifiez ensuite que le navigateur reçoit le CSS avec un statut 200 dans son panneau Réseau. Le guide que vous lisez charge sa propre feuille par ce mécanisme.</p>
+      <pre><code>{"<link rel=\"stylesheet\" href={Static.asset_path(\"bonjour.css\")} />"}</code></pre>
+    </>},
+    Book.Section{"tailwind", "Recompiler les styles du Journal", <>
+      <p>Modifiez <code>tailwind/app.css</code> pour les styles du Journal. <code>scripts/bwf build</code> compile la feuille dans <code>static/app.css</code> et prépare les modules JavaScript que charge le layout. <code>npm ci</code> installe les dépendances utilisées à cette étape.</p>
+    </>}
+  ]}
+
+def htmx() -> Book.Chapter:
+  Book.Chapter{Api.ChapterSlugSegment{"htmx", Unit{}}, "HTMX",
+    "Servez une page complète et sa liste d’articles depuis la même opération GET.", [
+    Book.Section{"activer", "Activer la négociation de fragment", <>
+      <p>Ajoutez <code>Htmx.assets()</code> dans le layout et <code>x-bwf-htmx: true</code> sur l’opération OpenAPI. L’action reçoit alors <code>fragment: Bool</code> après son contexte. Pour le flux du Journal, choisissez <code>Api.Feed200&#123;title, body}</code> pour une page et <code>Api.Feed200Fragment&#123;body}</code> pour la liste seule.</p>
+    </>},
+    Book.Section{"cible", "Cibler la liste dans le navigateur", <>
+      <p>Le lien suivant conserve un href pour la navigation classique. HTMX lit cette même adresse, remplace la liste entière et pousse la nouvelle URL dans l’historique. Ici, <code>page_url</code> désigne le GET de la page souhaitée.</p>
+      <pre><code>{"<a href={page_url} hx-boost=\"true\" hx-target=\"#article-feed\"\n" ++
+          "   hx-swap=\"outerHTML\" hx-push-url=\"true\">Suivant</a>"}</code></pre>
+    </>},
+    Book.Section{"verifier", "Comparer les réponses HTTP", <>
+      <p>Comparez le HTML de ces réponses du Journal. Le GET ordinaire contient le layout. La deuxième commande reçoit le fragment <code>article-feed</code>. Pour une restauration d’historique, le serveur renvoie de nouveau la page complète. L’en-tête <code>Vary</code> permet au cache de distinguer les représentations.</p>
+      <pre><code>{"curl -i 'http://127.0.0.1:18088/?page=1'\n" ++
+          "curl -i -H 'HX-Request: true' 'http://127.0.0.1:18088/?page=1'"}</code></pre>
+    </>}
+  ]}
+
+def auto_refresh() -> Book.Chapter:
+  Book.Chapter{Api.ChapterSlugSegment{"auto-refresh", Unit{}}, "Auto Refresh",
+    "Actualisez une page d’article quand un commentaire est validé dans PostgreSQL.", [
+    Book.Section{"serveur", "Ouvrir le flux d’invalidation", <>
+      <p>Démarrez le serveur avec le point d’entrée ci-dessous. Dans le layout, insérez <code>AutoRefresh.assets()</code>. Chaque onglet qui affiche du contenu abonné ouvre un flux d’événements SSE sur <code>/_bwf/auto-refresh</code>.</p>
+      <pre><code>{"Server.serve_with_refresh(~Controller.Config, ~Web.app, ~Controller.database, config, host, port)"}</code></pre>
+    </>},
+    Book.Section{"sujets", "Abonner la page et publier un changement", <>
+      <p>Insérez le marqueur ci-dessous dans la vue d’un article. Le Journal publie déjà le sujet <code>comments</code> depuis le trigger de la migration 004. Pour une autre table, installez un trigger qui appelle <code>pg_notify('bwf_auto_refresh', 'comments')</code> dans la transaction d’écriture. Utilisez un nom de sujet public, observable par tous les abonnés.</p>
+      <pre><code>{"<>\n" ++
+          "  {AutoRefresh.page(\"articles comments\")}\n" ++
+          "  <h1>{title}</h1>\n" ++
+          "  {comments}\n" ++
+          "</>"}</code></pre>
+    </>},
+    Book.Section{"essayer", "Vérifier avec deux lecteurs", <>
+      <p>Ouvrez le même article dans deux fenêtres, puis publiez un commentaire dans la première. Après le commit, la seconde relit son URL avec sa propre session. Le commentaire apparaît et la saisie déjà commencée dans cette fenêtre est conservée. Une transaction annulée ne publie aucun changement.</p>
+    </>}
+  ]}
+
+def fragments_actifs() -> Book.Chapter:
+  Book.Chapter{Api.ChapterSlugSegment{"fragments-actifs", Unit{}}, "Auto Refresh des fragments HTMX",
+    "Gardez un fragment à jour après une pagination, un échange HTMX ou une reconnexion.", [
+    Book.Section{"outer", "Remplacer un conteneur avec outerHTML", <>
+      <p>Attribuez au composant un identifiant stable et unique dans la page. Passez son URL de lecture exacte, filtres et pagination compris. La réponse GET doit renvoyer le conteneur avec le même identifiant. Dans le flux du Journal, ce choix permet de rester sur la page d’articles en cours.</p>
+      <pre><code>{"AutoRefresh.fragment(\"article-feed\", feed_url, \"articles favorites\", cards)"}</code></pre>
+    </>},
+    Book.Section{"inner", "Actualiser les enfants avec innerHTML", <>
+      <p>Quand HTMX conserve le conteneur existant, donnez-lui un <code>id</code> et placez le résultat de <code>contents</code> directement parmi ses enfants. Fournissez le même marqueur dans les futures réponses de contenu. Le client relit le GET avec <code>HX-Request</code> et <code>HX-Target</code>.</p>
+      <pre><code>{"<div id=\"comments\">\n" ++
+          "  {AutoRefresh.contents(comments_url, \"comments\", comment_list)}\n" ++
+          "</div>"}</code></pre>
+    </>},
+    Book.Section{"mutation", "Conserver la bonne URL après un POST", <>
+      <p>Un formulaire Favori peut être remplacé par la réponse de son POST. Si le composant doit ensuite s’actualiser, fournissez au marqueur l’adresse du GET qui relit l’état. Lors du prochain événement, le serveur relit le compteur avec la session de chaque lecteur. L’onglet partage un flux SSE entre les fragments et le ferme quand le dernier abonnement disparaît.</p>
+    </>}
+  ]}
+
+def part() -> Book.Part:
+  Book.Part{"interface", "Interface et temps réel", [assets(), htmx(), auto_refresh(), fragments_actifs()]}

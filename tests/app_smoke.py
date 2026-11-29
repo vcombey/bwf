@@ -24,8 +24,8 @@ PORT = free_port()
 
 class Client:
     def __init__(self):self.cookie='';self.csrf=''
-    def request(self,method,path,fields=None):
-        headers={}
+    def request(self,method,path,fields=None,headers=None):
+        headers=dict(headers or {})
         if self.cookie:headers['Cookie']=self.cookie
         body=None
         if fields is not None:
@@ -104,6 +104,8 @@ def main():
         assert alice.csrf and re.findall(r'name="_csrf" value="([^"]+)"',page)==[alice.csrf]
         assert 'HttpOnly' in headers['Set-Cookie']
         assert 'SameSite=Lax' in headers['Set-Cookie']
+        status, headers, _ = alice.request('POST', '/article/test/favorite', {'_csrf': alice.csrf}, {'HX-Request': 'true'})
+        assert status == 200 and headers['HX-Redirect'] == '/login'
         anonymous=alice.cookie
         anonymous_csrf=alice.csrf
         assert alice.request('POST','/articles')[0]==400
@@ -161,6 +163,14 @@ def main():
         assert article in bob.request('GET','/?feed=following')[2]
         assert bob.post('/profile/'+username+'/unfollow')[0]==303
         assert article not in bob.request('GET','/?feed=following')[2]
+        hx = {'HX-Request': 'true'}
+        assert bob.request('POST', article+'/favorite', {}, hx)[0] == 403
+        for action, label in [('favorite', 'Remove favorite'), ('unfavorite', 'Favorite article')]:
+            status, headers, control = bob.request('POST', article+'/'+action, {'_csrf': bob.csrf}, hx)
+            assert status == 200 and control.startswith('<form ') and control.endswith('</form>')
+            assert 'hx-push-url="false"' in control
+            assert label in control and f'name="_csrf" value="{bob.csrf}"' in control
+            assert 'HX-Request' in headers['Vary']
         assert bob.post(article+'/favorite')[0]==303
         assert 'Remove favorite' in bob.request('GET',article)[2]
         assert article in bob.request('GET','/profile/'+fan+'/favorites')[2]
@@ -189,6 +199,13 @@ def main():
         assert paged_articles[0] not in first_page and f'/?tag={unique_tag}&amp;page=1' in first_page
         status, _, second_page=alice.request('GET',f'/?tag={unique_tag}&page=1')
         assert status==200 and second_page.count('class="entry-card"')==1 and paged_articles[0] in second_page
+        path = f'/?tag={unique_tag}&page=1'
+        status, headers, fragment = alice.request('GET', path, headers=hx)
+        assert status == 200 and fragment.startswith('<div id="article-feed" ')
+        assert '<main>' not in fragment and paged_articles[0] in fragment
+        status, headers, restored = alice.request('GET', path, headers={**hx, 'HX-History-Restore-Request': 'true'})
+        assert_layout(status, restored, 'Bwf / Journal')
+        assert 'HX-History-Restore-Request' in headers['Vary']
         for paged_article in paged_articles:
             assert alice.post(paged_article+'/delete')[0]==303
         assert alice.request('GET',article)[0]==200

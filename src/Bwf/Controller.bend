@@ -21,11 +21,15 @@ type SignedIn is Data:
 
 type Response is Data:
   Page{title: String, body: Html.Html, headers: List<&2, Text.Field>, csrf: Maybe<&2, String>}
+  Fragment{body: Html.Html, headers: List<&2, Text.Field>, csrf: Maybe<&2, String>}
   WithStatus{status: U32, response: Response}
   Raw{response: Http.Response}
 
 def render(title: String, body: Html.Html) -> Response:
   Page{title, body, [], None{}}
+
+def render_fragment(body: Html.Html) -> Response:
+  Fragment{body, [], None{}}
 
 def raw(response: Http.Response) -> Response:
   Raw{response}
@@ -42,18 +46,21 @@ def finish(~layout: String -> Html.Html -> Html.Html, response: Response) -> Htt
     case WithStatus{status, inner}: at_status(status, finish(~layout, inner))
     case Page{title, body, headers, csrf}:
       Http.with_headers(headers, Http.html(200, Html.render_document(Csrf.protect_page(csrf, layout(title, body)))))
+    case Fragment{body, headers, csrf}: Http.with_headers(headers, Http.html(200, Html.render(Csrf.protect_page(csrf, body))))
     case Raw{wire}: wire
 
 def with_header(field: Text.Field, response: Response) -> Response:
   match response:
     case WithStatus{status, inner}: WithStatus{status, with_header(field, inner)}
     case Page{title, body, headers, csrf}: Page{title, body, field <> headers, csrf}
+    case Fragment{body, headers, csrf}: Fragment{body, field <> headers, csrf}
     case Raw{wire}: raw(Http.with_headers([field], wire))
 
 def response_headers(response: Response) -> List<&2, Text.Field>:
   match response:
     case WithStatus{_, inner}: response_headers(inner)
     case Page{title, body, headers, csrf}: headers
+    case Fragment{body, headers, csrf}: headers
     case Raw{Http.Response{status, headers, body}}: headers
 
 def has_session_cookie(response: Response) -> Bool:
@@ -63,6 +70,7 @@ def with_csrf(token: Maybe<&2, String>, response: Response) -> Response:
   match response:
     case WithStatus{status, inner}: WithStatus{status, with_csrf(token, inner)}
     case Page{title, body, headers, old}: Page{title, body, headers, token}
+    case Fragment{body, headers, old}: Fragment{body, headers, token}
     case Raw{wire}: raw(wire)
 
 def session_cookie(+session: Session.Session, secure: Bool, +response: Response) -> Response:

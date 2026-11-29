@@ -8,7 +8,7 @@ import ./examples/canonical/Web/RouteBindings.bend as Web
 def serve(port: U32) -> IO(Unit):
   do IO<Unit>:
     db : String <- IO.try(String, IO.get_env("DATABASE_URL"))
-    Server.serve_with(~Controller.Config, ~Web.app, Controller.Config{db, Api.path_account(), False{}}, "127.0.0.1", port)
+    Server.serve_with_refresh(~Controller.Config, ~Web.app, ~Controller.database, Controller.Config{db, Api.path_account(), False{}}, "127.0.0.1", port)
 
 def main() -> IO(Unit):
   serve(18088)

@@ -44,6 +44,16 @@ example migrations against an existing application database.
 The database used during development in this checkout is isolated under `.bwf/`.
 No Iwf or Elron database is used. See [local development](docs/development.md).
 
+## Guide Bwf en français
+
+Depuis la racine du dépôt, lancez la documentation avec la commande suivante.
+
+```sh
+scripts/bwf guide
+```
+
+Ouvrez [le guide local](http://127.0.0.1:18089). Le parcours commence par une page BSX que vous pouvez compiler, puis suit les routes, le SQL, les formulaires, HTMX et Auto Refresh du Journal. Le guide est lui-même [une application Bwf](guide/Main.bend), avec [son contrat OpenAPI](guide/Guide.openapi.yaml) et [ses chapitres en BSX](guide/Chapters). Ses routes sont publiques et fonctionnent sans base de données.
+
 ## Journal demo
 
 Journal implements the [RealWorld browser journeys](https://docs.realworld.show/specifications/frontend/routing/)
@@ -125,6 +135,14 @@ See the [Journal views](examples/canonical/Web/View/) for forms and page
 contents written in BSX. The router applies the
 [default layout](examples/canonical/Web/View/Layout.bsx) automatically to pages
 returned by `Controller.render(title, view)`.
+
+## HTMX
+
+Add `{Htmx.assets()}` to your BSX layout to load the bundled client. The Journal uses ordinary links and forms with `hx-boost` for pagination and favorites. Operations marked `x-bwf-htmx: true` can return a typed HTML fragment. See the [controller guide](docs/controller.md#servir-une-page-et-un-fragment-avec-htmx).
+
+## Auto Refresh
+
+Pages and HTMX fragments can subscribe to PostgreSQL changes. The Journal keeps article pages and paginated feeds live across independent browser sessions. See [Auto Refresh](docs/auto-refresh.md) for the BSX helpers, database triggers and browser test.
 
 ## Static files
 

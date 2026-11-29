@@ -55,6 +55,9 @@ def render(html: Html) -> String:
 def render_document(html: Html) -> String:
   "<!doctype html>" ++ render(html)
 
+def script_defer(url: String) -> Html:
+  Element{"script", [Text.Field{"defer", "defer"}, Text.Field{"src", url}], []}
+
 def script_module(url: String) -> Html:
   Element{"script", [Text.Field{"type", "module"}, Text.Field{"src", url}], []}
 
