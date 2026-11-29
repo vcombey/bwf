@@ -253,3 +253,7 @@ lifecycle and the available route bindings.
 
 See [design](docs/design.md), [development](docs/development.md) and
 [porting coverage](docs/porting.md) for precise boundaries and tradeoffs.
+
+## License
+
+Bwf's original code is licensed under the [MIT License](LICENSE).
