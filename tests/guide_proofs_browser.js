@@ -3,14 +3,14 @@ async page => {
   const examples = [
     {
       card: 'Invalid drafts never reach the database',
-      labels: ['Article publication controller', 'Draft publication law', 'Draft publication proof'],
+      labels: ['Article publication controller', 'Draft publication law'],
       law: 'invalid_draft_cannot_publish',
       valid: 'Draft.prepare(input)',
       invalid: 'Some{input}',
     },
     {
       card: 'Passwords need at least eight characters',
-      labels: ['Password validator', 'Password length law', 'Password length proof'],
+      labels: ['Password validator', 'Password length law'],
       law: 'password_requires_eight_characters',
       valid: '8n',
       invalid: '6n',
@@ -23,20 +23,15 @@ async page => {
 
   for (const example of examples) {
     const card = page.getByRole('article', { name: example.card })
-    const [implementation, law, proof] = example.labels.map(label => card.getByLabel(label))
+    const [implementation, law] = example.labels.map(label => card.getByLabel(label))
     const order = await card.locator('pre').evaluateAll(nodes => nodes.map(node => node.getAttribute('aria-label')))
     if (order.join('|') !== example.labels.join('|')) throw Error(`Wrong source order for ${example.law}`)
     const statement = await law.textContent()
-    const witness = await proof.textContent()
-    if (!statement.startsWith(`law ${example.law}:`) || !witness.startsWith(`def Laws.${example.law}(`)) {
-      throw Error(`Missing declaration or proof for ${example.law}`)
-    }
+    if (!statement.startsWith(`law ${example.law}:`)) throw Error(`Missing declaration for ${example.law}`)
     const check = async (value, status) => {
       await card.getByText(status, { exact: true }).waitFor({ timeout: 8000 })
       if (await implementation.locator('.proof-value').textContent() !== value) throw Error(`Wrong edit for ${example.law}`)
-      if (await law.textContent() !== statement || await proof.textContent() !== witness) {
-        throw Error(`The law or proof changed during the animation for ${example.law}`)
-      }
+      if (await law.textContent() !== statement) throw Error(`The law changed during the animation for ${example.law}`)
     }
 
     const playing = card.and(page.locator('[data-playing]'))

@@ -8,7 +8,7 @@ def section() -> Html.Html:
       <div class="point-copy">
         <p class="point-name">Dependent types</p>
         <h2 id="proofs-title">Let your agent prove laws about your code.</h2>
-        <p>Write a rule in <code>LAWS.bend</code> and let your agent prove it in <code>PROOF.bend</code>. Bend checks that the rule holds for every input it covers. Each edit passes type checking and fails proof checking.</p>
+        <p>Write a rule in <code>LAWS.bend</code> and ask your agent to prove it. Bend checks that the rule holds for every input it covers. Each edit passes type checking and fails proof checking.</p>
       </div>
       <div class="proof-examples">
         <article class="example contract-demo proof-example" aria-labelledby="draft-proof-title" data-feature-animation data-animation-duration="4900" data-mismatch-type="Some{input}" data-failed-status="Proof failed">
@@ -23,8 +23,6 @@ def section() -> Html.Html:
           <pre tabindex="0" aria-label="Article publication controller"><code><span class="code-key">def</span> <span class="code-fn">action</span>{"(context: Controller.SignedIn,\n           input: Api.ArticleForm)\n    -> IO(Api.ArticleWriteResponse):\n  publish("}<span class="contract-input proof-value">Draft.prepare(input)</span>{", context)"}</code></pre>
           <p class="file-name">LAWS.bend</p>
           <pre class="journal-law" tabindex="0" aria-label="Draft publication law"><code><span class="code-key">law</span> <span class="code-fn">invalid_draft_cannot_publish</span>{":\n  "}<span class="code-key">for</span>{" context: "}<span class="code-type">Controller.SignedIn</span>{"\n  "}<span class="code-key">for</span>{" input: "}<span class="code-type">Api.ArticleForm</span>{"\n  "}<span class="code-key">for</span>{" invalid: {None{} == Draft.prepare(input)\n    : Maybe<&2, Api.ArticleForm>}\n  {ArticleCreate.action(context, input)\n    == rejected_publication()\n    : IO(Api.ArticleWriteResponse)}"}</code></pre>
-          <p class="file-name">PROOF.bend</p>
-          <pre tabindex="0" aria-label="Draft publication proof"><code><span class="code-key">def</span> <span class="code-fn">Laws.invalid_draft_cannot_publish</span>{"(context, input, invalid):\n  %invalid : {ArticleCreate.publish(_, context)\n    == Laws.rejected_publication()\n    : IO(Api.ArticleWriteResponse)}\n  {==}"}</code></pre>
         </article>
         <article class="example contract-demo proof-example" aria-labelledby="password-proof-title" data-feature-animation data-animation-duration="4900" data-mismatch-type="6n" data-failed-status="Proof failed">
           <header class="proof-intro">
@@ -38,8 +36,6 @@ def section() -> Html.Html:
           <pre tabindex="0" aria-label="Password validator"><code><span class="code-key">def</span> <span class="code-fn">valid_password</span>{"(+password: String) -> Bool:\n  Nat.is_ge(String.length(password), "}<span class="contract-input proof-value">8n</span>{")\n    && Nat.is_le(String.length(password), 256n)"}</code></pre>
           <p class="file-name">LAWS.bend</p>
           <pre class="journal-law" tabindex="0" aria-label="Password length law"><code><span class="code-key">law</span> <span class="code-fn">password_requires_eight_characters</span>{":\n  "}<span class="code-key">for</span>{" password: "}<span class="code-type">String</span>{"\n  "}<span class="code-key">for</span>{" too_short: {False{}\n    == Nat.is_ge(String.length(password), 8n)\n    : Bool}\n  {Account.valid_password(password)\n    == False{} : Bool}"}</code></pre>
-          <p class="file-name">PROOF.bend</p>
-          <pre tabindex="0" aria-label="Password length proof"><code><span class="code-key">def</span> <span class="code-fn">Laws.password_requires_eight_characters</span>{"(password, too_short):\n  %too_short : {(_ && Nat.is_le(\n    String.length(password), 256n)) == False{}\n    : Bool}\n  {==}"}</code></pre>
         </article>
       </div>
     </div>
