@@ -71,24 +71,38 @@ def main():
         def snapshot(path):
             with urlopen(origin+path, timeout=5) as response:
                 return Snapshots(response.read().decode()).hashes
-        def subscribe(path, protocol, caller=origin):
-            return connect(ws+path, origin=caller, subprotocols=[protocol], compression=None,
+        def open_socket(caller=origin):
+            return connect(ws+'/_bwf/live', origin=caller, subprotocols=['bwf2'], compression=None,
                            open_timeout=5, close_timeout=2, proxy=None)
+
+        def subscribe(socket, key, path, mode, target, baseline='-'):
+            command = '\n'.join(['+'+key, baseline, mode, target, path])
+            socket.send([command[:3], command[3:]])  # RFC 6455 continuation frames.
+
+        def receive(socket, *expected):
+            results = {}
+            for _ in expected:
+                key, status, html = socket.recv(timeout=5).split('\n', 2)
+                assert key in expected and key not in results, (expected, key)
+                results[key] = (status, html)
+            return results
+
         try:
-            with subscribe('/articles', 'bwf1.outer.-.articles', 'https://other.invalid'):
-                raise AssertionError('cross-origin subscription accepted')
+            with open_socket('https://other.invalid'):
+                raise AssertionError('cross-origin connection accepted')
         except InvalidStatus as error:
             assert error.response.status_code == 403
 
         initial = snapshot('/')
-        left = stack.enter_context(subscribe('/comments', 'bwf1.inner.'+initial['bwf-refresh-contents']+'.comments'))
-        right = stack.enter_context(subscribe('/articles', 'bwf1.outer.'+initial['articles']+'.articles'))
-        marker = snapshot(conditional)['conditional']
-        changing = stack.enter_context(subscribe(conditional, 'bwf1.outer.'+marker+'.conditional'))
+        live = stack.enter_context(open_socket())
+        subscribe(live, '1', '/comments', 'inner', 'comments', initial['bwf-refresh-contents'])
+        subscribe(live, '2', '/articles', 'outer', 'articles', initial['articles'])
+        subscribe(live, '3', conditional, 'outer', 'conditional', snapshot(conditional)['conditional'])
+        subscribe(live, '4', '/missing', 'outer', 'missing')
+        assert receive(live, '4')['4'] == ('gone', '')
         wait_for(lambda: db.execute("select 1 from pg_stat_activity where query='LISTEN bwf_table_changed'"),
                  'database listener did not start')
-        for socket in (left, right, changing):
-            quiet(socket)
+        quiet(live)
         def renders(name):
             return output().count('render '+name+'\n')
         counts = [renders(name) for name in ('comments', 'articles', 'conditional')]
@@ -96,37 +110,44 @@ def main():
         db.execute('begin')
         db.execute("update articles set body=body where false")
         db.execute('rollback')
-        for socket in (left, right, changing):
-            quiet(socket)
+        quiet(live)
         assert counts == [renders(name) for name in ('comments','articles','conditional')]
 
         db.execute("update article_comments set body=body where false")
         wait_for(lambda: renders('comments') > counts[0], 'tracked table did not wake its action')
-        quiet(left)  # A render ran, but its HTML is byte-for-byte identical.
+        quiet(live)  # A render ran, but its HTML is byte-for-byte identical.
         assert counts[1:] == [renders('articles'), renders('conditional')]
 
         insert_article(slug)
-        assert 'data-bwf-refresh="outer"' in right.recv(timeout=5)
-        enabled = changing.recv(timeout=5)
+        updates = receive(live, '2', '3')
+        assert 'data-bwf-refresh="outer"' in updates['2'][1]
+        enabled = updates['3'][1]
         assert '>off<' not in enabled
         previous = renders('articles')
         db.execute(f"insert into article_comments(article_id,author_id,body) values ({literal(anchor)},{literal(slug)},'Live')")
-        assert 'bwf-refresh-contents' in left.recv(timeout=5)
-        assert changing.recv(timeout=5) != enabled
+        updates = receive(live, '1', '3')
+        assert 'bwf-refresh-contents' in updates['1'][1]
+        assert updates['3'][1] != enabled
         assert renders('articles') == previous
         db.execute(f'delete from articles where id={literal(slug)}')
-        assert '>off<' in changing.recv(timeout=5)
-        right.recv(timeout=5)
+        assert '>off<' in receive(live, '2', '3')['3'][1]
         previous = renders('conditional')
         db.execute("update article_comments set body=body where false")
-        quiet(changing)
+        quiet(live)
         assert renders('conditional') == previous
 
-        left.close()
+        live.send('-1')
+        # An addressed response on the same socket confirms the unsubscribe was processed.
+        subscribe(live, '5', '/articles', 'outer', 'articles')
+        assert 'data-bwf-refresh' in receive(live, '5')['5'][1]
         db.execute(f"insert into article_comments(article_id,author_id,body) values ({literal(anchor)},{literal(slug)},'Offline')")
-        with subscribe('/comments', 'bwf1.inner.'+initial['bwf-refresh-contents']+'.comments') as resumed:
-            assert 'bwf-refresh-contents' in resumed.recv(timeout=5)
-    print('PASS WebSocket origin, initial snapshots, rollback, unchanged HTML, dynamic reads, inner/outer HTML and reconnect')
+        quiet(live)
+        live.close()
+        with open_socket() as resumed:
+            subscribe(resumed, '6', '/comments', 'inner', 'comments', initial['bwf-refresh-contents'])
+            subscribe(resumed, '7', '/articles', 'outer', 'articles', '-')
+            assert 'bwf-refresh-contents' in receive(resumed, '6', '7')['6'][1]
+    print('PASS one WebSocket, addressed HTML, per-scope errors and removal, rollback, dynamic reads and reconnect')
 
 
 if __name__ == '__main__':

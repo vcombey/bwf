@@ -1,7 +1,12 @@
 import morphdom from './morphdom.mjs';
 
 const scopes = new Map();
-const requests = new Set();
+const subscriptions = new Map();
+const requests = new Map();
+let socket;
+let reconnectTimer;
+let delay = 250;
+let generation = 0;
 let suspended = false;
 
 function localUrl(value) {
@@ -36,7 +41,6 @@ function patch(scope, html) {
   if (kind === 'page') {
     const doc = new DOMParser().parseFromString(html, 'text/html');
     document.title = doc.title;
-    scope.snapshot = doc.querySelector('meta[name="bwf-auto-refresh"]')?.dataset.bwfSnapshot;
     next = doc.body;
   } else {
     const template = document.createElement('template');
@@ -71,50 +75,90 @@ function patch(scope, html) {
   scan();
 }
 
-function disconnect(scope) {
-  clearTimeout(scope.timer);
-  scope.timer = null;
-  const socket = scope.socket;
-  scope.socket = null;
-  if (socket) socket.close();
+function unsubscribe(scope) {
+  clearTimeout(scope.retry);
+  scope.retry = null;
+  if (!scope.id) return;
+  if (socket?.readyState === WebSocket.OPEN) socket.send('-' + scope.id);
+  subscriptions.delete(scope.id);
+  scope.id = null;
 }
 
-function connect(scope) {
-  if (scope.socket || scope.timer || requests.size || suspended || !scope.target.isConnected) return;
-  const address = new URL(scope.url);
-  address.protocol = address.protocol === 'https:' ? 'wss:' : 'ws:';
-  const id = scope.kind === 'page' ? '' : scope.target.id;
-  const target = encodeURIComponent(id).replace(/[!'()*.]/g, c => '%' + c.charCodeAt(0).toString(16));
-  const protocol = ['bwf1', scope.kind, scope.snapshot || '-', target].join('.');
-  const socket = new WebSocket(address.href, protocol);
-  scope.socket = socket;
-  socket.onopen = () => { scope.delay = 0; };
-  socket.onmessage = ({data}) => {
-    if (scope.socket !== socket || requests.size || !scope.target.isConnected) return;
-    if (scope.kind === 'page' && localUrl(location.href) !== scope.url) return;
-    try { patch(scope, data); }
-    catch (error) {
+function subscribe(scope) {
+  if (scope.id || scope.retry || socket?.readyState !== WebSocket.OPEN) return;
+  const url = new URL(scope.url);
+  const id = String(generation + 1);
+  const target = encodeURIComponent(scope.domId);
+  const path = url.pathname + url.search;
+  const snapshot = /^[0-9a-f]{64}$/.test(scope.snapshot) ? scope.snapshot : '-';
+  const command = ['+' + id, snapshot, scope.kind, target, path].join('\n');
+  if (subscriptions.size >= 256 || target.length > 3072 || command.length > 8192 || path.startsWith('//')) {
+    if (!scope.limited) scope.target.dispatchEvent(new CustomEvent('bwf:refresh-error', {
+      bubbles: true, detail: new Error('Auto Refresh subscription exceeds the connection or URL limit'),
+    }));
+    scope.limited = true;
+    return;
+  }
+  scope.limited = false;
+  generation++;
+  scope.id = id;
+  subscriptions.set(id, scope);
+  socket.send(command);
+}
+
+function receive(data) {
+  const first = data.indexOf('\n'), second = data.indexOf('\n', first + 1);
+  if (first < 0 || second < 0) return;
+  const scope = subscriptions.get(data.slice(0, first));
+  if (!scope || !scope.target.isConnected || (scope.kind === 'page' && localUrl(location.href) !== scope.url)) return;
+  const status = data.slice(first + 1, second);
+  if (status === 'auth') { location.reload(); return; }
+  if (status === 'gone') {
+    if (scope.kind === 'page') { location.reload(); return; }
+    scope.target.removeAttribute('data-bwf-refresh');
+    scope.target.replaceChildren();
+    scan();
+    return;
+  }
+  if (status !== 'retry') {
+    try {
+      patch(scope, data.slice(second + 1));
+      scope.snapshot = status;
+      scope.delay = 250;
+      return;
+    } catch (error) {
       scope.target.dispatchEvent(new CustomEvent('bwf:refresh-error', {bubbles: true, detail: error}));
       scope.snapshot = '';
-      socket.close();
     }
+  }
+  unsubscribe(scope);
+  scope.delay = Math.min(15000, (scope.delay || 250) * 2);
+  scope.retry = setTimeout(() => { scope.retry = null; scan(); }, scope.delay);
+}
+
+function connect() {
+  if (suspended || socket || reconnectTimer || !scopes.size) return;
+  const url = new URL('/_bwf/live', location.href);
+  url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
+  const current = new WebSocket(url, 'bwf2');
+  socket = current;
+  current.onopen = () => { if (socket === current) { delay = 250; scan(); } };
+  current.onmessage = ({data}) => { if (socket === current) receive(data); };
+  current.onclose = () => {
+    if (socket !== current) return;
+    disconnect();
+    reconnectTimer = setTimeout(() => { reconnectTimer = null; connect(); }, delay);
+    delay = Math.min(15000, delay * 2);
   };
-  socket.onclose = ({code}) => {
-    if (scope.socket !== socket) return;
-    scope.socket = null;
-    if (code === 4401) { location.reload(); return; }
-    if (code === 4404) {
-      if (scope.kind === 'page') location.reload();
-      else {
-        scope.target.removeAttribute('data-bwf-refresh');
-        scope.target.replaceChildren();
-        scan();
-      }
-      return;
-    }
-    scope.delay = Math.min(15000, (scope.delay || 250) * 2);
-    scope.timer = setTimeout(() => { scope.timer = null; connect(scope); }, scope.delay);
-  };
+}
+
+function disconnect() {
+  clearTimeout(reconnectTimer);
+  reconnectTimer = null;
+  const previous = socket;
+  socket = null;
+  for (const scope of scopes.values()) unsubscribe(scope);
+  previous?.close();
 }
 
 const markerSelector = 'meta[name="bwf-auto-refresh"], [data-bwf-refresh], meta[name="bwf-refresh-contents"]';
@@ -133,38 +177,51 @@ function scan() {
     if (!url) continue;
     seen.add(target);
     let scope = scopes.get(target);
-    if (!scope || scope.kind !== kind || scope.url !== url) {
-      if (scope) disconnect(scope);
-      scope = {target, kind, url};
+    const domId = page ? '' : target.id;
+    if (!scope || scope.kind !== kind || scope.url !== url || scope.domId !== domId) {
+      if (scope) unsubscribe(scope);
+      scope = {target, kind, url, domId};
       scopes.set(target, scope);
     }
     if (scope.marker !== marker || scope.markedHash !== marker.dataset.bwfSnapshot) {
       scope.marker = marker;
       scope.snapshot = scope.markedHash = marker.dataset.bwfSnapshot;
     }
-    connect(scope);
+
   }
   for (const [target, scope] of scopes) {
-    if (!seen.has(target)) { disconnect(scope); scopes.delete(target); }
+    if (!seen.has(target)) { unsubscribe(scope); scopes.delete(target); }
+  }
+  connect();
+  for (const scope of scopes.values()) {
+    if (![...requests.values()].some(request => request.has(scope.target))) subscribe(scope);
   }
 }
 
-// A successful mutation may replace only a child of a live scope. Reconcile the
-// authoritative render after the swap; a frame from the prior connection is stale.
-document.addEventListener('htmx:beforeSend', ({detail: {xhr}}) => {
-  requests.add(xhr);
-  for (const scope of scopes.values()) {
-    scope.snapshot = '';
-    disconnect(scope);
+// An HTMX swap can replace an entire scope or mutate a child of its nearest
+// live owner. Retire those generations before a stale frame can reach the DOM.
+document.addEventListener('htmx:beforeSend', ({detail: {xhr, target}}) => {
+  if (!(target instanceof Element)) return;
+  const affected = new Set();
+  for (let node = target; node; node = node.parentElement) {
+    if (scopes.has(node)) { affected.add(node); break; }
   }
+  for (const scope of scopes.values()) {
+    if (target.contains(scope.target)) affected.add(scope.target);
+    if (affected.has(scope.target)) { unsubscribe(scope); scope.snapshot = ''; }
+  }
+  requests.set(xhr, affected);
   xhr.addEventListener('loadend', () => { requests.delete(xhr); scan(); }, {once: true});
 });
 
 new MutationObserver(records => {
   const containsMarker = node => node.nodeType === 1 && (node.matches(markerSelector) || node.querySelector(markerSelector));
-  if (records.some(r => [...r.addedNodes, ...r.removedNodes].some(containsMarker))) scan();
-}).observe(document.body, {childList: true, subtree: true});
+  if (records.some(r => r.type === 'attributes' || [...r.addedNodes, ...r.removedNodes].some(containsMarker))) scan();
+}).observe(document.documentElement, {
+  childList: true, subtree: true, attributes: true,
+  attributeFilter: ['name', 'id', 'data-bwf-refresh', 'data-bwf-refresh-url', 'hx-disable', 'data-hx-disable'],
+});
 for (const event of ['htmx:afterSwap', 'htmx:historyRestore']) document.addEventListener(event, scan);
-window.addEventListener('pagehide', () => { suspended = true; scopes.forEach(disconnect); });
+window.addEventListener('pagehide', () => { suspended = true; disconnect(); });
 window.addEventListener('pageshow', () => { suspended = false; scan(); });
 scan();

@@ -14,7 +14,7 @@ Démarrez l’application avec `Server.serve_with_refresh(~Controller.Config, ~W
 </>
 ```
 
-Le navigateur ouvre une WebSocket à l’adresse de cette page. Le serveur conserve sa route, sa query et ses cookies pour la durée de la connexion. Il rappelle directement l’action de lecture. L’empreinte du HTML déjà livré, calculée après l’insertion des jetons CSRF, permet de rattraper un changement entre le rendu HTTP et l’ouverture de la socket. Si le rendu est identique, le serveur garde la connexion silencieuse.
+Au premier marqueur, l’onglet ouvre une WebSocket sur `/_bwf/live`. La page et ses fragments y enregistrent chacun leur URL et leur empreinte. Le serveur utilise les cookies de la connexion pour exécuter chaque action. Il rappelle directement l’action de lecture. L’empreinte du HTML déjà livré, calculée après l’insertion des jetons CSRF, permet de rattraper un changement entre le rendu HTTP et l’ouverture de la socket. Si le rendu est identique, le serveur garde la connexion silencieuse.
 
 ## Activer un fragment HTMX
 
@@ -32,7 +32,7 @@ Pour `innerHTML`, marquez le contenu renvoyé et donnez un identifiant au conten
 </div>
 ```
 
-Chaque fragment actif a sa WebSocket. Le serveur appelle le GET correspondant en interne avec `HX-Request` et `HX-Target`. Une modification de la base peut ainsi produire directement un message texte contenant le HTML du fragment. Le client applique morphdom, conserve les champs en cours d’édition et émet `bwf:refresh`. Une interaction HTMX garde la priorité. Le retrait du conteneur ferme sa socket. Après une reconnexion, le serveur compare le rendu courant à l’empreinte du dernier état affiché.
+Chaque fragment actif a un identifiant d’abonnement sur la WebSocket de l’onglet. Le serveur appelle le GET correspondant en interne avec `HX-Request` et `HX-Target`. Une modification de la base peut ainsi produire directement un message texte contenant l’identifiant, l’empreinte et le HTML du fragment. Le client applique morphdom, conserve les champs en cours d’édition et émet `bwf:refresh`. Une interaction HTMX garde la priorité. Une pagination remplace l’abonnement concerné. Retirer un conteneur annule son abonnement. Après une reconnexion, l’onglet réinscrit les vues encore présentes avec leurs dernières empreintes.
 
 Les anciens appels `page(topics)`, `fragment(id, url, topics, body)` et `contents(url, topics, body)` fonctionnent aussi. Le serveur détermine maintenant les dépendances pendant l’exécution de l’action.
 
@@ -46,8 +46,10 @@ Pour une requête SQL brute dont les lectures sont inconnues, une vue SQL, une t
 
 ## Déploiement et vérification
 
-Derrière un reverse proxy HTTPS, définissez `BWF_PUBLIC_ORIGIN` à l’origine publique exacte, par exemple `https://journal.example.org`. Transmettez l’upgrade WebSocket sur les routes GET de l’application et autorisez les connexions longues. En développement HTTP direct, le serveur vérifie l’origine du navigateur par rapport à l’en-tête Host. Un processus partage une connexion PostgreSQL LISTEN et accepte jusqu’à 256 WebSockets de rendu actives.
+Derrière un reverse proxy HTTPS, définissez `BWF_PUBLIC_ORIGIN` à l’origine publique exacte, par exemple `https://journal.example.org`. Transmettez l’upgrade WebSocket sur `/_bwf/live` et autorisez les connexions longues. En développement HTTP direct, le serveur vérifie l’origine du navigateur par rapport à l’en-tête Host. Un processus partage une connexion PostgreSQL LISTEN et accepte jusqu’à 256 connexions actives, avec au plus 256 abonnements par connexion.
 
 Dans l’onglet Réseau du navigateur, choisissez le filtre WS et ouvrez un article. L’ouverture reçoit le statut 101. Publiez un commentaire depuis une autre fenêtre et inspectez les messages de la connexion pour lire le HTML reçu. Un onglet qui consulte le flux d’articles conserve son abonnement et sa pagination.
 
 `scripts/bwf test` vérifie les lectures conditionnelles, les transactions annulées, les rendus identiques, les deux modes de fragment et le rattrapage après reconnexion. Pour le test navigateur, démarrez le Journal sur une base de test, ouvrez-le avec Playwright CLI, puis lancez `playwright-cli run-code --filename=tests/auto_refresh_browser.js`. Le scénario crée deux utilisateurs et onze articles. [Implémentation de référence du fork IHP](https://github.com/vcombey/ihp/blob/55161b7bd6124697768bbb4fd8ffb7727c2be333/ihp/IHP/AutoRefresh.hs)
+
+Sur la fixture native `tests/LiveViews.bend`, `playwright-cli run-code --filename=tests/live_subscriptions_browser.js` vérifie les messages d’abonnement pendant un échange HTMX et une reconnexion.

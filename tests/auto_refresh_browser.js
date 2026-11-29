@@ -34,7 +34,10 @@ async page => {
     const draft = article.getByRole('textbox', {name: 'Write a comment'});
     await draft.fill('unfinished comment');
     await article.evaluate(() => window.originalDraft = document.activeElement);
+    let connections = 0;
+    feed.on('websocket', () => { connections++; });
     await feed.goto(base + '/?tag=' + tag);
+
     await feed.getByRole('link', {name: 'Next'}).click();
     await feed.waitForURL(/page=1/);
     await feed.waitForFunction(() => document.querySelectorAll('.entry-card').length === 1);
@@ -75,6 +78,7 @@ async page => {
     check(reads === 0, 'Unrelated notification reloaded the feed');
     check(await draft.inputValue() === 'unfinished comment', 'Second page refresh lost the draft');
 
+    check(connections === 1, 'Pagination or favorite opened an extra WebSocket');
     // Exercise the real socket teardown used by the browser's back/forward cache.
     await feed.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide', {persisted: true})));
     await reader.setOffline(true);
@@ -84,6 +88,7 @@ async page => {
     await reader.setOffline(false);
     await feed.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow', {persisted: true})));
     await feed.getByRole('heading', {name: 'Reconnected ' + tag}).waitFor({timeout: 20000});
+    check(connections === 2, 'Expected just one new WebSocket after reconnect');
     check(automaticReads === 0, 'Reconnect fetched HTML from the browser');
     return 'PASS HTML pushed across viewers, paginated fragment, favorite state, draft/focus/Markdown and reconnect without GET';
   } finally {

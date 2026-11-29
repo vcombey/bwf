@@ -42,7 +42,7 @@ def auto_refresh() -> Book.Chapter:
   Book.Chapter{Api.ChapterSlugSegment{"auto-refresh", Unit{}}, "Auto Refresh",
     "Actualisez une page d’article quand un commentaire est validé dans PostgreSQL.", [
     Book.Section{"serveur", "Ouvrir une WebSocket de rendu", <>
-      <p>Démarrez le serveur avec le point d’entrée ci-dessous. Dans le layout, insérez <code>AutoRefresh.assets()</code>. Le navigateur ouvre une WebSocket à l’adresse de la page marquée. Dans le panneau Réseau, filtrez sur WS et vérifiez le statut 101.</p>
+      <p>Démarrez le serveur avec le point d’entrée ci-dessous. Dans le layout, insérez <code>AutoRefresh.assets()</code>. L’onglet ouvre une WebSocket sur <code>/_bwf/live</code> et y inscrit ses pages et fragments actifs. Dans le panneau Réseau, filtrez sur WS et vérifiez le statut 101.</p>
       <pre><code>{"Server.serve_with_refresh(~Controller.Config, ~Web.app, ~Controller.database, config, host, port)"}</code></pre>
     </>},
     Book.Section{"sujets", "Abonner la page et publier un changement", <>
@@ -72,7 +72,7 @@ def fragments_actifs() -> Book.Chapter:
           "</div>"}</code></pre>
     </>},
     Book.Section{"mutation", "Conserver la bonne URL après un POST", <>
-      <p>Un formulaire Favori peut être remplacé par la réponse de son POST. Si le composant doit ensuite s’actualiser, fournissez au marqueur l’adresse du GET qui relit l’état. Lors du prochain événement, le serveur relit le compteur avec la session de chaque lecteur. Chaque fragment possède sa connexion et reçoit uniquement le HTML modifié. Retirer le fragment ferme sa connexion.</p>
+      <p>Un formulaire Favori peut être remplacé par la réponse de son POST. Si le composant doit ensuite s’actualiser, fournissez au marqueur l’adresse du GET qui relit l’état. Lors du prochain événement, le serveur relit le compteur avec la session de chaque lecteur. La page et les fragments partagent une WebSocket. Chaque message porte l’identifiant de l’abonnement à rafraîchir. Une pagination remplace l’abonnement du flux et retirer un fragment annule son abonnement.</p>
     </>}
   ]}
 
