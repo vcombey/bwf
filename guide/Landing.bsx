@@ -108,7 +108,6 @@ def query_section() -> Html.Html:
         </div>
         <div class="point-copy">
           <p>Write SQL directly in Bend. At build time, PostgreSQL checks the query against your migrated schema, and BWF checks its parameters and result columns against your Bend types.</p>
-          <p>The Journal loads an article and its author into <code>Api.ArticleView</code>. Swap the aliases for <code>username</code> and <code>following</code> and the query puts text where Bend expects a boolean. The build fails.</p>
           <a class="point-link" href={Api.url_chapter(Api.ChapterSlugSegment{"sql-type", Unit{}})}>Read the TypedSQL guide</a>
         </div>
       </div>
