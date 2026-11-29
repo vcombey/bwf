@@ -47,8 +47,13 @@ function visit(path,   count,parts,i,key,folder,line,ref,status) {
     if (status < 0) exit 1
 }
 BEGIN { visit(entry) }')
+backend=native
+if [ "$tool" = OpenApiCode ] && command -v bun >/dev/null 2>&1; then
+    backend=bun
+fi
 fingerprint() {
     uname -sm
+    if [ "$backend" = bun ]; then printf '%s\n' bun; fi
     sha256 < "$compiler"
     printf '%s\n' "$dependencies" | LC_ALL=C sort | while IFS= read -r path; do
         printf '%s\n' "$path"
@@ -68,7 +73,13 @@ if [ ! -x "$runner" ]; then
         [ "$(fingerprint)" = "$inputs" ] || exit 0
         pending=$(mktemp -d "$cache/.tool.XXXXXXXX")
         trap 'rm -rf "$pending"' EXIT
-        "$compiler" "$source/Main.bend" -o "$pending/tool"
+        if [ "$backend" = bun ]; then
+            "$compiler" "$source/Main.bend" -o "$pending/tool.js"
+            { printf '%s\n' '#!/usr/bin/env bun'; cat "$pending/tool.js"; } > "$pending/tool"
+            chmod +x "$pending/tool"
+        else
+            "$compiler" "$source/Main.bend" -o "$pending/tool"
+        fi
         [ "$(fingerprint)" = "$inputs" ] || exit 0
         mv -f "$pending/tool" "$runner"
     ) 9>"$runner.lock"
