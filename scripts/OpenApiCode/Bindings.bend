@@ -112,11 +112,12 @@ def adapter(+symbol: String, +reply: String, +policy: Access, +entity: Body, +pa
   call = "Contract.finish(~" ++ reply ++ ", handler(" ++ args(False{}, policy, path, htmx, query, headers, entity, name) ++ "), render_" ++ reply ++ ")"
   with_headers = decode_part(headers, name ++ "RequestHeaders", "Http.request_headers(wire)", "headers",
     authorize(entity, policy, decode_body(entity, call)))
-  +response = decode_part(query, name ++ "Query", "Http.request_query(wire)", "query", with_headers)
+  response = decode_part(query, name ++ "Query", "Http.request_query(wire)", "query", with_headers)
   code = "def run_" ++ symbol ++ "(handler: " ++ signature ++ ", config: Controller.Config, path: " ++ path_type
     ++ ", request: Http.Request) -> IO(Controller.Response):\n" ++ Text.choose(String, has_path,
       "  " ++ path_type ++ "{" ++ String.join(captures(path, 0n, False{}), ", ") ++ "} = path\n", "") ++ "  +wire = request\n  "
-    ++ Text.choose(String, htmx, "+fragment = Contract.fragment_requested(wire)\n  Contract.htmx_response(fragment, " ++ response ++ ")", response)
+    ++ Text.choose(String, htmx, "+fragment = Contract.fragment_requested(wire)\n  Contract.htmx_response(fragment, ", "")
+    ++ response ++ Text.choose(String, htmx, ")", "")
   +tag = "On" ++ name ++ "{}"
   Adapter{code, "  " ++ tag, "    case " ++ tag ++ ": " ++ signature,
     "Router.bind_runtime(~" ++ path_type ++ ", route_" ++ symbol ++ "(), run_" ++ symbol ++ "(handler(" ++ tag ++ ")))"}

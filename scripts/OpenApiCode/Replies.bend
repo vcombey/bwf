@@ -91,18 +91,22 @@ def variant(body: Body, +tag: String, +status: String, +headers: String, +redire
   expr = Lex.select(String, String.is_empty(headers), _ => Text.choose(String, redirect, result, pure_response(result)), _ => with_headers(result, headers, redirect))
   entry("  " ++ tag ++ "{" ++ join(join(prefix, fields),suffix) ++ "}", "    case " ++ tag ++ "{" ++ bindings ++ "}: " ++ expr)
 
+def html_variants(enabled: Bool, tag: String, status: String, headers: String, +code: String, page: Json.Json) -> List<&2, Json.Json>:
+  match enabled:
+    case False{}: [page]
+    case True{}:
+      render : String = Text.choose(String, String.eq(code,"200"), "Controller.render_fragment(body)",
+        "Controller.WithStatus{" ++ code ++ ", Controller.render_fragment(body)}")
+      [variant(Body{"body: Html.Html","body",render},tag ++ "Fragment",status,headers,False{}), page]
+
 def output(+tag: String, +key: String, codes: List<&2, String>, +headers: List<&2, P.Parameter>, +media: String, typ: String, encoder: String, htmx: Bool) -> Json.Json:
   +dynamic = String.eq(key,"default") || String.ends_with(key,"XX")
   +has_headers = Bool.not(List.is_empty(&2, P.Parameter, headers))
   +sn = Text.choose(String,dynamic,tag ++ "Status","")
   +hn = Text.choose(String,has_headers,tag ++ "Headers","")
   +code = Text.choose(String,dynamic,"http_" ++ sn ++ "(status)",key)
-  +fragment : String = "Controller.render_fragment(body)"
-  +page = variant(body(media,code,typ,encoder),tag,sn,hn,String.eq(media,"redirect"))
-  variants = Lex.select(List<&2, Json.Json>, htmx && String.eq(media,"text/html"), _ =>
-    [variant(Body{"body: Html.Html", "body", Text.choose(String,String.eq(code,"200"),fragment,
-      "Controller.WithStatus{" ++ code ++ ", " ++ fragment ++ "}")},tag ++ "Fragment",sn,hn,False{}), page],
-    _ => [page])
+  page = variant(body(media,code,typ,encoder),tag,sn,hn,String.eq(media,"redirect"))
+  variants = html_variants(htmx && String.eq(media,"text/html"),tag,sn,hn,code,page)
   Json.Arr{[Lex.select(Json.Json,dynamic,_ => status(sn,key,codes),_ => Json.Null{}),
     Lex.select(Json.Json,has_headers,_ => header_body(header_calls(headers,0n,"response"),hn,P.fields(headers)),_ => Json.Null{}),
     Json.Arr{variants}]}
