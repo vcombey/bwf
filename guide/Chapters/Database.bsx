@@ -8,7 +8,7 @@ def migrations() -> Book.Chapter:
   Book.Chapter{Api.ChapterSlugSegment{"migrations", Unit{}}, "PostgreSQL et migrations",
     "Faites évoluer le schéma du Journal et vérifiez quelle migration a été appliquée.", [
     Book.Section{"schema", "Localiser le schéma", <>
-      <p>Ouvrez <code>examples/canonical/Application/Migrations</code> et lisez les fichiers dans l’ordre de leur nom. Le premier pose le schéma initial. Le quatrième installe les triggers qui annoncent les modifications aux pages abonnées.</p>
+      <p>Ouvrez <code>examples/canonical/Application/Migrations</code> et lisez les fichiers dans l’ordre de leur nom. Le premier pose le schéma initial. La migration 005 retire les anciens triggers du Journal. La commande de migration installe les triggers utilisés par les abonnements WebSocket sur les tables du schéma courant.</p>
     </>},
     Book.Section{"ajouter", "Ajouter une migration", <>
       <p>Pour essayer sur votre base de développement dédiée, créez <code>005_article_notes.sql</code> dans ce répertoire avec le SQL ci-dessous. Chaque migration appliquée est enregistrée avec son nom et son empreinte. Pour faire évoluer une migration déjà appliquée, ajoutez un fichier suivant.</p>

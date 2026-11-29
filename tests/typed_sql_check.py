@@ -44,7 +44,8 @@ def main():
 
 def check_analysis():
     sys.path.insert(0, str(ROOT / 'scripts'))
-    from sql_analysis import infer
+    from sql_analysis import infer, query_tree
+    from typed_sql import read_tables
 
     cli = runpy.run_path(str(ROOT / 'scripts/bwf'))
     with cli['build_database']() as db:
@@ -78,6 +79,17 @@ def check_analysis():
             if ' JOIN ' in sql:
                 older_tree = re.sub(r' :varnullingrels \(b(?: \d+)*\)', '', tree)
                 assert infer(db, older_tree, len(columns)) == (cardinality, nullable), sql
+        def dependencies(sql):
+            _, tree = db.analyze(sql, [])
+            return read_tables(db, query_tree(tree))
+
+        assert dependencies('WITH a AS (SELECT author_id FROM articles) SELECT * FROM a '
+                            'WHERE EXISTS (SELECT 1 FROM users WHERE id=a.author_id)') == ['articles', 'users']
+        assert dependencies('SELECT 1') == []
+        db.execute('CREATE VIEW visible_titles AS SELECT title FROM articles')
+        assert dependencies('SELECT * FROM visible_titles') == ['*']
+        db.execute('ALTER TABLE users ENABLE ROW LEVEL SECURITY')
+        assert dependencies('SELECT email FROM users') == ['*']
         sql = 'SELECT * FROM articles WHERE id = $1'
         params, columns = db.describe(sql, origins=True)
         frozen, _ = db.analyze(sql, params)

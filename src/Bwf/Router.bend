@@ -156,4 +156,4 @@ def select(routes: List<&1, Candidate>, method: String) -> IO(Controller.Respons
 def dispatch(~layout: String -> Html.Html -> Html.Html, endpoints: List<&1, Endpoint>, config: Controller.Config, +request: Http.Request) -> IO(Http.Response):
   do IO<Http.Response>:
     response : Controller.Response <- select(candidates(endpoints, config, request, String.split(Http.request_path(request), '/')), Http.request_method(request))
-    return Controller.finish(~layout, response)
+    Controller.finish_live(~layout, response)

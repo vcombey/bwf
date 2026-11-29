@@ -24,13 +24,13 @@ def respond(~C: Data, ~handler: C -> Http.Request -> IO(Http.Response), context:
 def http_request(~C: Data, ~handler: C -> Http.Request -> IO(Http.Response), context: C, socket: Socket, +request: Http.Request) -> IO(Unit):
   respond(~C, ~handler, context, socket, request, Static.matches(Http.request_path(request)))
 
-def refresh_or_http(~C: Data, ~handler: C -> Http.Request -> IO(Http.Response), ~database: C -> String, stream: Bool, context: C, socket: Socket, request: Http.Request) -> IO(Unit):
+def refresh_or_http(~C: Data, ~handler: C -> Http.Request -> IO(Http.Response), ~database: C -> String, stream: Bool, +context: C, socket: Socket, request: Http.Request) -> IO(Unit):
   match stream:
-    case True{}: Stream.serve(database(context), socket)
+    case True{}: Stream.serve(~C, ~handler, context, database(context), socket, request)
     case False{}: http_request(~C, ~handler, context, socket, request)
 
 def refresh_request(~C: Data, ~handler: C -> Http.Request -> IO(Http.Response), ~database: C -> String, context: C, socket: Socket, +request: Http.Request) -> IO(Unit):
-  stream = String.eq(Http.request_path(request), "/_bwf/auto-refresh") && String.eq(Http.request_method(request), "GET")
+  stream = String.eq(String.to_lower(Stream.header(request, "upgrade")), "websocket")
   refresh_or_http(~C, ~handler, ~database, stream, context, socket, request)
 
 def parsed(~C: Data, ~handle: C -> Socket -> Http.Request -> IO(Unit), context: C, socket: Socket, result: Result<&2, &2, String, Http.Request>) -> IO(Unit):

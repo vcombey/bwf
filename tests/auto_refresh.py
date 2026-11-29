@@ -1,61 +1,132 @@
-"""Check native LISTEN/SSE delivery on the migrated test database."""
-from contextlib import ExitStack, contextmanager
-from http.client import HTTPConnection
-from pathlib import Path
+"""Verify server-side render subscriptions using an independent RFC 6455 client."""
+from contextlib import ExitStack
+from html.parser import HTMLParser
+import os
+import subprocess
 import sys
+from tempfile import TemporaryFile
+import time
+from urllib.request import urlopen
+from uuid import uuid4
 
-from app_smoke import PORT, running_app
+from websockets.exceptions import InvalidStatus
+from websockets.sync.client import connect
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
-from postgres import Database
+from app_smoke import ROOT, free_port
+sys.path.insert(0, str(ROOT / 'scripts'))
+from postgres import Database, literal
 
 
-@contextmanager
-def events():
-    connection = HTTPConnection('127.0.0.1', PORT, timeout=10)
+class Snapshots(HTMLParser):
+    def __init__(self, html):
+        super().__init__()
+        self.hashes = {}
+        self.feed(html)
+
+    def handle_starttag(self, tag, attrs):
+        node = dict(attrs)
+        if 'data-bwf-snapshot' in node:
+            self.hashes[node.get('id') or node.get('name')] = node['data-bwf-snapshot']
+
+
+def wait_for(probe, message):
+    end = time.monotonic() + 10
+    while not probe():
+        if time.monotonic() > end:
+            raise AssertionError(message)
+        time.sleep(.03)
+
+
+def quiet(socket):
     try:
-        connection.request('GET', '/_bwf/auto-refresh')
-        with connection.getresponse() as response:
-            assert response.status == 200 and response.getheader('Content-Type') == 'text/event-stream'
-            yield response
-    finally:
-        connection.close()
-
-
-def next_event(response):
-    kind = ''
-    data = ''
-    while True:
-        line = response.readline(1024)
-        if not line:
-            raise AssertionError('SSE stream closed')
-        line = line.decode().rstrip('\r\n')
-        if not line and kind:
-            return kind, data
-        if line.startswith('event: '):
-            kind = line[7:]
-        if line.startswith('data: '):
-            data = line[6:]
+        frame = socket.recv(timeout=.25)
+    except TimeoutError:
+        return
+    raise AssertionError(f'Unexpected HTML push: {frame[:120]}')
 
 
 def main():
-    with running_app(), Database() as db, ExitStack() as stack:
-        streams = [stack.enter_context(events()) for _ in range(2)]
-        for stream in streams:
-            assert next_event(stream) == ('sync', '{}')
-        db.execute('BEGIN')
-        db.execute('UPDATE article_comments SET body = body WHERE false')
-        db.execute('ROLLBACK')
-        db.execute('BEGIN')
-        db.execute('UPDATE article_favorites SET user_id = user_id WHERE false')
-        db.execute('COMMIT')
-        for stream in streams:
-            assert next_event(stream) == ('change', 'favorites'), 'Rolled back change or lost fan-out'
-        db.execute('SELECT pg_notify(\'bwf_auto_refresh\', E\'not\\na-topic\')')
-        db.execute('UPDATE articles SET title = title WHERE false')
-        for stream in streams:
-            assert next_event(stream) == ('change', 'articles')
-    print('PASS PostgreSQL commit/rollback, SSE fan-out and topic framing')
+    port = free_port()
+    origin = f'http://127.0.0.1:{port}'
+    ws = f'ws://127.0.0.1:{port}'
+    slug = uuid4().hex
+    anchor = slug + '-anchor'
+    conditional = '/conditional?slug=' + slug
+    with Database() as db, TemporaryFile() as log, ExitStack() as stack:
+        server = subprocess.Popen([ROOT/'build/test-live-views'], stdout=log, cwd=ROOT,
+                                  env={**os.environ, 'BWF_TEST_PORT': str(port)})
+        def shutdown():
+            server.terminate()
+            server.wait(timeout=10)
+        stack.callback(shutdown)
+        def output():
+            return os.pread(log.fileno(), 1024*1024, 0).decode()
+        wait_for(lambda: 'Bwf listening' in output(), 'fixture did not listen')
+        db.execute(f"insert into users(id,email,password_hash) values ({literal(slug)}, {literal(slug+'@test.invalid')}, 'fixture')")
+        stack.callback(db.execute, f'delete from users where id={literal(slug)}')
+        def insert_article(key):
+            db.execute(f"insert into articles(id,slug,author_id,title,body) values "
+                       f"({literal(key)},{literal(key)},{literal(slug)},'Live','Text')")
+        insert_article(anchor)
+        def snapshot(path):
+            with urlopen(origin+path, timeout=5) as response:
+                return Snapshots(response.read().decode()).hashes
+        def subscribe(path, protocol, caller=origin):
+            return connect(ws+path, origin=caller, subprotocols=[protocol], compression=None,
+                           open_timeout=5, close_timeout=2, proxy=None)
+        try:
+            with subscribe('/articles', 'bwf1.outer.-.articles', 'https://other.invalid'):
+                raise AssertionError('cross-origin subscription accepted')
+        except InvalidStatus as error:
+            assert error.response.status_code == 403
+
+        initial = snapshot('/')
+        left = stack.enter_context(subscribe('/comments', 'bwf1.inner.'+initial['bwf-refresh-contents']+'.comments'))
+        right = stack.enter_context(subscribe('/articles', 'bwf1.outer.'+initial['articles']+'.articles'))
+        marker = snapshot(conditional)['conditional']
+        changing = stack.enter_context(subscribe(conditional, 'bwf1.outer.'+marker+'.conditional'))
+        wait_for(lambda: db.execute("select 1 from pg_stat_activity where query='LISTEN bwf_table_changed'"),
+                 'database listener did not start')
+        for socket in (left, right, changing):
+            quiet(socket)
+        def renders(name):
+            return output().count('render '+name+'\n')
+        counts = [renders(name) for name in ('comments', 'articles', 'conditional')]
+
+        db.execute('begin')
+        db.execute("update articles set body=body where false")
+        db.execute('rollback')
+        for socket in (left, right, changing):
+            quiet(socket)
+        assert counts == [renders(name) for name in ('comments','articles','conditional')]
+
+        db.execute("update article_comments set body=body where false")
+        wait_for(lambda: renders('comments') > counts[0], 'tracked table did not wake its action')
+        quiet(left)  # A render ran, but its HTML is byte-for-byte identical.
+        assert counts[1:] == [renders('articles'), renders('conditional')]
+
+        insert_article(slug)
+        assert 'data-bwf-refresh="outer"' in right.recv(timeout=5)
+        enabled = changing.recv(timeout=5)
+        assert '>off<' not in enabled
+        previous = renders('articles')
+        db.execute(f"insert into article_comments(article_id,author_id,body) values ({literal(anchor)},{literal(slug)},'Live')")
+        assert 'bwf-refresh-contents' in left.recv(timeout=5)
+        assert changing.recv(timeout=5) != enabled
+        assert renders('articles') == previous
+        db.execute(f'delete from articles where id={literal(slug)}')
+        assert '>off<' in changing.recv(timeout=5)
+        right.recv(timeout=5)
+        previous = renders('conditional')
+        db.execute("update article_comments set body=body where false")
+        quiet(changing)
+        assert renders('conditional') == previous
+
+        left.close()
+        db.execute(f"insert into article_comments(article_id,author_id,body) values ({literal(anchor)},{literal(slug)},'Offline')")
+        with subscribe('/comments', 'bwf1.inner.'+initial['bwf-refresh-contents']+'.comments') as resumed:
+            assert 'bwf-refresh-contents' in resumed.recv(timeout=5)
+    print('PASS WebSocket origin, initial snapshots, rollback, unchanged HTML, dynamic reads, inner/outer HTML and reconnect')
 
 
 if __name__ == '__main__':

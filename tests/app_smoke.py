@@ -201,7 +201,7 @@ def main():
         assert status==200 and second_page.count('class="entry-card"')==1 and paged_articles[0] in second_page
         path = f'/?tag={unique_tag}&page=1'
         status, headers, fragment = alice.request('GET', path, headers=hx)
-        assert status == 200 and fragment.startswith('<div id="article-feed" ')
+        assert status == 200 and re.match(r'<div\b[^>]* id="article-feed"(?=[ >])', fragment)
         assert '<main>' not in fragment and paged_articles[0] in fragment
         status, headers, restored = alice.request('GET', path, headers={**hx, 'HX-History-Restore-Request': 'true'})
         assert_layout(status, restored, 'Bwf / Journal')

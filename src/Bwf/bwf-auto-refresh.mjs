@@ -2,8 +2,6 @@ import morphdom from './morphdom.mjs';
 
 const scopes = new Map();
 const requests = new Set();
-let stream;
-let reconnect;
 let suspended = false;
 
 function localUrl(value) {
@@ -38,6 +36,7 @@ function patch(scope, html) {
   if (kind === 'page') {
     const doc = new DOMParser().parseFromString(html, 'text/html');
     document.title = doc.title;
+    scope.snapshot = doc.querySelector('meta[name="bwf-auto-refresh"]')?.dataset.bwfSnapshot;
     next = doc.body;
   } else {
     const template = document.createElement('template');
@@ -60,81 +59,69 @@ function patch(scope, html) {
           from.dataset.bwfRefresh === to.dataset.bwfRefresh) return false;
       return true;
     },
+    onBeforeElChildrenUpdated(from, to) {
+      const nested = scopes.get(from);
+      if (from === target || nested?.kind !== 'inner') return true;
+      const marker = to.querySelector(':scope > meta[name="bwf-refresh-contents"]');
+      return !marker || localUrl(marker.dataset.bwfRefreshUrl) !== nested.url;
+    },
   });
   window.htmx?.process(target);
   target.dispatchEvent(new CustomEvent('bwf:refresh', {bubbles: true}));
   scan();
 }
 
-function schedule(scope, delay = 40) {
-  scope.dirty = true;
-  if (suspended || requests.size || scope.controller || scope.timer) return;
-  scope.timer = setTimeout(() => {
-    scope.timer = null;
-    if (!requests.size && !suspended && scope.target.isConnected) refresh(scope);
-  }, delay);
+function disconnect(scope) {
+  clearTimeout(scope.timer);
+  scope.timer = null;
+  const socket = scope.socket;
+  scope.socket = null;
+  if (socket) socket.close();
 }
 
-async function refresh(scope) {
-  const controller = new AbortController();
-  scope.controller = controller;
-  scope.dirty = false;
-  let retry = 0;
-  try {
-    const headers = scope.kind === 'page' ? {} : {'HX-Request': 'true', 'HX-Target': scope.target.id};
-    const res = await fetch(scope.url, {headers, credentials: 'same-origin', mode: 'same-origin',
-      cache: 'no-store', signal: controller.signal});
-    const html = await res.text();
-    if (controller.signal.aborted || !scope.target.isConnected || scopes.get(scope.target) !== scope) return;
+function connect(scope) {
+  if (scope.socket || scope.timer || requests.size || suspended || !scope.target.isConnected) return;
+  const address = new URL(scope.url);
+  address.protocol = address.protocol === 'https:' ? 'wss:' : 'ws:';
+  const id = scope.kind === 'page' ? '' : scope.target.id;
+  const target = encodeURIComponent(id).replace(/[!'()*.]/g, c => '%' + c.charCodeAt(0).toString(16));
+  const protocol = ['bwf1', scope.kind, scope.snapshot || '-', target].join('.');
+  const socket = new WebSocket(address.href, protocol);
+  scope.socket = socket;
+  socket.onopen = () => { scope.delay = 0; };
+  socket.onmessage = ({data}) => {
+    if (scope.socket !== socket || requests.size || !scope.target.isConnected) return;
     if (scope.kind === 'page' && localUrl(location.href) !== scope.url) return;
-    const redirect = res.headers.get('HX-Redirect') || (res.redirected && res.url);
-    if (redirect) {
-      const url = localUrl(redirect);
-      if (url) location.assign(url);
-      return;
+    try { patch(scope, data); }
+    catch (error) {
+      scope.target.dispatchEvent(new CustomEvent('bwf:refresh-error', {bubbles: true, detail: error}));
+      scope.snapshot = '';
+      socket.close();
     }
-    if ([401, 403, 404, 410].includes(res.status)) {
+  };
+  socket.onclose = ({code}) => {
+    if (scope.socket !== socket) return;
+    scope.socket = null;
+    if (code === 4401) { location.reload(); return; }
+    if (code === 4404) {
       if (scope.kind === 'page') location.reload();
       else {
-        scope.target.replaceChildren();
         scope.target.removeAttribute('data-bwf-refresh');
+        scope.target.replaceChildren();
         scan();
       }
       return;
     }
-    if (!res.ok || !res.headers.get('Content-Type')?.startsWith('text/html')) {
-      throw new Error('Auto Refresh GET returned ' + res.status);
-    }
-    if (scope.lastHtml !== html) patch(scope, html);
-    scope.lastHtml = html;
-    scope.backoff = 0;
-  } catch (error) {
-    if (!controller.signal.aborted) {
-      retry = scope.backoff = Math.min(30000, (scope.backoff || 500) * 2);
-      scope.target.dispatchEvent(new CustomEvent('bwf:refresh-error', {bubbles: true, detail: error}));
-    }
-  } finally {
-    scope.controller = null;
-    if (scopes.get(scope.target) === scope && (scope.dirty || retry)) schedule(scope, retry);
-  }
+    scope.delay = Math.min(15000, (scope.delay || 250) * 2);
+    scope.timer = setTimeout(() => { scope.timer = null; connect(scope); }, scope.delay);
+  };
 }
 
-function cancel(scope) {
-  clearTimeout(scope.timer);
-  scope.timer = null;
-  scope.controller?.abort();
-}
-
-function disconnect() {
-  clearTimeout(reconnect);
-  stream?.close();
-  stream = null;
-}
+const markerSelector = 'meta[name="bwf-auto-refresh"], [data-bwf-refresh], meta[name="bwf-refresh-contents"]';
 
 function scan() {
   const seen = new Set();
-  const markers = document.querySelectorAll(markerSelector);
-  for (const marker of markers) {
+  for (const marker of document.querySelectorAll(markerSelector)) {
     if (marker.closest('[hx-disable], [data-hx-disable]')) continue;
     const page = marker.matches('meta[name="bwf-auto-refresh"]');
     const inner = marker.matches('meta[name="bwf-refresh-contents"]');
@@ -142,64 +129,42 @@ function scan() {
     const target = page ? document.body : inner ? marker.parentElement : marker;
     if (!target || (!page && (!target.id || document.getElementById(target.id) !== target))) continue;
     const source = page ? location.href : marker.dataset.bwfRefreshUrl;
-    const topics = marker.getAttribute('content') || marker.dataset.bwfRefresh;
-    if (!source || !topics) continue;
-    const url = localUrl(source);
+    const url = source && localUrl(source);
     if (!url) continue;
     seen.add(target);
-    const old = scopes.get(target);
-    if (old?.url === url && old.topics === topics && old.kind === kind) continue;
-    if (old) cancel(old);
-    const scope = {target, url, kind, topics};
-    scopes.set(target, scope);
-    // A write can commit between rendering this fragment and inserting it.
-    if (stream?.readyState === EventSource.OPEN) schedule(scope);
+    let scope = scopes.get(target);
+    if (!scope || scope.kind !== kind || scope.url !== url) {
+      if (scope) disconnect(scope);
+      scope = {target, kind, url};
+      scopes.set(target, scope);
+    }
+    if (scope.marker !== marker || scope.markedHash !== marker.dataset.bwfSnapshot) {
+      scope.marker = marker;
+      scope.snapshot = scope.markedHash = marker.dataset.bwfSnapshot;
+    }
+    connect(scope);
   }
   for (const [target, scope] of scopes) {
-    if (!seen.has(target)) {
-      cancel(scope);
-      scopes.delete(target);
-    }
+    if (!seen.has(target)) { disconnect(scope); scopes.delete(target); }
   }
-  if (!scopes.size || suspended) return disconnect();
-  if (stream) return;
-  stream = new EventSource('/_bwf/auto-refresh');
-  stream.addEventListener('sync', () => scopes.forEach(scope => schedule(scope)));
-  stream.addEventListener('change', ({data}) => {
-    scopes.forEach(scope => { if (scope.topics.split(/\s+/).includes(data)) schedule(scope); });
-  });
-  stream.onerror = () => {
-    if (stream?.readyState === EventSource.CLOSED) {
-      disconnect();
-      reconnect = setTimeout(scan, 3000);
-    }
-  };
 }
 
+// A successful mutation may replace only a child of a live scope. Reconcile the
+// authoritative render after the swap; a frame from the prior connection is stale.
 document.addEventListener('htmx:beforeSend', ({detail: {xhr}}) => {
   requests.add(xhr);
   for (const scope of scopes.values()) {
-    scope.lastHtml = null;
-    if (scope.controller) scope.dirty = true;
-    cancel(scope);
+    scope.snapshot = '';
+    disconnect(scope);
   }
-  xhr.addEventListener('loadend', () => {
-    requests.delete(xhr);
-    scan();
-    for (const scope of scopes.values()) if (scope.dirty) schedule(scope);
-  }, {once: true});
+  xhr.addEventListener('loadend', () => { requests.delete(xhr); scan(); }, {once: true});
 });
-// A component can also be removed by application JS, outside an HTMX swap.
-const markerSelector = 'meta[name="bwf-auto-refresh"], [data-bwf-refresh], meta[name="bwf-refresh-contents"]';
+
 new MutationObserver(records => {
   const containsMarker = node => node.nodeType === 1 && (node.matches(markerSelector) || node.querySelector(markerSelector));
   if (records.some(r => [...r.addedNodes, ...r.removedNodes].some(containsMarker))) scan();
 }).observe(document.body, {childList: true, subtree: true});
 for (const event of ['htmx:afterSwap', 'htmx:historyRestore']) document.addEventListener(event, scan);
-window.addEventListener('pagehide', () => {
-  suspended = true;
-  scopes.forEach(cancel);
-  disconnect();
-});
+window.addEventListener('pagehide', () => { suspended = true; scopes.forEach(disconnect); });
 window.addEventListener('pageshow', () => { suspended = false; scan(); });
 scan();

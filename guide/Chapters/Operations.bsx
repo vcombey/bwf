@@ -32,7 +32,7 @@ def deploiement() -> Book.Chapter:
           "scripts/bwf build"}</code></pre>
     </>},
     Book.Section{"configuration", "Configurer la base et HTTPS", <>
-      <p>Pour votre application, définissez <code>DATABASE_URL</code> pour la base cible et appliquez les migrations de sa version avant le démarrage. Le Journal de démonstration écoute sur 127.0.0.1:18088. Pour un service HTTPS derrière un proxy, activez le paramètre de cookie sécurisé dans <code>Controller.Config</code>. Pour Auto Refresh, transmettez les réponses SSE en continu et autorisez les connexions longues.</p>
+      <p>Pour votre application, définissez <code>DATABASE_URL</code> pour la base cible et appliquez les migrations de sa version avant le démarrage. Le Journal de démonstration écoute sur 127.0.0.1:18088. Pour un service HTTPS derrière un proxy, activez le paramètre de cookie sécurisé dans <code>Controller.Config</code>. Pour Auto Refresh, définissez <code>BWF_PUBLIC_ORIGIN</code> sur l’origine HTTPS publique et transmettez les upgrades WebSocket sur les routes de lecture.</p>
     </>},
     Book.Section{"sondes", "Contrôler le démarrage", <>
       <p>Ces deux appels testent des dépendances différentes. La sonde de santé indique que le processus HTTP répond. La liste JSON effectue une lecture PostgreSQL. Vérifiez les deux après avoir démarré le binaire avec sa configuration.</p>
@@ -52,9 +52,10 @@ def depannage() -> Book.Chapter:
     Book.Section{"statuts", "Distinguer les erreurs HTTP", <>
       <p>Un chemin absent du contrat donne 404. Un chemin connu avec un verbe incompatible donne 405 et un en-tête <code>Allow</code>. Une query scalaire invalide donne 400. Pour un formulaire refusé, examinez d’abord le type de contenu, le cookie, le champ CSRF et les noms des contrôles. Un échec de jeton donne 403 et un formulaire incompatible avec son schéma donne 422.</p>
     </>},
-    Book.Section{"sse", "Diagnostiquer une vue qui ne se rafraîchit pas", <>
-      <p>Vérifiez que le layout charge le client Auto Refresh et que le GET de la vue renvoie le marqueur attendu. Dans le panneau Réseau, regardez si le flux suivant reste ouvert. Si le flux fonctionne, comparez le nom de sujet du trigger à celui de la vue, puis observez le GET du fragment et son identifiant cible.</p>
-      <pre><code>{"curl -N http://127.0.0.1:18088/_bwf/auto-refresh"}</code></pre>
+    Book.Section{"websocket", "Diagnostiquer une vue qui ne se rafraîchit pas", <>
+      <p>Dans Réseau → WS, vérifiez le statut 101 à l’adresse de la page ou du fragment. Un refus 403 invite à contrôler l’origine et le proxy. Si la connexion reste silencieuse, modifiez une ligne visible par ce lecteur et validez la transaction. La socket reçoit un message texte contenant le HTML modifié.</p>
+      <p>La commande suivante, lancée sur la base de développement, liste les tables équipées du trigger par les migrations Bwf.</p>
+      <pre><code>{"SELECT tgrelid::regclass FROM pg_trigger WHERE tgname = 'bwf_table_changed';"}</code></pre>
     </>}
   ]}
 

@@ -78,6 +78,7 @@ def migrate(directory, *, url=None, expected_database_directory=None):
                 db.execute(source)
                 db.execute('insert into bwf_migrations values('+literal(path.name)+','+literal(digest)+')')
                 print('Applied '+path.name)
+            db.execute((ROOT / 'scripts/refresh_triggers.sql').read_text())
             db.execute('commit')
         except BaseException:
             db.execute('rollback');raise
@@ -198,6 +199,7 @@ def main():
         run(ROOT/'build/postgres');run(ROOT/'build/security')
         run(ROOT/'build/typedsql')
         run(sys.executable,ROOT/'tests/app_smoke.py')
+        bend_entry(ROOT/'tests/LiveViews.bend','-o',ROOT/'build/test-live-views')
         run(sys.executable,ROOT/'tests/auto_refresh.py')
 
 if __name__=='__main__':
