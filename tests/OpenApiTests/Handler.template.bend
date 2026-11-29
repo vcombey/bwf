@@ -1,0 +1,26 @@
+import Base
+import ./service.json as Api
+import ../../../src/Bwf/Controller.bend as Controller
+import ../../../src/Bwf/Contract.bend as Contract
+import ../../../libs/http/Http.bend as Http
+import ../../../libs/json/Json.bend as Json
+
+def view(config: Controller.Config) -> IO(Api.ViewResponse):
+  IO.pure(Api.ViewResponse, Api.View200{"ready"})
+
+def store(config: Controller.Config, record: Api.Message) -> IO(Api.StoreResponse):
+  IO.pure(Api.StoreResponse, Api.Store201{record})
+
+def dispatch(op: Api.Operation) -> Api.Handler(op):
+  match op:
+    case Api.OnView{}: view
+    case Api.OnStore{}: store
+
+def read(raw: Result<&2, &2, String, Http.Request>) -> Result<&2, &2, String, String>:
+  do Result<&2, &2, String, String>:
+    request : Http.Request <- raw
+    typed : Api.Message <- Contract.read_body(~Api.Message, ~Api.read_json_Message, request)
+    Json.render(Api.json_Message(typed))
+
+def main() -> String:
+  Result.default(&2, &2, String, String, read(Http.parse("POST /messages HTTP/1.1\r\nContent-Type: application/json; charset=utf-8\r\n\r\n{{body}}")), "rejected")

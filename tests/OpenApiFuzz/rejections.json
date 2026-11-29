@@ -1,0 +1,12 @@
+[
+  [{"oneOf":[{"type":"number"},{"type":"integer"}]},"overlapping"],
+  [{"anyOf":[{"type":"object","properties":{}},{"type":"object"}]},"overlapping"],
+  [{"type":"number","multipleOf":0.01},"keywords"],
+  [{"type":"array","items":{"type":"object"},"uniqueItems":true},"uniqueItems requires"],
+  [{"type":"string","pattern":"^(abc|xyz)+$"},"unsupported pattern"],
+  [{"$ref":"#/components/schemas/S"},"circular"],
+  [{"type":"array","items":{"$ref":"#/components/schemas/S"}},"Recursive"],
+  [{"type":"string","readOnly":true},"keywords"],
+  [{"type":["null","string"],"enum":[null],"not":{"type":"null"}},"unsupported JSON"],
+  [{"$ref":"https://example.org/schema"},"reference"]
+]

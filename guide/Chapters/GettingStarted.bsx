@@ -9,19 +9,16 @@ def installation() -> Book.Chapter:
     "Le Journal est une petite revue en ligne. Vous allez y publier un billet, puis ouvrir son adresse dans une autre fenêtre. Les outils de ce chapitre servent à faire tourner votre propre exemplaire sur votre machine.", [
     Book.Section{"outils", "Ce qui tourne sur votre machine", <>
       <p>Placez-vous dans votre copie du dépôt Bwf, dans le dossier qui contient <code>main.bend</code> et <code>scripts/bwf</code>. Quand un lecteur ouvre un article, un programme Bend reçoit la requête et lit l’article dans PostgreSQL. Vous allez donc préparer deux choses, le programme et sa base.</p>
-      <p>Bend 2.0.20 produit du C que clang compile. Il lui faut les bibliothèques de PostgreSQL (libpq) et d’OpenSSL 3. Pour la base locale, installez aussi les outils serveur de PostgreSQL, dont <code>initdb</code> et <code>pg_ctl</code>. Ces commandes vous permettent de vérifier quels outils votre terminal trouve.</p>
-      <pre><code>{"bend version\n" ++
+      <p>Bwf compile le Journal avec Bend 2.0.40 et le lance avec Bun. Installez aussi clang, libpq, OpenSSL 3 et libyaml avec ses en-têtes. Pour la base locale, installez aussi les outils serveur de PostgreSQL, dont <code>initdb</code> et <code>pg_ctl</code>. Ces commandes vous permettent de vérifier quels outils votre terminal trouve.</p>
+      <pre><code>{"bun --version\n" ++
           "clang --version\n" ++
           "pg_config --version\n" ++
           "node --version"}</code></pre>
     </>},
     Book.Section{"dependances", "Préparer le premier lancement", <>
-      <p>Deux outils interviennent avant que le premier lecteur arrive. Python 3.10 ou ultérieur prépare notamment les vues et les routes. Node.js 20 ou ultérieur et npm préparent la feuille de style et les scripts du navigateur. Dans le dossier du dépôt, lancez les commandes suivantes.</p>
-      <pre><code>{"python3 -m venv .bwf/venv\n" ++
-          "source .bwf/venv/bin/activate\n" ++
-          "python -m pip install -r requirements.txt\n" ++
-          "npm ci"}</code></pre>
-      <p><code>.bwf/venv</code> garde les bibliothèques Python de ce projet ensemble. Dans un nouveau terminal, réactivez cet environnement avec la ligne <code>source</code> avant de reprendre le tutoriel.</p>
+      <p>Node.js 20 ou ultérieur et npm préparent la feuille de style et les scripts du navigateur. Depuis la racine du dépôt, installez les dépendances et le compilateur.</p>
+      <pre><code>{"npm ci\n" ++
+          "scripts/bwf install-compiler"}</code></pre>
     </>},
     Book.Section{"journal", "Ouvrir la revue", <>
       <pre><code>{"scripts/bwf dev"}</code></pre>

@@ -1,0 +1,14 @@
+[
+  ["int64",{"type":"integer","format":"int64"},[-9223372036854775808,-123,0,9007199254740993,9223372036854775807],[-9223372036854775809,9223372036854775808,true,"1"]],
+  ["unbounded",{"type":"integer"},[10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000,-10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000],["2",false]],
+  ["wire-map",{"type":"object","additionalProperties":{"type":["string","null"]}},[{"é":"on","x/y":null},{}],[{"bad":false},[]]],
+  ["free-map",{"type":"object"},[{"a":[42,null,{}]},{}],[null,[]]],
+  ["opt",{"type":"object","additionalProperties":false,"properties":{"on":{"type":["boolean","null"]}}},[{},{"on":null},{"on":false}],[{"on":1},{"off":false}]],
+  ["sum",{"oneOf":[{"type":"integer","format":"int64"},{"type":"string"}]},[-9223372036854775808,"-17"],[true,{},9223372036854775808]],
+  ["scalar-union",{"type":["string","boolean","null"]},["off",true,null],[1,{}]],
+  ["String",{"type":"string","enum":["true","None","unit","on"]},["true","None","unit","on"],[false]],
+  ["only-null",{"type":"null"},[null],[0,false]],
+  ["decimal",{"type":"number"},[1e+200,-0.25,9007199254740993],["1",true]],
+  ["one",{"oneOf":[{"type":"string"},{"type":"null"}]},["x",null],[{}]],
+  ["enum",{"type":["string","null"],"enum":["on","in-progress",null]},["on",null,"in-progress"],["off",true]]
+]

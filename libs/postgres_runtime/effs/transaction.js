@@ -1,3 +1,1 @@
-function pool_native(operation, handle, option, database, requests) {
-  throw new Error("Bwf PostgreSQL requires the native target: scripts/bwf build");
-}
+io_eff(CID(pool_native), bwf_effect("pool_native"));

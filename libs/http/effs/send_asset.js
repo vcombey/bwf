@@ -1,3 +1,1 @@
-function send_asset(socket, path, method) {
-  throw new Error("Bwf static assets require the native target: scripts/bwf build");
-}
+io_eff(CID(send_asset), bwf_effect("send_asset"));

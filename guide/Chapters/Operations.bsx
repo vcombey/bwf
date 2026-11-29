@@ -12,9 +12,9 @@ def tests() -> Book.Chapter:
       <p>Cette commande vérifie les types des tests communs et de l’entrée de l’application. Essayez, dans une copie de travail, de modifier le chemin d’un <code>url(...)</code> dans une vue pour désigner une route absente du contrat. La vérification doit vous signaler le lien avant même que vous lanciez un navigateur. Rétablissez ensuite la route.</p>
     </>},
     Book.Section{"cible", "Rejouer une question précise", <>
-      <pre><code>{"python3 tests/openapi_urls.py\n" ++
-          "python3 tests/openapi_handlers.py"}</code></pre>
-      <p>Le premier fichier exerce la fabrication des URL. Le second vérifie le raccordement des opérations aux fonctions Bend qui les traitent. Ces tests comprennent aussi des cas qui doivent être refusés. Un changement du générateur doit donc continuer à accepter les liens valides et à expliquer pourquoi les autres échouent.</p>
+      <pre><code>{"tests/run-bend OpenApiTests urls\n" ++
+          "tests/run-bend OpenApiTests handlers"}</code></pre>
+      <p>La première commande exerce la fabrication des URL. La seconde vérifie le raccordement des opérations aux fonctions Bend qui les traitent. Ces tests comprennent aussi des cas qui doivent être refusés. Un changement du générateur doit donc continuer à accepter les liens valides et à expliquer pourquoi les autres échouent.</p>
     </>},
     Book.Section{"integration", "Vérifier ce qui arrive à un vrai article", <>
       <p>Pour la suite complète, configurez <code>DATABASE_URL</code> vers une base de test dédiée. Les scénarios y créent des comptes et des articles. Depuis la racine du dépôt, appliquez le schéma puis lancez les tests.</p>
@@ -28,7 +28,7 @@ def deploiement() -> Book.Chapter:
   Book.Chapter{Api.ChapterSlugSegment{"deploiement", Unit{}}, "Compiler et servir",
     "Votre revue fonctionne sur votre machine. Pour qu’un autre serveur puisse l’afficher, il lui faut le programme, les fichiers que le navigateur demandera ensuite et une base contenant ses tables. Chacun peut manquer indépendamment des deux autres.", [
     Book.Section{"binaire", "Préparer ce qui sera servi", <>
-      <p>Avec les dépendances de compilation installées et l’environnement Python activé, construisez le Journal depuis la racine du dépôt.</p>
+      <p>Avec les dépendances de compilation installées, construisez le Journal depuis la racine du dépôt.</p>
       <pre><code>{"npm ci\n" ++
           "scripts/bwf build"}</code></pre>
       <p>Le résultat par défaut est <code>build/app</code>. Le CSS et les modules JavaScript sont servis depuis <code>static/</code>. Emportez ce répertoire avec le binaire et lancez le programme depuis le dossier qui le contient. Si l’article s’affiche correctement mais a perdu sa mise en page, vérifiez l’adresse <code>/static/app.css</code>.</p>

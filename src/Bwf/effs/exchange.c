@@ -1,6 +1,7 @@
 // PostgreSQL LISTEN wakes the affected Bend render activations. Only their owners write to sockets.
 #include <dlfcn.h>
 #include <poll.h>
+#include <stdint.h>
 #include <pthread.h>
 #include <time.h>
 #ifdef __linux__
@@ -43,6 +44,10 @@ static void ar_load(void) {
   ar_loaded = 1;
 }
 
+#ifndef ar_owner
+#define ar_owner(w) ((uintptr_t)(w))
+#endif
+
 enum { AR_LIMIT = 256, AR_SCOPES = 256, AR_TABLES = 64, AR_COMMAND = 8192 };
 
 typedef struct {
@@ -53,7 +58,7 @@ typedef struct {
 } ArScope;
 
 typedef struct {
-  IoWork *owner;
+  uint64_t owner;
   int fd, wake[2], events;
   ArScope *scopes[AR_SCOPES], *rendering;
   size_t count, cursor, used, message_len;
@@ -70,7 +75,9 @@ static size_t ar_count;
 static char *ar_database;
 static void (*bwf_observe_read)(IoWork *, const char *);
 
-static ArClient *ar_find(IoWork *owner) {
+static ArClient *ar_find(IoWork *w) {
+  uint64_t owner = ar_owner(w);
+  if (!owner) return NULL;
   for (size_t i = 0; i < ar_count; i++)
     if (ar_clients[i]->owner == owner) return ar_clients[i];
   return NULL;
@@ -94,7 +101,13 @@ static void ar_observe(IoWork *owner, const char *name) {
   pthread_mutex_unlock(&ar_mutex);
 }
 
-#ifdef CID_IO_SPAWN
+#if defined(CID_IO_spawn)
+#define AR_SPAWN_EFFECT io_eff_rows[CID_IO_spawn]
+#elif defined(CID_IO_SPAWN)
+#define AR_SPAWN_EFFECT io_eff_rows[CID_IO_SPAWN].run
+#endif
+
+#ifdef AR_SPAWN_EFFECT
 // A child activation can read tables after the parent yields. Keep a conservative
 // subscription for renders that actually fork, without attributing other users' reads.
 static Effect ar_original_spawn;
@@ -214,13 +227,14 @@ static ArClient *ar_join(IoWork *owner, int fd, const char *database) {
     pthread_mutex_unlock(&ar_mutex);
     goto failed;
   }
-#ifdef CID_IO_SPAWN
+#ifdef AR_SPAWN_EFFECT
+  // Setup and dispatch both run on Bend's IO loop, after effect registration.
   if (!ar_original_spawn) {
-    ar_original_spawn = io_eff_rows[CID_IO_SPAWN].run;
-    io_eff_rows[CID_IO_SPAWN].run = ar_spawn;
+    ar_original_spawn = AR_SPAWN_EFFECT;
+    AR_SPAWN_EFFECT = ar_spawn;
   }
 #endif
-  s->owner = owner;
+  s->owner = ar_owner(owner);
   s->fd = fd;
   s->ping = s->pong = io_tick();
   ar_clients[ar_count++] = s;
@@ -244,9 +258,17 @@ static void ar_leave(ArClient *s) {
   close(s->wake[0]); close(s->wake[1]); free(s);
 }
 
+static ssize_t ar_send_bytes(int fd, const void *bytes, size_t length) {
+#ifdef MSG_NOSIGNAL
+  return send(fd, bytes, length, MSG_DONTWAIT | MSG_NOSIGNAL);
+#else
+  return send(fd, bytes, length, MSG_DONTWAIT);
+#endif
+}
+
 static int ar_send(int fd, const void *bytes, size_t length) {
   ssize_t n;
-  do n = send(fd, bytes, length, MSG_DONTWAIT); while (n < 0 && errno == EINTR);
+  do n = ar_send_bytes(fd, bytes, length); while (n < 0 && errno == EINTR);
   return n >= 0 && (size_t)n == length;
 }
 
@@ -432,7 +454,7 @@ static Term ar_writing(Env e, IoWork *w) {
     size_t offset = header ? out->offset : out->offset - out->header_len;
     const void *data = header ? (void *)(out->header + offset) : (void *)(out->html + offset);
     size_t len = (header ? out->header_len : out->len) - offset;
-    ssize_t n = send(fd, data, len, MSG_DONTWAIT);
+    ssize_t n = ar_send_bytes(fd, data, len);
     if (n > 0) { out->offset += (size_t)n; continue; }
     if (n < 0 && errno == EINTR) continue;
     if (n < 0 && (errno == EWOULDBLOCK || errno == EAGAIN))
@@ -481,6 +503,12 @@ static int ar_handshake(char response[1400], const char *key, const char *protoc
 Term exchange_run(Env e, Term *f, IoWork *w) {
   int fd = (int)io_hand_v(f[0]);
   unsigned op = (unsigned)f[1];
+#if defined(SO_NOSIGPIPE)
+  if (op == 0 || op == 403) {
+    int one = 1;
+    setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &one, sizeof(one));
+  }
+#endif
   uint64_t len[4];
   char *args[4];
   for (int i = 0; i < 4; i++) args[i] = io_cstr(e, f[2+i], &len[i]);
@@ -547,5 +575,9 @@ Term exchange_run(Env e, Term *f, IoWork *w) {
 
 static void __attribute__((constructor)) exchange_use(void) {
   bwf_observe_read = ar_observe;
+#ifdef CID_UNIT
   io_eff(CID_EXCHANGE, exchange_run, 0);
+#else
+  io_eff(CID(exchange), exchange_run);
+#endif
 }

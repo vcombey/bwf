@@ -40,7 +40,7 @@ def json() -> Book.Chapter:
     </>},
     Book.Section{"sortie", "Reconnaître son billet dans la réponse", <>
       <pre><code>{"curl -i http://127.0.0.1:18088/api/articles\n" ++
-          "curl -s http://127.0.0.1:18088/docs/openapi.json | python3 -m json.tool"}</code></pre>
+          "curl -fsS http://127.0.0.1:18088/docs/openapi.json"}</code></pre>
       <p>Dans la première réponse, lisez le type de contenu, puis cherchez le titre de votre billet dans le tableau. La requête de <code>Application/Articles.bend</code> prend les cent articles les plus récents. La deuxième commande affiche la description des opérations. Gardez ces deux adresses sous la main quand vous faites évoluer les données que vous exposez.</p>
     </>}
   ]}

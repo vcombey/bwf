@@ -1,0 +1,66 @@
+--- a/bend.ts
++++ b/bend.ts
+@@ -317,7 +317,10 @@
+ export type ADT  = { $: "ADT"; n: number; g: number; T: HTerm; c: Ctrs; b?: Bool; };
+ export type Def  = { $: "Def"; n: number; x: number; T: HTerm; v: HTerm | null; e?: LTerm; b?: Bool; u?: Bool; i?: string[]; m?: string; l?: Bool; };
+ export type TLD  = ADT | Def;
+-export type Book = { tlds: Record<Name, TLD>; ctrs: Record<Name, Ctr>; order: Name[]; hols: number; tmps: Record<Name, Map<string, Name>>; };
++export type Book = { tlds: Record<Name, TLD>; ctrs: Record<Name, Ctr>; order: Name[]; hols: number; tmps: Record<Name, Map<string, Name>>;
++  onModule?: (file: string, ns: Name, text: string, start: number, end: number) => void;
++  instanceOffsets?: ReadonlyMap<Name, number>;
++};
+ 
+ // Context
+ export type Ann = { q: Quant; k: Name; T: HTerm };
+@@ -1031,6 +1034,7 @@
+   }
+   const n0 = book.order.length;
+   parse_book(book, dir, body.join("\n"), ns, al);
++  book.onModule?.(real, ns, text, n0, book.order.length);
+   if (real === BASE_BEND) {
+     for (const k of book.order.slice(n0)) {
+       book.tlds[k].b = true;
+@@ -3876,7 +3880,7 @@
+     if (z > 64) {
+       throw Err(book, ctx, "a template that stops instantiating itself (64 levels at most)", tm, tm.s, lhs.def);
+     }
+-    o = tm.k + "~" + String(is.size);
++    o = tm.k + "~" + String(is.size + (book.instanceOffsets?.get(tm.k) ?? 0));
+     is.set(key, o);
+     const inst: Def = { $: "Def", n: def.n - def.x, x: 0, T, v: xs.reduce((v, a) => term_apply(v, a), def.v as HTerm), u: def.u };
+     book.tlds[o] = { ...inst, v: null };
+@@ -3915,7 +3919,7 @@
+ // (infer-ref) while the caller is declared; it stays outside the order
+ // (a seeded book keeps it), so it is no claim.
+ 
+-export function book_valid(book: Book, done: number = 0): void {
++export function book_valid(book: Book, done: number = 0, checked?: ReadonlySet<Name>): void {
+   const tlds = book.tlds;
+   const last = new Map<Name, number>();
+   for (let i = 0; i < book.order.length; i++) {
+@@ -3931,7 +3935,7 @@
+     const tld = tlds[k];
+     const fin = last.get(k) === i;
+     if (tld.$ === "ADT") {
+-      if (i >= done) {
++      if (i >= done && !checked?.has(k)) {
+         term_check(book, { t: Ref(k), n: 0, def: k, qs: [] }, tld.T, None(), Typ(Qua(Lone())), ctx_nil(), 0);
+         const { doms, ret: kind } = tele_unbind(book, tld.T);
+         if (kind.$ !== "Typ") {
+@@ -3969,7 +3973,7 @@
+       }
+       continue;
+     }
+-    if (i >= done) {
++    if (i >= done && !checked?.has(k)) {
+       if (fin && tld.v === null && tld.b !== true && !tld.i) {
+         book.hols += 1;
+       }
+--- a/main.ts
++++ b/main.ts
+@@ -1161,3 +1161,5 @@
+ } else if (thr.isMainThread || thr.isInternalThread === false) {
+   mod.register(import.meta.url);
+ }
++
++export { book_seed, book_err, cli_emit, output_conflicts, path_real };

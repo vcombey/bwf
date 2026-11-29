@@ -1,0 +1,5 @@
+["Scalar", "SELECT title FROM articles WHERE id = ${id}", ["expected : String", "observed : Bool", "ENTRY:6:45"]]
+["Scalar", "SELECT missing FROM articles", ["column \"missing\" does not exist", "ENTRY:5:16"]]
+["Record", "SELECT id, body FROM articles", ["missing columns: title", "unexpected columns: body", "ENTRY:8:16"]]
+["Record", "SELECT id, title AS id FROM articles", ["duplicate result labels: id", "ENTRY:8:16"]]
+["Record", "SELECT id, NULL::text AS title FROM articles", ["expected : String", "observed :", "Maybe", "ENTRY:8:16"]]

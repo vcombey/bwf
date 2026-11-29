@@ -1,0 +1,22 @@
+import Bwf.Db as Db
+import ./Reader.bsx as Reader
+
+def person(database: String) -> IO(Sql.Outcome(List<&2, Db.AuditPerson>)):
+  do IO<Sql.Outcome(List<&2, Db.AuditPerson>)>:
+    rows <- sql(database) as Db.AuditPerson """SELECT * FROM audit.people"""
+    return rows
+
+def verify(result: Sql.Outcome(Maybe<&2, Db.Article>)) -> IO(Unit):
+  match result:
+    case Done{Some{article}}: IO.print(Reader.title(article))
+    case _: IO.die(Unit, 1, "Expected an article")
+
+def main() -> IO(Unit):
+  do IO<Unit>:
+    +database : String <- IO.try(String, IO.get_env("DATABASE_URL"))
+    article <- sql(database) as Db.Article """SELECT a.* FROM articles a WHERE a.id = 'model-test'"""
+    verify(article)
+    updated <- sql(database) as Db.Article """
+      UPDATE articles SET title = 'updated model' WHERE id = 'model-test' RETURNING *
+    """
+    verify(updated)

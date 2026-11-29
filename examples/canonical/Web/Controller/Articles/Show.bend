@@ -22,10 +22,15 @@ def shown(found: Sql.Outcome(Maybe<&2, Journal.Entry>), database: String, +viewe
     case Done{Some{+entry}}:
       Journal.Entry{+slug, _, _, _, _, _, _, _, _, _, _} = entry
       do IO<Api.ArticlePageResponse>:
-        comments : Sql.Outcome(List<&2, Journal.Comment>) <- Journal.comments(database, viewer, slug)
+        comments <- sql(database) as Journal.Comment """
+          SELECT c.id, u.username, c.body, COALESCE(to_char(c.created_at, 'Mon DD, YYYY'), '') AS published,
+            COALESCE(c.author_id = ${viewer}, false) AS owner
+          FROM article_comments c JOIN users u ON u.id = c.author_id JOIN articles a ON a.id = c.article_id
+          WHERE a.slug = ${slug} ORDER BY c.id DESC
+        """
         return rendered(Api.make_ArticleSlug(slug), comments, entry, Bool.not(String.is_empty(viewer)))
 
-def action(context: Controller.Context, address: String) -> IO(Api.ArticlePageResponse):
+def action(context: Controller.Context, +address: String) -> IO(Api.ArticlePageResponse):
   Controller.Context{config, session} = context
   +database = Controller.database(config)
   +viewer = Text.value_or(Session.user_id(session), "")

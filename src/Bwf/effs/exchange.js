@@ -1,3 +1,1 @@
-function exchange() {
-  throw new Error("Auto Refresh requires the native Bwf server");
-}
+io_eff(CID(exchange), bwf_effect("exchange"));

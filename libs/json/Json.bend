@@ -10,8 +10,17 @@ type Json is Data:
   Obj{fields: List<&2, Sigma<&2, &2, String, _ => Json>>}
 
 def escape_char(+c: Char) -> String:
-  +n = Char.to_u32(c)
-  Text.choose(String, Char.is_eq(c, '"'), "\\\"", Text.choose(String, Char.is_eq(c, '\\'), "\\\\", Text.choose(String, U32.is_lt(n, 32), "\\u00" ++ Text.hex(U32.div(n, 16)) ++ Text.hex(U32.mod(n, 16)), Char.show(c))))
+  match c:
+    case '"': "\\\""
+    case '\\': "\\\\"
+    case '\n': "\\n"
+    case '\r': "\\r"
+    case '\t': "\\t"
+    case Chr{8}: "\\b"
+    case Chr{12}: "\\f"
+    case _:
+      +n = Char.to_u32(c)
+      Text.choose(String,U32.is_lt(n,32),"\\u00" ++ String.to_lower(Text.hex(U32.div(n,16)) ++ Text.hex(U32.mod(n,16))),Char.show(c))
 
 def escape(s: String) -> String:
   match s:
@@ -38,20 +47,29 @@ def object_work(xs: List<&2, Sigma<&2, &2, String, _ => Json>>) -> List<&2, Work
     case (key, value) <> Nil{}: [Raw{quote(key) ++ ":"}, Value{value}]
     case (key, value) <> rest: Raw{quote(key) ++ ":"} <> Value{value} <> Raw{","} <> object_work(rest)
 
-def render_work(fuel: Nat, work: List<&2, Work>, acc: String) -> Result<&2, &2, String, String>:
+type Render is Data:
+  Rendered{text: String}
+  Remainder{work: List<&2,Work>, chunks: List<&2,String>}
+
+def collect(fuel: Nat, work: List<&2, Work>, chunks: List<&2, String>) -> Render:
   match fuel work:
-    case _ Nil{}: Done{acc}
-    case 0n _: Fail{"JSON nesting limit"}
-    case 1n+f Raw{s} <> rest: render_work(f, rest, acc ++ s)
-    case 1n+f Value{Null{}} <> rest: render_work(f, rest, acc ++ "null")
-    case 1n+f Value{Boolean{b}} <> rest: render_work(f, rest, acc ++ Text.choose(String, b, "true", "false"))
-    case 1n+f Value{Number{n}} <> rest: render_work(f, rest, acc ++ n)
-    case 1n+f Value{Str{s}} <> rest: render_work(f, rest, acc ++ quote(s))
-    case 1n+f Value{Arr{xs}} <> rest: render_work(f, List.append(&2, Work, array_work(xs), Raw{"]"} <> rest), acc ++ "[")
-    case 1n+f Value{Obj{xs}} <> rest: render_work(f, List.append(&2, Work, object_work(xs), Raw{"}"} <> rest), acc ++ "{")
+    case _ Nil{}: Rendered{String.join(List.reverse(&2,String,chunks),"")}
+    case 0n rest: Remainder{rest,chunks}
+    case 1n+f Raw{s} <> rest: collect(f,rest,s <> chunks)
+    case 1n+f Value{Null{}} <> rest: collect(f,rest,"null" <> chunks)
+    case 1n+f Value{Boolean{b}} <> rest: collect(f,rest,Text.choose(String,b,"true","false") <> chunks)
+    case 1n+f Value{Number{n}} <> rest: collect(f,rest,n <> chunks)
+    case 1n+f Value{Str{s}} <> rest: collect(f,rest,quote(s) <> chunks)
+    case 1n+f Value{Arr{xs}} <> rest: collect(f,List.append(&2,Work,array_work(xs),Raw{"]"} <> rest),"[" <> chunks)
+    case 1n+f Value{Obj{xs}} <> rest: collect(f,List.append(&2,Work,object_work(xs),Raw{"}"} <> rest),"{" <> chunks)
+
+def rendered(result: Render) -> Result<&2,&2,String,String>:
+  match result:
+    case Rendered{text}: Done{text}
+    case Remainder{_,_}: Fail{"JSON nesting limit"}
 
 def render(value: Json) -> Result<&2, &2, String, String>:
-  render_work(100000n, [Value{value}], "")
+  rendered(collect(100000n,[Value{value}],[]))
 
 def get(fields: List<&2, Sigma<&2, &2, String, _ => Json>>, +name: String) -> Maybe<&2, Json>:
   match fields:
@@ -118,16 +136,25 @@ def unicode_digit(remaining: Nat, code: U32, high: U32, c: Char, buffer: String,
       +digit = Text.hex_value(c)
       Text.choose(Result<&2, &2, String, Lexer>, U32.is_lt(digit, 16), Done{Lexer{Unicode{r, U32.add(U32.mul(code, 16), digit), high}, buffer, tokens}}, Fail{"Invalid Unicode escape"})
 
+def bare_char(space: Bool, punctuation: Bool, c: Char, buffer: String, tokens: List<&2, Token>) -> Lexer:
+  match space punctuation c:
+    case True{} _ _: Lexer{Bare{}, "", flush(buffer, tokens)}
+    case _ True{} _: Lexer{Bare{}, "", Punctuation{c} <> flush(buffer, tokens)}
+    case _ _ '"': Lexer{Quoted{}, "", flush(buffer, tokens)}
+    case _ _ _: Lexer{Bare{}, SCon{c, buffer}, tokens}
+
+def quoted_char(+c: Char, buffer: String, tokens: List<&2, Token>) -> Result<&2, &2, String, Lexer>:
+  match c:
+    case '"': Done{Lexer{Bare{}, "", StringToken{String.reverse(buffer)} <> tokens}}
+    case '\\': Done{Lexer{Escape{}, buffer, tokens}}
+    case _: Text.choose(Result<&2, &2, String, Lexer>, U32.is_lt(Char.to_u32(c), 32),
+      Fail{"Control character in JSON string"}, Done{Lexer{Quoted{}, SCon{c, buffer}, tokens}})
+
 def lex_char(lexer: Lexer, +c: Char) -> Result<&2, &2, String, Lexer>:
   match lexer:
-    case Lexer{Bare{}, +buffer, +tokens}:
-      Text.choose(Result<&2, &2, String, Lexer>, String.contains(" \t\n\r", Char.show(c)), Done{Lexer{Bare{}, "", flush(buffer, tokens)}},
-        Text.choose(Result<&2, &2, String, Lexer>, String.contains("{}[]:,", Char.show(c)), Done{Lexer{Bare{}, "", Punctuation{c} <> flush(buffer, tokens)}},
-          Text.choose(Result<&2, &2, String, Lexer>, Char.is_eq(c, '"'), Done{Lexer{Quoted{}, "", flush(buffer, tokens)}}, Done{Lexer{Bare{}, SCon{c, buffer}, tokens}})))
-    case Lexer{Quoted{}, +buffer, +tokens}:
-      Text.choose(Result<&2, &2, String, Lexer>, Char.is_eq(c, '"'), Done{Lexer{Bare{}, "", StringToken{String.reverse(buffer)} <> tokens}},
-        Text.choose(Result<&2, &2, String, Lexer>, Char.is_eq(c, '\\'), Done{Lexer{Escape{}, buffer, tokens}},
-          Text.choose(Result<&2, &2, String, Lexer>, U32.is_lt(Char.to_u32(c), 32), Fail{"Control character in JSON string"}, Done{Lexer{Quoted{}, SCon{c, buffer}, tokens}})))
+    case Lexer{Bare{}, buffer, tokens}:
+      Done{bare_char(String.contains(" \t\n\r", Char.show(c)), String.contains("{}[]:,", Char.show(c)), c, buffer, tokens)}
+    case Lexer{Quoted{}, buffer, tokens}: quoted_char(c, buffer, tokens)
     case Lexer{Escape{}, +buffer, +tokens}:
       Text.choose(Result<&2, &2, String, Lexer>, Char.is_eq(c, 'u'), Done{Lexer{Unicode{4n, 0, 0}, buffer, tokens}}, escaped_lexer(escaped(c), buffer, tokens))
     case Lexer{Unicode{n, code, high}, buffer, tokens}: unicode_digit(n, code, high, c, buffer, tokens)

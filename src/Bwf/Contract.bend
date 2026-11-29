@@ -3,6 +3,7 @@ import ../../libs/http/Http.bend as Http
 import ../../libs/http/Text.bend as Text
 import ../../libs/html/Html.bend as Html
 import ../../libs/json/Json.bend as Json
+import ../../libs/openapi/Integer.bend as Integer
 import ./Controller.bend as Controller
 import ./Cookie.bend as Cookie
 import ./Session.bend as Session
@@ -67,6 +68,9 @@ def with_visitor(cfg: Controller.Config, +request: Http.Request, next: Visitor -
 def json(status: U32, payload: Json.Json) -> Controller.Response:
   Controller.text_result(Json.render(payload), text => Controller.raw(Http.json(status, text)))
 
+def json_as(status: U32, media: String, payload: Json.Json) -> Controller.Response:
+  Controller.text_result(Json.render(payload), text => Controller.raw(Http.Response{status, [Text.Field{"Content-Type", media}], text}))
+
 def empty(status: U32) -> Controller.Response:
   Controller.raw(Http.Response{status, [], ""})
 
@@ -80,11 +84,14 @@ def optional_field(~A: Data, ~encode: A -> Json.Json, key: String, value: Maybe<
     case None{}: []
     case Some{x}: [(key, encode(x))]
 
-def json_body(+request: Http.Request) -> Result<&2, &2, String, Json.Json>:
+def json_body_as(+expected: String, +request: Http.Request) -> Result<&2, &2, String, Json.Json>:
   header = Text.value_or(Http.header(request, "content-type"), "")
   media = Text.value_or(List.head(&2, String, String.split(header, ';')), "")
-  Text.choose(Result<&2, &2, String, Json.Json>, String.eq(String.to_lower(String.trim(media)), "application/json"),
-    Json.parse(Http.request_body(request)), Fail{"Expected application/json"})
+  Text.choose(Result<&2, &2, String, Json.Json>, String.eq(String.to_lower(String.trim(media)), expected),
+    Json.parse(Http.request_body(request)), Fail{"Expected " ++ expected})
+
+def json_body(request: Http.Request) -> Result<&2, &2, String, Json.Json>:
+  json_body_as("application/json", request)
 
 def json_identity(value: Json.Json) -> Result<&2, &2, String, Json.Json>:
   Done{value}
@@ -93,6 +100,11 @@ def json_number(value: Json.Json) -> Result<&2, &2, String, String>:
   match value:
     case Json.Number{n}: Done{n}
     case _: Fail{"Expected JSON number"}
+
+def json_integer(value: Json.Json) -> Result<&2, &2, String, String>:
+  match value:
+    case Json.Number{n}: Integer.normalize(n)
+    case _: Fail{"Expected JSON integer"}
 
 def json_boolean(value: Json.Json) -> Result<&2, &2, String, String>:
   match value:
@@ -144,14 +156,20 @@ def json_session(config: Controller.Config, +request: Http.Request, next: Contro
   Controller.existing_session(config, request, Controller.invalid_csrf(), context =>
     Controller.verify_csrf(context, request, [], session => fields => next(session)))
 
-def read_body(~A: Data, ~decode: Json.Json -> Result<&2, &2, String, A>, request: Http.Request) -> Result<&2, &2, String, A>:
+def read_body_as(~A: Data, ~decode: Json.Json -> Result<&2, &2, String, A>, media: String, request: Http.Request) -> Result<&2, &2, String, A>:
   do Result<&2, &2, String, A>:
-    value : Json.Json <- json_body(request)
+    value : Json.Json <- json_body_as(media, request)
     decode(value)
 
-def read_optional_body(~A: Data, ~decode: Json.Json -> Result<&2, &2, String, A>, +request: Http.Request) -> Result<&2, &2, String, Maybe<&2, A>>:
+def read_optional_body_as(~A: Data, ~decode: Json.Json -> Result<&2, &2, String, A>, media: String, +request: Http.Request) -> Result<&2, &2, String, Maybe<&2, A>>:
   Text.choose(Result<&2, &2, String, Maybe<&2, A>>, String.is_empty(Http.request_body(request)), Done{None{}},
-    Result.map(&2, &2, String, A, Maybe<&2, A>, v => Some{v}, read_body(~A, ~decode, request)))
+    Result.map(&2, &2, String, A, Maybe<&2, A>, v => Some{v}, read_body_as(~A, ~decode, media, request)))
+
+def read_body(~A: Data, ~decode: Json.Json -> Result<&2, &2, String, A>, request: Http.Request) -> Result<&2, &2, String, A>:
+  read_body_as(~A, ~decode, "application/json", request)
+
+def read_optional_body(~A: Data, ~decode: Json.Json -> Result<&2, &2, String, A>, request: Http.Request) -> Result<&2, &2, String, Maybe<&2, A>>:
+  read_optional_body_as(~A, ~decode, "application/json", request)
 
 def json_nullable(~A: Data, ~encode: A -> Json.Json, v: Maybe<&2, A>) -> Json.Json:
   match v:
@@ -191,4 +209,39 @@ def read_map(~A: Data, ~decode: Json.Json -> Result<&2, &2, String, A>, v: Json.
       do Result<&2, &2, String, List<&2, Sigma<&2, &2, String, _ => A>>>:
         checked : Unit <- object_keys(pairs, [], [], False{})
         read_pairs(~A, ~decode, pairs)
+    case _: Fail{"Expected JSON object"}
+
+def optional_header(~A: Data, ~show: A -> String, name: String, value: Maybe<&2, A>, response: Controller.Response) -> Controller.Response:
+  match value:
+    case None{}: response
+    case Some{x}: Controller.with_header(Text.Field{name, show(x)}, response)
+
+def distinct_keys(~A: Data, ~key: A -> String, xs: List<&2, A>, +seen: List<&2, String>) -> Bool:
+  match xs:
+    case Nil{}: True{}
+    case x <> rest:
+      +k = key(x)
+      Bool.not(List.contains(~String, ~String.eq, seen, k)) && distinct_keys(~A, ~key, rest, k <> seen)
+
+def integer_key(s: String) -> String:
+  match s:
+    case "-0": "0"
+    case other: other
+
+def fresh_keys(~A: Data, fields: List<&2, Sigma<&2, &2, String, _ => A>>, +used: List<&2, String>) -> Bool:
+  match fields:
+    case Nil{}: True{}
+    case (+key, _) <> rest:
+      Bool.not(List.contains(~String, ~String.eq, used, key)) && fresh_keys(~A, rest, key <> used)
+
+def extra_pairs(fields: List<&2, Sigma<&2, &2, String, _ => Json.Json>>, +known: List<&2, String>) -> List<&2, Sigma<&2, &2, String, _ => Json.Json>>:
+  match fields:
+    case Nil{}: []
+    case (+key, v) <> rest:
+      +tail = extra_pairs(rest, known)
+      Text.choose(List<&2, Sigma<&2, &2, String, _ => Json.Json>>, List.contains(~String, ~String.eq, known, key), tail, (key, v) <> tail)
+
+def read_extras(~A: Data, ~read: Json.Json -> Result<&2, &2, String, A>, value: Json.Json, known: List<&2, String>) -> Result<&2, &2, String, List<&2, Sigma<&2, &2, String, _ => A>>>:
+  match value:
+    case Json.Obj{fields}: read_pairs(~A, ~read, extra_pairs(fields, known))
     case _: Fail{"Expected JSON object"}

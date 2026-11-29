@@ -116,4 +116,10 @@ Term send_asset_run(Env e, Term* f, IoWork* w) {
   return io_work(w,bwf_asset_call,bwf_asset_pack);
 }
 
-static void __attribute__((constructor)) send_asset_use(void) { io_eff(CID_SEND_ASSET,send_asset_run,0); }
+static void __attribute__((constructor)) send_asset_use(void) {
+#ifdef CID_UNIT
+  io_eff(CID_SEND_ASSET, send_asset_run, 0);
+#else
+  io_eff(CID(send_asset), send_asset_run);
+#endif
+}

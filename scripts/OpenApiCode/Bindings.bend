@@ -1,0 +1,122 @@
+import Base
+import ./Parameters.bend as Params
+import ./Routes.bend as Routes
+import ../../libs/http/Text.bend as Text
+import ../../libs/json/Json.bend as Json
+
+type Body is Data:
+  NoBody{}
+  Form{name: String, argument: Bool}
+  Payload{item: String, reader: String, media: String, required: Bool}
+
+type Access is Data:
+  Public{}
+  Session{}
+  SignedIn{}
+  Visitor{}
+
+def access(name: String) -> Result<&2, &2, String, Access>:
+  match name:
+    case "public": Done{Public{}}
+    case "session": Done{Session{}}
+    case "signed-in": Done{SignedIn{}}
+    case "visitor": Done{Visitor{}}
+    case _: Fail{"Unknown access policy"}
+
+def body(input: Json.Json) -> Result<&2, &2, String, Body>:
+  match input:
+    case Json.Null{}: Done{NoBody{}}
+    case Json.Arr{Json.Str{name} <> Json.Boolean{arg} <> Nil{}}: Done{Form{name, arg}}
+    case Json.Arr{Json.Str{item} <> Json.Str{reader} <> Json.Str{media} <> Json.Boolean{required} <> Nil{}}:
+      Done{Payload{item, reader, media, required}}
+    case _: Fail{"Invalid request body"}
+
+def context(policy: Access) -> String:
+  match policy:
+    case Public{}: "Controller.Config"
+    case Session{}: "Controller.Context"
+    case SignedIn{}: "Controller.SignedIn"
+    case Visitor{}: "Contract.Visitor"
+
+def context_arg(policy: Access) -> String:
+  match policy:
+    case Public{}: "config"
+    case _: "context"
+
+def add_arg(current: String, kind: String, include: Bool, +separator: String) -> String:
+  current ++ Text.choose(String, include, separator ++ kind, "")
+
+def body_arg(entity: Body, signature: Bool) -> String:
+  match entity:
+    case NoBody{}: ""
+    case Form{name, argument}: Text.choose(String, argument, Text.choose(String, signature, name, "body"), "")
+    case Payload{kind, _, _, required}: Text.choose(String, signature, Params.type_for(kind, required, False{}), "body")
+
+def captures(parameters: List<&2, Params.Parameter>, +index: Nat, +signature: Bool) -> List<&2, String>:
+  match parameters:
+    case Nil{}: []
+    case Params.Parameter{_, _, kind, _, _, required, repeated} <> rest:
+      Text.choose(String, signature, Params.type_for(kind, required, repeated), "v" ++ Nat.show(index)) <>
+        captures(rest, Nat.add(index, 1n), signature)
+
+def args(+signature: Bool, +policy: Access, path: List<&2, Params.Parameter>, htmx: Bool, query: Bool, headers: Bool,
+         entity: Body, +name: String) -> String:
+  +sep = Text.choose(String, signature, " -> ", ", ")
+  ctx = Text.choose(String, signature, context(policy), context_arg(policy))
+  fragment = Text.choose(List<&2, String>, htmx, [Text.choose(String, signature, "Bool", "fragment")], [])
+  first = String.join(ctx <> List.append(&2, String, fragment, captures(path, 0n, signature)), sep)
+  q = add_arg(first, Text.choose(String, signature, name ++ "Query", "query"), query, sep)
+  h = add_arg(q, Text.choose(String, signature, name ++ "RequestHeaders", "headers"), headers, sep)
+  +b = body_arg(entity, signature)
+  add_arg(h, b, Bool.not(String.is_empty(b)), sep)
+
+def decoded(kind: String, expression: String, error: String, label: String, inner: String) -> String:
+  "Contract.decoded(~" ++ kind ++ ", " ++ expression ++ ", " ++ error ++ ", " ++ label ++ " => " ++ inner ++ ")"
+
+def decode_body(entity: Body, inner: String) -> String:
+  match entity:
+    case NoBody{}: inner
+    case Form{+name, _}: decoded(name, "decode_" ++ name ++ "(fields)", "422", "body", inner)
+    case Payload{+kind, reader, media, +required}:
+      read = Text.choose(String, required, "read_body_as", "read_optional_body_as")
+      decoded(Params.type_for(kind, required, False{}), "Contract." ++ read ++ "(~" ++ kind ++ ", ~" ++ reader
+        ++ ", " ++ String.quote(media) ++ ", wire)", "400", "body", inner)
+
+def authenticated(policy: Access, wrapper: String, prefix: String, inner: String) -> String:
+  match policy:
+    case SignedIn{}: wrapper ++ "(config, wire, session => " ++ prefix ++ "Controller.require_user(session, context => " ++ inner ++ "))"
+    case _: wrapper ++ "(config, wire, context => " ++ prefix ++ inner ++ ")"
+
+def authorize(entity: Body, policy: Access, inner: String) -> String:
+  match entity policy:
+    case Form{_, _} mode: authenticated(mode, "Controller.with_form", "fields => ", inner)
+    case Payload{_, _, _, _} SignedIn{}: authenticated(SignedIn{}, "Contract.json_session", "", inner)
+    case Payload{_, _, _, _} Session{}: authenticated(Session{}, "Contract.json_session", "", inner)
+    case _ Visitor{}: "Contract.with_visitor(config, wire, context => " ++ inner ++ ")"
+    case _ Session{}: "Controller.with_session(config, wire, context => " ++ inner ++ ")"
+    case _ SignedIn{}: "Controller.with_user(config, wire, context => " ++ inner ++ ")"
+    case _ Public{}: inner
+
+def decode_part(enabled: Bool, +kind: String, source: String, label: String, +inner: String) -> String:
+  Text.choose(String, enabled, decoded(kind, "decode_" ++ kind ++ "(" ++ source ++ ")", "400", label, inner), inner)
+
+type Adapter is Data:
+  Adapter{handler: String, tag: String, branch: String, endpoint: String}
+
+def adapter(+symbol: String, +reply: String, +policy: Access, +entity: Body, +path: List<&2, Params.Parameter>,
+            +htmx: Bool, +query: Bool, +headers: Bool) -> Adapter:
+  +name = Routes.uppercase_first(symbol)
+  +has_path = Bool.not(List.is_empty(&2, Params.Parameter, path))
+  +path_type = Text.choose(String, has_path, name ++ "Path", "Unit")
+  +signature = args(True{}, policy, path, htmx, query, headers, entity, name) ++ " -> IO(" ++ reply ++ ")"
+  call = "Contract.finish(~" ++ reply ++ ", handler(" ++ args(False{}, policy, path, htmx, query, headers, entity, name) ++ "), render_" ++ reply ++ ")"
+  with_headers = decode_part(headers, name ++ "RequestHeaders", "Http.request_headers(wire)", "headers",
+    authorize(entity, policy, decode_body(entity, call)))
+  +response = decode_part(query, name ++ "Query", "Http.request_query(wire)", "query", with_headers)
+  code = "def run_" ++ symbol ++ "(handler: " ++ signature ++ ", config: Controller.Config, path: " ++ path_type
+    ++ ", request: Http.Request) -> IO(Controller.Response):\n" ++ Text.choose(String, has_path,
+      "  " ++ path_type ++ "{" ++ String.join(captures(path, 0n, False{}), ", ") ++ "} = path\n", "") ++ "  +wire = request\n  "
+    ++ Text.choose(String, htmx, "+fragment = Contract.fragment_requested(wire)\n  Contract.htmx_response(fragment, " ++ response ++ ")", response)
+  +tag = "On" ++ name ++ "{}"
+  Adapter{code, "  " ++ tag, "    case " ++ tag ++ ": " ++ signature,
+    "Router.bind_runtime(~" ++ path_type ++ ", route_" ++ symbol ++ "(), run_" ++ symbol ++ "(handler(" ++ tag ++ ")))"}

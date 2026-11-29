@@ -81,7 +81,7 @@ Une destination typée peut conserver sa méthode jusqu’au rendu BSX ou à la 
 
 **Question.** Peut-on garder le chemin visible dans une vue, avec la méthode, les captures et la query vérifiées, en utilisant uniquement la syntaxe des appels Bend dans les accolades BSX ? Oui pour un chemin littéral dans un catalogue fermé. Deux routes suffisent pour tester la distinction entre opérations. Dans l’essai, GET et POST utilisent le même chemin, GET accepte une page facultative et POST reçoit un formulaire. Servant calcule aussi un type de lien à partir d’une API. Phoenix montre l’intérêt ergonomique d’un chemin écrit dans la vue et documente un avertissement à la compilation pour un chemin inconnu. Son interpolation et son encodage inspirent la présentation du chemin. [Liens Servant](https://hackage-content.haskell.org/package/servant-0.20.3.0/docs/Servant-Links.html) · [Verified Routes de Phoenix](https://www.phoenixframework.org/blog/phoenix-1.7-released)
 
-Trois interfaces possibles pour le même formulaire, illustrées dans la syntaxe publique envisagée. Pour les deux premières, le compilateur BSX doit convertir une destination typée en attribut HTML en vérifiant la méthode. Aujourd’hui il émet directement un champ de type chaîne. [Compilation des attributs](../scripts/bsx.py)
+Trois interfaces possibles pour le même formulaire, illustrées dans la syntaxe publique envisagée. Pour les deux premières, le compilateur BSX doit convertir une destination typée en attribut HTML en vérifiant la méthode. Aujourd’hui il émet directement un champ de type chaîne. [Compilation des attributs](../scripts/Bsx/Forms.bend)
 
 | Formulaire dans la vue | Comment retrouver l’opération | Si le chemin passe de /articles à /posts |
 | --- | --- | --- |

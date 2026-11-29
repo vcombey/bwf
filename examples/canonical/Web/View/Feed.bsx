@@ -81,9 +81,8 @@ def page_link(pages: Pages.Feed, page: Result<&2, &2, String, Api.PageNumber>, l
     case Fail{_}: <></>
 
 def previous(pages: Pages.Feed, +page: U32) -> Html.Html:
-  match page:
-    case 0: <></>
-    case n: page_link(pages, Api.make_PageNumber(U32.sub(n, 1)), "Previous")
+  Text.choose(Html.Html, U32.is_eq(page, 0), <></>,
+    page_link(pages, Api.make_PageNumber(U32.sub(page, 1)), "Previous"))
 
 def next(pages: Pages.Feed, page: U32, more: Bool) -> Html.Html:
   match more:

@@ -56,41 +56,5 @@ def article(database: String, +viewer: String, +slug: String) -> IO(Sql.Outcome(
     """
     return row
 
-def tags(database: String) -> IO(Sql.Outcome(List<&2, String>)):
-  do IO<Sql.Outcome(List<&2, String>)>:
-    rows <- sql(database) """
-      SELECT COALESCE(tag, '') FROM articles CROSS JOIN LATERAL unnest(tags) AS tag
-      WHERE tag <> '' GROUP BY tag ORDER BY count(*) DESC, tag LIMIT 40
-    """
-    return rows
-
-def profile(database: String, +viewer: String, username: String) -> IO(Sql.Outcome(Maybe<&2, Profile>)):
-  do IO<Sql.Outcome(Maybe<&2, Profile>)>:
-    row <- sql(database) as Profile """
-      SELECT u.username, COALESCE(u.bio, '') AS bio, COALESCE(u.image, '') AS image,
-        EXISTS (SELECT FROM follows f WHERE f.followed = u.id AND f.follower = ${viewer}) AS following,
-        COALESCE(u.id = ${viewer}, false) AS owner
-      FROM users u WHERE u.username = ${username} LIMIT 1
-    """
-    return row
-
-def comments(database: String, viewer: String, slug: String) -> IO(Sql.Outcome(List<&2, Comment>)):
-  do IO<Sql.Outcome(List<&2, Comment>)>:
-    rows <- sql(database) as Comment """
-      SELECT c.id, u.username, c.body, COALESCE(to_char(c.created_at, 'Mon DD, YYYY'), '') AS published,
-        COALESCE(c.author_id = ${viewer}, false) AS owner
-      FROM article_comments c JOIN users u ON u.id = c.author_id JOIN articles a ON a.id = c.article_id
-      WHERE a.slug = ${slug} ORDER BY c.id DESC
-    """
-    return rows
-
-def settings(database: String, user: String) -> IO(Sql.Outcome(Maybe<&2, Settings>)):
-  do IO<Sql.Outcome(Maybe<&2, Settings>)>:
-    row <- sql(database) as Settings """
-      SELECT username, email, COALESCE(bio, '') AS bio, COALESCE(image, '') AS image
-      FROM users WHERE id = ${user}
-    """
-    return row
-
 def offset_of(page: U32) -> Sql.Integer:
   Sql.Integer{U32.show(U32.mul(page, 10))}

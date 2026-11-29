@@ -1,0 +1,166 @@
+import assert from "node:assert/strict";
+import { spawn, execFileSync } from "node:child_process";
+import { once } from "node:events";
+import { randomUUID } from "node:crypto";
+// Use the installed client to exercise continuation frames and the Origin header.
+import { WebSocket } from "../node_modules/ws/wrapper.mjs";
+
+const executable = process.argv[2];
+const db = process.env.DATABASE_URL;
+assert(executable && db, "Expected the LiveViews executable and DATABASE_URL");
+
+const listener = Bun.listen({ hostname: "127.0.0.1", port: 0, socket: { data() {} } });
+const { port } = listener;
+listener.stop();
+const origin = `http://127.0.0.1:${port}`;
+const sockets = [];
+const slug = randomUUID().replaceAll("-", "");
+const anchor = slug + "-anchor";
+const conditional = "/conditional?slug=" + slug;
+const server = spawn(executable.endsWith(".js") ? "bun" : executable, executable.endsWith(".js") ? [executable] : [],
+  { env: { ...process.env, BWF_TEST_PORT: String(port) }, stdio: ["ignore", "pipe", "pipe"] });
+let log = "";
+for (const stream of [server.stdout, server.stderr]) stream.on("data", data => { log += data; });
+
+function sql(query) {
+  return execFileSync(process.env.BWF_TEST_PSQL || "psql",
+    ["-XAt", "--set=ON_ERROR_STOP=1", "--dbname", db, "--command", query], { encoding: "utf8" }).trim();
+}
+
+async function until(probe, message) {
+  const deadline = Date.now() + 10_000;
+  while (!probe()) {
+    assert(Date.now() < deadline && server.exitCode === null, message);
+    await Bun.sleep(30);
+  }
+}
+
+async function snapshot(path) {
+  const response = await fetch(origin + path, { signal: AbortSignal.timeout(5000) });
+  assert.equal(response.status, 200);
+  const hashes = {};
+  // HTMLRewriter reads the original attributes without evaluating the fixture's scripts.
+  const rewriter = new HTMLRewriter().on("[data-bwf-snapshot]", {
+    element(element) {
+      hashes[element.getAttribute("id") || element.getAttribute("name")] = element.getAttribute("data-bwf-snapshot");
+    },
+  });
+  await rewriter.transform(response).text();
+  return hashes;
+}
+
+async function open() {
+  const socket = new WebSocket(origin.replace("http", "ws") + "/_bwf/live", ["bwf2"], { origin });
+  sockets.push(socket);
+  const messages = [];
+  socket.on("message", frame => messages.push(String(frame)));
+  socket.on("error", () => socket.terminate());
+  await once(socket, "open", { signal: AbortSignal.timeout(5000) });
+  return { socket, messages };
+}
+
+function subscribe({ socket }, key, path, mode, target, baseline = "-") {
+  const command = ["+" + key, baseline, mode, target, path].join("\n");
+  socket.send(command.slice(0, 3), { fin: false });
+  socket.send(command.slice(3), { fin: true });
+}
+
+async function receive({ messages }, ...expected) {
+  const result = {};
+  for (const _ of expected) {
+    await until(() => messages.length > 0, "Expected subscription update " + expected.join(", "));
+    const [, key, status, html] = messages.shift().match(/^([^\n]+)\n([^\n]+)\n([\s\S]*)$/);
+    assert(expected.includes(key) && !(key in result), "Unexpected or duplicate subscription " + key);
+    result[key] = [status, html];
+  }
+  return result;
+}
+
+async function quiet({ messages }) {
+  await Bun.sleep(250);
+  assert.equal(messages.length, 0, "Unexpected HTML push");
+}
+
+function renders(name) {
+  return log.split("render " + name + "\n").length - 1;
+}
+
+function insertArticle(key) {
+  sql(`insert into articles(id,slug,author_id,title,body) values ('${key}','${key}','${slug}','Live','Text')`);
+}
+
+let savedUser = false;
+try {
+  await until(() => log.includes("Bwf listening"), "LiveViews fixture did not listen");
+  sql(`insert into users(id,email,password_hash) values ('${slug}', '${slug}@test.invalid', 'fixture')`);
+  savedUser = true;
+  insertArticle(anchor);
+
+  // Confirm origin validation independently from the WebSocket client's handshake.
+  const denied = await fetch(origin + "/_bwf/live", {
+    headers: {
+      Connection: "Upgrade", Upgrade: "websocket", Origin: "https://other.invalid",
+      "Sec-WebSocket-Version": "13", "Sec-WebSocket-Protocol": "bwf2",
+      "Sec-WebSocket-Key": "dGhlIHNhbXBsZSBub25jZQ==",
+    },
+    signal: AbortSignal.timeout(5000),
+  });
+  assert.equal(denied.status, 403);
+
+  const initial = await snapshot("/");
+  const live = await open();
+  subscribe(live, "1", "/comments", "inner", "comments", initial["bwf-refresh-contents"]);
+  subscribe(live, "2", "/articles", "outer", "articles", initial.articles);
+  subscribe(live, "3", conditional, "outer", "conditional", (await snapshot(conditional)).conditional);
+  subscribe(live, "4", "/missing", "outer", "missing");
+  assert.deepEqual((await receive(live, "4"))["4"], ["gone", ""]);
+  await until(() => sql("select 1 from pg_stat_activity where query='LISTEN bwf_table_changed'"), "Database listener did not start");
+  await quiet(live);
+
+  const views = ["comments", "articles", "conditional"];
+  const counts = views.map(renders);
+  sql("begin; update articles set body=body where false; rollback");
+  await quiet(live);
+  assert.deepEqual(views.map(renders), counts);
+  sql("update article_comments set body=body where false");
+  await until(() => renders("comments") > counts[0], "Tracked table did not wake its action");
+  await quiet(live);
+  assert.deepEqual(views.slice(1).map(renders), counts.slice(1));
+
+  insertArticle(slug);
+  const updates = await receive(live, "2", "3");
+  assert(updates["2"][1].includes('data-bwf-refresh="outer"'));
+  const enabled = updates["3"][1];
+  assert(!enabled.includes(">off<"));
+  const previousArticles = renders("articles");
+  sql(`insert into article_comments(article_id,author_id,body) values ('${anchor}','${slug}','Live')`);
+  const comment = await receive(live, "1", "3");
+  assert(comment["1"][1].includes("bwf-refresh-contents"));
+  assert.notEqual(comment["3"][1], enabled);
+  assert.equal(renders("articles"), previousArticles);
+  sql(`delete from articles where id='${slug}'`);
+  assert((await receive(live, "2", "3"))["3"][1].includes(">off<"));
+  const previousConditional = renders("conditional");
+  sql("update article_comments set body=body where false");
+  await quiet(live);
+  assert.equal(renders("conditional"), previousConditional);
+
+  live.socket.send("-1");
+  subscribe(live, "5", "/articles", "outer", "articles");
+  assert((await receive(live, "5"))["5"][1].includes("data-bwf-refresh"));
+  sql(`insert into article_comments(article_id,author_id,body) values ('${anchor}','${slug}','Offline')`);
+  await quiet(live);
+  live.socket.close();
+  const resumed = await open();
+  subscribe(resumed, "6", "/comments", "inner", "comments", initial["bwf-refresh-contents"]);
+  subscribe(resumed, "7", "/articles", "outer", "articles");
+  assert((await receive(resumed, "6", "7"))["6"][1].includes("bwf-refresh-contents"));
+  console.log("PASS one WebSocket, addressed HTML, per-scope errors and removal, rollback, dynamic reads and reconnect");
+} catch (error) {
+  console.error(log);
+  throw error;
+} finally {
+  for (const socket of sockets) socket.terminate();
+  server.kill();
+  if (savedUser) sql(`delete from users where id='${slug}'`);
+}

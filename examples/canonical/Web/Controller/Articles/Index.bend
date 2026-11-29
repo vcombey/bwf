@@ -22,7 +22,10 @@ def feed_response(fragment: Bool, rows: Sql.Outcome(List<&2, Journal.Entry>), da
         case Fail{_}: IO.pure(Api.FeedResponse, Api.Feed500{"Request failed"})
     case False{}:
       do IO<Api.FeedResponse>:
-        tags : Sql.Outcome(List<&2, String>) <- Journal.tags(database)
+        tags <- sql(database) """
+          SELECT COALESCE(tag, '') FROM articles CROSS JOIN LATERAL unnest(tags) AS tag
+          WHERE tag <> '' GROUP BY tag ORDER BY count(*) DESC, tag LIMIT 40
+        """
         return rendered(rows, tags, signed, label, pages, page)
 
 def is_following(feed: Maybe<&2, Api.FeedFilter>) -> Bool:

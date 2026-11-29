@@ -1,8 +1,6 @@
 /build/
 /.bwf/
 /node_modules/
-__pycache__/
-*.pyc
 .env
 /static/htmx.min.js
 /static/app.css

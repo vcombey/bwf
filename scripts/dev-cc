@@ -1,0 +1,12 @@
+#!/bin/sh
+# Bend selects the compiler and platform link flags. Reduce CPU optimization in dev.
+for arg do
+    case "$arg" in
+        -DBEND_CUDA=*|-DBEND_METAL=*) exec "$BWF_DEV_CLANG" "$@" ;;
+        -O3) optimize=1 ;;
+    esac
+done
+if [ "${optimize:-}" = 1 ]; then
+    exec "$BWF_DEV_CLANG" "$@" -O0
+fi
+exec "$BWF_DEV_CLANG" "$@"

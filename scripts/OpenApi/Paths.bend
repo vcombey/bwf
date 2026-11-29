@@ -1,0 +1,166 @@
+import Base
+import ./Session.bend as S
+import ./Parameters.bend as P
+import ./Responses.bend as Resp
+import ../Tooling/Document.bend as Doc
+import ../Tooling/JsonEqual.bend as Equal
+import ../Tooling/Names.bend as Names
+import ../Tooling/Syntax.bend as Lex
+import ../../libs/http/Text.bend as Text
+import ../../libs/json/Json.bend as Json
+
+def capture(+part: String) -> String:
+  Lex.select(String,String.starts_with(part,"{") && String.ends_with(part,"}"),_ =>
+    +id = String.take(String.drop(part,1n),Nat.sub(String.length(part),2n))
+    Text.choose(String,Names.simple_identifier(id),id,""),_ => "")
+
+def literal(part: String) -> Bool:
+  match part:
+    case SNil{}: True{}
+    case SCon{+c,tail}: (Char.is_alpha(c) || Char.is_digit(c) || String.contains("._~-",Char.show(c))) && literal(tail)
+
+def valid(parts: List<&2,String>) -> Bool:
+  match parts:
+    case Nil{}: True{}
+    case +part <> rest: Bool.not(String.eq(part,".") || String.eq(part,"..")) &&
+      (literal(part) || Bool.not(String.is_empty(capture(part)))) && valid(rest)
+
+def shape(parts: List<&2,String>) -> List<&2,String>:
+  match parts:
+    case Nil{}: []
+    case +part <> rest: Text.choose(String,String.is_empty(capture(part)),part,"{}") <> shape(rest)
+
+def holes(parts: List<&2,String>) -> List<&2,String>:
+  match parts:
+    case Nil{}: []
+    case part <> rest:
+      +name = capture(part)
+      +more = holes(rest)
+      Text.choose(List<&2,String>,String.is_empty(name),more,name <> more)
+
+def accepts(schema: Json.Json, text: String) -> S.Job<Bool>:
+  do S.Job<Bool>:
+    reply : Json.Json <- S.emit("accepts",[schema,Json.Str{text}])
+    return Doc.truth(reply)
+
+def compatible(+x: String, left: Json.Json, +y: String, right: Json.Json) -> S.Job<Bool>:
+  +a = capture(x)
+  +b = capture(y)
+  Lex.select(S.Job<Bool>,String.is_empty(a),_ =>
+    Lex.select(S.Job<Bool>,String.is_empty(b),_ => S.Job.pure(Bool,String.eq(x,y)),_ => accepts(Doc.get(right,b),x)),_ =>
+    Lex.select(S.Job<Bool>,String.is_empty(b),_ => accepts(Doc.get(left,a),y),_ => S.Job.pure(Bool,True{})))
+
+def overlap(xs: List<&2,String>, ys: List<&2,String>, +schemas: Json.Json, +other: Json.Json) -> S.Job<Bool>:
+  match xs ys:
+    case Nil{} Nil{}: S.Job.pure(Bool,True{})
+    case x <> rest y <> more:
+      do S.Job<Bool>:
+        ok : Bool <- compatible(x,schemas,y,other)
+        Lex.select(S.Job<Bool>,ok,_ => overlap(rest,more,schemas,other),_ => S.Job.pure(Bool,False{}))
+    case _ _: S.Job.pure(Bool,False{})
+
+def overlaps(paths: Doc.Fields, +path: String, +parts: List<&2,String>, +schemas: Json.Json) -> S.Job<Unit>:
+  match paths:
+    case Nil{}: S.Job.pure(Unit,Unit{})
+    case (+p,data) <> rest:
+      do S.Job<Unit>:
+        conflict : Bool <- Lex.select(S.Job<Bool>,String.eq(p,path),_ => S.Job.pure(Bool,False{}),_ => overlap(parts,String.split(p,'/'),schemas,data))
+        S.require(Bool.not(conflict),"Overlapping OpenAPI routes " ++ path ++ " and " ++ p)
+        overlaps(rest,path,parts,schemas)
+
+def capture_list(names: List<&2,String>, +fields: Json.Json, +seen: List<&2,String>, +msg: String) -> S.Job<List<&2,Json.Json>>:
+  match names:
+    case Nil{}: S.Job.pure(List<&2,Json.Json>,[])
+    case +key <> rest:
+      +value = Doc.get(fields,key)
+      do S.Job<List<&2,Json.Json>>:
+        S.require(Doc.exists(value) && Bool.not(S.contains(seen,key)),msg)
+        tail : List<&2,Json.Json> <- capture_list(rest,fields,key <> seen,msg)
+        return value <> tail
+
+def names(xs: List<&2,Json.Json>) -> List<&2,String>:
+  match xs:
+    case Nil{}: []
+    case x <> rest: Doc.text(S.at(x,0n)) <> names(rest)
+
+def query_form(xs: List<&2,Json.Json>) -> List<&2,Json.Json>:
+  match xs:
+    case Nil{}: []
+    case +x <> rest: Json.Arr{[S.at(x,0n),S.at(x,5n)]} <> query_form(rest)
+
+def form_info(+op: String, method: String, captures: List<&2,Json.Json>, +query: List<&2,Json.Json>, form: P.Form, body: Bool) -> Json.Json:
+  P.Form{params,allowed,_} = form
+  +checked = Text.choose(Json.Json,String.eq(method,"GET"),Json.Arr{Doc.map2(~String,~Json.Json,~P.str,List.sort(~String,~String.is_le,names(query)))},allowed)
+  Json.Obj{[("name",Json.Str{op}),("alias",Json.Str{""}),("captures",Json.Arr{Doc.map2(~String,~Json.Json,~P.str,names(captures))}),("query",Json.Arr{query_form(query)}),
+    ("allowed",checked),("jsonBody",Json.Boolean{body && Bool.not(Doc.exists(params))})]}
+
+def signature(form: P.Form) -> List<&2,Json.Json>:
+  P.Form{params,allowed,component} = form
+  [params,Json.Boolean{Doc.exists(allowed)},Json.Str{component}]
+
+def record(params: P.Params, +path: String, +method: String, +op: String, +spec: Json.Json) -> S.Job<Unit>:
+  P.Params{+fields,+schemas,+query,headers} = params
+  +parts = String.split(path,'/')
+  +names = holes(parts)
+  +msg = op ++ ": path parameters disagree with " ++ path
+  do S.Job<Unit>:
+    S.require(Nat.is_eq(List.length(&2,String,names),List.length(&2,Sigma<&2,&2,String,_ => Json.Json>,fields)),msg)
+    +caps : List<&2,Json.Json> <- capture_list(names,Json.Obj{fields},[],msg)
+    +paths : Json.Json <- S.table("patterns")
+    overlaps(S.fields(paths),path,parts,Json.Obj{schemas})
+    S.put("patterns",Json.Obj{(path,Json.Obj{schemas}) <> S.fields(paths)})
+    +raw : Json.Json = Doc.get(spec,"requestBody")
+    +body : Json.Json <- Lex.select(S.Job<Json.Json>,Doc.exists(raw),_ => P.resolved(raw),_ => S.Job.pure(Json.Json,Json.Null{}))
+    +form : P.Form <- P.form(body,op)
+    reply : List<&2,Json.Json> <- Resp.add(op,spec,form,body)
+    S.save("operations",op,Json.Arr{Json.Str{op} <> Json.Str{method} <> Json.Str{path} <> Json.Arr{caps} <> Json.Arr{query} <> Json.Arr{headers} <>
+      List.append(&2,Json.Json,signature(form),reply)})
+    S.save("forms",method ++ " " ++ path,form_info(op,method,caps,query,form,Doc.exists(raw)))
+
+def present(v: Json.Json) -> Bool:
+  match v:
+    case Json.Null{}: False{}
+    case Json.Obj{Nil{}}: False{}
+    case Json.Arr{Nil{}}: False{}
+    case Json.Str{SNil{}}: False{}
+    case Json.Boolean{value}: value
+    case _: True{}
+
+def operation(+path: String, method: String, +spec: Json.Json, common: Doc.Fields, global: Json.Json) -> S.Job<Unit>:
+  +id = S.string(spec,"operationId")
+  +op = Names.identifier(id)
+  +security = Maybe.default(&2,Json.Json,Json.field(spec,"security"),global)
+  do S.Job<Unit>:
+    S.require(Bool.not(String.is_empty(id)),"Expected a nonempty operationId")
+    S.require(Equal.equal(security,Json.Null{}) || Equal.equal(security,Json.Arr{[]}) || Equal.equal(security,Json.Arr{[Json.Obj{[]}]}),op ++ ": unsupported OpenAPI security requirements")
+    S.require(Bool.not(present(Doc.get(spec,"callbacks"))),op ++ ": unsupported callbacks")
+    existing : Json.Json <- S.lookup("operations",op)
+    S.require(Bool.not(Doc.exists(existing)),"Duplicate operationId " ++ op)
+    extra : Doc.Fields <- P.keys(Doc.items(Doc.get(spec,"parameters")),[])
+    params : P.Params <- P.read(P.overlay(extra,common),op,P.Params{[],[],[],[]})
+    record(params,path,String.to_upper(method),op,spec)
+
+def method(s: String) -> Bool:
+  S.contains(["get","post","put","patch","delete","head","options","trace"],s)
+
+def methods(xs: Doc.Fields, +path: String, +common: Doc.Fields, +security: Json.Json) -> S.Job<Unit>:
+  match xs:
+    case Nil{}: S.Job.pure(Unit,Unit{})
+    case (+m,spec) <> rest:
+      do S.Job<Unit>:
+        Lex.select(S.Job<Unit>,method(m),_ => operation(path,m,spec,common,security),_ => S.Job.pure(Unit,Unit{}))
+        methods(rest,path,common,security)
+
+def paths(xs: Doc.Fields, +security: Json.Json, +shapes: List<&2,String>) -> S.Job<Unit>:
+  match xs:
+    case Nil{}: S.Job.pure(Unit,Unit{})
+    case (+path,raw) <> rest:
+      +parts = String.split(path,'/')
+      +pattern = String.join(shape(parts),"/")
+      do S.Job<Unit>:
+        S.require(String.starts_with(path,"/") && Bool.not(String.starts_with(path,"//")) && valid(parts),"Unsupported route path '" ++ path ++ "'")
+        S.require(Bool.not(S.contains(shapes,pattern)),"Ambiguous route " ++ path)
+        +item : Json.Json <- P.resolved(raw)
+        common : Doc.Fields <- P.keys(Doc.items(Doc.get(item,"parameters")),[])
+        methods(S.fields(item),path,common,security)
+        paths(rest,security,pattern <> shapes)

@@ -1,0 +1,17 @@
+#!/bin/sh
+set -eu
+root=$1 entry=$2 output=$3 target=$4 fresh=$5 package=$6 stock=$7
+case $entry in '') entry=$root/main.bend ;; /*) ;; *) entry=$root/$entry ;; esac
+if [ -z "$output" ]; then
+    output=$root/build/dev-app
+    [ "$target" != js ] || output=$output.js
+fi
+case $output in /*) ;; *) output=$PWD/$output ;; esac
+if [ "$package" = 1 ] || [ "$entry" -ef "$root/main.bend" ]; then
+    store=${BEND_LIB:-"$root/.bwf/bend-lib"}
+    case $store in '~') store=$HOME ;; '~/'*) store=$HOME/${store#??} ;; /*) ;; *) store=$PWD/$store ;; esac
+    BEND_LIB=$store
+    export BEND_LIB
+fi
+cd "$root"
+exec "$root/scripts/bend-tool" DevSession "$root" "$entry" "$output" "$target" "$fresh" "$package" "$stock" 3>&1
