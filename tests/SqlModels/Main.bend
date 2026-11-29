@@ -51,6 +51,27 @@ def rejected(result: U32 & (String & String)) -> IO(Unit):
   +message = out ++ err
   Probe.expect(U32.is_ne(code, 0) && contains_all(message, ["Db.Article", "missing columns:", "teaser"]), message)
 
+def expect_diagnostic(result: U32 & (String & String), +expected: String) -> IO(Unit):
+  (code, (out, err)) = result
+  +message = out ++ err
+  Probe.expect(U32.is_ne(code, 0) && String.contains(message, expected), "Expected " ++ expected ++ "\n" ++ message)
+
+def watch_rejected(+cli: String, +entry: String, source: String, expected: String) -> IO(Unit):
+  do IO<Unit>:
+    Host.write(entry, source)
+    result : U32 & (String & String) <- Probe.command(cli, ["check", "--entry", entry], "")
+    expect_diagnostic(result, expected)
+
+def check_watch(+cli: String, +entry: String, +source: String) -> IO(Unit):
+  do IO<Unit>:
+    Host.write(entry, source)
+    Host.command(cli, ["test", "--entry", entry])
+    watch_rejected(cli, entry, Probe.replace(source, "Db.change.AuditPerson{_}", "Db.change.User{_}"), "constructor of")
+    watch_rejected(cli, entry, Probe.replace(source, "    case Inr{Db.change.AuditPerson{_}}: False{}\n", ""), "cases for Inr")
+    watch_rejected(cli, entry, Probe.replace(source, "Db.watch(tables(),", "Db.watch([Db.table.Article{}],"), "expected")
+    watch_rejected(cli, entry, Probe.replace(source, "Db.table.AuditEvent{}, Db.table.AuditEventsRecent{}", "Db.table.AuditEventsRecent{}, Db.table.AuditEvent{}"), "expected")
+    watch_rejected(cli, entry, Probe.replace(source, "Db.table.AuditEvent{}, Db.table.AuditEventsRecent{}", "Db.table.AuditEvent{}"), "expected")
+
 def check(+root: String, +scratch: String) -> IO(Unit):
   +fixture = root ++ "/tests/SqlModels"
   +migrations = scratch ++ "/examples/canonical/Migrations"
@@ -73,6 +94,8 @@ def check(+root: String, +scratch: String) -> IO(Unit):
     +view : String = scratch ++ "/Reader.bsx"
     Host.command("cp", [fixture ++ "/Reader.bsx", view])
     Host.command(cli, ["check", "--entry", view])
+    watch : String <- Host.read(fixture ++ "/Watch.bend.in")
+    check_watch(cli, entry, watch)
     body : String <- Host.read(fixture ++ "/Article.bend.in")
     +source : String = "import Base\nimport ./libs/sql/Sql.bend as Sql\n" ++ body
     Host.write(entry, source)

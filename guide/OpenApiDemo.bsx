@@ -3,6 +3,7 @@ import ../libs/html/Html.bend as Html
 import ../libs/http/Static.bend as Static
 import ../libs/http/Text.bend as Text
 import ../examples/canonical/openapi.yaml as JournalApi
+import ./Browser.bsx as Browser
 import ./Guide.openapi.yaml as GuideApi
 
 def swagger() -> Html.Html:
@@ -36,7 +37,6 @@ def demo() -> Html.Html:
   <div class="example contract-demo openapi-demo" data-feature-animation data-animation-duration="5300" data-cycle-errors data-mismatch-type="String">
     <div class="openapi-contract contract-source">
       <div class="contract-heading">
-        <p class="contract-stage">OpenAPI contract</p>
         <span class="file-name">openapi.yaml</span>
         <span class="contract-status">Type check succeeded</span>
       </div>
@@ -47,20 +47,11 @@ def demo() -> Html.Html:
     </div>
     <div class="openapi-boxes">
       <div class="openapi-box openapi-swagger">
-        <div class="browser-tabs">
-          <span class="browser-lights" aria-hidden="true"></span>
-          <span class="browser-tab link-route" data-link="route"><img src={Static.asset_path("singularity/mark.png")} alt="" />Journal API · Swagger UI</span>
-        </div>
-        <div class="browser-toolbar">
-          <a class="browser-address" href={GuideApi.url_openapiPreview() ++ "#/Articles/createArticle"} target="_blank" rel="noopener" aria-label="Open the Journal API in Swagger UI in a new tab">
-            <span class="browser-url">{GuideApi.url_openapiPreview()}</span><span aria-hidden="true">↗</span>
-          </a>
-        </div>
+        {Browser.header(<span class="link-route" data-link="route">openapi.yaml</span>, GuideApi.url_openapiPreview(), "#/Articles/createArticle", "Open the Journal API in Swagger UI in a new tab")}
         <iframe title="Swagger UI · Publish an article" src={GuideApi.url_openapiPreview()} loading="lazy"></iframe>
       </div>
       <div class="openapi-box openapi-form openapi-checked">
         <div class="contract-heading">
-          <p class="contract-stage">Journal form</p>
           <p class="file-name">View/Editor.bsx</p>
         </div>
         {editor()}
@@ -69,7 +60,6 @@ def demo() -> Html.Html:
       </div>
       <div class="openapi-box contract-target openapi-checked">
         <div class="contract-heading">
-          <p class="contract-stage">Bend controller</p>
           <p class="file-name">Controller/Articles/Create.bend</p>
         </div>
         <pre tabindex="0" aria-label="Generated Bend type and article controller"><code><span class="code-comment"># Generated from openapi.yaml</span>{"\n"}<span class="code-key">type</span>{" ArticleForm is Data:\n  ArticleForm{\n    "}<span class="contract-token" data-type="form" data-link="title">title</span>{": String,\n    "}<span class="contract-token" data-type="form" data-link="description">description</span>{": String,\n    "}<span class="contract-token" data-type="form" data-link="body">body</span>{": String,\n    "}<span class="contract-token" data-type="form" data-link="tags">tags</span>{": Maybe<&2, String>\n  }\n\n"}<span class="code-key">def</span>{" action(\n  context: "}<span class="code-type">Controller.SignedIn</span>{",\n  input: "}<span class="contract-token contract-input" data-type="request" data-link="request" data-error-label="Controller expects ArticleForm">Api.ArticleForm</span>{"\n) -> IO("}<span class="contract-token" data-type="response" data-link="response">Api.ArticleWriteResponse</span>{"):\n  publish(Draft.prepare(input), context)"}</code></pre>

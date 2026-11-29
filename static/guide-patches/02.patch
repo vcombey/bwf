@@ -1,0 +1,676 @@
+diff --git a/examples/canonical/Application/Journal.openapi.yaml b/examples/canonical/Application/Journal.openapi.yaml
+new file mode 100644
+index 0000000..fd40fbc
+--- /dev/null
++++ b/examples/canonical/Application/Journal.openapi.yaml
+@@ -0,0 +1,223 @@
++openapi: 3.1.0
++info:
++  title: Bwf Journal
++  version: 0.1.0
++paths:
++  /:
++    get:
++      operationId: home
++      x-bwf-htmx: true
++      x-bwf-access: visitor
++      x-bwf-response-type: Feed
++      responses:
++        '200':
++          $ref: '#/components/responses/Page'
++        '400':
++          $ref: '#/components/responses/400'
++        '500':
++          $ref: '#/components/responses/500'
++      parameters:
++      - $ref: '#/components/parameters/tag'
++      - $ref: '#/components/parameters/feed'
++      - $ref: '#/components/parameters/page'
++  /login:
++    get:
++      operationId: account
++      x-bwf-access: session
++      x-bwf-response-type: AccountPage
++      responses:
++        '200':
++          $ref: '#/components/responses/Page'
++        '500':
++          $ref: '#/components/responses/500'
++    post:
++      operationId: login
++      x-bwf-access: session
++      x-bwf-response-type: Login
++      responses:
++        '303':
++          $ref: '#/components/responses/Redirect'
++        '400':
++          $ref: '#/components/responses/400'
++        '403':
++          $ref: '#/components/responses/403'
++        '422':
++          $ref: '#/components/responses/422'
++        '500':
++          $ref: '#/components/responses/500'
++        '401':
++          $ref: '#/components/responses/401'
++      requestBody:
++        $ref: '#/components/requestBodies/Credentials'
++  /register:
++    get:
++      operationId: registerPage
++      x-bwf-access: session
++      x-bwf-response-type: AccountPage
++      responses:
++        '200':
++          $ref: '#/components/responses/Page'
++        '500':
++          $ref: '#/components/responses/500'
++    post:
++      operationId: register
++      x-bwf-access: session
++      x-bwf-response-type: Register
++      responses:
++        '303':
++          $ref: '#/components/responses/Redirect'
++        '400':
++          $ref: '#/components/responses/400'
++        '403':
++          $ref: '#/components/responses/403'
++        '422':
++          $ref: '#/components/responses/422'
++        '500':
++          $ref: '#/components/responses/500'
++        '409':
++          $ref: '#/components/responses/409'
++      requestBody:
++        $ref: '#/components/requestBodies/Registration'
++  /logout:
++    post:
++      operationId: logout
++      x-bwf-access: session
++      x-bwf-response-type: Logout
++      responses:
++        '303':
++          $ref: '#/components/responses/Redirect'
++        '400':
++          $ref: '#/components/responses/400'
++        '403':
++          $ref: '#/components/responses/403'
++        '422':
++          $ref: '#/components/responses/422'
++        '500':
++          $ref: '#/components/responses/500'
++      requestBody:
++        $ref: '#/components/requestBodies/EmptyForm'
++components:
++  parameters:
++    page:
++      in: query
++      name: page
++      schema:
++        $ref: '#/components/schemas/PageNumber'
++    tag:
++      in: query
++      name: tag
++      schema:
++        type: string
++    feed:
++      in: query
++      name: feed
++      schema:
++        $ref: '#/components/schemas/FeedFilter'
++  requestBodies:
++    Credentials:
++      required: true
++      content:
++        application/x-www-form-urlencoded:
++          schema:
++            $ref: '#/components/schemas/Credentials'
++    Registration:
++      required: true
++      content:
++        application/x-www-form-urlencoded:
++          schema:
++            $ref: '#/components/schemas/Registration'
++    EmptyForm:
++      required: true
++      content:
++        application/x-www-form-urlencoded:
++          schema:
++            $ref: '#/components/schemas/EmptyForm'
++  schemas:
++    PageNumber:
++      type: integer
++      minimum: 0
++      maximum: 99999
++    FeedFilter:
++      type: string
++      enum:
++      - following
++    Credentials:
++      type: object
++      properties:
++        email:
++          type: string
++        password:
++          type: string
++      additionalProperties: false
++      required:
++      - email
++      - password
++    Registration:
++      type: object
++      properties:
++        username:
++          type: string
++        email:
++          type: string
++        password:
++          type: string
++      additionalProperties: false
++      required:
++      - username
++      - email
++      - password
++    EmptyForm:
++      type: object
++      properties: {}
++      additionalProperties: false
++  responses:
++    Page:
++      description: Page
++      content:
++        text/html:
++          schema:
++            type: string
++    Redirect:
++      description: See other
++      headers:
++        Location:
++          required: true
++          schema:
++            type: string
++            format: uri-reference
++    '400':
++      description: Bad Request
++      content:
++        text/plain:
++          schema:
++            type: string
++    '401':
++      description: Unauthorized
++      content:
++        text/plain:
++          schema:
++            type: string
++    '403':
++      description: Forbidden
++      content:
++        text/plain:
++          schema:
++            type: string
++    '409':
++      description: Conflict
++      content:
++        text/plain:
++          schema:
++            type: string
++    '422':
++      description: Unprocessable Content
++      content:
++        text/plain:
++          schema:
++            type: string
++    '500':
++      description: Internal Server Error
++      content:
++        text/plain:
++          schema:
++            type: string
+diff --git a/examples/canonical/Application/Migrations/001_accounts.sql b/examples/canonical/Application/Migrations/001_accounts.sql
+new file mode 100644
+index 0000000..2e4593f
+--- /dev/null
++++ b/examples/canonical/Application/Migrations/001_accounts.sql
+@@ -0,0 +1,18 @@
++CREATE TABLE users (
++  id text PRIMARY KEY,
++  email text NOT NULL UNIQUE,
++  password_hash text NOT NULL
++);
++CREATE TABLE bwf_sessions (
++  token text PRIMARY KEY,
++  csrf text NOT NULL,
++  user_id text REFERENCES users(id) ON DELETE CASCADE,
++  expires_at timestamptz NOT NULL
++);
++CREATE INDEX ON bwf_sessions(expires_at);
++ALTER TABLE users ALTER COLUMN id SET DEFAULT pg_catalog.gen_random_uuid()::text;
++ALTER TABLE users ADD COLUMN username text, ADD COLUMN bio text, ADD COLUMN image text;
++UPDATE users SET username = 'user_' || replace(gen_random_uuid()::text, '-', '');
++ALTER TABLE users ALTER COLUMN username SET NOT NULL,
++  ALTER COLUMN username SET DEFAULT 'user_' || replace(gen_random_uuid()::text, '-', ''),
++  ADD CONSTRAINT users_username_key UNIQUE (username);
+diff --git a/examples/canonical/Web/Controller/Account/Login.bend b/examples/canonical/Web/Controller/Account/Login.bend
+new file mode 100644
+index 0000000..2c46faa
+--- /dev/null
++++ b/examples/canonical/Web/Controller/Account/Login.bend
+@@ -0,0 +1,35 @@
++import Base
++import ../../../Application/Journal.openapi.yaml as Api
++import ../../../../../src/Bwf/Contract.bend as Contract
++import ../../../../../src/Bwf/Controller.bend as Controller
++import ../../../../../src/Bwf/Auth.bend as Auth
++import ../../../../../libs/sql/Sql.bend as Sql
++
++def invalid_credentials() -> Api.LoginResponse:
++  Api.Login401{"Invalid credentials"}
++
++def authenticated(ok: Bool, context: Controller.Context, id: String) -> IO(Api.LoginResponse):
++  match ok:
++    case False{}: IO.pure(Api.LoginResponse, invalid_credentials())
++    case True{}: IO.pure(Api.LoginResponse, Api.Login303{Contract.SignIn{context, id, Api.target_home(None{}, None{}, None{})}})
++
++def found(result: Result<&2, &2, String, Maybe<&2, Sql.Pair(String, String)>>, context: Controller.Context, password: String) -> IO(Api.LoginResponse):
++  match result:
++    case Fail{_}: IO.pure(Api.LoginResponse, Api.Login500{"Request failed"})
++    case Done{Some{(id, hash)}}:
++      do IO<Api.LoginResponse>:
++        ok : Bool <- Auth.verify(password, hash)
++        authenticated(ok, context, id)
++    case Done{None{}}: IO.pure(Api.LoginResponse, invalid_credentials())
++
++def action(context: Controller.Context, input: Api.Credentials) -> IO(Api.LoginResponse):
++  Api.Credentials{raw, password} = input
++  email = String.to_lower(String.trim(raw))
++  +current = context
++  do IO<Api.LoginResponse>:
++    user <- sql(Controller.context_database(current)) """
++      SELECT id, password_hash
++      FROM users
++      WHERE email = ${email}
++    """
++    found(user, current, password)
+diff --git a/examples/canonical/Web/Controller/Account/Logout.bend b/examples/canonical/Web/Controller/Account/Logout.bend
+new file mode 100644
+index 0000000..659e2fd
+--- /dev/null
++++ b/examples/canonical/Web/Controller/Account/Logout.bend
+@@ -0,0 +1,7 @@
++import Base
++import ../../../Application/Journal.openapi.yaml as Api
++import ../../../../../src/Bwf/Contract.bend as Contract
++import ../../../../../src/Bwf/Controller.bend as Controller
++
++def action(context: Controller.Context) -> IO(Api.LogoutResponse):
++  IO.pure(Api.LogoutResponse, Api.Logout303{Contract.SignOut{context, Api.target_home(None{}, None{}, None{})}})
+diff --git a/examples/canonical/Web/Controller/Account/Page.bend b/examples/canonical/Web/Controller/Account/Page.bend
+new file mode 100644
+index 0000000..e148140
+--- /dev/null
++++ b/examples/canonical/Web/Controller/Account/Page.bend
+@@ -0,0 +1,10 @@
++import Base
++import ../../../Application/Journal.openapi.yaml as Api
++import ../../../../../src/Bwf/Controller.bend as Controller
++import ../../View/Account.bsx as AccountView
++
++def action(context: Controller.Context) -> IO(Api.AccountPageResponse):
++  IO.pure(Api.AccountPageResponse, Api.AccountPage200{"Sign in", AccountView.login()})
++
++def register(context: Controller.Context) -> IO(Api.AccountPageResponse):
++  IO.pure(Api.AccountPageResponse, Api.AccountPage200{"Create an account", AccountView.register()})
+diff --git a/examples/canonical/Web/Controller/Account/Register.bend b/examples/canonical/Web/Controller/Account/Register.bend
+new file mode 100644
+index 0000000..7711cec
+--- /dev/null
++++ b/examples/canonical/Web/Controller/Account/Register.bend
+@@ -0,0 +1,47 @@
++import Base
++import ../../../Application/Journal.openapi.yaml as Api
++import ../../../../../src/Bwf/Contract.bend as Contract
++import ../../../../../libs/sql/Sql.bend as Sql
++import ../../../../../src/Bwf/Controller.bend as Controller
++import ../../../../../src/Bwf/Auth.bend as Auth
++
++def valid_username(+username: String) -> Bool:
++  Bool.not(String.is_empty(username) || String.eq(username, ".") || String.eq(username, "..")) && Nat.is_le(String.length(username), 64n)
++
++def valid_email(+email: String) -> Bool:
++  String.contains(email, "@") && Nat.is_le(String.length(email), 254n)
++
++def valid_password(+password: String) -> Bool:
++  Nat.is_ge(String.length(password), 8n) && Nat.is_le(String.length(password), 256n)
++
++def registered(result: Sql.Outcome(Maybe<&2, String>), context: Controller.Context) -> IO(Api.RegisterResponse):
++  match result:
++    case Fail{_}: IO.pure(Api.RegisterResponse, Api.Register500{"Request failed"})
++    case Done{Some{id}}: IO.pure(Api.RegisterResponse, Api.Register303{Contract.SignIn{context, id, Api.target_home(None{}, None{}, None{})}})
++    case Done{None{}}: IO.pure(Api.RegisterResponse, Api.Register409{"Username or email is already in use"})
++
++def store_account(result: Result<&1, &1, U32 & String, String>, +context: Controller.Context, username: String, email: String) -> IO(Api.RegisterResponse):
++  match result:
++    case Fail{_}: IO.pure(Api.RegisterResponse, Api.Register500{"Request failed"})
++    case Done{hash}:
++      do IO<Api.RegisterResponse>:
++        row <- sql """
++          INSERT INTO users (username, email, password_hash)
++          VALUES (${username}, ${email}, ${hash})
++          ON CONFLICT DO NOTHING RETURNING id
++        """
++        registered(row, context)
++
++def register_valid(valid: Bool, context: Controller.Context, username: String, email: String, password: String) -> IO(Api.RegisterResponse):
++  match valid:
++    case False{}: IO.pure(Api.RegisterResponse, Api.Register422{"Enter a username, valid email, and password of 8 to 256 characters"})
++    case True{}:
++      do IO<Api.RegisterResponse>:
++        hash : Result<&1, &1, U32 & String, String> <- Auth.hash(password)
++        store_account(hash, context, username, email)
++
++def action(context: Controller.Context, input: Api.Registration) -> IO(Api.RegisterResponse):
++  Api.Registration{name, address, +password} = input
++  +username = String.trim(name)
++  +email = String.to_lower(String.trim(address))
++  register_valid(valid_username(username) && valid_email(email) && valid_password(password), context, username, email, password)
+diff --git a/examples/canonical/Web/Controller/Articles/Index.bend b/examples/canonical/Web/Controller/Articles/Index.bend
+new file mode 100644
+index 0000000..05b6566
+--- /dev/null
++++ b/examples/canonical/Web/Controller/Articles/Index.bend
+@@ -0,0 +1,11 @@
++import Base
++import ../../../Application/Journal.openapi.yaml as Api
++import ../../../../../src/Bwf/Contract.bend as Contract
++import ../../../../../libs/http/Text.bend as Text
++import ../../../../../src/Bwf/Controller.bend as Controller
++import ../../View/Home.bsx as View
++
++def action(visitor: Contract.Visitor, fragment: Bool, query: Api.HomeQuery) -> IO(Api.FeedResponse):
++  Contract.Visitor{config, user} = visitor
++  signed = Bool.not(String.is_empty(Text.value_or(user, "")))
++  IO.pure(Api.FeedResponse, Api.Feed200{"Journal", View.page(signed)})
+diff --git a/examples/canonical/Web/RouteBindings.bend b/examples/canonical/Web/RouteBindings.bend
+new file mode 100644
+index 0000000..2346ee7
+--- /dev/null
++++ b/examples/canonical/Web/RouteBindings.bend
+@@ -0,0 +1,23 @@
++import Base
++import ../Application/Journal.openapi.yaml as Api
++import ../../../libs/http/Http.bend as Http
++import ../../../src/Bwf/Controller.bend as Controller
++import ../../../src/Bwf/Router.bend as Router
++import ./Controller/Articles/Index.bend as ArticleIndex
++import ./Controller/Account/Page.bend as AccountPage
++import ./Controller/Account/Login.bend as AccountLogin
++import ./Controller/Account/Register.bend as AccountRegister
++import ./Controller/Account/Logout.bend as AccountLogout
++import ./View/Layout.bsx as Layout
++
++def handler(op: Api.Operation) -> Api.Handler(op):
++  match op:
++    case Api.OnHome{}: ArticleIndex.action
++    case Api.OnAccount{}: AccountPage.action
++    case Api.OnRegisterPage{}: AccountPage.register
++    case Api.OnLogin{}: AccountLogin.action
++    case Api.OnRegister{}: AccountRegister.action
++    case Api.OnLogout{}: AccountLogout.action
++
++def app(config: Controller.Config, request: Http.Request) -> IO(Http.Response):
++  Router.dispatch(~Layout.default_layout, Api.mount(~handler), config, request)
+diff --git a/examples/canonical/Web/View/Account.bsx b/examples/canonical/Web/View/Account.bsx
+new file mode 100644
+index 0000000..0149976
+--- /dev/null
++++ b/examples/canonical/Web/View/Account.bsx
+@@ -0,0 +1,28 @@
++import Base
++import ../../Application/Journal.openapi.yaml as Api
++import ../../../../libs/http/Text.bend as Text
++import ../../../../libs/html/Html.bend as Html
++
++def login() -> Html.Html:
++  <section class="form-page">
++    <h1>Sign in</h1>
++    <form action={url("/logout")} method="post"><button type="submit">Sign out</button></form>
++    <p><a href={url("/register")}>Create an account</a></p>
++    <form action={url("/login")} method="post">
++      <label>Email<input name="email" type="email" autocomplete="email" required /></label>
++      <label>Password<input name="password" type="password" autocomplete="current-password" required /></label>
++      <button type="submit">Sign in</button>
++    </form>
++  </section>
++
++def register() -> Html.Html:
++  <section class="form-page">
++    <h1>Create an account</h1>
++    <p><a href={url("/login")}>Already have an account?</a></p>
++    <form action={url("/register")} method="post">
++      <label>Username<input name="username" autocomplete="username" maxlength="64" required /></label>
++      <label>Email<input name="email" type="email" autocomplete="email" required /></label>
++      <label>Password<input name="password" type="password" autocomplete="new-password" minlength="8" required /></label>
++      <button type="submit">Create account</button>
++    </form>
++  </section>
+diff --git a/examples/canonical/Web/View/Home.bsx b/examples/canonical/Web/View/Home.bsx
+index 094a0f4..bfe2e8d 100644
+--- a/examples/canonical/Web/View/Home.bsx
++++ b/examples/canonical/Web/View/Home.bsx
+@@ -1,5 +1,7 @@
+ import Base
+ import ../../../../libs/html/Html.bend as Html
+ 
+-def page() -> Html.Html:
+-  <main><h1>Journal</h1><p>There are no articles here yet.</p></main>
++def page(signed: Bool) -> Html.Html:
++  match signed:
++    case True{}: <section><h1>Journal</h1><p>You are signed in.</p></section>
++    case False{}: <section><h1>Journal</h1><p>There are no articles here yet.</p></section>
+diff --git a/examples/canonical/Web/View/Layout.bsx b/examples/canonical/Web/View/Layout.bsx
+new file mode 100644
+index 0000000..a805987
+--- /dev/null
++++ b/examples/canonical/Web/View/Layout.bsx
+@@ -0,0 +1,25 @@
++import Base
++import ../../Application/Journal.openapi.yaml as Api
++import ../../../../libs/http/Text.bend as Text
++import ../../../../libs/html/Html.bend as Html
++import ../../../../libs/http/Static.bend as Static
++
++def default_layout(title: String, body: Html.Html) -> Html.Html:
++  <html lang="en">
++    <head>
++      <meta charset="utf-8" />
++      <meta name="viewport" content="width=device-width, initial-scale=1" />
++      <title>{title}</title>
++      <link rel="stylesheet" href={Static.asset_path("app.css")} />
++    </head>
++    <body>
++      <nav aria-label="Main navigation" class="flex items-center gap-6">
++        <a class="brand" href={url("/")}>Journal</a>
++        <div class="nav-links">
++          <a href={url("/login")}>Sign in</a>
++          <a href={url("/register")}>Register</a>
++        </div>
++      </nav>
++      <main>{body}</main>
++    </body>
++  </html>
+diff --git a/main.bend b/main.bend
+index 8271019..93d4359 100644
+--- a/main.bend
++++ b/main.bend
+@@ -1,11 +1,14 @@
+ import Base
+ import ./libs/http/Http.bend as Http
+-import ./libs/html/Html.bend as Html
++import ./src/Bwf/Controller.bend as Controller
+ import ./src/Bwf/Server.bend as Server
+-import ./examples/canonical/Web/View/Home.bsx as Home
++import ./examples/canonical/Application/Journal.openapi.yaml as Api
++import ./examples/canonical/Web/RouteBindings.bend as Web
+ 
+-def home(request: Http.Request) -> IO(Http.Response):
+-  IO.pure(Http.Response, Http.html(200, Html.render(Home.page())))
++def serve(port: U32) -> IO(Unit):
++  do IO<Unit>:
++    db : String <- IO.try(String, IO.get_env("DATABASE_URL"))
++    Server.serve_with(~Controller.Config, ~Web.app, Controller.Config{db, Api.path_account(), False{}}, "127.0.0.1", port)
+ 
+ def main() -> IO(Unit):
+-  Server.serve(~home, "127.0.0.1", 18088)
++  serve(18088)
+diff --git a/tailwind/app.css b/tailwind/app.css
+new file mode 100644
+index 0000000..3167864
+--- /dev/null
++++ b/tailwind/app.css
+@@ -0,0 +1,145 @@
++@layer theme, base, components, utilities;
++@import "tailwindcss/theme.css" layer(theme);
++@import "tailwindcss/utilities.css" layer(utilities) source(none);
++@source "../examples/canonical/Web/View";
++
++a {
++  color: #275640;
++}
++
++h1 {
++  font-size: 3rem;
++  letter-spacing: -0.05em;
++  line-height: 1.15;
++}
++
++form {
++  padding: 1.5rem;
++  margin: 1.5rem 0;
++}
++
++label {
++  display: block;
++  margin: 1rem 0;
++}
++
++input,
++textarea {
++  box-sizing: border-box;
++  display: block;
++  width: 100%;
++  padding: 0.7rem;
++  font: inherit;
++  border: 1px solid #929e93;
++  border-radius: 6px;
++}
++
++button {
++  background: #275640;
++  color: white;
++  padding: 0.7rem 1.2rem;
++  border: 0;
++  border-radius: 6px;
++  font: inherit;
++  cursor: pointer;
++}
++
++:root {
++  color-scheme: light;
++  --ink: #232820;
++  --muted: #586250;
++  --line: #d5ddd0;
++  --paper: #fffef9;
++  --green: #285640;
++}
++* { box-sizing: border-box; }
++body {
++  max-width: 1090px;
++  margin: 0 auto;
++  padding: 0 28px 4rem;
++  color: var(--ink);
++  background: #f3f4ea;
++  font: 16px/1.65 system-ui, sans-serif;
++}
++body > nav {
++  min-height: 76px;
++  padding: .8rem 0;
++  justify-content: space-between;
++  flex-wrap: wrap;
++}
++a, button { text-underline-offset: .18em; }
++a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visible {
++  outline: 3px solid #407a52;
++  outline-offset: 3px;
++}
++.nav-links { display: flex; flex-wrap: wrap; gap: .65rem 1.45rem; }
++.nav-links a { text-decoration: none; font-size: .91rem; font-weight: 600; }
++.nav-links a:hover { text-decoration: underline; }
++.brand { color: var(--ink); font: bold 2rem/1 Georgia, serif; text-decoration: none; letter-spacing: -.055em; }
++h1, h2 { font-family: Georgia, serif; }
++h1 { margin: 0 0 .65rem; }
++h2 { margin: 0 0 .5rem; line-height: 1.25; }
++small { display: block; }
++.journal-hero {
++  margin: 1.35rem 0 1.6rem;
++  padding: clamp(1.6rem, 5vw, 3.75rem);
++  background: #173c31;
++  color: #faf8e9;
++  border-radius: 20px;
++}
++.journal-hero h1 { font-size: clamp(3rem, 8vw, 5.5rem); }
++.journal-hero p { max-width: 600px; margin: 0; color: #e1ecdb; }
++.journal-hero a, .journal-hero small { color: #e1ecdb; }
++.journal-hero .pill { color: var(--green); }
++.feed-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(190px, 250px); gap: 1.4rem; align-items: start; }
++.tabs { display: flex; flex-wrap: wrap; gap: .6rem 1.3rem; min-height: 43px; font-size: .9rem; }
++.tabs a { font-weight: 650; }
++.topic-panel, .entry-card, .comment, .form-page form, .comment-section form:not(.inline-action) {
++  background: var(--paper);
++  border: 1px solid var(--line);
++  border-radius: 14px;
++}
++.topic-panel { padding: 1.2rem; }
++.topic-panel h2 { font-size: 1.2rem; }
++.entry-card, .comment { margin: 1rem 0; padding: 1.25rem; }
++.entry-card h2 { font-size: 1.65rem; margin-top: .85rem; }
++.entry-card h2 a { text-decoration: none; color: var(--ink); }
++.entry-card h2 a:hover { text-decoration: underline; }
++.entry-card p { margin: 0 0 .9rem; color: var(--muted); overflow-wrap: anywhere; }
++.entry-meta, .article-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem; }
++.entry-meta { justify-content: space-between; font-size: .9rem; }
++.article-actions { margin-top: 1.2rem; }
++.article-actions > div { margin-right: .6rem; }
++.tags, .pagination { display: flex; flex-wrap: wrap; gap: .55rem; }
++.tag, .pill {
++  display: inline-block; padding: .23rem .72rem; border-radius: 999px;
++  background: #e8eedf; color: var(--green); border: 1px solid #c6d4c1;
++  text-decoration: none; font-size: .87rem; white-space: nowrap;
++}
++.tag:hover, .pill:hover { background: #dae7d3; }
++.pill.selected { background: #d0e3ce; }
++.pill.danger { color: #8d332b; background: #fcf0e8; border-color: #edcfc2; }
++form.inline-action { display: inline; margin: 0; padding: 0; background: none; border: 0; }
++.article-hero h1 { font-size: clamp(2.25rem, 6vw, 4rem); overflow-wrap: anywhere; }
++.profile-hero h1 { font-size: clamp(2.5rem, 6vw, 4rem); }
++.profile-hero p { margin-bottom: 1rem; }
++.avatar { width: 64px; height: 64px; object-fit: cover; border-radius: 50%; }
++.reading { max-width: 760px; margin: 0 auto; }
++.markdown { margin: 2rem 0; overflow-wrap: anywhere; }
++.markdown img { max-width: 100%; }
++.markdown pre { overflow-x: auto; padding: 1rem; background: #e9eee2; border-radius: 8px; }
++.markdown blockquote { border-inline-start: 3px solid #6c8a67; padding-inline-start: 1rem; margin-inline-start: 0; }
++.markdown table { border-collapse: collapse; }
++.markdown td, .markdown th { padding: .35rem .7rem; border: 1px solid var(--line); }
++.comment-section { margin-top: 2.5rem; }
++.comment p { margin-top: 0; overflow-wrap: anywhere; }
++.form-page { max-width: 650px; margin: 2rem auto; }
++.form-page h1 { font-size: clamp(2.3rem, 5vw, 3.6rem); }
++.empty { padding: 1.25rem 0; color: var(--muted); }
++@media (max-width: 650px) {
++  body { padding-inline: 16px; }
++  .feed-grid { grid-template-columns: minmax(0, 1fr); }
++  .topic-panel { grid-row: 1; }
++  body > nav { gap: .55rem; }
++  .nav-links { gap: .4rem .9rem; }
++}

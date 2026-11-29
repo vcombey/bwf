@@ -9,13 +9,13 @@ def pagination() -> Book.Chapter:
     "Vous avez dix articles à l’écran. Faut-il proposer « Next » ? S’il y en a exactement dix en base, le bouton conduira sur une page vide. Le Journal résout la question en demandant une seule ligne de plus.", [
     Book.Section{"query", "Une page est une position dans une sélection", <>
       <p>Dans le Journal local, ouvrez successivement ces deux adresses.</p>
-      <pre><code>{"http://127.0.0.1:18088/?tag=bend\n" ++
+      <pre><code data-language="url">{"http://127.0.0.1:18088/?tag=bend\n" ++
           "http://127.0.0.1:18088/?tag=bend&page=1"}</code></pre>
       <p>La première demande le début des articles portant le tag <code>bend</code>. Dans la seconde, <code>page=1</code> demande la deuxième page, car le compteur commence à zéro. Si vous avez utilisé le tag <code>carnet</code> pendant le tutoriel, remplacez <code>bend</code> par <code>carnet</code> pour retrouver votre billet.</p>
     </>},
     Book.Section{"requete", "Le rôle du onzième article", <>
       <p>Le serveur saute les lignes déjà parcourues, puis lit au plus onze articles. La fin de sa requête est la suivante.</p>
-      <pre><code>{"ORDER BY a.created_at DESC, a.id DESC LIMIT 11 OFFSET ${offset}::bigint"}</code></pre>
+      <pre><code data-language="sql">{"ORDER BY a.created_at DESC, a.id DESC LIMIT 11 OFFSET ${offset}::bigint"}</code></pre>
       <p>Avec onze lignes, la vue dessine les dix premières et sait qu’elle peut proposer la suite. Avec dix lignes ou moins, elle dessine tout ce qu’elle a reçu. Le onzième article apparaîtra en tête de la page suivante. <code>a.id</code> sert à départager deux articles publiés à la même date pour que leur ordre soit défini.</p>
     </>},
     Book.Section{"lien", "Emporter le filtre à la page suivante", <>

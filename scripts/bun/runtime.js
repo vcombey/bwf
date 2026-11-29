@@ -2,10 +2,6 @@
 // deadline expires. The owner follows each IO activation across those waits.
 let bwf_binding, bwf_last_owner = 0;
 
-function bwf_fork(owner) {
-  bwf_binding.refresh_spawn(owner);
-}
-
 function bwf_effect(name) {
   return (...args) => {
     const k = args.pop();

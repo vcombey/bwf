@@ -15,12 +15,8 @@ DECLARE
   relation_key text := CASE WHEN TG_TABLE_SCHEMA = 'public' THEN quote_ident(TG_TABLE_NAME)
                             ELSE format('%I.%I', TG_TABLE_SCHEMA, TG_TABLE_NAME) END;
 BEGIN
-  IF position(chr(10) in relation_key) > 0 THEN
-    PERFORM pg_notify('bwf_table_changed', E'\n');
-    RETURN NULL;
-  END IF;
   IF TG_LEVEL = 'STATEMENT' THEN
-    PERFORM pg_notify('bwf_table_changed', relation_key);
+    PERFORM pg_notify('bwf_table_changed', relation_key || chr(10));
     RETURN NULL;
   END IF;
 

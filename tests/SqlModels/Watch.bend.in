@@ -1,0 +1,47 @@
+import Base
+import Bwf.Db as Db
+import Bwf.Sql as Sql
+import Bwf.RefreshPolicy as Refresh
+
+def tables() -> List<&2, Db.table_type>:
+  [Db.table.Article{}, Db.table.AuditPerson{}]
+
+def relevant(change: Db.row_change(tables())) -> Bool:
+  match change:
+    case Inl{Db.change.Article{_}}: True{}
+    case Inr{Db.change.AuditPerson{_}}: False{}
+
+def filter() -> Refresh.Filter:
+  Db.watch(tables(), changes => List.any(~&2, ~Db.row_change(tables()), ~relevant, changes))
+
+def id_is(value: Sql.Integer, expected: String) -> Bool:
+  Sql.Integer{text} = value
+  String.eq(text, expected)
+
+def grouped(events: Db.change_list(Db.table.AuditEvent{}), recent: Db.change_list(Db.table.AuditEventsRecent{})) -> Bool:
+  match events recent:
+    case Con{Refresh.Insert{a}, Con{Refresh.Delete{b}, Nil{}}} Con{Refresh.Update{old, new}, Nil{}}:
+      id_is(Db.AuditEvent.id(a), "1") && id_is(Db.AuditEvent.id(b), "4") &&
+        id_is(Db.AuditEventsRecent.id(old), "2") && id_is(Db.AuditEventsRecent.id(new), "3")
+    case _ _: False{}
+
+def decision(payload: String, filter: Refresh.Filter) -> Bool:
+  Refresh.Filter{_, decide} = filter
+  Refresh.decide(payload, decide)
+
+def run(payload: String) -> Bool:
+  decision(payload, Db.watch_lists([Db.table.AuditEvent{}, Db.table.AuditEventsRecent{}], grouped))
+
+def verify(ok: Bool) -> IO(Unit):
+  match ok:
+    case True{}: IO.print("PASS typed lists grouped by table")
+    case False{}: IO.die(Unit, 1, "Incorrect grouped changes")
+
+def main() -> IO(Unit):
+  do IO<Unit>:
+    +a : String = "{\"table\":\"audit.events\",\"op\":\"insert\",\"old\":null,\"new\":{\"id\":1}}"
+    +b : String = "{\"table\":\"audit.events_recent\",\"op\":\"update\",\"old\":{\"id\":2},\"new\":{\"id\":3}}"
+    +c : String = "{\"table\":\"audit.events\",\"op\":\"delete\",\"old\":{\"id\":4},\"new\":null}"
+    verify(run("[" ++ a ++ "," ++ b ++ "," ++ c ++ "]") && Bool.not(run("[" ++ c ++ "," ++ b ++ "," ++ a ++ "]")) &&
+      Bool.not(run("[" ++ a ++ "," ++ c ++ "]")) && Bool.not(run("[]")) && run("[{}]") &&
+      run("[{\"table\":\"audit.events\",\"op\":\"update\"}]"))

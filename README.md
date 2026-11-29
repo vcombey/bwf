@@ -51,15 +51,15 @@ example migrations against an existing application database.
 The database used during development in this checkout is isolated under `.bwf/`.
 No Iwf or Elron database is used. See [local development](docs/development.md).
 
-## Guide Bwf en français
+## Bwf developer guide
 
-Depuis la racine du dépôt, lancez la documentation avec la commande suivante.
+Start the guide from the repository root.
 
 ```sh
 scripts/bwf guide
 ```
 
-Le serveur affiche [la page d’accueil de Bwf](http://127.0.0.1:18089) et [le guide local](http://127.0.0.1:18089/guide). Le parcours commence par une page BSX que vous pouvez compiler, puis suit les routes, le SQL, les formulaires, HTMX et Auto Refresh du Journal. Le guide est lui-même [une application Bwf](guide/Main.bend), avec [son contrat OpenAPI](guide/Guide.openapi.yaml) et [ses chapitres en BSX](guide/Chapters). Ses routes sont publiques et fonctionnent sans base de données.
+Open the [Bwf guide](http://127.0.0.1:18089/guide) and select **Français** in the header to switch languages. Start with **Build the Journal** for the eight-step tutorial or use the chapter navigation to look up a feature. The guide runs without a database and uses the same Bwf server as the [landing page](http://127.0.0.1:18089).
 
 ## Journal demo
 
@@ -156,7 +156,7 @@ Add `{Htmx.assets()}` to your BSX layout to load the bundled client. The Journal
 
 ## Auto Refresh
 
-Auto Refresh tracks the tables read by each page or HTMX fragment and pushes changed HTML over one shared WebSocket per tab. The Journal keeps article pages and paginated feeds live across independent browser sessions. See [Auto Refresh](docs/auto-refresh.md) for controller-scoped tracking, typed change batches, database triggers and browser tests.
+Auto Refresh watches the PostgreSQL tables explicitly selected by each page or HTMX fragment and pushes changed HTML over one shared WebSocket per tab. The Journal keeps article pages and paginated feeds live across independent browser sessions. See [Auto Refresh](docs/auto-refresh.md) for controller-declared tables, typed change batches, database triggers and browser tests.
 
 ## Static files
 

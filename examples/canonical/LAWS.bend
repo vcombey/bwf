@@ -76,6 +76,16 @@ law slug_codec_round_trips:
   {Api.decode_ArticleSlug(Api.encode_ArticleSlug(Api.ArticleSlug{value, proof}))
     == Done{Api.ArticleSlug{value, proof}} : Result<&2, &2, String, Api.ArticleSlug>}
 
+def slug_text(slug: Api.ArticleSlug) -> String:
+  Api.ArticleSlug{value, _} = slug
+  value
+
+law article_slug_encoding_is_injective:
+  for left: Api.ArticleSlug
+  for right: Api.ArticleSlug
+  for same: {Api.encode_ArticleSlug(left) == Api.encode_ArticleSlug(right) : String}
+  {slug_text(left) == slug_text(right) : String}
+
 law article_link_agrees_with_route_encoder:
   for slug: Api.ArticleSlug
   {Route.path_to(Api.ArticlePath, Api.route_article(), Api.ArticlePath{slug})

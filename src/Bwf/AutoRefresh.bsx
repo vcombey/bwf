@@ -9,18 +9,11 @@ def assets() -> Html.Html:
 
 def tracked(-R: Type, accepted: Bool, unchanged: R, render: IO(R)) -> IO(R):
   match accepted:
-    case False{}:
-      do IO<R>:
-        _ : String <- Scope.finish()
-        return unchanged
-    case True{}:
-      do IO<R>:
-        result : R <- render
-        _ : String <- Scope.finish()
-        return result
+    case False{}: IO.pure(R, unchanged)
+    case True{}: render
 
-# The unchanged response is the route's typed result for a skipped replay.
 def autoRefreshWith(-R: Type, predicate: Refresh.Filter, unchanged: R, render: IO(R)) -> IO(R):
+  Refresh.Filter{tables, decide} = predicate
   do IO<R>:
-    changes : String <- Scope.begin()
-    tracked(R, Refresh.should_refresh(changes, [predicate]), unchanged, render)
+    changes : String <- Scope.begin(tables)
+    tracked(R, Refresh.decide(changes, decide), unchanged, render)

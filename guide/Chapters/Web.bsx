@@ -9,7 +9,7 @@ def routage() -> Book.Chapter:
     "Un lecteur doit pouvoir copier le lien d’un article et l’envoyer à quelqu’un. Pour que ce lien continue à mener au bon endroit, la vue qui l’écrit et le serveur qui le reçoit doivent s’accorder sur la forme de l’adresse.", [
     Book.Section{"operation", "Lire une route de haut en bas", <>
       <p>Commençons par une adresse sans paramètre. Dans <code>openapi.yaml</code>, <code>/healthz</code> permet de demander au serveur s’il répond. Voici sa déclaration sous <code>paths</code>, avec la réponse écrite en entier.</p>
-      <pre><code>{"/healthz:\n" ++
+      <pre><code data-language="yaml">{"/healthz:\n" ++
           "  get:\n" ++
           "    operationId: health\n" ++
           "    x-bwf-access: public\n" ++
@@ -22,11 +22,11 @@ def routage() -> Book.Chapter:
     </>},
     Book.Section{"url", "Construire le lien d’un article", <>
       <p>Revenons à votre billet. Sa route contient une partie variable. Dans une vue BSX qui importe le contrat sous le nom <code>Api</code> et dispose d’un <code>slug</code> de type <code>Api.ArticleSlug</code>, son lien s’écrit ainsi.</p>
-      <pre><code>{"<a href={url(\"/article/{slug}\")}>Lire l’article</a>"}</code></pre>
+      <pre><code data-language="bsx">{"<a href={url(\"/article/{slug}\")}>Lire l’article</a>"}</code></pre>
       <p>Les accolades intérieures désignent le paramètre attendu par la route. Si le slug arrive de la base sous forme de chaîne, <code>Api.make_ArticleSlug</code> vérifie qu’il convient. Cherchez <code>article_link</code> dans <code>View/Feed.bsx</code> pour voir comment la carte affiche le lien quand cette vérification réussit.</p>
     </>},
     Book.Section{"verifier", "Une adresse et une méthode forment une paire", <>
-      <pre><code>{"curl -i http://127.0.0.1:18088/healthz\n" ++
+      <pre><code data-language="shell">{"curl -i http://127.0.0.1:18088/healthz\n" ++
           "curl -i -X POST http://127.0.0.1:18088/healthz\n" ++
           "curl -i http://127.0.0.1:18088/route-inconnue"}</code></pre>
       <p>Lisez la première ligne de chaque réponse. Le GET sur la sonde réussit avec 200 et le corps contient <code>ok</code>. Le POST sur cette même adresse reçoit 405, avec les méthodes acceptées dans <code>Allow</code>. L’adresse inconnue reçoit 404. Cette distinction vous dira si un lien pointe au mauvais endroit ou si un formulaire y envoie la mauvaise méthode.</p>
@@ -38,19 +38,19 @@ def controleurs() -> Book.Chapter:
     "Quand vous cliquez sur « Save article », que doit devenir l’onglet ? Le billet a été enregistré, mais il reste à envoyer au navigateur une réponse qui lui permettra de l’afficher et de le recharger ensuite.", [
     Book.Section{"signature", "Commencer par une action qui répond tout de suite", <>
       <p>Avant d’enregistrer un billet, regardez le cas le plus court. Voici l’action de la sonde de santé.</p>
-      <pre><code>{"def action(config: Controller.Config) -> IO(Api.HealthResponse):\n" ++
+      <pre><code data-language="bend">{"def action(config: Controller.Config) -> IO(Api.HealthResponse):\n" ++
           "  do IO<Api.HealthResponse>:\n" ++
           "    return Api.Health200{\"ok\"}"}</code></pre>
       <p>Lisez sa signature comme une promesse. L’action reçoit la configuration et produira une réponse de la famille <code>HealthResponse</code>. <code>Health200</code> indique le statut, et <code>"ok"</code> fournit le corps. Ici, <code>return</code> renvoie directement la réponse depuis le bloc <code>do</code>. Une action qui consulte la base aura d’abord une lecture à effectuer.</p>
     </>},
     Book.Section{"brancher", "Relier la déclaration à la fonction", <>
       <p>Le routeur a reconnu la sonde. Il lui faut maintenant trouver l’action ci-dessus. Le lien se fait dans <code>RouteBindings.bend</code>.</p>
-      <pre><code>{"case Api.OnHealth{}: HealthCheck.action"}</code></pre>
+      <pre><code data-language="bend">{"case Api.OnHealth{}: HealthCheck.action"}</code></pre>
       <p>Si vous ajoutez votre propre opération dans le YAML, c’est ici que vous indiquerez quelle fonction appeler. <code>scripts/bwf check</code> vérifie que cette fonction accepte les paramètres annoncés et renvoie une réponse prévue pour cette opération.</p>
     </>},
     Book.Section{"redirection", "Pourquoi l’enregistrement se termine par un GET", <>
       <p>Dans <code>Controller/Articles/Create.bend</code>, l’écriture en base renvoie le slug du nouveau billet. Le contrôleur peut alors répondre avec une adresse.</p>
-      <pre><code>{"Api.ArticleWrite303{Contract.To{Api.target_article(slug)}}"}</code></pre>
+      <pre><code data-language="bend">{"Api.ArticleWrite303{Contract.To{Api.target_article(slug)}}"}</code></pre>
       <p>Pour le voir, ouvrez le panneau Réseau, activez la conservation du journal et publiez un deuxième billet. Le POST enregistre le texte. La réponse 303 demande d’aller lire l’adresse de l’article. Le navigateur effectue ce GET et l’affiche dans la barre d’adresse. Appuyez sur Recharger. C’est la lecture du billet que vous répétez.</p>
     </>}
   ]}
@@ -60,7 +60,7 @@ def vues_bsx() -> Book.Chapter:
     "Dans la revue, un même tag apparaît sous plusieurs articles. Comment écrire son apparence une seule fois tout en laissant chaque article fournir son propre libellé ?", [
     Book.Section{"composant", "Donner un nom à un morceau de page", <>
       <p>Dans <code>Bonjour.bsx</code>, ajoutez les deux fonctions ci-dessous avant <code>hello</code>. La première fabrique une étiquette à partir d’un texte. La seconde décide où l’étiquette apparaît dans l’en-tête.</p>
-      <pre><code>{"def badge(label: String) -> Html.Html:\n" ++
+      <pre><code data-language="bsx">{"def badge(label: String) -> Html.Html:\n" ++
           "  <span class=\"tag\">{label}</span>\n" ++
           "\n" ++
           "def heading(label: String) -> Html.Html:\n" ++
@@ -69,19 +69,19 @@ def vues_bsx() -> Book.Chapter:
     </>},
     Book.Section{"echappement", "Et si le libellé contient des chevrons ?", <>
       <p>Essayez <code>{"heading(\"<Bend>\")"}</code>. Si le libellé était collé tel quel dans le HTML, le navigateur essaierait de lire une balise. <code>Html.render</code> encode les caractères qui ont un sens particulier en HTML. Le lecteur voit donc le texte saisi, chevrons compris.</p>
-      <pre><code>{"Html.render(heading(\"<Bend>\"))"}</code></pre>
+      <pre><code data-language="bend">{"Html.render(heading(\"<Bend>\"))"}</code></pre>
       <p>C’est la même propriété qui permet à <code>Article.bsx</code> d’insérer la description d’un billet entre deux balises. Vous pouvez changer le texte et sa provenance sans changer la façon de l’afficher.</p>
     </>},
     Book.Section{"fragments", "Renvoyer deux éléments voisins", <>
       <p>Un composant a parfois deux choses à afficher et aucune raison d’ajouter un conteneur visible dans le document. Un fragment BSX regroupe alors plusieurs enfants en une seule valeur Bend.</p>
-      <pre><code>{"def introduction() -> Html.Html:\n" ++
+      <pre><code data-language="bsx">{"def introduction() -> Html.Html:\n" ++
           "  <><p>Bienvenue dans le Journal.</p><p>Choisissez un article.</p></>"}</code></pre>
       <p>Appelez <code>introduction()</code> à la place de <code>heading("carnet")</code>, recompilez et ouvrez le code source de la page. Vous y retrouvez deux paragraphes successifs. Les délimiteurs du fragment ont servi à construire la valeur dans le programme.</p>
     </>},
     Book.Section{"discussion", "Améliorer la discussion d’un billet encore sans commentaire", <>
       <p>Sur la page d’un billet neuf, on voit le formulaire et un espace vide. Une petite phrase pourrait inviter le premier lecteur à participer. Ouvrez <code>View/Article.bsx</code>. La fonction <code>comments</code> dessine un commentaire puis se rappelle avec le reste de la liste. Même une longue discussion finit donc par passer par sa branche vide.</p>
       <p>Si vous mettiez votre invitation dans cette branche, elle apparaîtrait aussi sous le dernier commentaire ! Prenez la décision une seule fois, avant de commencer à parcourir la liste. Ajoutez cette fonction juste après <code>comments</code>.</p>
-      <pre><code>{"def discussion(rows: List<&2, Api.Comment>, slug: Api.ArticleSlug) -> Html.Html:\n" ++
+      <pre><code data-language="bsx">{"def discussion(rows: List<&2, Api.Comment>, slug: Api.ArticleSlug) -> Html.Html:\n" ++
           "  match rows:\n" ++
           "    case Nil{}: <p>Soyez la première personne à commenter ce billet.</p>\n" ++
           "    case first <> rest: comments(first <> rest, slug)"}</code></pre>
@@ -94,7 +94,7 @@ def formulaires() -> Book.Chapter:
     "Dans l’éditeur, effacez le titre et cliquez sur « Save article ». Le navigateur vous demande de remplir le champ. Entrez maintenant trois espaces. Pour le navigateur, il y a du texte. Pour la revue, il manque toujours un titre. Où exprimer cette différence ?", [
     Book.Section{"contrat", "Suivre les champs jusqu’à l’action", <>
       <p>Dans <code>View/Editor.bsx</code>, chaque contrôle porte un <code>name</code>. C’est ce nom qui accompagne la valeur lors du POST. Voici une version courte du formulaire de modification, dans une vue qui dispose du slug.</p>
-      <pre><code>{"<form method=\"post\" action={url(\"/editor/{slug}\")}>\n" ++
+      <pre><code data-language="bsx">{"<form method=\"post\" action={url(\"/editor/{slug}\")}>\n" ++
           "  <input name=\"title\" required />\n" ++
           "  <input name=\"description\" required />\n" ++
           "  <textarea name=\"body\" required></textarea>\n" ++

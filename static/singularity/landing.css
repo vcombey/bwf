@@ -192,6 +192,18 @@ h2 {
 .point-openapi { --point-color: #ffc0ab; --point-glow: #90483622; }
 .point-proofs { --point-color: #f0d699; --point-glow: #8a65252b; }
 .point-htmx { --point-color: #b7ddeb; --point-glow: #46758e28; }
+.point-translations { --point-color: #e9bfdf; --point-glow: #8b4e8026; }
+.translation-locales { margin: .5rem clamp(1rem, 3vw, 2rem) 1.2rem; padding: 0; border: 0; }
+.translation-locales legend { padding: 0 0 .55rem; color: var(--muted); font: .8rem ui-monospace, monospace; }
+.translation-locales label { display: inline-flex; align-items: center; gap: .4rem; padding: .5rem .7rem; border: 1px solid var(--line); border-radius: .3rem; cursor: pointer; }
+.translation-locales input { margin: 0; accent-color: var(--point-color); }
+.translation-locales label:has(:checked) { color: var(--point-color); border-color: currentColor; }
+.translation-result { display: none; align-items: baseline; justify-content: space-between; gap: 1rem; padding: 1rem clamp(1rem, 3vw, 2rem); border-top: 1px solid var(--line); }
+.translation-result code { font: .85rem ui-monospace, monospace; color: var(--muted); }
+.translation-result strong { color: var(--point-color); }
+.translation-demo:has([value="en"]:checked) [data-language="en"],
+.translation-demo:has([value="fr-CA"]:checked) [data-language="fr-CA"],
+.translation-demo:has([value="de"]:checked) [data-language="de"] { display: flex; }
 .point-live {
   --point-color: #b6e3d4;
   --point-glow: #346a5e27;
@@ -260,9 +272,8 @@ code { font: inherit; }
 .schema-check { padding: 1rem clamp(1rem, 3vw, 2rem); }
 .schema-check p { margin: 0; color: var(--muted); font-size: .94rem; line-height: 1.55; }
 .schema-check code { color: var(--point-color); font-family: ui-monospace, monospace; }
-.booking-law { background: #211c16; border-bottom: 1px solid var(--line); }
-.booking-balance { display: flex; align-items: baseline; gap: .65rem; margin: 0; padding: .85rem var(--contract-inset); border-top: 1px solid var(--line); color: var(--muted); }
-.booking-balance strong { color: var(--ink); }
+.journal-law { background: #211c16; border-bottom: 1px solid var(--line); }
+.proof-explanation { margin: 0; padding: 0 var(--contract-inset) 1rem; color: var(--muted); }
 .proof-example pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 .proof-value { color: #b6e3d4; font-weight: 700; }
 .proof-example pre .proof-value { background: #b6e3d418; border-radius: .2rem; }
@@ -277,7 +288,7 @@ code { font: inherit; }
 }
 .htmx-showcase { display: grid; min-width: 0; gap: .75rem; }
 .htmx-demo, .htmx-markup { --htmx-inset: clamp(1rem, 3vw, 1.8rem); }
-.htmx-demo-head, .htmx-demo-foot {
+.htmx-demo-foot {
   display: flex;
   justify-content: space-between;
   align-items: baseline;
@@ -288,9 +299,7 @@ code { font: inherit; }
   color: var(--muted);
   font-size: .875rem;
 }
-.htmx-demo-head { border-bottom: 1px solid var(--line); background: #182025; }
-.htmx-demo-head p { margin: 0; color: var(--ink); font-weight: 700; }
-.htmx-demo-head [role='status'] { min-inline-size: 11ch; text-align: end; color: var(--point-color); }
+.htmx-demo-foot [role='status'] { margin-inline-start: auto; color: var(--point-color); }
 .htmx-demo { container-type: inline-size; }
 #htmx-results {
   --title-lines: 1;
@@ -346,7 +355,7 @@ code { font: inherit; }
   .htmx-more a.htmx-request::before { animation: search-spin .7s linear infinite; }
 }
 .htmx-demo-foot { border-top: 1px solid var(--line); }
-.htmx-demo:not(:has(.htmx-more)) .htmx-demo-foot span { visibility: hidden; }
+.htmx-demo:not(:has(.htmx-more)) .htmx-demo-foot span:first-child { visibility: hidden; }
 #htmx-loading {
   display: inline-flex;
   align-items: center;
@@ -374,6 +383,7 @@ code { font: inherit; }
 }
 @keyframes search-spin { to { transform: rotate(1turn); } }
 .htmx-markup pre { border-top: 1px solid var(--line); white-space: pre-wrap; overflow-wrap: anywhere; }
+.htmx-markup .code-tag { color: #b7ddeb; }
 .sql-layout, .openapi-layout { display: grid; gap: clamp(2rem, 5vw, 4rem); }
 .sql-intro, .openapi-intro {
   display: grid;
@@ -394,7 +404,6 @@ code { font: inherit; }
   transition: border-color .4s, box-shadow .4s;
 }
 .openapi-contract { --box-color: color-mix(in srgb, #ffc0ab 40%, var(--line)); box-shadow: 0 0 40px #ffc0ab14; }
-.openapi-contract .contract-stage { color: #ffc0ab; }
 .openapi-contract-code { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); }
 .openapi-contract-code pre + pre { border-left: 1px solid var(--line); }
 .openapi-demo pre { margin: 0; padding: 1rem var(--contract-inset); font-size: clamp(.8rem, 1.1vw, .9375rem); line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -429,7 +438,7 @@ code { font: inherit; }
 .sql-projection-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(20rem, .46fr); }
 .projection-record { padding: 1.2rem clamp(.8rem, 1.6vw, 1.4rem); border-left: 1px solid var(--line); background: #1a141b; }
 .projection-record .file-name { padding: 0; border: 0; }
-.projection-record h3 { margin: .45rem 0 1.1rem; font-size: 1.1rem; }
+.projection-type { margin: .45rem 0 1.1rem; font-size: 1.1rem; }
 .projection-record dl { margin: 0; font: .84rem/1.55 ui-monospace, monospace; }
 .projection-field { display: flex; justify-content: space-between; gap: .45rem; align-items: baseline; border-top: 1px solid var(--line); padding: .42rem 0; }
 .projection-field dt { --trace: #dac5f3; overflow-wrap: anywhere; color: var(--trace); }
@@ -457,7 +466,6 @@ code { font: inherit; }
   padding: .8rem var(--contract-inset);
   border-bottom: 1px solid var(--line);
 }
-.contract-stage { margin: 0; font-size: .875rem; font-weight: 700; }
 .contract-heading .file-name { padding: 0; border: 0; font-size: .8125rem; }
 .contract-demo pre { font-size: clamp(.8rem, 1.25vw, .9375rem); }
 .contract-source pre { white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -986,19 +994,6 @@ code { font: inherit; }
   40% { box-shadow: 0 14px 40px -12px color-mix(in srgb, var(--box-color) 60%, transparent); }
 }
 
-:is(.openapi-contract, .sql-demo) > .contract-heading { justify-content: flex-start; }
-@media (max-width: 36rem) {
-  :is(.openapi-contract, .sql-demo) > .contract-heading {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    column-gap: .5rem;
-  }
-  .contract-heading:has(.contract-status) .file-name {
-    grid-column: 1 / -1;
-    grid-row: 2;
-  }
-  .contract-status { grid-column: 2; grid-row: 1; }
-}
 .browser-tabs {
   display: flex; align-items: center; gap: 1rem;
   padding: .45rem .8rem 0; background: #2a2429;

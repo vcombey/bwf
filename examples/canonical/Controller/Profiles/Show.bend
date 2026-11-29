@@ -4,7 +4,7 @@ import ../../Model/Account/Identity.bend as Identity
 import Bwf.Sql as Sql
 import Bwf.Action as Action
 import Bwf.Controller as Controller
-import Bwf.RefreshPolicy as Refresh
+import ../../Model/Account/Following.bend as Following
 import Bwf.AutoRefresh as Live
 import Bwf.Session as Session
 import ../../View/Feed.bsx as Feed
@@ -50,9 +50,7 @@ def load_profile(+viewer: Maybe<&2, Sql.Id<"users">>, username: Api.Username) ->
     """
     return person
 
-def load(context: Controller.Context, fragment: Bool, +username: Api.Username, number: Maybe<&2, Api.PageNumber>, +favorites: Bool) -> IO(Api.ProfilePageResponse):
-  Controller.Context{_, session} = context
-  +viewer = Identity.viewer(Session.user_id(session))
+def load(+viewer: Maybe<&2, Sql.Id<"users">>, fragment: Bool, +username: Api.Username, number: Maybe<&2, Api.PageNumber>, +favorites: Bool) -> IO(Api.ProfilePageResponse):
   page_number = Maybe.map(&2, Api.PageNumber, U32, \{Api.PageNumber: n => _ => n}, number)
   +page = Maybe.default(&2, U32, page_number, 0)
   Action.run(Api.ProfilePageResponse, do Action.Task<Api.ProfilePageResponse, Api.ProfilePageResponse>:
@@ -61,8 +59,10 @@ def load(context: Controller.Context, fragment: Bool, +username: Api.Username, n
     return rendered(fragment, username, rows, person, viewer, favorites, page))
 
 def display(context: Controller.Context, fragment: Bool, username: Api.Username, number: Maybe<&2, Api.PageNumber>, favorites: Bool) -> IO(Api.ProfilePageResponse):
-  Live.autoRefreshWith(Api.ProfilePageResponse, Refresh.all_changes(_ => True{}), Api.ProfilePageUnchanged{},
-    load(context, fragment, username, number, favorites))
+  Controller.Context{_, session} = context
+  +viewer = Identity.viewer(Session.user_id(session))
+  Live.autoRefreshWith(Api.ProfilePageResponse, Following.refresh_filter(viewer), Api.ProfilePageUnchanged{},
+    load(viewer, fragment, username, number, favorites))
 
 def action(context: Controller.Context, fragment: Bool, username: Api.Username, query: Api.ProfileQuery) -> IO(Api.ProfilePageResponse):
   Api.ProfileQuery{number} = query

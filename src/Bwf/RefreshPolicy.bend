@@ -12,9 +12,6 @@ type Batch<-Changes: Data> is Type:
 type Filter is Type:
   Filter{tables: List<&2, String>, should_refresh: List<&2, Json.Json> -> Bool}
 
-def all_changes(should_refresh: Unit -> Bool) -> Filter:
-  Filter{[], _ => should_refresh(Unit{})}
-
 def decoded_row(-Row: Data, projection: Maybe<&2, Row>) -> Maybe<&2, Maybe<&2, Row>>:
   match projection:
     case Some{value}: Some{Some{value}}
@@ -111,26 +108,84 @@ def filter_batch(~Changes: Data, batch: Batch<Changes>, should_refresh: Changes 
   Batch{tables, decode} = batch
   Filter{tables, events => run_batch(Changes, events, decode, should_refresh)}
 
-def run_group(group: List<&2, Json.Json> & List<&2, Json.Json>, should_refresh: List<&2, Json.Json> -> Bool, next: List<&2, Json.Json> -> Bool) -> Bool:
-  (matching, other) = group
-  should_refresh(matching) || next(other)
-
-def changed(filters: List<&1, Filter>, events: List<&2, Json.Json>) -> Bool:
-  match filters:
-    case Nil{}: Bool.not(List.is_empty(&2, Json.Json, events))
-    case Filter{Nil{}, should_refresh} <> rest: should_refresh(events)
-    case Filter{tables, should_refresh} <> rest:
-      run_group(table_events(tables, events), should_refresh, other => changed(rest, other))
-
-def decide(payload: Result<&2, &2, String, Json.Json>, filters: List<&1, Filter>) -> Bool:
+def decide_payload(payload: Result<&2, &2, String, Json.Json>, predicate: List<&2, Json.Json> -> Bool) -> Bool:
   match payload:
-    case Done{Json.Arr{events}}: changed(filters, events)
+    case Done{Json.Arr{events}}: predicate(events)
     case _: True{}
 
-def should_refresh(changes: String, filters: List<&1, Filter>) -> Bool:
-  match filters:
+def decide(changes: String, predicate: List<&2, Json.Json> -> Bool) -> Bool:
+  decide_payload(Json.parse(changes), predicate)
+
+# A single table has one change type. Each additional table adds one alternative.
+def selection(~T: Data, ~item: T -> Data, tables: List<&2, T>) -> Data:
+  match tables:
+    case Nil{}: Empty
+    case table <> Nil{}: item(table)
+    case table <> next <> rest: Either<&2, &2, item(table), selection(~T, ~item, next <> rest)>
+
+def decode_selection(~T: Data, ~item: T -> Data, ~name: T -> String,
+                     ~decode: @t: T -> Json.Json -> Maybe<&2, item(t)>,
+                     tables: List<&2, T>, +key: String, +event: Json.Json) -> Maybe<&2, selection(~T, ~item, tables)>:
+  match tables:
+    case Nil{}: None{}
+    case +table <> Nil{}:
+      Bool.pick(Unit -> Maybe<&2, item(table)>, String.eq(name(table), key), _ => decode(table, event), _ => None{})(Unit{})
+    case +table <> +next <> +rest:
+      -Tail = selection(~T, ~item, next <> rest)
+      -Choice = Either<&2, &2, item(table), Tail>
+      Bool.pick(Unit -> Maybe<&2, Choice>, String.eq(name(table), key),
+        _ => Maybe.map(&2, item(table), Choice, x => Inl{x}, decode(table, event)),
+        _ => Maybe.map(&2, Tail, Choice, x => Inr{x}, decode_selection(~T, ~item, ~name, ~decode, next <> rest, key, event)))(Unit{})
+
+def decode_events(~T: Data, ~change: List<&2, T> -> Data,
+                  ~decode: @ts: List<&2, T> -> Json.Json -> Maybe<&2, change(ts)>,
+                  +tables: List<&2, T>, events: List<&2, Json.Json>) -> Maybe<&2, List<&2, change(tables)>>:
+  match events:
+    case Nil{}: Some{[]}
+    case event <> rest:
+      do Maybe<&2, List<&2, change(tables)>>:
+        head : change(tables) <- decode(tables, event)
+        tail : List<&2, change(tables)> <- decode_events(~T, ~change, ~decode, tables, rest)
+        return head <> tail
+
+def table_names(~T: Data, ~name: T -> String, tables: List<&2, T>) -> List<&2, String>:
+  match tables:
+    case Nil{}: []
+    case table <> rest: name(table) <> table_names(~T, ~name, rest)
+
+# The table list determines the number and types of the predicate's arguments.
+def list_predicate(~T: Data, ~group: T -> Data, tables: List<&2, T>) -> Type:
+  match tables:
+    case Nil{}: Bool
+    case table <> rest: group(table) -> list_predicate(~T, ~group, rest)
+
+def decode_batch(-A: Data, batch: Batch<A>, events: List<&2, Json.Json>) -> Maybe<&2, A>:
+  Batch{_, decode} = batch
+  decode(events)
+
+def apply_lists(~T: Data, ~group: T -> Data, ~batch: @t: T -> Batch<group(t)>,
+                tables: List<&2, T>, predicate: list_predicate(~T, ~group, tables), +events: List<&2, Json.Json>) -> Bool:
+  match tables:
+    case Nil{}: predicate
+    case +table <> rest:
+      decide_batch(group(table), decode_batch(group(table), batch(table), events),
+        rows => apply_lists(~T, ~group, ~batch, rest, predicate(rows), events))
+
+def declared_events(+names: List<&2, String>, events: List<&2, Json.Json>) -> Bool:
+  match events:
     case Nil{}: True{}
-    case rest: decide(Json.parse(changes), rest)
+    case event <> rest: is_table(Json.field(event, "table"), names) && declared_events(names, rest)
+
+def watch_lists(~T: Data, ~group: T -> Data, ~batch: @t: T -> Batch<group(t)>, ~name: T -> String,
+                +tables: List<&2, T>, predicate: list_predicate(~T, ~group, tables)) -> Filter:
+  +names = table_names(~T, ~name, tables)
+  Filter{names, +events => Bool.not(declared_events(names, events)) || apply_lists(~T, ~group, ~batch, tables, predicate, events)}
+
+def watch(~T: Data, ~change: List<&2, T> -> Data, ~name: T -> String,
+          ~decode: @ts: List<&2, T> -> Json.Json -> Maybe<&2, change(ts)>,
+          +tables: List<&2, T>, predicate: List<&2, change(tables)> -> Bool) -> Filter:
+  Filter{table_names(~T, ~name, tables), events => decide_batch(List<&2, change(tables)>,
+    decode_events(~T, ~change, ~decode, tables, events), predicate)}
 
 # PostgreSQL sends JSON values. Keep numeric text intact until the SQL codec runs.
 def maybe_value(-A: Data, result: Result<&2, &2, String, A>) -> Maybe<&2, A>:

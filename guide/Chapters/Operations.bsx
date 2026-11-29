@@ -8,17 +8,17 @@ def tests() -> Book.Chapter:
   Book.Chapter{Api.ChapterSlugSegment{"tests", Unit{}}, "Tester une application",
     "Vous venez de changer le formulaire de publication. Que faudrait-il vérifier avant de le confier à un autre auteur ? Un compilateur peut repérer un lien mal écrit. Pour savoir si le texte est encore là après un rechargement, il faut aussi faire écrire puis relire un billet.", [
     Book.Section{"verifier", "Vérifier ce que le programme peut promettre", <>
-      <pre><code>{"scripts/bwf check"}</code></pre>
+      <pre><code data-language="shell">{"scripts/bwf check"}</code></pre>
       <p>Cette commande vérifie les types des tests communs et de l’entrée de l’application. Essayez, dans une copie de travail, de modifier le chemin d’un <code>url(...)</code> dans une vue pour désigner une route absente du contrat. La vérification doit vous signaler le lien avant même que vous lanciez un navigateur. Rétablissez ensuite la route.</p>
     </>},
     Book.Section{"cible", "Rejouer une question précise", <>
-      <pre><code>{"tests/run-bend OpenApiTests urls\n" ++
+      <pre><code data-language="shell">{"tests/run-bend OpenApiTests urls\n" ++
           "tests/run-bend OpenApiTests handlers"}</code></pre>
       <p>La première commande exerce la fabrication des URL. La seconde vérifie le raccordement des opérations aux fonctions Bend qui les traitent. Ces tests comprennent aussi des cas qui doivent être refusés. Un changement du générateur doit donc continuer à accepter les liens valides et à expliquer pourquoi les autres échouent.</p>
     </>},
     Book.Section{"integration", "Vérifier ce qui arrive à un vrai article", <>
       <p>Pour la suite complète, configurez <code>DATABASE_URL</code> vers une base de test dédiée. Les scénarios y créent des comptes et des articles. Depuis la racine du dépôt, appliquez le schéma puis lancez les tests.</p>
-      <pre><code>{"scripts/bwf migrate\n" ++
+      <pre><code data-language="shell">{"scripts/bwf migrate\n" ++
           "scripts/bwf test"}</code></pre>
       <p>Pour votre propre modification, décrivez aussi une petite scène reproductible. Par exemple, un auteur publie un billet, recharge sa page et retrouve son titre. Un second compte ouvre la même adresse et peut lire le texte. Cette scène exerce ensemble l’écriture, la redirection, la lecture et l’identité des deux lecteurs.</p>
     </>}
@@ -29,7 +29,7 @@ def deploiement() -> Book.Chapter:
     "Votre revue fonctionne sur votre machine. Pour qu’un autre serveur puisse l’afficher, il lui faut le programme, les fichiers que le navigateur demandera ensuite et une base contenant ses tables. Chacun peut manquer indépendamment des deux autres.", [
     Book.Section{"binaire", "Préparer ce qui sera servi", <>
       <p>Avec les dépendances de compilation installées, construisez le Journal depuis la racine du dépôt.</p>
-      <pre><code>{"npm ci\n" ++
+      <pre><code data-language="shell">{"npm ci\n" ++
           "scripts/bwf build"}</code></pre>
       <p>Le résultat par défaut est <code>build/app</code>. Le CSS et les modules JavaScript sont servis depuis <code>static/</code>. Emportez ce répertoire avec le binaire et lancez le programme depuis le dossier qui le contient. Si l’article s’affiche correctement mais a perdu sa mise en page, vérifiez l’adresse <code>/static/app.css</code>.</p>
     </>},
@@ -38,7 +38,7 @@ def deploiement() -> Book.Chapter:
       <p>Pour une application servie en HTTPS, activez les cookies sécurisés dans <code>Controller.Config</code>. Si vous servez les vues en direct, configurez aussi <code>BWF_PUBLIC_ORIGIN</code> avec l’origine HTTPS publique exacte et transmettez la demande d’ouverture de WebSocket sur <code>/_bwf/live</code>. L’affichage initial et la connexion qui apportera les commentaires sont deux échanges distincts.</p>
     </>},
     Book.Section{"sondes", "Savoir ce que prouve chaque réponse", <>
-      <pre><code>{"curl -i http://127.0.0.1:18088/healthz\n" ++
+      <pre><code data-language="shell">{"curl -i http://127.0.0.1:18088/healthz\n" ++
           "curl -i http://127.0.0.1:18088/"}</code></pre>
       <p>La sonde de santé renvoie <code>ok</code> sans lire d’article. L’accueil lit PostgreSQL et rend le flux en HTML. Pour finir, ouvrez un billet depuis l’adresse publique et essayez le parcours à deux fenêtres du chapitre Auto Refresh.</p>
     </>}
@@ -49,7 +49,7 @@ def depannage() -> Book.Chapter:
     "Commencez par la dernière chose que vous avez réellement vue fonctionner. Un message dans le terminal avant le lancement, une réponse HTTP dans le navigateur et un commentaire qui tarde à apparaître vous conduisent à trois endroits différents.", [
     Book.Section{"postgres", "La compilation s’arrête avant le premier GET", <>
       <p>Un message mentionne <code>initdb</code> ou <code>pg_ctl</code> pendant <code>scripts/bwf check</code> ? Bwf utilise un PostgreSQL temporaire pour analyser les requêtes TypedSQL. Même si vous avez installé le client <code>psql</code>, il lui faut ici les exécutables du serveur.</p>
-      <pre><code>{"export BWF_PG_BIN=\"$(pg_config --bindir)\"\n" ++
+      <pre><code data-language="shell">{"export BWF_PG_BIN=\"$(pg_config --bindir)\"\n" ++
           "scripts/bwf check"}</code></pre>
       <p>Vérifiez que le chemin indiqué contient bien les deux exécutables. Si le problème survient au redémarrage d’une base locale existante, comparez la version majeure de ces outils avec <code>.bwf/postgres/PG_VERSION</code>. Vous saurez ainsi quelle installation sélectionner pour rouvrir cette base.</p>
     </>},
@@ -60,7 +60,7 @@ def depannage() -> Book.Chapter:
     Book.Section{"websocket", "L’article est lisible, mais les commentaires restent figés", <>
       <p id="sse">Ouvrez Réseau, filtrez sur WS et rechargez l’article. La connexion <code>/_bwf/live</code> affiche le statut 101. En l’absence de connexion, vérifiez la politique du contrôleur, le marqueur dans la réponse HTML et le chargement du script. Si l’ouverture est refusée derrière un proxy, examinez l’origine publique et la transmission de l’upgrade WebSocket.</p>
       <p>Si la connexion est ouverte, publiez un commentaire sur cet article dans une autre fenêtre et cherchez le message texte qui contient son HTML, l’identifiant de l’abonnement et son empreinte. Une modification qui laisse le rendu identique peut garder la connexion silencieuse. Sur la base de développement, cette requête aide à vérifier que les migrations ont équipé les tables du déclencheur attendu.</p>
-      <pre><code>{"SELECT tgrelid::regclass FROM pg_trigger WHERE tgname = 'bwf_table_changed';"}</code></pre>
+      <pre><code data-language="sql">{"SELECT tgrelid::regclass FROM pg_trigger WHERE tgname = 'bwf_table_changed';"}</code></pre>
     </>}
   ]}
 

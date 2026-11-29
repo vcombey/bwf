@@ -25,7 +25,11 @@ def browse(config: Controller.Config, fragment: Bool, query: Api.BrowseQuery) ->
 
 def guide(config: Controller.Config) -> IO(Api.GuideResponse):
   do IO<Api.GuideResponse>:
-    return Api.Guide200{View.index()}
+    return Api.Guide200{View.index(False{})}
+
+def guide_fr(config: Controller.Config) -> IO(Api.GuideFrResponse):
+  do IO<Api.GuideFrResponse>:
+    return Api.GuideFr200{View.index(True{})}
 
 def openapi_preview(config: Controller.Config) -> IO(Api.OpenapiPreviewResponse):
   do IO<Api.OpenapiPreviewResponse>:
@@ -38,15 +42,35 @@ def chapter_response(page: Maybe<&2, Html.Html>) -> IO(Api.ChapterResponse):
         return Api.Chapter200{view}
     case None{}:
       do IO<Api.ChapterResponse>:
-        return Api.Chapter404{View.missing()}
+        return Api.Chapter404{View.missing(False{})}
 
 def chapter(config: Controller.Config, slug: Api.ChapterSlugSegment) -> IO(Api.ChapterResponse):
-  chapter_response(View.chapter(Api.encode_ChapterSlugSegment(slug)))
+  chapter_response(View.chapter(False{}, Api.encode_ChapterSlugSegment(slug)))
+
+def chapter_fr_response(page: Maybe<&2, Html.Html>) -> IO(Api.ChapterFrResponse):
+  match page:
+    case Some{page}:
+      do IO<Api.ChapterFrResponse>:
+        return Api.ChapterFr200{page}
+    case None{}:
+      do IO<Api.ChapterFrResponse>:
+        return Api.ChapterFr404{View.missing(True{})}
+
+def chapter_fr(config: Controller.Config, slug: Api.ChapterFrSlugSegment) -> IO(Api.ChapterFrResponse):
+  chapter_fr_response(View.chapter(True{}, Api.encode_ChapterFrSlugSegment(slug)))
+
+def default_layout(body: Html.Html) -> Html.Html:
+  View.layout(False{}, "/guide", "", "Bwf", body)
 
 def search(config: Controller.Config, query: Api.SearchQuery) -> IO(Api.SearchResponse):
   Api.SearchQuery{term} = query
   do IO<Api.SearchResponse>:
-    return Api.Search200{View.search(term)}
+    return Api.Search200{View.search(False{}, term)}
+
+def search_fr(config: Controller.Config, query: Api.SearchFrQuery) -> IO(Api.SearchFrResponse):
+  Api.SearchFrQuery{term} = query
+  do IO<Api.SearchFrResponse>:
+    return Api.SearchFr200{View.search(True{}, term)}
 
 def handler(op: Api.Operation) -> Api.Handler(op):
   match op:
@@ -56,9 +80,12 @@ def handler(op: Api.Operation) -> Api.Handler(op):
     case Api.OnOpenapiPreview{}: openapi_preview
     case Api.OnChapter{}: chapter
     case Api.OnSearch{}: search
+    case Api.OnGuideFr{}: guide_fr
+    case Api.OnChapterFr{}: chapter_fr
+    case Api.OnSearchFr{}: search_fr
 
 def app(request: Http.Request) -> IO(Http.Response):
-  Router.dispatch(~View.layout, Api.mount(~handler), Controller.Config{"", "/", False{}}, request)
+  Router.dispatch(~default_layout, Api.mount(~handler), Controller.Config{"", "/", False{}}, request)
 
 def main() -> IO(Unit):
   Server.serve(~app, "127.0.0.1", 18089)

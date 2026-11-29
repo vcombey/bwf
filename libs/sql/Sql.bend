@@ -33,7 +33,7 @@ def checked_query(database: String, sql: String, params: List<&2, Maybe<&2, Stri
 
 def observed_query(database: String, sql: String, params: List<&2, Maybe<&2, String>>, reads: List<&2, String>, contract: Maybe<&2, Pg.Contract>) -> IO(Result<&2, &2, String, Rows>):
   do IO<Result<&2, &2, String, Rows>>:
-    result : Result<&1, &1, U32 & String, List<&2, Rows>> <- Pg.transaction_with_contract(database, [Pg.Observed{sql, params, reads}], contract)
+    result : Result<&1, &1, U32 & String, List<&2, Rows>> <- Pg.transaction_with_contract(database, [Pg.Statement{sql, params}], contract)
     return first(result)
 
 def checked_typed_query(database: String, sql: String, params: List<&2, Maybe<&2, String>>, contract: Pg.Contract) -> IO(Result<&2, &2, String, Rows>):
@@ -151,8 +151,11 @@ def Outcome(-R: Data) -> Data:
 def application_query(sql: String, params: List<&2, Maybe<&2, String>>, reads: List<&2, String>, contract: Maybe<&2, Pg.Contract>) -> IO(Outcome(Rows)):
   do IO<Outcome(Rows)>:
     reply : Pg.Reply <- Pg.pool_native(11, 0, 1, "",
-      Pg.native_requests([Pg.Request{Pg.Observed{sql, params, reads}, contract}]))
+      Pg.native_requests([Pg.Request{Pg.Statement{sql, params}, contract}]))
     return first(Pg.tables(reply))
+
+def application_typed_query(sql: String, params: List<&2, Maybe<&2, String>>, contract: Pg.Contract) -> IO(Outcome(Rows)):
+  application_query(sql, params, [], Some{contract})
 
 type Pool is Data:
   Pool{handle: U32}

@@ -49,7 +49,7 @@ def load_token(database: String, token: Maybe<&2, String>) -> IO(Result<&2, &2, 
         return Done{None{}}
     case Some{id}:
       do IO<Result<&2, &2, String, Maybe<&2, Session>>>:
-        rows : Result<&2, &2, String, Sql.Rows> <- Sql.observed_query(database, "select token, csrf, user_id from bwf_sessions where token=$1 and expires_at>now()", [Some{id}], ["bwf_sessions"], None{})
+        rows : Result<&2, &2, String, Sql.Rows> <- Sql.query(database, "select token, csrf, user_id from bwf_sessions where token=$1 and expires_at>now()", [Some{id}])
         return loaded(rows)
 
 def load(database: String, request: Http.Request) -> IO(Result<&2, &2, String, Maybe<&2, Session>>):

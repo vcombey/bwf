@@ -5,8 +5,10 @@ import ../libs/http/Text.bend as Text
 import ../src/Bwf/Htmx.bsx as Htmx
 import ./Guide.openapi.yaml as Api
 import ./HtmxDemo.bsx as HtmxDemo
-import ./Booking.bend as Booking
+import ./HtmlExample.bsx as HtmlExample
+import ./JournalProof.bsx as JournalProof
 import ./OpenApiDemo.bsx as OpenApiDemo
+import ./TranslationDemo.bsx as TranslationDemo
 
 def brand() -> Html.Html:
   <a class="brand" href={url("/")} aria-label="BWF home">
@@ -72,15 +74,14 @@ def article_query() -> Html.Html:
 def query_demo() -> Html.Html:
   <div class="example contract-demo sql-demo" data-feature-animation data-animation-duration="4600" data-mismatch-type="U32">
     <div class="contract-heading">
-      <p class="contract-stage">Bend controller</p>
       <p class="file-name">Controller/Articles/Show.bend</p>
       <span class="contract-status">Type check succeeded</span>
     </div>
     <div class="sql-projection-layout">
       <div class="contract-source">{article_query()}</div>
       <aside class="projection-record" aria-label="Selected fields of the Bend result type">
-        <p class="file-name">Result fields</p>
-        <h3><code>Api.ArticleView</code></h3>
+        <p class="file-name">openapi.yaml</p>
+        <p class="projection-type"><code>Api.ArticleView</code></p>
         <dl>
           {projection_field("article.slug", "String")}
           {projection_field("article.title", "String")}
@@ -106,8 +107,8 @@ def query_section() -> Html.Html:
           <h2 id="sql-title">Catch SQL errors at build time.</h2>
         </div>
         <div class="point-copy">
-          <p>The Journal’s article controller uses SQL directly in its Bend file. A single query joins the author, reads tags, counts favorites and checks what the current reader follows.</p>
-          <p>PostgreSQL checks the query against your migrated schema. BWF checks the bound parameters and decodes the projection into the nested Bend record <code>Api.ArticleView</code>.</p>
+          <p>Write SQL directly in Bend. At build time, PostgreSQL checks the query against your migrated schema, and BWF checks its parameters and result columns against your Bend types.</p>
+          <p>The Journal loads an article and its author into <code>Api.ArticleView</code>. Swap the aliases for <code>username</code> and <code>following</code> and the query puts text where Bend expects a boolean. The build fails.</p>
           <a class="point-link" href={Api.url_chapter(Api.ChapterSlugSegment{"sql-type", Unit{}})}>Read the TypedSQL guide</a>
         </div>
       </div>
@@ -121,44 +122,15 @@ def route_section() -> Html.Html:
       <div class="openapi-intro">
         <div class="point-copy">
           <p class="point-name">OpenAPI</p>
-          <h2 id="route-title">What does POST /articles accept?</h2>
+          <h2 id="route-title">Give your forms and controllers one contract.</h2>
         </div>
         <div class="point-copy">
-          <p>The Journal posts three required fields — <code>title</code>, <code>description</code> and <code>body</code> — plus optional <code>tags</code>. Its OpenAPI schema defines all four.</p>
-          <p>At build time, BSX checks the form action and each control’s <code>name</code>. On submission, the generated decoder checks that the required fields are present before passing an <code>Api.ArticleForm</code> to the controller.</p>
+          <p>Define an endpoint in OpenAPI. BWF checks the form’s action and field names at build time, then decodes submissions into the type your controller expects.</p>
+          <p>The Journal’s article editor requires <code>title</code>, <code>description</code> and <code>body</code>, with optional <code>tags</code>. Rename the form field <code>title</code> to <code>headline</code> and the build points to the unknown field.</p>
           <a class="point-link" href={Api.url_chapter(Api.ChapterSlugSegment{"routage", Unit{}})}>Read the OpenAPI guide</a>
         </div>
       </div>
       {OpenApiDemo.demo()}
-    </div>
-  </section>
-
-def remaining_seats(result: Booking.Booking) -> String:
-  match result:
-    case Booking.SoldOut{}: "sold out"
-    case Booking.Booked{remaining}: Nat.show(remaining)
-
-def proofs_section() -> Html.Html:
-  <section class="selling-point point-proofs" id="proofs" aria-labelledby="proofs-title">
-    <div class="wrap point-layout">
-      <div class="point-copy">
-        <p class="point-name">Dependent types</p>
-        <h2 id="proofs-title">One booking takes one seat.</h2>
-      </div>
-      <div class="example contract-demo proof-example" data-feature-animation data-animation-duration="4100" data-mismatch-type="1n+left" data-failed-status="Proof failed">
-        <div class="contract-heading">
-          <p class="file-name">Booking.bend</p>
-          <span class="contract-status">Proof passed</span>
-        </div>
-        <pre class="booking-law" tabindex="0" aria-label="Booking law"><code><span class="code-key">law</span> booking_takes_one_seat:
-  <span class="code-key">for</span> left: <span class="code-type">Nat</span>
-  {"\n  {book(1n+left) == Booked{left} : Booking}"}</code></pre>
-        <pre tabindex="0" aria-label="Booking implementation"><code><span class="code-key">def</span> <span class="code-fn">book</span>(seats: <span class="code-type">Nat</span>) -> <span class="code-type">Booking</span>:
-  <span class="code-key">match</span> seats:
-    <span class="code-key">case</span> 0n: {"SoldOut{}\n    "}
-    <span class="code-key">case</span> 1n+left: {"Booked{"}<span class="contract-input proof-value">left</span>{"}"}</code></pre>
-        <p class="booking-balance">Book the last seat <span aria-hidden="true">→</span> <strong><span class="contract-input proof-value" data-invalid-value="1">{remaining_seats(Booking.book(1n))}</span> left</strong></p>
-      </div>
     </div>
   </section>
 
@@ -167,16 +139,17 @@ def refresh_section() -> Html.Html:
     <div class="wrap point-layout">
       <div class="point-copy">
         <p class="point-name">Auto Refresh</p>
-        <h2 id="refresh-title">Post a comment. Both tabs update.</h2>
-        <p>Camille’s POST saves the comment. On the article page, <code>autoRefreshWith</code> runs the existing loader again when a comment on that article changes. Alex sees the comment and keeps typing.</p>
+        <h2 id="refresh-title">Make your existing views live.</h2>
+        <p>Wrap a page loader in <code>autoRefreshWith</code> and choose which changes it watches. BWF reruns the same loader when the data changes.</p>
+        <p>When Camille posts a comment in the Journal, Alex sees it appear on the article and keeps typing in the same draft.</p>
         <div class="example refresh-write">
-          <div class="file-name"><code>{"POST /article/{slug}/comments"}</code> · add_valid</div>
+          <div class="file-name">Controller/Articles/Comments/Add.bend</div>
           <pre class="refresh-code" tabindex="0" aria-label="Save a comment in Comments/Add.bend"><code>result &lt;- <span class="code-key">sql</span>{" \"\"\"\n  "}<span class="code-key">INSERT INTO</span>{" article_comments\n    (article_id, author_id, body)\n  "}<span class="code-key">SELECT</span>{" id, ${user}, ${body}\n  "}<span class="code-key">FROM</span>{" articles WHERE slug = ${address}\n\"\"\"\n"}<span class="code-key">return</span>{" comment_response(result, live, slug)"}</code></pre>
         </div>
         <a class="point-link" href={Api.url_chapter(Api.ChapterSlugSegment{"auto-refresh", Unit{}})}>Read the Auto Refresh guide</a>
       </div>
       <div class="example refresh-demo" data-feature-animation data-animation-duration="4200">
-        <p class="file-name"><code>{"GET /article/{slug}"}</code></p>
+        <p class="file-name">Controller/Articles/Show.bend</p>
         <pre class="refresh-code" tabindex="0" aria-label="Enable Auto Refresh around the article loader in Articles/Show.bend"><code>Live.<mark class="refresh-call">autoRefreshWith</mark>{"(\n  Api.ArticlePageResponse<Accept.Html{}>,\n  article_filter(address, id),\n  Api.ArticlePageUnchanged{},\n  "}<span class="code-fn">load</span>{"(context, Accept.Html{}, address)\n)"}</code></pre>
         <figure class="collab-demo" data-animation-trigger aria-label="Illustration of two Journal tabs syncing a comment">
           <div class="collab-windows">
@@ -220,18 +193,16 @@ def htmx_section(results: HtmxDemo.Results) -> Html.Html:
       <div class="point-copy">
         <p class="point-name">HTMX</p>
         <h2 id="htmx-title">Forms and links are all you need.</h2>
-        <p>Type to search the guide, then scroll for more chapters. BWF returns HTML. HTMX handles the rest declaratively. The form replaces the results, and the last link loads the next batch when it scrolls into view.</p>
+        <p>BWF returns HTML. HTMX handles the rest declaratively. A few attributes tell the browser when to send a request and which part of the page to update.</p>
+        <p>Search the guide below. The form replaces the list as you type. Scroll to the last link and it loads the next chapters.</p>
         <a class="point-link" href={Api.url_chapter(Api.ChapterSlugSegment{"htmx", Unit{}})}>Read the HTMX guide</a>
       </div>
       <div class="htmx-showcase">
         {HtmxDemo.demo(results)}
         <div class="example htmx-markup">
-          <p class="file-name">Live search · HTML</p>
+          <p class="file-name">guide/HtmxDemo.bsx</p>
           <pre tabindex="0"><code><span class="code-tag">{"<form"}</span>{" method=\"get\" action=\"/browse#htmx\"\n  hx-get=\"/browse#htmx\"\n  "}<span class="code-key">hx-trigger</span>{"=\""}<span class="code-string">input delay:300ms, submit</span>{"\"\n  hx-target=\"#htmx-results\" hx-swap=\"outerHTML show:none\"\n  hx-push-url=\"true\" hx-indicator=\"#htmx-loading\">\n  "}<span class="code-tag">{"<input"}</span>{" name=\"q\" type=\"search\" />\n"}<span class="code-tag">{"</form>"}</span></code></pre>
-          <p class="file-name">Infinite scroll · last link in the list</p>
-          <pre tabindex="0"><code>{Html.render(HtmxDemo.more_link(Api.url_browse(None{}, Some{Api.BrowsePage{2, Unit{}}})))}</code></pre>
-          <p class="file-name">Out-of-band update from the response</p>
-          <pre tabindex="0"><code><span class="code-tag">{"<span"}</span>{" id=\"htmx-guide-count\"\n      hx-swap-oob=\"innerHTML\">{count}</span>"}</code></pre>
+          <pre tabindex="0"><code>{HtmlExample.nodes([HtmxDemo.more_link(Api.url_browse(None{}, Some{Api.BrowsePage{2, Unit{}}}))], "")}</code></pre>
         </div>
       </div>
     </div>
@@ -240,10 +211,11 @@ def htmx_section(results: HtmxDemo.Results) -> Html.Html:
 def framework(results: HtmxDemo.Results) -> Html.Html:
   <div id="framework">
     {route_section()}
-    {proofs_section()}
+    {JournalProof.section()}
     {query_section()}
     {htmx_section(results)}
     {refresh_section()}
+    {TranslationDemo.section()}
   </div>
 
 def journal() -> Html.Html:
@@ -252,11 +224,11 @@ def journal() -> Html.Html:
       <div>
         <h2 id="journal-title">Build the Journal.</h2>
         <p>Run BWF’s example app and follow a feature from its route to the database. The guide walks through accounts, article publishing and comments that update live.</p>
-        <a class="button button-primary" href={Api.url_chapter(Api.ChapterSlugSegment{"installation", Unit{}})}>Start the tutorial</a>
+        <a class="button button-primary" href={Api.url_chapter(Api.ChapterSlugSegment{"journal", Unit{}})}>Start the tutorial</a>
       </div>
       <div class="launch">
         <div class="launch-head">
-          <span>Run the Journal locally</span>
+          <span>README.md</span>
           <button class="copy-command" type="button" hidden>Copy commands</button>
         </div>
         <pre tabindex="0"><code id="launch-code">{"npm ci\nscripts/bwf install-compiler\nscripts/bwf dev"}</code></pre>
@@ -286,7 +258,7 @@ def page(results: HtmxDemo.Results) -> Html.Html:
           <nav aria-label="Main navigation">
             <a href="#framework">Framework</a>
             <a href="#journal">Journal</a>
-            <a href={url("/guide")}>Docs<span class="sr-only" lang="fr"> en français</span></a>
+            <a href={url("/guide")}>Docs</a>
           </nav>
         </div>
       </header>

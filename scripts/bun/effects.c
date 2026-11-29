@@ -96,7 +96,7 @@ static const struct {
 } shapes[] = {
   {"Nil",{}}, {"Con",{"head","tail"}}, {"None",{}}, {"Some",{"value"}},
   {"Tuple",{"fst","snd"}}, {"Done",{"value"}}, {"Fail",{"error"}},
-  {"NativeRequest",{"sql","params","checked","parameter_oids","columns","cardinality","parameter_types","reads"}},
+  {"NativeRequest",{"sql","params","checked","parameter_oids","columns","cardinality","parameter_types"}},
   {"NativeColumn",{"name","oid","nullable","is_array","type_name"}}
 };
 static unsigned tag(Env e, Term t) {
@@ -221,13 +221,6 @@ static int io_sys_addr(const char* host, unsigned port, struct sockaddr_in* at) 
 #define ar_owner(w) ((w)->owner)
 #include "../../src/Bwf/effs/exchange.c"
 
-static Term refresh_spawn(Env e, Term* f, IoWork* w) {
-  (void)e;
-  (void)f;
-  ar_observe(w, "*");
-  return 0;
-}
-
 static napi_value resume(napi_env js,napi_callback_info info);
 static napi_value result(Env e, IoWork* w, Term term) {
   napi_value value;
@@ -280,7 +273,7 @@ typedef Term (*Effect)(Env,Term*,IoWork*);
 static const struct {const char* name; unsigned arity; Effect run;} effects[] = {
   {"listen",2,listen_run}, {"receive",3,receive_run}, {"send_asset",3,send_asset_run},
   {"pool_native",5,pool_native_run}, {"crypto",3,crypto_run},
-  {"tracking",1,tracking_run}, {"exchange",6,exchange_run}, {"refresh_spawn",0,refresh_spawn}
+  {"tracking",2,tracking_run}, {"exchange",6,exchange_run}
 };
 static napi_value start(napi_env js,napi_callback_info info) {
   napi_value args[7];

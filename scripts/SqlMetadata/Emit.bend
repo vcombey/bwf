@@ -128,15 +128,15 @@ def statement_args(+parameters: String, args: List<&2, String>) -> String:
     case _: parameters ++ String.join(args, ", ")
 
 def database(+application: Bool, +suffix: String, +parameters: String, +arguments: String, +result: String, +args: List<&2, String>,
-             values: String, statement: String, reads: String, shape: String) -> String:
+             values: String, statement: String, shape: String) -> String:
   signature = statement_args(parameters, Text.choose(List<&2, String>, application, args, "database: String" <> args))
-  callee = Text.choose(String, application, "Sql.application_query(", "Sql.observed_query(database, ")
+  callee = Text.choose(String, application, "Sql.application_typed_query(", "Sql.checked_typed_query(database, ")
   "\ndef outcome_" ++ suffix ++ "(" ++ parameters ++ "result: Sql.Outcome(Sql.Rows)) -> " ++ result ++ ":\n" ++
   "  match result:\n    case Fail{error}: Fail{error}\n    case Done{rows}: rows_" ++ suffix ++ "(" ++ arguments ++ "rows)\n\n" ++
   "def query_" ++ suffix ++ "(" ++ signature ++ ") -> IO(" ++ result ++ "):\n" ++
   "  do IO<" ++ result ++ ">:\n" ++
   "    result : Sql.Outcome(Sql.Rows) <- " ++ callee ++ statement ++ ",\n" ++
-  " [" ++ values ++ "], " ++ reads ++ ", Some{" ++ shape ++ "})\n    return outcome_" ++ suffix ++ "(" ++ arguments ++ "result)\n"
+  " [" ++ values ++ "], " ++ shape ++ ")\n    return outcome_" ++ suffix ++ "(" ++ arguments ++ "result)\n"
 
 def row_callback(+suffix: String, arguments: String) -> String:
   match arguments:
@@ -144,29 +144,24 @@ def row_callback(+suffix: String, arguments: String) -> String:
     case _: "rows => rows_" ++ suffix ++ "(" ++ arguments ++ "rows)"
 
 def statement(+session: Bool, +suffix: String, parameters: String, arguments: String, +value: String,
-              args: List<&2, String>, values: String, sql: String, reads: String, shape: String) -> String:
-  +request = "Sql.Statement{Pg.Request{Pg.Observed{" ++ sql ++ ", [" ++ values ++ "], " ++ reads ++ "}, Some{" ++ shape ++ "}}, " ++
+              args: List<&2, String>, values: String, sql: String, shape: String) -> String:
+  +request = "Sql.Statement{Pg.Request{Pg.Statement{" ++ sql ++ ", [" ++ values ++ "]}, Some{" ++ shape ++ "}}, " ++
     row_callback(suffix, arguments) ++ "}"
   "\ndef query_" ++ suffix ++ "(" ++ statement_args(parameters, args) ++ ") -> Sql." ++
   Text.choose(String, session, "Session", "Statement") ++ "<" ++ value ++ ">:\n  " ++
   Text.choose(String, session, "Sql.execute(" ++ value ++ ", " ++ request ++ ")", request) ++ "\n"
 
 def action(+execution: Execution, suffix: String, parameters: String, arguments: String,
-           value: String, result: String, args: List<&2, String>, values: String, sql: String, reads: String, shape: String) -> String:
+           value: String, result: String, args: List<&2, String>, values: String, sql: String, shape: String) -> String:
   match execution:
-    case Application{}: database(True{}, suffix, parameters, arguments, result, args, values, sql, reads, shape)
-    case Database{}: database(False{}, suffix, parameters, arguments, result, args, values, sql, reads, shape)
-    case _: statement(in_session(execution), suffix, parameters, arguments, value, args, values, sql, reads, shape)
+    case Application{}: database(True{}, suffix, parameters, arguments, result, args, values, sql, shape)
+    case Database{}: database(False{}, suffix, parameters, arguments, result, args, values, sql, shape)
+    case _: statement(in_session(execution), suffix, parameters, arguments, value, args, values, sql, shape)
 
 type Code is Data:
   Code{source: String, kind: String}
 
-def quote_reads(reads: List<&2, String>) -> List<&2, String>:
-  match reads:
-    case Nil{}: []
-    case table <> rest: Codecs.literal(table) <> quote_reads(rest)
-
-def generated(+suffix: String, +execution: Execution, +mode: Mode, affected: Bool, sql: String, reads: List<&2, String>, +value: String,
+def generated(+suffix: String, +execution: Execution, +mode: Mode, affected: Bool, sql: String, +value: String,
               layout: Selection, call: Encode.Arguments, columns: Decode.Columns) -> Code:
   Selection{+row, type_parameter, +parameters, +arguments, decoded} = layout
   Encode.Arguments{oids, args, values, types, named, encoders} = call
@@ -179,19 +174,19 @@ def generated(+suffix: String, +execution: Execution, +mode: Mode, affected: Boo
     collect(fields, mode, suffix, row, parameters, arguments, value, result) ++
     "def rows_" ++ suffix ++ "(" ++ parameters ++ "rows: Sql.Rows) -> " ++ result ++ ":\n" ++
     row_body(fields, mode, suffix, row, arguments, result) ++
-    action(execution, suffix, parameters, arguments, value, result, args, String.join(values, ", "), Codecs.literal(sql), "[" ++ String.join(quote_reads(reads), ", ") ++ "]", shape)
+    action(execution, suffix, parameters, arguments, value, result, args, String.join(values, ", "), Codecs.literal(sql), shape)
   Code{source,value}
 
-def emit_columns(suffix: String, execution: Execution, +mode: Mode, affected: Bool, sql: String, reads: List<&2, String>,
+def emit_columns(suffix: String, execution: Execution, +mode: Mode, affected: Bool, sql: String,
                  order: Maybe<&2, List<&2, U32>>, call: Encode.Arguments, +columns: Decode.Columns) -> Code:
   Decode.Columns{+kinds, _, values, _, _, _} = columns
   +layout = select_row(order, kinds, values)
-  generated(suffix, execution, mode, affected, sql, reads,
+  generated(suffix, execution, mode, affected, sql,
     row_value(Bool.not(List.is_empty(&2, String, kinds)), mode, row_kind(layout)),
     layout, call, columns)
 
-def emit(+suffix: String, execution: Execution, mode: Mode, +affected: Bool, sql: String, reads: List<&2, String>,
+def emit(+suffix: String, execution: Execution, mode: Mode, +affected: Bool, sql: String,
          order: Maybe<&2, List<&2, U32>>, parameters: List<&2, Encode.Parameter>,
          columns: List<&2, Decode.Column>) -> Code:
-  emit_columns(suffix, execution, mode, affected, sql, reads, order, Encode.encode(parameters, suffix, 0),
+  emit_columns(suffix, execution, mode, affected, sql, order, Encode.encode(parameters, suffix, 0),
     Decode.columns(columns, suffix, 0, Bool.not(affected)))

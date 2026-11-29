@@ -8,7 +8,7 @@ if (!source.includes('bwf_effect("exchange")')) process.exit(0);
 const replacements = [
   [
     "function io_push(fun, arg, fresh, io = io_active) {\n  io.runs.push({ fun, arg });",
-    "function io_push(fun, arg, fresh, io = io_active, owner = fresh ? 0 : io.owner) {\n  if (fresh && io.owner) bwf_fork(io.owner);\n  io.runs.push({ fun, arg, owner });",
+    "function io_push(fun, arg, fresh, io = io_active, owner = fresh ? 0 : io.owner) {\n  io.runs.push({ fun, arg, owner });",
   ],
   ["const s = io.runs.shift();", "const s = io.runs.shift();\n      io.owner = s.owner;"],
   ["const t = { fd, out, k, more, at };", "const t = { fd, out, k, more, at, owner: io_active.owner };"],

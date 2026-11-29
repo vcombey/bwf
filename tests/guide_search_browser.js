@@ -25,6 +25,7 @@ async page => {
   await route.continue()
   await settled
   await page.locator('.htmx-empty').waitFor()
+  if (await page.locator('#htmx-guide-count').innerText() !== '0 chapters') throw Error('Search count did not update')
   await loader.waitFor({ state: 'hidden' })
   const after = await positions()
   if (before.some((top, i) => top !== after[i])) throw Error('Search moved the input, results or following content')
@@ -33,7 +34,11 @@ async page => {
   const results = page.getByRole('region', { name: 'Search results' })
   const more = results.getByRole('link', { name: 'Load more chapters' })
   await more.waitFor()
-  const snippet = await page.locator('.htmx-markup pre').filter({ hasText: 'intersect once' }).innerText()
+  const scrollCode = page.locator('.htmx-markup pre').filter({ hasText: 'intersect once' })
+  const colors = await scrollCode.evaluate(el => ['.code-tag', '.code-key', '.code-string'].map(selector =>
+    getComputedStyle(el.querySelector(selector)).color))
+  if (new Set(colors).size !== 3) throw Error('Tags, attributes and values need distinct syntax colors')
+  const snippet = await scrollCode.innerText()
   const matchesCode = await more.evaluate((link, html) => {
     const example = new DOMParser().parseFromString(html, 'text/html').querySelector('li a')
     return example && example.getAttributeNames().every(name => example.getAttribute(name) === link.getAttribute(name))
@@ -52,5 +57,32 @@ async page => {
   const hrefs = await links.evaluateAll(elements => elements.map(link => link.href))
   if (hrefs.length !== total || new Set(hrefs).size !== total || page.url() !== url) {
     throw Error('Scrolling lost or duplicated a chapter, or changed the URL')
+  }
+
+  await page.goto(new URL('/browse#htmx', page.url()).href)
+  await input.focus()
+  await input.evaluate(el => el.scrollIntoView({ block: 'center' }))
+  const previewUrl = page.url()
+  const typed = page.evaluate(() => new Promise(resolve => {
+    const field = document.querySelector('#htmx-query')
+    const values = []
+    function record() {
+      values.push(field.value)
+      if (field.value === 'HTMX') {
+        field.removeEventListener('input', record)
+        resolve(values)
+      }
+    }
+    field.addEventListener('input', record)
+  }))
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.locator('#htmx-results[data-query="HTMX"]').waitFor()
+  if ((await typed).join(',') !== 'H,HT,HTM,HTMX') throw Error('The search was not visibly typed')
+  await page.locator('#htmx-results[data-query="PostgreSQL"]').waitFor()
+  if (page.url() !== previewUrl) throw Error('Autoplay changed the URL')
+  await input.pressSequentially('SQL')
+  await page.locator('#htmx-results[data-query="SQL"]').waitFor()
+  if (await input.inputValue() !== 'SQL' || new URL(page.url()).searchParams.get('q') !== 'SQL') {
+    throw Error('Manual typing did not take over the search')
   }
 }

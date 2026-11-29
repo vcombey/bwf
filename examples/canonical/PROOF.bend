@@ -57,6 +57,12 @@ def Laws.slug_codec_round_trips(value, proof):
     {Api.checked_ArticleSlug(value, _) == Done{Api.ArticleSlug{value, proof}} : Result<&2, &2, String, Api.ArticleSlug>}
   {==}
 
+def Laws.article_slug_encoding_is_injective(left, right, same):
+  match left:
+    case Api.ArticleSlug{a, _}:
+      match right:
+        case Api.ArticleSlug{b, _}: same
+
 def Laws.article_link_agrees_with_route_encoder(slug):
   {==}
 

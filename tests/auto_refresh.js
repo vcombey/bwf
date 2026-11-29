@@ -140,7 +140,8 @@ try {
   sql(`update article_comments set body=body where article_id='${anchor}'`);
   await until(() => renders("comments") > counts[0], "Tracked table did not wake its action");
   await quiet(live);
-  assert.deepEqual(views.slice(1).map(renders), counts.slice(1));
+  assert.equal(renders("articles"), counts[1]);
+  assert(renders("conditional") > counts[2], "An explicitly watched table wakes the action even when the branch did not read it");
 
   insertArticle(slug);
   const updates = await receive(live, "2", "3");
@@ -158,7 +159,7 @@ try {
   const previousConditional = renders("conditional");
   sql(`update article_comments set body=body where article_id='${anchor}'`);
   await quiet(live);
-  assert.equal(renders("conditional"), previousConditional);
+  assert(renders("conditional") > previousConditional);
 
   live.socket.send("-1");
   subscribe(live, "5", articles, "-");
@@ -178,13 +179,18 @@ try {
   assert.equal(ordinary.status, 200, "A browser cannot set the internal changes header");
   const filtered = await open();
   const beforeAttach = renders("selected");
+  sql(`update users set email=email where id='${slug}'`);
+  await Bun.sleep(150); // Deliver the undeclared write between the GET and attachment.
   subscribe(filtered, "8", selectedSnapshot);
   await quiet(filtered);
-  assert.equal(renders("selected"), beforeAttach, "A valid first GET should provide the read set without re-rendering");
+  assert.equal(renders("selected"), beforeAttach, "A valid first GET should retain its explicit table list without re-rendering");
   const beforeUnrelated = renders("selected");
+  const entries = () => log.split("enter selected").length;
+  const beforeUser = entries();
   sql(`update users set email=email where id='${slug}'`);
   await quiet(filtered);
-  assert.equal(renders("selected"), beforeUnrelated, "Reads before autoRefreshWith must stay outside its dependencies");
+  assert.equal(entries(), beforeUser, "An undeclared table read inside the block must not even replay the GET");
+  assert.equal(renders("selected"), beforeUnrelated);
   sql(`insert into articles(id,slug,author_id,title,body) values ('${slug}','${slug}','${slug}','Wide',repeat('x',12000))`);
   await quiet(filtered);
   assert.equal(renders("selected"), beforeUnrelated, "The predicate must get the complete stored row above the NOTIFY size limit");
@@ -224,7 +230,7 @@ try {
   assert.deepEqual((await receive(protectedLive, "10"))["10"], ["auth", ""], "Revoked access must stop HTML delivery");
   console.log("PASS server-held GET headers, session-bound subscriptions and authorization on replay");
   console.log("PASS controller opt-in, first GET reuse, commit before attach, typed old/new filters across tables, irrelevant and unknown changes");
-  console.log("PASS one WebSocket, addressed HTML, per-scope errors and removal, rollback, dynamic reads and reconnect");
+  console.log("PASS one WebSocket, addressed HTML, per-scope errors and removal, rollback, explicit tables and reconnect");
 } catch (error) {
   console.error(log);
   throw error;

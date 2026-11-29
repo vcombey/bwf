@@ -27,18 +27,19 @@ def comment_matches(article: Sql.Id<"articles">, row: Db.ArticleComment) -> Bool
   parent = id_text(Db.ArticleComment.article_id(row))
   String.eq(id, parent)
 
-def ArticleBatch() -> Data:
-  Sql.Pair(Db.change_list(Db.table.Article{}), Db.change_list(Db.table.ArticleComment{}))
-
-def should_refresh(address: String, article: Sql.Id<"articles">, changes: ArticleBatch) -> Bool:
-  (articles, comments) = changes
-  Db.any_change(~Db.table.Article{}, ~String, ~matches_address, address, articles) ||
-    Db.any_change(~Db.table.ArticleComment{}, ~Sql.Id<"articles">, ~comment_matches, article, comments)
+def should_refresh(address: String, article: Sql.Id<"articles">,
+                   articles: Db.change_list(Db.table.Article{}), comments: Db.change_list(Db.table.ArticleComment{}),
+                   favorites: Db.change_list(Db.table.ArticleFavorite{}), users: Db.change_list(Db.table.User{}),
+                   follows: Db.change_list(Db.table.Follow{})) -> Bool:
+  match favorites users follows:
+    case Nil{} Nil{} Nil{}:
+      Db.any_change(~Db.table.Article{}, ~String, ~matches_address, address, articles) ||
+        Db.any_change(~Db.table.ArticleComment{}, ~Sql.Id<"articles">, ~comment_matches, article, comments)
+    case _ _ _: True{}
 
 def article_filter(address: String, article: Sql.Id<"articles">) -> Refresh.Filter:
-  batch = Refresh.both(~Db.change_list(Db.table.Article{}), ~Db.change_list(Db.table.ArticleComment{}),
-    Db.changes(Db.table.Article{}), Db.changes(Db.table.ArticleComment{}))
-  Refresh.filter_batch(~ArticleBatch, batch, changes => should_refresh(address, article, changes))
+  Db.watch_lists([Db.table.Article{}, Db.table.ArticleComment{}, Db.table.ArticleFavorite{}, Db.table.User{}, Db.table.Follow{}],
+    should_refresh(address, article))
 
 def load_comments(key: String, viewer: Maybe<&2, Sql.Id<"users">>) -> IO(Sql.Outcome(List<&2, Api.Comment>)):
   do IO<Sql.Outcome(List<&2, Api.Comment>)>:

@@ -166,7 +166,10 @@ def branch(mode: U32, +tag: String, +name: String, +wire: String) -> String:
     case 0: "  " ++ tag
     case 1: "    case " ++ tag ++ ": " ++ name
     case 2: "    case " ++ tag ++ ": " ++ wire
-    case _: "    case " ++ tag ++ ": Refresh.changes(~" ++ name ++ ", ~decode_refresh_" ++ name ++ ", " ++ wire ++ ")"
+    case 3: "    case " ++ tag ++ ": Refresh.changes(~" ++ name ++ ", ~decode_refresh_" ++ name ++ ", " ++ wire ++ ")"
+    case 4: "type change_type." ++ name ++ " is Data:\n  change." ++ name ++ "{operation: Refresh.Change<" ++ wire ++ ", " ++ name ++ ">}\n"
+    case 5: "    case " ++ tag ++ ": change_type." ++ name
+    case _: "    case " ++ tag ++ ": Maybe.map(&2, Refresh.Change<" ++ wire ++ ", " ++ name ++ ">, change_type." ++ name ++ ", op => change." ++ name ++ "{op}, Refresh.decode_change(~" ++ name ++ ", ~decode_refresh_" ++ name ++ ", " ++ wire ++ ", event))"
 
 def branches(models: List<&2, Model>, +mode: U32) -> String:
   match models:
@@ -183,7 +186,16 @@ def mapping(+models: List<&2, Model>) -> String:
   "\ndef change_list(table: table_type) -> Data:\n  List<&2, Refresh.Change<table_name(table), row_type(table)>>\n" ++
   "\ndef changes(table: table_type) -> Refresh.Batch<change_list(table)>:\n  match table:\n" ++ branches(models, 3) ++
   "\ndef any_change(~table: table_type, ~Key: Data, ~relevant: Key -> row_type(table) -> Bool, key: Key, changes: change_list(table)) -> Bool:\n" ++
-  "  Refresh.any_change(~row_type(table), ~Key, ~relevant, table_name(table), key, changes)\n"
+  "  Refresh.any_change(~row_type(table), ~Key, ~relevant, table_name(table), key, changes)\n" ++
+  "\ndef touches(~table: table_type, ~Key: Data, ~relevant: Key -> row_type(table) -> Bool, key: Key, op: Refresh.Change<table_name(table), row_type(table)>) -> Bool:\n" ++
+  "  Refresh.touches(~row_type(table), ~Key, ~relevant, table_name(table), key, op)\n" ++
+  "\n" ++ branches(models, 4) ++
+  "def table_change(table: table_type) -> Data:\n  match table:\n" ++ branches(models, 5) ++
+  "\ndef decode_table(table: table_type, event: Json.Json) -> Maybe<&2, table_change(table)>:\n  match table:\n" ++ branches(models, 6) ++
+  "\ndef row_change(tables: List<&2, table_type>) -> Data:\n  Refresh.selection(~table_type, ~table_change, tables)\n" ++
+  "\ndef decode_event(tables: List<&2, table_type>, value: Json.Json) -> Maybe<&2, row_change(tables)>:\n  +event = value\n  do Maybe<&2, row_change(tables)>:\n    field : Json.Json <- Json.field(event, \"table\")\n    name : String <- Refresh.maybe_value(String, Json.string(field))\n    Refresh.decode_selection(~table_type, ~table_change, ~table_name, ~decode_table, tables, name, event)\n" ++
+  "\ndef watch(tables: List<&2, table_type>, should_refresh: List<&2, row_change(tables)> -> Bool) -> Refresh.Filter:\n  Refresh.watch(~table_type, ~row_change, ~table_name, ~decode_event, tables, should_refresh)\n" ++
+  "\ndef watch_lists(tables: List<&2, table_type>, should_refresh: Refresh.list_predicate(~table_type, ~change_list, tables)) -> Refresh.Filter:\n  Refresh.watch_lists(~table_type, ~change_list, ~changes, ~table_name, tables, should_refresh)\n"
 
 def render(+models: List<&2, Model>) -> Json.Json:
   +header : String = "import Base\nimport ./Sql.bend as Sql\nimport ../json/Json.bend as Json\nimport ../../src/Bwf/RefreshPolicy.bend as Refresh\n"

@@ -53,46 +53,41 @@ static void ar_load(void) {
 #define ar_owner(w) ((uintptr_t)(w))
 #endif
 
-enum { AR_LIMIT = 256, AR_SCOPES = 256, AR_TABLES = 64, AR_COMMAND = 8192, AR_CHANGES = 65536,
+enum { AR_LIMIT = 256, AR_SCOPES = 256, AR_COMMAND = 8192, AR_CHANGES = 65536,
        AR_PENDING_BYTES = 16777216, AR_SNAPSHOTS = 1024 };
-
-typedef struct {
-  char tables[AR_TABLES][64];
-  size_t count;
-  int wildcard;
-} ArReads;
 
 typedef struct {
   char id[17], previous[65], token[65];
   char *descriptor; // mode, encoded target and local URL, separated by newlines
-  ArReads reads;
+  char *tables;
   char *changes;
   size_t changes_len;
   int dirty, full;
 } ArScope;
 
 typedef struct {
-  uint64_t owner, revision;
+  uint64_t owner;
+  int stale;
   char token[65];
   char *database;
-  int tracking;
-  ArReads reads;
+  int ready;
+  char *tables;
 } ArCapture;
 
 typedef struct {
-  uint64_t revision, expires;
+  uint64_t expires;
+  int stale;
   char token[65], owner[65], hash[65];
   char *request;
-  ArReads reads;
+  char *tables;
 } ArSnapshot;
 
 typedef struct {
   uint64_t owner;
   int fd, wake[2], events;
   ArScope *scopes[AR_SCOPES], *rendering;
-  ArReads observed;
   char session[65], *batch;
-  int tracking, enrolled;
+  int enrolled;
   size_t count, cursor, used, message_len;
   unsigned char input[AR_COMMAND+14];
   char message[AR_COMMAND+1];
@@ -108,11 +103,9 @@ static ArCapture ar_captures[AR_LIMIT];
 static size_t ar_capture_count;
 static ArSnapshot ar_snapshots[AR_SNAPSHOTS];
 static size_t ar_snapshot_cursor;
-static uint64_t ar_revision;
 static size_t ar_pending_bytes;
 static int ar_listening;
 static char *ar_database;
-static void (*bwf_observe_read)(IoWork *, const char *);
 
 static ArClient *ar_find(IoWork *w) {
   uint64_t owner = ar_owner(w);
@@ -122,10 +115,21 @@ static ArClient *ar_find(IoWork *w) {
   return NULL;
 }
 
-static int ar_reads(ArReads *reads, const char *name) {
-  for (size_t i = 0; i < reads->count; i++)
-    if (!strcmp(reads->tables[i], name)) return 1;
+static int ar_watches(const char *tables, const char *name) {
+  if (!name) return 1; // The listener reconnected and may have missed a commit.
+  for (const char *p = tables; p && *p; p += strlen(p) + 1)
+    if (!strcmp(p, name)) return 1;
   return 0;
+}
+
+static size_t ar_tables_size(const char *tables) {
+  const char *end = tables;
+  while (*end) end += strlen(end) + 1;
+  return (size_t)(end - tables) + 1;
+}
+
+static char *ar_copy_tables(const char *tables, size_t size) {
+  return memcpy(io_mem(malloc(size)), tables, size);
 }
 
 static ArCapture *ar_capture(uint64_t owner) {
@@ -134,38 +138,6 @@ static ArCapture *ar_capture(uint64_t owner) {
     if (ar_captures[i].owner == owner) return &ar_captures[i];
   return NULL;
 }
-
-static void ar_observe(IoWork *owner, const char *name) {
-  pthread_mutex_lock(&ar_mutex);
-  ArClient *client = ar_find(owner);
-  ArReads *reads = client && client->tracking ? &client->observed : NULL;
-  if (!reads) {
-    ArCapture *capture = ar_capture(ar_owner(owner));
-    if (capture && capture->tracking) reads = &capture->reads;
-  }
-  if (reads && !reads->wildcard && !ar_reads(reads, name)) {
-    if (!strcmp(name, "*") || strlen(name) >= sizeof(reads->tables[0]) || reads->count == AR_TABLES)
-      reads->wildcard = 1;
-    else strcpy(reads->tables[reads->count++], name);
-  }
-  pthread_mutex_unlock(&ar_mutex);
-}
-
-#if defined(CID_IO_spawn)
-#define AR_SPAWN_EFFECT io_eff_rows[CID_IO_spawn]
-#elif defined(CID_IO_SPAWN)
-#define AR_SPAWN_EFFECT io_eff_rows[CID_IO_SPAWN].run
-#endif
-
-#ifdef AR_SPAWN_EFFECT
-// A child activation can read tables after the parent yields. Keep a conservative
-// subscription for renders that actually fork, without attributing other users' reads.
-static Effect ar_original_spawn;
-static Term ar_spawn(Env e, Term *f, IoWork *w) {
-  ar_observe(w, "*");
-  return ar_original_spawn(e, f, w);
-}
-#endif
 
 static void ar_clear_changes(ArScope *scope) {
   free(scope->changes);
@@ -196,18 +168,40 @@ static void ar_queue_change(ArScope *scope, const char *event) {
   ar_pending_bytes += needed;
 }
 
-// Batch committed events per subscription. Changes during a render cannot be
-// tested against dependencies that have yet to be discovered by that render.
+// The caller holds ar_mutex. A GET can be between its render and its WS attachment.
+static void ar_invalidate_snapshots(const char *table) {
+  for (size_t i = 0; i < ar_capture_count; i++)
+    if (ar_watches(ar_captures[i].tables, table)) ar_captures[i].stale = 1;
+  for (size_t i = 0; i < AR_SNAPSHOTS; i++)
+    if (!ar_snapshots[i].stale && ar_watches(ar_snapshots[i].tables, table)) ar_snapshots[i].stale = 1;
+}
+
+// Unattached snapshots need only a catch-up. Fetch the private row payload
+// only if at least one attached subscription actually wants this table.
+static int ar_needs_payload(const char *table) {
+  int needed = 0;
+  pthread_mutex_lock(&ar_mutex);
+  ar_invalidate_snapshots(table);
+  for (size_t i = 0; !needed && i < ar_count; i++) {
+    ArClient *s = ar_clients[i];
+    for (size_t j = 0; !needed && j < s->count; j++)
+      needed = ar_watches(s->scopes[j]->tables, table);
+  }
+  pthread_mutex_unlock(&ar_mutex);
+  return needed;
+}
+
+// Queue only explicitly declared tables, including while a render is in flight.
 static void ar_changed(const char *table, const char *event) {
   pthread_mutex_lock(&ar_mutex);
-  ar_revision++;
+  ar_invalidate_snapshots(table);
   for (size_t i = 0; i < ar_count; i++) {
     ArClient *s = ar_clients[i];
     int changed = 0;
     for (size_t j = 0; j < s->count; j++) {
       ArScope *scope = s->scopes[j];
-      if (!table || !strcmp(table, "bwf_sessions") || scope == s->rendering || scope->reads.wildcard || ar_reads(&scope->reads, table)) {
-        ar_queue_change(scope, table && !strcmp(table, "bwf_sessions") ? NULL : event);
+      if (ar_watches(scope->tables, table)) {
+        ar_queue_change(scope, event);
         changed = changed || !scope->dirty;
         scope->dirty = 1;
       }
@@ -222,11 +216,12 @@ static void ar_changed(const char *table, const char *event) {
 }
 
 static void ar_notification(ArConnection *conn, char *notice) {
-  char *event = strchr(notice, '\n');
+  char *event = strrchr(notice, '\n');
   if (event) *event++ = 0;
-  const char *table = *notice ? notice : NULL;
+  if (!*notice) return;
+  const char *table = notice;
   if (!event || *event != '@') {
-    ar_changed(table, event && !strchr(event, '\n') ? event : NULL);
+    ar_changed(table, NULL);
     return;
   }
   const char *id = event + 1;
@@ -235,6 +230,7 @@ static void ar_notification(ArConnection *conn, char *notice) {
     ar_changed(table, NULL);
     return;
   }
+  if (!ar_needs_payload(table)) return;
   char limit[12];
   snprintf(limit, sizeof(limit), "%d", AR_CHANGES);
   const char *params[] = {id, table, limit};
@@ -314,6 +310,7 @@ static int ar_events(int socket, int wake) {
 
 static void ar_remove(ArClient *s, size_t index) {
   free(s->scopes[index]->descriptor);
+  free(s->scopes[index]->tables);
   ar_clear_changes(s->scopes[index]);
   free(s->scopes[index]);
   s->scopes[index] = s->scopes[--s->count];
@@ -340,22 +337,32 @@ static void ar_begin_capture(IoWork *w, const char *database) {
     ArCapture *capture = &ar_captures[ar_capture_count++];
     *capture = (ArCapture){.owner = owner};
     if (!ar_database) capture->database = strdup(database);
-#ifdef AR_SPAWN_EFFECT
-    if (!ar_original_spawn) { ar_original_spawn = AR_SPAWN_EFFECT; AR_SPAWN_EFFECT = ar_spawn; }
-#endif
   }
   pthread_mutex_unlock(&ar_mutex);
 }
 
 // Called on the Bend scheduler thread. The listener only mutates pending changes.
-static const char *ar_track(IoWork *w, unsigned op) {
+static const char *ar_track(IoWork *w, unsigned op, const char *names, size_t size) {
   const char *answer = op == 0 ? "*" : "";
   pthread_mutex_lock(&ar_mutex);
   ArClient *s = ar_find(w);
   ArCapture *capture = ar_capture(ar_owner(w));
   if (s && s->rendering) {
-    if (op == 0) { s->tracking = s->enrolled = 1; answer = s->batch; }
-    if (op == 1) s->tracking = 0;
+    if (op == 0) {
+      ArScope *scope = s->rendering;
+      s->enrolled = 1;
+      if (scope->tables && ar_tables_size(scope->tables) == size && !memcmp(scope->tables, names, size)) {
+        answer = s->batch;
+      } else {
+        ar_clear_changes(scope);
+        scope->dirty = scope->full = 0;
+        free(scope->tables);
+        scope->tables = ar_copy_tables(names, size);
+        // A new declaration can include commits absent from the previous batch.
+        for (size_t i = 0; i < AR_SNAPSHOTS; i++)
+          if (!strcmp(ar_snapshots[i].token, scope->token)) ar_snapshots[i].stale = 1;
+      }
+    }
     if (op == 2 && s->enrolled) answer = s->rendering->token;
   } else if (capture) {
     if (op == 0) {
@@ -366,13 +373,13 @@ static const char *ar_track(IoWork *w, unsigned op) {
         for (unsigned i = 0; i < sizeof(random); i++)
           snprintf(capture->token + i * 2, 3, "%02x", random[i]);
       }
-      // A cold listener may become ready before the controller starts reading.
-      if (!capture->tracking || !capture->revision)
-        capture->revision = ar_listening ? ar_revision : 0;
-      capture->tracking = 1;
+      if (!capture->tables) capture->tables = ar_copy_tables(names, size);
+      if (!capture->ready && ar_listening) {
+        capture->ready = 1;
+        capture->stale = 0; // The controller starts its first render after registration.
+      }
       if (!ar_listening && ar_database) answer = "wait";
     }
-    if (op == 1) capture->tracking = 0;
     if (op == 2) answer = capture->token;
   }
   pthread_mutex_unlock(&ar_mutex);
@@ -387,13 +394,16 @@ static void ar_save_capture(IoWork *w, const char *owner, const char *hash, cons
       ArSnapshot *saved = &ar_snapshots[ar_snapshot_cursor++ % AR_SNAPSHOTS];
       free(saved->request);
       saved->request = strdup(request);
-      saved->revision = capture->revision;
+      saved->stale = capture->stale || !capture->ready;
       saved->expires = io_tick() + 300000000000ull;
       strcpy(saved->token, capture->token);
       strcpy(saved->owner, owner);
       strcpy(saved->hash, hash);
-      saved->reads = capture->reads;
+      free(saved->tables);
+      saved->tables = capture->tables;
+      capture->tables = NULL;
     }
+    free(capture->tables);
     free(capture->database);
     *capture = ar_captures[--ar_capture_count];
   }
@@ -416,13 +426,6 @@ static ArClient *ar_join(IoWork *owner, int fd, const char *database, const char
     pthread_mutex_unlock(&ar_mutex);
     goto failed;
   }
-#ifdef AR_SPAWN_EFFECT
-  // Setup and dispatch both run on Bend's IO loop, after effect registration.
-  if (!ar_original_spawn) {
-    ar_original_spawn = AR_SPAWN_EFFECT;
-    AR_SPAWN_EFFECT = ar_spawn;
-  }
-#endif
   s->owner = ar_owner(owner);
   strcpy(s->session, session);
   s->fd = fd;
@@ -529,8 +532,8 @@ static int ar_command(ArClient *s, char *message) {
       strcpy(scope->id, id);
       strcpy(scope->token, token);
       strcpy(scope->previous, hash);
-      if (saved) scope->reads = saved->reads;
-      scope->dirty = !saved || !ar_listening || !saved->revision || saved->revision != ar_revision || strcmp(hash, saved->hash);
+      if (saved && saved->tables) scope->tables = ar_copy_tables(saved->tables, ar_tables_size(saved->tables));
+      scope->dirty = !saved || !ar_listening || saved->stale || strcmp(hash, saved->hash);
       scope->full = scope->dirty;
       s->scopes[s->count++] = scope;
     }
@@ -635,8 +638,7 @@ static Term ar_next(Env e, IoWork *w) {
     ArScope *scope = s->scopes[i];
     if (!scope->dirty) continue;
     ar_take_batch(s, scope);
-    s->tracking = s->enrolled = 0;
-    s->observed.count = s->observed.wildcard = 0;
+    s->enrolled = 0;
     s->rendering = scope; s->cursor = i+1;
     pthread_mutex_unlock(&ar_mutex);
     return ar_answer(e, fd, *scope->descriptor ? scope->descriptor : "expired");
@@ -751,7 +753,6 @@ Term exchange_run(Env e, Term *f, IoWork *w) {
     ArClient *s = ar_find(w);
     ArScope *scope = s ? s->rendering : NULL;
     if (s) s->rendering = NULL;
-    if (scope && op == 1) scope->reads = s->observed;
     pthread_mutex_unlock(&ar_mutex);
     if (!s) {
       const char err[] = "HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\n\r\n";
@@ -798,9 +799,8 @@ Term exchange_run(Env e, Term *f, IoWork *w) {
   return answer;
 }
 
-static const char *(*bwf_track_scope)(IoWork *, unsigned);
+static const char *(*bwf_track_scope)(IoWork *, unsigned, const char *, size_t);
 static void __attribute__((constructor)) exchange_use(void) {
-  bwf_observe_read = ar_observe;
   bwf_track_scope = ar_track;
 #ifdef CID_UNIT
   io_eff(CID_EXCHANGE, exchange_run, 0);

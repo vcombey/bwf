@@ -13,7 +13,7 @@ def migrations() -> Book.Chapter:
     </>},
     Book.Section{"ajouter", "Essayer un changement sur la base de développement", <>
       <p>Imaginons que la rédaction veuille garder des notes de travail. Pour essayer le mécanisme, ajoutez <code>008_article_notes.sql</code> après la migration du schéma. Commencez modestement avec un identifiant et le texte de la note.</p>
-      <pre><code>{"CREATE TABLE article_notes (\n" ++
+      <pre><code data-language="sql">{"CREATE TABLE article_notes (\n" ++
           "  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n" ++
           "  note text NOT NULL\n" ++
           ");"}</code></pre>
@@ -21,7 +21,7 @@ def migrations() -> Book.Chapter:
     </>},
     Book.Section{"appliquer", "Pourquoi créer un nouveau fichier à chaque changement ?", <>
       <p>Au démarrage, <code>scripts/bwf dev</code> applique les migrations à la base locale. Bwf garde dans <code>bwf_migrations</code> le nom et l’empreinte du contenu de chaque fichier appliqué. Au prochain démarrage, il sait que la table existe déjà. Si vous avez une base de développement dédiée désignée par <code>DATABASE_URL</code>, vous pouvez voir ce mécanisme directement.</p>
-      <pre><code>{"scripts/bwf migrate\n" ++
+      <pre><code data-language="shell">{"scripts/bwf migrate\n" ++
           "psql \"$DATABASE_URL\" -c 'SELECT name FROM bwf_migrations ORDER BY name'"}</code></pre>
       <p>Lancez la migration une seconde fois et relisez la liste. Le fichier des notes apparaît une seule fois. Si vous voulez maintenant ajouter une colonne, écrivez le changement dans le fichier suivant. Les bases qui ont déjà reçu la première version pourront, elles aussi, faire ce pas supplémentaire.</p>
     </>}
@@ -32,7 +32,7 @@ def sql_type() -> Book.Chapter:
     "Une personne saisit son adresse pour se connecter. Avant de vérifier son mot de passe, le Journal doit retrouver le compte correspondant. Cette lecture tient en quelques lignes de SQL. Regardons ce que Bwf peut vérifier avant même la première connexion.", [
     Book.Section{"parametres", "Une adresse entre, au plus un compte sort", <>
       <p>Voici un extrait de <code>Controller/Account/Login/Submit.bend</code>. À cet endroit, <code>email</code> contient l’adresse débarrassée de ses espaces extérieurs et passée en minuscules.</p>
-      <pre><code>{"user <- sql \"\"\"\n" ++
+      <pre><code data-language="typedsql">{"user <- sql \"\"\"\n" ++
           "  SELECT id, password_hash\n" ++
           "  FROM users\n" ++
           "  WHERE email = ${email}\n" ++
@@ -41,7 +41,7 @@ def sql_type() -> Book.Chapter:
     </>},
     Book.Section{"projection", "Remplir un record à partir du résultat SQL", <>
       <p>Dans <code>Controller/Account/Settings/Show.bend</code>, TypedSQL remplit le record <code>Api.AccountSettings</code> généré depuis le contrat OpenAPI. La vue reçoit directement ce record.</p>
-      <pre><code>{"profile <- sql as Api.AccountSettings \"\"\"\n" ++
+      <pre><code data-language="typedsql">{"profile <- sql as Api.AccountSettings \"\"\"\n" ++
           "  SELECT username, email, COALESCE(bio, '') AS bio,\n" ++
           "    COALESCE(image, '') AS image\n" ++
           "  FROM users WHERE id = ${user}\n" ++
@@ -63,12 +63,12 @@ def sessions() -> Book.Chapter:
     </>},
     Book.Section{"connexion", "Du formulaire de connexion au prochain clic", <>
       <p>Dans <code>Controller/Account/Login/Submit.bend</code>, le Journal cherche le compte par adresse et compare le mot de passe à l’empreinte stockée avec <code>Auth.verify</code>. Une vérification réussie mène à cette réponse.</p>
-      <pre><code>{"Api.Login303{Contract.SignIn{context, id, Api.target_home(None{}, None{}, None{})}}"}</code></pre>
+      <pre><code data-language="bend">{"Api.Login303{Contract.SignIn{context, id, Api.target_home(None{}, None{}, None{})}}"}</code></pre>
       <p><code>id</code> désigne le compte identifié. <code>SignIn</code> l’associe à la session et la réponse dirige le navigateur vers l’accueil. Lors du GET suivant, le cookie permet au serveur de retrouver ce lecteur sans lui redemander son mot de passe à chaque clic.</p>
     </>},
     Book.Section{"auteur", "Réserver la modification à la bonne personne", <>
       <p>Toute personne connectée peut écrire un article. Pour modifier celui qui est ouvert, il faut aussi en être l’auteur. Dans <code>Controller/Articles/Update.bend</code>, cherchez la condition de la requête d’édition.</p>
-      <pre><code>{"WHERE slug = ${slug} AND author_id = ${author}"}</code></pre>
+      <pre><code data-language="sql">{"WHERE slug = ${slug} AND author_id = ${author}"}</code></pre>
       <p>Le slug vient de l’adresse, l’auteur de la session. Les deux doivent correspondre à la même ligne. Dans votre fenêtre privée, connectez-vous avec un second compte et relisez le premier billet. Vous pouvez le commenter. La possibilité de l’éditer appartient toujours au premier compte.</p>
     </>}
   ]}

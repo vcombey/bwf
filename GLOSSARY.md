@@ -40,7 +40,7 @@ Une zone de la page dotée d’une identité propre et pouvant recevoir une **r�
 
 ### Rendu suivi
 
-La production d’une page ou d’une **réponse fragment** dont les lectures déterminent quelles modifications peuvent demander une mise à jour.
+La production d’une page ou d’une **réponse fragment** dont le contrôleur déclare les tables et le prédicat qui déterminent quand la remettre à jour.
 
 ### Abonnement de rendu
 

@@ -4,7 +4,7 @@ import Bwf.Contract as Contract
 import Bwf.Text as Text
 import ../../Model/Account/Identity.bend as Identity
 import Bwf.Sql as Sql
-import Bwf.RefreshPolicy as Refresh
+import ../../Model/Account/Following.bend as Following
 import Bwf.AutoRefresh as Live
 import ../../View/Feed.bsx as Feed
 import ../../View/Home.bsx as View
@@ -68,5 +68,6 @@ def display(+viewer: Maybe<&2, Sql.Id<"users">>, fragment: Bool, query: Api.Home
 
 def action(visitor: Contract.Visitor, fragment: Bool, query: Api.HomeQuery) -> IO(Api.FeedResponse):
   Contract.Visitor{_, user} = visitor
-  Live.autoRefreshWith(Api.FeedResponse, Refresh.all_changes(_ => True{}), Api.FeedUnchanged{},
-    display(Identity.viewer(user), fragment, query))
+  +viewer = Identity.viewer(user)
+  Live.autoRefreshWith(Api.FeedResponse, Following.refresh_filter(viewer), Api.FeedUnchanged{},
+    display(viewer, fragment, query))

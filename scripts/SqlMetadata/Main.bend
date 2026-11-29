@@ -1,7 +1,6 @@
 import Base
 import ./Postgres.bend as Pg
 import ./Infer.bend as Infer
-import ./Reads.bend as Reads
 import ./Tree.bend as Tree
 import ./Encode.bend as Encode
 import ./Decode.bend as Decode
@@ -271,7 +270,7 @@ def analyze(version_ok: Bool, types: Result<&2, &2, String, List<&2, U32>>, sql:
         Compile.proceed(Analyzed, Json.Json, parsed, doc => analysis_report(doc, size))
 
 type Shape is Data:
-  Shape{mode: Emit.Mode, affected: Bool, nullable: List<&2, Bool>, keys: List<&2, Text.Field>, reads: List<&2, String>}
+  Shape{mode: Emit.Mode, affected: Bool, nullable: List<&2, Bool>, keys: List<&2, Text.Field>}
 
 def mutation(+command: String) -> Bool:
   List.contains(~String, ~String.eq, ["2", "3", "4", "5"], command)
@@ -285,7 +284,7 @@ def BuildResult() -> Type:
 def finish_build(build: Lower.Build, sql: String, prepared: Pg.Description, shape: Shape) -> IO(BuildResult):
   Lower.Build{suffix, execution, _, hints, +record} = build
   (types, +fields) = prepared
-  Shape{mode, +affected, nullability, keys, reads} = shape
+  Shape{mode, +affected, nullability, keys} = shape
   Compile.proceed(Maybe<&2, List<&2, U32>>, Emit.Code, Compile.order(record, fields), order =>
     do IO<BuildResult>:
       binds : Compile.ResultOf(List<&2, Encode.Parameter>) <- Compile.inputs(types, hints, 0, keys)
@@ -295,9 +294,9 @@ def finish_build(build: Lower.Build, sql: String, prepared: Pg.Description, shap
             Text.choose(List<&2, Bool>, affected, [False{}], nullability), Compile.conversions(record))
           Compile.proceed(List<&2, Decode.Column>, Emit.Code, results, columns =>
             do IO<BuildResult>: return Done{Emit.emit(suffix, execution, Text.choose(Emit.Mode, affected, Emit.One{}, mode),
-              affected, sql, reads, order, args, columns)})))
+              affected, sql, order, args, columns)})))
 
-def canonical(same: Bool, build: Lower.Build, sql: String, +after: Pg.Description, facts: Infer.Facts, tree: Result<&2, &2, String, Tree.Tree>) -> IO(BuildResult):
+def canonical(same: Bool, build: Lower.Build, sql: String, +after: Pg.Description, facts: Infer.Facts) -> IO(BuildResult):
   match same:
     case False{}:
       do IO<BuildResult>:
@@ -305,9 +304,7 @@ def canonical(same: Bool, build: Lower.Build, sql: String, +after: Pg.Descriptio
     case True{}:
       (_, fields) = after
       Infer.Facts{mode, nullable, keys, command} = facts
-      do IO<BuildResult>:
-        reads : List<&2, String> <- Reads.tables(tree)
-        finish_build(build, sql, after, Shape{Emit.parse_mode(mode), List.is_empty(&2, Pg.Column, fields) && mutation(command), nullable, keys, reads})
+      finish_build(build, sql, after, Shape{Emit.parse_mode(mode), List.is_empty(&2, Pg.Column, fields) && mutation(command), nullable, keys})
 
 def expanded(parsed: Analyzed, build: Lower.Build, +before: Pg.Description) -> IO(BuildResult):
   Analyzed{+statement, tree} = parsed
@@ -319,11 +316,11 @@ def expanded(parsed: Analyzed, build: Lower.Build, +before: Pg.Description) -> I
       do IO<BuildResult>:
         second : Compile.ResultOf(Pg.Description) <- prepare(statement, types, True{})
         Compile.proceed(Pg.Description, Emit.Code, second,
-          +shape => canonical(Compile.compatible(before, shape), build, statement, shape, facts, parsed_tree)))
+          +shape => canonical(Compile.compatible(before, shape), build, statement, shape, facts)))
 
 def analyze_build(constraints: Bool, old_version: Bool, +project: Lower.Build, +sql: String, +prepared: Pg.Description) -> IO(BuildResult):
   match constraints old_version:
-    case True{} _: finish_build(project, sql, prepared, Shape{Emit.Many{}, False{}, [], [], ["*"]})
+    case True{} _: finish_build(project, sql, prepared, Shape{Emit.Many{}, False{}, [], []})
     case False{} True{}:
       do IO<BuildResult>:
         return Fail{(2, "TypedSQL builds require PostgreSQL 14 or later")}

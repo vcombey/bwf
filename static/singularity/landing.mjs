@@ -61,7 +61,8 @@ function showSqlStep(step) {
 
 const searchDemo = document.querySelector('#htmx-demo')
 let searchTypingTimer
-let previewSearch = location.pathname === '/'
+const searchParams = new URLSearchParams(location.search)
+let previewSearch = !searchParams.has('q') && !searchParams.has('page')
 let previewHasTyped = false
 
 // Demonstrate the same debounced request a visitor makes, without adding history entries.
@@ -70,11 +71,17 @@ function typePreviewSearch(term) {
   const input = searchDemo.querySelector('input[name="q"]')
   input.form.setAttribute('hx-push-url', 'false')
   previewHasTyped = true
+  let erasing = input.value.length > 0
   let length = 0
   function typeNext() {
-    input.value = term.slice(0, ++length)
+    if (erasing) {
+      input.value = input.value.slice(0, -1)
+      erasing = input.value.length > 0
+    } else {
+      input.value = term.slice(0, ++length)
+    }
     input.dispatchEvent(new Event('input', { bubbles: true }))
-    if (length < term.length) searchTypingTimer = setTimeout(typeNext, 120)
+    if (length < term.length) searchTypingTimer = setTimeout(typeNext, erasing ? 85 : 195)
   }
   typeNext()
 }
@@ -99,14 +106,18 @@ if (searchDemo) {
     previewSearch = false
     stopAnimation(searchDemo)
   }
-  for (const event of ['pointerdown', 'focusin']) searchDemo.addEventListener(event, stopPreview)
-  searchDemo.addEventListener('wheel', stopPreview, { passive: true })
-  searchDemo.addEventListener('scroll', event => {
-    if (event.target.id === 'htmx-results') stopPreview()
-  }, true)
+  searchDemo.addEventListener('pointerdown', event => {
+    if (event.target.closest('#htmx-results')) stopPreview()
+  })
+  searchDemo.addEventListener('wheel', event => {
+    const list = event.target.closest('#htmx-results')
+    if (list && (event.deltaY < 0 ? list.scrollTop > 0 : event.deltaY > 0 && list.scrollTop + list.clientHeight < list.scrollHeight)) stopPreview()
+  }, { passive: true })
   addEventListener('popstate', stopPreview)
-  searchDemo.addEventListener('focusin', event => {
+  searchDemo.addEventListener('beforeinput', event => {
+    if (!event.isTrusted) return
     if (previewHasTyped && event.target.id === 'htmx-query') event.target.select()
+    stopPreview()
   })
   function manualSearch(event) {
     if (event.type === 'input' && !event.isTrusted) return
@@ -147,7 +158,7 @@ function playAnimation(demo, mismatch = true) {
   }
   const links = linkStates.get(demo)
   if (links) links.auto = true
-  if (demo === searchDemo) typePreviewSearch(mismatch ? 'HTMX' : 'SQL')
+  if (demo === searchDemo) typePreviewSearch(mismatch ? 'HTMX' : 'PostgreSQL')
   if (demo === sqlDemo) {
     showSqlStep(sqlStep)
     sqlStep = (sqlStep + 1) % 4
@@ -315,11 +326,17 @@ for (const demo of demos) autoplay.observe(demo.querySelector('[data-animation-t
 reducedMotion.addEventListener('change', syncVisibleAnimations)
 document.addEventListener('visibilitychange', syncVisibleAnimations)
 
-const addressLabel = document.querySelector('.browser-address .browser-url')
-if (addressLabel) {
-  const link = addressLabel.closest('a')
-  addressLabel.textContent = link.host + link.pathname
+function showBrowserAddress(link) {
+  link.querySelector('.browser-url').textContent = link.host + link.pathname + link.search
 }
+document.querySelectorAll('.browser-address').forEach(showBrowserAddress)
+searchDemo?.addEventListener('htmx:afterSwap', event => {
+  if (event.detail.target.id !== 'htmx-results') return
+  const link = searchDemo.querySelector('.browser-address')
+  const query = searchDemo.querySelector('#htmx-results').dataset.query
+  link.search = query ? new URLSearchParams({ q: query }).toString() : ''
+  showBrowserAddress(link)
+})
 
 const copy = document.querySelector('.copy-command')
 if (navigator.clipboard) {
