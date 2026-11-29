@@ -9,11 +9,16 @@ while [ -L "$launcher" ]; do
     esac
 done
 root=$(CDPATH= cd -- "$(dirname -- "$launcher")/.." && pwd -P)
+. "$root/scripts/bwf-preflight"
 if [ "${1:-}" = new ]; then
     shift
+    bwf_require node 'Install Node.js 20 or later.'
     exec node "$root/scripts/new-project.mjs" "$@"
 fi
 . "$root/scripts/bwf-project-root"
 BWF_PROJECT_ROOT=$(bwf_project_root "$(pwd -P)" "$root")
 export BWF_PROJECT_ROOT
+case ${1:-} in
+    dev|static) bwf_preflight "$@" ;;
+esac
 exec "$root/scripts/bend-tool" Driver "$root" "$@"

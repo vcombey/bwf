@@ -1,0 +1,88 @@
+# Check the common entry points before bootstrapping the Bend host tools.
+bwf_require() {
+    if ! command -v "$1" >/dev/null 2>&1; then
+        printf 'Bwf: %s is required. %s\n' "$1" "$2" >&2
+        exit 1
+    fi
+}
+
+bwf_pg_tools() {
+    test -x "$1/postgres" && test -x "$1/initdb" && test -x "$1/pg_ctl"
+}
+
+bwf_dev_database() {
+    case ${BWF_DEV_DATABASE:-} in
+        0|1) return ;;
+        '') ;;
+        *) printf 'Bwf: BWF_DEV_DATABASE must be 0 or 1.\n' >&2; exit 1 ;;
+    esac
+    BWF_DEV_DATABASE=1
+    if test -f "$1/.bwf-project" && grep -qx 'database=optional' "$1/.bwf-project"; then
+        bwf_migrations="$1/Migrations"
+        test -d "$bwf_migrations" || bwf_migrations="$1/Application/Migrations"
+        BWF_DEV_DATABASE=0
+        for bwf_file in "$bwf_migrations"/*.sql; do
+            if test -f "$bwf_file"; then BWF_DEV_DATABASE=1; break; fi
+        done
+    fi
+}
+
+bwf_require_postgres() {
+    if test -n "${BWF_PG_BIN:-}"; then
+        case $BWF_PG_BIN in
+            /*) ;;
+            '~/'*) BWF_PG_BIN=$HOME/${BWF_PG_BIN#??} ;;
+            *) BWF_PG_BIN="$BWF_PROJECT_ROOT/$BWF_PG_BIN" ;;
+        esac
+        if bwf_pg_tools "$BWF_PG_BIN"; then return; fi
+    else
+        bwf_postgres=$(command -v postgres || :)
+        if test -n "$bwf_postgres" && bwf_pg_tools "$(dirname -- "$bwf_postgres")"; then return; fi
+        if bwf_pg_bin=$(pg_config --bindir 2>/dev/null) && bwf_pg_tools "$bwf_pg_bin"; then
+            BWF_PG_BIN=$bwf_pg_bin
+            export BWF_PG_BIN
+            return
+        fi
+        for bwf_pg_bin in /nix/store/*-postgresql-*/bin; do
+            if bwf_pg_tools "$bwf_pg_bin"; then return; fi
+        done
+    fi
+    printf 'Bwf: PostgreSQL server tools (postgres, initdb, pg_ctl) are required. Install PostgreSQL or set BWF_PG_BIN to its bin directory.\n' >&2
+    exit 1
+}
+
+bwf_preflight() {
+    bwf_command=$1
+    shift
+    bwf_target=js bwf_option= bwf_stock=0
+    for bwf_arg do
+        case $bwf_arg in -h|--help) return ;; esac
+        case $bwf_option in
+            --target) bwf_target=$bwf_arg ;;
+            '') case $bwf_arg in
+                --target|--entry|--output|--base-path) bwf_option=$bwf_arg; continue ;;
+                --target=*) bwf_target=${bwf_arg#*=} ;;
+                --no-typecheck-cache) bwf_stock=1 ;;
+            esac ;;
+        esac
+        bwf_option=
+    done
+    if test ! -f "$root/node_modules/htmx.org/dist/htmx.min.js"; then
+        printf 'Bwf: run npm ci in %s to install the framework dependencies.\n' "$root" >&2
+        exit 1
+    fi
+    if test "$bwf_command" = static; then
+        bwf_require node 'Install Node.js 20 or later.'
+    fi
+    if test "$bwf_target" = js || { test "$bwf_command" = dev && test "$bwf_stock" = 0; }; then
+        bwf_require bun 'Install Bun and add it to PATH.'
+    fi
+    if test "$bwf_target" = js; then
+        bwf_require clang 'Install Clang for the Bun runtime.'
+    fi
+    if test "$bwf_command" = dev; then
+        bwf_dev_database "$BWF_PROJECT_ROOT"
+        export BWF_DEV_DATABASE
+        if test "$BWF_DEV_DATABASE" = 1; then bwf_require_postgres; fi
+    fi
+}

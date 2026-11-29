@@ -1,7 +1,7 @@
 import Base
 import ../Driver/Database.bend as Owner
-import ../Tooling/Binary.bend as Binary
 import ../Tooling/Channel.bend as C
+import ../Tooling/Checker.bend as Checker
 import ../Tooling/Document.bend as Doc
 import ../Tooling/Hash.bend as Hash
 import ../Tooling/Host.bend as Host
@@ -12,7 +12,7 @@ import ../../libs/http/Text.bend as Text
 import ../../libs/json/Json.bend as Json
 
 type Services is Type:
-  Services{db: C.Channel, checker: Maybe<C.Channel>}
+  Services{db: Maybe<C.Channel>, checker: Maybe<C.Channel>}
 
 def flags(lookup: U32 & (String & String), root: String) -> List<&2,String>:
   match lookup:
@@ -27,18 +27,18 @@ def cc(+root: String, native: Bool) -> IO(List<&2,String>):
         lookup : U32 & (String & String) <- IO.try(U32 & (String & String),Process.run("sh",["-c","command -v clang"],"",4096,10000))
         return flags(lookup,root),_ => do IO<List<&2,String>>: return [])
 
-def checker(+root: String, +native: Bool, env: List<&2,String>) -> IO(Maybe<C.Channel>):
-  +installed = root ++ "/.bwf/toolchains/2.0.40/bin/bend"
+def checker(root: String, native: Bool, env: List<&2,String>) -> IO(Maybe<C.Channel>):
   do IO<Maybe<C.Channel>>:
-    +dialect : String <- Binary.path(root,"Dialect")
-    compiler : String <- Lex.select(IO(String),native,_ => do IO<String>: return installed,_ => Host.run(dialect,["bun-base",installed,"2.0.40"]))
-    sources : String <- Host.run(dialect,["checker",String.trim_end(compiler),root ++ "/scripts/bend-dev-checker.patch","2.0.40"])
-    worker : C.Channel <- C.spawn("env" <> Hash.argv(List.append(&2,String,env,["bun",root ++ "/scripts/checker_worker.ts",String.trim_end(sources)])))
+    args : List<&2,String> <- Checker.arguments(root,native)
+    worker : C.Channel <- C.spawn("env" <> Hash.argv(List.append(&2,String,env,"bun" <> args)))
     return Some{worker}
 
-def start(+root: String, +native: Bool, cache: Bool, env: List<&2,String>) -> IO(Services):
+def start(+root: String, +native: Bool, cache: Bool, env: List<&2,String>, database: Bool) -> IO(Services):
   do IO<Services>:
-    db : C.Channel <- Owner.spawn_project(root)
+    db : Maybe<C.Channel> <- Lex.select(IO(Maybe<C.Channel>),database,_ =>
+      do IO<Maybe<C.Channel>>:
+        worker : C.Channel <- Owner.spawn_project(root)
+        return Some{worker},_ => do IO<Maybe<C.Channel>>: return None{})
     verified : Maybe<C.Channel> <- Lex.select(IO(Maybe<C.Channel>),cache,_ => checker(root,native,env),_ => do IO<Maybe<C.Channel>>: return None{})
     return Services{db,verified}
 
@@ -80,13 +80,13 @@ def check_result(reply: C.Channel & String) -> IO(C.Channel & String):
 
 def db_reply(reply: C.Channel & String, checker: Maybe<C.Channel>) -> Services & String:
   (db,+line) = reply
-  (Services{db,checker},Text.choose(String,String.is_empty(line),"[\"\",\"\",\"Build database supervisor disconnected\"]",String.trim_end(line)))
+  (Services{Some{db},checker},Text.choose(String,String.is_empty(line),"[\"\",\"\",\"Build database supervisor disconnected\"]",String.trim_end(line)))
 
-def checked_reply(reply: C.Channel & String, db: C.Channel) -> Services & String:
+def checked_reply(reply: C.Channel & String, db: Maybe<C.Channel>) -> Services & String:
   (worker,line) = reply
   (Services{db,Some{worker}},line)
 
-def compile(checker: Maybe<C.Channel>, db: C.Channel, query: Json.Json) -> IO(Services & String):
+def compile(checker: Maybe<C.Channel>, db: Maybe<C.Channel>, query: Json.Json) -> IO(Services & String):
   match checker:
     case None{}:
       do IO<Services & String>:
@@ -100,14 +100,17 @@ def compile(checker: Maybe<C.Channel>, db: C.Channel, query: Json.Json) -> IO(Se
 
 def request(query: Json.Json, service: Services) -> IO(Services & String):
   match query service:
-    case Json.Str{"database"} Services{db,checker}:
+    case Json.Str{"database"} Services{Some{db},checker}:
       do IO<Services & String>:
         reply : C.Channel & String <- C.exchange(db,"connect")
         return db_reply(reply,checker)
+    case Json.Str{"database"} Services{None{},checker}:
+      do IO<Services & String>:
+        return (Services{None{},checker},"[\"\",\"\",\"TypedSQL requires PostgreSQL. Restart bwf dev with BWF_DEV_DATABASE=1.\"]")
     case _ Services{db,checker}: compile(checker,db,query)
 
-def close_check(checker: Maybe<C.Channel>) -> IO(Unit):
-  match checker:
+def close_channel(channel: Maybe<C.Channel>) -> IO(Unit):
+  match channel:
     case None{}:
       do IO<Unit>:
         return Unit{}
@@ -116,5 +119,5 @@ def close_check(checker: Maybe<C.Channel>) -> IO(Unit):
 def close(services: Services) -> IO(Unit):
   Services{db,checker} = services
   do IO<Unit>:
-    close_check(checker)
-    C.close(db)
+    close_channel(checker)
+    close_channel(db)

@@ -1,5 +1,6 @@
 import Base
 import ./Bridge.bend as Bridge
+import ../Tooling/Checker.bend as Checker
 import ../Tooling/Hash.bend as Hash
 import ../Tooling/Process.bend as Child
 import ../Tooling/Binary.bend as Binary
@@ -12,9 +13,9 @@ import ../../libs/json/Json.bend as Json
 type Config is Data:
   Config{root: String, entry: String, output: String, mode: String, target: String, fresh: Bool, store: String}
 
-def args(mode: String, file: String, output: String) -> List<String>:
+def args(mode: String, file: String, output: String) -> List<&2,String>:
   match mode:
-    case "check": [file,"--check-only"]
+    case "reference-check": [file,"--check-only"]
     case "interpret": [file]
     case _: [file,"-o",output]
 
@@ -58,15 +59,23 @@ def emitted(reply: Json.Json, positions: Json.Json) -> IO(Unit):
     case Json.Str{+error}: IO.die(Unit,1,error ++ "\n" ++ diagnostics(fields(positions),error))
     case _: IO.die(Unit,1,"Invalid development checker reply")
 
+def command(+compiler: String, +argv: List<&2,String>, +locations: Json.Json) -> IO(Unit):
+  Lex.select(IO(Unit),List.is_empty(&2,Sigma<&2,&2,String,_ => Json.Json>,fields(locations)),_ => Child.run(compiler <> Hash.argv(argv)),_ =>
+    do IO<Unit>:
+      reply : U32 & (String & String) <- IO.try(U32 & (String & String),Process.run(compiler,Hash.argv(argv),"",67108864,1800000))
+      status(reply,locations))
+
+def check(root: String, source: String, locations: Json.Json) -> IO(Unit):
+  do IO<Unit>:
+    argv : List<&2,String> <- Checker.arguments(root,True{})
+    command("bun",List.append(&2,String,argv,[source]),locations)
+
 def emit(+compiler: String, +mode: String, +file: String, +dest: String, +locations: Json.Json) -> IO(Unit):
   Lex.select(IO(Unit),String.eq(mode,"cached-development"),_ =>
     do IO<Unit>:
       reply : Json.Json <- Bridge.request(Json.Obj{[("entry",Json.Str{file}),("output",Json.Str{dest})]})
       emitted(reply,locations),_ =>
-    Lex.select(IO(Unit),List.is_empty(&2,Sigma<&2,&2,String,_ => Json.Json>,fields(locations)),_ => Child.run(compiler <> args(mode,file,dest)),_ =>
-      do IO<Unit>:
-        reply : U32 & (String & String) <- IO.try(U32 & (String & String),Process.run(compiler,args(mode,file,dest),"",67108864,1800000))
-        status(reply,locations)))
+    command(compiler,args(mode,file,dest),locations))
 
 def js(+root: String, mode: String, source: String, +out: String, tmp: String, loc: Json.Json) -> IO(Unit):
   +target = tmp ++ Text.choose(String,String.ends_with(out,".mjs"),"/app.mjs","/app.js")

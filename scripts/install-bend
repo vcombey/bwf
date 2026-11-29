@@ -42,6 +42,7 @@ trap 'exit 1' HUP INT TERM
 archive=${provided:-"$scratch/bend.tar.gz"}
 if [ -z "$provided" ]; then
     release="bend-$version-$target.tar.gz"
+    printf 'Bwf: downloading Bend %s for %s ...\n' "$version" "$target" >&2
     curl -fLsS --retry 2 -o "$archive" "https://github.com/bendlang/bend/releases/download/v$version/$release"
 fi
 if command -v sha256sum >/dev/null 2>&1; then

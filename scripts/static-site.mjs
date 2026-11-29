@@ -1,7 +1,8 @@
 import { spawnSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import {
   cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync,
-  realpathSync, renameSync, rmSync, rmdirSync, writeFileSync,
+  realpathSync, renameSync, rmSync, rmdirSync, unlinkSync, writeFileSync,
 } from 'node:fs';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import { parse, serialize } from 'parse5';
@@ -117,7 +118,70 @@ function outputExists(output) {
   throw new Error('Refusing to replace an existing directory or file: ' + output);
 }
 
-function generate(framework, project, entryOption, outputOption, basePath, fresh, usePackage) {
+function ownerIsRunning(pid) {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    if (error.code === 'ESRCH') return false;
+    if (error.code === 'EPERM') return true;
+    throw error;
+  }
+}
+
+function lockOutput(path, output) {
+  const pending = mkdtempSync(path + '-');
+  const owner = process.pid + '-' + randomUUID();
+  try {
+    writeFileSync(join(pending, owner), '');
+    while (true) {
+      try {
+        // A nonempty directory cannot be replaced. Publishing the owner
+        // with the directory also makes interrupted legacy empty locks recoverable.
+        renameSync(pending, path);
+        break;
+      } catch (error) {
+        if (error.code !== 'EEXIST' && error.code !== 'ENOTEMPTY') throw error;
+      }
+      const info = lstatSync(path, { throwIfNoEntry: false });
+      if (!info) continue;
+      if (!info.isDirectory()) throw new Error('Invalid export lock: ' + path);
+      let owners;
+      try {
+        owners = readdirSync(path);
+      } catch (error) {
+        if (error.code === 'ENOENT') continue;
+        throw error;
+      }
+      if (owners.length === 0) continue;
+      const match = /^(\d+)-[a-f\d-]{36}$/.exec(owners[0]);
+      if (owners.length !== 1 || !match || Number(match[1]) < 1 || Number(match[1]) > 0x7fffffff) {
+        throw new Error('Invalid export lock: ' + path);
+      }
+      if (ownerIsRunning(Number(match[1]))) throw new Error('Another export is running for ' + output);
+      try {
+        // Only remove the exact stale owner. A concurrent claimant has a
+        // different file and its nonempty directory will survive our retry.
+        unlinkSync(join(path, owners[0]));
+      } catch (error) {
+        if (error.code !== 'ENOENT') throw error;
+      }
+    }
+  } finally {
+    rmSync(pending, { recursive: true, force: true });
+  }
+  return () => {
+    unlinkSync(join(path, owner));
+    try {
+      rmdirSync(path);
+    } catch (error) {
+      // Another exporter can replace the empty directory before rmdir.
+      if (!['ENOENT', 'ENOTEMPTY', 'EEXIST'].includes(error.code)) throw error;
+    }
+  };
+}
+
+function generate(framework, project, entryOption, outputOption, basePath, fresh, usePackage, target = 'js') {
   const entry = entryOption || (project === framework ? 'guide/Static.bend' : 'static.bend');
   const mount = basePath ? segments(basePath).map(part => '/' + encodeURIComponent(part)).join('') : '';
   const desired = outputOption ? resolve(outputOption) : join(project, 'build', 'site');
@@ -129,8 +193,7 @@ function generate(framework, project, entryOption, outputOption, basePath, fresh
   if (contains(output, realpathSync(project)) || contains(assets, output) || contains(output, assets)) {
     throw new Error('Choose an output outside the project source and public assets');
   }
-  const lock = output + '.bwf-lock';
-  mkdirSync(lock);
+  const unlock = lockOutput(output + '.bwf-lock', output);
   let scratch;
   let keepScratch = false;
   try {
@@ -139,12 +202,16 @@ function generate(framework, project, entryOption, outputOption, basePath, fresh
     const rendered = join(scratch, 'rendered');
     const site = join(scratch, 'site');
     const previous = join(scratch, 'previous');
-    const renderer = join(scratch, 'renderer');
+    const renderer = join(scratch, target === 'js' ? 'renderer.js' : 'renderer');
     mkdirSync(rendered);
     mkdirSync(site);
     run(join(framework, 'scripts', 'bend-tool'), ['Assets', 'build', framework]);
-    run(join(framework, 'scripts', 'bwf-compile'), [framework, 'compile', entry, renderer, 'native', fresh, usePackage]);
-    run(renderer, [], { cwd: project, env: { ...process.env, BWF_STATIC_DIR: rendered }, timeout: 60000 });
+    console.log('Bwf static: compiling ' + entry + ' (' + target + ')');
+    run(join(framework, 'scripts', 'bwf-compile'), [framework, 'compile', entry, renderer, target, fresh, usePackage]);
+    console.log('Bwf static: rendering pages');
+    const options = { cwd: project, env: { ...process.env, BWF_STATIC_DIR: rendered }, timeout: 60000 };
+    if (target === 'js') run('bun', [renderer], options);
+    else run(renderer, [], options);
     const count = emitSite(rendered, site, assets, mount);
 
     if (replacing) renameSync(output, previous);
@@ -164,8 +231,11 @@ function generate(framework, project, entryOption, outputOption, basePath, fresh
     }
     console.log('Exported ' + count + ' pages to ' + output);
   } finally {
-    if (scratch && !keepScratch) rmSync(scratch, { recursive: true, force: true });
-    rmdirSync(lock);
+    try {
+      if (scratch && !keepScratch) rmSync(scratch, { recursive: true, force: true });
+    } finally {
+      unlock();
+    }
   }
 }
 

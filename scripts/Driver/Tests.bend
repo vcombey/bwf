@@ -45,7 +45,7 @@ def journal(+root: String, target: String) -> IO(Unit):
   suite(target,[root ++ "/tests/journal-smoke"])
 
 def journal_laws(root: String) -> IO(Unit):
-  C.compile(root, "check", "examples/canonical/PROOF.bend", "", "native", False{}, True{})
+  C.compile(root, "reference-check", "examples/canonical/PROOF.bend", "", "native", False{}, True{})
 
 def auto_refresh(+root: String, +target: String) -> IO(Unit):
   +file = root ++ "/build/test-live-views" ++ Text.choose(String, String.eq(target, "js"), ".js", "")

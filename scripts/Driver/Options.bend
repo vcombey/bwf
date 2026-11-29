@@ -9,7 +9,7 @@ def help() -> String:
   "       bwf new DIRECTORY\n\n" ++
   "--entry PATH              Bend or BSX entry point\n--output PATH             Compiled artifact or static output directory\n" ++
   "--base-path PATH          Mount static URLs under a prefix, e.g. /bwf\n" ++
-  "--target {js,native}      Compiler backend (dev defaults to js)\n--fresh                   Force native recompilation\n" ++
+  "--target {js,native}      Compiler backend (dev and static default to js)\n--fresh                   Force native recompilation\n" ++
   "--framework-package       Compile against the private Bend framework package\n--no-typecheck-cache      Use the stock compiler for development"
 
 def names() -> List<&2, String>:
@@ -42,15 +42,15 @@ def validate(+v: Json.Json) -> Result<&2, &2, String, Options>:
   +pkg = Doc.truth(Doc.get(v,"--framework-package"))
   +stock = Doc.truth(Doc.get(v,"--no-typecheck-cache"))
   +dev = String.eq(cmd,"dev")
-  +backend = Text.choose(String, String.is_empty(target), Text.choose(String, dev || js(output), "js","native"), target)
+  +backend = Text.choose(String, String.is_empty(target), Text.choose(String, dev || String.eq(cmd,"static") || js(output), "js","native"), target)
   do Result<&2, &2, String, Options>:
     _ : Unit <- require(contains(names(),cmd), "Expected a Bwf command")
     _ : Unit <- require(contains(["js","native"],backend), "Expected --target js or native")
     _ : Unit <- require(Bool.not(stock) || dev, "--no-typecheck-cache applies to dev")
     _ : Unit <- require(Bool.not(pkg) || contains(["dev","serve","build","check","static"],cmd), "--framework-package applies to check, build, dev, serve and static")
     _ : Unit <- require(String.is_empty(base_path) || String.eq(cmd,"static"), "--base-path applies to static")
-    _ : Unit <- require(String.is_empty(target) || contains(["build","dev","serve","test"],cmd), "--target applies to build, dev, serve and test")
-    _ : Unit <- require(Bool.not(String.eq(target,"native") && js(output)), "Choose a native output filename without the JavaScript suffix")
+    _ : Unit <- require(String.is_empty(target) || contains(["build","dev","serve","test","static"],cmd), "--target applies to build, dev, serve, test and static")
+    _ : Unit <- require(Bool.not(String.eq(target,"native") && Bool.not(String.eq(cmd,"static")) && js(output)), "Choose a native output filename without the JavaScript suffix")
     _ : Unit <- require(Bool.not(contains(["dev","serve"],cmd) && String.ends_with(output,".mjs")), "Use .js for a runnable server. Bend emits an importable library for .mjs.")
     return Options{cmd,entry,output,backend,fresh,pkg,stock,base_path}
 

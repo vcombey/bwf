@@ -45,11 +45,11 @@ def sources(result: Stage.Plan, +root: String, +tmp: String, dev: Bool) -> IO(So
 
 def compile(source: Source, +cfg: Build.Config, cache: Build.Cache, +artifacts: String) -> IO(Unit):
   Source{+path,dir,+loc} = source
-  Build.Config{root,_,+output,+mode,+target,_,_} = cfg
+  Build.Config{+root,_,+output,+mode,+target,_,_} = cfg
   Lex.select(IO(Unit),Build.compiling(mode),_ =>
     Lex.select(IO(Unit),String.eq(target,"js"),_ => Build.js(root,mode,path,output,artifacts,loc),_ =>
       Build.native(cfg,cache,path,dir,artifacts,artifacts ++ "/" ++ Paths.basename(output),loc)),
-    _ => Build.emit("bend",mode,path,output,loc))
+    _ => Lex.select(IO(Unit),String.eq(mode,"check"),_ => Build.check(root,path,loc),_ => Build.emit("bend",mode,path,output,loc)))
 
 def execute(+cfg: Build.Config, +cache: Build.Cache, +tmp: String, artifacts: String) -> IO(Unit):
   Build.Config{+root,entry,+out,+mode,_,fresh,store} = cfg
@@ -58,7 +58,7 @@ def execute(+cfg: Build.Config, +cache: Build.Cache, +tmp: String, artifacts: St
     hit : String <- Lex.select(IO(String),fresh || String.is_empty(prior),_ => do IO<String>: return "",_ => Build.reuse(bin,out,"",prior))
     Lex.select(IO(Unit),String.is_empty(hit),_ =>
       do IO<Unit>:
-        plan : Stage.Plan <- Stage.inspect(root,entry,tmp,Build.compiling(mode),store)
+        plan : Stage.Plan <- Stage.inspect(root,entry,tmp,Build.compiling(mode) || String.eq(mode,"check"),store)
         src : Source <- sources(plan,root,tmp,Build.managed(mode))
         compile(src,cfg,cache,artifacts),_ => do IO<Unit>: return Unit{})
 

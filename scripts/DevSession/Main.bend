@@ -32,6 +32,25 @@ def migrate(+root: String, url: String) -> IO(List<String>):
     migrations : String <- P.migrations(root)
     return ["env","DATABASE_URL=" ++ url,root ++ "/scripts/bwf-migrate",migrations,app ++ "/.bwf/postgres"]
 
+def database_enabled() -> IO(Bool):
+  do IO<Bool>:
+    setting : String <- Host.environment("BWF_DEV_DATABASE","1")
+    return Bool.not(String.eq(setting,"0"))
+
+def runtime_database(+root: String, enabled: Bool) -> IO(String):
+  match enabled:
+    case False{}:
+      do IO<String>:
+        IO.print("Bwf dev: starting without PostgreSQL")
+        return ""
+    case True{}:
+      do IO<String>:
+        IO.print("Bwf dev: preparing PostgreSQL")
+        +url : String <- address(root)
+        args : List<String> <- migrate(root,url)
+        Child.run(args)
+        return url
+
 def status(result: U32 & (String & String)) -> IO(String):
   (code,(out,err)) = result
   do IO<String>:
@@ -109,6 +128,7 @@ def build(project: Project, flag: String, services: S.Services) -> IO(S.Services
   Project{+root,entry,out,target,mode,env} = project
   args : List<&2,String> = List.append(&2,String,env,[root ++ "/scripts/bwf-compile",root,mode,entry,out,target,flag,"1"])
   do IO<S.Services & String>:
+    IO.print("Bwf dev: compiling application")
     worker : C.Channel <- C.spawn("env" <> Hash.argv(args))
     pump((worker,services))
 
@@ -123,8 +143,14 @@ def message(words: List<&2,String>, project: Project, services: S.Services) -> I
     case "MIGRATE" <> Nil{}:
       Project{+root,_,_,_,_,_} = project
       do IO<S.Services & String>:
-        db : U32 & (String & String) <- database(root)
-        answer : String <- migration(db,root)
+        enabled : Bool <- database_enabled()
+        answer : String <- Lex.select(IO(String),enabled,_ =>
+          do IO<String>:
+            db : U32 & (String & String) <- database(root)
+            migration(db,root),_ =>
+          do IO<String>:
+            IO.print_err("Bwf dev: restart to enable PostgreSQL for new migrations")
+            return "failed")
         return (services,answer)
     case _: IO.die(S.Services & String,1,"Invalid development watcher request")
 
@@ -168,7 +194,7 @@ def session(+root: String, +entry: String, +output: String, +target: String, fre
   do IO<Unit>:
     +env : List<&2,String> <- S.cc(root,native)
     app : String <- P.root(root)
-    services : S.Services <- S.start(root,native,cache,env)
+    services : S.Services <- S.start(root,native,cache,env,Bool.not(String.is_empty(url)))
     watcher : C.Channel <- C.spawn(["env","DATABASE_URL=" ++ url,root ++ "/scripts/bend-tool","DevWatch",app,entry,
       Text.choose(String,fresh,"fresh","reuse"),Text.choose(String,native,output,"bun"),Text.choose(String,native,"",output),"3"])
     watch(watcher,services,Project{root,entry,output,target,Text.choose(String,cache,"cached-development","development"),env})
@@ -179,9 +205,8 @@ def run(args: List<String>) -> IO(Unit):
       do IO<Unit>:
         +source : String <- Host.canonical_path(entry)
         app : String <- P.root(root)
-        +url : String <- address(root)
-        args : List<String> <- migrate(root,url)
-        Child.run(args)
+        enabled : Bool <- database_enabled()
+        +url : String <- runtime_database(root,enabled)
         Lex.select(IO(Unit),String.eq(source,app ++ "/main.bend"),_ => session(root,source,out,target,String.eq(fresh,"1"),String.eq(stock,"0"),url),_ =>
           do IO<Unit>:
             Child.run([root ++ "/scripts/bend-tool","Assets","build",root])

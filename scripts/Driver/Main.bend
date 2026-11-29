@@ -30,10 +30,10 @@ def guide(+root: String) -> IO(Unit):
     C.serve(root, out, "native")
 
 def static_site(+root: String, options: O.Options) -> IO(Unit):
-  O.Options{_, entry, output, _, fresh, pkg, _, base_path} = options
+  O.Options{_, entry, output, target, fresh, pkg, _, base_path} = options
   do IO<Unit>:
     app : String <- Project.root(root)
-    Child.exec(["node", root ++ "/scripts/static-site.mjs", root, app, entry, output, base_path, C.bit(fresh), C.bit(pkg)])
+    Child.exec(["node", root ++ "/scripts/static-site.mjs", root, app, entry, output, base_path, C.bit(fresh), C.bit(pkg), target])
 
 def route(cmd: String, +root: String, options: O.Options) -> IO(Unit):
   match cmd:

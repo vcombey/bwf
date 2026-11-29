@@ -11,6 +11,20 @@ if [ "$package" = 1 ] || [ "$app" != "$root" ]; then
     BEND_LIB=$store
     export BEND_LIB
 fi
+case "$mode" in
+    check)
+        . "$root/scripts/bwf-preflight"
+        bwf_require bun 'Install Bun and add it to PATH to run the Bwf checker.'
+        ;;
+esac
+case "$mode" in
+    interpret|reference-check) ;;
+    *)
+        if [ ! -x "$root/.bwf/toolchains/2.0.40/bin/bend" ]; then
+            "$root/scripts/install-bend" "$root" >/dev/null
+        fi
+        ;;
+esac
 binary=$("$root/scripts/bend-tool" Compiler --binary)
 scratch=$(mktemp -d "${TMPDIR:-/tmp}/bwf-bend-XXXXXXXX")
 artifacts=

@@ -4,12 +4,42 @@ An HTML-first web framework inspired by `~/iwf`, adapted to **Bend 2.0.20**.
 Application controllers, routes, forms, HTML, JSON, sessions and SQL contracts compile to
 Bend. The Journal imports its OpenAPI 3.1 contract for URL templates, controller signatures and typed responses. Small native effects provide byte-safe HTTP framing, libpq and cryptography.
 
-## Run
+## Create an application
+
+Install Node.js 20 or later, npm, Bun, Clang and the libyaml development
+headers. Bwf downloads its pinned Bend 2.0.40 toolchain on first use and
+reports which tools it is compiling.
+
+```sh
+git clone https://github.com/vcombey/bwf.git
+cd bwf
+npm ci
+./scripts/bwf new ../my-site
+cd ../my-site
+../bwf/scripts/bwf dev
+# http://127.0.0.1:18088
+```
+
+Edit `View/Home.bsx` to update the page. The starter includes an OpenAPI
+route, a Bend controller, a BSX view and public assets. Run
+`../bwf/scripts/bwf check` to check it, or `../bwf/scripts/bwf static` to
+export it to `build/site`.
+
+The starter runs without a PostgreSQL server. To add a database, install
+the PostgreSQL server tools and libpq, add a SQL migration in `Migrations/`
+and restart `dev`. Use `BWF_DEV_DATABASE=1` to start a local database before
+adding your first migration.
+
+To run `bwf` by name, run `scripts/install-cli` from the framework checkout.
+It links the launcher into `~/.local/bin` or another bin directory you pass
+as an argument. Keep the framework checkout available.
+
+## Run the Journal example
 
 Development runs the Journal as JavaScript on Bun. Install Bun, clang, PostgreSQL,
 libpq and OpenSSL 3. Bwf installs the pinned Bend 2.0.40 compiler locally on the
-first use. The separate Bend 2.0.20 reference checker on PATH is
-used by `scripts/bwf check` and the reference test suite.
+first use. `scripts/bwf check` uses that toolchain. The legacy reference
+test suite uses a separate Bend 2.0.20 executable on PATH.
 
 The `scripts/bwf` launcher runs the Bend CLI. Its compiler handles BSX, TypedSQL,
 database models and OpenAPI contracts. The development tools manage assets,
@@ -51,24 +81,6 @@ example migrations against an existing application database.
 The database used during development in this checkout is isolated under `.bwf/`.
 No Iwf or Elron database is used. See [local development](docs/development.md).
 
-## Create an application
-
-Install the `bwf` command from this checkout, then create a project beside it.
-
-```sh
-npm ci
-scripts/install-cli
-bwf new ../my-site
-cd ../my-site
-bwf dev
-```
-
-The installer links `bwf` into `~/.local/bin`. Pass another bin directory to
-`scripts/install-cli` if needed. Keep this checkout available as the CLI's
-framework source. The generated project includes an OpenAPI route, a Bend
-controller, a BSX view, public assets and a migrations directory. It uses
-the same route handler for development and `bwf static`.
-
 ## Bwf developer guide
 
 Read the [Bwf guide on GitHub Pages](https://vcombey.github.io/bwf/guide/).
@@ -88,11 +100,11 @@ npm ci
 scripts/bwf static --base-path /bwf
 ```
 
-The command exports the landing page, both languages of the guide and their
+The command uses Bun to export the landing page, both languages of the guide and their
 assets to `build/site`. The output can be uploaded to GitHub Pages as a static
 site. Use `--base-path /bwf` for a project site mounted at `/bwf/` and omit it
 for a site hosted at the domain root. Search runs in the browser in the static
-edition. See [static entry points](docs/development.md#static-entry-points)
+edition. Use `--target native` for a native renderer. See [static entry points](docs/development.md#static-entry-points)
 to export the public routes of another Bwf application.
 
 ## Journal demo

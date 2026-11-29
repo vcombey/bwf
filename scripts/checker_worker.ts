@@ -13,7 +13,7 @@ const { book_seed, book_err, cli_emit, output_conflicts, path_real } = await imp
 type Module = { file: string, ns: string, text: string, start: number, end: number };
 let cached: { key: string, book: ReturnType<typeof Bend.book_nil>, names: Set<string> } | undefined;
 
-async function compile(entry: string, output: string) {
+async function compile(entry: string, output?: string) {
   const book = Bend.book_nil();
   const modules: Module[] = [];
   book.onModule = (file: string, ns: string, text: string, start: number, end: number) =>
@@ -86,6 +86,9 @@ async function compile(entry: string, output: string) {
       throw new Error("PROOF.bend must import ./LAWS.bend");
   }
   const checkMs = performance.now() - checkStart;
+  const result = { checkMs, hit: Boolean(hit && seed), framework: seed ? library.length : 0,
+    checked: sourceCount - (hit && seed ? library.length : 0) };
+  if (output === undefined) return result;
   const inputs = new Set(seen.keys());
   for (const decl of Object.values(book.tlds) as { i?: string[] }[])
     for (const file of decl.i ?? []) inputs.add(path_real(file));
@@ -93,17 +96,27 @@ async function compile(entry: string, output: string) {
   for (const path of outputs)
     if (output_conflicts(path, inputs)) throw new Error("output conflicts with compiler input: " + path);
   cli_emit(book, output);
-  return { checkMs, hit: Boolean(hit && seed), framework: seed ? library.length : 0,
-    checked: sourceCount - (hit && seed ? library.length : 0) };
+  return result;
 }
 
-for await (const line of createInterface({ input: process.stdin })) {
-  let reply;
+if (process.argv[3] !== undefined) {
   try {
-    const { entry, output } = JSON.parse(line);
-    reply = await compile(entry, output);
+    const result = await compile(process.argv[3]);
+    console.log("Bwf check: checked " + result.checked + " declarations");
   } catch (error) {
-    reply = { error: book_err(error) };
+    console.error(book_err(error));
+    process.exitCode = 1;
   }
-  console.log("BWF-CHECK " + JSON.stringify(reply));
+} else {
+  for await (const line of createInterface({ input: process.stdin })) {
+    let reply;
+    try {
+      const { entry, output } = JSON.parse(line);
+      if (typeof output !== "string") throw new Error("Missing compiler output");
+      reply = await compile(entry, output);
+    } catch (error) {
+      reply = { error: book_err(error) };
+    }
+    console.log("BWF-CHECK " + JSON.stringify(reply));
+  }
 }

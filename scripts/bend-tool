@@ -73,6 +73,7 @@ if [ ! -x "$runner" ]; then
         [ ! -x "$runner" ] || exit 0
         # An editor save while waiting for the lock changes the cache key.
         [ "$(fingerprint)" = "$inputs" ] || exit 0
+        printf 'Bwf: compiling %s (first use or source change) ...\n' "$tool" >&2
         pending=$(mktemp -d "$cache/.tool.XXXXXXXX")
         trap 'rm -rf "$pending"' EXIT
         if [ "$backend" = bun ]; then

@@ -2,6 +2,12 @@
 set -eu
 root=$1 entry=$2 output=$3 target=$4 fresh=$5 package=$6 stock=$7
 app=${BWF_PROJECT_ROOT:-"$root"}
+. "$root/scripts/bwf-preflight"
+bwf_dev_database "$app"
+export BWF_DEV_DATABASE
+if [ ! -x "$root/.bwf/toolchains/2.0.40/bin/bend" ]; then
+    "$root/scripts/install-bend" "$root" >/dev/null
+fi
 case $entry in '') entry=$app/main.bend ;; /*) ;; *) entry=$app/$entry ;; esac
 if [ -z "$output" ]; then
     output=$app/build/dev-app

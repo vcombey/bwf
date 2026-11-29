@@ -75,6 +75,8 @@ def main() -> IO(Unit):
 
 Save that entry as `static.bend` in a Bwf application and run
 `bwf static --output build/site`. Use `--entry` to select another entry.
+The renderer runs on Bun by default. Use `--target native` to build a native
+renderer.
 From the framework checkout, `bwf static` defaults to
 [`guide/Static.bend`](../guide/Static.bend), which uses the guide's chapter catalog
 to enumerate both languages.
@@ -113,7 +115,8 @@ The watcher reports the number of declarations reused and checked, and the
 time spent checking after parsing. Restarting the watcher starts a new cache.
 The first cached build installs four checksum-verified compiler sources from
 the pinned Bend release. Both JavaScript and native development use Bun to run
-this checker. Standalone `bwf check` and `bwf build` use their usual compilers.
+this checker. Standalone `bwf check` and `bwf build` use the pinned Bend
+toolchain.
 Pass `--no-typecheck-cache` to the reload benchmark for an HTTP comparison
 with stock Bend using the same framework package.
 
