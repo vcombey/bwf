@@ -1,6 +1,7 @@
 /build/
 /.bwf/
 /node_modules/
+/ports/
 .env
 /static/htmx.min.js
 /static/app.css
