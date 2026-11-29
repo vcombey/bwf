@@ -648,7 +648,16 @@ code { font: inherit; }
 .refresh-demo { --send-at: 1500ms; --receive-at: 2580ms; }
 .refresh-write { margin-bottom: .65rem; }
 .refresh-code { font-size: clamp(.8rem, 1.2vw, .94rem); white-space: pre-wrap; overflow-wrap: anywhere; }
-.refresh-call { border-radius: .2rem; background: #b6e3d4; color: #14201a; }
+.refresh-rule {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: .45rem .85rem;
+  margin: 0;
+  padding: 1rem clamp(1rem, 3vw, 2rem);
+  font-size: .94rem;
+}
+.refresh-rule dt { color: var(--point-color); font-weight: 700; }
+.refresh-rule dd { margin: 0; }
 .collab-demo {
   container-type: inline-size;
   margin: 0;

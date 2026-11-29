@@ -147,8 +147,12 @@ def refresh_section() -> Html.Html:
         <a class="point-link" href={Api.url_chapter(Api.ChapterSlugSegment{"auto-refresh", Unit{}})}>Read the Auto Refresh guide</a>
       </div>
       <div class="example refresh-demo" data-feature-animation data-animation-duration="4200">
-        <p class="file-name">Controller/Articles/Show.bend</p>
-        <pre class="refresh-code" tabindex="0" aria-label="Enable Auto Refresh around the article loader in Articles/Show.bend"><code>Live.<mark class="refresh-call">autoRefreshWith</mark>{"(\n  Api.ArticlePageResponse<Accept.Html{}>,\n  article_filter(address, id),\n  Api.ArticlePageUnchanged{},\n  "}<span class="code-fn">load</span>{"(context, Accept.Html{}, address)\n)"}</code></pre>
+        <dl class="refresh-rule">
+          <dt>When</dt>
+          <dd>A comment is saved on this article</dd>
+          <dt>Refresh</dt>
+          <dd>This article in every reader’s open tab</dd>
+        </dl>
         <figure class="collab-demo" data-animation-trigger aria-label="Illustration of two Journal tabs syncing a comment">
           <div class="collab-windows">
             <div class="collab-window collab-author">
