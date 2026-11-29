@@ -169,12 +169,19 @@ def imports(items: List<&2, Json.Json>) -> List<&2, String>:
     case Json.Arr{Json.Str{name} <> Json.Str{path} <> Nil{}} <> rest: ("import " ++ path ++ " as " ++ name) <> imports(rest)
     case _: []
 
+# Scan the generated source with bounded stack usage on both backends.
+def source_lines(source: String, line: String, lines: List<&2, String>) -> List<&2, String>:
+  match source:
+    case SNil{}: List.reverse(&2, String, String.reverse(line) <> lines)
+    case SCon{'\n', rest}: source_lines(rest, "", String.reverse(line) <> lines)
+    case SCon{head, rest}: source_lines(rest, SCon{head, line}, lines)
+
 def source(input: List<&2, Json.Json>) -> Result<&2, &2, String, String>:
   match input:
     case Json.Arr{modules} <> Json.Str{document} <> Json.Arr{enums} <> rest:
       do Result<&2, &2, String, String>:
         +generated : String <- body(rest)
-        types : List<&2, String> <- Enums.checked(Enums.scanned(String.lines(generated), False{}, [], []), enums)
+        types : List<&2, String> <- Enums.checked(Enums.scanned(source_lines(generated, "", []), False{}, [], []), enums)
         embedded : String = "def document_json() -> String:\n  String.join([" ++ String.join(pieces(document), ",\n    ") ++ "], \"\")"
         return "import Base\n" ++ String.join(nonempty([String.join(imports(modules), "\n\n"), embedded,
           String.join(types, "\n\n"), generated]), "\n\n") ++ "\n"
