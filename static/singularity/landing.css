@@ -272,9 +272,18 @@ code { font: inherit; }
 .schema-check { padding: 1rem clamp(1rem, 3vw, 2rem); }
 .schema-check p { margin: 0; color: var(--muted); font-size: .94rem; line-height: 1.55; }
 .schema-check code { color: var(--point-color); font-family: ui-monospace, monospace; }
+.point-proofs h2 { text-wrap: balance; }
+.point-proofs .point-copy p:not(.point-name) { max-width: 39rem; }
+.proof-examples { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(1rem, 3vw, 2rem); align-items: start; }
+.proof-intro { padding: 1.25rem var(--contract-inset); border-bottom: 1px solid var(--line); }
+.proof-intro h3 { margin: 0 0 .45rem; font-size: 1.18rem; font-weight: 600; }
+.proof-intro p { margin: 0; color: var(--muted); line-height: 1.5; }
+.proof-intro code { font: .9em ui-monospace, monospace; }
 .journal-law { background: #211c16; border-bottom: 1px solid var(--line); }
-.proof-explanation { margin: 0; padding: 0 var(--contract-inset) 1rem; color: var(--muted); }
-.proof-example pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.proof-example pre { padding-block: .9rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+@media (max-width: 56rem) {
+  .proof-examples { grid-template-columns: minmax(0, 1fr); }
+}
 .proof-value { color: #b6e3d4; font-weight: 700; }
 .proof-example pre .proof-value { background: #b6e3d418; border-radius: .2rem; }
 .proof-example[data-mismatch] .proof-value { color: #ff9aab; }
