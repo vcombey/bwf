@@ -61,15 +61,22 @@ def frame(active: String, content: Html.Html, aside: Html.Html) -> Html.Html:
 def entries(chapters: List<&2, Book.Chapter>) -> Html.Html:
   match chapters:
     case Nil{}: <></>
-    case +ch <> rest:
-      Book.Chapter{_, _, intro, _} = ch
-      <><li>{chapter_link(ch)}<p>{intro}</p></li>{entries(rest)}</>
+    case ch <> rest: <><li>{chapter_link(ch)}</li>{entries(rest)}</>
+
+def part_intro(id: String) -> String:
+  match id:
+    case "debuter": "Publiez un billet dans votre revue locale, écrivez votre première page Bend et retrouvez la vue qui affiche votre article."
+    case "fondamentaux": "Suivez le clic sur « Save article ». Une adresse désigne l’action, l’action vérifie le formulaire et une vue dessine le billet."
+    case "donnees": "Retrouvez le billet après un redémarrage et découvrez comment le Journal réserve sa modification à son auteur."
+    case "interface": "Passez à la page suivante du flux, puis publiez un commentaire depuis une autre fenêtre. Ces deux gestes demandent deux façons différentes d’actualiser l’écran."
+    case "fonctionnalites": "Parcourez les articles d’un même tag et donnez à un autre programme un moyen de lire les derniers titres."
+    case _: "De la première compilation au serveur en ligne, choisissez une vérification qui répond à la question que vous vous posez."
 
 def stages(parts: List<&2, Book.Part>) -> Html.Html:
   match parts:
     case Nil{}: <></>
-    case Book.Part{id, title, chapters} <> rest:
-      <><section class="stage" id={id}><h2>{title}</h2><ul>{entries(chapters)}</ul></section>{stages(rest)}</>
+    case Book.Part{+id, title, chapters} <> rest:
+      <><section class="stage" id={id}><h2>{title}</h2><p>{part_intro(id)}</p><ul>{entries(chapters)}</ul></section>{stages(rest)}</>
 
 def stage_links(parts: List<&2, Book.Part>) -> Html.Html:
   match parts:
@@ -80,9 +87,10 @@ def stage_links(parts: List<&2, Book.Part>) -> Html.Html:
 def index() -> Html.Html:
   part_list = Catalog.parts()
   content = {<><p class="context">Manuel du développeur</p><h1>Le guide Bwf</h1>
-    <p class="lede">Construisez une application web en Bend, de la première page BSX au flux d’articles qui se met à jour dans deux navigateurs.</p>
-    <a class="start" href={Api.url_chapter(Api.ChapterSlugSegment{"installation", Unit{}})}>Commencer par l’installation →</a>
-    <div class="stages">{stages(part_list)}</div></> : Html.Html}
+    <p class="lede">Vous publiez un billet. Une amie ouvre son adresse. Vous ajoutez un commentaire et elle le voit apparaître pendant qu’elle écrit le sien. Comment ces quelques gestes deviennent-ils une application web en Bend ?</p>
+    <p>Bwf est un framework web pour Bend. Le serveur reçoit une adresse, lit des données et envoie du HTML que le navigateur peut afficher. Le Journal, la petite revue livrée avec Bwf, nous servira à suivre ce trajet. Vous pourrez modifier sa présentation, essayer une règle de validation et observer ce qui passe entre deux fenêtres. Les exemples partent du dépôt Bwf et de Bend 2.0.20.</p>
+    <a class="start" href={Api.url_chapter(Api.ChapterSlugSegment{"installation", Unit{}})}>Lancer le Journal</a>
+    <div class="stages">{stages(part_list)}</div><p>Les exemples suivent la révision <code>410fea1</code> du Journal, qui utilise les WebSockets pour les vues en direct.</p></> : Html.Html}
   frame("", content, <nav aria-label="Parcours"><h2>Parcours de lecture</h2><ul>{stage_links(Catalog.parts())}</ul></nav>)
 
 def sections(items: List<&2, Book.Section>) -> Html.Html:

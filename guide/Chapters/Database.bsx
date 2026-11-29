@@ -6,61 +6,71 @@ import ../Guide.openapi.yaml as Api
 
 def migrations() -> Book.Chapter:
   Book.Chapter{Api.ChapterSlugSegment{"migrations", Unit{}}, "PostgreSQL et migrations",
-    "Faites évoluer le schéma du Journal et vérifiez quelle migration a été appliquée.", [
-    Book.Section{"schema", "Localiser le schéma", <>
-      <p>Ouvrez <code>examples/canonical/Application/Migrations</code> et lisez les fichiers dans l’ordre de leur nom. Le premier pose le schéma initial. La migration 005 retire les anciens triggers du Journal. La commande de migration installe les triggers utilisés par les abonnements WebSocket sur les tables du schéma courant.</p>
+    "Votre billet doit être encore là demain, même si le programme a été recompilé. Le Journal le garde dans PostgreSQL. Une autre question se pose quand vous modifiez l’application. Comment faire évoluer aussi bien la base d’un collègue qui démarre aujourd’hui que la vôtre, qui contient déjà des articles ?", [
+    Book.Section{"schema", "Lire l’histoire d’une table", <>
+      <p>Ouvrez <code>examples/canonical/Application/Migrations/001_initial.sql</code>. Dans <code>articles</code>, chaque article possède un identifiant et un <code>author_id</code> qui renvoie à la table <code>users</code>. Cette relation donne un sens précis à la question « qui a écrit ce billet ? ».</p>
+      <p>Parcourez ensuite les noms des fichiers SQL dans l’ordre. Chaque fichier décrit un changement à appliquer à l’état précédent. En partant d’une base vide et en parcourant ces changements dans le même ordre, deux installations peuvent atteindre le même schéma.</p>
     </>},
-    Book.Section{"ajouter", "Ajouter une migration", <>
-      <p>Pour essayer sur votre base de développement dédiée, créez <code>005_article_notes.sql</code> dans ce répertoire avec le SQL ci-dessous. Chaque migration appliquée est enregistrée avec son nom et son empreinte. Pour faire évoluer une migration déjà appliquée, ajoutez un fichier suivant.</p>
+    Book.Section{"ajouter", "Essayer un changement sur la base de développement", <>
+      <p>Imaginons que la rédaction veuille garder des notes de travail. Pour essayer le mécanisme, ajoutez <code>006_article_notes.sql</code> après la migration 005 de cette version. Commencez modestement avec un identifiant et le texte de la note.</p>
       <pre><code>{"CREATE TABLE article_notes (\n" ++
           "  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n" ++
           "  note text NOT NULL\n" ++
           ");"}</code></pre>
+      <p>Cette instruction crée l’endroit où ranger les notes. Pour l’instant, le Journal ne les affiche nulle part. On peut ainsi vérifier le changement de stockage avant d’écrire un formulaire ou une vue.</p>
     </>},
-    Book.Section{"appliquer", "Appliquer et vérifier", <>
-      <p>La commande <code>scripts/bwf dev</code> migre sa base locale au démarrage. Si vous utilisez une autre base dédiée, définissez <code>DATABASE_URL</code> pour cette base et exécutez les deux commandes suivantes. Le nouveau nom doit apparaître une fois.</p>
+    Book.Section{"appliquer", "Pourquoi créer un nouveau fichier à chaque changement ?", <>
+      <p>Au démarrage, <code>scripts/bwf dev</code> applique les migrations à la base locale. Bwf garde dans <code>bwf_migrations</code> le nom et l’empreinte du contenu de chaque fichier appliqué. Au prochain démarrage, il sait que la table existe déjà. Si vous avez une base de développement dédiée désignée par <code>DATABASE_URL</code>, vous pouvez voir ce mécanisme directement.</p>
       <pre><code>{"scripts/bwf migrate\n" ++
           "psql \"$DATABASE_URL\" -c 'SELECT name FROM bwf_migrations ORDER BY name'"}</code></pre>
+      <p>Lancez la migration une seconde fois et relisez la liste. Le fichier des notes apparaît une seule fois. Si vous voulez maintenant ajouter une colonne, écrivez le changement dans le fichier suivant. Les bases qui ont déjà reçu la première version pourront, elles aussi, faire ce pas supplémentaire.</p>
     </>}
   ]}
 
 def sql_type() -> Book.Chapter:
   Book.Chapter{Api.ChapterSlugSegment{"sql-type", Unit{}}, "TypedSQL",
-    "Écrivez une requête paramétrée dont les colonnes et les types sont vérifiés pendant la compilation.", [
-    Book.Section{"parametres", "Interroger avec un paramètre", <>
-      <p>Voici la lecture réalisée lors de la connexion. La valeur Bend <code>email</code> est liée à un paramètre PostgreSQL. L’action traite ensuite le résultat vide, la ligne trouvée et l’erreur de base.</p>
+    "Une personne saisit son adresse pour se connecter. Avant de vérifier son mot de passe, le Journal doit retrouver le compte correspondant. Cette lecture tient en quelques lignes de SQL. Regardons ce que Bwf peut vérifier avant même la première connexion.", [
+    Book.Section{"parametres", "Une adresse entre, au plus un compte sort", <>
+      <p>Voici un extrait de <code>Web/Controller/Account/Login.bend</code>. À cet endroit, <code>email</code> contient l’adresse débarrassée de ses espaces extérieurs et passée en minuscules.</p>
       <pre><code>{"user <- sql(Controller.context_database(current)) \"\"\"\n" ++
           "  SELECT id, password_hash\n" ++
           "  FROM users\n" ++
           "  WHERE email = ${email}\n" ++
           "\"\"\""}</code></pre>
+      <p>Le bloc lie la valeur Bend à un paramètre PostgreSQL. La structure de la requête reste la même pour toutes les adresses. La colonne <code>email</code> est unique. L’action peut donc recevoir une paire identifiant–empreinte, ou une lecture réussie sans ligne. Dans ce dernier cas, personne ne possède cette adresse. Une erreur de base suit une troisième branche, car le serveur ignore alors si le compte existe.</p>
     </>},
-    Book.Section{"projection", "Remplir un type OpenAPI", <>
-      <p>Dans <code>Application/Articles.bend</code>, la clause <code>as Api.ArticleSummary</code> associe les colonnes sélectionnées au type déclaré par le contrat JSON. Gardez les noms des champs lors d’une jointure en donnant un alias aux colonnes qui en ont besoin.</p>
+    Book.Section{"projection", "Choisir ce qu’un lecteur de l’API pourra voir", <>
+      <p>Dans <code>Application/Articles.bend</code>, une autre requête doit produire la liste publique des articles. Ici on connaît déjà le nom donné à chaque entrée dans le contrat HTTP, <code>ArticleSummary</code>.</p>
       <pre><code>{"articles <- sql(database) as Api.ArticleSummary \"\"\"\n" ++
           "  SELECT id, title, body, author_id\n" ++
           "  FROM articles\n" ++
           "  ORDER BY created_at DESC\n" ++
           "  LIMIT 100\n" ++
           "\"\"\""}</code></pre>
+      <p>Lisez ensemble la liste qui suit <code>SELECT</code> et le type après <code>as</code>. Chaque ligne doit pouvoir remplir ce résumé. Si une jointure vous oblige à renommer une colonne, un alias SQL permet de lui donner le nom attendu. Le contrôleur JSON pourra utiliser ces lignes directement.</p>
     </>},
-    Book.Section{"compilation", "Diagnostiquer une colonne inconnue", <>
-      <p>Lancez <code>scripts/bwf check</code> après avoir modifié un bloc SQL. Bwf prépare une base temporaire à partir des migrations du projet et y analyse les requêtes. Si une colonne est inconnue, comparez son nom au schéma migré puis relancez la vérification. Le chemin du bloc indiqué dans le diagnostic ramène à la source Bend.</p>
+    Book.Section{"compilation", "Provoquer une erreur pendant qu’elle coûte peu", <>
+      <p>Dans une copie de travail, remplacez provisoirement <code>author_id</code> par <code>author_idx</code> dans la projection ci-dessus et lancez <code>scripts/bwf check</code>. Bwf fait analyser le SQL par PostgreSQL dans une base de compilation préparée à partir des migrations. Le nom inconnu est donc découvert avant qu’un lecteur appelle l’API.</p>
+      <p>Remettez <code>author_id</code> et relancez la vérification. Cela illustre les deux responsabilités du programme. La compilation peut retrouver une colonne dans le schéma. Seule la lecture au moment de la requête peut dire si l’article ou le compte recherché existe.</p>
     </>}
   ]}
 
 def sessions() -> Book.Chapter:
   Book.Chapter{Api.ChapterSlugSegment{"sessions", Unit{}}, "Sessions et autorisation",
-    "Identifiez le lecteur d’une requête et limitez une écriture à l’auteur de l’article.", [
-    Book.Section{"acces", "Choisir le contexte de l’action", <>
-      <p>Déclarez <code>x-bwf-access</code> sur l’opération. <code>public</code> convient à la sonde de santé. <code>visitor</code> permet de personnaliser un flux pour un lecteur déjà connecté. <code>session</code> fournit le contexte utilisé par le formulaire de connexion. <code>signed-in</code> exige un utilisateur connecté, par exemple pour ouvrir l’éditeur.</p>
+    "Ouvrez le même billet dans votre fenêtre d’auteur et dans une fenêtre privée. Le texte est public dans les deux. Le bouton « Edit article » apparaît pour son auteur. Comment une seule adresse peut-elle donner ces deux pages ?", [
+    Book.Section{"acces", "Ce que l’action doit savoir du visiteur", <>
+      <p>Sur une première visite, le serveur peut déjà afficher un article. Si le navigateur envoie un cookie de session, le serveur peut aussi retrouver l’identité de son lecteur. Le contrat indique avec <code>x-bwf-access</code> quelles informations chaque action attend.</p>
+      <p>La sonde de santé utilise <code>public</code>. Une lecture personnalisable peut utiliser <code>visitor</code>. Le formulaire de connexion utilise une session pour préparer sa soumission. L’éditeur exige <code>signed-in</code>, car un article à publier doit pouvoir être attribué à quelqu’un. En lisant le contrat, vous savez donc déjà quelles actions un visiteur peut essayer.</p>
     </>},
-    Book.Section{"connexion", "Suivre une connexion", <>
-      <p>Le contrôleur <code>Web/Controller/Account/Login.bend</code> charge le hash correspondant à l’adresse normalisée puis appelle <code>Auth.verify</code>. En cas de succès, la réponse suivante associe l’utilisateur à la session et redirige vers l’accueil. Le navigateur reçoit le nouveau cookie.</p>
+    Book.Section{"connexion", "Du formulaire de connexion au prochain clic", <>
+      <p>Dans <code>Web/Controller/Account/Login.bend</code>, le Journal cherche le compte par adresse et compare le mot de passe à l’empreinte stockée avec <code>Auth.verify</code>. Une vérification réussie mène à cette réponse.</p>
       <pre><code>{"Api.Login303{Contract.SignIn{context, id, Api.target_home(None{}, None{}, None{})}}"}</code></pre>
+      <p><code>id</code> désigne le compte identifié. <code>SignIn</code> l’associe à la session et la réponse dirige le navigateur vers l’accueil. Lors du GET suivant, le cookie permet au serveur de retrouver ce lecteur sans lui redemander son mot de passe à chaque clic.</p>
     </>},
-    Book.Section{"auteur", "Vérifier la propriété de la ressource", <>
-      <p>Le contexte <code>Controller.SignedIn</code> donne l’identité du lecteur. Dans <code>Web/Controller/Articles/Create.bend</code>, la requête de modification filtre aussi sur l’auteur. Pour tester cette règle, publiez avec un premier compte puis tentez l’édition depuis un second compte. Le premier auteur doit retrouver le contenu original.</p>
+    Book.Section{"auteur", "Réserver la modification à la bonne personne", <>
+      <p>Toute personne connectée peut écrire un article. Pour modifier celui qui est ouvert, il faut aussi en être l’auteur. Dans <code>Web/Controller/Articles/Create.bend</code>, cherchez la condition de la requête d’édition.</p>
+      <pre><code>{"WHERE slug = ${slug} AND author_id = ${author}"}</code></pre>
+      <p>Le slug vient de l’adresse, l’auteur de la session. Les deux doivent correspondre à la même ligne. Dans votre fenêtre privée, connectez-vous avec un second compte et relisez le premier billet. Vous pouvez le commenter. La possibilité de l’éditer appartient toujours au premier compte.</p>
     </>}
   ]}
 
