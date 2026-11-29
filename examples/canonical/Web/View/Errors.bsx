@@ -1,0 +1,33 @@
+import Base
+import ../../Application/Journal.openapi.yaml as Api
+import Bwf.ErrorPage as ErrorPage
+import Bwf.Html as Html
+import Bwf.Text as Text
+
+def not_found() -> Html.Html:
+  <>
+    <head><title>Page not found · Journal</title></head>
+    <section class="journal-hero">
+      <h1>Page not found</h1>
+      <a href={url("/")}>Back to the Journal</a>
+    </section>
+  </>
+
+def unavailable() -> Html.Html:
+  <html lang="en">
+    <head>
+      <meta charset="utf-8" />
+      <meta name="viewport" content="width=device-width, initial-scale=1" />
+      <title>Journal unavailable</title>
+    </head>
+    <body>
+      <main>
+        <h1>The Journal is temporarily unavailable</h1>
+        <p>Try again in a moment.</p>
+        <a href={url("/")}>Back to the Journal</a>
+      </main>
+    </body>
+  </html>
+
+def views() -> ErrorPage.Views:
+  ErrorPage.Views{Some{not_found()}, Some{unavailable()}}

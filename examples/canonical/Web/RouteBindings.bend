@@ -3,6 +3,7 @@ import ../Application/Journal.openapi.yaml as Api
 import Bwf.Http as Http
 import Bwf.Controller as Controller
 import Bwf.Router as Router
+import ./View/Errors.bsx as Errors
 import ./Controller/Account/Login/Show.bend as LoginShow
 import ./Controller/Account/Login/Submit.bend as LoginSubmit
 import ./Controller/Account/Logout.bend as AccountLogout
@@ -63,4 +64,4 @@ def handler(op: Api.Operation) -> Api.Handler(op):
     case Api.OnUnfollow{}: Unfollow.action
 
 def app(config: Controller.Config, request: Http.Request) -> IO(Http.Response):
-  Router.dispatch(~Layout.default_layout, Api.mount(~handler), config, request)
+  Router.dispatch_with_errors(~Layout.default_layout, Errors.views(), Api.mount(~handler), config, request)

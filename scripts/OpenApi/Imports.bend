@@ -7,6 +7,7 @@ def libraries(+root: String) -> Doc.Fields:
   [("Text",Json.Str{root ++ "/libs/http/Text.bend"}),("Url",Json.Str{root ++ "/libs/openapi/Url.bend"}),
    ("Route",Json.Str{root ++ "/src/Bwf/Route.bend"}),("Contract",Json.Str{root ++ "/src/Bwf/Contract.bend"}),
    ("Controller",Json.Str{root ++ "/src/Bwf/Controller.bend"}),("Router",Json.Str{root ++ "/src/Bwf/Router.bend"}),
+   ("Action",Json.Str{root ++ "/src/Bwf/Action.bend"}),("ErrorPage",Json.Str{root ++ "/src/Bwf/ErrorPage.bend"}),("Sql",Json.Str{root ++ "/libs/sql/Sql.bend"}),
    ("Http",Json.Str{root ++ "/libs/http/Http.bend"}),("Html",Json.Str{root ++ "/libs/html/Html.bend"}),("Json",Json.Str{root ++ "/libs/json/Json.bend"})]
 
 def relative(xs: Doc.Fields, +dir: String) -> Doc.Fields:

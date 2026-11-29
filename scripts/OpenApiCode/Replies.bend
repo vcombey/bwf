@@ -105,13 +105,27 @@ def negotiated_variant(tag: String, status: String, headers: String, code: Strin
   field = "body: Contract.NegotiatedBody(representation, Html.Html, " ++ typ ++ ")"
   Json.Arr{List.append(&2,Json.Json,Doc.items(variant(Body{field,"body",expr},tag,status,headers,False{})),[Json.Boolean{True{}}])}
 
+def default_body(media: String, tag: String, body: String) -> String:
+  match media:
+    case "text/plain": tag ++ "{ErrorPage.message(" ++ body ++ ")}"
+    case "text/html": tag ++ "{ErrorPage.view(ErrorPage.defaults(), " ++ body ++ ")}"
+    case "": tag ++ "{}"
+    case _: ""
+
+def default_error(tag: String, +code: String, media: String, header: String, +row: Json.Json) -> Json.Json:
+  standard = (String.eq(code, "404") || String.eq(code, "500")) && String.is_empty(header)
+  body = Text.choose(String, String.eq(code, "404"), "ErrorPage.NotFound{}", "ErrorPage.Internal{}")
+  +value = default_body(media, tag, body)
+  Text.choose(Json.Json, standard && Bool.not(String.is_empty(value)),
+    Json.Arr{List.append(&2, Json.Json, Doc.items(row), [Json.Boolean{False{}}, Json.Str{code}, Json.Str{value}])}, row)
+
 def response_variants(+tag: String, +sn: String, +hn: String, +code: String, +media: String, +typ: String, +encoder: String, htmx: Bool) -> List<&2, Json.Json>:
   match media:
     case "html-json":
       +page = negotiated_variant(tag,sn,hn,code,typ,encoder,False{})
       Lex.select(List<&2, Json.Json>,htmx,_ => [negotiated_variant(tag ++ "Fragment",sn,hn,code,typ,encoder,True{}),page],_ => [page])
     case +other:
-      page = variant(body(other,code,typ,encoder),tag,sn,hn,String.eq(other,"redirect"))
+      page = default_error(tag,code,other,hn,variant(body(other,code,typ,encoder),tag,sn,hn,String.eq(other,"redirect")))
       html_variants(htmx && String.eq(other,"text/html"),tag,sn,hn,code,page)
 
 def output(+tag: String, +key: String, codes: List<&2, String>, +headers: List<&2, P.Parameter>, +media: String, typ: String, encoder: String, htmx: Bool) -> Json.Json:

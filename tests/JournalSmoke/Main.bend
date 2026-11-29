@@ -36,6 +36,22 @@ def allowed(header: String) -> Bool:
   Nat.is_eq(List.length(&2, String, trimmed), 3n) && List.contains(~String, ~String.eq, trimmed, "GET") &&
     List.contains(~String, ~String.eq, trimmed, "HEAD") && List.contains(~String, ~String.eq, trimmed, "POST")
 
+def error_pages(+guest: C.Client) -> IO(Unit):
+  do IO<Unit>:
+    +missing : C.Reply <- C.get(guest, "/does-not-exist", "404")
+    Probe.expect(String.eq(C.header(missing, "vary"), "Accept") && String.contains(C.body(missing), "<title>Page not found · Journal</title>"), "Expected the Journal 404 view")
+    +json : C.Reply <- C.request_with_headers(guest, "GET", "/does-not-exist", [], ["Accept: application/json"], "404")
+    Probe.expect(String.eq(C.header(json, "content-type"), "application/json; charset=utf-8") &&
+      String.eq(C.body(json), "{\"statusCode\":404,\"message\":\"Not found\"}"), "Expected a JSON 404")
+    plain : C.Reply <- C.request_with_headers(guest, "GET", "/does-not-exist", [], ["Accept: text/plain"], "404")
+    Probe.expect(String.eq(C.body(plain), "Not found"), "Expected a plain-text fallback")
+    empty : C.Reply <- C.request_with_headers(guest, "GET", "/does-not-exist", [], ["Accept: application/xml"], "404")
+    Probe.expect(String.is_empty(C.body(empty)), "Expected a 404 with an empty body")
+    +failure : C.Reply <- C.get(guest, "/login", "500")
+    +page : String = C.body(failure)
+    Probe.expect(String.contains(page, "<title>Journal unavailable</title>") &&
+      Bool.not(String.contains(page, "Main navigation")) && String.eq(C.header(failure, "vary"), "Accept"), "Expected the standalone Journal 500 view")
+
 def offline(+guest: C.Client) -> IO(Unit):
   do IO<Unit>:
     +health : C.Reply <- C.get(guest, "/healthz", "200")
@@ -69,13 +85,12 @@ def offline(+guest: C.Client) -> IO(Unit):
     Probe.expect(String.eq(C.header(css, "content-type"), "text/css; charset=utf-8") && String.contains(styles, ".flex{display:flex}") &&
       String.contains(styles, ".gap-6{") && String.contains(styles, ".whitespace-pre-wrap{white-space:pre-wrap}") &&
       Bool.not(String.contains(styles, "@import \"tailwindcss")), "Unexpected Tailwind stylesheet")
-    _ : C.Reply <- C.get(guest, "/does-not-exist", "404")
+    error_pages(guest)
     method : C.Reply <- C.request(guest, "PUT", "/login", [], "405")
     Probe.expect(allowed(C.header(method, "allow")), "Invalid Allow header")
     +redirect : C.Reply <- C.get(guest, "/articles/new", "303")
     no_cookie(redirect)
     Probe.expect(String.eq(C.header(redirect, "location"), "/login"), "Expected login redirect")
-    _ : C.Reply <- C.get(guest, "/login", "500")
     unavailable : C.Reply <- C.request_with_headers(guest, "GET", "/article/unknown", [], ["Accept: application/xml"], "406")
     Probe.expect(String.eq(C.header(unavailable, "vary"), "Accept"), "Expected negotiation before opening a database session")
     IO.print("PASS routing, HEAD and session-free endpoints with PostgreSQL unavailable")

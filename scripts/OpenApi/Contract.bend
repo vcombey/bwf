@@ -27,17 +27,34 @@ def declarations(xs: List<&2,Json.Json>, +col: Nat) -> List<&2,String>:
     case Nil{}: []
     case row <> rest: Doc.text(S.at(row,col)) <> declarations(rest,col)
 
+def default_error(rows: List<&2, Json.Json>, +code: String) -> String:
+  match rows:
+    case Nil{}: ""
+    case +row <> rest:
+      Text.choose(String, String.eq(Doc.text(S.at(row, 3n)), code), Doc.text(S.at(row, 4n)), default_error(rest, code))
+
+def action_helpers(+family: String, +reply: String, indexed: Bool, +rows: List<&2, Json.Json>) -> String:
+  +failure = default_error(rows, "500")
+  +missing = default_error(rows, "404")
+  +params = Text.choose(String, indexed, "-representation: Contract.Representation, -A: Data, ", "-A: Data, ")
+  +typ = "Action.Task<" ++ reply ++ ", A>"
+  +args = reply ++ ", A, query, "
+  Text.choose(String, String.is_empty(failure), "",
+    "\n\ndef attempt_" ++ family ++ "(" ++ params ++ "query: IO(Sql.Outcome(A))) -> " ++ typ ++ ":\n  Action.attempt(" ++ args ++ failure ++ ")" ++
+    Text.choose(String, String.is_empty(missing), "",
+      "\n\ndef require_" ++ family ++ "(" ++ params ++ "query: IO(Sql.Outcome(Maybe<&2, A>))) -> " ++ typ ++ ":\n  Action.require(" ++ args ++ missing ++ ", " ++ failure ++ ")"))
+
 def families(xs: Doc.Fields) -> List<&2,Json.Json>:
   match xs:
-    case (key,Json.Arr{+rows}) <> tail:
+    case (+key,Json.Arr{+rows}) <> tail:
       +name = key ++ "Response"
       +negotiated = Responses.negotiated(rows)
       index = Text.choose(String, negotiated, "<-representation: Contract.Representation> is Type:\n", " is Data:\n")
       typ = "type " ++ name ++ index ++ String.join(declarations(rows,0n),"\n")
       media = Text.choose(String, negotiated, "representation: Contract.Representation, ", "")
-      reply = name ++ Text.choose(String, negotiated, "<representation>", "")
+      +reply = name ++ Text.choose(String, negotiated, "<representation>", "")
       fn = "def render_" ++ name ++ "(" ++ media ++ "response: " ++ reply ++ ") -> IO(Controller.Response):\n  match response:\n" ++ String.join(declarations(rows,1n),"\n")
-      Json.Str{typ} <> Json.Str{fn} <> families(tail)
+      Json.Str{typ} <> Json.Str{fn ++ action_helpers(key, reply, negotiated, rows)} <> families(tail)
     case _: []
 
 def redirects(xs: List<&2,Json.Json>) -> Bool:

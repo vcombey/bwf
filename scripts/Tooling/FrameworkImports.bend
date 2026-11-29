@@ -20,6 +20,8 @@ def public_path(name: String) -> String:
     case "Auth": "src/Bwf/Auth.bend"
     case "Contract": "src/Bwf/Contract.bend"
     case "Controller": "src/Bwf/Controller.bend"
+    case "ErrorPage": "src/Bwf/ErrorPage.bend"
+    case "Action": "src/Bwf/Action.bend"
     case "Route": "src/Bwf/Route.bend"
     case "Router": "src/Bwf/Router.bend"
     case "Server": "src/Bwf/Server.bend"

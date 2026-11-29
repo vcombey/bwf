@@ -1,5 +1,7 @@
 import Base
 import ./LiveView.bend as LiveView
+import ./ErrorPage.bend as ErrorPage
+import ../../libs/http/Accept.bend as Accept
 import ../../libs/http/Text.bend as Text
 import ../../libs/http/Http.bend as Http
 import ../../libs/html/Html.bend as Html
@@ -24,6 +26,7 @@ type Response is Data:
   Page{body: Html.Html, headers: List<&2, Text.Field>, csrf: Maybe<&2, String>}
   Fragment{body: Html.Html, headers: List<&2, Text.Field>, csrf: Maybe<&2, String>}
   WithStatus{status: U32, response: Response}
+  FrameworkError{error: ErrorPage.Error, headers: List<&2, Text.Field>, csrf: Maybe<&2, String>}
   Raw{response: Http.Response}
 
 def render(view: Html.Html) -> Response:
@@ -44,32 +47,6 @@ def at_status(status: U32, response: Http.Response) -> Http.Response:
 
 def prepare_page(layout: Html.Html -> Html.Html, view: Html.Html, csrf: Maybe<&2, String>) -> Html.Html:
   Html.document(Csrf.protect_page(csrf, Html.apply_layout(layout, view)))
-
-def finish(~layout: Html.Html -> Html.Html, response: Response) -> Http.Response:
-  match response:
-    case WithStatus{status, inner}: at_status(status, finish(~layout, inner))
-    case Page{body, headers, csrf}:
-      Http.with_headers(headers, Http.html(200, Html.render(prepare_page(layout, body, csrf))))
-    case Fragment{body, headers, csrf}: Http.with_headers(headers, Http.html(200, Html.render(Csrf.protect_page(csrf, body))))
-    case Raw{wire}: wire
-
-def finish_live(~layout: Html.Html -> Html.Html, response: Response) -> IO(Http.Response):
-  match response:
-    case WithStatus{status, inner}:
-      do IO<Http.Response>:
-        wire : Http.Response <- finish_live(~layout, inner)
-        return at_status(status, wire)
-    case Page{body, headers, csrf}:
-      do IO<Http.Response>:
-        wire : Http.Response <- LiveView.render("", prepare_page(layout, body, csrf))
-        return Http.with_headers(headers, wire)
-    case Fragment{body, headers, csrf}:
-      do IO<Http.Response>:
-        wire : Http.Response <- LiveView.render("", Csrf.protect_page(csrf, body))
-        return Http.with_headers(headers, wire)
-    case Raw{wire}:
-      do IO<Http.Response>:
-        return wire
 
 def split_vary(+field: Text.Field, tail: List<&2, String> & List<&2, Text.Field>) -> List<&2, String> & List<&2, Text.Field>:
   Text.Field{name, value} = field
@@ -114,6 +91,7 @@ def with_header(field: Text.Field, response: Response) -> Response:
     case WithStatus{status, inner}: WithStatus{status, with_header(field, inner)}
     case Page{body, headers, csrf}: Page{body, response_header(field, headers), csrf}
     case Fragment{body, headers, csrf}: Fragment{body, response_header(field, headers), csrf}
+    case FrameworkError{error, headers, csrf}: FrameworkError{error, response_header(field, headers), csrf}
     case Raw{Http.Response{status, headers, body}}: raw(Http.Response{status, response_header(field, headers), body})
 
 def response_headers(response: Response) -> List<&2, Text.Field>:
@@ -121,6 +99,7 @@ def response_headers(response: Response) -> List<&2, Text.Field>:
     case WithStatus{_, inner}: response_headers(inner)
     case Page{body, headers, csrf}: headers
     case Fragment{body, headers, csrf}: headers
+    case FrameworkError{_, headers, _}: headers
     case Raw{Http.Response{status, headers, body}}: headers
 
 def has_session_cookie(response: Response) -> Bool:
@@ -131,7 +110,50 @@ def with_csrf(token: Maybe<&2, String>, response: Response) -> Response:
     case WithStatus{status, inner}: WithStatus{status, with_csrf(token, inner)}
     case Page{body, headers, old}: Page{body, headers, token}
     case Fragment{body, headers, old}: Fragment{body, headers, token}
+    case FrameworkError{error, headers, _}: FrameworkError{error, headers, token}
     case Raw{wire}: raw(wire)
+
+def finish_error(layout: Html.Html -> Html.Html, views: ErrorPage.Views, +request_headers: List<&2, Text.Field>,
+                 error: ErrorPage.Error, headers: List<&2, Text.Field>, csrf: Maybe<&2, String>) -> Http.Response:
+  Http.with_headers(response_header(Text.Field{"Vary", "Accept"}, headers),
+    ErrorPage.render(Accept.preferred(request_headers), error, views, request_headers,
+      kind => view => Http.html(ErrorPage.status(kind), Html.render(prepare_page(layout, view, csrf)))))
+
+def finish_with_errors(~layout: Html.Html -> Html.Html, +views: ErrorPage.Views, +request_headers: List<&2, Text.Field>, response: Response) -> Http.Response:
+  match response:
+    case WithStatus{status, inner}: at_status(status, finish_with_errors(~layout, views, request_headers, inner))
+    case Page{body, headers, csrf}:
+      Http.with_headers(headers, Http.html(200, Html.render(prepare_page(layout, body, csrf))))
+    case Fragment{body, headers, csrf}: Http.with_headers(headers, Http.html(200, Html.render(Csrf.protect_page(csrf, body))))
+    case FrameworkError{error, headers, csrf}: finish_error(layout, views, request_headers, error, headers, csrf)
+    case Raw{wire}: wire
+
+def finish_live_with_errors(~layout: Html.Html -> Html.Html, +views: ErrorPage.Views, +request_headers: List<&2, Text.Field>, response: Response) -> IO(Http.Response):
+  match response:
+    case WithStatus{status, inner}:
+      do IO<Http.Response>:
+        wire : Http.Response <- finish_live_with_errors(~layout, views, request_headers, inner)
+        return at_status(status, wire)
+    case Page{body, headers, csrf}:
+      do IO<Http.Response>:
+        wire : Http.Response <- LiveView.render("", prepare_page(layout, body, csrf))
+        return Http.with_headers(headers, wire)
+    case Fragment{body, headers, csrf}:
+      do IO<Http.Response>:
+        wire : Http.Response <- LiveView.render("", Csrf.protect_page(csrf, body))
+        return Http.with_headers(headers, wire)
+    case FrameworkError{error, headers, csrf}:
+      do IO<Http.Response>:
+        return finish_error(layout, views, request_headers, error, headers, csrf)
+    case Raw{wire}:
+      do IO<Http.Response>:
+        return wire
+
+def finish(~layout: Html.Html -> Html.Html, response: Response) -> Http.Response:
+  finish_with_errors(~layout, ErrorPage.defaults(), [], response)
+
+def finish_live(~layout: Html.Html -> Html.Html, response: Response) -> IO(Http.Response):
+  finish_live_with_errors(~layout, ErrorPage.defaults(), [], response)
 
 def session_cookie(+session: Session.Session, secure: Bool, +response: Response) -> Response:
   Text.choose(Response, has_session_cookie(response), response,
@@ -168,7 +190,7 @@ def login_redirect(config: Config) -> Response:
   raw(Http.redirect(login_path))
 
 def server_error() -> Response:
-  text(500, "Request failed")
+  FrameworkError{ErrorPage.Internal{}, [], None{}}
 
 def text_result(result: Result<&2, &2, String, String>, response: String -> Response) -> Response:
   match result:

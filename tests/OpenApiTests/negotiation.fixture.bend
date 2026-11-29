@@ -4,6 +4,8 @@ import ../../../libs/html/Html.bend as Html
 import ../../../libs/http/Accept.bend as Accept
 import ../../../libs/http/Http.bend as Http
 import ../../../libs/http/Text.bend as Text
+import ../../../libs/sql/Sql.bend as Sql
+import ../../../src/Bwf/Action.bend as Action
 import ../../../src/Bwf/Controller.bend as Controller
 import ../../../src/Bwf/RefreshStream.bend as RefreshStream
 
@@ -70,6 +72,46 @@ def check_standalone() -> IO(Unit):
     expect(String.contains(escaped, "<title>Default</title>") && String.contains(escaped, "<body>&lt;html&gt;</body>"))
     expect(String.contains(siblings, "<title>Default</title>") && String.contains(siblings, "<body><html></html><section></section></body>"))
 
+def optional(result: Sql.Outcome(Maybe<&2, String>)) -> IO(Sql.Outcome(Maybe<&2, String>)):
+  do IO<Sql.Outcome(Maybe<&2, String>)>:
+    return result
+
+def reply(value: Api.PreviewResponse<Accept.Json{}>) -> IO(Http.Response):
+  do IO<Http.Response>:
+    response : Controller.Response <- Api.render_PreviewResponse(Accept.Json{}, value)
+    return Controller.finish(~layout, response)
+
+def required(result: Sql.Outcome(Maybe<&2, String>)) -> IO(Http.Response):
+  do IO<Http.Response>:
+    value : Api.PreviewResponse<Accept.Json{}> <- Action.run(Api.PreviewResponse<Accept.Json{}>,
+      do Action.Task<Api.PreviewResponse<Accept.Json{}>, Api.PreviewResponse<Accept.Json{}>>:
+        text : String <- Api.require_Preview(Accept.Json{}, String, optional(result))
+        return Api.Preview200{text, Api.Preview200Headers{Api.Preview200HeadersVaryValue{"Origin", Unit{}}}})
+    reply(value)
+
+def can_be_missing() -> IO(Http.Response):
+  do IO<Http.Response>:
+    value : Api.PreviewResponse<Accept.Json{}> <- Action.run(Api.PreviewResponse<Accept.Json{}>,
+      do Action.Task<Api.PreviewResponse<Accept.Json{}>, Api.PreviewResponse<Accept.Json{}>>:
+        text : Maybe<&2, String> <- Api.attempt_Preview(Accept.Json{}, Maybe<&2, String>, optional(Done{None{}}))
+        return Api.Preview200{Text.value_or(text, "optional"), Api.Preview200Headers{Api.Preview200HeadersVaryValue{"Origin", Unit{}}}})
+    reply(value)
+
+def check_error(response: Http.Response, code: U32, expected: String) -> IO(Unit):
+  Http.Response{status, _, text} = response
+  expect(U32.is_eq(status, code) && String.eq(text, expected))
+
+def check_actions() -> IO(Unit):
+  do IO<Unit>:
+    present : Http.Response <- required(Done{Some{"found"}})
+    check_error(present, 200, "\"found\"")
+    missing : Http.Response <- required(Done{None{}})
+    check_error(missing, 404, "Not found")
+    failed : Http.Response <- required(Fail{"simulated query failure"})
+    check_error(failed, 500, "Request failed")
+    skipped : Http.Response <- can_be_missing()
+    check_error(skipped, 200, "\"optional\"")
+
 def main() -> IO(Unit):
   do IO<Unit>:
     fragment : Http.Response <- request([Text.Field{"hx-request", "true"}])
@@ -81,4 +123,5 @@ def main() -> IO(Unit):
     replay : Http.Response <- request(RefreshStream.original_fields(Http.Request{"GET", "/_bwf/live", [], [Text.Field{"accept", "application/json"}], ""}))
     check(replay, "text/html", document())
     check_standalone()
+    check_actions()
     IO.print("PASS negotiation for HTML, fragments, history restore, JSON and Auto Refresh")

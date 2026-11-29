@@ -127,3 +127,11 @@ def preferred_fields(requested: List<&2, String>) -> Maybe<&2, Representation>:
 
 def preferred(headers: List<&2, Text.Field>) -> Maybe<&2, Representation>:
   preferred_fields(values(headers))
+
+def positive(value: Score) -> Bool:
+  Score{_, q} = value
+  U32.is_gt(q, 0)
+
+def allows_plain(headers: List<&2, Text.Field>) -> Bool:
+  items = ranges(split(String.join(values(headers), ","), ','))
+  positive(score(items, "text/plain", "text/*", Score{0, 0}))

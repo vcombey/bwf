@@ -65,6 +65,29 @@ Donnez à la vue un unique élément racine `<html>` pour définir son propre do
 
 Renvoyez cette vue dans le constructeur `text/html` du statut déclaré dans OpenAPI ou avec `Controller.render(view)`. Le choix du fragment HTMX reste explicite. [Vue Swagger](../src/Bwf/SwaggerUi.bsx)
 
+### Personnaliser les pages d’erreur
+
+`Router.dispatch` fournit une page HTML autonome pour une route inconnue et pour les erreurs internes traitées par Bwf. Pour définir les vues de l’application, utilisez `Router.dispatch_with_errors` au montage des routes.
+
+```bend
+Router.dispatch_with_errors(~Layout.default_layout,
+  ErrorPage.Views{Some{Views.not_found()}, Some{Views.unavailable()}},
+  Api.mount(~handler), config, request)
+```
+
+Importez `Bwf.ErrorPage`. Utilisez `None{}` pour garder la vue intégrée d’un statut. Une vue personnalisée suit la règle ordinaire du layout. Le Journal utilise son layout pour le `404` et une page autonome pour le `500`. [Vues d’erreur du Journal](../examples/canonical/Web/View/Errors.bsx) · [Montage des routes](../examples/canonical/Web/RouteBindings.bend)
+
+Si `Accept` préfère JSON, Bwf renvoie un objet avec `statusCode` et `message`. Si le client refuse HTML et JSON, Bwf renvoie le message en `text/plain` quand ce format est accepté, puis un corps vide dans les autres cas. Toutes les variantes conservent le statut et portent `Vary: Accept`. Les réponses produites par une action suivent les formats d’OpenAPI. Vous pouvez réutiliser les mêmes vues BSX dans les constructeurs déclarés avec `text/html`. [ADR sur les réponses d’erreur](adr/0007-reponses-erreur-du-framework.md)
+
+### Traiter une lecture SQL dans une action
+
+Utilisez `Action.run` et un bloc `do Action.Task` pour enchaîner des lectures et arrêter l’action sur une réponse typée. OpenAPI génère `attempt_<famille>` à partir d’une réponse `500` compatible et `require_<famille>` lorsque le `404` est également déclaré. Les raccourcis générés prennent en charge les réponses exactes sans en-têtes déclarés, avec un corps `text/plain`, `text/html` ou vide.
+
+- `attempt` extrait la valeur d’une requête réussie. `None{}` et `[]` restent des valeurs valides. Un échec SQL produit la réponse `500` déclarée et journalise le détail.
+- `require` traite une lecture facultative dont l’action a besoin. `Some{value}` fournit la valeur à la suite de l’action. `None{}` produit le `404` déclaré et une erreur SQL produit le `500` déclaré.
+
+Pour un schéma d’erreur spécifique, importez `Bwf.Action` et passez vos propres réponses typées à `Action.attempt` ou à `Action.require`. [Lecture d’un article](../examples/canonical/Web/Controller/Articles/Show.bend) · [Lecture d’un profil](../examples/canonical/Web/Controller/Profiles/Show.bend)
+
 ## Liens et formulaires dans une vue
 
 ```jsx

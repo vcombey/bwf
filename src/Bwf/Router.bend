@@ -4,6 +4,7 @@ import ../../libs/http/Http.bend as Http
 import ../../libs/html/Html.bend as Html
 import ./Route.bend as Route
 import ./Controller.bend as Controller
+import ./ErrorPage.bend as ErrorPage
 
 type Endpoint is Type:
   Endpoint{method: String, pattern: String, run: Controller.Config -> List<&2, Text.Field> -> Http.Request -> IO(Controller.Response)}
@@ -17,7 +18,7 @@ type Selection is Type:
   Alternatives{methods: List<&2, String>, head: Maybe<&1, Unit -> IO(Controller.Response)>}
 
 def not_found() -> Controller.Response:
-  Controller.text(404, "Not found")
+  Controller.FrameworkError{ErrorPage.NotFound{}, [], None{}}
 
 def decoded(~A: Data, handler: Controller.Config -> A -> Http.Request -> IO(Controller.Response), result: Result<&2, &2, String, A>, config: Controller.Config, request: Http.Request) -> IO(Controller.Response):
   match result:
@@ -151,7 +152,10 @@ def select(routes: List<&1, Candidate>, method: String) -> IO(Controller.Respons
     case Candidate{verb, +pattern, run} <> rest:
       respond(select_method(Candidate{verb, pattern, run} <> rest, pattern, method))
 
-def dispatch(~layout: Html.Html -> Html.Html, endpoints: List<&1, Endpoint>, config: Controller.Config, +request: Http.Request) -> IO(Http.Response):
+def dispatch_with_errors(~layout: Html.Html -> Html.Html, views: ErrorPage.Views, endpoints: List<&1, Endpoint>, config: Controller.Config, +request: Http.Request) -> IO(Http.Response):
   do IO<Http.Response>:
     response : Controller.Response <- select(candidates(endpoints, config, request, String.split(Http.request_path(request), '/')), Http.request_method(request))
-    Controller.finish_live(~layout, response)
+    Controller.finish_live_with_errors(~layout, views, Http.request_headers(request), response)
+
+def dispatch(~layout: Html.Html -> Html.Html, endpoints: List<&1, Endpoint>, config: Controller.Config, request: Http.Request) -> IO(Http.Response):
+  dispatch_with_errors(~layout, ErrorPage.defaults(), endpoints, config, request)

@@ -20,6 +20,10 @@ Le document qui décrit un ensemble de **routes** d’une application Bwf et pr�
 
 La réponse d’une **route** dont le **contrat OpenAPI** propose plusieurs représentations pour un même statut. La requête indique laquelle le client préfère recevoir.
 
+### Réponse d’erreur du framework
+
+Une réponse HTTP que Bwf construit pour un échec de routage ou un incident interne qu’il traite.
+
 ## Vues
 
 ### Layout persistant
