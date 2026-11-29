@@ -66,15 +66,6 @@ def handler(op: Api.Operation) -> Api.Handler(op):
     case Api.OnFollow{}: Follow.action
     case Api.OnUnfollow{}: Unfollow.action
 
-def watch(op: Api.Operation) -> Api.Watch(op):
-  match op:
-    case Api.OnHome{}: ArticleIndex.watch
-    case Api.OnArticle{}: ArticleShow.watch
-    case Api.OnArticleAlias{}: ArticleAliasShow.watch
-    case Api.OnProfile{}: ProfileShow.watch
-    case Api.OnProfileFavorites{}: ProfileFavorites.watch
-    case other: Api.without_watch(other)
-
 def localized(response: Http.Response) -> Http.Response:
   Http.Response{status, +headers, body} = response
   +kind = Text.value_or(Text.lookup(headers, "Content-Type"), "")
@@ -86,7 +77,7 @@ def localized_app(config: Controller.Config, +request: Http.Request) -> IO(Http.
   +locale = I18n.preferred(~Messages.Locale, ~Messages.locale_from_code, Messages.default_locale(), language)
   do IO<Http.Response>:
     response : Http.Response <- Router.dispatch_with_layout(body => Layout.default_layout(locale, body),
-      Errors.views(), Api.mount_with_refresh(~handler, ~watch), config, request)
+      Errors.views(), Api.mount(~handler), config, request)
     return localized(response)
 
 def app(config: Controller.Config, request: Http.Request) -> IO(Http.Response):

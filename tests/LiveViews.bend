@@ -4,7 +4,7 @@ import ../src/Bwf/Controller.bend as Controller
 import ../src/Bwf/AutoRefresh.bsx as Live
 import ../src/Bwf/Contract.bend as Contract
 import ../src/Bwf/RefreshPolicy.bend as Refresh
-import ../libs/json/Json.bend as Json
+import Bwf.Db as Db
 import ../libs/html/Html.bend as Html
 import ../libs/http/Text.bend as Text
 import ../libs/http/Http.bend as Http
@@ -23,13 +23,13 @@ def comments(db: String) -> IO(Html.Html):
   do IO<Html.Html>:
     IO.print("render comments")
     count <- sql(db) """SELECT count(*) FROM article_comments"""
-    return Live.watch_contents("/comments", show_count(count))
+    return show_count(count)
 
 def articles(db: String) -> IO(Html.Html):
   do IO<Html.Html>:
     IO.print("render articles")
     count <- sql(db) """SELECT count(*) FROM articles"""
-    return Live.watch_fragment("articles", "/articles", show_count(count))
+    return Html.Element{"div", [Text.Field{"id", "articles"}], [show_count(count)]}
 
 def conditional(db: String, enabled: Bool) -> IO(Html.Html):
   match enabled:
@@ -51,48 +51,30 @@ def switchable(+db: String, +slug: String) -> IO(Html.Html):
     IO.print("render conditional")
     enabled <- sql(db) """SELECT EXISTS (SELECT 1 FROM articles WHERE slug = ${slug})"""
     body : Html.Html <- conditional(db, is_enabled(enabled))
-    return Live.watch_fragment("conditional", "/conditional?slug=" ++ Text.encode(slug), body)
+    return Html.Element{"div", [Text.Field{"id", "conditional"}], [body]}
 
-def slug_field(field: Maybe<&2, Json.Json>, body: Maybe<&2, Json.Json>) -> Maybe<&2, String>:
-  match field body:
-    case Some{Json.Str{slug}} Some{Json.Str{_}}: Some{slug}
-    case _ _: None{}
+def article_matches(slug: String, row: Db.Article) -> Bool:
+  String.eq(slug, Db.Article.slug(row))
 
-def article_slug(row: Json.Json) -> Maybe<&2, String>:
-  +fields = row
-  slug_field(Json.field(fields, "slug"), Json.field(fields, "body"))
+def same_parent(slug: String, parent: Sql.Id<"articles">) -> Bool:
+  Sql.Id{id} = parent
+  String.eq(slug, id)
 
-def comment_article_id(field: Maybe<&2, Json.Json>) -> Maybe<&2, Sql.Id<"articles">>:
-  match field:
-    case Some{Json.Str{id}}: Some{Sql.Id{id}}
-    case _: None{}
-
-def comment_article(row: Json.Json) -> Maybe<&2, Sql.Id<"articles">>:
-  comment_article_id(Json.field(row, "article_id"))
-
-def article_id_matches(slug: String, id: Sql.Id<"articles">) -> Bool:
-  Sql.Id{value} = id
-  String.eq(slug, value)
-
-def ArticleChanges() -> Data:
-  List<&2, Refresh.Change<"articles", String>>
-
-def CommentChanges() -> Data:
-  List<&2, Refresh.Change<"article_comments", Sql.Id<"articles">>>
+def comment_matches(slug: String, row: Db.ArticleComment) -> Bool:
+  same_parent(slug, Db.ArticleComment.article_id(row))
 
 def SelectedChanges() -> Data:
-  Sql.Pair(ArticleChanges, CommentChanges)
+  Sql.Pair(Db.change_list(Db.table.Article{}), Db.change_list(Db.table.ArticleComment{}))
 
 def selected_refresh(+slug: String, changes: SelectedChanges) -> Bool:
   (articles, comments) = changes
-  Refresh.any_change(~"articles", ~String, ~String, ~String.eq, slug, articles) ||
-    Refresh.any_change(~"article_comments", ~Sql.Id<"articles">, ~String, ~article_id_matches, slug, comments)
+  Db.any_change(~Db.table.Article{}, ~String, ~article_matches, slug, articles) ||
+    Db.any_change(~Db.table.ArticleComment{}, ~String, ~comment_matches, slug, comments)
 
-def selected_policy(slug: String) -> Refresh.Policy:
-  articles = Refresh.changes(~"articles", ~String, ~Refresh.Rows{article_slug})
-  comments = Refresh.changes(~"article_comments", ~Sql.Id<"articles">, ~Refresh.Rows{comment_article})
-  batch = Refresh.both(~ArticleChanges, ~CommentChanges, articles, comments)
-  Refresh.page_with([Refresh.filter_batch(~SelectedChanges, batch, events => selected_refresh(slug, events))])
+def selected_policy(slug: String) -> Refresh.Filter:
+  batch = Refresh.both(~Db.change_list(Db.table.Article{}), ~Db.change_list(Db.table.ArticleComment{}),
+    Db.changes(Db.table.Article{}), Db.changes(Db.table.ArticleComment{}))
+  Refresh.filter_batch(~SelectedChanges, batch, changes => selected_refresh(slug, changes))
 
 def selected(db: String, slug: String) -> IO(Controller.Response):
   do IO<Controller.Response>:
@@ -103,36 +85,52 @@ def selected(db: String, slug: String) -> IO(Controller.Response):
     """
     return Controller.render(show_count(count))
 
-def selected_page(db: String, +slug: String, request: Http.Request) -> IO(Http.Response):
+def selected_page(+db: String, +slug: String, request: Http.Request) -> IO(Http.Response):
   do IO<Http.Response>:
-    response : Controller.Response <- Contract.refresh_with_capture(selected_policy(slug), request, True{}, selected(db, slug))
+    outside <- sql(db) """SELECT count(*) FROM users"""
+    response : Controller.Response <- Live.autoRefreshWith(Controller.Response, selected_policy(slug), Controller.unchanged(), selected(db, slug))
     Controller.finish_live(~layout, response)
 
-def route(+db: String, path: String, slug: String) -> IO(Http.Response):
+def fragment(content: IO(Html.Html)) -> IO(Controller.Response):
+  do IO<Controller.Response>:
+    body : Html.Html <- content
+    return Controller.render_fragment(body)
+
+def home(+db: String) -> IO(Controller.Response):
+  do IO<Controller.Response>:
+    left : Html.Html <- comments(db)
+    right : Html.Html <- articles(db)
+    return Controller.render(Html.Fragment{[Html.Element{"div", [Text.Field{"id", "comments"}], [left]}, right]})
+
+def live(action: IO(Controller.Response)) -> IO(Http.Response):
+  do IO<Http.Response>:
+    response : Controller.Response <- Live.autoRefreshWith(Controller.Response, Refresh.all_changes(_ => True{}), Controller.unchanged(), action)
+    Controller.finish_live(~layout, response)
+
+def route(db: String, path: String, slug: String) -> IO(Http.Response):
   match path:
-    case "/comments":
-      do IO<Http.Response>:
-        content : Html.Html <- comments(db)
-        Controller.finish_live(~layout, Controller.render_fragment(content))
-    case "/articles":
-      do IO<Http.Response>:
-        content : Html.Html <- articles(db)
-        Controller.finish_live(~layout, Controller.render_fragment(content))
-    case "/conditional":
-      do IO<Http.Response>:
-        content : Html.Html <- switchable(db, slug)
-        Controller.finish_live(~layout, Controller.render_fragment(content))
-    case "/":
-      do IO<Http.Response>:
-        left : Html.Html <- comments(db)
-        right : Html.Html <- articles(db)
-        Controller.finish_live(~layout, Controller.render(Html.Fragment{[Html.Element{"head", [], [Html.Element{"title", [], [Html.Text{"Live views"}]}]}, Live.watch_page(), Html.Element{"div", [Text.Field{"id", "comments"}], [left]}, right]}))
+    case "/comments": live(fragment(comments(db)))
+    case "/articles": live(fragment(articles(db)))
+    case "/conditional": live(fragment(switchable(db, slug)))
+    case "/": live(home(db))
     case _:
       do IO<Http.Response>:
         return Http.text(404, "Not found")
 
+def protected_response(allowed: Bool, db: String, slug: String, request: Http.Request) -> IO(Http.Response):
+  match allowed:
+    case True{}: selected_page(db, slug, request)
+    case False{}: IO.pure(Http.Response, Http.text(403, "Access revoked"))
+
+def protected_page(+db: String, +slug: String, +request: Http.Request) -> IO(Http.Response):
+  do IO<Http.Response>:
+    allowed <- sql(db) """SELECT EXISTS (SELECT FROM articles WHERE slug = ${slug})"""
+    protected_response(is_enabled(allowed) && String.eq(Text.value_or(Http.header(request, "x-report-view"), ""), "reader"),
+      db, slug, request)
+
 def at_path(db: String, path: String, slug: String, request: Http.Request) -> IO(Http.Response):
   match path:
+    case "/protected": protected_page(db, slug, request)
     case "/selected": selected_page(db, slug, request)
     case path: route(db, path, slug)
 

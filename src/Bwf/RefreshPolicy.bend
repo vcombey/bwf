@@ -6,41 +6,24 @@ type Change<-table: String, -Row: Data> is Data:
   Update{old: Row, new: Row}
   Delete{old: Row}
 
-type Rows<-table: String, -Row: Data> is Type:
-  Rows{decode: Json.Json -> Maybe<&2, Row>}
-
 type Batch<-Changes: Data> is Type:
   Batch{tables: List<&2, String>, decode: List<&2, Json.Json> -> Maybe<&2, Changes>}
 
 type Filter is Type:
   Filter{tables: List<&2, String>, should_refresh: List<&2, Json.Json> -> Bool}
 
-type Policy is Type:
-  Disabled{}
-  Watch{page: Bool, filters: List<&1, Filter>}
-
-def page_with(filters: List<&1, Filter>) -> Policy:
-  Watch{True{}, filters}
-
-def page() -> Policy:
-  page_with([])
-
-def region() -> Policy:
-  Watch{False{}, []}
-
-def project(-table: String, -Row: Data, rows: Rows<table, Row>, row: Json.Json) -> Maybe<&2, Row>:
-  Rows{decode} = rows
-  decode(row)
+def all_changes(should_refresh: Unit -> Bool) -> Filter:
+  Filter{[], _ => should_refresh(Unit{})}
 
 def decoded_row(-Row: Data, projection: Maybe<&2, Row>) -> Maybe<&2, Maybe<&2, Row>>:
   match projection:
     case Some{value}: Some{Some{value}}
     case None{}: None{}
 
-def decode_row(~table: String, ~Row: Data, ~rows: Rows<table, Row>, field: Maybe<&2, Json.Json>) -> Maybe<&2, Maybe<&2, Row>>:
+def decode_row(-Row: Data, decode: Json.Json -> Maybe<&2, Row>, field: Maybe<&2, Json.Json>) -> Maybe<&2, Maybe<&2, Row>>:
   match field:
     case Some{Json.Null{}}: Some{None{}}
-    case Some{Json.Obj{fields}}: decoded_row(Row, project(table, Row, rows, Json.Obj{fields}))
+    case Some{Json.Obj{fields}}: decoded_row(Row, decode(Json.Obj{fields}))
     case _: None{}
 
 def change_rows(-table: String, -Row: Data, op: Maybe<&2, Json.Json>, old: Maybe<&2, Row>, new: Maybe<&2, Row>) -> Maybe<&2, Change<table, Row>>:
@@ -50,31 +33,31 @@ def change_rows(-table: String, -Row: Data, op: Maybe<&2, Json.Json>, old: Maybe
     case Some{Json.Str{"delete"}} Some{before} None{}: Some{Delete{before}}
     case _ _ _: None{}
 
-def decode_change(~table: String, ~Row: Data, ~rows: Rows<table, Row>, +event: Json.Json) -> Maybe<&2, Change<table, Row>>:
+def decode_change(~Row: Data, ~decode: Json.Json -> Maybe<&2, Row>, -table: String, +event: Json.Json) -> Maybe<&2, Change<table, Row>>:
   do Maybe<&2, Change<table, Row>>:
-    before : Maybe<&2, Row> <- decode_row(~table, ~Row, ~rows, Json.field(event, "old"))
-    after : Maybe<&2, Row> <- decode_row(~table, ~Row, ~rows, Json.field(event, "new"))
+    before : Maybe<&2, Row> <- decode_row(Row, decode, Json.field(event, "old"))
+    after : Maybe<&2, Row> <- decode_row(Row, decode, Json.field(event, "new"))
     change_rows(table, Row, Json.field(event, "op"), before, after)
 
-def decode_changes(~table: String, ~Row: Data, ~rows: Rows<table, Row>, events: List<&2, Json.Json>) -> Maybe<&2, List<&2, Change<table, Row>>>:
+def decode_changes(~Row: Data, ~decode: Json.Json -> Maybe<&2, Row>, -table: String, events: List<&2, Json.Json>) -> Maybe<&2, List<&2, Change<table, Row>>>:
   match events:
     case Nil{}: Some{[]}
     case event <> rest:
       do Maybe<&2, List<&2, Change<table, Row>>>:
-        change : Change<table, Row> <- decode_change(~table, ~Row, ~rows, event)
-        tail : List<&2, Change<table, Row>> <- decode_changes(~table, ~Row, ~rows, rest)
+        change : Change<table, Row> <- decode_change(~Row, ~decode, table, event)
+        tail : List<&2, Change<table, Row>> <- decode_changes(~Row, ~decode, table, rest)
         return change <> tail
 
-def touches(~table: String, ~Row: Data, ~Key: Data, ~relevant: Key -> Row -> Bool, +key: Key, change: Change<table, Row>) -> Bool:
+def touches(~Row: Data, ~Key: Data, ~relevant: Key -> Row -> Bool, -table: String, +key: Key, change: Change<table, Row>) -> Bool:
   match change:
     case Insert{after}: relevant(key, after)
     case Update{before, after}: relevant(key, before) || relevant(key, after)
     case Delete{before}: relevant(key, before)
 
-def any_change(~table: String, ~Row: Data, ~Key: Data, ~relevant: Key -> Row -> Bool, +key: Key, changes: List<&2, Change<table, Row>>) -> Bool:
+def any_change(~Row: Data, ~Key: Data, ~relevant: Key -> Row -> Bool, -table: String, +key: Key, changes: List<&2, Change<table, Row>>) -> Bool:
   match changes:
     case Nil{}: False{}
-    case change <> rest: touches(~table, ~Row, ~Key, ~relevant, key, change) || any_change(~table, ~Row, ~Key, ~relevant, key, rest)
+    case change <> rest: touches(~Row, ~Key, ~relevant, table, key, change) || any_change(~Row, ~Key, ~relevant, table, key, rest)
 
 def has_table(+name: String, tables: List<&2, String>) -> Bool:
   match tables:
@@ -97,12 +80,12 @@ def table_events(+tables: List<&2, String>, events: List<&2, Json.Json>) -> List
     case Nil{}: ([], [])
     case +event <> rest: partition(table_events(tables, rest), is_table(Json.field(event, "table"), tables), event)
 
-def decode_group(~table: String, ~Row: Data, ~rows: Rows<table, Row>, group: List<&2, Json.Json> & List<&2, Json.Json>) -> Maybe<&2, List<&2, Change<table, Row>>>:
+def decode_group(~Row: Data, ~decode: Json.Json -> Maybe<&2, Row>, -table: String, group: List<&2, Json.Json> & List<&2, Json.Json>) -> Maybe<&2, List<&2, Change<table, Row>>>:
   (matching, _) = group
-  decode_changes(~table, ~Row, ~rows, matching)
+  decode_changes(~Row, ~decode, table, matching)
 
-def changes(~table: String, ~Row: Data, ~rows: Rows<table, Row>) -> Batch<List<&2, Change<table, Row>>>:
-  Batch{[table], events => decode_group(~table, ~Row, ~rows, table_events([table], events))}
+def changes(~Row: Data, ~decode: Json.Json -> Maybe<&2, Row>, +table: String) -> Batch<List<&2, Change<table, Row>>>:
+  Batch{[table], events => decode_group(~Row, ~decode, table, table_events([table], events))}
 
 def decode_both(-Left: Data, -Right: Data, a: Maybe<&2, Left>, b: Maybe<&2, Right>) -> Maybe<&2, Sigma<&2, &2, Left, _ => Right>>:
   match a b:
@@ -128,9 +111,6 @@ def filter_batch(~Changes: Data, batch: Batch<Changes>, should_refresh: Changes 
   Batch{tables, decode} = batch
   Filter{tables, events => run_batch(Changes, events, decode, should_refresh)}
 
-def filter(~table: String, ~Row: Data, ~rows: Rows<table, Row>, should_refresh: List<&2, Change<table, Row>> -> Bool) -> Filter:
-  filter_batch(~List<&2, Change<table, Row>>, changes(~table, ~Row, ~rows), should_refresh)
-
 def run_group(group: List<&2, Json.Json> & List<&2, Json.Json>, should_refresh: List<&2, Json.Json> -> Bool, next: List<&2, Json.Json> -> Bool) -> Bool:
   (matching, other) = group
   should_refresh(matching) || next(other)
@@ -138,6 +118,7 @@ def run_group(group: List<&2, Json.Json> & List<&2, Json.Json>, should_refresh: 
 def changed(filters: List<&1, Filter>, events: List<&2, Json.Json>) -> Bool:
   match filters:
     case Nil{}: Bool.not(List.is_empty(&2, Json.Json, events))
+    case Filter{Nil{}, should_refresh} <> rest: should_refresh(events)
     case Filter{tables, should_refresh} <> rest:
       run_group(table_events(tables, events), should_refresh, other => changed(rest, other))
 
@@ -150,3 +131,50 @@ def should_refresh(changes: String, filters: List<&1, Filter>) -> Bool:
   match filters:
     case Nil{}: True{}
     case rest: decide(Json.parse(changes), rest)
+
+# PostgreSQL sends JSON values. Keep numeric text intact until the SQL codec runs.
+def maybe_value(-A: Data, result: Result<&2, &2, String, A>) -> Maybe<&2, A>:
+  match result:
+    case Done{item}: Some{item}
+    case Fail{_}: None{}
+
+type CellKind is Data:
+  TextCell{}
+  BoolCell{}
+  NumericCell{}
+  JsonCell{}
+
+def json_cell(kind: CellKind, value: Json.Json) -> Maybe<&2, String>:
+  match kind value:
+    case BoolCell{} Json.Boolean{True{}}: Some{"t"}
+    case BoolCell{} Json.Boolean{False{}}: Some{"f"}
+    case NumericCell{} Json.Number{s}: Some{s}
+    case NumericCell{} Json.Str{s}: Some{s}
+    case JsonCell{} v: maybe_value(String, Json.render(v))
+    case TextCell{} Json.Str{s}: Some{s}
+    case _ _: None{}
+
+def scalar(-A: Data, kind: CellKind, decode: Maybe<&2, String> -> Result<&2, &2, String, A>, value: Json.Json) -> Maybe<&2, A>:
+  maybe_value(A, decode(json_cell(kind, value)))
+
+# to_jsonb encodes both a SQL NULL and the JSON value null as null.
+# Where the model distinguishes them, request a fresh render.
+def nullable(-A: Data, decode: Json.Json -> Maybe<&2, A>, ambiguous_null: Bool, value: Json.Json) -> Maybe<&2, Maybe<&2, A>>:
+  match ambiguous_null value:
+    case True{} Json.Null{}: None{}
+    case False{} Json.Null{}: Some{None{}}
+    case _ other: decoded_row(A, decode(other))
+
+def elements(~A: Data, ~decode: Json.Json -> Maybe<&2, A>, +ambiguous_null: Bool, items: List<&2, Json.Json>) -> Maybe<&2, List<&2, Maybe<&2, A>>>:
+  match items:
+    case Nil{}: Some{[]}
+    case head <> tail:
+      do Maybe<&2, List<&2, Maybe<&2, A>>>:
+        x : Maybe<&2, A> <- nullable(A, decode, ambiguous_null, head)
+        xs : List<&2, Maybe<&2, A>> <- elements(~A, ~decode, ambiguous_null, tail)
+        return x <> xs
+
+def array(~A: Data, ~decode: Json.Json -> Maybe<&2, A>, ambiguous_null: Bool, value: Json.Json) -> Maybe<&2, List<&2, Maybe<&2, A>>>:
+  match value:
+    case Json.Arr{items}: elements(~A, ~decode, ambiguous_null, items)
+    case _: None{}

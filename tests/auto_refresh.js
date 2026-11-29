@@ -35,22 +35,24 @@ async function until(probe, message) {
   }
 }
 
-async function snapshot(path) {
-  const response = await fetch(origin + path, { signal: AbortSignal.timeout(5000) });
+let cookie = "";
+async function snapshot(path, headers = {}) {
+  const response = await fetch(origin + path, { headers: {Cookie: cookie, ...headers}, signal: AbortSignal.timeout(5000) });
   assert.equal(response.status, 200);
+  cookie = response.headers.getSetCookie()[0]?.split(";")[0] || cookie;
   const hashes = {};
   // HTMLRewriter reads the original attributes without evaluating the fixture's scripts.
   const rewriter = new HTMLRewriter().on("[data-bwf-snapshot]", {
     element(element) {
-      hashes[element.getAttribute("id") || element.getAttribute("name")] = element.getAttribute("data-bwf-snapshot");
+      hashes[element.getAttribute("id") || element.getAttribute("name")] = [element.getAttribute("data-bwf-subscription"), element.getAttribute("data-bwf-snapshot")];
     },
   });
   await rewriter.transform(response).text();
   return hashes;
 }
 
-async function open() {
-  const socket = new WebSocket(origin.replace("http", "ws") + "/_bwf/live", ["bwf2"], { origin });
+async function open(session = cookie) {
+  const socket = new WebSocket(origin.replace("http", "ws") + "/_bwf/live", ["bwf3"], { origin, headers: {Cookie: session} });
   sockets.push(socket);
   const messages = [];
   socket.on("message", frame => messages.push(String(frame)));
@@ -59,8 +61,8 @@ async function open() {
   return { socket, messages };
 }
 
-function subscribe({ socket }, key, path, mode, target, baseline = "-") {
-  const command = ["+" + key, baseline, mode, target, path].join("\n");
+function subscribe({ socket }, key, [token, hash], baseline = hash) {
+  const command = ["+" + key, token, baseline].join("\n");
   socket.send(command.slice(0, 3), { fin: false });
   socket.send(command.slice(3), { fin: true });
 }
@@ -101,7 +103,7 @@ try {
   const denied = await fetch(origin + "/_bwf/live", {
     headers: {
       Connection: "Upgrade", Upgrade: "websocket", Origin: "https://other.invalid",
-      "Sec-WebSocket-Version": "13", "Sec-WebSocket-Protocol": "bwf2",
+      "Sec-WebSocket-Version": "13", "Sec-WebSocket-Protocol": "bwf3",
       "Sec-WebSocket-Key": "dGhlIHNhbXBsZSBub25jZQ==",
     },
     signal: AbortSignal.timeout(5000),
@@ -109,12 +111,24 @@ try {
   assert.equal(denied.status, 403);
 
   const initial = await snapshot("/");
+  assert.deepEqual(Object.keys(initial), ["bwf-auto-refresh"], "Inline fragments belong to the page GET");
+  const firstConnection = await open();
+  const firstRenders = [renders("comments"), renders("articles")];
+  subscribe(firstConnection, "1", initial["bwf-auto-refresh"]);
+  await quiet(firstConnection);
+  assert.deepEqual([renders("comments"), renders("articles")], firstRenders, "A clean cold GET renders just once");
+  firstConnection.socket.close();
+  const comments = (await snapshot("/comments"))["bwf-refresh-contents"];
+  const articles = (await snapshot("/articles")).articles;
   const live = await open();
-  subscribe(live, "1", "/comments", "inner", "comments", initial["bwf-refresh-contents"]);
-  subscribe(live, "2", "/articles", "outer", "articles", initial.articles);
-  subscribe(live, "3", conditional, "outer", "conditional", (await snapshot(conditional)).conditional);
-  subscribe(live, "4", "/missing", "outer", "missing");
-  assert.deepEqual((await receive(live, "4"))["4"], ["gone", ""]);
+  subscribe(live, "1", comments);
+  subscribe(live, "2", articles);
+  subscribe(live, "3", (await snapshot(conditional)).conditional);
+  subscribe(live, "4", ["0".repeat(64), "-"]);
+  assert.deepEqual((await receive(live, "4"))["4"], ["expired", ""]);
+  const other = await open("");
+  subscribe(other, "1", articles);
+  assert.deepEqual((await receive(other, "1"))["1"], ["expired", ""]);
   await until(() => sql("select 1 from pg_stat_activity where query='LISTEN bwf_table_changed'"), "Database listener did not start");
   await quiet(live);
 
@@ -147,27 +161,30 @@ try {
   assert.equal(renders("conditional"), previousConditional);
 
   live.socket.send("-1");
-  subscribe(live, "5", "/articles", "outer", "articles");
+  subscribe(live, "5", articles, "-");
   assert((await receive(live, "5"))["5"][1].includes("data-bwf-refresh"));
   sql(`insert into article_comments(article_id,author_id,body) values ('${anchor}','${slug}','Offline')`);
   await quiet(live);
   live.socket.close();
   const resumed = await open();
-  subscribe(resumed, "6", "/comments", "inner", "comments", initial["bwf-refresh-contents"]);
-  subscribe(resumed, "7", "/articles", "outer", "articles");
+  subscribe(resumed, "6", comments);
+  subscribe(resumed, "7", articles, "-");
   assert((await receive(resumed, "6", "7"))["6"][1].includes("bwf-refresh-contents"));
 
   const selected = "/selected?slug=" + anchor;
   const selectedSnapshot = (await snapshot(selected))["bwf-auto-refresh"];
-  assert.match(selectedSnapshot, /^[0-9a-f]{64}$/);
+  assert.match(selectedSnapshot[1], /^[0-9a-f]{64}$/);
   const ordinary = await fetch(origin + selected, { headers: { "X-Bwf-Refresh-Changes": "[]" } });
   assert.equal(ordinary.status, 200, "A browser cannot set the internal changes header");
   const filtered = await open();
   const beforeAttach = renders("selected");
-  subscribe(filtered, "8", selected, "page", "", selectedSnapshot);
+  subscribe(filtered, "8", selectedSnapshot);
   await quiet(filtered);
   assert.equal(renders("selected"), beforeAttach, "A valid first GET should provide the read set without re-rendering");
   const beforeUnrelated = renders("selected");
+  sql(`update users set email=email where id='${slug}'`);
+  await quiet(filtered);
+  assert.equal(renders("selected"), beforeUnrelated, "Reads before autoRefreshWith must stay outside its dependencies");
   sql(`insert into articles(id,slug,author_id,title,body) values ('${slug}','${slug}','${slug}','Wide',repeat('x',12000))`);
   await quiet(filtered);
   assert.equal(renders("selected"), beforeUnrelated, "The predicate must get the complete stored row above the NOTIFY size limit");
@@ -197,8 +214,15 @@ try {
   sql(`update articles set slug='${anchor}-moved' where id='${anchor}'`);
   await receive(filtered, "8");
   const catchup = await open();
-  subscribe(catchup, "9", selected, "page", "", beforeCommit);
+  subscribe(catchup, "9", beforeCommit);
   assert.match((await receive(catchup, "9"))["9"][1], /<body[^>]*>[\s\S]*>0<\/body>/);
+  const protectedLive = await open();
+  const protectedSnapshot = (await snapshot("/protected?slug=" + anchor + "-moved", {"X-Report-View": "reader"}))["bwf-auto-refresh"];
+  subscribe(protectedLive, "10", protectedSnapshot, "-");
+  assert.match((await receive(protectedLive, "10"))["10"][1], /<body/);
+  sql(`update articles set slug='${anchor}' where id='${anchor}'`);
+  assert.deepEqual((await receive(protectedLive, "10"))["10"], ["auth", ""], "Revoked access must stop HTML delivery");
+  console.log("PASS server-held GET headers, session-bound subscriptions and authorization on replay");
   console.log("PASS controller opt-in, first GET reuse, commit before attach, typed old/new filters across tables, irrelevant and unknown changes");
   console.log("PASS one WebSocket, addressed HTML, per-scope errors and removal, rollback, dynamic reads and reconnect");
 } catch (error) {

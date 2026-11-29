@@ -22,13 +22,8 @@ def respond(~C: Data, ~handler: C -> Http.Request -> IO(Http.Response), context:
         response : Http.Response <- handler(context, request)
         send(socket, String.eq(Http.request_method(request), "HEAD"), response)
 
-def clean_request(request: Http.Request) -> Http.Request:
-  Http.Request{method, +path, query, headers, body} = request
-  clean = List.filter(~Text.Field, ~Stream.public_header, headers)
-  Http.Request{method, path, query, clean, body}
-
 def http_request(~C: Data, ~handler: C -> Http.Request -> IO(Http.Response), context: C, socket: Socket, +request: Http.Request) -> IO(Unit):
-  respond(~C, ~handler, context, socket, clean_request(request), Static.matches(Http.request_path(request)))
+  respond(~C, ~handler, context, socket, request, Static.matches(Http.request_path(request)))
 
 def send_capture(result: Socket & Http.Response) -> IO(Unit):
   (socket, response) = result
@@ -41,24 +36,24 @@ def capture_response(~C: Data, ~handler: C -> Http.Request -> IO(Http.Response),
     result : Socket & Http.Response <- Stream.finish_http(socket, request, response)
     send_capture(result)
 
-def capture_get(~C: Data, ~handler: C -> Http.Request -> IO(Http.Response), context: C, socket: Socket, request: Http.Request) -> IO(Unit):
+def capture_get(~C: Data, ~handler: C -> Http.Request -> IO(Http.Response), database: String, context: C, socket: Socket, request: Http.Request) -> IO(Unit):
   do IO<Unit>:
-    opened : Socket & String <- Stream.begin_http(socket)
+    opened : Socket & String <- Stream.begin_http(socket, database)
     capture_response(~C, ~handler, context, request, opened)
 
-def live_get(~C: Data, ~handler: C -> Http.Request -> IO(Http.Response), context: C, socket: Socket, request: Http.Request, capture: Bool) -> IO(Unit):
+def live_get(~C: Data, ~handler: C -> Http.Request -> IO(Http.Response), database: String, context: C, socket: Socket, request: Http.Request, capture: Bool) -> IO(Unit):
   match capture:
-    case True{}: capture_get(~C, ~handler, context, socket, clean_request(request))
+    case True{}: capture_get(~C, ~handler, database, context, socket, request)
     case False{}: http_request(~C, ~handler, context, socket, request)
 
-def live_http(~C: Data, ~handler: C -> Http.Request -> IO(Http.Response), context: C, socket: Socket, +request: Http.Request) -> IO(Unit):
+def live_http(~C: Data, ~handler: C -> Http.Request -> IO(Http.Response), database: String, context: C, socket: Socket, +request: Http.Request) -> IO(Unit):
   capture = String.eq(Http.request_method(request), "GET") && Bool.not(Static.matches(Http.request_path(request)))
-  live_get(~C, ~handler, context, socket, request, capture)
+  live_get(~C, ~handler, database, context, socket, request, capture)
 
 def refresh_or_http(~C: Data, ~handler: C -> Http.Request -> IO(Http.Response), ~database: C -> String, stream: Bool, +context: C, socket: Socket, request: Http.Request) -> IO(Unit):
   match stream:
     case True{}: Stream.serve(~C, ~handler, context, database(context), socket, request)
-    case False{}: live_http(~C, ~handler, context, socket, request)
+    case False{}: live_http(~C, ~handler, database(context), context, socket, request)
 
 def refresh_request(~C: Data, ~handler: C -> Http.Request -> IO(Http.Response), ~database: C -> String, context: C, socket: Socket, +request: Http.Request) -> IO(Unit):
   stream = String.eq(String.to_lower(Stream.header(request, "upgrade")), "websocket")

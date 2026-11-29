@@ -60,67 +60,40 @@ def auto_refresh() -> Book.Chapter:
           "BWF → abonnements concernés et décision should_refresh\n" ++
           "BWF → nouveau rendu si nécessaire, envoi si le HTML change"}</code></pre>
     </>},
-    Book.Section{"activation", "Activation dans le serveur, le layout et le contrôleur", <>
-      <p>Dans <code>main.bend</code>, le Journal appelle <code>Server.serve_with_refresh</code> avec son application HTTP et une fonction qui donne l’adresse de PostgreSQL. Le layout charge <code>AutoRefresh.assets()</code>. Le premier fournit le point d’entrée WebSocket et son lien avec PostgreSQL. Le second charge le script qui repère les vues abonnées et met à jour le document.</p>
-      <p>Dans <code>RouteBindings.bend</code>, <code>Api.mount_with_refresh(~handler, ~watch)</code> associe l’action et sa politique. Les types <code>Api.Handler(op)</code> et <code>Api.Watch(op)</code> dépendent de la même opération. Le contrôleur peut donc construire sa politique avec les arguments typés de la route, par exemple le slug et la représentation HTML ou JSON. Le contrat OpenAPI décrit l’opération HTTP. Le code du contrôleur choisit la politique de rafraîchissement.</p>
-      <p>Renvoyez <code>RefreshPolicy.page()</code> pour inscrire la page entière, <code>RefreshPolicy.page_with([...])</code> pour ajouter des filtres de lignes ou <code>RefreshPolicy.region()</code> lorsque les marqueurs de la vue désignent les fragments actifs. Dans le Journal, le GET d’un article active la politique de page pour le HTML et renvoie <code>Refresh.Disabled&#123;&#125;</code> pour le JSON. Les opérations que le montage laisse hors du rafraîchissement utilisent <code>Api.without_watch(op)</code>.</p>
+    Book.Section{"activation", "Activer le suivi dans le contrôleur", <>
+      <p>Le serveur appelle <code>Server.serve_with_refresh</code> et le layout charge <code>AutoRefresh.assets()</code>. Les routes utilisent le montage ordinaire <code>Api.mount(~handler)</code>. Dans le contrôleur HTML, entourez les lectures et le rendu avec <code>autoRefreshWith</code>. Le GET JSON de l’article suit sa branche habituelle.</p>
+      <pre><code>{"Live.autoRefreshWith(Api.FeedResponse,\n  Refresh.all_changes(_ => True{}), Api.FeedUnchanged{},\n  display(Controller.database(config), Identity.viewer(user), fragment, query))"}</code></pre>
+      <p>Le premier argument est le type de réponse du contrôleur. Le deuxième accepte ici tous les lots. Le troisième est la réponse typée que le framework consomme si le prédicat refuse un lot. Le dernier est le calcul à exécuter. Un contrôleur qui utilise directement <code>Controller.Response</code> fournit <code>Controller.unchanged()</code>.</p>
+      <p><strong>Renvoyer toujours vrai a un coût.</strong> Chaque lot concernant une table lue peut refaire les requêtes et reconstruire le HTML pour chaque lecteur abonné. La comparaison finale économise le trafic quand le résultat est identique. Le travail PostgreSQL de collecte et le calcul du rendu ont déjà eu lieu.</p>
     </>},
-    Book.Section{"sujets", "Tables suivies pendant le rendu", <>
-      <p>À la compilation, TypedSQL tire des requêtes analysées par PostgreSQL les noms des tables dont elles dépendent. Une jointure ou une sous-requête peut donc ajouter une table au suivi. Pendant le rendu, BWF conserve les dépendances des requêtes réellement exécutées pour cet abonnement. Si une branche conditionnelle commence à lire des commentaires au rendu suivant, l’abonnement peut alors suivre <code>article_comments</code>.</p>
-      <p>Le premier GET peut déjà fournir cette liste. La réponse contient un marqueur et une empreinte du HTML. Le navigateur inscrit l’adresse, le mode de rendu et cette empreinte. BWF réutilise le relevé du premier GET s’il est encore en cache, si la requête correspond, notamment son URL, ses cookies et sa cible HTMX, et si aucune notification PostgreSQL n’a invalidé le relevé. Si les conditions de réutilisation échouent, BWF rejoue le GET. Ce rejeu couvre aussi une écriture validée après le chargement initial et avant l’abonnement.</p>
-      <p>Quand BWF ne peut pas établir la liste exacte des tables, il élargit le suivi. Cela peut arriver avec une requête SQL brute sans métadonnées de lecture, une vue SQL ou un rendu qui lance une tâche Bend enfant. Lors d’une notification, les dépendances connues permettent au serveur d’écarter les abonnements sans rapport avant même de consulter leur politique.</p>
+    Book.Section{"sujets", "Suivre les lectures du bloc", <>
+      <p>TypedSQL connaît les relations lues par chaque requête, y compris dans ses jointures et sous-requêtes. Pendant le premier GET, BWF relève celles des requêtes effectivement exécutées à l’intérieur du bloc. Les lectures précédentes, par exemple la résolution d’une URL, s’exécutent en dehors du suivi. Un rendu accepté remplace les dépendances par celles du nouveau passage. Un rendu écarté garde les précédentes.</p>
+      <p>Le serveur conserve le GET et ses en-têtes puis insère dans le HTML un identifiant aléatoire et une empreinte. Le navigateur présente ces deux valeurs sur la WebSocket. Si le relevé initial est encore à jour, l’abonnement démarre sans deuxième rendu. Un changement depuis la lecture ou une interruption de l’écoute PostgreSQL impose un rattrapage.</p>
+      <p>Le rattachement exige la session du premier GET. Pour un lecteur anonyme, BWF crée au besoin un cookie HTTP réservé à ce rattachement. Le serveur retrouve le GET par identifiant, conserve la négociation initiale et repasse par le routeur avec les cookies de la connexion. Une révocation peut ainsi interrompre les mises à jour de ce lecteur.</p>
     </>},
     Book.Section{"postgresql", "De la transaction au lot de changements", <>
-      <p>Après les migrations de l’application, <code>scripts/bwf migrate</code> exécute <code>scripts/refresh_triggers.sql</code>. Cette étape appartient au framework. Elle installe ou met à niveau les triggers dans le schéma courant, quelle que soit l’application. La couverture suit les tables de ce schéma, avec les déclencheurs propres à chaque type de table.</p>
+      <p>Après les migrations de l’application, <code>scripts/bwf migrate</code> exécute <code>scripts/refresh_triggers.sql</code>. Cette étape appartient au framework. Elle installe ou met à niveau les triggers sur les tables des schémas applicatifs. Le nom qualifié distingue deux tables de même nom dans deux schémas. Les schémas système, le stockage interne et les tables appartenant aux extensions sont exclus.</p>
       <p>Sur une table ordinaire, le trigger enregistre le nom de la table, l’opération et les lignes complètes dans <code>bwf_runtime.change_notifications</code>. Un <code>INSERT</code> fournit <code>NEW</code>, un <code>DELETE</code> fournit <code>OLD</code> et un <code>UPDATE</code> fournit les deux. L’insertion dans la table interne fait partie de la transaction de l’écriture. PostgreSQL délivre la notification au commit. Un rollback annule l’écriture et sa notification.</p>
       <p>Le message <code>NOTIFY</code> contient le nom de la table et l’identifiant de la ligne stockée. La connexion PostgreSQL d’écoute du serveur charge le contenu à partir de cette référence. Les valeurs restent dans un schéma privé, y compris pour les petits changements. Une écriture ultérieure purge les entrées de plus de 30 secondes. Si les rôles de migration et du serveur diffèrent, le serveur de confiance a besoin de <code>USAGE</code> sur <code>bwf_runtime</code> et de <code>SELECT</code> sur la table interne pour utiliser les filtres de lignes.</p>
       <p>Comme dans le fork IHP, BWF accumule des changements et demande à la route s’ils justifient un rendu. Le fork place les petits changements directement dans la notification et utilise une référence pour les plus gros. BWF utilise la référence dans les deux cas. Chaque abonnement traite les changements qui attendent au moment de sa décision. Un lot peut réunir plusieurs commits ou ne contenir qu’une partie des notifications d’un commit.</p>
     </>},
-    Book.Section{"filtre", "Décision typée sur une table", <>
-      <p>Dans <code>Controller/Articles/Show.bend</code>, la page peut être adressée par un ID, un slug ou une ancienne URL. Son prédicat garde les trois champs qui lui servent à reconnaître l’article. Cette projection s’appelle <code>ArticleKeys</code>.</p>
-      <pre><code>{"type ArticleKeys is Data:\n" ++
-          "  ArticleKeys{id: Sql.Id<\"articles\">, slug: String,\n" ++
-          "    legacy: Maybe<&2, String>}\n\n" ++
-          "def article_rows() -> Refresh.Rows<\"articles\", ArticleKeys>:\n" ++
-          "  Refresh.Rows{article_keys}\n\n" ++
-          "def should_refresh(address: String,\n" ++
-          "    changes: List<&2, Refresh.Change<\"articles\", ArticleKeys>>) -> Bool:\n" ++
-          "  Refresh.any_change(~\"articles\", ~ArticleKeys, ~String,\n" ++
-          "    ~matches_address, address, changes)"}</code></pre>
-      <p><code>article_keys</code> lit <code>id</code>, <code>slug</code> et <code>legacy_id</code> dans le JSON de la ligne. PostgreSQL fournit aussi toutes les autres colonnes. BWF vous laisse définir la projection et son décodeur à partir des champs utiles à la décision. <code>Rows&lt;table, Row&gt;</code> associe le décodeur à une table précise. <code>Change&lt;table, Row&gt;</code> conserve cette association jusque dans le prédicat. Le vérificateur Bend peut ainsi refuser un décodeur d’une autre table, même si les deux décodeurs renvoient le même type de ligne.</p>
-      <p>La politique HTML passe <code>article_rows()</code> et le prédicat à <code>Refresh.filter</code>. La fonction anonyme conserve l’adresse demandée par le lecteur.</p>
-      <pre><code>{"Refresh.page_with([Refresh.filter(\n" ++
-          "  ~\"articles\", ~ArticleKeys, ~article_rows(),\n" ++
-          "  changes => should_refresh(address, changes))])"}</code></pre>
-      <p>Le prédicat est une fonction pure qui renvoie un <code>Bool</code>. Avec <code>Refresh.any_change</code>, il examine la nouvelle ligne après une insertion, l’ancienne après une suppression et les deux versions après une modification. Si le slug passe de <code>mon-billet</code> à <code>mon-billet-revu</code>, l’ancien slug signale que la première URL perd son article. Le nouveau signale que la seconde URL doit afficher l’article. Un changement d’article sans rapport peut être écarté avant toute requête de rendu.</p>
-      <p>Le Journal applique ce filtre à <code>articles</code>. Une écriture sur <code>article_comments</code> touche aussi une dépendance de la page, pour laquelle ce contrôleur n’a aucun filtre de lignes. BWF relance donc le GET. Un commentaire sous un autre billet peut provoquer ce calcul sans modifier le HTML de la page de Camille.</p>
+    Book.Section{"filtre", "Une table détermine le type de ses lignes", <>
+      <p><code>import Bwf.Db as Db</code> donne accès au modèle que BWF génère à partir du catalogue PostgreSQL. Pour <code>Db.table.Article&#123;&#125;</code>, le type <code>Db.row_type</code> se réduit à <code>Db.Article</code>. Le décodeur généré lit les colonnes de la ligne complète, avec les mêmes types de clés et la même nullabilité que le modèle utilisé avec TypedSQL.</p>
+      <pre><code>{"Db.changes(Db.table.Article{})\nDb.Article.slug(row)\nDb.Article.legacy_id(row)"}</code></pre>
+      <p>Une insertion porte la nouvelle ligne. Une suppression porte l’ancienne. Une modification porte les deux. Le prédicat du Journal utilise <code>Db.any_change</code> pour tester les deux côtés d’un changement de slug. Une page ouverte avec l’ancien slug peut ainsi découvrir que son URL a cessé de désigner le billet.</p>
     </>},
-    Book.Section{"plusieurs-tables", "Une même décision pour plusieurs tables", <>
-      <p>Pour comparer plusieurs tables dans un seul prédicat, composez des lots typés avec <code>Refresh.changes</code> et <code>Refresh.both</code>. <code>Refresh.filter_batch</code> décode les changements concernés et transmet leur résultat au prédicat. L’exemple suivant reprend des extraits de <code>tests/LiveViews.bend</code>, où <code>article_slug</code> décode le slug et <code>comment_article</code> décode la clé étrangère du commentaire.</p>
-      <pre><code>{"def ArticleChanges() -> Data:\n" ++
-          "  List<&2, Refresh.Change<\"articles\", String>>\n\n" ++
-          "def CommentChanges() -> Data:\n" ++
-          "  List<&2, Refresh.Change<\"article_comments\", Sql.Id<\"articles\">>>\n\n" ++
-          "def SelectedChanges() -> Data:\n" ++
-          "  Sql.Pair(ArticleChanges, CommentChanges)\n\n" ++
-          "def selected_policy(slug: String) -> Refresh.Policy:\n" ++
-          "  articles = Refresh.changes(~\"articles\", ~String,\n" ++
-          "    ~Refresh.Rows{article_slug})\n" ++
-          "  comments = Refresh.changes(~\"article_comments\", ~Sql.Id<\"articles\">,\n" ++
-          "    ~Refresh.Rows{comment_article})\n" ++
-          "  batch = Refresh.both(~ArticleChanges, ~CommentChanges, articles, comments)\n" ++
-          "  Refresh.page_with([Refresh.filter_batch(~SelectedChanges, batch,\n" ++
-          "    events => selected_refresh(slug, events))])"}</code></pre>
-      <p>Dans <code>selected_refresh</code>, déstructurez le lot avec <code>(articles, comments) = changes</code>. Dans le test, le prédicat renvoie <code>True&#123;&#125;</code> si un changement d’article touche le slug recherché ou si un commentaire change pour l’article visé. Avec un seul commentaire dans le lot, la liste des changements d’articles est vide. Même si <code>article_id</code> est un <code>Sql.Id&lt;"articles"&gt;</code>, le changement qui le contient reste un <code>Change&lt;"article_comments", …&gt;</code>. Le type de la clé étrangère désigne la ligne référencée. Le type du changement désigne la table qui a reçu l’écriture.</p>
+    Book.Section{"plusieurs-tables", "Prendre une décision sur deux tables", <>
+      <pre><code>{"batch = Refresh.both(~Db.change_list(Db.table.Article{}),\n  ~Db.change_list(Db.table.ArticleComment{}),\n  Db.changes(Db.table.Article{}), Db.changes(Db.table.ArticleComment{}))\nRefresh.filter_batch(~ArticleBatch, batch,\n  changes => should_refresh(address, id, changes))"}</code></pre>
+      <p>Le prédicat reçoit un couple <code>(articles, comments)</code>. Chaque liste contient les opérations de sa propre table et peut être vide. La branche article compare l’adresse au slug, à l’ancienne adresse et à l’identifiant. La branche commentaire compare <code>Db.ArticleComment.article_id(row)</code> à l’identifiant du billet. Cette clé étrangère est un <code>Sql.Id&lt;"articles"&gt;</code>. Le compilateur conserve la distinction entre une ligne de commentaire et la ligne d’article référencée.</p>
+      <p>Dans le Journal, le contrôleur résout l’adresse en identifiant avant le bloc. Cette petite requête et les contrôles de session sont rejoués avant la décision. Un commentaire sous un autre article peut donc éviter le chargement détaillé du billet, de l’auteur et de ses commentaires. Le bloc reste sensible aux autres tables lues, par exemple aux favoris.</p>
     </>},
-    Book.Section{"rejeu", "Rejeu du GET et cas de repli", <>
-      <p>Avec un lot exploitable, BWF évalue le prédicat avant l’action GET. Quand tous les filtres pertinents renvoient <code>False&#123;&#125;</code> et qu’ils couvrent tous les changements, BWF saute l’action et conserve les dépendances déjà relevées. Une table suivie sans filtre, une référence manquante, une erreur de décodage ou un lot de plus de 64 Kio entraîne un rendu de repli. Les notifications de <code>TRUNCATE</code>, des tables partitionnées et de <code>bwf_sessions</code> signalent les écritures par instruction. Elles indiquent la table, ce qui suffit pour décider quelles vues relire.</p>
-      <p>Le serveur rejoue l’URL abonnée avec les cookies de la WebSocket. Il recharge donc les données et applique les autorisations de ce lecteur. Pour un fragment, il fournit aussi <code>HX-Request</code> et <code>HX-Target</code> à l’action. Les données des triggers servent à prendre la décision côté serveur. Le navigateur reçoit l’identifiant de son abonnement, l’empreinte actualisée et le HTML de sa vue quand l’empreinte a changé.</p>
-      <p>La comparaison du HTML reste utile pour les invalidations larges. Par exemple, un autre billet reçoit un commentaire. BWF rejoue la page de Camille parce qu’elle lit <code>article_comments</code>, puis constate que le rendu est identique et évite l’envoi.</p>
+    Book.Section{"rejeu", "Comprendre les cas de repli", <>
+      <p>Un lot accepté provoque le rendu du GET enregistré. Un lot refusé conserve le HTML déjà affiché. Une table suivie sans filtre, une référence disparue, un décodage impossible ou un lot dépassant 64 Kio provoque une relecture conservatrice. Une notification de <code>TRUNCATE</code> décrit la table entière. Les tables partitionnées et <code>bwf_sessions</code> émettent également des notifications par instruction.</p>
+      <p>Les valeurs de lignes servent à la décision côté serveur. Le navigateur reçoit uniquement les informations de son abonnement et le HTML destiné à son lecteur. Avec une politique large, deux rendus peuvent produire la même empreinte et le serveur économise alors l’envoi du HTML.</p>
     </>},
     Book.Section{"essayer", "Application du HTML et reprise après une coupure", <>
       <p>Gardez la WebSocket sélectionnée dans le panneau <strong>Réseau</strong> et publiez un autre commentaire. Cherchez son texte dans les messages reçus. Le script applique le HTML au document avec morphdom. Il conserve les éléments de formulaire en cours d’édition, ce qui permet à Camille de poursuivre son brouillon pendant que la liste change.</p>
-      <p>Quand HTMX remplace une liste paginée, le script inscrit la nouvelle adresse du fragment, avec la page et les filtres de cette instance. Si le fragment disparaît, il retire l’abonnement. Après une coupure, l’onglet rouvre la WebSocket et réinscrit les vues encore présentes avec leurs dernières empreintes. Un GET de rattrapage permet de retrouver l’état courant même si une notification est passée pendant la coupure.</p>
+      <p>Quand HTMX remplace une liste paginée, le script rattache le nouvel identifiant émis par ce GET. Le serveur connaît déjà la page et les filtres de cette instance. Si le fragment disparaît, il retire l’abonnement. Après une coupure, l’onglet rouvre la WebSocket et réinscrit les vues encore présentes avec leurs dernières empreintes. Un GET de rattrapage permet de retrouver l’état courant même si une notification est passée pendant la coupure.</p>
       <p>Si vous servez le Journal derrière un reverse proxy HTTPS, transmettez l’upgrade WebSocket sur <code>/_bwf/live</code>. Réglez <code>BWF_PUBLIC_ORIGIN</code> à l’origine publique exacte du Journal. Le navigateur doit afficher un statut <code>101</code> à l’ouverture de la WebSocket.</p>
     </>}
   ]}
@@ -128,17 +101,13 @@ def auto_refresh() -> Book.Chapter:
 def fragments_actifs() -> Book.Chapter:
   Book.Chapter{Api.ChapterSlugSegment{"fragments-actifs", Unit{}}, "Auto Refresh des fragments HTMX",
     "Reprenez le flux et sélectionnez le tag « carnet ». Pendant que vous lisez cette sélection, quelqu’un ajoute un favori. La liste devrait pouvoir se mettre à jour en vous laissant sur le même tag et à la même page.", [
-    Book.Section{"outer", "Donner une adresse à cette liste précise", <>
-      <p>Dans <code>View/Feed.bsx</code>, <code>live_list</code> construit l’adresse du flux avec la page et les filtres actuels. Le principe tient dans cet appel, où <code>cards</code> est le contenu déjà rendu.</p>
-      <pre><code>{"AutoRefresh.watch_fragment(\"article-feed\", feed_url, cards)"}</code></pre>
-      <p><code>article-feed</code> indique quel élément de la page remplacer. <code>feed_url</code> indique quelles données relire. Ces deux renseignements ont des rôles différents. Deux lecteurs peuvent avoir à l’écran un conteneur de même nom et regarder deux sélections d’articles différentes.</p>
+    Book.Section{"outer", "Rendre le conteneur du fragment", <>
+      <p>Au premier GET du flux, les cartes font partie du rendu de la page. Le clic sur « Suivant » envoie un GET HTMX avec la pagination et les filtres. Le contrôleur exécute son bloc suivi et renvoie <code>Feed200Fragment</code>. Cette réponse crée l’abonnement autonome de la liste.</p>
+      <pre><code>{"<div id=\"article-feed\">{list_content(destination, rows, signed_in, page)}</div>"}</code></pre>
+      <p>La racine unique avec un identifiant stable permet au client de remplacer le conteneur entier. BWF y place l’identifiant de l’abonnement. Le serveur conserve la requête complète, y compris les en-têtes HTMX, et peut donc reproduire cette sélection.</p>
     </>},
-    Book.Section{"inner", "Garder le cadre, renouveler ce qu’il contient", <>
-      <p>Certains échanges remplacent le conteneur entier, d’autres seulement ses enfants. Imaginons une zone de commentaires dont le cadre doit rester en place. On peut marquer son contenu de cette façon, avec l’adresse GET qui sait rendre la liste.</p>
-      <pre><code>{"<div id=\"comments\">\n" ++
-          "  {AutoRefresh.watch_contents(comments_url, comment_list)}\n" ++
-          "</div>"}</code></pre>
-      <p>Ici, le cadre porte l’identifiant <code>comments</code>. La réponse renouvelée doit fournir de nouveau le marqueur parmi ses enfants pour que la prochaine mise à jour ait encore une cible. Lorsqu’il relit le fragment, le serveur précise <code>HX-Request</code> et <code>HX-Target</code> à l’action.</p>
+    Book.Section{"inner", "Mettre à jour les enfants d’une cible", <>
+      <p>Pour une réponse qui rend les enfants d’un conteneur, donnez un identifiant stable à la cible HTMX, par exemple <code>comments</code>. Renvoyez le contenu depuis son propre GET suivi. Si le fragment ne présente pas une racine unique avec identifiant, BWF ajoute un marqueur en tête du contenu. Le parent de ce marqueur est la cible du prochain rendu.</p>
     </>},
     Book.Section{"mutation", "Un clic sur Favori et une mise à jour ultérieure", <>
       <p>Le bouton Favori envoie un POST parce qu’il change la base. Pour rendre le compteur quelques secondes plus tard, le serveur a seulement besoin de relire la sélection. C’est pourquoi l’adresse conservée pour le rafraîchissement doit être le GET du composant.</p>

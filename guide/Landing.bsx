@@ -171,7 +171,7 @@ def refresh_section() -> Html.Html:
       </div>
       <div class="example refresh-demo" data-feature-animation data-animation-duration="4200">
         <p class="file-name">Controller/Articles/Show.bend</p>
-        <pre tabindex="0"><code><span class="contract-token contract-origin">RefreshPolicy.page()</span></code></pre>
+        <pre tabindex="0"><code><span class="contract-token contract-origin">autoRefreshWith</span></code></pre>
         <figure class="collab-demo" data-animation-trigger aria-label="Illustration of two Journal tabs syncing a comment">
           <div class="collab-windows">
             <div class="collab-window collab-author">

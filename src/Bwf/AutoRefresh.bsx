@@ -1,26 +1,26 @@
 import Base
-import ../../libs/http/Text.bend as Text
+import ./RefreshPolicy.bend as Refresh
+import ./RefreshScope.bend as Scope
 import ../../libs/html/Html.bend as Html
 import ../../libs/http/Static.bend as Static
 
 def assets() -> Html.Html:
   Html.script_module(Static.asset_path("bwf-auto-refresh.mjs"))
 
-def watch_page() -> Html.Html:
-  <meta name="bwf-auto-refresh" />
+def tracked(-R: Type, accepted: Bool, unchanged: R, render: IO(R)) -> IO(R):
+  match accepted:
+    case False{}:
+      do IO<R>:
+        _ : String <- Scope.finish()
+        return unchanged
+    case True{}:
+      do IO<R>:
+        result : R <- render
+        _ : String <- Scope.finish()
+        return result
 
-def watch_fragment(id: String, url: String, body: Html.Html) -> Html.Html:
-  <div id={id} data-bwf-refresh="outer" data-bwf-refresh-url={url}>{body}</div>
-
-def watch_contents(url: String, body: Html.Html) -> Html.Html:
-  <><meta name="bwf-refresh-contents" data-bwf-refresh-url={url} />{body}</>
-
-# Source compatibility for applications written against the original topic API.
-def page(topics: String) -> Html.Html:
-  watch_page()
-
-def fragment(id: String, url: String, topics: String, body: Html.Html) -> Html.Html:
-  watch_fragment(id, url, body)
-
-def contents(url: String, topics: String, body: Html.Html) -> Html.Html:
-  watch_contents(url, body)
+# The unchanged response is the route's typed result for a skipped replay.
+def autoRefreshWith(-R: Type, predicate: Refresh.Filter, unchanged: R, render: IO(R)) -> IO(R):
+  do IO<R>:
+    changes : String <- Scope.begin()
+    tracked(R, Refresh.should_refresh(changes, [predicate]), unchanged, render)

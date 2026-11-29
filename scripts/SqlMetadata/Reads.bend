@@ -28,8 +28,9 @@ def oid_array(ids: List<&2, String>) -> String:
   "array[" ++ String.join(ids, ",") ++ "]::oid[]"
 
 def statement(relations: List<&2, String>, functions: List<&2, String>) -> String:
-  "select case when relkind = 'r' and not relhassubclass and not relrowsecurity then relname::text else '*' end as dependency " ++
-    "from pg_catalog.pg_class where oid = any(" ++ oid_array(relations) ++ ") " ++
+  "select case when relkind = 'r' and not relhassubclass and not relrowsecurity then " ++
+    "case when n.nspname='public' then quote_ident(c.relname) else format('%I.%I',n.nspname,c.relname) end else '*' end as dependency " ++
+    "from pg_catalog.pg_class c join pg_catalog.pg_namespace n on n.oid=c.relnamespace where c.oid = any(" ++ oid_array(relations) ++ ") " ++
     "union select '*' from pg_catalog.pg_proc where pronamespace <> 'pg_catalog'::regnamespace and oid = any(" ++
     oid_array(functions) ++ ") order by dependency"
 

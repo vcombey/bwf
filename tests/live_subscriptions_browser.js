@@ -14,37 +14,25 @@ async page => {
     check(predicate(), 'Timed out waiting for subscriptions: ' + JSON.stringify(connections.map(c => c.map(s => s.split('\n')[0]))));
   };
   await page.goto(fixture);
-  await wait(() => connections.length === 1 && connections[0].length === 3);
+  await wait(() => connections[0]?.length === 1);
   const sent = connections[0];
-  const before = sent.slice();
-  const id = message => message.split('\n')[0].slice(1);
-  const articles = before.find(s => s.endsWith('\n/articles'));
-  const comments = before.find(s => s.endsWith('\n/comments'));
-  check(articles && comments, 'Missing initial subscriptions');
-
+  const subscribe = frame => /^\+\d+\n[0-9a-f]{64}\n(?:-|[0-9a-f]{64})$/.test(frame);
+  check(subscribe(sent[0]), 'Expected only the subscription of the HTTP page');
   await page.addScriptTag({url: '/static/htmx.min.js'});
   await page.evaluate(() => htmx.ajax('GET', '/conditional?slug=next', {target: '#articles', swap: 'outerHTML'}));
-  await wait(() => sent.length >= 5);
-  check(sent[3] === '-' + id(articles) && sent[4].endsWith('\n/conditional?slug=next'), 'Swap changed unrelated subscriptions');
+  const conditional = await page.locator('#conditional').getAttribute('data-bwf-subscription');
+  await wait(() => sent.some(frame => frame.split('\n')[1] === conditional));
+  await page.evaluate(() => htmx.ajax('GET', '/comments', {target: '#comments', swap: 'innerHTML'}));
+  const comments = await page.locator('#comments meta').getAttribute('data-bwf-subscription');
+  await wait(() => sent.some(frame => frame.split('\n')[1] === comments));
+  const generation = sent.findLast(frame => frame.split('\n')[1] === comments).split('\n')[0].slice(1);
   await page.locator('#comments').evaluate(el => el.remove());
-  await wait(() => sent.length >= 6);
-  check(sent[5] === '-' + id(comments), 'Detached fragment stayed subscribed');
-  check(connections.length === 1, 'Swap or removal opened another WebSocket');
-
+  await wait(() => sent.includes('-' + generation));
+  check(connections.length === 1, 'A fragment opened a second connection');
   await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide')));
   await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow')));
-  await wait(() => connections.length === 2 && connections[1].length >= 2);
-  check(connections[1].length === 2 && connections[1].some(s => s.endsWith('\n/conditional?slug=next')) &&
-        connections[1].some(s => s.includes('\npage\n')), 'Reconnect did not restore precisely the live subscriptions');
-  await page.evaluate(() => {
-    window.unchangedFragment = document.getElementById('conditional');
-    const target = document.createElement('div');
-    target.id = 'comments';
-    target.innerHTML = '<meta name="bwf-refresh-contents" data-bwf-refresh-url="/comments">Waiting';
-    document.body.append(target);
-  });
-  await page.waitForFunction(() => /^\d+$/.test(document.querySelector('#comments')?.textContent));
-  check(await page.evaluate(() => document.getElementById('conditional') === window.unchangedFragment), 'HTML reached the wrong fragment');
-  check(connections.length === 2, 'Adding a new fragment opened a WebSocket');
-  return 'PASS page and two fragments share one WebSocket, isolated HTMX swap/removal, one reconnect';
+  await wait(() => connections[1]?.length >= 2);
+  check(connections[1].length === 2 && connections[1].every(subscribe) &&
+    connections[1].some(frame => frame.split('\n')[1] === conditional), 'Reconnect lost the surviving fragment');
+  return 'PASS page and independently rendered fragments on one socket, removal and reconnect';
 }

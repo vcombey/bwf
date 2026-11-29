@@ -50,10 +50,13 @@ def families(xs: Doc.Fields) -> List<&2,Json.Json>:
       +name = key ++ "Response"
       +negotiated = Responses.negotiated(rows)
       index = Text.choose(String, negotiated, "<-representation: Contract.Representation> is Type:\n", " is Data:\n")
-      typ = "type " ++ name ++ index ++ String.join(declarations(rows,0n),"\n")
+      +html = String.contains(String.join(declarations(rows,0n),""), "Html.Html")
+      +skip = key ++ "Unchanged"
+      typ = "type " ++ name ++ index ++ String.join(declarations(rows,0n),"\n") ++ Text.choose(String, html, "\n  " ++ skip ++ "{}", "")
       media = Text.choose(String, negotiated, "representation: Contract.Representation, ", "")
       +reply = name ++ Text.choose(String, negotiated, "<representation>", "")
-      fn = "def render_" ++ name ++ "(" ++ media ++ "response: " ++ reply ++ ") -> IO(Controller.Response):\n  match response:\n" ++ String.join(declarations(rows,1n),"\n")
+      fn = "def render_" ++ name ++ "(" ++ media ++ "response: " ++ reply ++ ") -> IO(Controller.Response):\n  match response:\n" ++ String.join(declarations(rows,1n),"\n") ++
+        Text.choose(String, html, "\n    case " ++ skip ++ "{}: do IO<Controller.Response>: return Controller.unchanged()", "")
       Json.Str{typ} <> Json.Str{fn ++ action_helpers(key, reply, negotiated, rows)} <> families(tail)
     case _: []
 

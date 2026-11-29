@@ -1,5 +1,4 @@
 import Base
-import Bwf.AutoRefresh as AutoRefresh
 import ../openapi.yaml as Api
 import Bwf.Text as Text
 import Bwf.Html as Html
@@ -105,11 +104,5 @@ def list_content(+destination: Api.Destination, +rows: List<&2, Api.ArticleView>
       </>
 
 
-def live_list(+destination: Api.Destination, number: Result<&2, &2, String, Api.PageNumber>, body: Html.Html) -> Html.Html:
-  match number:
-    case Done{n}: AutoRefresh.watch_fragment("article-feed", page_url(destination, n), body)
-    case Fail{_}: <div id="article-feed">{body}</div>
-
-def list(+destination: Api.Destination, rows: List<&2, Api.ArticleView>, signed_in: Bool, +page: U32) -> Html.Html:
-  body = list_content(destination, rows, signed_in, page)
-  live_list(destination, Api.make_PageNumber(page), body)
+def list(destination: Api.Destination, rows: List<&2, Api.ArticleView>, signed_in: Bool, page: U32) -> Html.Html:
+  <div id="article-feed">{list_content(destination, rows, signed_in, page)}</div>

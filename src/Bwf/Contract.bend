@@ -8,7 +8,6 @@ import ../../libs/openapi/Integer.bend as Integer
 import ./Controller.bend as Controller
 import ./Cookie.bend as Cookie
 import ./Session.bend as Session
-import ./RefreshPolicy.bend as Refresh
 
 # A redirect takes a GET destination. Session changes are applied by the framework.
 type Redirect<-D: Data> is Data:
@@ -28,43 +27,6 @@ def finish(-A: Type, action: IO(A), encode: A -> IO(Controller.Response)) -> IO(
   do IO<Controller.Response>:
     answer : A <- action
     encode(answer)
-
-def RefreshPolicy() -> Type:
-  Refresh.Policy
-
-def without_refresh() -> RefreshPolicy:
-  Refresh.Disabled{}
-
-def mark_refresh(page: Bool, response: Controller.Response) -> Controller.Response:
-  match page:
-    case True{}: Controller.watch_page(response)
-    case False{}: response
-
-def cache_refresh(capture: Bool, response: Controller.Response) -> Controller.Response:
-  match capture:
-    case True{}: Controller.with_header(Text.Field{"X-Bwf-Refresh", "capture"}, response)
-    case False{}: response
-
-def refresh_allowed(allowed: Bool, page: Bool, capture: Bool, action: IO(Controller.Response)) -> IO(Controller.Response):
-  match allowed page:
-    case False{} _:
-      do IO<Controller.Response>:
-        return Controller.raw(Http.Response{204, [Text.Field{"X-Bwf-Refresh", "skip"}], ""})
-    case True{} selected:
-      do IO<Controller.Response>:
-        original : Controller.Response <- action
-        return cache_refresh(capture, mark_refresh(selected, original))
-
-def refresh_method(method: String, changes: String, page: Bool, filters: List<&1, Refresh.Filter>, capture: Bool, action: IO(Controller.Response)) -> IO(Controller.Response):
-  match method:
-    case "GET": refresh_allowed(Refresh.should_refresh(changes, filters), page, capture, action)
-    case _: action
-
-def refresh_with_capture(policy: RefreshPolicy, +request: Http.Request, capture: Bool, action: IO(Controller.Response)) -> IO(Controller.Response):
-  match policy:
-    case Refresh.Disabled{}: action
-    case Refresh.Watch{page, filters}:
-      refresh_method(Http.request_method(request), Text.value_or(Http.header(request, "x-bwf-refresh-changes"), "*"), page, filters, capture, action)
 
 def Representation() -> Data:
   Accept.Representation

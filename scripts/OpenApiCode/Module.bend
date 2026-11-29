@@ -22,10 +22,7 @@ type Column is Data:
   Handler{}
   Tag{}
   Branch{}
-  Policy{}
-  Disabled{}
   Endpoint{}
-  Watched{}
 
 def destination(+name: String, +params: List<&2, Params.Parameter>) -> Destination:
   +tag = "To" ++ Routes.uppercase_first(name)
@@ -99,13 +96,10 @@ def column_value(column: Column, target: Maybe<&2, Destination>, source: String,
     case Variant{} Some{Destination{variant, _, _}} _: variant
     case Location{} Some{Destination{_, location, _}} _: location
     case Helper{} Some{Destination{_, _, helper}} _: helper
-    case Handler{} _ Bindings.Adapter{body, _, _, _, _, _, _}: body
-    case Tag{} _ Bindings.Adapter{_, tag, _, _, _, _, _}: tag
-    case Branch{} _ Bindings.Adapter{_, _, branch, _, _, _, _}: branch
-    case Policy{} _ Bindings.Adapter{_, _, _, policy, _, _, _}: policy
-    case Disabled{} _ Bindings.Adapter{_, _, _, _, disabled, _, _}: disabled
-    case Endpoint{} _ Bindings.Adapter{_, _, _, _, _, endpoint, _}: endpoint
-    case Watched{} _ Bindings.Adapter{_, _, _, _, _, _, endpoint}: endpoint
+    case Handler{} _ Bindings.Adapter{body, _, _, _}: body
+    case Tag{} _ Bindings.Adapter{_, tag, _, _}: tag
+    case Branch{} _ Bindings.Adapter{_, _, branch, _}: branch
+    case Endpoint{} _ Bindings.Adapter{_, _, _, endpoint}: endpoint
     case _ _ _: ""
 
 def select(op: Operation, column: Column) -> String:
@@ -135,11 +129,7 @@ def bindings(+ops: List<&2, Operation>) -> String:
       String.join(collect(ops, Handler{}), "\n\n") ++ "\n\ntype Operation is Data:\n" ++ String.join(collect(ops, Tag{}), "\n") ++
       "\n\ndef Handler(op: Operation) -> Type:\n  match op:\n" ++ String.join(collect(ops, Branch{}), "\n") ++
       "\n\ndef mount(~handler: @op: Operation -> Handler(op)) -> List<&1, Router.Endpoint>:\n  [" ++
-      String.join(collect(ops, Endpoint{}), ",\n   ") ++ "]" ++
-      "\n\ndef Watch(op: Operation) -> Type:\n  match op:\n" ++ String.join(collect(ops, Policy{}), "\n") ++
-      "\n\ndef without_watch(op: Operation) -> Watch(op):\n  match op:\n" ++ String.join(collect(ops, Disabled{}), "\n") ++
-      "\n\ndef mount_with_refresh(~handler: @op: Operation -> Handler(op), ~watch: @op: Operation -> Watch(op)) -> List<&1, Router.Endpoint>:\n  [" ++
-      String.join(collect(ops, Watched{}), ",\n   ") ++ "]"
+      String.join(collect(ops, Endpoint{}), ",\n   ") ++ "]"
 
 def records(items: List<&2, Json.Json>) -> Result<&2, &2, String, List<&2, String>>:
   match items:

@@ -156,7 +156,7 @@ Add `{Htmx.assets()}` to your BSX layout to load the bundled client. The Journal
 
 ## Auto Refresh
 
-Auto Refresh tracks the tables read by each page or HTMX fragment and pushes changed HTML over one shared WebSocket per tab. The Journal keeps article pages and paginated feeds live across independent browser sessions. See [Auto Refresh](docs/auto-refresh.md) for the BSX helpers, database triggers and browser test.
+Auto Refresh tracks the tables read by each page or HTMX fragment and pushes changed HTML over one shared WebSocket per tab. The Journal keeps article pages and paginated feeds live across independent browser sessions. See [Auto Refresh](docs/auto-refresh.md) for controller-scoped tracking, typed change batches, database triggers and browser tests.
 
 ## Static files
 

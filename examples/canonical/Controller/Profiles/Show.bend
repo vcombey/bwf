@@ -5,17 +5,10 @@ import Bwf.Sql as Sql
 import Bwf.Action as Action
 import Bwf.Controller as Controller
 import Bwf.RefreshPolicy as Refresh
+import Bwf.AutoRefresh as Live
 import Bwf.Session as Session
 import ../../View/Feed.bsx as Feed
 import ../../View/Profile.bsx as View
-
-def refresh_policy(fragment: Bool) -> Refresh.Policy:
-  match fragment:
-    case True{}: Refresh.region()
-    case False{}: Refresh.page()
-
-def watch(context: Controller.Context, fragment: Bool, username: Api.Username, query: Api.ProfileQuery) -> Refresh.Policy:
-  refresh_policy(fragment)
 
 def feed_destination(favorites: Bool, username: Api.Username) -> Api.Destination:
   match favorites:
@@ -57,7 +50,7 @@ def load_profile(database: String, +viewer: Maybe<&2, Sql.Id<"users">>, username
     """
     return person
 
-def display(context: Controller.Context, fragment: Bool, +username: Api.Username, number: Maybe<&2, Api.PageNumber>, +favorites: Bool) -> IO(Api.ProfilePageResponse):
+def load(context: Controller.Context, fragment: Bool, +username: Api.Username, number: Maybe<&2, Api.PageNumber>, +favorites: Bool) -> IO(Api.ProfilePageResponse):
   Controller.Context{config, session} = context
   +database = Controller.database(config)
   +viewer = Identity.viewer(Session.user_id(session))
@@ -67,6 +60,10 @@ def display(context: Controller.Context, fragment: Bool, +username: Api.Username
     person : Api.Profile <- Api.require_ProfilePage(Api.Profile, load_profile(database, viewer, username))
     rows : List<&2, Api.ArticleView> <- Api.attempt_ProfilePage(List<&2, Api.ArticleView>, load_feed(database, viewer, Api.encode_Username(username), favorites, page))
     return rendered(fragment, username, rows, person, viewer, favorites, page))
+
+def display(context: Controller.Context, fragment: Bool, username: Api.Username, number: Maybe<&2, Api.PageNumber>, favorites: Bool) -> IO(Api.ProfilePageResponse):
+  Live.autoRefreshWith(Api.ProfilePageResponse, Refresh.all_changes(_ => True{}), Api.ProfilePageUnchanged{},
+    load(context, fragment, username, number, favorites))
 
 def action(context: Controller.Context, fragment: Bool, username: Api.Username, query: Api.ProfileQuery) -> IO(Api.ProfilePageResponse):
   Api.ProfileQuery{number} = query

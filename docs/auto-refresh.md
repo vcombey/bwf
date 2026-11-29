@@ -6,47 +6,40 @@ Dans le Journal, ouvrez le même article dans deux fenêtres. Publiez un comment
 
 Démarrez l’application avec `Server.serve_with_refresh(~Controller.Config, ~Web.app, ~Controller.database, config, host, port)`. Dans le layout, chargez `AutoRefresh.assets()` depuis `src/Bwf/AutoRefresh.bsx`.
 
-Déclarez `RefreshPolicy.page()` dans le contrôleur du GET qui affiche la page. `Api.mount_with_refresh(~handler, ~watch)` associe ce contrôleur à sa politique. La fonction `watch` renvoie un `Api.Watch(op)` pour chaque opération. Elle reçoit les mêmes arguments typés que l’action. Utilisez `Api.without_watch(op)` pour les opérations sans rafraîchissement. BWF insère le marqueur de page dans la réponse HTML. [Exemple de montage du Journal](../examples/canonical/RouteBindings.bend)
-
-Au premier marqueur, l’onglet ouvre une WebSocket sur `/_bwf/live`. La page et ses fragments y enregistrent chacun leur URL et leur empreinte. BWF peut réutiliser les lectures du premier GET quand l’empreinte et la requête correspondent au rendu conservé et que PostgreSQL n’a signalé aucun changement depuis. Dans les autres cas, BWF rejoue le GET avec les cookies de la connexion et compare le HTML produit avant de l’envoyer. Le rejeu couvre notamment un commit entre le GET et l’abonnement.
-
-## Activer un fragment HTMX
-
-Pour activer uniquement une région, renvoyez `RefreshPolicy.region()` dans le contrôleur. Pour un échange `outerHTML`, donnez un identifiant stable au conteneur et fournissez l’URL qui rend cette instance, avec ses filtres et sa pagination.
+Le contrôleur appelle `AutoRefresh.autoRefreshWith` autour des lectures et du rendu HTML. Utilisez le montage ordinaire `Api.mount(~handler)`. Dans le Journal, la représentation JSON de l’article emprunte son propre chemin. [Contrôleur article](../examples/canonical/Controller/Articles/Show.bend)
 
 ```bend
-AutoRefresh.watch_fragment("article-feed", feed_url, cards)
+Live.autoRefreshWith(Api.FeedResponse, Refresh.all_changes(_ => True{}),
+  Api.FeedUnchanged{}, display(Controller.database(config), Identity.viewer(user), fragment, query))
 ```
 
-Pour `innerHTML`, marquez le contenu renvoyé et donnez un identifiant au conteneur qui l’accueille.
+Le prédicat ci-dessus accepte tous les lots pertinents. Chaque lot accepté relance les lectures du bloc et reconstruit le HTML pour chaque abonnement concerné. Même si l’empreinte finale évite un envoi sur la WebSocket, PostgreSQL a collecté les changements et le serveur a effectué le rendu. La réponse typée `FeedUnchanged` permet au framework de terminer un passage écarté par le prédicat.
 
-```jsx
-<div id="comments">
-  {AutoRefresh.watch_contents(comments_url, comment_list)}
-</div>
+## Du premier GET au prochain rendu
+
+BWF observe les requêtes TypedSQL exécutées dans le bloc. Après le premier GET, il conserve les dépendances, la requête et l’empreinte du HTML. Les lectures hors du bloc servent par exemple à authentifier le lecteur ou résoudre l’adresse d’un billet. Le navigateur reçoit un identifiant aléatoire qui désigne cet abonnement sur le serveur. Il l’envoie sur la WebSocket avec son empreinte. Une session existante ou, pour un visiteur anonyme, un cookie HttpOnly rattache le GET et la WebSocket au même navigateur.
+
+Quand la révision de l’écoute PostgreSQL et l’empreinte correspondent encore, le serveur reprend directement le relevé initial. Si une écriture a eu lieu entre le rendu et le rattachement, ou si l’écoute est incertaine, il rejoue le GET. Le rejeu traverse le routeur, les contrôles d’accès et les lectures précédant le bloc. Le serveur utilise le GET conservé et les cookies de la connexion. Un passage accepté actualise les dépendances. Un passage écarté garde les dépendances précédentes.
+
+## Une décision typée pour plusieurs tables
+
+`scripts/bwf migrate` installe les triggers après les migrations de l’application. Pour chaque écriture sur une table ordinaire des schémas applicatifs, PostgreSQL enregistre les lignes complètes avant et après dans `bwf_runtime.change_notifications`. Un rollback annule aussi cet enregistrement. Au commit, `NOTIFY` transmet une référence au serveur. Une écriture ultérieure purge les entrées de plus de 30 secondes.
+
+Le générateur de `Bwf.Db` construit les modèles, leurs décodeurs et la correspondance entre table et type de ligne depuis le catalogue PostgreSQL. `Db.row_type(Db.table.Article{})` correspond à `Db.Article`. Une insertion donne `Insert{new}`, une modification donne `Update{old, new}` et une suppression donne `Delete{old}`.
+
+```bend
+batch = Refresh.both(~Db.change_list(Db.table.Article{}), ~Db.change_list(Db.table.ArticleComment{}),
+  Db.changes(Db.table.Article{}), Db.changes(Db.table.ArticleComment{}))
+Refresh.filter_batch(~ArticleBatch, batch, changes => should_refresh(address, article, changes))
 ```
 
-Chaque fragment actif a un identifiant d’abonnement sur la WebSocket de l’onglet. Le serveur appelle le GET correspondant en interne avec `HX-Request` et `HX-Target`. Une modification de la base peut ainsi produire directement un message texte contenant l’identifiant, l’empreinte et le HTML du fragment. Le client applique morphdom, conserve les champs en cours d’édition et émet `bwf:refresh`. Une interaction HTMX garde la priorité. Une pagination remplace l’abonnement concerné. Retirer un conteneur annule son abonnement. Après une reconnexion, l’onglet réinscrit les vues encore présentes avec leurs dernières empreintes.
+Le prédicat reçoit deux listes. La première contient des opérations sur des articles, la seconde des opérations sur des commentaires. Un commentaire déplacé concerne les pages de ses deux articles. Un lot peut contenir plusieurs transactions. Une table lue sans filtre, un changement trop volumineux, une opération par instruction ou une référence périmée provoque un rendu conservateur.
 
-Les applications existantes peuvent continuer à utiliser `watch_page()` ou les anciens appels `page(topics)`, `fragment(id, url, topics, body)` et `contents(url, topics, body)`.
+## Pages et fragments HTMX
 
-## Filtrer les changements de lignes
+Le premier GET d’une page couvre son contenu inclus. Pour obtenir une région autonome, son propre GET HTMX doit passer par le bloc suivi et rendre une réponse fragment. Une racine unique avec un identifiant stable reçoit le marqueur pour le remplacement extérieur. Pour un contenu sans cette racine, BWF place un marqueur au début des enfants de la cible. La pagination peut ainsi rendre et abonner sa nouvelle liste en un seul GET. L’onglet multiplexe ces abonnements sur une WebSocket et retire ceux dont la cible disparaît. Morphdom conserve les champs en cours d’édition.
 
-Exécutez `scripts/bwf migrate` pour installer les déclencheurs du framework. Pour les tables ordinaires du schéma courant, PostgreSQL enregistre les lignes avant et après dans `bwf_runtime.change_notifications`. `NOTIFY` transmet une référence que le serveur BWF résout. Les lignes restent dans le schéma privé et sont purgées après 30 secondes à l’occasion d’une écriture ultérieure.
-
-Dans le contrôleur, définissez un décodeur `RefreshPolicy.Rows<table, Row>` pour les champs dont le prédicat a besoin. Passez-le à `RefreshPolicy.filter`, avec une fonction qui reçoit une liste de `Change<table, Row>`. Les constructeurs `Insert`, `Update` et `Delete` exposent respectivement la nouvelle valeur, les deux valeurs et l’ancienne valeur. Le prédicat de l’article utilise les deux valeurs lors d’un changement de slug pour actualiser les abonnements à l’ancienne et à la nouvelle URL. [Politique du contrôleur article](../examples/canonical/Controller/Articles/Show.bend)
-
-Pour prendre une décision sur plusieurs tables, décrivez les lignes de chaque table avec `RefreshPolicy.changes`, combinez-les avec `RefreshPolicy.both`, puis passez le résultat à `RefreshPolicy.filter_batch`. Le prédicat reçoit un couple de listes, chacune typée par sa table et son type de ligne. Une liste est vide si sa table n’a aucun changement dans le lot. Chaque lot regroupe les notifications en attente pour cet abonnement au moment de la décision. [Exemple avec les articles et les commentaires](../tests/LiveViews.bend)
-
-BWF appelle ces prédicats avant de lancer l’action. Une référence expirée, un lot dépassant 64 Kio, un `TRUNCATE` ou un changement sur une dépendance sans filtre déclenche un rendu conservateur. Les tables partitionnées et `bwf_sessions` signalent leurs écritures par instruction. Les notifications PostgreSQL n’arrivent qu’après le commit.
-
-## Comment le serveur suit les lectures
-
-Pendant la compilation, TypedSQL demande à PostgreSQL quelles relations apparaissent dans la requête analysée, y compris dans les jointures, les sous-requêtes et les CTE. Pendant chaque rendu abonné, Bwf enregistre les tables des requêtes effectivement exécutées. Une branche conditionnelle peut donc s’abonner à une table lors d’un rendu puis s’en désabonner au suivant.
-
-`scripts/bwf migrate` installe les triggers de changement dans le schéma courant avec le rôle de migration. Si vos tables résident dans un autre schéma, équipez-les également d’un trigger par instruction appelant `bwf_notify_table_change()`. PostgreSQL signale les écritures après le commit, y compris celles effectuées hors de Bwf. Un rollback ne réveille aucune vue. Une modification d’une autre ligne de la même table peut relancer l’action. La comparaison du HTML évite alors un envoi inutile.
-
-Pour une requête SQL brute dont les lectures sont inconnues, une vue SQL, une table protégée par une politique de sécurité par ligne, un appel à une fonction SQL applicative ou un rendu qui lance une tâche Bend enfant, BWF présente tous les changements de table signalés à la politique du contrôleur. Les noms de table restent côté serveur.
+Les abonnements sont locaux au processus. Derrière plusieurs instances, dirigez le GET et la WebSocket du lecteur vers le même processus. Un abonnement absent ou expiré entraîne un rechargement pour recevoir un nouvel identifiant.
 
 ## Déploiement et vérification
 

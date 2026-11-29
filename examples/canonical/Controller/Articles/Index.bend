@@ -6,11 +6,9 @@ import ../../Model/Account/Identity.bend as Identity
 import Bwf.Sql as Sql
 import Bwf.Controller as Controller
 import Bwf.RefreshPolicy as Refresh
+import Bwf.AutoRefresh as Live
 import ../../View/Feed.bsx as Feed
 import ../../View/Home.bsx as View
-
-def watch(visitor: Contract.Visitor, fragment: Bool, query: Api.HomeQuery) -> Refresh.Policy:
-  Refresh.region()
 
 def rendered(+destination: Api.Destination, rows: Sql.Outcome(List<&2, Api.ArticleView>), tags: Sql.Outcome(List<&2, String>), signed: Bool, label: String, page: U32) -> Api.FeedResponse:
   match rows tags:
@@ -71,4 +69,5 @@ def display(+database: String, +viewer: Maybe<&2, Sql.Id<"users">>, fragment: Bo
 
 def action(visitor: Contract.Visitor, fragment: Bool, query: Api.HomeQuery) -> IO(Api.FeedResponse):
   Contract.Visitor{config, user} = visitor
-  display(Controller.database(config), Identity.viewer(user), fragment, query)
+  Live.autoRefreshWith(Api.FeedResponse, Refresh.all_changes(_ => True{}), Api.FeedUnchanged{},
+    display(Controller.database(config), Identity.viewer(user), fragment, query))

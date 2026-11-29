@@ -38,9 +38,17 @@ Une réponse HTML qui contient la partie d’une page qu’une interaction met �
 
 Une zone de la page dotée d’une identité propre et pouvant recevoir une **réponse fragment**.
 
+### Rendu suivi
+
+La production d’une page ou d’une **réponse fragment** dont les lectures déterminent quelles modifications peuvent demander une mise à jour.
+
 ### Abonnement de rendu
 
-L’association entre une page ou une **région autonome** affichée par un lecteur et la vue dont elle reçoit les mises à jour.
+L’association entre une page ou une **région autonome** affichée par un lecteur et le **rendu suivi** dont elle reçoit les mises à jour.
+
+### Lot de changements
+
+Les écritures validées que Bwf a regroupées pour une décision de rafraîchissement d’un **abonnement de rendu**. Chaque modification de ligne conserve la table concernée et les versions disponibles avant et après l’écriture.
 
 ### Redirection douce
 

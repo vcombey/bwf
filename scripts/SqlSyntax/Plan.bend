@@ -58,7 +58,7 @@ def row(node: G.Node) -> Json.Json:
 def plan(+root: String, +entry: String, +dir: String, +scratch: String, +modern: Bool, +store: String, +original: List<&2,G.Node>, features: Uses) -> IO(Unit):
   Uses{+db,+api,+generated} = features
   +libs = ApiImports.libraries(root)
-  +more = List.append(&2,String,Text.choose(List<&2,String>,db,[root ++ "/libs/sql/Sql.bend",root ++ "/libs/http/Text.bend"],[]),
+  +more = List.append(&2,String,Text.choose(List<&2,String>,db,[root ++ "/libs/sql/Sql.bend",root ++ "/libs/http/Text.bend",root ++ "/src/Bwf/RefreshPolicy.bend"],[]),
     Text.choose(List<&2,String>,api,Views.imports(libs),[]))
   Lex.select(IO(Unit),Bool.not(db || generated || modern) && String.is_empty(store), _ => IO.print(Json.quote(entry)), _ =>
     do IO<Unit>:

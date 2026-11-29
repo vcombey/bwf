@@ -69,13 +69,6 @@ def args(+signature: Bool, +policy: Access, path: List<&2, Params.Parameter>, ht
   +b = body_arg(entity, signature)
   ctx <> List.concat(&2, String, [format, fragment, captures(path, 0n, signature), q, h, argument(Bool.not(String.is_empty(b)), b)])
 
-def declarations(names: List<&2, String>, kinds: List<&2, String>) -> List<&2, String>:
-  match names kinds:
-    case "representation" <> rest _ <> remaining:
-      "+representation: Contract.Representation" <> declarations(rest, remaining)
-    case name <> rest kind <> remaining: ("+" ++ name ++ ": " ++ kind) <> declarations(rest, remaining)
-    case _ _: []
-
 def decoded(kind: String, expression: String, error: String, label: String, inner: String) -> String:
   "Contract.decoded(~" ++ kind ++ ", " ++ expression ++ ", " ++ error ++ ", " ++ label ++ " => " ++ inner ++ ")"
 
@@ -115,7 +108,7 @@ def wrap_response(htmx: Bool, negotiated: Bool, response: String) -> String:
     case False{} False{}: response
 
 type Adapter is Data:
-  Adapter{handler: String, tag: String, branch: String, policy: String, disabled: String, endpoint: String, watched: String}
+  Adapter{handler: String, tag: String, branch: String, endpoint: String}
 
 def adapter(+symbol: String, +reply: String, +policy: Access, +entity: Body, +path: List<&2, Params.Parameter>,
             +htmx: Bool, +negotiated: Bool, +query: Bool, +headers: Bool) -> Adapter:
@@ -128,26 +121,15 @@ def adapter(+symbol: String, +reply: String, +policy: Access, +entity: Body, +pa
   +parameters = String.join(kinds, " -> ")
   +arguments = String.join(vars, ", ")
   +signature = parameters ++ " -> IO(" ++ response_type ++ ")"
-  +watch = parameters ++ " -> Contract.RefreshPolicy"
   encode = Text.choose(String, negotiated, "result => render_" ++ reply ++ "(representation, result)", "render_" ++ reply)
-  capture = Text.choose(String, headers, "False{}", "True{}")
-  +apply = "apply_watch_" ++ symbol
-  apply_code = "def " ++ apply ++ "(policy: " ++ watch ++ ", handler: " ++ signature ++ ", wire: Http.Request, " ++
-    String.join(declarations(vars, kinds), ", ") ++ ") -> IO(Controller.Response):\n  Contract.refresh_with_capture(policy(" ++ arguments ++
-    "), wire, " ++ capture ++ ", Contract.finish(" ++ response_type ++ ", handler(" ++ arguments ++ "), " ++ encode ++ "))\n\n"
-  call = apply ++ "(policy, handler, wire, " ++ arguments ++ ")"
+  call = "Contract.finish(" ++ response_type ++ ", handler(" ++ arguments ++ "), " ++ encode ++ ")"
   with_headers = decode_part(headers, name ++ "RequestHeaders", "Http.request_headers(wire)", "headers",
     authorize(entity, policy, decode_body(entity, call)))
   response = decode_part(query, name ++ "Query", "Http.request_query(wire)", "query", with_headers)
   +run_args = "handler: " ++ signature ++ ", config: Controller.Config, path: " ++ path_type ++ ", request: Http.Request) -> IO(Controller.Response):\n"
-  +disabled = String.join(vars, " => ") ++ " => Contract.without_refresh()"
-  code = apply_code ++ "def run_watched_" ++ symbol ++ "(policy: " ++ watch ++ ", " ++ run_args ++ Text.choose(String, has_path,
+  code = "def run_" ++ symbol ++ "(" ++ run_args ++ Text.choose(String, has_path,
       "  " ++ path_type ++ "{" ++ String.join(captures(path, 0n, False{}), ", ") ++ "} = path\n", "") ++ "  +wire = request\n  "
-    ++ wrap_response(htmx, negotiated, response) ++ "\n\ndef run_" ++ symbol ++ "(" ++ run_args ++
-      "  run_watched_" ++ symbol ++ "((" ++ disabled ++ "), handler, config, path, request)"
+    ++ wrap_response(htmx, negotiated, response)
   +tag = "On" ++ name ++ "{}"
-  +bind = "Router.bind_runtime(~" ++ path_type ++ ", route_" ++ symbol ++ "(), "
-  Adapter{code, "  " ++ tag, "    case " ++ tag ++ ": " ++ signature, "    case " ++ tag ++ ": " ++ watch,
-    "    case " ++ tag ++ ": " ++ disabled,
-    bind ++ "run_" ++ symbol ++ "(handler(" ++ tag ++ ")))",
-    bind ++ "run_watched_" ++ symbol ++ "(watch(" ++ tag ++ "), handler(" ++ tag ++ ")))"}
+  bind = "Router.bind_runtime(~" ++ path_type ++ ", route_" ++ symbol ++ "(), "
+  Adapter{code, "  " ++ tag, "    case " ++ tag ++ ": " ++ signature, bind ++ "run_" ++ symbol ++ "(handler(" ++ tag ++ ")))"}

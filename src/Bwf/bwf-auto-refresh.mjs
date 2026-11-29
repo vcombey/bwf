@@ -3,6 +3,7 @@ import morphdom from './morphdom.mjs';
 const scopes = new Map();
 const subscriptions = new Map();
 const requests = new Map();
+const pageUrls = new WeakMap();
 let socket;
 let reconnectTimer;
 let delay = 250;
@@ -59,15 +60,12 @@ function patch(scope, html) {
       if (editing(from) || from.isEqualNode(to)) return false;
       // A nested subscription owns its rendered content while its source is stable.
       const nested = scopes.get(from);
-      if (from !== target && nested?.kind === 'outer' && from.dataset.bwfRefreshUrl === to.dataset.bwfRefreshUrl &&
-          from.dataset.bwfRefresh === to.dataset.bwfRefresh) return false;
+      if (from !== target && nested?.kind === 'outer' && from.id === to.id) return false;
       return true;
     },
     onBeforeElChildrenUpdated(from, to) {
       const nested = scopes.get(from);
-      if (from === target || nested?.kind !== 'inner') return true;
-      const marker = to.querySelector(':scope > meta[name="bwf-refresh-contents"]');
-      return !marker || localUrl(marker.dataset.bwfRefreshUrl) !== nested.url;
+      return from === target || nested?.kind !== 'inner';
     },
   });
   window.htmx?.process(target);
@@ -86,13 +84,10 @@ function unsubscribe(scope) {
 
 function subscribe(scope) {
   if (scope.id || scope.retry || socket?.readyState !== WebSocket.OPEN) return;
-  const url = new URL(scope.url);
   const id = String(generation + 1);
-  const target = encodeURIComponent(scope.domId);
-  const path = url.pathname + url.search;
   const snapshot = /^[0-9a-f]{64}$/.test(scope.snapshot) ? scope.snapshot : '-';
-  const command = ['+' + id, snapshot, scope.kind, target, path].join('\n');
-  if (subscriptions.size >= 256 || target.length > 3072 || command.length > 8192 || path.startsWith('//')) {
+  const command = ['+' + id, scope.token, snapshot].join('\n');
+  if (subscriptions.size >= 256) {
     if (!scope.limited) scope.target.dispatchEvent(new CustomEvent('bwf:refresh-error', {
       bubbles: true, detail: new Error('Auto Refresh subscription exceeds the connection or URL limit'),
     }));
@@ -112,10 +107,11 @@ function receive(data) {
   const scope = subscriptions.get(data.slice(0, first));
   if (!scope || !scope.target.isConnected || (scope.kind === 'page' && localUrl(location.href) !== scope.url)) return;
   const status = data.slice(first + 1, second);
-  if (status === 'auth') { location.reload(); return; }
+  if (status === 'auth' || status === 'expired') { location.reload(); return; }
   if (status === 'gone') {
     if (scope.kind === 'page') { location.reload(); return; }
     scope.target.removeAttribute('data-bwf-refresh');
+    scope.target.removeAttribute('data-bwf-subscription');
     scope.target.replaceChildren();
     scan();
     return;
@@ -140,7 +136,7 @@ function connect() {
   if (suspended || socket || reconnectTimer || !scopes.size) return;
   const url = new URL('/_bwf/live', location.href);
   url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
-  const current = new WebSocket(url, 'bwf2');
+  const current = new WebSocket(url, 'bwf3');
   socket = current;
   current.onopen = () => { if (socket === current) { delay = 250; scan(); } };
   current.onmessage = ({data}) => { if (socket === current) receive(data); };
@@ -161,7 +157,7 @@ function disconnect() {
   previous?.close();
 }
 
-const markerSelector = 'meta[name="bwf-auto-refresh"], [data-bwf-refresh], meta[name="bwf-refresh-contents"]';
+const markerSelector = '[data-bwf-subscription]';
 
 function scan() {
   const seen = new Set();
@@ -172,15 +168,17 @@ function scan() {
     const kind = page ? 'page' : inner ? 'inner' : 'outer';
     const target = page ? document.body : inner ? marker.parentElement : marker;
     if (!target || (!page && (!target.id || document.getElementById(target.id) !== target))) continue;
-    const source = page ? location.href : marker.dataset.bwfRefreshUrl;
-    const url = source && localUrl(source);
-    if (!url) continue;
-    seen.add(target);
+    const token = marker.dataset.bwfSubscription;
+    if (!/^[0-9a-f]{64}$/.test(token)) continue;
     let scope = scopes.get(target);
-    const domId = page ? '' : target.id;
-    if (!scope || scope.kind !== kind || scope.url !== url || scope.domId !== domId) {
+    if (page) {
+      if (!pageUrls.has(marker)) pageUrls.set(marker, localUrl(location.href));
+      if (pageUrls.get(marker) !== localUrl(location.href)) continue;
+    }
+    seen.add(target);
+    if (!scope || scope.kind !== kind || scope.token !== token) {
       if (scope) unsubscribe(scope);
-      scope = {target, kind, url, domId};
+      scope = {target, kind, url: localUrl(location.href), token};
       scopes.set(target, scope);
     }
     if (scope.marker !== marker || scope.markedHash !== marker.dataset.bwfSnapshot) {
@@ -209,7 +207,7 @@ document.addEventListener('htmx:beforeSend', ({detail: {xhr, target, elt}}) => {
   }
   for (const scope of scopes.values()) {
     if (target.contains(scope.target)) affected.add(scope.target);
-    if (affected.has(scope.target)) { unsubscribe(scope); scope.snapshot = ''; }
+    if (affected.has(scope.target)) unsubscribe(scope);
   }
   requests.set(xhr, affected);
   xhr.addEventListener('loadend', () => { requests.delete(xhr); scan(); }, {once: true});
@@ -220,7 +218,7 @@ new MutationObserver(records => {
   if (records.some(r => r.type === 'attributes' || [...r.addedNodes, ...r.removedNodes].some(containsMarker))) scan();
 }).observe(document.documentElement, {
   childList: true, subtree: true, attributes: true,
-  attributeFilter: ['name', 'id', 'data-bwf-refresh', 'data-bwf-refresh-url', 'hx-disable', 'data-hx-disable'],
+  attributeFilter: ['name', 'id', 'data-bwf-refresh', 'data-bwf-subscription', 'hx-disable', 'data-hx-disable'],
 });
 for (const event of ['htmx:afterSwap', 'htmx:historyRestore']) document.addEventListener(event, scan);
 window.addEventListener('pagehide', () => { suspended = true; disconnect(); });

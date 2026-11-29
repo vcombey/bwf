@@ -5,42 +5,40 @@ import Bwf.Action as Action
 import ../../Model/Account/Identity.bend as Identity
 import Bwf.Sql as Sql
 import Bwf.Controller as Controller
-import Bwf.Json as Json
+import Bwf.Db as Db
 import Bwf.RefreshPolicy as Refresh
+import Bwf.AutoRefresh as Live
 import Bwf.Session as Session
 import ../../View/Article.bsx as Article
 
-type ArticleKeys is Data:
-  ArticleKeys{id: Sql.Id<"articles">, slug: String, legacy: Maybe<&2, String>}
+def id_text(value: Sql.Id<"articles">) -> String:
+  Sql.Id{id} = value
+  id
 
-def keys(id: Maybe<&2, Json.Json>, slug: Maybe<&2, Json.Json>, legacy: Maybe<&2, Json.Json>) -> Maybe<&2, ArticleKeys>:
-  match id slug legacy:
-    case Some{Json.Str{id}} Some{Json.Str{slug}} Some{Json.Null{}}: Some{ArticleKeys{Sql.Id{id}, slug, None{}}}
-    case Some{Json.Str{id}} Some{Json.Str{slug}} Some{Json.Str{legacy}}: Some{ArticleKeys{Sql.Id{id}, slug, Some{legacy}}}
-    case _ _ _: None{}
+def matches_address(key: String, article: Db.Article) -> Bool:
+  +address = key
+  +row = article
+  id = id_text(Db.Article.id(row))
+  String.eq(address, id) || String.eq(address, Db.Article.slug(row)) ||
+    Maybe.default(&2, Bool, Maybe.map(&2, String, Bool, value => String.eq(address, value), Db.Article.legacy_id(row)), False{})
 
-def article_keys(row: Json.Json) -> Maybe<&2, ArticleKeys>:
-  +fields = row
-  keys(Json.field(fields, "id"), Json.field(fields, "slug"), Json.field(fields, "legacy_id"))
+def comment_matches(article: Sql.Id<"articles">, row: Db.ArticleComment) -> Bool:
+  Sql.Id{id} = article
+  parent = id_text(Db.ArticleComment.article_id(row))
+  String.eq(id, parent)
 
-def matches_address(address: String, keys: ArticleKeys) -> Bool:
-  ArticleKeys{Sql.Id{id}, slug, legacy} = keys
-  +target = address
-  String.eq(target, id) || String.eq(target, slug) || Maybe.default(&2, Bool, Maybe.map(&2, String, Bool, value => String.eq(target, value), legacy), False{})
+def ArticleBatch() -> Data:
+  Sql.Pair(Db.change_list(Db.table.Article{}), Db.change_list(Db.table.ArticleComment{}))
 
-def should_refresh(address: String, changes: List<&2, Refresh.Change<"articles", ArticleKeys>>) -> Bool:
-  Refresh.any_change(~"articles", ~ArticleKeys, ~String, ~matches_address, address, changes)
+def should_refresh(address: String, article: Sql.Id<"articles">, changes: ArticleBatch) -> Bool:
+  (articles, comments) = changes
+  Db.any_change(~Db.table.Article{}, ~String, ~matches_address, address, articles) ||
+    Db.any_change(~Db.table.ArticleComment{}, ~Sql.Id<"articles">, ~comment_matches, article, comments)
 
-def article_rows() -> Refresh.Rows<"articles", ArticleKeys>:
-  Refresh.Rows{article_keys}
-
-def refresh_policy(format: Accept.Representation, address: String) -> Refresh.Policy:
-  match format:
-    case Accept.Html{}: Refresh.page_with([Refresh.filter(~"articles", ~ArticleKeys, ~article_rows(), changes => should_refresh(address, changes))])
-    case Accept.Json{}: Refresh.Disabled{}
-
-def watch(context: Controller.Context, format: Accept.Representation, slug: Api.ArticleSlug) -> Refresh.Policy:
-  refresh_policy(format, Api.encode_ArticleSlug(slug))
+def article_filter(address: String, article: Sql.Id<"articles">) -> Refresh.Filter:
+  batch = Refresh.both(~Db.change_list(Db.table.Article{}), ~Db.change_list(Db.table.ArticleComment{}),
+    Db.changes(Db.table.Article{}), Db.changes(Db.table.ArticleComment{}))
+  Refresh.filter_batch(~ArticleBatch, batch, changes => should_refresh(address, article, changes))
 
 def load_comments(database: String, key: String, viewer: Maybe<&2, Sql.Id<"users">>) -> IO(Sql.Outcome(List<&2, Api.Comment>)):
   do IO<Sql.Outcome(List<&2, Api.Comment>)>:
@@ -89,13 +87,32 @@ def render_article(format: Accept.Representation, +view: Api.ArticleView, databa
   Api.ArticleView{Api.Article{slug, _, _, _, _, _, _, _}, _, _} = view
   present(format, Api.make_ArticleSlug(slug), view, database, viewer)
 
-def by_address(context: Controller.Context, format: Accept.Representation, address: String) -> IO(Api.ArticlePageResponse<format>):
+def load(context: Controller.Context, format: Accept.Representation, address: String) -> IO(Api.ArticlePageResponse<format>):
   Controller.Context{config, session} = context
   +database = Controller.database(config)
   +viewer = Identity.viewer(Session.user_id(session))
   Action.run(Api.ArticlePageResponse<format>, do Action.Task<Api.ArticlePageResponse<format>, Api.ArticlePageResponse<format>>:
     view : Api.ArticleView <- Api.require_ArticlePage(format, Api.ArticleView, load_article(database, viewer, address))
     render_article(format, view, database, viewer))
+
+def html(+context: Controller.Context, +address: String) -> IO(Api.ArticlePageResponse<Accept.Html{}>):
+  database = Controller.context_database(context)
+  Action.run(Api.ArticlePageResponse<Accept.Html{}>, do Action.Task<Api.ArticlePageResponse<Accept.Html{}>, Api.ArticlePageResponse<Accept.Html{}>>:
+    id : Sql.Id<"articles"> <- Api.require_ArticlePage(Accept.Html{}, Sql.Id<"articles">, do IO<Sql.Outcome(Maybe<&2, Sql.Id<"articles">>)>:
+      result <- sql(database) """
+        SELECT id FROM articles WHERE slug = ${address} OR legacy_id = ${address} OR id::text = ${address}
+        ORDER BY (slug = ${address}) DESC LIMIT 1
+      """
+      return result)
+    Action.Task{do IO<Result<&1, &1, Api.ArticlePageResponse<Accept.Html{}>, Api.ArticlePageResponse<Accept.Html{}>>>:
+      reply : Api.ArticlePageResponse<Accept.Html{}> <- Live.autoRefreshWith(Api.ArticlePageResponse<Accept.Html{}>,
+        article_filter(address, id), Api.ArticlePageUnchanged{}, load(context, Accept.Html{}, address))
+      return Done{reply}})
+
+def by_address(context: Controller.Context, format: Accept.Representation, address: String) -> IO(Api.ArticlePageResponse<format>):
+  match format:
+    case Accept.Html{}: html(context, address)
+    case Accept.Json{}: load(context, Accept.Json{}, address)
 
 def action(context: Controller.Context, format: Accept.Representation, slug: Api.ArticleSlug) -> IO(Api.ArticlePageResponse<format>):
   by_address(context, format, Api.encode_ArticleSlug(slug))

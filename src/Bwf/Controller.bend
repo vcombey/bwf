@@ -35,15 +35,11 @@ def render(view: Html.Html) -> Response:
 def render_fragment(body: Html.Html) -> Response:
   Fragment{Html.fragment_body(body), [], None{}}
 
-def watch_page(response: Response) -> Response:
-  match response:
-    case WithStatus{200, inner}: WithStatus{200, watch_page(inner)}
-    case Page{body, headers, csrf}:
-      Page{LiveView.watch_page(body), headers, csrf}
-    case other: other
-
 def raw(response: Http.Response) -> Response:
   Raw{response}
+
+def unchanged() -> Response:
+  raw(Http.Response{204, [Text.Field{"X-Bwf-Refresh", "skip"}], ""})
 
 def text(status: U32, body: String) -> Response:
   raw(Http.text(status, body))
@@ -135,19 +131,19 @@ def finish_with_errors(~layout: Html.Html -> Html.Html, +views: ErrorPage.Views,
     case FrameworkError{error, headers, csrf}: finish_error(layout, views, request_headers, error, headers, csrf)
     case Raw{wire}: wire
 
-def finish_live_with_layout(layout: Html.Html -> Html.Html, +views: ErrorPage.Views, +request_headers: List<&2, Text.Field>, response: Response) -> IO(Http.Response):
+def finish_live_status(layout: Html.Html -> Html.Html, +views: ErrorPage.Views, +request_headers: List<&2, Text.Field>, response: Response, eligible: Bool) -> IO(Http.Response):
   match response:
-    case WithStatus{status, inner}:
+    case WithStatus{+status, inner}:
       do IO<Http.Response>:
-        wire : Http.Response <- finish_live_with_layout(layout, views, request_headers, inner)
+        wire : Http.Response <- finish_live_status(layout, views, request_headers, inner, U32.is_eq(status, 200) && eligible)
         return at_status(status, wire)
     case Page{body, headers, csrf}:
       do IO<Http.Response>:
-        wire : Http.Response <- LiveView.render("", prepare_page(layout, body, csrf))
+        wire : Http.Response <- LiveView.render(eligible, False{}, prepare_page(layout, body, csrf))
         return Http.with_headers(headers, wire)
     case Fragment{body, headers, csrf}:
       do IO<Http.Response>:
-        wire : Http.Response <- LiveView.render("", Csrf.protect_page(csrf, body))
+        wire : Http.Response <- LiveView.render(eligible, True{}, Csrf.protect_page(csrf, body))
         return Http.with_headers(headers, wire)
     case FrameworkError{error, headers, csrf}:
       do IO<Http.Response>:
@@ -155,6 +151,9 @@ def finish_live_with_layout(layout: Html.Html -> Html.Html, +views: ErrorPage.Vi
     case Raw{wire}:
       do IO<Http.Response>:
         return wire
+
+def finish_live_with_layout(layout: Html.Html -> Html.Html, views: ErrorPage.Views, request_headers: List<&2, Text.Field>, response: Response) -> IO(Http.Response):
+  finish_live_status(layout, views, request_headers, response, True{})
 
 def finish_live_with_errors(~layout: Html.Html -> Html.Html, views: ErrorPage.Views, request_headers: List<&2, Text.Field>, response: Response) -> IO(Http.Response):
   finish_live_with_layout(layout, views, request_headers, response)
