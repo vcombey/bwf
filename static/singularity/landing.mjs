@@ -18,7 +18,7 @@ for (const demo of demos) {
     invalid: input.dataset.invalidValue ?? demo.dataset.mismatchType,
   }))
   const status = demo.querySelector('.contract-status')
-  contracts.set(demo, { inputs, status, validStatus: status.textContent })
+  contracts.set(demo, { inputs, status, validStatus: status.textContent, nextError: 0 })
 }
 
 function showTypecheck(demo, mismatch) {
@@ -27,8 +27,18 @@ function showTypecheck(demo, mismatch) {
 
   const { inputs, status, validStatus } = contract
   demo.toggleAttribute('data-mismatch', mismatch)
-  for (const { input, valid, invalid } of inputs) input.textContent = mismatch ? invalid : valid
-  status.textContent = mismatch ? (demo.dataset.failedStatus ?? 'Type check failed') : validStatus
+  const selected = demo.hasAttribute('data-cycle-errors') ? inputs[contract.nextError] : null
+  for (const item of inputs) {
+    const failed = mismatch && (!selected || selected === item)
+    item.input.textContent = failed ? item.invalid : item.valid
+    item.input.toggleAttribute('data-invalid', failed)
+  }
+  if (selected) {
+    const field = demo.querySelector('.openapi-form-code .contract-input')
+    demo.querySelector('.openapi-editor input').name = field.textContent
+    if (mismatch) contract.nextError = (contract.nextError + 1) % inputs.length
+  }
+  status.textContent = mismatch ? (selected?.input.dataset.errorLabel ?? demo.dataset.failedStatus ?? 'Type check failed') : validStatus
 }
 
 const sqlDemo = document.querySelector('.sql-demo')
@@ -75,7 +85,9 @@ if (searchDemo) {
     if (event.target.id === 'htmx-query' && window.htmx) searchDemo.setAttribute('data-search-pending', '')
   })
   const clearPending = () => searchDemo.removeAttribute('data-search-pending')
-  searchDemo.addEventListener('htmx:beforeRequest', clearPending)
+  searchDemo.addEventListener('htmx:beforeRequest', event => {
+    if (event.detail.elt.matches('.htmx-search')) clearPending()
+  })
   addEventListener('popstate', clearPending)
   searchDemo.addEventListener('htmx:beforeSwap', event => {
     // HTMX has saved the history URL. Skip its post-swap scroll to the section.
@@ -88,6 +100,10 @@ if (searchDemo) {
     stopAnimation(searchDemo)
   }
   for (const event of ['pointerdown', 'focusin']) searchDemo.addEventListener(event, stopPreview)
+  searchDemo.addEventListener('wheel', stopPreview, { passive: true })
+  searchDemo.addEventListener('scroll', event => {
+    if (event.target.id === 'htmx-results') stopPreview()
+  }, true)
   addEventListener('popstate', stopPreview)
   searchDemo.addEventListener('focusin', event => {
     if (previewHasTyped && event.target.id === 'htmx-query') event.target.select()
@@ -146,7 +162,7 @@ function syncAnimation(demo) {
   if (reducedMotion.matches || document.hidden || !visible.has(demo)) {
     stopAnimation(demo)
   } else if (!timers.has(demo) && (demo !== searchDemo || previewSearch)) {
-    playAnimation(demo)
+    playAnimation(demo, !demo.matches('[data-cycle-errors], .proof-example'))
   }
 }
 
@@ -242,7 +258,7 @@ function setupLinks(demo) {
   const edges = []
   for (const source of sources) {
     const key = source.dataset.linkSource
-    const delay = 180 + Array.from(sources).indexOf(source) * 780
+    const delay = 180 + Array.from(sources).indexOf(source) * Math.min(780, 3800 / sources.length)
     for (const target of demo.querySelectorAll(`[data-link="${key}"]`)) edges.push({ key, source, target, delay })
   }
   const state = { layer, tokens, edges, hover: null, pinned: null, auto: false }

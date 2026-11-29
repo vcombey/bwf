@@ -5,6 +5,7 @@ import ../libs/http/Text.bend as Text
 import ../src/Bwf/Htmx.bsx as Htmx
 import ./Guide.openapi.yaml as Api
 import ./HtmxDemo.bsx as HtmxDemo
+import ./Booking.bend as Booking
 import ./OpenApiDemo.bsx as OpenApiDemo
 
 def brand() -> Html.Html:
@@ -120,11 +121,11 @@ def route_section() -> Html.Html:
       <div class="openapi-intro">
         <div class="point-copy">
           <p class="point-name">OpenAPI</p>
-          <h2 id="route-title">Your agent writes the contract.</h2>
+          <h2 id="route-title">What does POST /articles accept?</h2>
         </div>
         <div class="point-copy">
-          <p>Review your agent’s OpenAPI in Swagger UI. BWF generates routes, request decoders and Bend types from that same file.</p>
-          <p>The build checks links, form actions, field names and controller signatures against that contract. Valid form submissions reach the controller as <code>Api.ArticleForm</code>.</p>
+          <p>The Journal posts three required fields — <code>title</code>, <code>description</code> and <code>body</code> — plus optional <code>tags</code>. Its OpenAPI schema defines all four.</p>
+          <p>At build time, BSX checks the form action and each control’s <code>name</code>. On submission, the generated decoder checks that the required fields are present before passing an <code>Api.ArticleForm</code> to the controller.</p>
           <a class="point-link" href={Api.url_chapter(Api.ChapterSlugSegment{"routage", Unit{}})}>Read the OpenAPI guide</a>
         </div>
       </div>
@@ -132,30 +133,31 @@ def route_section() -> Html.Html:
     </div>
   </section>
 
+def remaining_seats(result: Booking.Booking) -> String:
+  match result:
+    case Booking.SoldOut{}: "sold out"
+    case Booking.Booked{remaining}: Nat.show(remaining)
+
 def proofs_section() -> Html.Html:
   <section class="selling-point point-proofs" id="proofs" aria-labelledby="proofs-title">
     <div class="wrap point-layout">
       <div class="point-copy">
-        <p class="point-name">Formal proofs</p>
-        <h2 id="proofs-title">Give your agent a law to prove.</h2>
-        <p>Write the rule in <code>LAWS.bend</code>. Your agent supplies a proof in <code>PROOF.bend</code>, and Bend checks it against the controller for every input covered by the law.</p>
-        <p>The Journal allows both a validation error (422) and a server error (500). Return the wrong one for a rejected draft and the controller still type-checks. Its proof fails.</p>
+        <p class="point-name">Dependent types</p>
+        <h2 id="proofs-title">One booking takes one seat.</h2>
       </div>
-      <div class="example contract-demo proof-example" data-feature-animation data-animation-duration="4300" data-mismatch-type="500" data-failed-status="Proof rejected">
-        <div class="proof-rule">
-          <p class="file-name">LAWS.bend</p>
-          <h3>Every rejected draft must return <span>HTTP 422</span> before any database write.</h3>
-          <code>invalid_draft_cannot_publish</code>
+      <div class="example contract-demo proof-example" data-feature-animation data-animation-duration="4100" data-mismatch-type="1n+left" data-failed-status="Proof failed">
+        <div class="contract-heading">
+          <p class="file-name">Booking.bend</p>
+          <span class="contract-status">Proof passed</span>
         </div>
-        <p class="file-name proof-controller">Controller/Articles/Create.bend</p>
-        <pre aria-label="Return value for a rejected draft"><code><span class="code-key">match</span>{" prepared:\n  "}<span class="code-key">case</span>{" None{}:\n    "}<span class="code-key">do</span>{" IO<Api.ArticleWriteResponse>:\n      "}<span class="code-key">return</span>{" Api.ArticleWrite"}<span class="contract-input proof-value">422</span>{"{…}"}</code></pre>
-        <div class="proof-verdict">
-          <div class="contract-heading">
-            <p class="file-name">PROOF.bend</p>
-            <span class="contract-status">Proof accepted</span>
-          </div>
-          <p>Law expects <code>422</code><span aria-hidden="true"> · </span>Controller returns <code class="contract-input proof-value">422</code></p>
-        </div>
+        <pre class="booking-law" tabindex="0" aria-label="Booking law"><code><span class="code-key">law</span> booking_takes_one_seat:
+  <span class="code-key">for</span> left: <span class="code-type">Nat</span>
+  {"\n  {book(1n+left) == Booked{left} : Booking}"}</code></pre>
+        <pre tabindex="0" aria-label="Booking implementation"><code><span class="code-key">def</span> <span class="code-fn">book</span>(seats: <span class="code-type">Nat</span>) -> <span class="code-type">Booking</span>:
+  <span class="code-key">match</span> seats:
+    <span class="code-key">case</span> 0n: {"SoldOut{}\n    "}
+    <span class="code-key">case</span> 1n+left: {"Booked{"}<span class="contract-input proof-value">left</span>{"}"}</code></pre>
+        <p class="booking-balance">Book the last seat <span aria-hidden="true">→</span> <strong><span class="contract-input proof-value" data-invalid-value="1">{remaining_seats(Booking.book(1n))}</span> left</strong></p>
       </div>
     </div>
   </section>
@@ -165,13 +167,17 @@ def refresh_section() -> Html.Html:
     <div class="wrap point-layout">
       <div class="point-copy">
         <p class="point-name">Auto Refresh</p>
-        <h2 id="refresh-title">Real-time collaboration in one line.</h2>
-        <p>Enable Auto Refresh in the controller to keep the page in sync. BWF pushes updated HTML over a WebSocket, so new comments appear as they’re posted while other readers keep typing.</p>
+        <h2 id="refresh-title">Post a comment. Both tabs update.</h2>
+        <p>Camille’s POST saves the comment. On the article page, <code>autoRefreshWith</code> runs the existing loader again when a comment on that article changes. Alex sees the comment and keeps typing.</p>
+        <div class="example refresh-write">
+          <div class="file-name"><code>{"POST /article/{slug}/comments"}</code> · add_valid</div>
+          <pre class="refresh-code" tabindex="0" aria-label="Save a comment in Comments/Add.bend"><code>result &lt;- <span class="code-key">sql</span>(database){" \"\"\"\n  "}<span class="code-key">INSERT INTO</span>{" article_comments\n    (article_id, author_id, body)\n  "}<span class="code-key">SELECT</span>{" id, ${user}, ${body}\n  "}<span class="code-key">FROM</span>{" articles WHERE slug = ${address}\n\"\"\"\n"}<span class="code-key">return</span>{" comment_response(result, live, slug)"}</code></pre>
+        </div>
         <a class="point-link" href={Api.url_chapter(Api.ChapterSlugSegment{"auto-refresh", Unit{}})}>Read the Auto Refresh guide</a>
       </div>
       <div class="example refresh-demo" data-feature-animation data-animation-duration="4200">
-        <p class="file-name">Controller/Articles/Show.bend</p>
-        <pre tabindex="0"><code><span class="contract-token contract-origin">autoRefreshWith</span></code></pre>
+        <p class="file-name"><code>{"GET /article/{slug}"}</code></p>
+        <pre class="refresh-code" tabindex="0" aria-label="Enable Auto Refresh around the article loader in Articles/Show.bend"><code>Live.<mark class="refresh-call">autoRefreshWith</mark>{"(\n  Api.ArticlePageResponse<Accept.Html{}>,\n  article_filter(address, id),\n  Api.ArticlePageUnchanged{},\n  "}<span class="code-fn">load</span>{"(context, Accept.Html{}, address)\n)"}</code></pre>
         <figure class="collab-demo" data-animation-trigger aria-label="Illustration of two Journal tabs syncing a comment">
           <div class="collab-windows">
             <div class="collab-window collab-author">
@@ -214,12 +220,7 @@ def htmx_section(results: HtmxDemo.Results) -> Html.Html:
       <div class="point-copy">
         <p class="point-name">HTMX</p>
         <h2 id="htmx-title">Forms and links are all you need.</h2>
-        <p>No JavaScript to write for these interactions. Requests, loading state, partial rendering and browser history can add up to 200 lines of React. Declare them with HTML attributes and let BWF return the updated fragments.</p>
-        <dl class="htmx-cases">
-          <div><dt>Search, paginate and go back</dt><dd>The results change in place. The URL keeps your search and page, so Back and Forward work.</dd></div>
-          <div><dt>Update two regions in one response</dt><dd>The server returns the list and updates the result count outside it with <code>hx-swap-oob</code>.</dd></div>
-          <div><dt>Save without leaving the feed</dt><dd>The Journal’s favorite form submits a POST without changing the URL. Auto Refresh sends the updated count to viewers.</dd></div>
-        </dl>
+        <p>Type to search the guide, then scroll for more chapters. BWF returns HTML. HTMX handles the rest declaratively. The form replaces the results, and the last link loads the next batch when it scrolls into view.</p>
         <a class="point-link" href={Api.url_chapter(Api.ChapterSlugSegment{"htmx", Unit{}})}>Read the HTMX guide</a>
       </div>
       <div class="htmx-showcase">
@@ -227,6 +228,8 @@ def htmx_section(results: HtmxDemo.Results) -> Html.Html:
         <div class="example htmx-markup">
           <p class="file-name">Live search · HTML</p>
           <pre tabindex="0"><code><span class="code-tag">{"<form"}</span>{" method=\"get\" action=\"/browse#htmx\"\n  hx-get=\"/browse#htmx\"\n  "}<span class="code-key">hx-trigger</span>{"=\""}<span class="code-string">input delay:300ms, submit</span>{"\"\n  hx-target=\"#htmx-results\" hx-swap=\"outerHTML show:none\"\n  hx-push-url=\"true\" hx-indicator=\"#htmx-loading\">\n  "}<span class="code-tag">{"<input"}</span>{" name=\"q\" type=\"search\" />\n"}<span class="code-tag">{"</form>"}</span></code></pre>
+          <p class="file-name">Infinite scroll · last link in the list</p>
+          <pre tabindex="0"><code>{Html.render(HtmxDemo.more_link(Api.url_browse(None{}, Some{Api.BrowsePage{2, Unit{}}})))}</code></pre>
           <p class="file-name">Out-of-band update from the response</p>
           <pre tabindex="0"><code><span class="code-tag">{"<span"}</span>{" id=\"htmx-guide-count\"\n      hx-swap-oob=\"innerHTML\">{count}</span>"}</code></pre>
         </div>

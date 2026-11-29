@@ -13,12 +13,13 @@ def search(query: Api.BrowseQuery) -> Results:
   +term = String.trim(Text.value_or(needle, ""))
   +matches = View.results(String.to_lower(term), View.all_chapters(Catalog.parts()))
   +total = List.length(&2, Html.Html, matches)
-  +count = U32.div(U32.add(U32.from_nat(total), 1), 2)
+  +batch = {4 : U32}
+  +count = U32.div(U32.add(U32.from_nat(total), U32.sub(batch, 1)), batch)
   +pages = Text.choose(U32, U32.is_eq(count, 0), 1, count)
   +requested = Maybe.default(&2, U32, Maybe.map(&2, Api.BrowsePage, U32, \{Api.BrowsePage: value => _ => value}, number), 1)
   +page = Text.choose(U32, U32.is_gt(requested, pages), pages, requested)
-  offset = U32.to_nat(U32.mul(U32.sub(page, 1), 2))
-  Results{term, page, pages, total, List.take(&2, Html.Html, List.drop(&2, Html.Html, matches, offset), 2n)}
+  offset = U32.to_nat(U32.mul(U32.sub(page, 1), batch))
+  Results{term, page, pages, total, List.take(&2, Html.Html, List.drop(&2, Html.Html, matches, offset), U32.to_nat(batch))}
 
 def count_label(+count: Nat) -> String:
   Nat.show(count) ++ Text.choose(String, Nat.is_eq(count, 1n), " chapter", " chapters")
@@ -35,32 +36,33 @@ def search_form(term: String) -> Html.Html:
     <input id="htmx-query" type="search" name="q" value={term} placeholder="Try HTMX or SQL" />
   </form>
 
-def page_link(+term: String, number: Result<&2, &2, String, Api.BrowsePage>, label: String, rel: String) -> Html.Html:
+def more_link(+href: String) -> Html.Html:
+  <li class="htmx-more" lang="en"><a href={href ++ "#htmx"} hx-get={href}
+    hx-trigger="intersect once root:#htmx-results, click" hx-target="closest li"
+    hx-swap="outerHTML" hx-sync="#htmx-demo:abort">Load more chapters</a></li>
+
+def next_link(+term: String, number: Result<&2, &2, String, Api.BrowsePage>) -> Html.Html:
   match number:
     case Fail{_}: <></>
     case Done{page}:
       q = Text.choose(Maybe<&2, String>, String.is_empty(term), None{}, Some{term})
-      href = Api.url_browse(q, Some{page}) ++ "#htmx"
-      <a href={href} rel={rel} hx-boost="true" hx-target="#htmx-results" hx-swap="outerHTML show:none"
-        hx-push-url="true" hx-indicator="#htmx-loading">{label}</a>
+      more_link(Api.url_browse(q, Some{page}))
 
-def chapters(items: List<&2, Html.Html>) -> Html.Html:
-  match items:
-    case Nil{}: <p class="htmx-empty">No chapters match this search.</p>
-    case _ <> _: <ul class="htmx-chapters" lang="fr">{@Html.Fragment{items}}</ul>
+def rows(results: Results) -> Html.Html:
+  Results{term, +page, pages, _, items} = results
+  <>{@Html.Fragment{items}}{@Text.choose(Html.Html, U32.is_lt(page, pages),
+    next_link(term, Api.make_BrowsePage(U32.add(page, 1))), <></>)}</>
 
-def region(results: Results) -> Html.Html:
-  Results{+term, +page, +pages, _, items} = results
-  <div id="htmx-results" data-query={term}>
-    {chapters(items)}
-    <nav class="htmx-pagination" aria-label="Guide results pages">
-      <span>{"Page " ++ U32.show(page) ++ " of " ++ U32.show(pages)}</span>
-      <div>
-        {page_link(term, Api.make_BrowsePage(U32.sub(page, 1)), "Previous", "prev")}
-        {@Text.choose(Html.Html, U32.is_lt(page, pages),
-          page_link(term, Api.make_BrowsePage(U32.add(page, 1)), "Next", "next"), <></>)}
-      </div>
-    </nav>
+def chapters(+results: Results) -> Html.Html:
+  Results{_, _, _, total, _} = results
+  match total:
+    case 0n: <p class="htmx-empty">No chapters match this search.</p>
+    case 1n+_: <ul class="htmx-chapters" lang="fr">{rows(results)}</ul>
+
+def region(+results: Results) -> Html.Html:
+  Results{term, _, _, _, _} = results
+  <div id="htmx-results" data-query={term} tabindex="0" role="region" aria-label="Search results">
+    {chapters(results)}
   </div>
 
 def demo(+results: Results) -> Html.Html:
@@ -72,9 +74,11 @@ def demo(+results: Results) -> Html.Html:
     </div>
     {search_form(term)}
     {region(results)}
-    <p class="htmx-demo-foot">Search runs 300 ms after the last keystroke.</p>
+    <p class="htmx-demo-foot"><span>Scroll for more chapters ↓</span></p>
   </div>
 
 def fragment(+results: Results) -> Html.Html:
-  Results{_, _, _, total, _} = results
-  <>{region(results)}<span id="htmx-guide-count" hx-swap-oob="innerHTML">{count_label(total)}</span></>
+  Results{_, page, _, total, _} = results
+  match page:
+    case 1: <>{region(results)}<span id="htmx-guide-count" hx-swap-oob="innerHTML">{count_label(total)}</span></>
+    case _: rows(results)
