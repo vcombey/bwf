@@ -138,9 +138,8 @@ def refresh_section() -> Html.Html:
     <div class="wrap point-layout">
       <div class="point-copy">
         <p class="point-name">Auto Refresh</p>
-        <h2 id="refresh-title">Make your existing views live.</h2>
-        <p>Wrap a page loader in <code>autoRefreshWith</code> and choose which changes it watches. BWF reruns the same loader when the data changes.</p>
-        <p>When Camille posts a comment in the Journal, Alex sees it appear on the article and keeps typing in the same draft.</p>
+        <h2 id="refresh-title">Make your site collaborative in real time.</h2>
+        <p>PostgreSQL is your reactive state. When one request commits a change, BWF refreshes every open view watching that data, across users and tabs. Your frontend renders fresh HTML while BWF handles synchronization.</p>
         <div class="example refresh-write">
           <div class="file-name">Controller/Articles/Comments/Add.bend</div>
           <pre class="refresh-code" tabindex="0" aria-label="Save a comment in Comments/Add.bend"><code>result &lt;- <span class="code-key">sql</span>{" \"\"\"\n  "}<span class="code-key">INSERT INTO</span>{" article_comments\n    (article_id, author_id, body)\n  "}<span class="code-key">SELECT</span>{" id, ${user}, ${body}\n  "}<span class="code-key">FROM</span>{" articles WHERE slug = ${address}\n\"\"\"\n"}<span class="code-key">return</span>{" comment_response(result, live, slug)"}</code></pre>
