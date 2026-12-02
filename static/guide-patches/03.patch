@@ -1,0 +1,857 @@
+diff --git a/examples/canonical/Application/FeedPages.bend b/examples/canonical/Application/FeedPages.bend
+new file mode 100644
+index 0000000..b122c6f
+--- /dev/null
++++ b/examples/canonical/Application/FeedPages.bend
+@@ -0,0 +1,14 @@
++import Base
++import ./Journal.openapi.yaml as Api
++
++type Feed is Data:
++  Home{tag: Maybe<&2, String>, feed: Maybe<&2, Api.FeedFilter>}
++
++def number(page: Maybe<&2, Api.PageNumber>) -> U32:
++  match page:
++    case None{}: 0
++    case Some{Api.PageNumber{n, _}}: n
++
++def url(feed: Feed, n: Api.PageNumber) -> String:
++  match feed:
++    case Home{tag, filter}: Api.url_home(tag, filter, Some{n})
+diff --git a/examples/canonical/Application/Journal.bend b/examples/canonical/Application/Journal.bend
+new file mode 100644
+index 0000000..07b7ea3
+--- /dev/null
++++ b/examples/canonical/Application/Journal.bend
+@@ -0,0 +1,65 @@
++import Base
++import ../../../libs/http/Text.bend as Text
++import ../../../libs/sql/Sql.bend as Sql
++
++type Entry is Data:
++  Entry{slug: String, title: String, description: String, body: String, username: String, published: String, tags: String, likes: Sql.Integer, favorited: Bool, owner: Bool, following: Bool}
++
++type Profile is Data:
++  Profile{username: String, bio: String, image: String, following: Bool, owner: Bool}
++
++type Comment is Data:
++  Comment{id: Sql.Integer, username: String, body: String, published: String, owner: Bool}
++
++type Settings is Data:
++  Settings{username: String, email: String, bio: String, image: String}
++
++type Filter is Data:
++  Filter{tag: String, author: String, favorited: String, subscribed: Bool, offset: Sql.Integer}
++
++def entries(database: String, +viewer: String, filter: Filter) -> IO(Sql.Outcome(List<&2, Entry>)):
++  Filter{+tag, +author, +favorited, subscribed, offset} = filter
++  do IO<Sql.Outcome(List<&2, Entry>)>:
++    rows <- sql(database) as Entry """
++      SELECT a.slug, a.title, a.description, ''::text AS body, u.username,
++        COALESCE(to_char(a.created_at, 'Mon DD, YYYY'), '') AS published,
++        COALESCE(array_to_string(a.tags, ','), '') AS tags,
++        0::bigint AS likes,
++        false AS favorited,
++        COALESCE(a.author_id = ${viewer}, false) AS owner,
++        false AS following
++      FROM articles a JOIN users u ON u.id = a.author_id
++      WHERE (${tag}::text = '' OR a.tags @> ARRAY[${tag}::text])
++        AND (${author}::text = '' OR u.username = ${author})
++      ORDER BY a.created_at DESC, a.id DESC LIMIT 11 OFFSET ${offset}::bigint
++    """
++    return rows
++
++def article(database: String, +viewer: String, +slug: String) -> IO(Sql.Outcome(Maybe<&2, Entry>)):
++  do IO<Sql.Outcome(Maybe<&2, Entry>)>:
++    row <- sql(database) as Entry """
++      SELECT a.slug, a.title, a.description, a.body, u.username,
++        COALESCE(to_char(a.created_at, 'Mon DD, YYYY'), '') AS published,
++        COALESCE(array_to_string(a.tags, ','), '') AS tags,
++        0::bigint AS likes,
++        false AS favorited,
++        COALESCE(a.author_id = ${viewer}, false) AS owner,
++        false AS following
++      FROM articles a JOIN users u ON u.id = a.author_id
++      WHERE a.slug = ${slug} OR a.id = ${slug}
++      ORDER BY (a.slug = ${slug}) DESC LIMIT 1
++    """
++    return row
++
++def tags(database: String) -> IO(Sql.Outcome(List<&2, String>)):
++  do IO<Sql.Outcome(List<&2, String>)>:
++    rows <- sql(database) """
++      SELECT COALESCE(tag, '') FROM articles CROSS JOIN LATERAL unnest(tags) AS tag
++      WHERE tag <> '' GROUP BY tag ORDER BY count(*) DESC, tag LIMIT 40
++    """
++    return rows
++
++
++
++def offset_of(page: U32) -> Sql.Integer:
++  Sql.Integer{U32.show(U32.mul(page, 10))}
+diff --git a/examples/canonical/Application/Journal.openapi.yaml b/examples/canonical/Application/Journal.openapi.yaml
+index fd40fbc..1353027 100644
+--- a/examples/canonical/Application/Journal.openapi.yaml
++++ b/examples/canonical/Application/Journal.openapi.yaml
+@@ -20,6 +20,30 @@ paths:
+       - $ref: '#/components/parameters/tag'
+       - $ref: '#/components/parameters/feed'
+       - $ref: '#/components/parameters/page'
++  /editor:
++    get:
++      operationId: editor
++      x-bwf-access: signed-in
++      x-bwf-response-type: MemberPage
++      responses:
++        '200':
++          $ref: '#/components/responses/Page'
++        '500':
++          $ref: '#/components/responses/500'
++        '303':
++          $ref: '#/components/responses/Redirect'
++  /articles/new:
++    get:
++      operationId: newArticle
++      x-bwf-access: signed-in
++      x-bwf-response-type: MemberPage
++      responses:
++        '200':
++          $ref: '#/components/responses/Page'
++        '500':
++          $ref: '#/components/responses/500'
++        '303':
++          $ref: '#/components/responses/Redirect'
+   /login:
+     get:
+       operationId: account
+@@ -78,6 +102,69 @@ paths:
+           $ref: '#/components/responses/409'
+       requestBody:
+         $ref: '#/components/requestBodies/Registration'
++  /article/{slug}:
++    parameters:
++    - $ref: '#/components/parameters/slug'
++    get:
++      operationId: article
++      x-bwf-access: session
++      x-bwf-response-type: ArticlePage
++      responses:
++        '200':
++          $ref: '#/components/responses/Page'
++        '404':
++          $ref: '#/components/responses/404'
++        '500':
++          $ref: '#/components/responses/500'
++  /articles/{address}:
++    parameters:
++    - $ref: '#/components/parameters/address'
++    get:
++      operationId: articleAlias
++      x-bwf-access: session
++      x-bwf-response-type: ArticlePage
++      responses:
++        '200':
++          $ref: '#/components/responses/Page'
++        '404':
++          $ref: '#/components/responses/404'
++        '500':
++          $ref: '#/components/responses/500'
++  /editor/{slug}:
++    parameters:
++    - $ref: '#/components/parameters/slug'
++    get:
++      operationId: editArticle
++      x-bwf-access: signed-in
++      x-bwf-response-type: EditorPage
++      responses:
++        '200':
++          $ref: '#/components/responses/Page'
++        '404':
++          $ref: '#/components/responses/404'
++        '500':
++          $ref: '#/components/responses/500'
++        '303':
++          $ref: '#/components/responses/Redirect'
++    post:
++      operationId: updateArticle
++      x-bwf-access: signed-in
++      x-bwf-response-type: ArticleWrite
++      responses:
++        '303':
++          $ref: '#/components/responses/Redirect'
++        '400':
++          $ref: '#/components/responses/400'
++        '403':
++          $ref: '#/components/responses/403'
++        '422':
++          $ref: '#/components/responses/422'
++        '500':
++          $ref: '#/components/responses/500'
++        '404':
++          $ref: '#/components/responses/404'
++      requestBody:
++        $ref: '#/components/requestBodies/ArticleForm'
+   /logout:
+     post:
+       operationId: logout
+@@ -96,8 +183,84 @@ paths:
+           $ref: '#/components/responses/500'
+       requestBody:
+         $ref: '#/components/requestBodies/EmptyForm'
++  /articles:
++    post:
++      operationId: createArticle
++      x-bwf-access: signed-in
++      x-bwf-response-type: ArticleWrite
++      responses:
++        '303':
++          $ref: '#/components/responses/Redirect'
++        '400':
++          $ref: '#/components/responses/400'
++        '403':
++          $ref: '#/components/responses/403'
++        '422':
++          $ref: '#/components/responses/422'
++        '500':
++          $ref: '#/components/responses/500'
++        '404':
++          $ref: '#/components/responses/404'
++      requestBody:
++        $ref: '#/components/requestBodies/ArticleForm'
++  /article/{slug}/delete:
++    parameters:
++    - $ref: '#/components/parameters/slug'
++    post:
++      operationId: deleteArticle
++      x-bwf-access: signed-in
++      x-bwf-response-type: ArticleWrite
++      responses:
++        '303':
++          $ref: '#/components/responses/Redirect'
++        '400':
++          $ref: '#/components/responses/400'
++        '403':
++          $ref: '#/components/responses/403'
++        '422':
++          $ref: '#/components/responses/422'
++        '500':
++          $ref: '#/components/responses/500'
++        '404':
++          $ref: '#/components/responses/404'
++      requestBody:
++        $ref: '#/components/requestBodies/EmptyForm'
++  /articles/{slug}/delete:
++    parameters:
++    - $ref: '#/components/parameters/slug'
++    post:
++      operationId: deleteArticleAlias
++      x-bwf-access: signed-in
++      x-bwf-response-type: ArticleWrite
++      responses:
++        '303':
++          $ref: '#/components/responses/Redirect'
++        '400':
++          $ref: '#/components/responses/400'
++        '403':
++          $ref: '#/components/responses/403'
++        '422':
++          $ref: '#/components/responses/422'
++        '500':
++          $ref: '#/components/responses/500'
++        '404':
++          $ref: '#/components/responses/404'
++      requestBody:
++        $ref: '#/components/requestBodies/EmptyForm'
+ components:
+   parameters:
++    slug:
++      in: path
++      name: slug
++      required: true
++      schema:
++        $ref: '#/components/schemas/ArticleSlug'
++    address:
++      in: path
++      name: address
++      required: true
++      schema:
++        $ref: '#/components/schemas/ArticleAddress'
+     page:
+       in: query
+       name: page
+@@ -126,6 +289,12 @@ components:
+         application/x-www-form-urlencoded:
+           schema:
+             $ref: '#/components/schemas/Registration'
++    ArticleForm:
++      required: true
++      content:
++        application/x-www-form-urlencoded:
++          schema:
++            $ref: '#/components/schemas/ArticleForm'
+     EmptyForm:
+       required: true
+       content:
+@@ -133,6 +302,21 @@ components:
+           schema:
+             $ref: '#/components/schemas/EmptyForm'
+   schemas:
++    ArticleSlug:
++      type: string
++      minLength: 1
++      not:
++        enum:
++        - .
++        - ..
++    ArticleAddress:
++      type: string
++      minLength: 1
++      not:
++        enum:
++        - .
++        - ..
++        - new
+     PageNumber:
+       type: integer
+       minimum: 0
+@@ -166,6 +350,22 @@ components:
+       - username
+       - email
+       - password
++    ArticleForm:
++      type: object
++      properties:
++        title:
++          type: string
++        description:
++          type: string
++        body:
++          type: string
++        tags:
++          type: string
++      additionalProperties: false
++      required:
++      - title
++      - description
++      - body
+     EmptyForm:
+       type: object
+       properties: {}
+@@ -203,6 +403,12 @@ components:
+         text/plain:
+           schema:
+             type: string
++    '404':
++      description: Not Found
++      content:
++        text/plain:
++          schema:
++            type: string
+     '409':
+       description: Conflict
+       content:
+diff --git a/examples/canonical/Application/Migrations/002_articles.sql b/examples/canonical/Application/Migrations/002_articles.sql
+new file mode 100644
+index 0000000..d108718
+--- /dev/null
++++ b/examples/canonical/Application/Migrations/002_articles.sql
+@@ -0,0 +1,28 @@
++CREATE TABLE articles (
++  id text PRIMARY KEY,
++  author_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE,
++  title text NOT NULL CHECK (length(trim(title)) > 0 AND length(title) <= 200),
++  body text NOT NULL CHECK (length(body) <= 20000),
++  created_at timestamptz NOT NULL DEFAULT now()
++);
++ALTER TABLE articles ALTER COLUMN id SET DEFAULT pg_catalog.gen_random_uuid()::text;
++ALTER TABLE articles ADD COLUMN slug text, ADD COLUMN description text NOT NULL DEFAULT '',
++  ADD COLUMN tags text[] NOT NULL DEFAULT '{}', ADD COLUMN updated_at timestamptz;
++UPDATE articles SET slug = id, description = left(body, 180), updated_at = created_at;
++ALTER TABLE articles ALTER COLUMN slug SET NOT NULL, ALTER COLUMN slug SET DEFAULT gen_random_uuid()::text,
++  ALTER COLUMN updated_at SET NOT NULL, ALTER COLUMN updated_at SET DEFAULT now(),
++  ADD CONSTRAINT articles_slug_key UNIQUE (slug);
++CREATE INDEX articles_timeline ON articles (created_at DESC, id DESC);
++CREATE INDEX articles_tags ON articles USING gin (tags);
++
++CREATE FUNCTION journal_slug(title text) RETURNS text
++LANGUAGE sql VOLATILE AS $$
++  SELECT coalesce(nullif(trim(both '-' FROM left(regexp_replace(lower(title), '[^a-z0-9]+', '-', 'g'), 80)), ''),
++    'article') || '-' || gen_random_uuid()::text
++$$;
++
++CREATE FUNCTION journal_tags(tags text) RETURNS text[]
++LANGUAGE sql IMMUTABLE AS $$
++  SELECT ARRAY(SELECT DISTINCT btrim(tag) FROM unnest(string_to_array(tags, ',')) tag
++    WHERE btrim(tag) <> '' ORDER BY btrim(tag))
++$$;
+diff --git a/examples/canonical/Web/Controller/Articles/Create.bend b/examples/canonical/Web/Controller/Articles/Create.bend
+new file mode 100644
+index 0000000..0c86521
+--- /dev/null
++++ b/examples/canonical/Web/Controller/Articles/Create.bend
+@@ -0,0 +1,72 @@
++import Base
++import ../../../Application/Journal.openapi.yaml as Api
++import ../../../../../src/Bwf/Contract.bend as Contract
++import ../../../../../libs/http/Text.bend as Text
++import ../../../../../libs/sql/Sql.bend as Sql
++import ../../../../../src/Bwf/Controller.bend as Controller
++
++type ArticleDraft is Data:
++  ArticleDraft{title: String, description: String, body: String, tags: String}
++
++def normalized(title: String, description: String, body: String, tags: Maybe<&2, String>) -> ArticleDraft:
++  ArticleDraft{String.trim(title), String.trim(description), body, Text.value_or(tags, "")}
++
++def valid_length(+value: String, maximum: Nat) -> Bool:
++  Bool.not(String.is_empty(String.trim(value))) && Nat.is_le(String.length(value), maximum)
++
++def valid(input: ArticleDraft) -> Bool:
++  ArticleDraft{title, description, body, tags} = input
++  valid_length(title, 200n) && valid_length(description, 1000n) && valid_length(body, 20000n) && Nat.is_le(String.length(tags), 1024n)
++
++def redirect_article(result: Sql.Outcome(Api.ArticleSlug)) -> Api.ArticleWriteResponse:
++  match result:
++    case Done{slug}: Api.ArticleWrite303{Contract.To{Api.target_article(slug)}}
++    case Fail{_}: Api.ArticleWrite500{"Request failed"}
++
++def saved(result: Sql.Outcome(Maybe<&2, String>)) -> Api.ArticleWriteResponse:
++  match result:
++    case Done{Some{slug}}: redirect_article(Api.make_ArticleSlug(slug))
++    case Done{None{}}: Api.ArticleWrite404{"Article not found or not owned by you"}
++    case Fail{_}: Api.ArticleWrite500{"Request failed"}
++
++def invalid_article() -> IO(Api.ArticleWriteResponse):
++  IO.pure(Api.ArticleWriteResponse, Api.ArticleWrite422{"Title, description and body are required and must fit their length limits"})
++
++def publish(ok: Bool, context: Controller.SignedIn, input: ArticleDraft) -> IO(Api.ArticleWriteResponse):
++  match ok:
++    case False{}: invalid_article()
++    case True{}:
++      Controller.SignedIn{database, author, _} = context
++      ArticleDraft{+title, description, body, tags} = input
++      do IO<Api.ArticleWriteResponse>:
++        article <- sql(database) """
++          INSERT INTO articles (slug, author_id, title, description, body, tags)
++          VALUES (journal_slug(${title}), ${author}, ${title}, ${description}, ${body}, journal_tags(${tags}))
++          RETURNING slug
++        """
++        return saved(article)
++
++def action(context: Controller.SignedIn, input: Api.ArticleForm) -> IO(Api.ArticleWriteResponse):
++  Api.ArticleForm{title, description, body, tags} = input
++  +form = normalized(title, description, body, tags)
++  publish(valid(form), context, form)
++
++def edit_valid(ok: Bool, context: Controller.SignedIn, slug: String, input: ArticleDraft) -> IO(Api.ArticleWriteResponse):
++  match ok:
++    case False{}: invalid_article()
++    case True{}:
++      Controller.SignedIn{database, author, _} = context
++      ArticleDraft{title, description, body, tags} = input
++      do IO<Api.ArticleWriteResponse>:
++        article <- sql(database) """
++          UPDATE articles SET title = ${title}, description = ${description}, body = ${body},
++            tags = journal_tags(${tags}), updated_at = now()
++          WHERE slug = ${slug} AND author_id = ${author}
++          RETURNING slug
++        """
++        return saved(article)
++
++def update(context: Controller.SignedIn, slug: Api.ArticleSlug, input: Api.ArticleForm) -> IO(Api.ArticleWriteResponse):
++  Api.ArticleForm{title, description, body, tags} = input
++  +form = normalized(title, description, body, tags)
++  edit_valid(valid(form), context, Api.encode_ArticleSlug(slug), form)
+diff --git a/examples/canonical/Web/Controller/Articles/Delete.bend b/examples/canonical/Web/Controller/Articles/Delete.bend
+new file mode 100644
+index 0000000..fad3017
+--- /dev/null
++++ b/examples/canonical/Web/Controller/Articles/Delete.bend
+@@ -0,0 +1,21 @@
++import Base
++import ../../../Application/Journal.openapi.yaml as Api
++import ../../../../../src/Bwf/Contract.bend as Contract
++import ../../../../../src/Bwf/Controller.bend as Controller
++
++def deleted(result: Result<&2, &2, String, Maybe<&2, String>>) -> Api.ArticleWriteResponse:
++  match result:
++    case Fail{_}: Api.ArticleWrite500{"Request failed"}
++    case Done{Some{_}}: Api.ArticleWrite303{Contract.To{Api.target_home(None{}, None{}, None{})}}
++    case Done{None{}}: Api.ArticleWrite404{"Article not found or not owned by you"}
++
++def action(context: Controller.SignedIn, slug: Api.ArticleSlug) -> IO(Api.ArticleWriteResponse):
++  Controller.SignedIn{database, author, _} = context
++  id = Api.encode_ArticleSlug(slug)
++  do IO<Api.ArticleWriteResponse>:
++    result <- sql(database) """
++      DELETE FROM articles
++      WHERE slug = ${id} AND author_id = ${author}
++      RETURNING id
++    """
++    return deleted(result)
+diff --git a/examples/canonical/Web/Controller/Articles/Editor.bend b/examples/canonical/Web/Controller/Articles/Editor.bend
+new file mode 100644
+index 0000000..1c6c78d
+--- /dev/null
++++ b/examples/canonical/Web/Controller/Articles/Editor.bend
+@@ -0,0 +1,23 @@
++import Base
++import ../../../Application/Journal.openapi.yaml as Api
++import ../../../../../libs/sql/Sql.bend as Sql
++import ../../../../../src/Bwf/Controller.bend as Controller
++import ../../../Application/Journal.bend as Journal
++import ../../View/Editor.bsx as Editor
++
++def action(context: Controller.SignedIn) -> IO(Api.MemberPageResponse):
++  IO.pure(Api.MemberPageResponse, Api.MemberPage200{"Write an article", Editor.page("Write an article", None{}, "", "", "", "")})
++
++def editable(slug: Api.ArticleSlug, result: Sql.Outcome(Maybe<&2, Journal.Entry>)) -> Api.EditorPageResponse:
++  match result:
++    case Fail{_}: Api.EditorPage500{"Request failed"}
++    case Done{Some{Journal.Entry{_, title, description, body, _, _, tags, _, _, True{}, _}}}:
++      Api.EditorPage200{"Edit article", Editor.page("Edit article", Some{slug}, title, description, body, tags)}
++    case Done{_}: Api.EditorPage404{"Article not found or not owned by you"}
++
++def edit(context: Controller.SignedIn, slug: Api.ArticleSlug) -> IO(Api.EditorPageResponse):
++  Controller.SignedIn{database, user, _} = context
++  +address = slug
++  do IO<Api.EditorPageResponse>:
++    article : Sql.Outcome(Maybe<&2, Journal.Entry>) <- Journal.article(database, user, Api.encode_ArticleSlug(address))
++    return editable(address, article)
+diff --git a/examples/canonical/Web/Controller/Articles/Index.bend b/examples/canonical/Web/Controller/Articles/Index.bend
+index 05b6566..b487f21 100644
+--- a/examples/canonical/Web/Controller/Articles/Index.bend
++++ b/examples/canonical/Web/Controller/Articles/Index.bend
+@@ -1,11 +1,48 @@
+ import Base
++import ../../../Application/FeedPages.bend as Pages
+ import ../../../Application/Journal.openapi.yaml as Api
+ import ../../../../../src/Bwf/Contract.bend as Contract
+ import ../../../../../libs/http/Text.bend as Text
++import ../../../../../libs/sql/Sql.bend as Sql
+ import ../../../../../src/Bwf/Controller.bend as Controller
++import ../../../Application/Journal.bend as Journal
++import ../../View/Feed.bsx as Feed
+ import ../../View/Home.bsx as View
+ 
++def rendered(rows: Sql.Outcome(List<&2, Journal.Entry>), tags: Sql.Outcome(List<&2, String>), signed: Bool, label: String, pages: Pages.Feed, page: U32) -> Api.FeedResponse:
++  match rows tags:
++    case Done{items} Done{topics}: Api.Feed200{"Bwf / Journal", View.page(items, topics, signed, label, pages, page)}
++    case _ _: Api.Feed500{"Request failed"}
++
++def feed_response(fragment: Bool, rows: Sql.Outcome(List<&2, Journal.Entry>), database: String, signed: Bool, label: String, pages: Pages.Feed, page: U32) -> IO(Api.FeedResponse):
++  match fragment:
++    case True{}:
++      match rows:
++        case Done{items}: IO.pure(Api.FeedResponse, Api.Feed200Fragment{Feed.list(items, signed, pages, page)})
++        case Fail{_}: IO.pure(Api.FeedResponse, Api.Feed500{"Request failed"})
++    case False{}:
++      do IO<Api.FeedResponse>:
++        tags : Sql.Outcome(List<&2, String>) <- Journal.tags(database)
++        return rendered(rows, tags, signed, label, pages, page)
++
++def is_following(feed: Maybe<&2, Api.FeedFilter>) -> Bool:
++  match feed:
++    case Some{Api.Following{}}: True{}
++    case None{}: False{}
++
++def display(+database: String, +viewer: String, fragment: Bool, query: Api.HomeQuery) -> IO(Api.FeedResponse):
++  Api.HomeQuery{+topic, feed, number} = query
++  +page = Pages.number(number)
++  +tag = Text.value_or(topic, "")
++  +signed = Bool.not(String.is_empty(viewer))
++  +following = signed && is_following(feed)
++  selected_tag = Text.choose(Maybe<&2, String>, following, None{}, topic)
++  selected_feed = Text.choose(Maybe<&2, Api.FeedFilter>, following, Some{Api.Following{}}, None{})
++  label = Text.choose(String, following || String.is_empty(tag), "", "#" ++ tag)
++  do IO<Api.FeedResponse>:
++    rows : Sql.Outcome(List<&2, Journal.Entry>) <- Journal.entries(database, viewer, Journal.Filter{tag, "", "", following, Journal.offset_of(page)})
++    feed_response(fragment, rows, database, signed, label, Pages.Home{selected_tag, selected_feed}, page)
++
+ def action(visitor: Contract.Visitor, fragment: Bool, query: Api.HomeQuery) -> IO(Api.FeedResponse):
+   Contract.Visitor{config, user} = visitor
+-  signed = Bool.not(String.is_empty(Text.value_or(user, "")))
+-  IO.pure(Api.FeedResponse, Api.Feed200{"Journal", View.page(signed)})
++  display(Controller.database(config), Text.value_or(user, ""), fragment, query)
+diff --git a/examples/canonical/Web/Controller/Articles/Show.bend b/examples/canonical/Web/Controller/Articles/Show.bend
+new file mode 100644
+index 0000000..465d520
+--- /dev/null
++++ b/examples/canonical/Web/Controller/Articles/Show.bend
+@@ -0,0 +1,38 @@
++import Base
++import ../../../Application/Journal.openapi.yaml as Api
++import ../../../../../libs/http/Text.bend as Text
++import ../../../../../libs/sql/Sql.bend as Sql
++import ../../../../../src/Bwf/Controller.bend as Controller
++import ../../../../../src/Bwf/Session.bend as Session
++import ../../../Application/Journal.bend as Journal
++import ../../View/Article.bsx as Article
++
++def rendered(slug: Sql.Outcome(Api.ArticleSlug), comments: Sql.Outcome(List<&2, Journal.Comment>), +entry: Journal.Entry, signed: Bool) -> Api.ArticlePageResponse:
++  match slug comments:
++    case _ Fail{_}: Api.ArticlePage500{"Request failed"}
++    case Fail{_} _: Api.ArticlePage500{"Invalid stored article slug"}
++    case Done{address} Done{rows}:
++      Journal.Entry{_, title, _, _, _, _, _, _, _, _, _} = entry
++      Api.ArticlePage200{title, Article.content(address, entry, rows, signed)}
++
++def shown(found: Sql.Outcome(Maybe<&2, Journal.Entry>), database: String, +viewer: String) -> IO(Api.ArticlePageResponse):
++  match found:
++    case Fail{_}: IO.pure(Api.ArticlePageResponse, Api.ArticlePage500{"Request failed"})
++    case Done{None{}}: IO.pure(Api.ArticlePageResponse, Api.ArticlePage404{"Article not found"})
++    case Done{Some{+entry}}:
++      Journal.Entry{+slug, _, _, _, _, _, _, _, _, _, _} = entry
++      IO.pure(Api.ArticlePageResponse, rendered(Api.make_ArticleSlug(slug), Done{[]}, entry, Bool.not(String.is_empty(viewer))))
++
++def action(context: Controller.Context, address: String) -> IO(Api.ArticlePageResponse):
++  Controller.Context{config, session} = context
++  +database = Controller.database(config)
++  +viewer = Text.value_or(Session.user_id(session), "")
++  do IO<Api.ArticlePageResponse>:
++    article : Sql.Outcome(Maybe<&2, Journal.Entry>) <- Journal.article(database, viewer, address)
++    shown(article, database, viewer)
++
++def article(context: Controller.Context, slug: Api.ArticleSlug) -> IO(Api.ArticlePageResponse):
++  action(context, Api.encode_ArticleSlug(slug))
++
++def alias(context: Controller.Context, address: Api.ArticleAddress) -> IO(Api.ArticlePageResponse):
++  action(context, Api.encode_ArticleAddress(address))
+diff --git a/examples/canonical/Web/RouteBindings.bend b/examples/canonical/Web/RouteBindings.bend
+index 2346ee7..bae2d95 100644
+--- a/examples/canonical/Web/RouteBindings.bend
++++ b/examples/canonical/Web/RouteBindings.bend
+@@ -4,6 +4,10 @@ import ../../../libs/http/Http.bend as Http
+ import ../../../src/Bwf/Controller.bend as Controller
+ import ../../../src/Bwf/Router.bend as Router
+ import ./Controller/Articles/Index.bend as ArticleIndex
++import ./Controller/Articles/Show.bend as ArticleShow
++import ./Controller/Articles/Editor.bend as ArticleEditor
++import ./Controller/Articles/Create.bend as ArticleCreate
++import ./Controller/Articles/Delete.bend as ArticleDelete
+ import ./Controller/Account/Page.bend as AccountPage
+ import ./Controller/Account/Login.bend as AccountLogin
+ import ./Controller/Account/Register.bend as AccountRegister
+@@ -13,11 +17,20 @@ import ./View/Layout.bsx as Layout
+ def handler(op: Api.Operation) -> Api.Handler(op):
+   match op:
+     case Api.OnHome{}: ArticleIndex.action
++    case Api.OnEditor{}: ArticleEditor.action
++    case Api.OnNewArticle{}: ArticleEditor.action
+     case Api.OnAccount{}: AccountPage.action
+     case Api.OnRegisterPage{}: AccountPage.register
++    case Api.OnArticle{}: ArticleShow.article
++    case Api.OnArticleAlias{}: ArticleShow.alias
++    case Api.OnEditArticle{}: ArticleEditor.edit
+     case Api.OnLogin{}: AccountLogin.action
+     case Api.OnRegister{}: AccountRegister.action
+     case Api.OnLogout{}: AccountLogout.action
++    case Api.OnCreateArticle{}: ArticleCreate.action
++    case Api.OnUpdateArticle{}: ArticleCreate.update
++    case Api.OnDeleteArticle{}: ArticleDelete.action
++    case Api.OnDeleteArticleAlias{}: ArticleDelete.action
+ 
+ def app(config: Controller.Config, request: Http.Request) -> IO(Http.Response):
+   Router.dispatch(~Layout.default_layout, Api.mount(~handler), config, request)
+diff --git a/examples/canonical/Web/View/Article.bsx b/examples/canonical/Web/View/Article.bsx
+new file mode 100644
+index 0000000..69f4055
+--- /dev/null
++++ b/examples/canonical/Web/View/Article.bsx
+@@ -0,0 +1,37 @@
++import Base
++import ../../Application/Journal.openapi.yaml as Api
++import ../../../../libs/http/Text.bend as Text
++import ../../../../libs/html/Html.bend as Html
++import ../../../../libs/sql/Sql.bend as Sql
++import ../../Application/Journal.bend as Journal
++import ./Feed.bsx as Feed
++
++def edit_actions(+slug: Api.ArticleSlug, owner: Bool) -> Html.Html:
++  match owner:
++    case False{}: <></>
++    case True{}:
++      <>
++        <a class="pill" href={url("/editor/{slug}")}>Edit article</a>
++        <form class="inline-action" action={url("/article/{slug}/delete")} method="post">
++          <button class="pill danger" type="submit">Delete article</button>
++        </form>
++      </>
++
++
++
++
++def content(+slug: Api.ArticleSlug, entry: Journal.Entry, rows: List<&2, Journal.Comment>, +signed: Bool) -> Html.Html:
++  Journal.Entry{_, title, description, body, +username, published, tags, Sql.Integer{likes}, favorited, +owner, following} = entry
++  <>
++    <header class="journal-hero article-hero">
++      <h1>{title}</h1>
++      <p>{description}</p>
++      <div class="article-actions">
++        <div>{Feed.author(username)}<small>{published}</small></div>
++        {edit_actions(slug, owner)}
++      </div>
++    </header>
++    <div class="reading">
++      <div class="markdown whitespace-pre-wrap">{body}</div>
++    </div>
++  </>
+diff --git a/examples/canonical/Web/View/Editor.bsx b/examples/canonical/Web/View/Editor.bsx
+new file mode 100644
+index 0000000..9eef92a
+--- /dev/null
++++ b/examples/canonical/Web/View/Editor.bsx
+@@ -0,0 +1,26 @@
++import Base
++import ../../Application/Journal.openapi.yaml as Api
++import ../../../../libs/http/Text.bend as Text
++import ../../../../libs/html/Html.bend as Html
++
++def fields(title: String, description: String, body: String, tags: String) -> Html.Html:
++  <>
++    <label>Title<input name="title" type="text" value={title} maxlength="200" required /></label>
++    <label>Description<input name="description" type="text" value={description} maxlength="1000" required /></label>
++    <label>Body<textarea name="body" rows="12" maxlength="20000" required>{body}</textarea></label>
++    <label>Tags <small>Separate each tag with a comma.</small><input name="tags" type="text" value={tags} maxlength="1024" /></label>
++    <button type="submit">Save article</button>
++  </>
++
++def form(article: Maybe<&2, Api.ArticleSlug>, title: String, description: String, body: String, tags: String) -> Html.Html:
++  match article:
++    case None{}:
++      <form method="post" action={url("/articles")}>{fields(title, description, body, tags)}</form>
++    case Some{slug}:
++      <form method="post" action={url("/editor/{slug}")}>{fields(title, description, body, tags)}</form>
++
++def page(heading: String, article: Maybe<&2, Api.ArticleSlug>, title: String, description: String, body: String, tags: String) -> Html.Html:
++  <section class="form-page">
++    <h1>{heading}</h1>
++    {form(article, title, description, body, tags)}
++  </section>
+diff --git a/examples/canonical/Web/View/Feed.bsx b/examples/canonical/Web/View/Feed.bsx
+new file mode 100644
+index 0000000..5084274
+--- /dev/null
++++ b/examples/canonical/Web/View/Feed.bsx
+@@ -0,0 +1,75 @@
++import Base
++import ../../Application/FeedPages.bend as Pages
++import ../../Application/Journal.openapi.yaml as Api
++import ../../../../libs/http/Text.bend as Text
++import ../../../../libs/html/Html.bend as Html
++import ../../../../libs/sql/Sql.bend as Sql
++import ../../Application/Journal.bend as Journal
++
++def tag_links(tags: List<&2, String>) -> Html.Html:
++  match tags:
++    case Nil{}: <></>
++    case "" <> rest: tag_links(rest)
++    case +tag <> rest:
++      selected = {Some{tag} : Maybe<&2, String>}
++      <><a class="tag" href={url("/?tag={selected}")}>{tag}</a>{tag_links(rest)}</>
++
++
++
++
++
++def author(+name: String) -> Html.Html:
++  <span>{name}</span>
++
++def article_link(result: Result<&2, &2, String, Api.ArticleSlug>, title: String) -> Html.Html:
++  match result:
++    case Done{slug}: <a href={url("/article/{slug}")}>{title}</a>
++    case Fail{_}: <span>{title}</span>
++
++def card(entry: Journal.Entry, signed_in: Bool) -> Html.Html:
++  Journal.Entry{+slug, title, description, _, +username, published, tags, Sql.Integer{likes}, favorited, _, _} = entry
++  <article class="entry-card">
++    <div class="entry-meta">
++      <div>{author(username)}<small>{published}</small></div>
++    </div>
++    <h2>{article_link(Api.make_ArticleSlug(slug), title)}</h2>
++    <p>{description}</p>
++  </article>
++
++def cards(rows: List<&2, Journal.Entry>, +signed_in: Bool, fuel: Nat) -> Html.Html:
++  match rows fuel:
++    case row <> rest 1n+n: <>{card(row, signed_in)}{cards(rest, signed_in, n)}</>
++    case _ _: <></>
++
++def page_link(pages: Pages.Feed, page: Result<&2, &2, String, Api.PageNumber>, label: String) -> Html.Html:
++  match page:
++    case Done{n}: <a class="pill" hx-boost="true" hx-target="#article-feed" hx-swap="outerHTML" hx-push-url="true" href={Pages.url(pages, n)}>{label}</a>
++    case Fail{_}: <></>
++
++def previous(pages: Pages.Feed, +page: U32) -> Html.Html:
++  match page:
++    case 0: <></>
++    case n: page_link(pages, Api.make_PageNumber(U32.sub(n, 1)), "Previous")
++
++def next(pages: Pages.Feed, page: U32, more: Bool) -> Html.Html:
++  match more:
++    case True{}: page_link(pages, Api.make_PageNumber(U32.add(page, 1)), "Next")
++    case False{}: <></>
++
++def list_content(+rows: List<&2, Journal.Entry>, signed_in: Bool, +pages: Pages.Feed, +page: U32) -> Html.Html:
++  match rows:
++    case Nil{}: <><p class="empty">There are no articles here yet.</p>{previous(pages, page)}</>
++    case _:
++      <>
++        {cards(rows, signed_in, 10n)}
++      </>
++
++
++def live_list(number: Result<&2, &2, String, Api.PageNumber>, pages: Pages.Feed, body: Html.Html) -> Html.Html:
++  match number:
++    case Done{n}: <div id="article-feed">{body}</div>
++    case Fail{_}: <div id="article-feed">{body}</div>
++
++def list(rows: List<&2, Journal.Entry>, signed_in: Bool, +pages: Pages.Feed, +page: U32) -> Html.Html:
++  body = list_content(rows, signed_in, pages, page)
++  live_list(Api.make_PageNumber(page), pages, body)
+diff --git a/examples/canonical/Web/View/Home.bsx b/examples/canonical/Web/View/Home.bsx
+index bfe2e8d..5b5f430 100644
+--- a/examples/canonical/Web/View/Home.bsx
++++ b/examples/canonical/Web/View/Home.bsx
+@@ -1,7 +1,25 @@
+ import Base
++import ../../Application/FeedPages.bend as Pages
++import ../../Application/Journal.openapi.yaml as Api
++import ../../../../libs/http/Text.bend as Text
+ import ../../../../libs/html/Html.bend as Html
++import ../../Application/Journal.bend as Journal
++import ./Feed.bsx as Feed
+ 
+-def page(signed: Bool) -> Html.Html:
+-  match signed:
+-    case True{}: <section><h1>Journal</h1><p>You are signed in.</p></section>
+-    case False{}: <section><h1>Journal</h1><p>There are no articles here yet.</p></section>
++
++def page(rows: List<&2, Journal.Entry>, tags: List<&2, String>, +signed_in: Bool, active: String, pages: Pages.Feed, page: U32) -> Html.Html:
++  <>
++    <header class="journal-hero">
++      <h1>Journal</h1>
++      <p>Read, write, and follow the people whose stories you want to keep up with.</p>
++    </header>
++    <div class="feed-grid">
++      <section>
++        <nav class="tabs" aria-label="Article feeds">
++          <a href={url("/")}>Global feed</a>
++          <strong>{active}</strong>
++        </nav>
++        {Feed.list(rows, signed_in, pages, page)}
++      </section>
++    </div>
++  </>
+diff --git a/examples/canonical/Web/View/Layout.bsx b/examples/canonical/Web/View/Layout.bsx
+index a805987..b51dbe3 100644
+--- a/examples/canonical/Web/View/Layout.bsx
++++ b/examples/canonical/Web/View/Layout.bsx
+@@ -16,6 +16,7 @@ def default_layout(title: String, body: Html.Html) -> Html.Html:
+       <nav aria-label="Main navigation" class="flex items-center gap-6">
+         <a class="brand" href={url("/")}>Journal</a>
+         <div class="nav-links">
++          <a href={url("/editor")}>Write</a>
+           <a href={url("/login")}>Sign in</a>
+           <a href={url("/register")}>Register</a>
+         </div>

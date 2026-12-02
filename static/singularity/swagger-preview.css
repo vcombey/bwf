@@ -1,0 +1,13 @@
+body { margin: 0; background: #f7faf8; }
+.embedded .swagger-ui .info .description,
+.embedded .swagger-ui .opblock-tag,
+.embedded .swagger-ui .scheme-container { display: none; }
+.embedded .swagger-ui .wrapper { padding: .65rem; }
+.embedded .swagger-ui .opblock { margin: 0; }
+.embedded .swagger-ui .opblock .opblock-summary { flex-wrap: wrap; }
+.embedded .swagger-ui .opblock .opblock-summary-description { min-width: 8rem; }
+.embedded .swagger-ui .opblock-description-wrapper { padding-block: .75rem; }
+.embedded .swagger-ui .opblock .opblock-section-header { flex-wrap: wrap; gap: .4rem; }
+.embedded .swagger-ui .opblock .opblock-section-header select { max-width: 100%; }
+.embedded .swagger-ui .info { margin: .3rem 0 0; }
+.embedded .swagger-ui .info .title { margin: 0; font-size: 1.25rem; }
