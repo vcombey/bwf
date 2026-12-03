@@ -8,7 +8,13 @@ def section() -> Html.Html:
       <div class="point-copy">
         <p class="point-name">Dependent types</p>
         <h2 id="proofs-title">Let your agent prove laws about your code.</h2>
-        <p>Write a rule in <code>LAWS.bend</code> and ask your agent to prove it. Bend checks that the rule holds for every input it covers. Each edit passes type checking and fails proof checking.</p>
+        <figure class="proof-quote">
+          <blockquote cite="https://www.cs.utexas.edu/~EWD/transcriptions/EWD02xx/EWD249/EWD249.html">
+            <p>“Program testing can be used to show the presence of <strong>bugs</strong>, but never to show their absence!”</p>
+          </blockquote>
+          <figcaption><a href="https://www.cs.utexas.edu/~EWD/transcriptions/EWD02xx/EWD249/EWD249.html">Edsger W. Dijkstra</a></figcaption>
+        </figure>
+        <p>With dependent types, you can prove that a rule holds for every valid input, even when there are infinitely many possible inputs. Write the rule in <code>LAWS.bend</code> and let Bend check your agent’s proof.</p>
       </div>
       <div class="proof-examples">
         <article class="example contract-demo proof-example" aria-labelledby="draft-proof-title" data-feature-animation data-animation-duration="4900" data-mismatch-type="Some{input}" data-failed-status="Proof failed">

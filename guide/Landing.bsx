@@ -124,8 +124,7 @@ def route_section() -> Html.Html:
           <h2 id="route-title">One contract to rule them all.</h2>
         </div>
         <div class="point-copy">
-          <p>Let your agent define the contract in <code>openapi.json</code> or <code>openapi.yaml</code>. BWF derives the API routes and types, then checks path and query parameters, forms, and controller responses against that same contract at build time.</p>
-          <p>The Journal’s article editor requires <code>title</code>, <code>description</code> and <code>body</code>, with optional <code>tags</code>. Rename the form field <code>title</code> to <code>headline</code> and the build points to the unknown field.</p>
+          <p>Let your agent define the contract in <code>openapi.yaml</code>. BWF derives the API routes and types, then checks path and query parameters, forms, and controller responses against that same contract at build time.</p>
           <a class="point-link" href={Api.url_chapter(Api.ChapterSlugSegment{"routage", Unit{}})}>Read the OpenAPI guide</a>
         </div>
       </div>
@@ -194,9 +193,10 @@ def htmx_section(demo: Html.Html, static: Bool) -> Html.Html:
     <div class="wrap point-layout">
       <div class="point-copy">
         <p class="point-name">HTMX</p>
-        <h2 id="htmx-title">Forms and links are all you need.</h2>
-        <p>BWF returns HTML. HTMX handles the rest declaratively. A few attributes tell the browser when to send a request and which part of the page to update.</p>
-        <p>{Text.choose(String, static, "A form shouldn’t need hundreds of lines of JavaScript.", "Search the guide below. The form replaces the list as you type. Scroll to the last link and it loads the next chapters.")}</p>
+        <h2 id="htmx-title">A form and a link. Live search and infinite scroll.</h2>
+        <p>A few HTML attributes tell HTMX when to search, when to load more, and where to put the results.</p>
+        <p>With plain JavaScript, you’d wire up debouncing, scroll detection, requests, and DOM updates yourself, or reach for a separate library.</p>
+        {@Text.choose(Html.Html, static, <p>On this static site, the demo filters the published chapters in your browser. The code shows the server-backed HTMX version.</p>, <></>)}
         <a class="point-link" href={Api.url_chapter(Api.ChapterSlugSegment{"htmx", Unit{}})}>Read the HTMX guide</a>
       </div>
       <div class="htmx-showcase">
