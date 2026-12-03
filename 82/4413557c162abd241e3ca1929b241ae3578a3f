@@ -1,0 +1,14 @@
+guide/Landing.bsx
+  h_39ce90a04346de 223
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "824413557c162abd241e3ca1929b241ae3578a3f",
+  "prompts": {},
+  "humans": {
+    "h_39ce90a04346de": {
+      "author": "vcombey <vincent.combey@gmail.com>"
+    }
+  }
+}
