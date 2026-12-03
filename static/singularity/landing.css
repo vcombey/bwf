@@ -274,10 +274,6 @@ code { font: inherit; }
 .schema-check code { color: var(--point-color); font-family: ui-monospace, monospace; }
 .point-proofs h2 { text-wrap: balance; }
 .point-proofs .point-copy p:not(.point-name) { max-width: 39rem; }
-.proof-quote { margin: 0 0 1.35rem; padding-inline-start: 1rem; border-inline-start: 2px solid var(--point-color); }
-.proof-quote blockquote { margin: 0; }
-.point-copy .proof-quote p { margin: 0 0 .35rem; color: var(--ink); }
-.proof-quote a { color: var(--point-color); font-size: .88rem; text-decoration: underline; text-underline-offset: .2em; }
 .proof-examples { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(1rem, 3vw, 2rem); align-items: start; }
 .proof-intro { padding: 1.25rem var(--contract-inset); border-bottom: 1px solid var(--line); }
 .proof-intro h3 { margin: 0 0 .45rem; font-size: 1.18rem; font-weight: 600; }
