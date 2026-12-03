@@ -1,0 +1,23 @@
+guide/JournalProof.bsx
+  s_d1f46726f77793::t_3b7f442ae27cc4 11-17
+guide/Landing.bsx
+  s_d1f46726f77793::t_b289d5860ffa58 127,196-199
+static/singularity/landing.css
+  s_d1f46726f77793::t_a1ea1f849c2321 277-280
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "d1e30299f0efef72fc43fcf10cc7794929c9dc65",
+  "prompts": {},
+  "sessions": {
+    "s_d1f46726f77793": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a230f3-5c60-7760-9974-6b2708171091",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "vcombey <vincent.combey@gmail.com>"
+    }
+  }
+}
