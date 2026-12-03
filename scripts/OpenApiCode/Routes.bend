@@ -120,6 +120,22 @@ def record(+name: String, +parameters: List<&2, Params.Parameter>, closed: Bool,
   known(closed, parameters) ++ readers(parameters, 0, headers) ++
   "    return " ++ name ++ "{" ++ String.join(Params.arguments(List.length(&2, Params.Parameter, parameters), 0), ", ") ++ "}"
 
+def field_cases(params: List<&2, Params.Parameter>, +name: String, +branches: Bool) -> List<&2, String>:
+  match params:
+    case Nil{}: []
+    case Params.Parameter{label, member, _, _, _, _, _} <> rest:
+      +tag = name ++ uppercase_first(member) ++ "{}"
+      Text.choose(String, branches, "    case " ++ tag ++ ": Form.FieldError{" ++ String.quote(label) ++ ", message}", "  " ++ tag) <>
+        field_cases(rest, name, branches)
+
+def form_record(+name: String, +params: List<&2, Params.Parameter>, closed: Bool) -> String:
+  +base = record(name, params, closed, False{})
+  +kind = name ++ "Field"
+  Text.choose(String, List.is_empty(&2, Params.Parameter, params), base, base ++ "\n\ntype " ++ kind ++ " is Data:\n" ++
+    String.join(field_cases(params, kind, False{}), "\n") ++
+    "\n\ndef error_" ++ name ++ "(field: " ++ kind ++ ", +message: String) -> Form.FieldError<" ++ name ++ ">:\n  match field:\n" ++
+    String.join(field_cases(params, kind, True{}), "\n"))
+
 def encode_fields(parameters: List<&2, Params.Parameter>, +index: U32) -> List<&2, String>:
   match parameters:
     case Nil{}: []
@@ -151,7 +167,7 @@ def record_if_present(parameters: List<&2, Params.Parameter>, name: String, head
 
 def body(form: Maybe<&2, List<&2, Params.Parameter>>, name: String, closed: Bool, predeclared: Bool) -> String:
   match form predeclared:
-    case Some{parameters} False{}: "\n\n" ++ record(name, parameters, closed, False{})
+    case Some{parameters} False{}: "\n\n" ++ form_record(name, parameters, closed)
     case _ _: ""
 
 def routes(+symbol: String, method: String, path: String, captures: List<&2, Params.Parameter>,

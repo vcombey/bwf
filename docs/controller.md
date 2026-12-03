@@ -100,8 +100,33 @@ Le nom entre accolades désigne une variable Bend. Dans la query, `?{page}&{orde
 
 ## Servir une page et un fragment avec HTMX
 
-Le layout charge le client local avec `{Htmx.assets()}` depuis `src/Bwf/Htmx.bsx`. Un lien ou un formulaire avec `hx-boost="true"` réutilise son `href` ou son `action`. Pour choisir directement une opération, les attributs `hx-get`, `hx-post`, `hx-put`, `hx-patch` et `hx-delete` acceptent `url("…")`. Le verbe et les paramètres sont vérifiés contre le contrat importé.
+Le layout de Journal charge le client local avec `{Htmx.assets()}` et place `hx-boost="true"` sur le `<body>`. Les liens internes et les formulaires héritent de cet attribut. HTMX utilise leur `href` ou leur `action`. Pour choisir directement une opération, les attributs `hx-get`, `hx-post`, `hx-put`, `hx-patch` et `hx-delete` acceptent `url("…")`. Bwf vérifie le verbe et les paramètres contre le contrat importé.
 
-Sur une opération avec `x-bwf-htmx: true`, Bwf ajoute le paramètre `fragment: Bool` après le contexte ou après le format si l’opération négocie le contenu. Chaque statut HTML possède un constructeur de page et un constructeur de fragment. Pour le flux du Journal, `Api.Feed200{view}` applique le layout et `Api.Feed200Fragment{body}` rend directement la liste. Les deux passent par le traitement CSRF. L’action renvoie une page complète pour une navigation directe ou une restauration d’historique. Bwf ajoute `Vary: HX-Request, HX-History-Restore-Request` aux réponses de l’opération.
+Sur une opération avec `x-bwf-htmx: true`, Bwf ajoute le paramètre `fragment: Bool` après le contexte ou après le format si l’opération négocie le contenu. Chaque statut HTML possède un constructeur de page et un constructeur de fragment. Pour le flux du Journal, `Api.Feed200{view}` applique le layout et `Api.Feed200Fragment{body}` rend directement la liste. Les deux passent par le traitement CSRF. L’action renvoie une page complète pour une navigation directe, un lien boosté vers la cible par défaut (`body`) ou une restauration d’historique. La pagination cible `#article-feed` et reçoit le fragment. Bwf ajoute `Vary: HX-Request, HX-History-Restore-Request, HX-Boosted, HX-Target` aux réponses de l’opération.
 
 Le bouton Favori est un formulaire POST. Avec HTMX, le contrôleur renvoie 204 et Auto Refresh met à jour le rendu. L’attribut `hx-push-url="false"` conserve l’adresse du flux et sa position dans l’historique. En navigation classique, le même POST redirige vers l’article. Si une requête HTMX reçoit une redirection de connexion, Bwf envoie `HX-Redirect` afin d’ouvrir la page de connexion dans la fenêtre entière. [Vue du Journal](../examples/canonical/View/Feed.bsx) · [Contrôleur Favori](../examples/canonical/Controller/Articles/Favorites/Add.bend)
+
+Sur un formulaire HTMX, `data-bwf-clear-on-204="body"` demande à Bwf de vider le champ texte nommé `body` après une réponse 204. Bwf compare sa valeur actuelle aux données envoyées par HTMX, ce qui préserve les changements saisis pendant la requête. [Formulaire de commentaire](../examples/canonical/View/Article.bsx)
+
+## Afficher une erreur dans un formulaire HTMX
+
+`Bwf.Alert` sépare le message (`Alert.Success{texte}` ou `Alert.Error{texte}`) de son rendu. `Alert.render` reçoit le message et les attributs de présentation de l’application. Le Journal lui passe la classe `alert` et la variante `destructive` de Basecoat.
+
+Dans le layout, placez votre alerte de repli dans un `<template>` doté d’un `id`. Sur le formulaire HTMX, indiquez cet identifiant avec `data-bwf-form-error`. Après une réponse d’erreur générale ou une erreur réseau, Bwf affiche l’alerte dans le formulaire qui a envoyé la requête et conserve la saisie. Si la réponse fournit un message `text/plain`, Bwf l’affiche comme texte. À la prochaine tentative, Bwf retire l’alerte précédente. [Layout du Journal](../examples/canonical/View/Layout.bsx) · [Formulaire de commentaire](../examples/canonical/View/Article.bsx)
+
+### Associer une erreur à un champ OpenAPI
+
+Pour un formulaire `Registration`, Bwf génère le type `RegistrationField` et la fonction `error_Registration`. Cette fonction produit une `Form.FieldError<Api.Registration>`. Ajoutez-la à un `Form.State<Api.Registration>` et passez cet état à la vue. Il contient les valeurs du formulaire et les erreurs pour la réponse en cours.
+
+```bend
+error = Api.error_Registration(Api.RegistrationFieldPassword{},
+  "Use a password of 8 to 256 characters")
+state = Form.attach_failure(~Api.Registration, error, Form.State{input, []})
+form = AccountView.registration_form(state)
+```
+
+Déclarez une réponse `422` HTML dans OpenAPI. Avec `x-bwf-htmx: true`, renvoyez le constructeur de fragment pour HTMX et le constructeur de page pour un POST classique. Bwf associe les erreurs aux attributs `name` des champs et renseigne `aria-invalid` et `aria-describedby`. HTMX conserve la saisie et écarte le message si la valeur a changé après l’envoi.
+
+Dans la vue, `Form.render` applique les erreurs de l’état au formulaire BSX. Pour déplacer un message, entourez le champ d’un élément `data-bwf-field` et choisissez le tag et les classes de l’élément `data-bwf-field-error`. Bwf remplit cet emplacement avec le texte du message. [Vue d’inscription](../examples/canonical/View/Account.bsx)
+
+Définissez le rendu commun des messages dans le fichier de configuration de l’application et passez la fonction à `Router.dispatch_with_form_theme`. Bwf l’applique aux réponses `422` HTML de page et de fragment. Les champs qui déclarent un emplacement local utilisent leur propre balisage. [Configuration de Journal](../examples/canonical/Config.bsx)

@@ -155,6 +155,18 @@ def finish_live_status(layout: Html.Html -> Html.Html, +views: ErrorPage.Views, 
 def finish_live_with_layout(layout: Html.Html -> Html.Html, views: ErrorPage.Views, request_headers: List<&2, Text.Field>, response: Response) -> IO(Http.Response):
   finish_live_status(layout, views, request_headers, response, True{})
 
+def style_validation_body(~render_message: String -> Html.Html, response: Response) -> Response:
+  match response:
+    case WithStatus{status, body}: WithStatus{status, style_validation_body(~render_message, body)}
+    case Page{body, headers, csrf}: Page{Html.Fragment{Form.style_errors(~render_message, [body])}, headers, csrf}
+    case Fragment{body, headers, csrf}: Fragment{Html.Fragment{Form.style_errors(~render_message, [body])}, headers, csrf}
+    case other: other
+
+def style_validation(~render_message: String -> Html.Html, response: Response) -> Response:
+  match response:
+    case WithStatus{422, body}: WithStatus{422, style_validation_body(~render_message, body)}
+    case other: other
+
 def finish_live_with_errors(~layout: Html.Html -> Html.Html, views: ErrorPage.Views, request_headers: List<&2, Text.Field>, response: Response) -> IO(Http.Response):
   finish_live_with_layout(layout, views, request_headers, response)
 

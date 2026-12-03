@@ -12,6 +12,8 @@ def public_path(name: String) -> String:
     case "I18n": "src/Bwf/I18n.bend"
     case "Static": "libs/http/Static.bend"
     case "Html": "libs/html/Html.bend"
+    case "Alert": "src/Bwf/Alert.bend"
+    case "Form": "src/Bwf/Form.bend"
     case "Json": "libs/json/Json.bend"
     case "Sql": "libs/sql/Sql.bend"
     case "Url": "libs/openapi/Url.bend"

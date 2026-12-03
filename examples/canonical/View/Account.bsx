@@ -2,6 +2,7 @@ import Base
 import ../openapi.yaml as Api
 import Bwf.Text as Text
 import Bwf.Html as Html
+import Bwf.Form as Form
 
 def login() -> Html.Html:
   <>
@@ -9,7 +10,7 @@ def login() -> Html.Html:
     <section class="form-page auth-page">
       <h1>Sign in</h1>
       <p><a href={url("/register")}>Create an account</a></p>
-      <form class="card" action={url("/login")} method="post">
+      <form data-bwf-form-error="journal-form-error" class="card" action={url("/login")} method="post">
         <section class="form-fields">
           <label class="field">Email<input class="input" name="email" type="email" autocomplete="email" required /></label>
           <label class="field">Password<input class="input" name="password" type="password" autocomplete="current-password" required /></label>
@@ -19,22 +20,36 @@ def login() -> Html.Html:
     </section>
   </>
 
-def register() -> Html.Html:
+def registration_fields(input: Api.Registration) -> Html.Html:
+  Api.Registration{username, email, _} = input
+  <form data-bwf-form-error="journal-form-error" class="card" action={url("/register")} method="post">
+    <section class="form-fields">
+      <label class="field">Username<input class="input" name="username" autocomplete="username" maxlength="64" value={username} required /></label>
+      <label class="field">Email<input class="input" name="email" type="email" autocomplete="email" value={email} required /></label>
+      <div class="field" data-bwf-field="true">
+        <label for="registration-password">Password</label>
+        <input id="registration-password" class="input" name="password" type="password" autocomplete="new-password" minlength="8" required />
+        <span data-bwf-field-error="true" class="registration-password-error" hidden></span>
+      </div>
+      <button class="btn" type="submit">Create account</button>
+    </section>
+  </form>
+
+def registration_form(state: Form.State<Api.Registration>) -> Html.Html:
+  Form.render(~Api.Registration, state, registration_fields)
+
+def registration_page(form: Html.Html) -> Html.Html:
   <>
     <head><title>Create an account</title></head>
     <section class="form-page auth-page">
       <h1>Create an account</h1>
       <p><a href={url("/login")}>Already have an account?</a></p>
-      <form class="card" action={url("/register")} method="post">
-        <section class="form-fields">
-          <label class="field">Username<input class="input" name="username" autocomplete="username" maxlength="64" required /></label>
-          <label class="field">Email<input class="input" name="email" type="email" autocomplete="email" required /></label>
-          <label class="field">Password<input class="input" name="password" type="password" autocomplete="new-password" minlength="8" required /></label>
-          <button class="btn" type="submit">Create account</button>
-        </section>
-      </form>
+      {form}
     </section>
   </>
+
+def register() -> Html.Html:
+  registration_page(registration_form(Form.State{Api.Registration{"", "", ""}, []}))
 
 def settings(profile: Api.AccountSettings) -> Html.Html:
   Api.AccountSettings{username, email, bio, image} = profile
@@ -42,7 +57,7 @@ def settings(profile: Api.AccountSettings) -> Html.Html:
     <head><title>Settings</title></head>
     <section class="form-page">
       <h1>Settings</h1>
-      <form class="card" action={url("/settings")} method="post">
+      <form data-bwf-form-error="journal-form-error" class="card" action={url("/settings")} method="post">
         <section class="form-fields">
           <label class="field">Profile image URL<input class="input" name="image" type="url" value={image} maxlength="2048" /></label>
           <label class="field">Username<input class="input" name="username" value={username} maxlength="64" required /></label>
@@ -52,6 +67,6 @@ def settings(profile: Api.AccountSettings) -> Html.Html:
           <button class="btn" type="submit">Save settings</button>
         </section>
       </form>
-      <form action={url("/logout")} method="post"><button class="btn" data-variant="outline" type="submit">Sign out</button></form>
+      <form data-bwf-form-error="journal-form-error" action={url("/logout")} method="post"><button class="btn" data-variant="outline" type="submit">Sign out</button></form>
     </section>
   </>

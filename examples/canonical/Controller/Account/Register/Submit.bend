@@ -4,7 +4,10 @@ import Bwf.Contract as Contract
 import Bwf.Sql as Sql
 import Bwf.Controller as Controller
 import Bwf.Auth as Auth
+import Bwf.Form as Form
+import Bwf.Html as Html
 import ../../../Model/Account/Validation.bend as Validation
+import ../../../View/Account.bsx as AccountView
 
 def registered(result: Sql.Outcome(Maybe<&2, Sql.Id<"users">>), context: Controller.Context) -> IO(Api.RegisterResponse):
   match result:
@@ -32,18 +35,28 @@ def store_account(result: Result<&1, &1, U32 & String, String>, context: Control
         """
         registered(row, context)
 
-def register_valid(valid: Bool, context: Controller.Context, username: String, email: String, password: String) -> IO(Api.RegisterResponse):
-  match valid:
-    case False{}:
-      do IO<Api.RegisterResponse>:
-        return Api.Register422{"Enter a username, valid email, and password of 8 to 256 characters"}
-    case True{}:
+def rejected(fragment: Bool, form: Html.Html) -> Api.RegisterResponse:
+  match fragment:
+    case True{}: Api.Register422Fragment{form}
+    case False{}: Api.Register422{AccountView.registration_page(form)}
+
+def register_valid(state: Form.State<Api.Registration>, fragment: Bool, context: Controller.Context) -> IO(Api.RegisterResponse):
+  match state:
+    case Form.State{Api.Registration{username, email, password}, Nil{}}:
       do IO<Api.RegisterResponse>:
         hash : Result<&1, &1, U32 & String, String> <- Auth.hash(password)
-        store_account(hash, context, username, email)
+        store_account(hash, context, String.trim(username), Validation.normalize_email(email))
+    case invalid:
+      do IO<Api.RegisterResponse>:
+        return rejected(fragment, AccountView.registration_form(invalid))
 
-def action(context: Controller.Context, input: Api.Registration) -> IO(Api.RegisterResponse):
-  Api.Registration{name, address, +password} = input
-  +username = String.trim(name)
-  +email = Validation.normalize_email(address)
-  register_valid(Validation.valid_username(username) && Validation.valid_email(email) && Validation.valid_password(password), context, username, email, password)
+def error_when(valid: Bool, field: Api.RegistrationField, message: String) -> List<&2, Form.FieldError<Api.Registration>>:
+  Form.when_invalid(~Api.Registration, valid, Api.error_Registration(field, message))
+
+def action(context: Controller.Context, fragment: Bool, input: Api.Registration) -> IO(Api.RegisterResponse):
+  Api.Registration{+name, +address, +password} = input
+  errors = List.concat(&2, Form.FieldError<Api.Registration>, [
+    error_when(Validation.valid_username(String.trim(name)), Api.RegistrationFieldUsername{}, "Enter a valid username"),
+    error_when(Validation.valid_email(Validation.normalize_email(address)), Api.RegistrationFieldEmail{}, "Enter a valid email address"),
+    error_when(Validation.valid_password(password), Api.RegistrationFieldPassword{}, "Use a password of 8 to 256 characters")])
+  register_valid(Form.State{Api.Registration{name, address, password}, errors}, fragment, context)

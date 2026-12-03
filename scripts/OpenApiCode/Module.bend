@@ -138,7 +138,7 @@ def records(items: List<&2, Json.Json>) -> Result<&2, &2, String, List<&2, Strin
       do Result<&2, &2, String, List<&2, String>>:
         fields : List<&2, Params.Parameter> <- Params.all(params)
         tail : List<&2, String> <- records(rest)
-        return Routes.record(name, fields, closed, False{}) <> tail
+        return Routes.form_record(name, fields, closed) <> tail
     case _: Fail{"Invalid named form descriptor"}
 
 def nonempty(values: List<&2, String>) -> List<&2, String>:

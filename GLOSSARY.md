@@ -34,6 +34,14 @@ La partie commune de la page qui reste en place pendant une navigation interne, 
 
 Une réponse HTML qui contient la partie d’une page qu’une interaction met à jour. La page complète et la réponse fragment peuvent partager la même **route**.
 
+### Alerte de formulaire
+
+Un message d’erreur affiché dans le formulaire dont l’envoi a échoué.
+
+### Erreur de champ
+
+Une erreur de validation rattachée à un champ précis d’un formulaire décrit par le **contrat OpenAPI**.
+
 ### Région autonome
 
 Une zone de la page dotée d’une identité propre et pouvant recevoir une **réponse fragment**.

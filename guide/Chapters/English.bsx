@@ -1,4 +1,5 @@
 import Base
+import ../../libs/http/Text.bend as Text
 import ../../libs/html/Html.bend as Html
 import ../Guide.openapi.yaml as Api
 import ../Book.bend as Book
@@ -185,45 +186,71 @@ def formulaires() -> Book.Chapter:
       "<p>A rendered local POST form includes a hidden input of this shape. Bwf supplies the actual value for the session.</p>\n" ++
       "<pre><code data-language=\"bsx\">&lt;input type=\"hidden\" name=\"_csrf\" value=\"session-generated-token\"&gt;</code></pre>"}},
     Book.Section{"valider", "Structure and business validation", Html.Trusted{
-      "<p>A decoded record does not know the application’s business rules. Validation at the action gives the UI a clear outcome after the app trims or transforms a field.</p><p>A schema mismatch can return 422 before the action. In the action, validate normalized values and domain rules. Render the values and messages together on failure. A successful write can return a typed 303. See <a href=\"/chapitres/validation\">Validation and error responses</a>.</p>\n" ++
-      "<p>In the Journal’s create action, convert the decoded form before deciding whether to publish.</p>\n" ++
-      "<pre><code data-language=\"bend\">Api.ArticleForm{title, description, body, tags} = input\n" ++
-      "+form = normalized(title, description, body, tags)\n" ++
-      "publish(valid(form), context, form)</code></pre>"}},
+      "<p>A schema mismatch can return 422 before the action. In the action, validate the decoded values against your application’s rules. For example, the Journal’s article editor uses <code>Draft.prepare</code> to trim the title before checking that it is nonempty.</p><p>To render messages beside their fields, follow the registration example in <a href=\"/chapitres/validation\">Validation and error responses</a>.</p>"}},
     Book.Section{"exemple-journal", "In the Journal example", Html.Trusted{
       "<a class=\"\" href=\"/chapitres/journal#comptes\">Register two readers</a>"}}
   ]}
 
 def validation() -> Book.Chapter:
   Book.Chapter{Api.ChapterSlugSegment{"validation", Unit{}}, "Validation and error responses",
-    "Validate syntax, business rules and storage constraints at the boundaries that have the information to enforce them.", [
-    Book.Section{"pourquoi", "Why Bwf works this way", Html.Trusted{
-      "<p>Django Form fields and clean methods combine conversion and business validation in one form object. Bwf gives the transport decoder the wire rules and the action the domain rules. An action can receive a well-shaped value, normalize it against application rules, and return a typed error. PostgreSQL can still arbitrate a conflict between concurrent requests.</p><p><a class=\"\" href=\"https://docs.djangoproject.com/en/5.2/topics/forms/\">Django form validation</a></p>"}},
-    Book.Section{"structure", "Input shape at the HTTP boundary", Html.Trusted{
-      "<p>Required fields and wire limits can be enforced uniformly for all HTTP clients. The action can then work with a decoded value and apply domain rules.</p><p>Use the schema for required fields, kinds and supported limits. The generated runtime decoder handles HTTP requests from all clients. Browser attributes such as <code>required</code> provide earlier feedback in the form.</p>\n" ++
-      "<p>This request-body schema requires a title and closes the object to unknown fields.</p>\n" ++
-      "<pre><code data-language=\"yaml\">type: object\n" ++
-      "additionalProperties: false\n" ++
-      "required: [title]\n" ++
-      "properties:\n" ++
-      "  title: {type: string, minLength: 1, maxLength: 200}</code></pre>"}},
-    Book.Section{"normaliser", "Domain rules after normalization", Html.Trusted{
-      "<p>Validation must check the value that will be stored. Trimming first makes it possible to reject strings that looked nonempty on the wire.</p><p>A title of spaces can satisfy a wire length constraint but become empty after trimming. Validate normalized values in the action. Choose a declared error variant and keep the draft visible with the error messages.</p>\n" ++
-      "<p>Check the title after trimming, before constructing the write result.</p>\n" ++
-      "<pre><code data-language=\"bend\">clean_title = String.trim(raw_title)\n" ++
-      "empty = String.is_empty(clean_title)</code></pre>"}},
-    Book.Section{"conflits", "Storage invariants under concurrency", Html.Trusted{
-      "<p>Correctness under concurrent writes requires the database to arbitrate uniqueness. The controller can then translate a specific conflict into a useful response.</p><p>A preflight query can find a name available in two concurrent requests. A unique database constraint decides which insert can commit. Map the expected conflict to a domain response and handle connection or execution failures separately.</p>\n" ++
-      "<p>This PostgreSQL insert makes a duplicate submit observable without creating a second account.</p>\n" ++
-      "<pre><code data-language=\"sql\">INSERT INTO accounts (email) VALUES ('reader@example.test')\n" ++
-      "ON CONFLICT (email) DO NOTHING\n" ++
-      "RETURNING id;</code></pre>"}},
-    Book.Section{"lire-erreur", "Diagnose the rejecting boundary", Html.Trusted{
-      "<p>Keep the response typed so the caller can return the status and body the operation declares. The integration test can then assert the specific reason the write stopped.</p><p>Check the HTTP status and content. Invalid CSRF can yield 403 before the action. Schema mismatches and invalid normalized data can each produce 422. A declared 409 can report a conflicting write. Test the response and the resulting stored state.</p>\n" ++
-      "<p>The Journal’s article write declares a text validation result.</p>\n" ++
-      "<pre><code data-language=\"bend\">Api.ArticleWrite422{\"The title is required\"}</code></pre>"}},
-    Book.Section{"exemple-journal", "In the Journal example", Html.Trusted{
-      "<a class=\"\" href=\"/chapitres/journal#comptes\">Register two readers</a>"}}
+    "Follow registration in the Journal from checking a username to displaying the error in the form.", [
+    Book.Section{"structure", "Declare a response for invalid input", <>
+      <p>In <code>examples/canonical/openapi.yaml</code>, POST <code>/register</code> takes a URL-encoded form. Bwf generates <code>Api.Registration</code> from the schema and decodes the request before calling the controller. A missing required field can produce a <code>422</code> with a <code>text/plain</code> body before the controller runs.</p>
+      <p>Declare a <code>422</code> HTML response for decoded values that fail a rule in the controller. With <code>x-bwf-htmx: true</code>, Bwf also generates a constructor for returning the form fragment.</p>
+      <pre><code data-language="yaml">{"x-bwf-htmx: true\n" ++
+        "responses:\n" ++
+        "  '422':\n" ++
+        "    description: The submitted form and its field errors.\n" ++
+        "    content:\n" ++
+        "      text/html:\n" ++
+        "        schema: {type: string}"}</code></pre>
+    </>},
+    Book.Section{"normaliser", "Attach an error to the field", <>
+      <p>The Journal trims the username before validating it. The username <code>.</code> decodes as a string. The controller rejects it because the Journal reserves that segment in profile URLs.</p>
+      <p>To report the error, use the field generated from OpenAPI. <code>Form.State</code> holds the submitted form and its errors for the request. Pass that state to the view so it can render the values alongside their messages.</p>
+      <pre><code data-language="bend">{"error = Api.error_Registration(\n" ++
+        "  Api.RegistrationFieldUsername{}, \"Enter a valid username\")\n" ++
+        "state = Form.attach_failure(~Api.Registration, error, Form.State{input, []})\n" ++
+        "form = AccountView.registration_form(state)"}</code></pre>
+      <p>In the registration <code>Submit.bend</code>, the Journal collects errors for the username, email address, and password before choosing whether to render the form or create the account. For the approach that inspired this state, see <a href="https://ihp.digitallyinduced.com/Guide/validation.html#attaching-errors-to-a-record-field">attaching validation errors to an IHP model</a>.</p>
+    </>},
+    Book.Section{"reponses", "Return the form with its errors", <>
+      <p>In <code>View/Account.bsx</code>, pass the state and the BSX view function to <code>Form.render</code>. Bwf finds the control by <code>name="username"</code>, places the message near it, and connects them with <code>aria-describedby</code>. <code>aria-invalid</code> marks the control as invalid.</p>
+      <pre><code data-language="bsx">{"def registration_form(state: Form.State<Api.Registration>) -> Html.Html:\n" ++
+        "  Form.render(~Api.Registration, state, registration_fields)"}</code></pre>
+      <p>Both responses reuse the same form. A regular POST receives the full page with the submitted username and email address and an empty password field. HTMX receives the fragment and preserves the values in the controls. If a field has changed since submission, HTMX drops the message for its earlier value.</p>
+      <pre><code data-language="bend">{"def rejected(fragment: Bool, form: Html.Html) -> Api.RegisterResponse:\n" ++
+        "  match fragment:\n" ++
+        "    case True{}: Api.Register422Fragment{form}\n" ++
+        "    case False{}: Api.Register422{AccountView.registration_page(form)}"}</code></pre>
+    </>},
+    Book.Section{"theme", "Configure the default error renderer", <>
+      <p>Define a renderer in <code>Config.bsx</code>. In <code>RouteBindings.bend</code>, the Journal passes <code>~Config.field_error</code> to <code>Router.dispatch_with_form_theme</code>. This setting applies to HTML <code>422</code> responses for both pages and fragments.</p>
+      <pre><code data-language="bsx">{"def field_error(message: String) -> Html.Html:\n" ++
+        "  <span class=\"journal-field-error\">{message}</span>"}</code></pre>
+    </>},
+    Book.Section{"placement", "Choose where a field shows its message", <>
+      <p>To place the password message inside its field group, mark the group with <code>data-bwf-field</code> and choose an element with <code>data-bwf-field-error</code>. Bwf reads the control’s <code>name</code> in that group, inserts the message into the chosen element, and removes <code>hidden</code>. The view chooses the element, CSS class, and placement.</p>
+      <pre><code data-language="bsx">{"<div class=\"field\" data-bwf-field=\"true\">\n" ++
+        "  <label for=\"registration-password\">Password</label>\n" ++
+        "  <input id=\"registration-password\" name=\"password\" type=\"password\" />\n" ++
+        "  <span data-bwf-field-error=\"true\"\n" ++
+        "        class=\"registration-password-error\" hidden></span>\n" ++
+        "</div>"}</code></pre>
+    </>},
+    Book.Section{"lire-erreur", "Try the form in the Journal", <>
+      <ol>
+        <li>Run <code>scripts/bwf dev</code> from the repository root, then open <a href="http://127.0.0.1:18088/register">the local registration form</a>.</li>
+        <li>Enter <code>.</code> as the username, a unique test email address, and a password of at least eight characters.</li>
+        <li>Select <strong>Create account</strong>. Check for <code>Enter a valid username</code> near the field. The Network panel shows a <code>422</code> response with an HTML fragment.</li>
+        <li>Choose an available username and submit again. The Journal creates the account and returns you to the home page.</li>
+      </ol>
+      <p>To see a message in the custom password slot, try a 257-character password. The controller enforces a 256-character limit.</p>
+      <p>See <a href="/chapitres/formulaires">HTML forms and CSRF</a> for the submission contract and <a href="https://ihp.digitallyinduced.com/Guide/form.html#standalone-validation-errors">IHP’s guide to placing field errors</a> for the rendering pattern that inspired this chapter.</p>
+    </>},
+    Book.Section{"conflits", "Handle a conflict at write time", <>
+      <p>Two concurrent registration requests can both check that a name is available. The PostgreSQL uniqueness constraint decides which insert succeeds. The Journal uses <code>ON CONFLICT DO NOTHING RETURNING id</code> and returns <code>409</code> if the username or email address is already in use.</p>
+    </>}
   ]}
 
 def json() -> Book.Chapter:

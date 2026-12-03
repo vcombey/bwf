@@ -5,6 +5,7 @@ import ../../libs/html/Html.bend as Html
 import ./Route.bend as Route
 import ./Controller.bend as Controller
 import ./ErrorPage.bend as ErrorPage
+import ./Form.bend as Form
 
 type Endpoint is Type:
   Endpoint{method: String, pattern: String, run: Controller.Config -> List<&2, Text.Field> -> Http.Request -> IO(Controller.Response)}
@@ -159,10 +160,13 @@ def select(routes: List<&1, Candidate>, method: String) -> IO(Controller.Respons
     case Candidate{verb, +pattern, run} <> rest:
       respond(select_method(Candidate{verb, pattern, run} <> rest, pattern, method))
 
-def dispatch_with_layout(layout: Html.Html -> Html.Html, views: ErrorPage.Views, endpoints: List<&1, Endpoint>, config: Controller.Config, +request: Http.Request) -> IO(Http.Response):
+def dispatch_with_form_theme(~render_message: String -> Html.Html, layout: Html.Html -> Html.Html, views: ErrorPage.Views, endpoints: List<&1, Endpoint>, config: Controller.Config, +request: Http.Request) -> IO(Http.Response):
   do IO<Http.Response>:
     response : Controller.Response <- select(candidates(endpoints, config, request, String.split(Http.request_path(request), '/')), Http.request_method(request))
-    Controller.finish_live_with_layout(layout, views, Http.request_headers(request), response)
+    Controller.finish_live_with_layout(layout, views, Http.request_headers(request), Controller.style_validation(~render_message, response))
+
+def dispatch_with_layout(layout: Html.Html -> Html.Html, views: ErrorPage.Views, endpoints: List<&1, Endpoint>, config: Controller.Config, request: Http.Request) -> IO(Http.Response):
+  dispatch_with_form_theme(~Form.inline_error, layout, views, endpoints, config, request)
 
 def dispatch_with_errors(~layout: Html.Html -> Html.Html, views: ErrorPage.Views, endpoints: List<&1, Endpoint>, config: Controller.Config, request: Http.Request) -> IO(Http.Response):
   dispatch_with_layout(layout, views, endpoints, config, request)

@@ -6,6 +6,7 @@ import Bwf.I18n as I18n
 import Bwf.Text as Text
 import Bwf.Controller as Controller
 import Bwf.Router as Router
+import ./Config.bsx as Config
 import ./View/Errors.bsx as Errors
 import ./Controller/Account/Login/Show.bend as LoginShow
 import ./Controller/Account/Login/Submit.bend as LoginSubmit
@@ -76,7 +77,7 @@ def localized_app(config: Controller.Config, +request: Http.Request) -> IO(Http.
   +language = Text.value_or(Http.header(request, "Accept-Language"), "")
   +locale = I18n.preferred(~Messages.Locale, ~Messages.locale_from_code, Messages.default_locale(), language)
   do IO<Http.Response>:
-    response : Http.Response <- Router.dispatch_with_layout(body => Layout.default_layout(locale, body),
+    response : Http.Response <- Router.dispatch_with_form_theme(~Config.field_error, body => Layout.default_layout(locale, body),
       Errors.views(), Api.mount(~handler), config, request)
     return localized(response)
 

@@ -15,11 +15,11 @@ def favorite_control(+slug: Api.ArticleSlug, count: String, mine: Bool, signed_i
   match mine signed_in:
     case _ False{}: <a class="btn" data-variant="outline" data-size="sm" href={url("/login")} aria-label="Sign in to favorite">{"♡ " ++ count}</a>
     case True{} True{}:
-      <form hx-boost="true" hx-push-url="false" hx-target="this" hx-swap="none" data-journal-live-write="true" class="inline-action" method="post" action={url("/article/{slug}/unfavorite")}>
+      <form hx-push-url="false" hx-target="this" hx-swap="none" data-bwf-form-error="journal-form-error" class="inline-action" method="post" action={url("/article/{slug}/unfavorite")}>
         <button class="btn" data-variant="secondary" data-size="sm" type="submit" aria-label="Remove favorite">{"♥ " ++ count}</button>
       </form>
     case False{} True{}:
-      <form hx-boost="true" hx-push-url="false" hx-target="this" hx-swap="none" data-journal-live-write="true" class="inline-action" method="post" action={url("/article/{slug}/favorite")}>
+      <form hx-push-url="false" hx-target="this" hx-swap="none" data-bwf-form-error="journal-form-error" class="inline-action" method="post" action={url("/article/{slug}/favorite")}>
         <button class="btn" data-variant="outline" data-size="sm" type="submit" aria-label="Favorite article">{"♡ " ++ count}</button>
       </form>
 
@@ -33,11 +33,11 @@ def follow_control(+username: Api.Username, following: Bool, owner: Bool, signed
     case _ True{} _: <a class="btn" data-variant="outline" data-size="sm" href={url("/settings")}>Edit profile</a>
     case _ False{} False{}: <a class="btn" data-variant="outline" data-size="sm" href={url("/login")}>{"Follow " ++ Api.encode_Username(username)}</a>
     case True{} False{} True{}:
-      <form hx-boost="true" hx-push-url="false" hx-target="this" hx-swap="none" data-journal-live-write="true" class="inline-action" method="post" action={url("/profile/{username}/unfollow")}>
+      <form hx-push-url="false" hx-target="this" hx-swap="none" data-bwf-form-error="journal-form-error" class="inline-action" method="post" action={url("/profile/{username}/unfollow")}>
         <button class="btn" data-variant="secondary" data-size="sm" type="submit">{"Unfollow " ++ Api.encode_Username(username)}</button>
       </form>
     case False{} False{} True{}:
-      <form hx-boost="true" hx-push-url="false" hx-target="this" hx-swap="none" data-journal-live-write="true" class="inline-action" method="post" action={url("/profile/{username}/follow")}>
+      <form hx-push-url="false" hx-target="this" hx-swap="none" data-bwf-form-error="journal-form-error" class="inline-action" method="post" action={url("/profile/{username}/follow")}>
         <button class="btn" data-variant="outline" data-size="sm" type="submit">{"Follow " ++ Api.encode_Username(username)}</button>
       </form>
 
@@ -82,7 +82,7 @@ def page_url(destination: Api.Destination, number: Api.PageNumber) -> String:
 
 def page_link(+destination: Api.Destination, page: Result<&2, &2, String, Api.PageNumber>, label: String) -> Html.Html:
   match page:
-    case Done{n}: <a class="btn" data-variant="outline" data-size="sm" hx-boost="true" hx-target="#article-feed" hx-swap="outerHTML" hx-push-url="true" href={page_url(destination, n)}>{label}</a>
+    case Done{n}: <a class="btn" data-variant="outline" data-size="sm" hx-target="#article-feed" hx-swap="outerHTML" hx-push-url="true" href={page_url(destination, n)}>{label}</a>
     case Fail{_}: <></>
 
 def previous(+destination: Api.Destination, +page: U32) -> Html.Html:

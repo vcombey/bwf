@@ -3,6 +3,11 @@ import ../../../openapi.yaml as Api
 import Bwf.Contract as Contract
 import Bwf.Controller as Controller
 import Bwf.Sql as Sql
+import Bwf.Form as Form
+import Bwf.Html as Html
+import Bwf.Accept as Accept
+import ../Show.bend as Show
+import ../../../View/Article.bsx as View
 
 def comment_response(result: Sql.Outcome(Sql.Integer), live: Bool, slug: Api.ArticleSlug) -> Api.CommentResponse:
   match result live:
@@ -11,11 +16,28 @@ def comment_response(result: Sql.Outcome(Sql.Integer), live: Bool, slug: Api.Art
     case Done{_} True{}: Api.Comment204{}
     case Done{_} False{}: Api.Comment303{Contract.To{Api.target_article(slug)}}
 
-def add_valid(valid: Bool, user: Sql.Id<"users">, live: Bool, +slug: Api.ArticleSlug, body: String) -> IO(Api.CommentResponse):
-  match valid:
+def rejected_page(response: Api.ArticlePageResponse<Accept.Html{}>) -> Api.CommentResponse:
+  match response:
+    case Api.ArticlePage200{body}: Api.Comment422{body}
+    case Api.ArticlePage404{message}: Api.Comment404{message}
+    case _: Api.Comment500{"Request failed"}
+
+def rejected(fragment: Bool, user: Sql.Id<"users">, slug: Api.ArticleSlug, form: Html.Html) -> IO(Api.CommentResponse):
+  match fragment:
+    case True{}:
+      do IO<Api.CommentResponse>:
+        return Api.Comment422Fragment{form}
     case False{}:
       do IO<Api.CommentResponse>:
-        return Api.Comment422{"Write a comment of 1 to 20,000 characters"}
+        page : Api.ArticlePageResponse<Accept.Html{}> <- Show.load_view(Some{user}, Accept.Html{}, Api.encode_ArticleSlug(slug), Some{form})
+        return rejected_page(page)
+
+def add_valid(valid: Bool, user: Sql.Id<"users">, live: Bool, +slug: Api.ArticleSlug, body: String, submitted: String) -> IO(Api.CommentResponse):
+  match valid:
+    case False{}:
+      error = Api.error_CommentForm(Api.CommentFormFieldBody{}, "Write a comment of 1 to 20,000 characters")
+      state = Form.attach_failure(~Api.CommentForm, error, Form.State{Api.CommentForm{submitted}, []})
+      rejected(live, user, slug, Form.render(~Api.CommentForm, state, input => View.comment_submission(slug, input)))
     case True{}:
       address = Api.encode_ArticleSlug(slug)
       do IO<Api.CommentResponse>:
@@ -27,7 +49,7 @@ def add_valid(valid: Bool, user: Sql.Id<"users">, live: Bool, +slug: Api.Article
 
 def action(context: Controller.SignedIn, live: Bool, slug: Api.ArticleSlug, input: Api.CommentForm) -> IO(Api.CommentResponse):
   Controller.SignedIn{_, raw_user, _} = context
-  Api.CommentForm{body} = input
+  Api.CommentForm{+body} = input
   +user = {Sql.Id{raw_user} : Sql.Id<"users">}
   +content = String.trim(body)
-  add_valid(Nat.is_gt(String.length(content), 0n) && Nat.is_le(String.length(content), 20000n), user, live, slug, content)
+  add_valid(Nat.is_gt(String.length(content), 0n) && Nat.is_le(String.length(content), 20000n), user, live, slug, content, body)

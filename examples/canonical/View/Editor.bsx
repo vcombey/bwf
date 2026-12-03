@@ -15,9 +15,9 @@ def fields(title: String, description: String, body: String, tags: String) -> Ht
 def form(article: Maybe<&2, Api.ArticleSlug>, title: String, description: String, body: String, tags: String) -> Html.Html:
   match article:
     case None{}:
-      <form class="card" method="post" action={url("/articles")}>{fields(title, description, body, tags)}</form>
+      <form data-bwf-form-error="journal-form-error" class="card" method="post" action={url("/articles")}>{fields(title, description, body, tags)}</form>
     case Some{slug}:
-      <form class="card" method="post" action={url("/editor/{slug}")}>{fields(title, description, body, tags)}</form>
+      <form data-bwf-form-error="journal-form-error" class="card" method="post" action={url("/editor/{slug}")}>{fields(title, description, body, tags)}</form>
 
 def page(+heading: String, article: Maybe<&2, Api.ArticleSlug>, title: String, description: String, body: String, tags: String) -> Html.Html:
   <>

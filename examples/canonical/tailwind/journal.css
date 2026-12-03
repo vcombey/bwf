@@ -106,6 +106,8 @@ a:not(.btn, .badge, .brand) { color: var(--primary); text-decoration: underline;
 .form-fields :is(.input, .textarea) { font-weight: 400; font-size: 1rem; }
 .form-fields .textarea { field-sizing: fixed; resize: vertical; }
 .form-fields small { color: var(--muted-foreground); font-weight: 400; }
+.form-fields [data-bwf-error-for] { color: var(--destructive); font-size: .875rem; }
+.form-fields [aria-invalid="true"] { border-color: var(--destructive); }
 
 .reading { width: min(100%, 46rem); margin-inline: auto; }
 .markdown { overflow-wrap: anywhere; line-height: 1.75; }

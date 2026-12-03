@@ -10,12 +10,39 @@ async page => {
   async function register(context, name) {
     const p = await context.newPage();
     await p.goto(base + '/register');
-    await p.getByLabel('Username').fill(name);
+    const username = p.getByLabel('Username');
+    const password = p.getByLabel('Password');
     await p.getByLabel('Email').fill(name + '@example.test');
-    await p.getByLabel('Password').fill('fixture-' + name);
+    await username.fill('.');
+    await password.fill('x'.repeat(257));
+    await p.route(base + '/register', async route => {
+      await username.fill(name);
+      await route.continue();
+    }, {times: 1});
+    const invalid = p.waitForResponse(res => res.status() === 422 && res.request().method() === 'POST' && res.url() === base + '/register');
     await p.getByRole('button', {name: 'Create account'}).click();
+    const passwordError = p.locator('.registration-password-error[role="alert"]');
+    await passwordError.waitFor();
+    const invalidHtml = await (await invalid).text();
+    check(invalidHtml.includes('data-bwf-error-for="username"'), 'Controller did not send the username error');
+    check(!invalidHtml.includes('x'.repeat(257)), 'Server echoed the password');
+    check(await passwordError.textContent() === 'Use a password of 8 to 256 characters', 'Missing password error in the view slot');
+    check(await passwordError.locator('.journal-field-error').count() === 0, 'App theme replaced the view’s custom error slot');
+    check(await username.inputValue() === name && await username.getAttribute('aria-invalid') === null, 'A stale username error overwrote a newer draft');
+    check(await password.inputValue() === 'x'.repeat(257), 'Validation changed the password entered in this tab');
+    await password.fill('fixture-' + name);
+    const pending = p.waitForRequest(req => req.method() === 'POST' && req.url() === base + '/register');
+    await p.getByRole('button', {name: 'Create account'}).click();
+    check((await pending).headers()['hx-boosted'] === 'true', 'Registration did not inherit hx-boost');
     await p.waitForURL(base + '/');
-    await p.goto(base + '/editor');
+    await p.getByRole('link', {name: 'Write', exact: true}).click();
+    await p.waitForURL(base + '/editor');
+    await p.locator('input[name="_csrf"]').waitFor({state: 'attached'});
+    await p.getByRole('link', {name: 'Journal', exact: true}).click();
+    await p.waitForURL(base + '/');
+    await p.locator('#article-feed').waitFor();
+    await p.getByRole('link', {name: 'Write', exact: true}).click();
+    await p.waitForURL(base + '/editor');
     return [p, await p.locator('input[name="_csrf"]').inputValue()];
   }
 
@@ -89,20 +116,52 @@ async page => {
     await readerArticle.goto(base + first);
     const submission = readerArticle.getByRole('textbox', {name: 'Write a comment'});
     const post = readerArticle.getByRole('button', {name: 'Post comment'});
+    const commentError = readerArticle.locator('form[data-bwf-clear-on-204]').getByRole('alert');
     await submission.fill('   ');
     await write(readerArticle, post, first + '/comments', 422);
-    await readerArticle.getByRole('alert').waitFor();
+    await commentError.waitFor();
+    check(await commentError.textContent() === 'Write a comment of 1 to 20,000 characters', 'Missing validation message');
+    check(await commentError.getAttribute('data-bwf-error-for') === 'body', 'Error was not associated with the comment field');
+    check(await commentError.locator('.journal-field-error').count() === 1, 'Default error did not use the app theme');
+    check(await submission.getAttribute('aria-describedby') === await commentError.getAttribute('id'), 'Comment error is not described by its control');
     check(await submission.inputValue() === '   ', 'Invalid submission cleared the draft');
+
+    const followRoute = '/profile/' + tag + 'a/follow';
+    const followButton = readerArticle.getByRole('button', {name: 'Follow ' + tag + 'a'});
+    const followError = readerArticle.locator('form').filter({has: followButton}).getByRole('alert');
+    await readerArticle.route(base + followRoute, route => route.fulfill({
+      status: 502, contentType: 'text/html', body: '<h1>Gateway error</h1>',
+    }), {times: 1});
+    await write(readerArticle, followButton, followRoute, 502);
+    await followError.waitFor();
+    check(await followError.textContent() === 'Request failed. Try again.', 'HTML error did not use the fallback alert');
+    check(await commentError.textContent() === 'Write a comment of 1 to 20,000 characters', 'Follow error replaced the comment alert');
 
     const comment = 'Live comment ' + tag;
     await submission.fill(comment);
     await write(readerArticle, post, first + '/comments');
+    await commentError.waitFor({state: 'detached'});
     await readerArticle.waitForFunction(() => document.querySelector('textarea[name="body"]').value === '');
     await article.getByText(comment, {exact: true}).waitFor();
     check(await draft.inputValue() === 'unfinished comment', 'Live comment cleared another tab’s draft');
     await write(readerArticle, readerArticle.getByRole('button', {name: 'Delete comment'}), first + '/comments/delete');
     await article.getByText(comment, {exact: true}).waitFor({state: 'detached'});
     check(readerArticle.url() === base + first, 'Comment mutation navigated away from the article');
+
+    const sentComment = 'Delayed comment ' + tag;
+    const nextDraft = 'Draft started during the request';
+    await submission.fill(sentComment);
+    await readerArticle.evaluate(() => {
+      document.addEventListener('htmx:afterRequest', () => { window.commentRequestCompleted = true; }, {once: true});
+    });
+    await readerArticle.route(base + first + '/comments', async route => {
+      await submission.fill(nextDraft);
+      await route.continue();
+    }, {times: 1});
+    await write(readerArticle, post, first + '/comments');
+    await readerArticle.waitForFunction(() => window.commentRequestCompleted === true);
+    await article.getByText(sentComment, {exact: true}).waitFor();
+    check(await submission.inputValue() === nextDraft, 'Comment response cleared a newer draft');
 
     const profile = '/profile/' + tag + 'a';
     await write(readerArticle, readerArticle.getByRole('button', {name: 'Follow ' + tag + 'a'}), profile + '/follow');
@@ -129,7 +188,7 @@ async page => {
     await write(feed, feed.getByRole('button', {name: 'Remove favorite'}), first + '/unfavorite');
     await feed.getByRole('button', {name: 'Favorite article'}).waitFor();
     check(feed.url() === feedUrl && automaticReads === 0, 'Unfavorite reloaded the paginated feed');
-    return 'PASS six HTTP 204 writes, live HTML in both sessions, comment validation and drafts, pagination and reconnect without GET';
+    return 'PASS seven HTTP 204 writes, scoped form alerts, comment validation and drafts, pagination and reconnect without GET';
   } finally {
     await reader.close();
     await author.close();

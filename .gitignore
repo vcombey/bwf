@@ -9,5 +9,6 @@
 /static/marked.mjs
 /static/purify.mjs
 /static/bwf-auto-refresh.mjs
+/static/bwf-htmx.mjs
 /static/morphdom.mjs
 /static/swagger-ui/

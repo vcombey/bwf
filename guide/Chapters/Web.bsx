@@ -109,6 +109,7 @@ def formulaires() -> Book.Chapter:
     Book.Section{"valider", "Définir ce que la revue accepte de publier", <>
       <p>Ouvrez <code>Model/Article/Draft.bend</code>. Les actions de création et de modification appellent toutes les deux <code>prepare</code>. Cette fonction retire les espaces aux extrémités du titre et de la description, puis vérifie les limites du formulaire. Elle renvoie le formulaire prêt à enregistrer ou <code>None</code> si un champ ne respecte pas les règles.</p>
       <p>Complétez le corps et la description, puis soumettez le titre de trois espaces. Dans Réseau, observez la réponse 422. Revenez au formulaire, donnez un vrai titre et recommencez. Vous devez cette fois arriver sur la page de lecture. Vous avez vérifié les deux issues de la même règle métier.</p>
+      <p>Pour afficher un message près du champ, suivez l’exemple de l’inscription dans <a href="/fr/chapitres/validation">Validation et erreurs de formulaire</a>.</p>
     </>}
   ]}
 

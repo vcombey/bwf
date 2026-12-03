@@ -1,4 +1,5 @@
 import Base
+import ../../libs/http/Text.bend as Text
 import ../../libs/html/Html.bend as Html
 import ../Guide.openapi.yaml as Api
 import ../Book.bend as Book
@@ -153,13 +154,61 @@ def philosophie() -> Book.Chapter:
 
 def validation() -> Book.Chapter:
   Book.Chapter{Api.ChapterSlugSegment{"validation", Unit{}}, "Validation et erreurs de formulaire",
-    "Définissez quels articles le Journal accepte et comment le formulaire explique une erreur.", [
-    Book.Section{"contrat", "Vérifier la forme de la requête", Html.Trusted{
-      "<p>Déclarez les champs du formulaire dans OpenAPI. Le routeur décode la requête selon le contrat et le contrôleur reçoit les valeurs Bend correspondantes.</p>"}},
-    Book.Section{"regles", "Appliquer les règles du Journal", Html.Trusted{
-      "<p>Le contrôleur applique ensuite les règles qui dépendent du contenu ou de la base. Pour vérifier ce trajet, soumettez un article sans titre et retrouvez le message associé au champ. Corrigez la valeur et vérifiez que l’article paraît dans le flux.</p>"}},
-    Book.Section{"reponses", "Choisir une réponse pour chaque résultat", Html.Trusted{
-      "<p>Renvoyez le formulaire et les erreurs pour une saisie invalide. Après une publication réussie, redirigez le navigateur vers le GET de l’article. Voir <a href=\"/fr/chapitres/formulaires\">les formulaires et la protection CSRF</a>.</p>"}}
+    "Suivez l’inscription dans Journal, du contrôle du nom d’utilisateur à l’affichage du message dans le formulaire.", [
+    Book.Section{"contrat", "Déclarer la réponse pour une saisie invalide", <>
+      <p>Dans <code>examples/canonical/openapi.yaml</code>, le POST <code>/register</code> reçoit un formulaire URL-encodé. Bwf génère le type <code>Api.Registration</code> à partir du schéma, puis décode la requête avant d’appeler le contrôleur. Un champ obligatoire manquant peut produire un <code>422</code> en <code>text/plain</code> avant l’exécution du contrôleur.</p>
+      <p>Pour les valeurs décodées que le contrôleur juge invalides, déclarez une réponse <code>422</code> HTML. Avec <code>x-bwf-htmx: true</code>, Bwf génère aussi un constructeur pour renvoyer le fragment du formulaire.</p>
+      <pre><code data-language="yaml">{"x-bwf-htmx: true\n" ++
+        "responses:\n" ++
+        "  '422':\n" ++
+        "    description: The submitted form and its field errors.\n" ++
+        "    content:\n" ++
+        "      text/html:\n" ++
+        "        schema: {type: string}"}</code></pre>
+    </>},
+    Book.Section{"regles", "Attacher une erreur au champ", <>
+      <p>Journal retire les espaces aux extrémités du nom d’utilisateur avant de le valider. Le nom <code>.</code> passe le décodage en chaîne de caractères. Le contrôleur le rejette parce que Journal réserve ce segment dans les URL de profil.</p>
+      <p>Pour le signaler, construisez une erreur avec le champ généré par OpenAPI. <code>Form.State</code> contient le formulaire soumis et ses erreurs pendant la requête. Le contrôleur passe cette valeur à la vue pour qu’elle puisse réafficher la saisie avec ses messages.</p>
+      <pre><code data-language="bend">{"error = Api.error_Registration(\n" ++
+        "  Api.RegistrationFieldUsername{}, \"Enter a valid username\")\n" ++
+        "state = Form.attach_failure(~Api.Registration, error, Form.State{input, []})\n" ++
+        "form = AccountView.registration_form(state)"}</code></pre>
+      <p>Dans le <code>Submit.bend</code> de l’inscription, Journal regroupe ainsi les erreurs du nom, de l’adresse e-mail et du mot de passe avant de choisir entre le rendu du formulaire et la création du compte. Pour le principe qui a inspiré cet état, voir <a href="https://ihp.digitallyinduced.com/Guide/validation.html#attaching-errors-to-a-record-field">les erreurs de validation attachées à un modèle IHP</a>.</p>
+    </>},
+    Book.Section{"reponses", "Renvoyer le formulaire avec ses erreurs", <>
+      <p>Dans <code>View/Account.bsx</code>, la vue passe l’état et sa fonction BSX à <code>Form.render</code>. Bwf retrouve le champ avec <code>name="username"</code>, place le message près du champ et le relie à l’input via <code>aria-describedby</code>. <code>aria-invalid</code> signale que le champ est en erreur.</p>
+      <pre><code data-language="bsx">{"def registration_form(state: Form.State<Api.Registration>) -> Html.Html:\n" ++
+        "  Form.render(~Api.Registration, state, registration_fields)"}</code></pre>
+      <p>Le contrôleur renvoie le même formulaire dans les deux parcours. Le POST classique reçoit la page complète avec le nom et l’adresse e-mail déjà saisis et un champ de mot de passe vide. HTMX reçoit le fragment et conserve les valeurs présentes dans les champs. Si un champ a changé depuis l’envoi, HTMX écarte le message associé à l’ancienne valeur.</p>
+      <pre><code data-language="bend">{"def rejected(fragment: Bool, form: Html.Html) -> Api.RegisterResponse:\n" ++
+        "  match fragment:\n" ++
+        "    case True{}: Api.Register422Fragment{form}\n" ++
+        "    case False{}: Api.Register422{AccountView.registration_page(form)}"}</code></pre>
+    </>},
+    Book.Section{"theme", "Configurer le rendu par défaut", <>
+      <p>Définissez une fonction de rendu dans <code>Config.bsx</code>. Dans <code>RouteBindings.bend</code>, Journal passe <code>~Config.field_error</code> à <code>Router.dispatch_with_form_theme</code>. Ce réglage s’applique aux réponses HTML <code>422</code>, pour les pages et les fragments.</p>
+      <pre><code data-language="bsx">{"def field_error(message: String) -> Html.Html:\n" ++
+        "  <span class=\"journal-field-error\">{message}</span>"}</code></pre>
+    </>},
+    Book.Section{"placement", "Choisir l’emplacement d’un message", <>
+      <p>Pour placer le message du mot de passe dans le groupe du champ, marquez le groupe avec <code>data-bwf-field</code> et choisissez un élément <code>data-bwf-field-error</code>. Bwf lit le <code>name</code> du contrôle dans ce groupe, insère le texte dans l’élément choisi et retire <code>hidden</code>. La vue choisit le tag, la classe et l’emplacement.</p>
+      <pre><code data-language="bsx">{"<div class=\"field\" data-bwf-field=\"true\">\n" ++
+        "  <label for=\"registration-password\">Password</label>\n" ++
+        "  <input id=\"registration-password\" name=\"password\" type=\"password\" />\n" ++
+        "  <span data-bwf-field-error=\"true\"\n" ++
+        "        class=\"registration-password-error\" hidden></span>\n" ++
+        "</div>"}</code></pre>
+    </>},
+    Book.Section{"verifier", "Vérifier le formulaire dans Journal", <>
+      <ol>
+        <li>Démarrez le Journal avec <code>scripts/bwf dev</code> depuis la racine du dépôt, puis ouvrez <a href="http://127.0.0.1:18088/register">le formulaire d’inscription local</a>.</li>
+        <li>Saisissez <code>.</code> comme nom, une adresse de test unique et un mot de passe de huit caractères ou plus.</li>
+        <li>Cliquez sur <strong>Create account</strong>. Vérifiez le message <code>Enter a valid username</code> près du champ. Dans l’onglet Réseau, la réponse est un fragment HTML avec le statut <code>422</code>.</li>
+        <li>Choisissez un nom disponible et soumettez à nouveau. Journal crée le compte et vous renvoie à l’accueil.</li>
+      </ol>
+      <p>Pour voir le message dans l’emplacement personnalisé du mot de passe, essayez un mot de passe de 257 caractères. Le contrôleur applique la limite de 256 caractères.</p>
+      <p>Voir <a href="/fr/chapitres/formulaires">les formulaires et la protection CSRF</a> pour le contrat de soumission et <a href="https://ihp.digitallyinduced.com/Guide/form.html#standalone-validation-errors">le guide IHP de personnalisation des erreurs</a> pour le modèle de rendu qui a inspiré ce chapitre.</p>
+    </>}
   ]}
 
 def json() -> Book.Chapter:

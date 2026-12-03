@@ -137,13 +137,18 @@ paths:
       tags: [Account]
       summary: Create an account
       description: Register a username, email and password. A successful registration signs the user in and redirects to the home feed.
+      x-bwf-htmx: true
       x-bwf-access: session
       x-bwf-response-type: Register
       responses:
         '303': {$ref: '#/components/responses/Redirect'}
         '400': {$ref: '#/components/responses/400'}
         '403': {$ref: '#/components/responses/403'}
-        '422': {$ref: '#/components/responses/422'}
+        '422': &InvalidForm
+          description: The submitted form and its field errors.
+          content:
+            text/html:
+              schema: {type: string}
         '500': {$ref: '#/components/responses/500'}
         '409': {$ref: '#/components/responses/409'}
       requestBody: {$ref: '#/components/requestBodies/Registration'}
@@ -343,7 +348,7 @@ paths:
         '303': {$ref: '#/components/responses/Redirect'}
         '400': {$ref: '#/components/responses/400'}
         '403': {$ref: '#/components/responses/403'}
-        '422': {$ref: '#/components/responses/422'}
+        '422': *InvalidForm
         '500': {$ref: '#/components/responses/500'}
         '404': {$ref: '#/components/responses/404'}
       requestBody: {$ref: '#/components/requestBodies/CommentForm'}

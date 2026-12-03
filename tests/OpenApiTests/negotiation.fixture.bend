@@ -34,6 +34,11 @@ def request(fields: List<&2, Text.Field>) -> IO(Http.Response):
       Http.Request{"GET", "/preview", [], fields, ""})
     return Controller.finish(~layout, response)
 
+def replay(parsed: Result<&2, &2, String, Http.Request>) -> IO(Http.Response):
+  match parsed:
+    case Done{original}: request(Http.request_headers(original))
+    case Fail{error}: IO.die(Http.Response, 1, error)
+
 def expect(ok: Bool) -> IO(Unit):
   match ok:
     case True{}:
@@ -46,7 +51,7 @@ def check(response: Http.Response, type_prefix: String, expected: String) -> IO(
   media = Text.value_or(Text.lookup(headers, "Content-Type"), "")
   vary = Text.value_or(Text.lookup(headers, "Vary"), "")
   expect(U32.is_eq(status, 200) && String.starts_with(media, type_prefix) && String.eq(body, expected)
-    && String.eq(vary, "Accept, HX-Request, HX-History-Restore-Request, Origin"))
+    && String.eq(vary, "Accept, HX-Request, HX-History-Restore-Request, HX-Boosted, HX-Target, Origin"))
 
 def document() -> String:
   "<!doctype html><html><head><meta charset=\"utf-8\"><link href=\"/base.css\"><title>Preview &amp; test</title><meta name=\"description\" content=\"Page metadata\"></head><body>page</body></html>"
@@ -116,12 +121,18 @@ def main() -> IO(Unit):
   do IO<Unit>:
     fragment : Http.Response <- request([Text.Field{"hx-request", "true"}])
     check(fragment, "text/html", "fragment")
+    boosted : Http.Response <- request([Text.Field{"hx-request", "true"}, Text.Field{"hx-boosted", "true"}])
+    check(boosted, "text/html", document())
+    targeted : Http.Response <- request([Text.Field{"hx-request", "true"}, Text.Field{"hx-boosted", "true"}, Text.Field{"hx-target", "preview"}])
+    check(targeted, "text/html", "fragment")
     history : Http.Response <- request([Text.Field{"hx-request", "true"}, Text.Field{"hx-history-restore-request", "true"}])
     check(history, "text/html", document())
     json : Http.Response <- request([Text.Field{"accept", "application/json"}, Text.Field{"hx-request", "true"}])
     check(json, "application/json", "\"JSON page\"")
-    replay : Http.Response <- request(RefreshStream.original_fields(Http.Request{"GET", "/_bwf/live", [], [Text.Field{"accept", "application/json"}], ""}))
-    check(replay, "text/html", document())
+    wire : String = RefreshStream.stored_request(Http.Request{"GET", "/preview", [],
+      [Text.Field{"hx-request", "true"}, Text.Field{"hx-boosted", "true"}], ""})
+    live : Http.Response <- replay(Http.parse(wire))
+    check(live, "text/html", document())
     check_standalone()
     check_actions()
     IO.print("PASS negotiation for HTML, fragments, history restore, JSON and Auto Refresh")

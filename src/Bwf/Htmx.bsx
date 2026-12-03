@@ -7,4 +7,5 @@ def assets() -> Html.Html:
   <>
     <meta name="htmx-config" content='{"historyRestoreAsHxRequest":false,"allowScriptTags":false}' />
     {Html.script_defer(Static.asset_path("htmx.min.js"))}
+    {Html.script_module(Static.asset_path("bwf-htmx.mjs"))}
   </>

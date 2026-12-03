@@ -9,6 +9,7 @@ import Bwf.Db as Db
 import Bwf.RefreshPolicy as Refresh
 import Bwf.AutoRefresh as Live
 import Bwf.Session as Session
+import Bwf.Html as Html
 import ../../View/Article.bsx as Article
 
 def id_text(value: Sql.Id<"articles">) -> String:
@@ -51,7 +52,7 @@ def load_comments(key: String, viewer: Maybe<&2, Sql.Id<"users">>) -> IO(Sql.Out
     """
     return comments
 
-def present(format: Accept.Representation, address: Sql.Outcome(Api.ArticleSlug), view: Api.ArticleView, +viewer: Maybe<&2, Sql.Id<"users">>) -> Action.Task<Api.ArticlePageResponse<format>, Api.ArticlePageResponse<format>>:
+def present(format: Accept.Representation, address: Sql.Outcome(Api.ArticleSlug), view: Api.ArticleView, +viewer: Maybe<&2, Sql.Id<"users">>, rejected: Maybe<&2, Html.Html>) -> Action.Task<Api.ArticlePageResponse<format>, Api.ArticlePageResponse<format>>:
   match format address:
     case selected Fail{_}:
       do Action.Task<Api.ArticlePageResponse<selected>, Api.ArticlePageResponse<selected>>:
@@ -59,7 +60,7 @@ def present(format: Accept.Representation, address: Sql.Outcome(Api.ArticleSlug)
     case Accept.Html{} Done{+slug}:
       do Action.Task<Api.ArticlePageResponse<Accept.Html{}>, Api.ArticlePageResponse<Accept.Html{}>>:
         comments : List<&2, Api.Comment> <- Api.attempt_ArticlePage(Accept.Html{}, List<&2, Api.Comment>, load_comments(Api.encode_ArticleSlug(slug), viewer))
-        return Api.ArticlePage200{Article.content(slug, view, comments, Maybe.is_some(&2, Sql.Id<"users">, viewer))}
+        return Api.ArticlePage200{Article.content(slug, view, comments, Maybe.is_some(&2, Sql.Id<"users">, viewer), rejected)}
     case Accept.Json{} Done{_}:
       Api.ArticleView{article, _, _} = view
       do Action.Task<Api.ArticlePageResponse<Accept.Json{}>, Api.ArticlePageResponse<Accept.Json{}>>:
@@ -84,16 +85,18 @@ def load_article(+viewer: Maybe<&2, Sql.Id<"users">>, +address: String) -> IO(Sq
     """
     return article
 
-def render_article(format: Accept.Representation, +view: Api.ArticleView, viewer: Maybe<&2, Sql.Id<"users">>) -> Action.Task<Api.ArticlePageResponse<format>, Api.ArticlePageResponse<format>>:
+def render_article(format: Accept.Representation, +view: Api.ArticleView, viewer: Maybe<&2, Sql.Id<"users">>, rejected: Maybe<&2, Html.Html>) -> Action.Task<Api.ArticlePageResponse<format>, Api.ArticlePageResponse<format>>:
   Api.ArticleView{Api.Article{slug, _, _, _, _, _, _, _}, _, _} = view
-  present(format, Api.make_ArticleSlug(slug), view, viewer)
+  present(format, Api.make_ArticleSlug(slug), view, viewer, rejected)
+
+def load_view(+viewer: Maybe<&2, Sql.Id<"users">>, format: Accept.Representation, address: String, rejected: Maybe<&2, Html.Html>) -> IO(Api.ArticlePageResponse<format>):
+  Action.run(Api.ArticlePageResponse<format>, do Action.Task<Api.ArticlePageResponse<format>, Api.ArticlePageResponse<format>>:
+    view : Api.ArticleView <- Api.require_ArticlePage(format, Api.ArticleView, load_article(viewer, address))
+    render_article(format, view, viewer, rejected))
 
 def load(context: Controller.Context, format: Accept.Representation, address: String) -> IO(Api.ArticlePageResponse<format>):
   Controller.Context{_, session} = context
-  +viewer = Identity.viewer(Session.user_id(session))
-  Action.run(Api.ArticlePageResponse<format>, do Action.Task<Api.ArticlePageResponse<format>, Api.ArticlePageResponse<format>>:
-    view : Api.ArticleView <- Api.require_ArticlePage(format, Api.ArticleView, load_article(viewer, address))
-    render_article(format, view, viewer))
+  load_view(Identity.viewer(Session.user_id(session)), format, address, None{})
 
 def html(context: Controller.Context, +address: String) -> IO(Api.ArticlePageResponse<Accept.Html{}>):
   Action.run(Api.ArticlePageResponse<Accept.Html{}>, do Action.Task<Api.ArticlePageResponse<Accept.Html{}>, Api.ArticlePageResponse<Accept.Html{}>>:

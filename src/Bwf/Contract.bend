@@ -55,8 +55,12 @@ def fragment_at(status: U32, body: Html.Html) -> Controller.Response:
   Controller.WithStatus{status, Controller.render_fragment(body)}
 
 def fragment_requested(+request: Http.Request) -> Bool:
+  # A boosted link with the default body target needs the whole page.
+  +boosted_page = String.eq(Http.request_method(request), "GET") &&
+    String.eq(Text.value_or(Http.header(request, "hx-boosted"), ""), "true") &&
+    String.is_empty(Text.value_or(Http.header(request, "hx-target"), ""))
   String.eq(Text.value_or(Http.header(request, "hx-request"), ""), "true") &&
-    Bool.not(String.eq(Text.value_or(Http.header(request, "hx-history-restore-request"), ""), "true"))
+    Bool.not(boosted_page || String.eq(Text.value_or(Http.header(request, "hx-history-restore-request"), ""), "true"))
 
 def redirect_location(redirect: Bool, location: Maybe<&2, String>, status: U32, headers: List<&2, Text.Field>, body: String) -> Controller.Response:
   match redirect location:
@@ -72,7 +76,7 @@ def htmx_redirect(fragment: Bool, response: Controller.Response) -> Controller.R
 def htmx_response(fragment: Bool, action: IO(Controller.Response)) -> IO(Controller.Response):
   do IO<Controller.Response>:
     response : Controller.Response <- action
-    return Controller.with_header(Text.Field{"Vary", "HX-Request, HX-History-Restore-Request"}, htmx_redirect(fragment, response))
+    return Controller.with_header(Text.Field{"Vary", "HX-Request, HX-History-Restore-Request, HX-Boosted, HX-Target"}, htmx_redirect(fragment, response))
 
 def html_fragment(format: Representation, request: Http.Request) -> Bool:
   match format:
