@@ -6,21 +6,20 @@ import ../Guide.openapi.yaml as Api
 
 def pagination() -> Book.Chapter:
   Book.Chapter{Api.ChapterSlugSegment{"pagination", Unit{}}, "Pagination et filtres",
-    "Vous avez dix articles à l’écran. Faut-il proposer « Next » ? S’il y en a exactement dix en base, le bouton conduira sur une page vide. Le Journal résout la question en demandant une seule ligne de plus.", [
-    Book.Section{"query", "Une page est une position dans une sélection", <>
+    "Le Journal affiche dix articles par page. Il demande une onzième ligne à PostgreSQL pour savoir si le lien « Next » doit apparaître.", [
+    Book.Section{"query", "Lire le filtre et la page dans l’URL", <>
       <p>Dans le Journal local, ouvrez successivement ces deux adresses.</p>
       <pre><code data-language="url">{"http://127.0.0.1:18088/?tag=bend\n" ++
           "http://127.0.0.1:18088/?tag=bend&page=1"}</code></pre>
-      <p>La première demande le début des articles portant le tag <code>bend</code>. Dans la seconde, <code>page=1</code> demande la deuxième page, car le compteur commence à zéro. Si vous avez utilisé le tag <code>carnet</code> pendant le tutoriel, remplacez <code>bend</code> par <code>carnet</code> pour retrouver votre billet.</p>
+      <p>Les deux URL filtrent sur <code>bend</code>. <code>page=1</code> désigne la deuxième page, puisque le compteur commence à zéro. Remplacez <code>bend</code> par un tag déjà présent dans votre base pour essayer le filtre.</p>
     </>},
     Book.Section{"requete", "Le rôle du onzième article", <>
-      <p>Le serveur saute les lignes déjà parcourues, puis lit au plus onze articles. La fin de sa requête est la suivante.</p>
+      <p>La requête saute les lignes des pages précédentes et lit jusqu’à onze articles.</p>
       <pre><code data-language="sql">{"ORDER BY a.created_at DESC, a.id DESC LIMIT 11 OFFSET ${offset}::bigint"}</code></pre>
-      <p>Avec onze lignes, la vue dessine les dix premières et sait qu’elle peut proposer la suite. Avec dix lignes ou moins, elle dessine tout ce qu’elle a reçu. Le onzième article apparaîtra en tête de la page suivante. <code>a.id</code> sert à départager deux articles publiés à la même date pour que leur ordre soit défini.</p>
+      <p>La vue affiche au plus dix lignes. Si une onzième existe, elle sera en tête de la page suivante. Le tri utilise <code>a.id</code> pour départager les articles dont la date de publication est identique.</p>
     </>},
-    Book.Section{"lien", "Emporter le filtre à la page suivante", <>
-      <p>Imaginez onze articles portant le tag « carnet » et dix autres sur la cuisine. Si « Next » conservait seulement <code>page=1</code>, vous tomberiez au milieu de tous les articles. Le numéro seul a perdu le sens de votre sélection.</p>
-      <p>Dans <code>Controller/Articles/Index.bend</code>, le contrôleur passe à la vue une destination générée depuis OpenAPI. La vue change le numéro de page tout en conservant les filtres. Avec plus de dix articles du même tag, cliquez sur « Next », copiez l’adresse et ouvrez-la dans un nouvel onglet. Le même filtre et la même page doivent s’y retrouver.</p>
+    Book.Section{"lien", "Conserver le filtre dans « Next »", <>
+      <p>Dans <code>Controller/Articles/Index.bend</code>, le contrôleur passe à la vue une destination générée depuis OpenAPI. La vue change seulement le numéro. Avec plus de dix articles du même tag, cliquez sur « Next » et rouvrez l’URL dans un nouvel onglet. Vous devez retrouver le même filtre et la même page.</p>
     </>}
   ]}
 

@@ -6,43 +6,48 @@ import ../Guide.openapi.yaml as Api
 
 def installation() -> Book.Chapter:
   Book.Chapter{Api.ChapterSlugSegment{"installation", Unit{}}, "Installation",
-    "Installez la commande Bwf, créez un premier projet et lancez le Journal, la revue qui sert d’exemple dans ce guide.", [
-    Book.Section{"outils", "Ce qui tourne sur votre machine", <>
-      <p>Placez-vous dans votre copie du dépôt Bwf, dans le dossier qui contient <code>main.bend</code> et <code>scripts/bwf</code>. Quand un lecteur ouvre un article, un programme Bend reçoit la requête et lit l’article dans PostgreSQL. Vous allez donc préparer deux choses, le programme et sa base.</p>
-      <p>Bwf compile le Journal avec Bend 2.0.40 et le lance avec Bun. Installez aussi clang, libpq, OpenSSL 3 et libyaml avec ses en-têtes. Pour la base locale, installez aussi les outils serveur de PostgreSQL, dont <code>initdb</code> et <code>pg_ctl</code>. Ces commandes vous permettent de vérifier quels outils votre terminal trouve.</p>
+    "Depuis le dépôt Bwf, vous pouvez créer votre propre site ou lancer le Journal livré comme exemple.", [
+    Book.Section{"outils", "Prérequis", <>
+      <ul>
+        <li>Node.js 20 ou plus récent et npm pour les dépendances JavaScript.</li>
+        <li>Bun pour lancer le serveur de développement.</li>
+        <li>clang, libpq, OpenSSL 3 et libyaml avec ses en-têtes pour la compilation.</li>
+        <li>Les outils serveur de PostgreSQL pour la base locale, notamment <code>initdb</code> et <code>pg_ctl</code>.</li>
+      </ul>
+      <p>Vérifiez les versions avec ces commandes. Si <code>pg_config</code> répond, regardez aussi si le dossier indiqué par <code>pg_config --bindir</code> contient <code>initdb</code> et <code>pg_ctl</code>. Le client PostgreSQL peut être installé seul.</p>
       <pre><code data-language="shell">{"bun --version\n" ++
           "clang --version\n" ++
           "pg_config --version\n" ++
           "node --version"}</code></pre>
     </>},
     Book.Section{"dependances", "Installer la commande bwf", <>
-      <p>Depuis la racine du dépôt Bwf, installez les dépendances avec Node.js 20 ou ultérieur et npm, puis ajoutez la commande à votre terminal.</p>
+      <p>À côté de <code>main.bend</code>, installez les dépendances et la commande <code>bwf</code>.</p>
       <pre><code data-language="shell">{"npm ci\n" ++
           "scripts/install-cli\n" ++
           "bwf --help"}</code></pre>
-      <p>L’installation crée un lien dans <code>~/.local/bin</code>. Gardez ce répertoire dans votre <code>PATH</code> et conservez la copie du framework. Bwf installe le compilateur Bend épinglé lors de la première compilation.</p>
+      <p>Si <code>bwf --help</code> renvoie « command not found », vérifiez que <code>~/.local/bin</code> figure dans votre <code>PATH</code>. <code>scripts/install-cli</code> y crée un lien vers votre copie de Bwf. À la première compilation, Bwf télécharge Bend 2.0.40 si nécessaire.</p>
     </>},
     Book.Section{"nouveau-projet", "Créer un projet avec bwf new", <>
-      <p>Depuis la racine de Bwf, créez un projet voisin et ouvrez sa page d’accueil.</p>
+      <p>Créez un projet à côté du dépôt et lancez-le.</p>
       <pre><code data-language="shell">{"bwf new ../mon-site\n" ++
           "cd ../mon-site\n" ++
           "bwf dev"}</code></pre>
-      <p>Ouvrez <code>http://127.0.0.1:18088/</code> et modifiez <code>View/Home.bsx</code> pour voir la page se recharger. La route est déclarée dans <code>openapi.yaml</code> et traitée par <code>Controller/Home.bend</code>. Le dossier <code>Migrations/</code> est prêt pour vos migrations.</p>
-      <p>Le fichier <code>static.bend</code> réutilise le même routeur pour <a href="/fr/chapitres/deploiement#statique">générer un site statique</a>.</p>
+      <p>L’accueil est sur <code>http://127.0.0.1:18088/</code>. Pour essayer le rechargement, changez le titre dans <code>View/Home.bsx</code> et enregistrez. La route est dans <code>openapi.yaml</code> et sa réponse dans <code>Controller/Home.bend</code>.</p>
+      <p>Le modèle de projet contient déjà un dossier <code>Migrations/</code> et un point d’entrée <code>static.bend</code> pour <a href="/fr/chapitres/deploiement#statique">exporter le site</a>.</p>
     </>},
-    Book.Section{"journal", "Ouvrir la revue", <>
-      <p>Pour essayer le Journal, arrêtez le serveur de votre nouveau projet et revenez à la racine du dépôt Bwf.</p>
+    Book.Section{"journal", "Lancer le Journal", <>
+      <p>Le Journal utilise lui aussi le port 18088. Si votre nouveau site tourne encore, arrêtez-le avec Ctrl+C. Revenez dans le dépôt Bwf et lancez le Journal.</p>
       <pre><code data-language="shell">{"bwf dev"}</code></pre>
-      <p>Au premier lancement, cette commande prépare une base dans <code>.bwf/postgres</code>, y crée les tables du Journal, compile le serveur et se met à l’écoute. Laissez le terminal ouvert et rendez-vous sur <code>http://127.0.0.1:18088</code>. Si le flux affiche « There are no articles here yet. », vous êtes arrivé au bon endroit. Une revue neuve attend son premier article.</p>
-      <p>Cliquez sur « Register », créez un compte de développement, puis choisissez « Write ». Appelez votre billet « Les carnets du dimanche », donnez-lui une description, quelques lignes de texte et le tag <code>carnet</code>. Cliquez sur « Save article » et gardez l’adresse obtenue. Copiez-la dans une fenêtre privée. Vous venez de passer de la place de l’auteur à celle d’un lecteur.</p>
+      <p><code>bwf dev</code> crée la base dans <code>.bwf/postgres</code> si elle manque. Il applique les migrations avant de lancer Bun. À la même adresse, un Journal neuf affiche « There are no articles here yet. »</p>
+      <p>Dans « Register », créez un compte de test. Depuis « Write », enregistrez « Les carnets du dimanche » avec une description, quelques lignes et le tag <code>carnet</code>. Gardez l’URL affichée après « Save article ». Vous pouvez la rouvrir dans une fenêtre privée pour vérifier l’accès sans compte.</p>
     </>}
   ]}
 
 def premiere_page() -> Book.Chapter:
   Book.Chapter{Api.ChapterSlugSegment{"premiere-page", Unit{}}, "Votre première page",
-    "Vous avez vu ce que Bwf peut servir. Pour comprendre comment le texte arrive dans le navigateur, faisons tenir toute une application dans un fichier. Elle saluera d’abord Bend, puis le lecteur de votre choix.", [
-    Book.Section{"fichier", "Du texte dans un fichier au titre dans la page", <>
-      <p>Créez <code>Bonjour.bsx</code> à côté de <code>main.bend</code> et copiez ce fichier entier. Commencez votre lecture par <code>welcome</code>. Cette fonction reçoit un nom et construit un titre. Les accolades indiquent à quel endroit placer la valeur. C’est ce mélange de balises HTML et d’expressions Bend qu’on appelle BSX.</p>
+    "Un fichier suffit pour servir une page BSX sur le port 8080. Cet exemple fonctionne sans PostgreSQL.", [
+    Book.Section{"fichier", "Le serveur dans un fichier", <>
+      <p>Créez <code>Bonjour.bsx</code> à côté de <code>main.bend</code>. Dans <code>welcome</code>, les accolades insèrent la valeur de <code>name</code> dans la balise. C’est la syntaxe BSX pour écrire du HTML avec des valeurs Bend.</p>
       <pre><code data-language="bsx">{"import Base\n" ++
           "import ./libs/http/Text.bend as Text\n" ++
           "import ./libs/http/Http.bend as Http\n" ++
@@ -58,39 +63,39 @@ def premiere_page() -> Book.Chapter:
           "\n" ++
           "def main() -> IO(Unit):\n" ++
           "  Server.serve(~hello, \"127.0.0.1\", 8080)"}</code></pre>
-      <p>Lisez maintenant de bas en haut. <code>main</code> écoute sur le port 8080 et confie chaque requête à <code>hello</code>. Cette fonction appelle <code>welcome</code>, transforme le titre en HTML avec <code>Html.render</code>, puis renvoie ce HTML avec le statut 200. Voilà pourquoi le navigateur saura à la fois quoi afficher et que la requête a réussi.</p>
+      <p><code>main</code> démarre le serveur. À chaque requête, <code>hello</code> appelle <code>welcome</code>, sérialise la valeur obtenue avec <code>Html.render</code> et renvoie le texte HTML dans une réponse HTTP 200.</p>
     </>},
     Book.Section{"compiler", "Voir ce que reçoit le navigateur", <>
-      <p>Dans un terminal à la racine du dépôt, avec les dépendances du chapitre précédent installées, compilez ce point d’entrée. Le nom <code>build/bonjour</code> permet de retrouver facilement votre petit serveur.</p>
+      <p>À la racine du dépôt, compilez le serveur dans <code>build/bonjour</code>, puis lancez-le.</p>
       <pre><code data-language="shell">{"scripts/bwf build --entry Bonjour.bsx --output build/bonjour\n" ++
           "./build/bonjour"}</code></pre>
-      <p>Ouvrez <code>http://127.0.0.1:8080</code>. Vous voyez « Bonjour Bend ! ». Dans un second terminal, exécutez <code>curl -i http://127.0.0.1:8080/</code>. Sous les en-têtes figure le même titre, entouré de ses balises. Le navigateur avait déjà tout ce qu’il lui fallait pour l’afficher.</p>
+      <p>Ouvrez <code>http://127.0.0.1:8080</code>. La page affiche « Bonjour Bend ! ». Dans un autre terminal, lancez <code>curl -i http://127.0.0.1:8080/</code> pour voir le statut HTTP, les en-têtes et le titre avec ses balises.</p>
     </>},
-    Book.Section{"modifier", "Faire voyager une valeur", <>
-      <p>Dans <code>hello</code>, remplacez <code>welcome("Bend")</code> par <code>welcome("Camille")</code>. Arrêtez le serveur du port 8080 avec Ctrl+C, relancez les deux commandes précédentes et rechargez la page. Le mot « Camille » a traversé trois fonctions. Une seule connaissait la façon de dessiner un titre.</p>
-      <p>Essayez ensuite <code>{"welcome(\"Camille & Lou\")"}</code>. Le navigateur affiche une esperluette. Dans le HTML reçu par curl, elle est encodée. Vous pourrez donc réutiliser la même vue quand le nom viendra d’un formulaire.</p>
+    Book.Section{"modifier", "Modifier le texte du titre", <>
+      <p>Dans <code>hello</code>, passez <code>"Camille"</code> à <code>welcome</code>. Arrêtez le serveur avec Ctrl+C, recompilez et relancez-le. Rechargez la page pour voir le nouveau nom.</p>
+      <p>Essayez ensuite <code>{"welcome(\"Camille & Lou\")"}</code>. La page affiche une esperluette. Avec curl, vous verrez que le rendu BSX l’échappe dans le HTML. La même vue pourra donc recevoir un nom saisi dans un formulaire.</p>
     </>},
-    Book.Section{"journal", "Retrouver ces trois rôles dans le Journal", <>
-      <p>Revenez à votre billet sur le port 18088. Quelqu’un a dû extraire son adresse de la requête, lire son titre dans la base, puis produire le titre HTML que vous voyez. Dans une application plus grande, il devient pratique de donner un fichier à chacun de ces rôles. Suivons le clic du lecteur pour les retrouver.</p>
+    Book.Section{"journal", "Passer à une page du Journal", <>
+      <p>Le Journal part aussi d’une requête et renvoie du HTML. Entre les deux, il faut reconnaître la route et charger l’article dans PostgreSQL. Le chapitre suivant montre où se trouvent ces étapes dans le dépôt.</p>
     </>}
   ]}
 
 def architecture() -> Book.Chapter:
   Book.Chapter{Api.ChapterSlugSegment{"architecture", Unit{}}, "Architecture du Journal",
-    "Ouvrez « Les carnets du dimanche » depuis le flux. Supposons que vous vouliez changer la présentation de sa description. Comment retrouver les quelques lignes à modifier dans tout le dépôt ?", [
-    Book.Section{"contrat", "Partir de l’adresse que vous voyez", <>
-      <p>La partie de l’adresse après <code>/article/</code> identifie votre billet. On l’appelle le <code>slug</code>. Ouvrez <code>examples/canonical/openapi.yaml</code> et cherchez <code>{"/article/{slug}"}</code>. Son entrée <code>get</code> porte le nom <code>article</code>. C’est le nom du geste que vient de faire le lecteur.</p>
-      <p>Dans la suite de ce parcours, les chemins du Journal sont relatifs à <code>examples/canonical/</code>. Ouvrez <code>RouteBindings.bend</code>. Cette ligne permet de passer du nom trouvé dans le contrat à la fonction Bend qui répond.</p>
+    "Pour modifier la page d’un article, partez de son URL. Elle vous indique quelle route chercher dans le contrat OpenAPI.", [
+    Book.Section{"contrat", "De l’URL au contrôleur", <>
+      <p>Ouvrez « Les carnets du dimanche » depuis le flux. Dans l’adresse, la partie après <code>/article/</code> est le <code>slug</code>. Cherchez <code>{"/article/{slug}"}</code> dans <code>examples/canonical/openapi.yaml</code>. L’opération GET a pour identifiant <code>article</code>.</p>
+      <p>Dans <code>examples/canonical/RouteBindings.bend</code>, cette opération est reliée à <code>ArticleShow.action</code>. Les chemins qui suivent sont relatifs à <code>examples/canonical/</code>.</p>
       <pre><code data-language="bend">{"case Api.OnArticle{}: ArticleShow.action"}</code></pre>
     </>},
-    Book.Section{"action", "Que faire si le billet a disparu ?", <>
-      <p>Dans <code>Controller/Articles/Show.bend</code>, lisez la requête SQL de <code>by_address</code>. Un ancien lien peut être parfaitement bien formé et désigner un billet supprimé. La lecture peut aussi échouer parce que la base est inaccessible. Ces deux situations demandent des réponses différentes.</p>
-      <p>Lisez la fonction <code>shown</code>. La branche <code>{"Done{None{}}"}</code> donne une 404 au lecteur. La branche <code>Fail</code> signale un problème du serveur. Quand la ligne existe, l’action peut enfin charger les commentaires et appeler la vue. C’est pour prendre ce genre de décision qu’on écrit un contrôleur.</p>
+    Book.Section{"action", "Charger l’article", <>
+      <p>Ouvrez <code>Controller/Articles/Show.bend</code> et cherchez <code>load_article</code>. La requête accepte le slug et les anciens identifiants. Le contrôleur utilise le résultat pour servir une page, renvoyer une 404 si l’article a disparu ou signaler une erreur de base.</p>
+      <p>Pour une réponse HTML, <code>present</code> charge aussi les commentaires et appelle <code>Article.content</code>. C’est cette vue qu’il faut ouvrir pour changer la description.</p>
     </>},
-    Book.Section{"layout", "Faire une vraie modification dans la revue", <>
-      <p>Ouvrez <code>View/Article.bsx</code>, dans la fonction <code>content</code>. Juste sous le titre, remplacez le paragraphe de description par celui-ci.</p>
+    Book.Section{"layout", "Modifier la description sous le titre", <>
+      <p>Dans <code>View/Article.bsx</code>, repérez le paragraphe qui affiche <code>description</code> dans <code>content</code>. Ajoutez « En bref. » devant le texte.</p>
       <pre><code data-language="bsx">{"<p><strong>En bref. </strong>{description}</p>"}</code></pre>
-      <p>Relancez <code>scripts/bwf dev</code> après avoir arrêté le processus précédent et rouvrez votre billet. « En bref. » apparaît devant votre description. Revenez au flux. Ses cartes gardent leur propre présentation, car elles sont dessinées dans <code>View/Feed.bsx</code>. Pour modifier la barre de navigation sur les deux pages, vous travailleriez dans leur enveloppe commune, <code>View/Layout.bsx</code>.</p>
+      <p>Avec <code>scripts/bwf dev</code>, enregistrez puis rechargez l’article. Le flux a sa propre vue, <code>View/Feed.bsx</code>. Si vous cherchez la barre de navigation commune aux deux pages, ouvrez <code>View/Layout.bsx</code>.</p>
     </>}
   ]}
 
