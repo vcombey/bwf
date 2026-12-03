@@ -139,10 +139,6 @@ def refresh_section() -> Html.Html:
         <p class="point-name">Auto Refresh</p>
         <h2 id="refresh-title">Make your site collaborative in real time.</h2>
         <p>PostgreSQL is your reactive state. When one request commits a change, BWF refreshes every open view watching that data, across users and tabs. Your frontend renders fresh HTML while BWF handles synchronization.</p>
-        <div class="example refresh-write">
-          <div class="file-name">Controller/Articles/Comments/Add.bend</div>
-          <pre class="refresh-code" tabindex="0" aria-label="Save a comment in Comments/Add.bend"><code>result &lt;- <span class="code-key">sql</span>{" \"\"\"\n  "}<span class="code-key">INSERT INTO</span>{" article_comments\n    (article_id, author_id, body)\n  "}<span class="code-key">SELECT</span>{" id, ${user}, ${body}\n  "}<span class="code-key">FROM</span>{" articles WHERE slug = ${address}\n\"\"\"\n"}<span class="code-key">return</span>{" comment_response(result, live, slug)"}</code></pre>
-        </div>
         <a class="point-link" href={Api.url_chapter(Api.ChapterSlugSegment{"auto-refresh", Unit{}})}>Read the Auto Refresh guide</a>
       </div>
       <div class="example refresh-demo" data-feature-animation data-animation-duration="4200">
