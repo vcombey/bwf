@@ -646,8 +646,6 @@ code { font: inherit; }
   to { opacity: 1; transform: translateY(0); }
 }
 .refresh-demo { --send-at: 1500ms; --receive-at: 2580ms; }
-.refresh-write { margin-bottom: .65rem; }
-.refresh-code { font-size: clamp(.8rem, 1.2vw, .94rem); white-space: pre-wrap; overflow-wrap: anywhere; }
 .refresh-rule {
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);
