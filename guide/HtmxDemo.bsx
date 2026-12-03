@@ -101,18 +101,11 @@ def fragment(+results: Results) -> Html.Html:
     case 1: <>{region(results)}{count_update(count_label(total))}</>
     case _: rows(results)
 
-def code_phase(phase: String, text: String) -> Html.Html:
-  <span data-search-phase={phase}>{text}</span>
-
 def htmx_example() -> Html.Html:
-  <div class="search-comparison-panel" data-search-implementation="htmx">
-    <pre tabindex="0" aria-label="HTMX search and pagination"><code><span class="code-tag">{"<form"}</span>{" method=\"get\" action=\"/browse#htmx\"\n"}<span data-search-phase="type">{"  "}<span class="code-key">hx-trigger</span>{"=\""}<span class="code-string">input delay:300ms, submit</span>{"\"\n"}</span><span data-search-phase="replace">{"  hx-get=\"/browse#htmx\"\n  hx-target=\"#htmx-results\"\n  hx-swap=\"outerHTML show:none\"\n  hx-push-url=\"true\" hx-indicator=\"#htmx-loading\">\n"}</span><span class="code-tag">{"  <input"}</span>{" name=\"q\" type=\"search\" />\n"}<span class="code-tag">{"</form>"}</span>{"\n\n"}<span data-search-phase="scroll">{Example.nodes([more_link(Api.url_browse(None{}, Some{Api.BrowsePage{2, Unit{}}}))], "")}</span></code></pre>
-    <p class="search-comparison-note"><code>guide/HtmxDemo.bsx</code> renders the HTML for the results and each next page.</p>
-  </div>
+  <pre tabindex="0" aria-label="HTMX search and pagination"><code><span class="code-tag">{"<form"}</span>{" method=\"get\" action=\"/browse#htmx\"\n  "}<span class="code-key">hx-trigger</span>{"=\""}<span class="code-string">input delay:300ms, submit</span>{"\"\n  hx-get=\"/browse#htmx\"\n  hx-target=\"#htmx-results\"\n  hx-swap=\"outerHTML show:none\"\n  hx-push-url=\"true\" hx-indicator=\"#htmx-loading\">\n"}<span class="code-tag">{"  <input"}</span>{" name=\"q\" type=\"search\" />\n"}<span class="code-tag">{"</form>"}</span>{"\n\n"}{Example.nodes([more_link(Api.url_browse(None{}, Some{Api.BrowsePage{2, Unit{}}}))], "")}</code></pre>
 
-def react_form_code() -> Html.Html:
-  code_phase("type",
-    "function GuideSearch() {\n" ++
+def react_form_code() -> String:
+  "function GuideSearch() {\n" ++
     "  const [draft, setDraft] = useState('')\n" ++
     "  const [q, setQuery] = useState('')\n\n" ++
     "  useEffect(() => {\n" ++
@@ -129,11 +122,10 @@ def react_form_code() -> Html.Html:
     "    </form>\n" ++
     "    <ChapterPages key={q} q={q} />\n" ++
     "  </>\n" ++
-    "}\n\n")
+    "}\n\n"
 
-def react_list_code() -> Html.Html:
-  code_phase("scroll",
-    "  const list = useRef(null)\n" ++
+def react_list_code() -> String:
+  "  const list = useRef(null)\n" ++
     "  const more = useRef(null)\n" ++
     "  useEffect(() => {\n" ++
     "    if (!loadMore || !more.current) return\n" ++
@@ -149,11 +141,10 @@ def react_list_code() -> Html.Html:
     "    <ChapterLinks pages={pages} />\n" ++
     "    {loadMore && <button ref={more} onClick={loadMore}>Load more</button>}\n" ++
     "  </div>\n" ++
-    "}")
+    "}"
 
 def react_example() -> Html.Html:
-  <div class="search-comparison-panel" data-search-implementation="react">
-    <pre tabindex="0" aria-label="React search and pagination"><code>{"import { useEffect, useRef, useState } from 'react'\n\n"}{react_form_code()}{code_phase("replace",
+  <pre tabindex="0" aria-label="React search and pagination" data-search-implementation="react"><code>{"import { useEffect, useRef, useState } from 'react'\n\n"}{react_form_code()}{
       "function ChapterPages({ q }) {\n" ++
       "  const [page, setPage] = useState(1)\n" ++
       "  const [pages, setPages] = useState([])\n" ++
@@ -168,15 +159,12 @@ def react_example() -> Html.Html:
       "      if (!signal.aborted) setFailed(true)\n" ++
       "    })\n" ++
       "    return () => request.abort()\n" ++
-      "  }, [q, page])\n\n")}{code_phase("scroll",
+      "  }, [q, page])\n\n" ++
       "  const next = pages.at(-1)?.nextPage\n" ++
-      "  const loadMore = next && !busy && !failed ? () => setPage(next) : null\n")}{react_list_code()}</code></pre>
-    <p class="search-comparison-note"><code>readPage</code> fetches a JSON page. <code>ChapterLinks</code> renders the chapter links.</p>
-  </div>
+      "  const loadMore = next && !busy && !failed ? () => setPage(next) : null\n"}{react_list_code()}</code></pre>
 
 def tanstack_example() -> Html.Html:
-  <div class="search-comparison-panel" data-search-implementation="tanstack">
-    <pre tabindex="0" aria-label="TanStack Query search and pagination"><code>{"import { useEffect, useRef, useState } from 'react'\nimport { useInfiniteQuery } from '@tanstack/react-query'\n\n"}{react_form_code()}{code_phase("replace",
+  <pre tabindex="0" aria-label="TanStack Query search and pagination" data-search-implementation="tanstack" hidden><code>{"import { useEffect, useRef, useState } from 'react'\nimport { useInfiniteQuery } from '@tanstack/react-query'\n\n// Mount GuideSearch inside a QueryClientProvider.\n"}{react_form_code()}{
       "function ChapterPages({ q }) {\n" ++
       "  const { data, isFetching: busy, isError: failed,\n" ++
       "    hasNextPage, fetchNextPage } = useInfiniteQuery({\n" ++
@@ -185,22 +173,28 @@ def tanstack_example() -> Html.Html:
       "    initialPageParam: 1,\n" ++
       "    getNextPageParam: page => page.nextPage ?? undefined,\n" ++
       "  })\n" ++
-      "  const pages = data?.pages ?? []\n\n")}{code_phase("scroll",
+      "  const pages = data?.pages ?? []\n\n" ++
       "  const loadMore = hasNextPage && !busy && !failed\n" ++
       "    ? () => fetchNextPage({ cancelRefetch: false })\n" ++
-      "    : null\n")}{react_list_code()}</code></pre>
-    <p class="search-comparison-note">TanStack Query manages JSON pages and requests inside a <code>QueryClientProvider</code>. <code>ChapterLinks</code> renders the links.</p>
-  </div>
+      "    : null\n"}{react_list_code()}</code></pre>
 
 def comparison() -> Html.Html:
-  <div class="example htmx-markup" data-feature-animation data-animation-duration="6000">
-    <fieldset class="search-comparison-options" data-animation-trigger>
-      <legend>Compare the code</legend>
-      <label><input id="compare-htmx" type="radio" name="search-implementation" checked />HTMX</label>
-      <label><input id="compare-react" type="radio" name="search-implementation" />React</label>
-      <label><input id="compare-tanstack" type="radio" name="search-implementation" />React + TanStack Query</label>
-    </fieldset>
-    {htmx_example()}
-    {react_example()}
-    {tanstack_example()}
+  <div class="example htmx-markup">
+    <div class="search-comparison-header">
+      <span>HTMX</span>
+      <select aria-label="Compare HTMX with">
+        <option value="react">React</option>
+        <option value="tanstack">React + TanStack Query</option>
+      </select>
+    </div>
+    <div class="search-comparison-surface">
+      <div class="search-comparison-left">{htmx_example()}</div>
+      <div class="search-comparison-right">{react_example()}{tanstack_example()}</div>
+      <div class="search-comparison-divider" role="slider" tabindex="0"
+        aria-label="Code comparison divider" aria-valuemin="0" aria-valuemax="100"
+        aria-valuenow="50" aria-valuetext="50% HTMX, 50% React">
+        <span aria-hidden="true">↔</span>
+      </div>
+    </div>
+    <p class="search-comparison-note">HTMX receives HTML. The React examples fetch JSON with <code>readPage</code> and render it with <code>ChapterLinks</code>.</p>
   </div>

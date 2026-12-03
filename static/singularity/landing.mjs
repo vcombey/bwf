@@ -62,31 +62,61 @@ function showSqlStep(step) {
 const searchDemo = document.querySelector('#htmx-demo')
 const searchComparison = document.querySelector('.htmx-markup')
 if (searchComparison) {
-  const examples = Array.from(searchComparison.querySelectorAll('.search-comparison-panel pre'))
+  const surface = searchComparison.querySelector('.search-comparison-surface')
+  const divider = surface.querySelector('[role="slider"]')
+  const left = surface.querySelector('.search-comparison-left')
+  const right = surface.querySelector('.search-comparison-right')
+  const picker = searchComparison.querySelector('select')
+  let split = 50
+  let dragStart
 
-  function pauseSearchComparison() {
-    searchComparison.setAttribute('data-reading', '')
-    stopAnimation(searchComparison)
+  function setSplit(value) {
+    split = Math.max(0, Math.min(100, Math.round(value)))
+    surface.style.setProperty('--search-split', `${split}%`)
+    divider.setAttribute('aria-valuenow', String(split))
+    divider.setAttribute('aria-valuetext', `${split}% HTMX, ${100 - split}% ${picker.selectedOptions[0].textContent}`)
+    left.inert = split === 0
+    right.inert = split === 100
   }
-  searchComparison.addEventListener('focusin', pauseSearchComparison)
-  searchComparison.addEventListener('pointerdown', pauseSearchComparison)
-  searchComparison.addEventListener('wheel', event => {
-    if (event.target.closest('pre')) pauseSearchComparison()
-  }, { passive: true })
-  searchComparison.addEventListener('change', () => {
-    searchComparison.removeAttribute('data-reading')
-    examples.find(example => example.getClientRects().length > 0)?.scrollTo({ top: 0 })
-    syncAnimation(searchComparison)
+
+  const preview = new IntersectionObserver(([entry]) => {
+    if (entry.intersectionRatio < 0.6) return
+    preview.disconnect()
+    if (!reducedMotion.matches) surface.setAttribute('data-drag-preview', '')
+  }, { threshold: 0.6 })
+  preview.observe(surface)
+
+  function stopPreview() {
+    preview.disconnect()
+    surface.removeAttribute('data-drag-preview')
+  }
+  searchComparison.addEventListener('focusin', stopPreview)
+  picker.addEventListener('change', () => {
+    for (const example of right.querySelectorAll('pre')) {
+      example.hidden = example.dataset.searchImplementation !== picker.value
+    }
+    setSplit(split === 100 ? 50 : split)
   })
-  searchComparison.addEventListener('animationstart', event => {
-    if (event.animationName !== 'search-code-phase' || searchComparison.hasAttribute('data-reading')) return
-    const block = event.target
-    const code = block.closest('pre')
-    const phase = block.dataset.searchPhase
-    if (code?.querySelector(`[data-search-phase="${phase}"]`) !== block) return
-    const offset = block.getBoundingClientRect().top - code.getBoundingClientRect().top
-    const top = phase === 'type' ? 0 : code.scrollTop + offset - 12
-    code.scrollTo({ top, behavior: 'smooth' })
+
+  divider.addEventListener('pointerdown', event => {
+    if (!event.isPrimary || event.button !== 0) return
+    const position = parseFloat(getComputedStyle(surface).getPropertyValue('--search-split'))
+    stopPreview()
+    setSplit(position)
+    dragStart = { x: event.clientX, split }
+    divider.focus({ preventScroll: true })
+    divider.setPointerCapture(event.pointerId)
+  })
+  divider.addEventListener('pointermove', event => {
+    if (!divider.hasPointerCapture(event.pointerId)) return
+    const delta = (event.clientX - dragStart.x) / surface.clientWidth
+    setSplit(dragStart.split + delta * 100)
+  })
+  divider.addEventListener('keydown', event => {
+    const positions = { ArrowLeft: split - 5, ArrowDown: split - 5, ArrowRight: split + 5, ArrowUp: split + 5, Home: 0, End: 100 }
+    if (!Object.hasOwn(positions, event.key)) return
+    event.preventDefault()
+    setSplit(positions[event.key])
   })
 }
 let searchTypingTimer
@@ -199,7 +229,7 @@ function playAnimation(demo, mismatch = true) {
 }
 
 function syncAnimation(demo) {
-  if (reducedMotion.matches || document.hidden || !visible.has(demo) || demo.hasAttribute('data-reading')) {
+  if (reducedMotion.matches || document.hidden || !visible.has(demo)) {
     stopAnimation(demo)
   } else if (!timers.has(demo) && (demo !== searchDemo || previewSearch)) {
     playAnimation(demo, !demo.matches('[data-cycle-errors], .proof-example'))
