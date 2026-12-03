@@ -1,0 +1,23 @@
+guide/TranslationDemo.bsx
+  s_d1f46726f77793::t_b971bfeb16f11e 5,13-17,31-46,48
+guide/messages.mf2.json
+  s_d1f46726f77793::t_6ca91f3c6a0f35 1-11
+static/singularity/landing.css
+  s_d1f46726f77793::t_fc224f361a014e 196-197,202,206-210
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "2204257e115c41a29ab5abe5f7900c45fba86262",
+  "prompts": {},
+  "sessions": {
+    "s_d1f46726f77793": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a230f3-5c60-7760-9974-6b2708171091",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "vcombey <vincent.combey@gmail.com>"
+    }
+  }
+}
