@@ -1,0 +1,19 @@
+.github/workflows/pages.yml
+  s_d1f46726f77793::t_268b78efdf327e 1-69
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "b5e9108ca109c486dc4d2228294e5ee3824f79fe",
+  "prompts": {},
+  "sessions": {
+    "s_d1f46726f77793": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a230f3-5c60-7760-9974-6b2708171091",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "vcombey <vincent.combey@gmail.com>"
+    }
+  }
+}
