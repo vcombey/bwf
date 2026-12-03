@@ -1,0 +1,31 @@
+README.md
+  s_fa1b95db97350c::t_544b2440aa3924 33,35-43
+docs/journal-benchmarks.md
+  s_afa06f3882bcdf::t_392da9c9473cd6 7-26
+guide/Landing.bsx
+  s_fa1b95db97350c::t_c4e26b2e465d27 224-225,227-233,236-237
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "731eb3a8e05377769f0705c230bb1aea4b47ea93",
+  "prompts": {},
+  "sessions": {
+    "s_afa06f3882bcdf": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2374d-6b41-7f40-aee9-ac2535a2ac1c",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "vcombey <vincent.combey@gmail.com>"
+    },
+    "s_fa1b95db97350c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a23dd6-b93d-7d91-b1eb-fad15c75b9b7",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "vcombey <vincent.combey@gmail.com>"
+    }
+  }
+}
