@@ -1,0 +1,21 @@
+index.html
+  s_d1f46726f77793::t_e93c467948e75e 686-692,694-698
+static/singularity/landing.css
+  s_d1f46726f77793::t_51ecb3a0d27dd4 196-197,202,206-210
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "1a28bdc4a1b534804593f904d2a83dda3e54e2be",
+  "prompts": {},
+  "sessions": {
+    "s_d1f46726f77793": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a230f3-5c60-7760-9974-6b2708171091",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "vcombey <vincent.combey@gmail.com>"
+    }
+  }
+}
