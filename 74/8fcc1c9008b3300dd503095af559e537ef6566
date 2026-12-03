@@ -1,0 +1,19 @@
+guide/HtmxDemo.bsx
+  s_fa1b95db97350c::t_b646ce47b694d6 105,107-108,125,127-128,144,147,162,164,167,176,179,182-199
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "748fcc1c9008b3300dd503095af559e537ef6566",
+  "prompts": {},
+  "sessions": {
+    "s_fa1b95db97350c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a23dd6-b93d-7d91-b1eb-fad15c75b9b7",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "vcombey <vincent.combey@gmail.com>"
+    }
+  }
+}
