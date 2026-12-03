@@ -1,0 +1,19 @@
+README.md
+  s_afa06f3882bcdf::t_66c126c33a1309 1,3,5,7-16,27,29,31,35
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "1673814fcd96ae5507c06e1504a2154563047045",
+  "prompts": {},
+  "sessions": {
+    "s_afa06f3882bcdf": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2374d-6b41-7f40-aee9-ac2535a2ac1c",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "vcombey <vincent.combey@gmail.com>"
+    }
+  }
+}
