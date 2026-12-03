@@ -183,7 +183,7 @@ def refresh_section() -> Html.Html:
     </div>
   </section>
 
-def htmx_section(demo: Html.Html, static: Bool) -> Html.Html:
+def htmx_section(demo: Html.Html) -> Html.Html:
   <section class="selling-point point-htmx" id="htmx" aria-labelledby="htmx-title">
     <div class="wrap point-layout">
       <div class="point-copy">
@@ -191,7 +191,6 @@ def htmx_section(demo: Html.Html, static: Bool) -> Html.Html:
         <h2 id="htmx-title">A form and a link. Live search and infinite scroll.</h2>
         <p>A few HTML attributes tell HTMX when to search, when to load more, and where to put the results.</p>
         <p>Compare the same search in HTMX, React, and React with TanStack Query.</p>
-        {@Text.choose(Html.Html, static, <p>On this static site, the live demo filters the published chapters in your browser.</p>, <></>)}
         <a class="point-link" href={Api.url_chapter(Api.ChapterSlugSegment{"htmx", Unit{}})}>Read the HTMX guide</a>
       </div>
       <div class="htmx-showcase">
@@ -201,12 +200,12 @@ def htmx_section(demo: Html.Html, static: Bool) -> Html.Html:
     </div>
   </section>
 
-def framework(demo: Html.Html, static: Bool) -> Html.Html:
+def framework(demo: Html.Html) -> Html.Html:
   <div id="framework">
     {route_section()}
     {JournalProof.section()}
     {query_section()}
-    {htmx_section(demo, static)}
+    {htmx_section(demo)}
     {refresh_section()}
     {TranslationDemo.section()}
   </div>
@@ -273,7 +272,7 @@ def document(demo: Html.Html, +static: Bool) -> Html.Html:
       </header>
       <main id="main">
         {hero()}
-        {framework(demo, static)}
+        {framework(demo)}
         {journal()}
       </main>
       <footer class="site-footer">
