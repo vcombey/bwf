@@ -220,7 +220,7 @@ def journal() -> Html.Html:
       </div>
       <div class="journal-resources">
         <div class="journal-comparison">
-          <table aria-describedby="journal-comparison-note">
+          <table>
             <caption>Selected RealWorld apps</caption>
             <thead><tr><th scope="col">Implementation</th><th scope="col">Client + server lines</th></tr></thead>
             <tbody>
@@ -233,8 +233,6 @@ def journal() -> Html.Html:
               <tr><th scope="row">React + ASP.NET Core</th><td>6,300</td></tr>
             </tbody>
           </table>
-          <p id="journal-comparison-note">Nonblank source lines, including application styles and migrations. Features vary by implementation.</p>
-          <a href="https://github.com/vcombey/bwf/blob/main/docs/journal-benchmarks.md#application-source-size">Source revisions and counting method</a>
         </div>
         <div class="launch">
           <div class="launch-head">

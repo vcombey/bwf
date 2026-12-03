@@ -890,7 +890,6 @@ code { font: inherit; }
 .journal-comparison :is(th, td) { padding: .4rem 0; border-top: 1px solid var(--line); text-align: left; }
 .journal-comparison tbody th { font-weight: 500; }
 .journal-comparison :is(th, td):last-child { padding-left: .5rem; text-align: right; font-variant-numeric: tabular-nums; }
-.journal-comparison p { margin: .55rem 0 .45rem; font-size: .82rem; }
 .launch { position: relative; }
 .launch-head { display: flex; justify-content: space-between; align-items: center; gap: .6rem; flex-wrap: wrap; min-height: 3.15rem; padding: .45rem 1.05rem; border-bottom: 1px solid var(--line); font-size: .9rem; }
 .copy-command { background: none; border: 1px solid #795552; border-radius: .25rem; padding: .4rem .55rem; font-size: .8125rem; }
