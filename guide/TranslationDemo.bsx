@@ -20,7 +20,6 @@ def section() -> Html.Html:
         <p class="point-name">Typed translations</p>
         <h2 id="translations-title">Catch missing translations at build time.</h2>
         <p>Import a MessageFormat 2 catalog and each message becomes a typed Bend function. If a translation drops a key or changes an argument’s type, the build fails.</p>
-        <p>The Journal reads the browser’s language to render its sign-in link. Try <code>fr-CA</code> for French, or <code>de</code> to see the catalog’s English fallback.</p>
         <a class="point-link" href={Api.url_chapter(Api.ChapterSlugSegment{"traductions", Unit{}})}>Read the translation guide</a>
       </div>
       <div class="example translation-demo">
