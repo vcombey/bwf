@@ -5,7 +5,6 @@ import ../libs/http/Text.bend as Text
 import ../src/Bwf/Htmx.bsx as Htmx
 import ./Guide.openapi.yaml as Api
 import ./HtmxDemo.bsx as HtmxDemo
-import ./HtmlExample.bsx as HtmlExample
 import ./JournalProof.bsx as JournalProof
 import ./OpenApiDemo.bsx as OpenApiDemo
 import ./TranslationDemo.bsx as TranslationDemo
@@ -191,17 +190,13 @@ def htmx_section(demo: Html.Html, static: Bool) -> Html.Html:
         <p class="point-name">HTMX</p>
         <h2 id="htmx-title">A form and a link. Live search and infinite scroll.</h2>
         <p>A few HTML attributes tell HTMX when to search, when to load more, and where to put the results.</p>
-        <p>With plain JavaScript, you’d wire up debouncing, scroll detection, requests, and DOM updates yourself, or reach for a separate library.</p>
-        {@Text.choose(Html.Html, static, <p>On this static site, the demo filters the published chapters in your browser. The code shows the server-backed HTMX version.</p>, <></>)}
+        <p>Compare the same search in HTMX, React, and React with TanStack Query.</p>
+        {@Text.choose(Html.Html, static, <p>On this static site, the live demo filters the published chapters in your browser.</p>, <></>)}
         <a class="point-link" href={Api.url_chapter(Api.ChapterSlugSegment{"htmx", Unit{}})}>Read the HTMX guide</a>
       </div>
       <div class="htmx-showcase">
         {demo}
-        <div class="example htmx-markup">
-          <p class="file-name">guide/HtmxDemo.bsx</p>
-          <pre tabindex="0"><code><span class="code-tag">{"<form"}</span>{" method=\"get\" action=\"/browse#htmx\"\n  hx-get=\"/browse#htmx\"\n  "}<span class="code-key">hx-trigger</span>{"=\""}<span class="code-string">input delay:300ms, submit</span>{"\"\n  hx-target=\"#htmx-results\" hx-swap=\"outerHTML show:none\"\n  hx-push-url=\"true\" hx-indicator=\"#htmx-loading\">\n  "}<span class="code-tag">{"<input"}</span>{" name=\"q\" type=\"search\" />\n"}<span class="code-tag">{"</form>"}</span></code></pre>
-          <pre tabindex="0"><code>{HtmlExample.nodes([HtmxDemo.more_link(Api.url_browse(None{}, Some{Api.BrowsePage{2, Unit{}}}))], "")}</code></pre>
-        </div>
+        {HtmxDemo.comparison()}
       </div>
     </div>
   </section>
