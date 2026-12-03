@@ -194,17 +194,12 @@ def tanstack_example() -> Html.Html:
 
 def comparison() -> Html.Html:
   <div class="example htmx-markup" data-feature-animation data-animation-duration="6000">
-    <fieldset class="search-comparison-options">
+    <fieldset class="search-comparison-options" data-animation-trigger>
       <legend>Compare the code</legend>
       <label><input id="compare-htmx" type="radio" name="search-implementation" checked />HTMX</label>
       <label><input id="compare-react" type="radio" name="search-implementation" />React</label>
       <label><input id="compare-tanstack" type="radio" name="search-implementation" />React + TanStack Query</label>
     </fieldset>
-    <ol class="search-comparison-flow" data-animation-trigger aria-label="Search and pagination sequence">
-      <li data-search-phase="type"><button type="button">Type and pause</button></li>
-      <li data-search-phase="replace"><button type="button">Replace results</button></li>
-      <li data-search-phase="scroll"><button type="button">Load on scroll</button></li>
-    </ol>
     {htmx_example()}
     {react_example()}
     {tanstack_example()}

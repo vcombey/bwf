@@ -409,31 +409,13 @@ code { font: inherit; }
   background: color-mix(in srgb, currentColor 9%, transparent);
 }
 .search-comparison-options label:has(:focus-visible) { outline: 2px solid var(--point-color); outline-offset: 2px; }
-.search-comparison-flow {
-  position: relative; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: .3rem; padding: .4rem var(--htmx-inset) .75rem; margin: 0;
-  border-bottom: 1px solid var(--line); list-style: none;
-}
-.search-comparison-flow::after {
-  content: ''; position: absolute; inset: auto var(--htmx-inset) -1px;
-  height: 2px; background: var(--point-color); transform: scaleX(0); transform-origin: left;
-  box-shadow: 0 0 .65rem var(--point-color); pointer-events: none;
-}
-.search-comparison-flow li { border-radius: .3rem; }
-.search-comparison-flow button {
-  display: block; width: 100%; min-height: 2.75rem; padding: .35rem;
-  border: 1px solid var(--line); border-radius: inherit; background: none;
-  color: var(--muted); font: inherit; font-size: .78rem;
-}
-.search-comparison-flow button:is(:hover, :focus-visible, [aria-current='step']) {
-  color: var(--point-color); border-color: currentColor;
-}
 .search-comparison-panel { display: none; }
 .htmx-markup:has(#compare-htmx:checked) [data-search-implementation='htmx'],
 .htmx-markup:has(#compare-react:checked) [data-search-implementation='react'],
 .htmx-markup:has(#compare-tanstack:checked) [data-search-implementation='tanstack'] { display: block; }
 .htmx-markup pre {
   max-block-size: 19rem; padding: .85rem var(--htmx-inset);
+  border-top: 1px solid var(--line);
   white-space: pre-wrap; overflow-wrap: anywhere; font-size: .82rem;
 }
 .htmx-markup pre [data-search-phase] { display: block; border-radius: .25rem; }
@@ -444,21 +426,12 @@ code { font: inherit; }
 .htmx-markup [data-search-phase='type'] { --search-phase-delay: 0ms; }
 .htmx-markup [data-search-phase='replace'] { --search-phase-delay: 2000ms; }
 .htmx-markup [data-search-phase='scroll'] { --search-phase-delay: 4000ms; }
-.htmx-markup[data-phase='type'] pre [data-search-phase='type'],
-.htmx-markup[data-phase='replace'] pre [data-search-phase='replace'],
-.htmx-markup[data-phase='scroll'] pre [data-search-phase='scroll'] {
-  background: color-mix(in srgb, var(--point-color) 12%, transparent);
-}
 @media (prefers-reduced-motion: no-preference) {
-  .htmx-markup[data-playing]:not([data-reading]) .search-comparison-flow::after {
-    animation: search-flow-progress 6s linear both;
-  }
   .htmx-markup[data-playing]:not([data-reading]) [data-search-phase] {
-    animation: search-flow-phase 2s var(--search-phase-delay) both;
+    animation: search-code-phase 2s var(--search-phase-delay) both;
   }
 }
-@keyframes search-flow-progress { to { transform: scaleX(1); } }
-@keyframes search-flow-phase {
+@keyframes search-code-phase {
   10%, 80% { background-color: color-mix(in srgb, var(--point-color) 15%, transparent); }
 }
 .htmx-markup .code-tag { color: #b7ddeb; }

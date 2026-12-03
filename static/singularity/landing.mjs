@@ -62,17 +62,7 @@ function showSqlStep(step) {
 const searchDemo = document.querySelector('#htmx-demo')
 const searchComparison = document.querySelector('.htmx-markup')
 if (searchComparison) {
-  const steps = searchComparison.querySelectorAll('.search-comparison-flow li')
   const examples = Array.from(searchComparison.querySelectorAll('.search-comparison-panel pre'))
-
-  function showSearchPhase(phase, behavior = 'instant') {
-    const code = examples.find(example => example.getClientRects().length > 0)
-    const block = code?.querySelector(`[data-search-phase="${phase}"]`)
-    if (!block) return
-    const offset = block.getBoundingClientRect().top - code.getBoundingClientRect().top
-    const top = phase === 'type' ? 0 : code.scrollTop + offset - 12
-    code.scrollTo({ top, behavior })
-  }
 
   function pauseSearchComparison() {
     searchComparison.setAttribute('data-reading', '')
@@ -85,23 +75,19 @@ if (searchComparison) {
   }, { passive: true })
   searchComparison.addEventListener('change', () => {
     searchComparison.removeAttribute('data-reading')
-    searchComparison.removeAttribute('data-phase')
-    searchComparison.querySelector('[aria-current="step"]')?.removeAttribute('aria-current')
-    showSearchPhase('type')
+    examples.find(example => example.getClientRects().length > 0)?.scrollTo({ top: 0 })
     syncAnimation(searchComparison)
   })
-  for (const step of steps) {
-    step.addEventListener('animationstart', event => {
-      if (event.animationName === 'search-flow-phase') showSearchPhase(step.dataset.searchPhase, 'smooth')
-    })
-    step.querySelector('button').addEventListener('click', event => {
-      pauseSearchComparison()
-      searchComparison.querySelector('[aria-current="step"]')?.removeAttribute('aria-current')
-      event.currentTarget.setAttribute('aria-current', 'step')
-      searchComparison.dataset.phase = step.dataset.searchPhase
-      showSearchPhase(step.dataset.searchPhase)
-    })
-  }
+  searchComparison.addEventListener('animationstart', event => {
+    if (event.animationName !== 'search-code-phase' || searchComparison.hasAttribute('data-reading')) return
+    const block = event.target
+    const code = block.closest('pre')
+    const phase = block.dataset.searchPhase
+    if (code?.querySelector(`[data-search-phase="${phase}"]`) !== block) return
+    const offset = block.getBoundingClientRect().top - code.getBoundingClientRect().top
+    const top = phase === 'type' ? 0 : code.scrollTop + offset - 12
+    code.scrollTo({ top, behavior: 'smooth' })
+  })
 }
 let searchTypingTimer
 const searchParams = new URLSearchParams(location.search)
