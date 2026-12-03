@@ -1,0 +1,11 @@
+{
+  "default": "en",
+  "locales": {
+    "en": {
+      "comment_count": ".input {$article :string}\n.input {$count :integer}\n.match $count\n0 {{No comments on {$article}}}\none {{One comment on {$article}}}\n* {{{$count} comments on {$article}}}"
+    },
+    "fr": {
+      "comment_count": ".input {$article :string}\n.input {$count :integer}\n.match $count\n0 {{Aucun commentaire sur {$article}}}\none {{Un commentaire sur {$article}}}\n* {{{$count} commentaires sur {$article}}}"
+    }
+  }
+}
