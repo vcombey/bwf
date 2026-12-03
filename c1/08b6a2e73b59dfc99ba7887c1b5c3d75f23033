@@ -1,0 +1,19 @@
+tests/OpenApiTests/Handlers.bend
+  s_afa06f3882bcdf::t_fed85270c275eb 58
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "c108b6a2e73b59dfc99ba7887c1b5c3d75f23033",
+  "prompts": {},
+  "sessions": {
+    "s_afa06f3882bcdf": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2374d-6b41-7f40-aee9-ac2535a2ac1c",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "vcombey <vincent.combey@gmail.com>"
+    }
+  }
+}
