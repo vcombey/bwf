@@ -1,0 +1,19 @@
+guide/Landing.bsx
+  s_d1f46726f77793::t_0fe880abf39ba0 186,203,208,275
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "551d9e545f320b6bdc851f718bcc98b55ee27ef6",
+  "prompts": {},
+  "sessions": {
+    "s_d1f46726f77793": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a230f3-5c60-7760-9974-6b2708171091",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "vcombey <vincent.combey@gmail.com>"
+    }
+  }
+}
