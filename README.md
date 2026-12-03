@@ -30,14 +30,17 @@ Open [localhost:18088](http://127.0.0.1:18088/) and edit `View/Home.bsx`. The st
 
 Journal is BWF’s implementation of the RealWorld example app. Follow accounts, article publishing, and live comments from their OpenAPI routes through PostgreSQL to server-rendered HTML. [RealWorld](https://github.com/realworld-apps/realworld) · [Journal source](examples/canonical/) · [Build the Journal](https://vcombey.github.io/bwf/chapitres/journal/)
 
-| RealWorld implementation | Nonblank application lines |
+| Selected RealWorld implementation | Nonblank lines, client + server |
 | --- | ---: |
-| BWF Journal | 2,155 |
-| React / Express | 2,876 |
-| Phoenix / Ash LiveView | 3,972 |
-| Django tutorial | 1,527 |
+| **BWF Journal** | **2,317** |
+| Next.js + tRPC | 2,824 |
+| Vue + FastAPI | 4,021 |
+| React + Django Ninja | 4,139 |
+| React + Express | 4,191 |
+| Angular + Spring Boot | 4,449 |
+| React + ASP.NET Core | 6,300 |
 
-Counts exclude CSS, tests, and generated output. Feature coverage varies by implementation. [Source revisions, counting method, and reload benchmarks](docs/journal-benchmarks.md)
+Counts include application styles, contracts, and database migrations. Feature coverage varies by implementation. [Source revisions, counting method, and reload benchmarks](docs/journal-benchmarks.md)
 
 ## License
 
