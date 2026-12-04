@@ -1,0 +1,26 @@
+guide/Chapters/English.bsx
+  h_39ce90a04346de 622
+guide/Chapters/Operations.bsx
+  h_39ce90a04346de 22
+scripts/Driver/Tests.bend
+  h_39ce90a04346de 58,80
+scripts/bend-tool
+  h_39ce90a04346de 9
+tests/I18n/Main.bend
+  h_39ce90a04346de 1-141
+tests/I18n/Render.bend.in
+  h_39ce90a04346de 1
+tests/run-bend
+  h_39ce90a04346de 9
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "d972e798c8c7ee6b35121eb03f271fbfe31bdec6",
+  "prompts": {},
+  "humans": {
+    "h_39ce90a04346de": {
+      "author": "vcombey <vincent.combey@gmail.com>"
+    }
+  }
+}
