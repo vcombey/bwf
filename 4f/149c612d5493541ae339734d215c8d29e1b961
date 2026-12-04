@@ -1,0 +1,20 @@
+guide/HtmxDemo.bsx
+  h_39ce90a04346de 114,116-117,125
+static/guide-syntax.mjs
+  h_39ce90a04346de 31-36
+static/singularity/landing.css
+  h_39ce90a04346de 269
+static/singularity/landing.mjs
+  h_39ce90a04346de 71
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "4f149c612d5493541ae339734d215c8d29e1b961",
+  "prompts": {},
+  "humans": {
+    "h_39ce90a04346de": {
+      "author": "vcombey <vincent.combey@gmail.com>"
+    }
+  }
+}
