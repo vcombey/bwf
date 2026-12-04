@@ -68,15 +68,16 @@ if (searchComparison) {
   const left = surface.querySelector('.search-comparison-left')
   const right = surface.querySelector('.search-comparison-right')
   const picker = searchComparison.querySelector('select')
-  highlightExamples(right)
-  let split = 50
+  highlightExamples(left)
+  const defaultSplit = Number(divider.getAttribute('aria-valuenow'))
+  let split = defaultSplit
   let dragStart
 
   function setSplit(value) {
     split = Math.max(0, Math.min(100, Math.round(value)))
     surface.style.setProperty('--search-split', String(split / 100))
     divider.setAttribute('aria-valuenow', String(split))
-    divider.setAttribute('aria-valuetext', `${split}% HTMX, ${100 - split}% ${picker.selectedOptions[0].textContent}`)
+    divider.setAttribute('aria-valuetext', `${split}% ${picker.selectedOptions[0].textContent}, ${100 - split}% HTMX`)
     left.inert = split === 0
     right.inert = split === 100
   }
@@ -94,10 +95,10 @@ if (searchComparison) {
   }
   searchComparison.addEventListener('focusin', stopPreview)
   picker.addEventListener('change', () => {
-    for (const example of right.querySelectorAll('pre')) {
+    for (const example of left.querySelectorAll('[data-search-implementation]')) {
       example.hidden = example.dataset.searchImplementation !== picker.value
     }
-    setSplit(split === 100 ? 50 : split)
+    setSplit(split === 0 ? defaultSplit : split)
   })
 
   divider.addEventListener('pointerdown', event => {

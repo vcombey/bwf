@@ -26,10 +26,16 @@ def search(query: Api.BrowseQuery) -> Results:
 def count_label(+count: Nat) -> String:
   Nat.show(count) ++ Text.choose(String, Nat.is_eq(count, 1n), " chapter", " chapters")
 
+def search_trigger() -> String:
+  "input delay:300ms, submit"
+
+def pagination_trigger() -> String:
+  "intersect once root:#htmx-results, click"
+
 def search_form(term: String) -> Html.Html:
   +action = Api.url_browse(None{}, None{}) ++ "#htmx"
   <form class="htmx-search" method="get" action={action} hx-get={action}
-    hx-trigger="input delay:300ms, submit" hx-target="#htmx-results"
+    hx-trigger={search_trigger()} hx-target="#htmx-results"
     hx-swap="outerHTML show:none" hx-push-url="true" hx-indicator="#htmx-loading">
     <div class="htmx-search-label">
       <label for="htmx-query">Search the guide</label>
@@ -40,7 +46,7 @@ def search_form(term: String) -> Html.Html:
 
 def more_link(+href: String) -> Html.Html:
   <li class="htmx-more" lang="en"><a href={href ++ "#htmx"} hx-get={href}
-    hx-trigger="intersect once root:#htmx-results, click" hx-target="closest li"
+    hx-trigger={pagination_trigger()} hx-target="closest li"
     hx-swap="outerHTML" hx-sync="#htmx-demo:abort">Load more chapters</a></li>
 
 def next_link(+term: String, number: Result<&2, &2, String, Api.BrowsePage>) -> Html.Html:
@@ -101,13 +107,16 @@ def fragment(+results: Results) -> Html.Html:
     case 1: <>{region(results)}{count_update(count_label(total))}</>
     case _: rows(results)
 
+def initial_search_trigger() -> String:
+  "load, " ++ search_trigger()
+
 def htmx_example() -> Html.Html:
   <pre tabindex="0" aria-label="HTMX search and pagination"><code><span class="code-comment">{"<!-- Run on the BWF guide server, which serves /browse. -->"}</span>{
     "\n<script src=\"/static/htmx.min.js\" defer></script>\n" ++
     "<style>#htmx-results { height: 17rem; overflow-y: auto }</style>\n\n" ++
     "<div id=\"htmx-demo\" hx-sync=\"this:replace\">\n" ++
     "  <form method=\"get\" action=\"/browse\"\n" ++
-    "    hx-get=\"/browse\"\n    "}<span class="code-key">hx-trigger</span>{"=\""}<span class="code-string">load, input delay:300ms, submit</span>{
+    "    hx-get=\"/browse\"\n    "}<span class="code-key">hx-trigger</span>{"=\""}<span class="code-string">{initial_search_trigger()}</span>{
     "\"\n    hx-target=\"#htmx-results\" hx-swap=\"outerHTML show:none\"\n" ++
     "    hx-indicator=\"#htmx-loading\">\n" ++
     "    <label>Search the guide <input name=\"q\" type=\"search\"></label>\n" ++
@@ -117,14 +126,17 @@ def htmx_example() -> Html.Html:
     "  <span id=\"htmx-guide-count\" role=\"status\"></span>\n" ++
     "</div>\n\n"}<span class="code-comment">{"<!-- /browse returns this link inside the results list. -->"}</span>{"\n<template>\n  "}{Example.nodes([more_link(Api.url_browse(None{}, Some{Api.BrowsePage{2, Unit{}}}))], "  ")}{"\n</template>"}</code></pre>
 
+def react_debounce_code() -> String:
+    "  useEffect(() => {\n" ++
+    "    const timer = setTimeout(() => setQuery(draft.trim()), 300)\n" ++
+    "    return () => clearTimeout(timer)\n" ++
+    "  }, [draft])"
+
 def react_form_code() -> String:
   "function GuideSearch() {\n" ++
     "  const [draft, setDraft] = useState('')\n" ++
     "  const [q, setQuery] = useState('')\n\n" ++
-    "  useEffect(() => {\n" ++
-    "    const timer = setTimeout(() => setQuery(draft.trim()), 300)\n" ++
-    "    return () => clearTimeout(timer)\n" ++
-    "  }, [draft])\n\n" ++
+    react_debounce_code() ++ "\n\n" ++
     "  return <>\n" ++
     "    <form onSubmit={event => {\n" ++
     "      event.preventDefault()\n" ++
@@ -137,17 +149,20 @@ def react_form_code() -> String:
     "  </>\n" ++
     "}\n\n"
 
-def react_list_code() -> String:
-  "  const list = useRef(null)\n" ++
-    "  const more = useRef(null)\n" ++
-    "  useEffect(() => {\n" ++
+def react_observer_code() -> String:
+  "  useEffect(() => {\n" ++
     "    if (!loadMore || !more.current) return\n" ++
     "    const observer = new IntersectionObserver(([entry]) => {\n" ++
     "      if (entry.isIntersecting) loadMore()\n" ++
     "    }, { root: list.current })\n" ++
     "    observer.observe(more.current)\n" ++
     "    return () => observer.disconnect()\n" ++
-    "  }, [loadMore])\n\n" ++
+    "  }, [loadMore])"
+
+def react_list_code() -> String:
+  "  const list = useRef(null)\n" ++
+    "  const more = useRef(null)\n" ++
+    react_observer_code() ++ "\n\n" ++
     "  return <div ref={list} style={{ maxHeight: 272, overflowY: 'auto' }}>\n" ++
     "    {busy && <p role=\"status\">Loading…</p>}\n" ++
     "    {failed && <p role=\"alert\">Couldn’t load chapters.</p>}\n" ++
@@ -155,6 +170,15 @@ def react_list_code() -> String:
     "    {loadMore && <button ref={more} onClick={loadMore}>Load more</button>}\n" ++
     "  </div>\n" ++
     "}"
+
+def react_load_more_code() -> String:
+  "  const next = pages.at(-1)?.nextPage\n" ++
+    "  const loadMore = next && !busy && !failed ? () => setPage(next) : null"
+
+def tanstack_load_more_code() -> String:
+  "  const loadMore = hasNextPage && !busy && !failed\n" ++
+    "    ? () => fetchNextPage({ cancelRefetch: false })\n" ++
+    "    : null"
 
 def react_example() -> Html.Html:
   <pre tabindex="0" aria-label="React search and pagination" data-search-implementation="react"><code data-language="jsx">{"import { useEffect, useRef, useState } from 'react'\n\n"}{react_form_code()}{
@@ -172,9 +196,7 @@ def react_example() -> Html.Html:
       "      if (!signal.aborted) setFailed(true)\n" ++
       "    })\n" ++
       "    return () => request.abort()\n" ++
-      "  }, [q, page])\n\n" ++
-      "  const next = pages.at(-1)?.nextPage\n" ++
-      "  const loadMore = next && !busy && !failed ? () => setPage(next) : null\n"}{react_list_code()}</code></pre>
+      "  }, [q, page])\n\n"}{react_load_more_code()}{"\n"}{react_list_code()}</code></pre>
 
 def tanstack_example() -> Html.Html:
   <pre tabindex="0" aria-label="TanStack Query search and pagination" data-search-implementation="tanstack" hidden><code data-language="jsx">{"import { useEffect, useRef, useState } from 'react'\nimport { useInfiniteQuery } from '@tanstack/react-query'\n\n// Mount GuideSearch inside a QueryClientProvider.\n"}{react_form_code()}{
@@ -186,27 +208,46 @@ def tanstack_example() -> Html.Html:
       "    initialPageParam: 1,\n" ++
       "    getNextPageParam: page => page.nextPage ?? undefined,\n" ++
       "  })\n" ++
-      "  const pages = data?.pages ?? []\n\n" ++
-      "  const loadMore = hasNextPage && !busy && !failed\n" ++
-      "    ? () => fetchNextPage({ cancelRefetch: false })\n" ++
-      "    : null\n"}{react_list_code()}</code></pre>
+      "  const pages = data?.pages ?? []\n\n"}{tanstack_load_more_code()}{"\n"}{react_list_code()}</code></pre>
+
+def preview_block(+label: String, snippets: Html.Html) -> Html.Html:
+  <div class="search-preview-block">
+    <p>{label}</p>
+    <pre tabindex="0" aria-label={label}>{snippets}</pre>
+  </div>
+
+def trigger_excerpt(trigger: String) -> Html.Html:
+  <code><span class="code-key">hx-trigger</span>{"=\""}<span class="code-string">{trigger}</span>{"\""}</code>
+
+def react_preview() -> Html.Html:
+  <div class="search-comparison-preview">
+    {preview_block("Search after 300 ms", <code data-language="jsx">{react_debounce_code()}</code>)}
+    {preview_block("Load on scroll", <><code data-language="jsx" data-search-implementation="react">{react_load_more_code()}{"\n\n"}{react_observer_code()}</code><code data-language="jsx" data-search-implementation="tanstack" hidden>{tanstack_load_more_code()}{"\n\n"}{react_observer_code()}</code></>)}
+  </div>
+
+def htmx_preview() -> Html.Html:
+  <div class="search-comparison-preview">
+    {preview_block("Search after 300 ms", trigger_excerpt(initial_search_trigger()))}
+    {preview_block("Load on scroll", trigger_excerpt(pagination_trigger()))}
+  </div>
 
 def comparison() -> Html.Html:
   <div class="example htmx-markup">
     <div class="search-comparison-header">
-      <span>HTMX</span>
       <select aria-label="Compare HTMX with">
         <option value="react">React</option>
         <option value="tanstack">React + TanStack Query</option>
       </select>
+      <span>HTMX</span>
     </div>
     <div class="search-comparison-surface">
-      <div class="search-comparison-left">{htmx_example()}</div>
-      <div class="search-comparison-right">{react_example()}{tanstack_example()}</div>
+      <div class="search-comparison-left">{react_preview()}<div class="search-comparison-full">{react_example()}{tanstack_example()}</div></div>
+      <div class="search-comparison-right">{htmx_preview()}<div class="search-comparison-full">{htmx_example()}</div></div>
       <div class="search-comparison-divider" role="slider" tabindex="0"
         aria-label="Code comparison divider" aria-valuemin="0" aria-valuemax="100"
-        aria-valuenow="50" aria-valuetext="50% HTMX, 50% React">
+        aria-valuenow="38" aria-valuetext="38% React, 62% HTMX">
         <span aria-hidden="true">↔</span>
       </div>
     </div>
+    <label class="search-comparison-source"><input id="search-full-code" type="checkbox" />Full code</label>
   </div>
