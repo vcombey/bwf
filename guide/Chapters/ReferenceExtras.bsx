@@ -6,24 +6,26 @@ import ../Book.bend as Book
 
 def installation_en() -> Book.Chapter:
   Book.Chapter{Api.ChapterSlugSegment{"installation", Unit{}}, "Set up your first Bwf project",
-    "We’ll create a small application called my-site and change the heading on its home page. Open a terminal in your Bwf checkout. We’ll create my-site next to that directory.", [
+    "Clone Bwf, create a small application called my-site, and change the heading on its home page.", [
     Book.Section{"outils", "1. Install the build tools", Html.Trusted{
-      "<p>You’ll need Node.js 20 or later, npm, Bun, Clang and the development headers for libyaml. The first build also downloads Bend 2.0.40. Leave the terminal open while the launcher builds the tools. You can follow its progress there.</p>"}},
-    Book.Section{"dependances", "2. Prepare the checkout", Html.Trusted{
-      "<p>Find the checkout’s <code>package-lock.json</code> and open your terminal in that directory. Run the command below there. In the rest of the example we’ll call this directory <code>bwf</code>.</p>\n" ++
-      "<pre><code data-language=\"shell\">npm ci</code></pre>\n" ++
-      "<p>You can run the launcher by its path, <code>scripts/bwf</code>. If you want to call it as <code>bwf</code>, run <code>scripts/install-cli</code> once from the checkout. The link in <code>~/.local/bin</code> points back to the checkout.</p>"}},
-    Book.Section{"nouveau-projet", "3. Create and run my-site", Html.Trusted{
-      "<p>We’re still in the checkout. The first command below creates a project beside it. Read the path printed by <code>new</code>, then change into that new directory. If you already have a project called <code>my-site</code>, choose another name and use it in the second command too.</p>\n" ++
-      "<pre><code data-language=\"shell\">scripts/bwf new ../my-site\n" ++
-      "cd ../my-site</code></pre>\n" ++
-      "<p>Take a moment to look at the files in <code>my-site</code>.</p><ul><li><code>openapi.yaml</code> declares the home route.</li><li><code>RouteBindings.bend</code> connects that route to <code>Controller/Home.bend</code>.</li><li><code>View/Home.bsx</code> renders the heading you’re about to see.</li></ul>\n" ++
-      "<p>Start the server from <code>my-site</code>.</p>\n" ++
-      "<pre><code data-language=\"shell\">../bwf/scripts/bwf dev</code></pre>\n" ++
-      "<p>The starter runs without a PostgreSQL server. Wait for <samp>Bwf listening</samp>, then open <code>http://127.0.0.1:18088/</code>. Change the heading in <code>View/Home.bsx</code>. After saving it, wait for the next <samp>Bwf listening</samp> and reload the tab. To <a href=\"/chapitres/deploiement#statique\">export the home page to disk</a>, run <code>../bwf/scripts/bwf static</code> from the same directory.</p>"}},
+      "<p>Install <a href=\"https://nodejs.org/en/download\">Node.js 22 (22.12 or later) with npm</a> and <a href=\"https://bun.sh/docs/installation\">Bun</a>. Make sure <code>node --version</code>, <code>npm --version</code> and <code>bun --version</code> work in your terminal.</p>\n" ++
+      "<p>On macOS, install the Xcode Command Line Tools with <code>xcode-select --install</code> if needed, then install libyaml with <code>brew install libyaml</code>. On Debian or Ubuntu, install the system packages with <code>sudo apt install git curl build-essential clang libyaml-dev</code>.</p>"}},
+    Book.Section{"dependances", "2. Clone Bwf and start my-site", Html.Trusted{
+      "<p>Open a terminal in a directory where you want to create the sibling folders <code>bwf</code> and <code>my-site</code>. Run this block there.</p>\n" ++
+      "<pre><code data-language=\"shell\">git clone https://github.com/vcombey/bwf.git &amp;&amp;\n" ++
+      "cd bwf &amp;&amp;\n" ++
+      "npm ci &amp;&amp;\n" ++
+      "./scripts/bwf new ../my-site &amp;&amp;\n" ++
+      "cd ../my-site &amp;&amp;\n" ++
+      "../bwf/scripts/bwf dev</code></pre>\n" ++
+      "<p><code>npm ci</code> runs in the framework checkout. <code>dev</code> runs in your new app using the launcher from the sibling checkout. The first launch downloads Bend and builds Bwf’s development tools. This can take a few minutes. The starter runs without a PostgreSQL server.</p>"}},
+    Book.Section{"nouveau-projet", "3. Open and edit my-site", Html.Trusted{
+      "<p>Wait for <samp>Bwf listening</samp>, then open <a href=\"http://127.0.0.1:18088/\">http://127.0.0.1:18088/</a>. Change the heading in <code>View/Home.bsx</code> and save it. After the server reloads, refresh the page.</p>\n" ++
+      "<p>If port 18088 is in use, run <code>BWF_PORT=18089 ../bwf/scripts/bwf dev</code> from <code>my-site</code> and open port 18089. From that directory you can also <a href=\"/chapitres/deploiement#statique\">export the home page to disk</a> with <code>../bwf/scripts/bwf static</code>.</p>\n" ++
+      "<p>To run <code>bwf</code> by name, run <code>./scripts/install-cli</code> from the Bwf checkout and add the directory it prints to your <code>PATH</code>.</p>"}},
     Book.Section{"journal", "4. Open the Journal example", Html.Trusted{
-      "<p>Stop the starter with Ctrl+C and return to the Bwf checkout. The Journal uses PostgreSQL. Install libpq, OpenSSL 3 and the PostgreSQL server tools. Use <code>pg_config --bindir</code> to find the directory that should contain <code>postgres</code>, <code>initdb</code> and <code>pg_ctl</code>.</p>\n" ++
-      "<pre><code data-language=\"shell\">scripts/bwf dev</code></pre>\n" ++
+      "<p>Stop the starter with Ctrl+C. To run the Journal, install libpq, OpenSSL 3 and the PostgreSQL server tools. If Bwf can’t find <code>postgres</code>, <code>initdb</code> and <code>pg_ctl</code>, set <code>BWF_PG_BIN</code> to the directory containing them.</p>\n" ++
+      "<pre><code data-language=\"shell\">cd ../bwf &amp;&amp;\n./scripts/bwf dev</code></pre>\n" ++
       "<p>The server prepares a local database under <code>.bwf/postgres</code> and runs the migrations. Open <a href=\"http://127.0.0.1:18088/\">the Journal on port 18088</a> after startup. If you want to put that application together yourself, continue with <a href=\"/chapitres/journal\">Build the Journal</a>.</p>"}}
   ]}
 

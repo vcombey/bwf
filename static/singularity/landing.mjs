@@ -397,21 +397,6 @@ searchDemo?.addEventListener('htmx:afterSwap', event => {
   showBrowserAddress(link)
 })
 
-const copy = document.querySelector('.copy-command')
-if (navigator.clipboard) {
-  const feedback = document.querySelector('.copy-feedback')
-  copy.hidden = false
-  copy.addEventListener('click', async () => {
-    feedback.textContent = ''
-    try {
-      await navigator.clipboard.writeText(document.getElementById('launch-code').textContent)
-      feedback.textContent = 'Commands copied'
-    } catch {
-      feedback.textContent = 'Select the commands to copy them.'
-    }
-  })
-}
-
 const revealable = Array.from(document.querySelectorAll(
   '.selling-point .point-copy, .selling-point .example, .htmx-showcase, .openapi-contract, .openapi-box, .journal-inner > *',
 )).filter(element => !element.matches('.openapi-demo') && !element.parentElement.closest('.htmx-showcase'))
@@ -437,7 +422,7 @@ if (!reducedMotion.matches && 'IntersectionObserver' in window) {
 }
 
 if (matchMedia('(hover: hover) and (pointer: fine)').matches) {
-  for (const card of document.querySelectorAll('.example:not(.openapi-demo), .openapi-box, .openapi-contract, .launch')) {
+  for (const card of document.querySelectorAll('.example:not(.openapi-demo), .openapi-box, .openapi-contract')) {
     card.addEventListener('pointermove', event => {
       const bounds = card.getBoundingClientRect()
       card.style.setProperty('--mx', `${event.clientX - bounds.left}px`)

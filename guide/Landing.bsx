@@ -218,30 +218,20 @@ def journal() -> Html.Html:
         <p>Journal is BWF’s implementation of the <a href="https://github.com/realworld-apps/realworld">RealWorld example app</a>. Build accounts, article publishing, and live comments from the OpenAPI route through PostgreSQL to the HTML view.</p>
         <a class="button button-primary" href={Api.url_chapter(Api.ChapterSlugSegment{"journal", Unit{}})}>Start the tutorial</a>
       </div>
-      <div class="journal-resources">
-        <div class="journal-comparison">
-          <table>
-            <caption>Selected RealWorld apps</caption>
-            <thead><tr><th scope="col">Implementation</th><th scope="col">Client + server lines</th></tr></thead>
-            <tbody>
-              <tr><th scope="row">Ours !</th><td>2,317</td></tr>
-              <tr><th scope="row">Next.js + tRPC</th><td>2,824</td></tr>
-              <tr><th scope="row">Vue + FastAPI</th><td>4,021</td></tr>
-              <tr><th scope="row">React + Django Ninja</th><td>4,139</td></tr>
-              <tr><th scope="row">React + Express</th><td>4,191</td></tr>
-              <tr><th scope="row">Angular + Spring Boot</th><td>4,449</td></tr>
-              <tr><th scope="row">React + ASP.NET Core</th><td>6,300</td></tr>
-            </tbody>
-          </table>
-        </div>
-        <div class="launch">
-          <div class="launch-head">
-            <span>README.md</span>
-            <button class="copy-command" type="button" hidden>Copy commands</button>
-          </div>
-          <pre tabindex="0"><code id="launch-code">{"npm ci\nscripts/bwf install-compiler\nscripts/bwf dev"}</code></pre>
-          <p class="copy-feedback" role="status"></p>
-        </div>
+      <div class="journal-comparison">
+        <table>
+          <caption>Selected RealWorld apps</caption>
+          <thead><tr><th scope="col">Implementation</th><th scope="col">Client + server lines</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Ours !</th><td>2,317</td></tr>
+            <tr><th scope="row">Next.js + tRPC</th><td>2,824</td></tr>
+            <tr><th scope="row">Vue + FastAPI</th><td>4,021</td></tr>
+            <tr><th scope="row">React + Django Ninja</th><td>4,139</td></tr>
+            <tr><th scope="row">React + Express</th><td>4,191</td></tr>
+            <tr><th scope="row">Angular + Spring Boot</th><td>4,449</td></tr>
+            <tr><th scope="row">React + ASP.NET Core</th><td>6,300</td></tr>
+          </tbody>
+        </table>
       </div>
     </div>
   </section>

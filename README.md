@@ -13,18 +13,20 @@ Build full-stack web apps in Bend. BWF checks your routes, views, and PostgreSQL
 
 ## Start a project
 
-Install Node.js 20 or later, npm, Bun, Clang, and the libyaml development headers. BWF downloads its pinned Bend toolchain on first use. [Installation guide](https://vcombey.github.io/bwf/chapitres/installation/)
+On macOS or Linux, install Git, Node.js 22 (22.12 or later) with npm, Bun, Clang, and the libyaml development headers. [System packages and troubleshooting](https://vcombey.github.io/bwf/chapitres/installation/)
+
+Run this block from a terminal in a directory where you want to create the sibling folders `bwf` and `my-site`.
 
 ```sh
-git clone https://github.com/vcombey/bwf.git
-cd bwf
-npm ci
-./scripts/bwf new ../my-site
-cd ../my-site
+git clone https://github.com/vcombey/bwf.git &&
+cd bwf &&
+npm ci &&
+./scripts/bwf new ../my-site &&
+cd ../my-site &&
 ../bwf/scripts/bwf dev
 ```
 
-Open [localhost:18088](http://127.0.0.1:18088/) and edit `View/Home.bsx`. The starter runs without a PostgreSQL server.
+The first launch downloads BWF’s pinned Bend compiler and builds its development tools. Wait for `Bwf listening`, then open [localhost:18088](http://127.0.0.1:18088/) and edit `View/Home.bsx`. The starter runs without a PostgreSQL server.
 
 ## Explore the Journal
 

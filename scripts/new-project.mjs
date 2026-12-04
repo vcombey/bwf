@@ -29,7 +29,7 @@ function createProject(directory) {
     throw error;
   }
   console.log('Created ' + destination);
-  console.log('Run bwf dev from the new project directory.');
+  console.log('See README.md in the new project for the launch command.');
 }
 
 const args = process.argv.slice(2);
