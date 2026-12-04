@@ -152,12 +152,17 @@ def react_list_code() -> String:
     "    observer.observe(more.current)\n" ++
     "    return () => observer.disconnect()\n" ++
     "  }, [loadMore])\n\n" ++
-    "  return <div ref={list} style={{ maxHeight: 272, overflowY: 'auto' }}>\n" ++
-    "    {busy && <p role=\"status\">Loading…</p>}\n" ++
-    "    {failed && <p role=\"alert\">Couldn’t load chapters.</p>}\n" ++
-    "    <ChapterLinks pages={pages} />\n" ++
-    "    {loadMore && <button ref={more} onClick={loadMore}>Load more</button>}\n" ++
-    "  </div>\n" ++
+    "  const total = pages[0]?.total\n" ++
+    "  const count = total == null ? '' : total + (total === 1 ? ' chapter' : ' chapters')\n" ++
+    "  return <>\n" ++
+    "    <div ref={list} style={{ maxHeight: 272, overflowY: 'auto' }}>\n" ++
+    "      {busy && <p role=\"status\">Loading…</p>}\n" ++
+    "      {failed && <p role=\"alert\">Couldn’t load chapters.</p>}\n" ++
+    "      <ChapterLinks pages={pages} />\n" ++
+    "      {loadMore && <button ref={more} onClick={loadMore}>Load more</button>}\n" ++
+    "    </div>\n" ++
+    "    <span role=\"status\">{count}</span>\n" ++
+    "  </>\n" ++
     "}"
 
 def react_example() -> Html.Html:
