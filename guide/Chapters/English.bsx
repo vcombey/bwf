@@ -6,11 +6,11 @@ import ../Book.bend as Book
 
 def premiere_page() -> Book.Chapter:
   Book.Chapter{Api.ChapterSlugSegment{"premiere-page", Unit{}}, "Your first BSX page",
-    "We’ll use one file to serve a heading on port 8080. Once the server responds, we’ll check what it sent before adding a route.", [
+    "We’ll build a page you can open at localhost:8080. All it needs is a heading and a function to send that heading to the browser.", [
     Book.Section{"pourquoi", "What the server needs", Html.Trusted{
-      "<p>Start with a handler called <code>hello</code>. It receives an HTTP request and returns an HTTP response. Later, the handler can pass the request to a router so each URL can have its own action.</p><p><a class=\"\" href=\"https://docs.djangoproject.com/en/5.2/topics/http/urls/\">Django URL dispatch</a></p>"}},
+      "<p>Let’s call our function <code>hello</code>. For now it can return the same page for every request. Once you have two pages, you’ll want a router to choose a different function for each address.</p><p><a class=\"\" href=\"https://docs.djangoproject.com/en/5.2/topics/http/urls/\">Django URL dispatch</a></p>"}},
     Book.Section{"fichier", "1. Add Hello.bsx", Html.Trusted{
-      "<p>Create <code>Hello.bsx</code> next to <code>main.bend</code> and put the following code in it. The import paths below start in that directory.</p>\n" ++
+      "<p>In the checkout, find <code>main.bend</code>. Create a file called <code>Hello.bsx</code> in that same directory and copy the example below into it. If you put it in a subdirectory, its relative imports will point to the wrong place.</p>\n" ++
       "<pre><code data-language=\"bsx\">import Base\n" ++
       "import ./libs/http/Text.bend as Text\n" ++
       "import ./libs/http/Http.bend as Http\n" ++
@@ -26,7 +26,7 @@ def premiere_page() -> Book.Chapter:
       "def main() -&gt; IO(Unit):\n" ++
       "  Server.serve(~hello, \"127.0.0.1\", 8080)</code></pre>"}},
     Book.Section{"compiler", "2. Build the app and open the page", Html.Trusted{
-      "<p>Run these commands from the Bwf checkout. Keep the last command running while you try the request.</p><pre><code data-language=\"shell\">scripts/bwf install-compiler\n" ++
+      "<p>Build the example from the root of the checkout. The last command starts the server and keeps your terminal busy. Leave it there and open a second terminal for the request.</p><pre><code data-language=\"shell\">scripts/bwf install-compiler\n" ++
       "scripts/bwf build --target native --entry Hello.bsx --output build/hello\n" ++
       "./build/hello</code></pre>\n" ++
       "<p>Open <code>http://127.0.0.1:8080/</code>. You should see <strong>Hello, Bend!</strong> in the browser. In a separate terminal, run <code>curl -i http://127.0.0.1:8080/</code>. Look for status <code>200</code> at the top and the heading tag after the response headers.</p>"}},
@@ -46,15 +46,15 @@ def premiere_page() -> Book.Chapter:
 
 def philosophie() -> Book.Chapter:
   Book.Chapter{Api.ChapterSlugSegment{"philosophie", Unit{}}, "What the build checks",
-    "A Journal link, the route that receives it and the value behind the link all have types. Here is where those types come from.", [
+    "Suppose we change the address of an article. How do we find the links that still point to the old address? We’ll use a link from the Journal to see which mistakes the build can catch.", [
     Book.Section{"pourquoi", "Start with the declaration", Html.Trusted{
-      "<p>OpenAPI is an input to Bwf. If a response needs another field, add it to the schema first. The next build points out the Bend code that still constructs the old response. FastAPI also uses a schema for responses, generated from Python types.</p><p><a class=\"\" href=\"https://fastapi.tiangolo.com/tutorial/response-model/\">FastAPI response models</a></p>"}},
+      "<p>Start in the OpenAPI file. This is where Bwf reads the paths, parameters and response shapes for your app. Try adding a required field to a response schema. The next build will show you where a controller still constructs a response without that field.</p><p><a class=\"\" href=\"https://fastapi.tiangolo.com/tutorial/response-model/\">FastAPI response models</a></p>"}},
     Book.Section{"promesse", "Follow a change to the callers", Html.Trusted{
-      "<p>If a route gains a required parameter, look for the views that build its links. If a migration drops a column, look for the TypedSQL queries that read it. Those are build errors. A change to a BSX component signature can also show up in the views that call it.</p>\n" ++
+      "<p>Look at the link below. The view already has a slug of the type declared in OpenAPI. Give its route another required parameter and the next build will lead you back to this link. You can follow other changes the same way. Drop a column and the query that selects it needs attention. Change a component’s arguments and its callers need updating.</p>\n" ++
       "<p>Here <code>slug</code> is already a Bend value of the type declared in OpenAPI.</p>\n" ++
       "<pre><code data-language=\"bsx\">&lt;a href={url(\"/article/{slug}\")}&gt;{title}&lt;/a&gt;</code></pre>"}},
     Book.Section{"frontieres", "Handle input that arrives at runtime", Html.Trusted{
-      "<p>A request still arrives with text in its path and query. The route decoder checks that text when the request arrives. The controller still has to load the article and decide whether the current reader can edit it.</p>\n" ++
+      "<p>Now paste an address into the browser yourself. That slug arrived as text. The router has to decode it on this request, and only the application can tell whether an article exists at that address or whether you may edit it.</p>\n" ++
       "<p>In this BSX fragment, <code>raw_slug</code> comes from the database. If conversion fails, the Journal displays the title as plain text.</p>\n" ++
       "<pre><code data-language=\"bsx\">converted = Api.make_ArticleSlug(raw_slug)\n" ++
       "match converted:\n" ++
@@ -70,13 +70,13 @@ def philosophie() -> Book.Chapter:
 
 def routage() -> Book.Chapter:
   Book.Chapter{Api.ChapterSlugSegment{"routage", Unit{}}, "Route a request and link to it",
-    "Open the starter from the installation chapter. We’ll rename its home operation first, then use an item route to see how Bwf checks a link with an ID.", [
+    "Let’s rename the home operation in the project you created during installation. Its URL will stay the same. The compiler will show us which names depend on the operation.", [
     Book.Section{"pourquoi", "Rename the home operation", Html.Trusted{
-      "<p>Open <code>my-site/openapi.yaml</code>. Under <code>GET /</code>, change <code>operationId: home</code> to <code>operationId: welcome</code>. From <code>my-site</code>, run <code>../bwf/scripts/bwf check</code>.</p>\n" ++
+      "<p>In <code>my-site/openapi.yaml</code>, find the GET for <code>/</code>. Change <code>operationId: home</code> to <code>operationId: welcome</code> and save the file. Now run <code>../bwf/scripts/bwf check</code> from <code>my-site</code>.</p>\n" ++
       "<p>The first error points to <code>OnHome</code> in <code>RouteBindings.bend</code>. Rename it to <code>OnWelcome</code> and check again. Now the compiler points to <code>Api.HomeResponse</code> in <code>Controller/Home.bend</code>. Change it to <code>Api.WelcomeResponse</code> and use <code>Api.Welcome200</code> for the response. Run the check once more. It passes, and the URL is still <code>/</code>.</p>\n" ++
       "<p><a class=\"\" href=\"https://docs.djangoproject.com/en/5.2/topics/http/urls/\">Django URL dispatcher</a></p>"}},
     Book.Section{"operation", "Declare an item route", Html.Trusted{
-      "<p>Here’s the contract for an item page. It accepts IDs from 1 to 1000. Put the range on <code>id</code> in the parameter schema. The operation ID <code>item</code> gives the generated builder its name, <code>Api.url_item</code>.</p>\n" ++
+      "<p>Suppose each item has a numeric ID. Our example reserves 1 through 1000, so we’ll put those bounds on the path parameter in the contract below. Notice the name <code>item</code> on the GET. We’ll use the builder generated from that name in a moment.</p>\n" ++
       "<pre><code data-language=\"yaml\">paths:\n" ++
       "  /items/{id}:\n" ++
       "    get:\n" ++
@@ -86,7 +86,7 @@ def routage() -> Book.Chapter:
       "      responses:\n" ++
       "        '200': {description: Item found, content: {text/plain: {schema: {type: string}}}}</code></pre>"}},
     Book.Section{"url", "Build the link in a view", Html.Trusted{
-      "<p>Import the generated contract as <code>Api</code>. In this view, <code>{id}</code> uses the function argument. If <code>id</code> represents 42, the link points to <code>/items/42</code>.</p>\n" ++
+      "<p>With the contract imported as <code>Api</code>, read the view below as a link to one particular item. The braces refer to the <code>id</code> passed to the function. Give it item 42 and the address in the rendered anchor is <code>/items/42</code>.</p>\n" ++
       "<p>You can call <code>Api.url_item</code> in Bend code too. In BSX, a link uses GET and a form uses its declared method. Add <code>?page={current_page}</code> to supply the query key <code>page</code> from <code>current_page</code>. When the variable is called <code>page</code>, you can write <code>?{page}</code>. Pass <code>None{}</code> for an optional key you want to omit.</p>\n" ++
       "<pre><code data-language=\"bsx\">def item_link(id: Api.ItemId) -&gt; Html.Html:\n" ++
       "  &lt;a href={url(\"/items/{id}\")}&gt;View item&lt;/a&gt;</code></pre>"}},
@@ -113,15 +113,15 @@ def routage() -> Book.Chapter:
 
 def controleurs() -> Book.Chapter:
   Book.Chapter{Api.ChapterSlugSegment{"controleurs", Unit{}}, "Controllers and typed responses",
-    "A health check and an article write have different arguments. The OpenAPI operation supplies Bend with the signature for each one.", [
+    "We’ll start with a health check. When a client asks whether the Journal is running, our action only needs to send back the word “ok”.", [
     Book.Section{"pourquoi", "The action belongs to an operation", Html.Trusted{
-      "<p>IHP actions use a controller context. In Bwf, the route chooses the context type. A public operation can take configuration alone. A route that requires an account receives a different type, and its set of responses comes from its own declaration.</p><p><a class=\"\" href=\"https://ihp.digitallyinduced.com/Guide/controller.html\">IHP controllers</a></p>"}},
+      "<p>First find the health operation in the OpenAPI file. Its declaration tells Bend what the action will receive and which responses it can send. A health check can take the application configuration alone. Later, when we write an action for a signed-in reader, the signature will give us their account as well.</p><p><a class=\"\" href=\"https://ihp.digitallyinduced.com/Guide/controller.html\">IHP controllers</a></p>"}},
     Book.Section{"signature", "Read the generated signature", Html.Trusted{
-      "<p><code>Api.Handler(op)</code> takes the operation as an argument to the type. Once Bend has <code>op</code>, it knows which context, path values, query and body the function receives. It also knows the return type. The health check has only configuration and a response that carries text.</p>\n" ++
+      "<p>Start by reading the return type on the action below. The word “ok” is the body of the 200 response declared for the health operation. This action only takes the configuration. For another <code>op</code>, <code>Api.Handler(op)</code> picks up that operation’s context, path arguments, query, body and return type.</p>\n" ++
       "<pre><code data-language=\"bend\">def action(config: Controller.Config) -&gt; IO(Api.HealthResponse):\n" ++
       "  IO.pure(Api.HealthResponse, Api.Health200{\"ok\"})</code></pre>"}},
     Book.Section{"brancher", "Add the action to the route table", Html.Trusted{
-      "<p>Use <code>Api.mount(~handler)</code> to pass the generated router a closed template. In <code>handler</code>, match the operation and give each case its action. The case for <code>Api.OnHealth{}</code> uses <code>HealthCheck.action</code>. If you add an operation in the YAML, the match needs a new case.</p>\n" ++
+      "<p>Having written the action, we still need to tell the router where to find it. Look for the <code>Api.OnHealth{}</code> case in <code>handler</code> below. Its right-hand side is our function. Mount the closed template with <code>Api.mount(~handler)</code>. When you add a second operation to the YAML, add a case for it here too.</p>\n" ++
       "<pre><code data-language=\"bend\">def handler(op: Api.Operation) -&gt; Api.Handler(op):\n" ++
       "  match op:\n" ++
       "    case Api.OnHealth{}: HealthCheck.action\n" ++
@@ -142,18 +142,18 @@ def controleurs() -> Book.Chapter:
 
 def vues_bsx() -> Book.Chapter:
   Book.Chapter{Api.ChapterSlugSegment{"vues-bsx", Unit{}}, "Write a BSX view",
-    "Put the markup in a Bend function and pass the values it needs as arguments. The result is an HTML tree.", [
+    "Let’s make a small badge we can use anywhere in the Journal. We’ll give it a label and use it in another view just as we would call a Bend function.", [
     Book.Section{"pourquoi", "Where the markup goes", Html.Trusted{
-      "<p>If you’ve used IHP’s HSX, the placement of these tags will look familiar. The Bwf build turns BSX tags into Bend expressions and then checks them along with the rest of the function.</p><p><a class=\"\" href=\"https://ihp.digitallyinduced.com/Guide/hsx.html\">IHP HSX</a></p>"}},
+      "<p>Create your view in a <code>.bsx</code> file. You can write HTML tags in the body of a Bend function here. When you build the app, Bwf translates the tags into Bend expressions and checks the whole function.</p><p><a class=\"\" href=\"https://ihp.digitallyinduced.com/Guide/hsx.html\">IHP HSX</a></p>"}},
     Book.Section{"composant", "Give the view a signature", Html.Trusted{
-      "<p>In a <code>.bsx</code> file, import the HTML module as <code>Html</code> and the HTTP text module as <code>Text</code>. Give the function its arguments and return an <code>Html.Html</code> value. If a parent view passes the wrong argument, Bend reports the call.</p>\n" ++
+      "<p>Take a look at the call to <code>badge(label)</code> in the second function below. It goes right inside the heading. The first function takes a string and returns <code>Html.Html</code>, so Bend can check that call. In your BSX file, import the HTML module as <code>Html</code> and the HTTP text module as <code>Text</code>.</p>\n" ++
       "<pre><code data-language=\"bsx\">def badge(label: String) -&gt; Html.Html:\n" ++
       "  &lt;span class=\"tag\"&gt;{label}&lt;/span&gt;\n" ++
       "\n" ++
       "def heading(label: String) -&gt; Html.Html:\n" ++
       "  &lt;header&gt;&lt;h1&gt;Items&lt;/h1&gt;{badge(label)}&lt;/header&gt;</code></pre>"}},
     Book.Section{"echappement", "Insert text or a child element", Html.Trusted{
-      "<p>A string inside braces is escaped as text or as an attribute value. With an <code>Html.Html</code> value, the braces can insert a child node. Write <code>{@expression}</code> when you need to mark the expression explicitly as a child.</p>\n" ++
+      "<p>What happens if the label itself contains a tag? Try a string containing angle brackets. BSX escapes strings in both text and attributes. An <code>Html.Html</code> value already represents markup and goes into the tree as a child. You can spell this explicitly as <code>{@expression}</code>.</p>\n" ++
       "<p>Pass <code>&lt;Bend&gt;</code> to the heading. The browser shows the brackets. Validate any URL scheme you accept and sanitize raw markup before inserting it.</p>\n" ++
       "<p>Use the label below to see how the brackets look in the rendered HTML.</p>\n" ++
       "<pre><code data-language=\"bsx\">def title(label: String) -&gt; Html.Html:\n" ++
@@ -173,18 +173,18 @@ def vues_bsx() -> Book.Chapter:
 
 def formulaires() -> Book.Chapter:
   Book.Chapter{Api.ChapterSlugSegment{"formulaires", Unit{}}, "HTML forms and CSRF",
-    "A form is just another request to the Journal. Its field names come from OpenAPI and its CSRF token comes from the reader’s session.", [
+    "When you click Save in the Journal editor, the browser sends the field names along with what you typed. We’ll connect those names to the operation that handles the form.", [
     Book.Section{"pourquoi", "Use the field names from the contract", Html.Trusted{
-      "<p>Django can make widgets from a Form. In BSX you write the inputs yourself. Put their names in the OpenAPI body schema too, so the build can check the names the browser submits.</p><p><a class=\"\" href=\"https://docs.djangoproject.com/en/5.2/topics/forms/\">Django forms</a></p>"}},
+      "<p>Start with the body schema in the OpenAPI file. For each value you want to send, give the input in your BSX view the corresponding <code>name</code>. Now the build can check your form against the operation that receives it.</p><p><a class=\"\" href=\"https://docs.djangoproject.com/en/5.2/topics/forms/\">Django forms</a></p>"}},
     Book.Section{"contrat", "Connect the form to a typed operation", Html.Trusted{
-      "<p>For a form POST, declare an <code>application/x-www-form-urlencoded</code> body. In the view, use a literal method and build the action with <code>url(…)</code>. With a closed schema, a field name absent from the contract is a build error. On submission, the decoder reads the form values and passes the generated record to the action.</p>\n" ++
+      "<p>Look at the input called <code>title</code> in the example. Follow the form’s POST destination to the OpenAPI operation and declare the field in its <code>application/x-www-form-urlencoded</code> body. With a closed schema, a misspelling in the view is a build error. Leave the method literal and build the address with <code>url(…)</code>. When a reader submits the form, the action receives the decoded record.</p>\n" ++
       "<pre><code data-language=\"bsx\">&lt;form method=\"post\" action={url(\"/items/{id}\")}&gt;\n" ++
       "  &lt;label&gt;Title &lt;input name=\"title\" required /&gt;&lt;/label&gt;\n" ++
       "  &lt;button type=\"submit\"&gt;Save&lt;/button&gt;\n" ++
       "&lt;/form&gt;</code></pre>\n" ++
       "<p>A form using GET sends its named fields in the URL query.</p>"}},
     Book.Section{"csrf", "Look for the hidden input", Html.Trusted{
-      "<p>Open the Journal editor while signed in and look at the form in the inspector. Bwf has added a hidden <code>_csrf</code> input to the local POST form. The cookie identifies the session and the input carries that session’s token. A mismatch returns 403 before the action runs.</p>\n" ++
+      "<p>Sign in, open the editor and inspect the form in your browser. There’s an input called <code>_csrf</code> that you didn’t write in the template. Bwf added it when it rendered this local POST form. On submission it checks that value against the session identified by the cookie. A mismatch gives you 403 before your action runs.</p>\n" ++
       "<p>This is the input the browser sees. Bwf fills in the value when it renders the form.</p>\n" ++
       "<pre><code data-language=\"bsx\">&lt;input type=\"hidden\" name=\"_csrf\" value=\"session-generated-token\"&gt;</code></pre>"}},
     Book.Section{"valider", "Structure and business validation", Html.Trusted{
@@ -195,7 +195,22 @@ def formulaires() -> Book.Chapter:
 
 def validation() -> Book.Chapter:
   Book.Chapter{Api.ChapterSlugSegment{"validation", Unit{}}, "Validation and error responses",
-    "Follow registration in the Journal from checking a username to displaying the error in the form.", [
+    "Try submitting three spaces as an article title. We’ll see where the Journal catches that mistake, then follow a registration error all the way back to its field in the form.", [
+    Book.Section{"pourquoi", "What the action receives", Html.Trusted{
+      "<p>The decoder can give the action a string and still leave a little work to do. We want an article title that has something in it after trimming. The action has the value in hand and can make that decision before it saves the article.</p><p><a class=\"\" href=\"https://docs.djangoproject.com/en/5.2/topics/forms/\">Django form validation</a></p>"}},
+    Book.Section{"title-schema", "What the contract accepts", Html.Trusted{
+      "<p>Read the schema as a client sending the request. You need a key named <code>title</code> and a string of 1 to 200 characters. A title consisting of three spaces meets those conditions.</p>\n" ++
+      "<p>A misspelled field is different. Send <code>titel</code> and this schema rejects the object. The required key is missing and additional properties are disallowed. The same rules apply to a request sent directly to the server.</p>\n" ++
+      "<pre><code data-language=\"yaml\">type: object\n" ++
+      "additionalProperties: false\n" ++
+      "required: [title]\n" ++
+      "properties:\n" ++
+      "  title: {type: string, minLength: 1, maxLength: 200}</code></pre>"}},
+    Book.Section{"trim-title", "What’s left after trimming?", Html.Trusted{
+      "<p>Keep the submitted draft available while you check it. Run the two lines below with the three spaces as <code>raw_title</code>. The cleaned string has length zero, so <code>empty</code> is true.</p>\n" ++
+      "<p>At this point return the error declared by the operation. The reader can correct the draft. With a nonempty title, use the trimmed value for the write.</p>\n" ++
+      "<pre><code data-language=\"bend\">clean_title = String.trim(raw_title)\n" ++
+      "empty = String.is_empty(clean_title)</code></pre>"}},
     Book.Section{"structure", "Declare a response for invalid input", <>
       <p>In <code>examples/canonical/openapi.yaml</code>, POST <code>/register</code> takes a URL-encoded form. Bwf generates <code>Api.Registration</code> from the schema and decodes the request before calling the controller. A missing required field can produce a <code>422</code> with a <code>text/plain</code> body before the controller runs.</p>
       <p>Declare a <code>422</code> HTML response for decoded values that fail a rule in the controller. With <code>x-bwf-htmx: true</code>, Bwf also generates a constructor for returning the form fragment.</p>
@@ -252,16 +267,18 @@ def validation() -> Book.Chapter:
     </>},
     Book.Section{"conflits", "Handle a conflict at write time", <>
       <p>Two concurrent registration requests can both check that a name is available. The PostgreSQL uniqueness constraint decides which insert succeeds. The Journal uses <code>ON CONFLICT DO NOTHING RETURNING id</code> and returns <code>409</code> if the username or email address is already in use.</p>
-    </>}
+    </>},
+    Book.Section{"exemple-journal", "Try it in the Journal", Html.Trusted{
+      "<a class=\"\" href=\"/chapitres/journal#comptes\">Register two readers</a>"}}
   ]}
 
 def json() -> Book.Chapter:
   Book.Chapter{Api.ChapterSlugSegment{"json", Unit{}}, "Serve JSON from an OpenAPI contract",
-    "Write the JSON shape in OpenAPI. The build gives the controller Bend values to construct and gives the router codecs for the wire format.", [
+    "A client asks the Journal for JSON. What should the action return? We’ll start with the response in the OpenAPI file and construct a value of that shape in Bend.", [
     Book.Section{"pourquoi", "Pick the response in Bend", Html.Trusted{
-      "<p>FastAPI’s Python response models describe and validate outgoing data. In Bwf, each declared status and content type gets a Bend response constructor. Choose the constructor for the result you have. The compiler checks the payload against that constructor.</p><p><a class=\"\" href=\"https://fastapi.tiangolo.com/tutorial/response-model/\">FastAPI response models</a></p>"}},
+      "<p>Find the status code and content type you want to return in the operation. Bwf generates a Bend constructor for that response. Use it in your action and the compiler will check the value you put inside.</p><p><a class=\"\" href=\"https://fastapi.tiangolo.com/tutorial/response-model/\">FastAPI response models</a></p>"}},
     Book.Section{"contrat", "Import the JSON schema", Html.Trusted{
-      "<p>Use a local OpenAPI 3.0.x or 3.1.x document. The build follows supported local references. The field names in the schema are what the generated encoder writes and what the decoder reads.</p>\n" ++
+      "<p>Start with a local OpenAPI 3.0.x or 3.1.x file. Give the fields the names you want clients to see in JSON. The decoder looks for those names on input and the encoder writes them on output. The build can follow supported references to definitions in local files.</p>\n" ++
       "<pre><code data-language=\"yaml\">type: object\n" ++
       "additionalProperties: false\n" ++
       "required: [title]\n" ++
@@ -269,7 +286,7 @@ def json() -> Book.Chapter:
       "  title: {type: string}\n" ++
       "  archived: {type: boolean}</code></pre>"}},
     Book.Section{"action", "Read the body and return a response", Html.Trusted{
-      "<p>In this example, <code>title</code> is a string and is required. The boolean can be absent. Sending the wrong type or leaving out the title fails decoding. For the response, use the generated variant for the status and content type you want.</p>\n" ++
+      "<p>Try leaving out the boolean in this object. It’s optional. Leave out the title instead and the decoder rejects the request. It also checks that the title is a string. On the way out, pick the generated response constructor for the status and content type your action is returning.</p>\n" ++
       "<p>The Journal puts the article list directly into its generated response constructor.</p>\n" ++
       "<pre><code data-language=\"bend\">Api.Articles200{articles}</code></pre>"}},
     Book.Section{"sortie", "Tell a missing key from JSON null", Html.Trusted{
@@ -287,22 +304,22 @@ def json() -> Book.Chapter:
   ]}
 
 def migrations() -> Book.Chapter:
-  Book.Chapter{Api.ChapterSlugSegment{"migrations", Unit{}}, "Database migrations",
-    "Add a SQL file when the schema changes. The Journal uses those same files to prepare its build database and to bring a running database up to date.", [
-    Book.Section{"pourquoi", "Read the SQL that will run", Html.Trusted{
-      "<p>Django can generate a migration after it compares models with its migration state. Bwf reads the SQL you write. When the change adds a PostgreSQL constraint or backfills a column, the change itself is in the file you review.</p><p><a class=\"\" href=\"https://docs.djangoproject.com/en/5.2/topics/migrations/\">Django migrations</a></p>"}},
-    Book.Section{"schema", "Rebuild the schema in order", Html.Trusted{
-      "<p>Open <code>examples/canonical/Migrations/</code> to see the Journal’s sequence. A fresh database runs the files in order. A database with data continues from its recorded migrations. TypedSQL also reads the schema produced by this sequence.</p>\n" ++
-      "<p>Here an accounts table asks PostgreSQL for a unique email address.</p>\n" ++
+  Book.Chapter{Api.ChapterSlugSegment{"migrations", Unit{}}, "Add a column to the Journal",
+    "We’d like to give each article a short summary. There are already articles in the Journal, written before anyone thought to ask for a summary. Let’s add a column they can leave empty.", [
+    Book.Section{"pourquoi", "Find the existing schema", Html.Trusted{
+      "<p>Open <code>examples/canonical/Migrations/</code> in your workshop checkout. There’s a file called <code>007_journal_schema.sql</code>. If you wondered where 001 went, take a look inside 007. It can build the schema for a fresh database and it also contains upgrade logic for earlier Journal installations.</p><p><a class=\"\" href=\"https://docs.djangoproject.com/en/5.2/topics/migrations/\">Django migrations</a></p>"}},
+    Book.Section{"schema", "Read a table definition", Html.Trusted{
+      "<p>A migration contains ordinary PostgreSQL statements. For instance, the small table below gives an account an ID and requires an email. Try reading the declaration of <code>articles</code> in 007 the same way. Which fields must an author fill in, and which ones have defaults?</p>\n" ++
+      "<p>On a fresh database, Bwf runs the migration files in order. TypedSQL checks its queries against the schema those files produce.</p>\n" ++
       "<pre><code data-language=\"sql\">CREATE TABLE accounts (\n" ++
       "  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n" ++
       "  email text NOT NULL UNIQUE\n" ++
       ");</code></pre>"}},
-    Book.Section{"ajouter", "Use the next filename", Html.Trusted{
-      "<p>Pick the next unused number. Once a database has applied a migration, put any correction in a new file. If you are adding a requirement on an existing column, backfill the old rows before adding the constraint.</p>\n" ++
+    Book.Section{"ajouter", "Write the next migration", Html.Trusted{
+      "<p>In a workshop checkout where 007 is the latest migration, create <code>008_article_summary.sql</code> beside it. Put the statement below in the file. Once it’s applied, the old articles will have a null summary. If you decide to require one later, give those rows a value before you add <code>NOT NULL</code>. Keep 007 as it was. A database that has already recorded it won’t run it again.</p>\n" ++
       "<pre><code data-language=\"sql\">ALTER TABLE articles ADD COLUMN summary text;</code></pre>"}},
-    Book.Section{"appliquer", "Check the database that ran the migration", Html.Trusted{
-      "<p>Point <code>DATABASE_URL</code> at the intended database before you run the command. Then inspect its migration ledger. Run it twice and the same file should appear once. The runner wraps the statements in a transaction.</p>\n" ++
+    Book.Section{"appliquer", "Run it twice", Html.Trusted{
+      "<p>Set <code>DATABASE_URL</code> to the database for your workshop. Run the two commands below from the checkout. You should find the new filename in <code>bwf_migrations</code>. Run them again. You’ll still see one entry for 008. Bwf runs the migration in a transaction and uses the ledger to tell which files it has already applied.</p>\n" ++
       "<pre><code data-language=\"shell\">scripts/bwf migrate\n" ++
       "psql \"$DATABASE_URL\" -c 'SELECT name FROM bwf_migrations ORDER BY name'</code></pre>"}},
     Book.Section{"exemple-journal", "Try it in the Journal", Html.Trusted{
@@ -311,11 +328,11 @@ def migrations() -> Book.Chapter:
 
 def sql_type() -> Book.Chapter:
   Book.Chapter{Api.ChapterSlugSegment{"sql-type", Unit{}}, "TypedSQL",
-    "Write SQL where the Bend code needs it. During the build, PostgreSQL describes the query so Bwf can generate its parameter and result types.", [
+    "Let’s read a row from PostgreSQL in a Bend function. We can write the query next to the code that uses it and have the build check the fields we get back.", [
     Book.Section{"pourquoi", "Let PostgreSQL describe the query", Html.Trusted{
-      "<p>IHP does this for Haskell. Bwf does it for SQL bindings inside Bend. If you select into a named record, PostgreSQL supplies the column labels and types and Bwf checks them against the record. The action can use the decoded record directly.</p><p><a class=\"\" href=\"https://ihp.digitallyinduced.com/Guide/typed-sql.html\">IHP TypedSQL</a></p>"}},
+      "<p>Start with the columns you want in your result. During the build PostgreSQL describes their types and labels. For a query returning a named Bend record, Bwf checks that description against the record so the action can use the result directly.</p><p><a class=\"\" href=\"https://ihp.digitallyinduced.com/Guide/typed-sql.html\">IHP TypedSQL</a></p>"}},
     Book.Section{"parametres", "Bind a value to the query", Html.Trusted{
-      "<p>The build prepares the statement against a database set up from your migrations. PostgreSQL resolves the names, expressions and parameter types. Bwf uses that description to write the Bend binding.</p>\n" ++
+      "<p>Read the query below with the migrated database in mind. At build time Bwf asks PostgreSQL to prepare the statement against that schema. PostgreSQL resolves the names, expressions and parameter types. Bwf can then generate a Bend binding for this particular statement.</p>\n" ++
       "<pre><code data-language=\"typedsql\">title &lt;- sql(database) \"\"\"\n" ++
       "  SELECT title\n" ++
       "  FROM articles\n" ++
@@ -323,7 +340,7 @@ def sql_type() -> Book.Chapter:
       "\"\"\"</code></pre>\n" ++
       "<p>Inside <code>do IO&lt;…&gt;</code>, pass <code>slug</code> as a bound parameter as shown. In a function with a supported controller context, <code>sql</code> can get its connection from the application.</p>"}},
     Book.Section{"projection", "Read the result as a scalar, tuple or record", Html.Trusted{
-      "<p>One selected column gives you a scalar per row. Several give you a tuple, or you can use <code>as RecordName</code> to match the SQL labels to record fields. If two columns have the same name, give them distinct aliases.</p>\n" ++
+      "<p>Start with a single selected column and each row gives you a scalar. Add a second column and you can read the pair as a tuple. For a named record, use <code>as RecordName</code> and match its fields with the SQL column labels. When a join gives you two columns called <code>id</code>, give each its own alias.</p>\n" ++
       "<p>A unique lookup can return <code>Maybe</code> for a missing row. A nullable column has a separate <code>Maybe</code> for its value. An ungrouped <code>COUNT(*)</code> can return one value. A query with no narrow cardinality gives the action a list.</p>\n" ++
       "<pre><code data-language=\"typedsql\">type ArticleTitle is Data:\n" ++
       "  ArticleTitle{id: String, title: String}\n" ++
@@ -345,9 +362,9 @@ def sql_type() -> Book.Chapter:
 
 def relations_sql() -> Book.Chapter:
   Book.Chapter{Api.ChapterSlugSegment{"relations-sql", Unit{}}, "Relationships, joins and SQL projections",
-    "To print the author’s name on an article card, join the two tables in SQL and give the result a label the Bend record understands.", [
+    "An article card shows a headline and the name of the person who wrote it. Let’s fetch the two together and pass the result to the view.", [
     Book.Section{"pourquoi", "Read the join in the query", Html.Trusted{
-      "<p>Rails associations provide a way to walk from a record to its related records. In the Journal query, write the join and the columns you want. TypedSQL checks the types of those result columns.</p><p><a class=\"\" href=\"https://guides.rubyonrails.org/association_basics.html\">Rails Active Record associations</a></p>"}},
+      "<p>Join the article to its author in the query. Select just the fields your card needs and give each result column the label expected by the Bend record. TypedSQL checks that the column types fit.</p><p><a class=\"\" href=\"https://guides.rubyonrails.org/association_basics.html\">Rails Active Record associations</a></p>"}},
     Book.Section{"auteur", "Join an article to its author", Html.Trusted{
       "<p>A foreign key points to a row in another table. Add <code>NOT NULL</code> when that relationship is required. An inner join drops articles with no match. A left join keeps them, so even a right-side column declared <code>NOT NULL</code> can come back as SQL null.</p>\n" ++
       "<p>This inner join selects the author’s username for each article it finds.</p>\n" ++
@@ -356,10 +373,10 @@ def relations_sql() -> Book.Chapter:
       "JOIN users AS u ON u.id = a.author_id;</code></pre>"}},
     Book.Section{"favoris", "Store who favorited which article", Html.Trusted{
       "<p>Use a join table with a key on the pair of IDs. A second add for the same pair cannot create another row. To find out whether the current reader added an article, use <code>EXISTS</code> in its projection.</p>\n" ++
-      "<p>The Journal uses text IDs for both sides of this pair.</p>\n" ++
-      "<pre><code data-language=\"sql\">CREATE TABLE article_saves (\n" ++
-      "  user_id text REFERENCES users(id),\n" ++
-      "  article_id text REFERENCES articles(id),\n" ++
+      "<p>The Journal uses UUIDs for both sides of this pair.</p>\n" ++
+      "<pre><code data-language=\"sql\">CREATE TABLE article_favorites (\n" ++
+      "  user_id uuid REFERENCES users(id) ON DELETE CASCADE,\n" ++
+      "  article_id uuid REFERENCES articles(id) ON DELETE CASCADE,\n" ++
       "  PRIMARY KEY (user_id, article_id)\n" ++
       ");</code></pre>"}},
     Book.Section{"lire", "Give the result column a record field name", Html.Trusted{
@@ -372,16 +389,16 @@ def relations_sql() -> Book.Chapter:
   ]}
 
 def transactions_sql() -> Book.Chapter:
-  Book.Chapter{Api.ChapterSlugSegment{"transactions-sql", Unit{}}, "Transactions and SQL sessions",
-    "When two writes need to commit together, put both in a SQL session and run it inside one transaction.", [
-    Book.Section{"pourquoi", "Choose when the database commits", Html.Trusted{
-      "<p>Django’s atomic block sets a transaction boundary. In Bwf, put the operations in a <code>Sql.Session</code> and give that session to the transaction runner. A helper can return a session and leave the caller to choose when to run it.</p><p><a class=\"\" href=\"https://docs.djangoproject.com/en/5.2/topics/db/transactions/\">Django transactions</a></p>"}},
-    Book.Section{"frontiere", "Run a group of statements on one connection", Html.Trusted{
-      "<p>A standalone SQL block in <code>do IO&lt;…&gt;</code> has its own transaction. If a second statement needs the result of the first and both must commit together, use <code>do Sql.Session&lt;A&gt;</code>. Run it with <code>Sql.transaction(A, pool, action)</code>.</p>\n" ++
-      "<p>This call uses an open pool and the session defined below.</p>\n" ++
+  Book.Chapter{Api.ChapterSlugSegment{"transactions-sql", Unit{}}, "Running two queries in one transaction",
+    "In the example below, the first query returns an email address. The second counts the articles written by the account at that address. Follow the value called email from one query into the other.", [
+    Book.Section{"pourquoi", "Keep the queries together", Html.Trusted{
+      "<p>Use a <code>Sql.Session</code> when several steps belong on the same connection. It’s fine for a helper to return a session. The helper describes the work, and its caller decides which other steps should commit along with it.</p><p><a class=\"\" href=\"https://docs.djangoproject.com/en/5.2/topics/db/transactions/\">Django transactions</a></p>"}},
+    Book.Section{"frontiere", "Start the transaction", Html.Trusted{
+      "<p>Two SQL blocks in <code>do IO&lt;…&gt;</code> would each get a transaction of their own. If the second one failed after the first had written a row, that row would still be there. Instead, put the steps in <code>do Sql.Session&lt;A&gt;</code> and run the whole thing with <code>Sql.transaction(A, pool, action)</code>.</p>\n" ++
+      "<p>Here we already have a pool. The function in the next section supplies the session.</p>\n" ++
       "<pre><code data-language=\"bend\">Sql.transaction(Sql.Integer, pool, author_article_count())</code></pre>"}},
-    Book.Section{"session", "Read a value from the first query", Html.Trusted{
-      "<p>The session holds the steps you want to run on the connection.</p><p>The SQL binding inside it yields the value. The outer call yields <code>IO(Sql.Outcome(A))</code>. An unhandled failure rolls back the transaction. Call <code>Sql.Session.fail(A, message)</code> to abort it explicitly. Independent statements can also run as a typed pipeline.</p>\n" ++
+    Book.Section{"session", "Follow the email address", Html.Trusted{
+      "<p>Read the line beginning <code>email &lt;-</code>. For this little example it selects a literal, so we know exactly what it will return. In the next query, <code>${email}</code> is a bound parameter. Try substituting the address of an author in your own Journal in that first line.</p><p>Within the session you can use the integer count directly. Outside it you get <code>IO(Sql.Outcome(A))</code>, since running the transaction can fail. An unhandled failure rolls back the transaction. To ask for a rollback yourself, use <code>Sql.Session.fail(A, message)</code>.</p>\n" ++
       "<pre><code data-language=\"typedsql\">def author_article_count() -&gt; Sql.Session&lt;Sql.Integer&gt;:\n" ++
       "  do Sql.Session&lt;Sql.Integer&gt;:\n" ++
       "    email &lt;- sql \"\"\"SELECT 'reader@example.test'::text\"\"\"\n" ++
@@ -390,34 +407,34 @@ def transactions_sql() -> Book.Chapter:
       "      JOIN users ON users.id = articles.author_id\n" ++
       "      WHERE users.email = ${email}\n" ++
       "    \"\"\"\n" ++
-      "    return count</code></pre><p>In <code>author_article_count()</code>, the first query produces a <code>String</code> and the second uses it as a bound value. Call <code>Sql.transaction(Sql.Integer, pool, author_article_count())</code> to run both.</p>"}},
-    Book.Section{"savepoint", "Keep the outer transaction open after a failure", Html.Trusted{
-      "<p>Use <code>Sql.Session.transaction(A, action)</code> to enclose a step in a savepoint. It rolls back to that point and propagates an error. Use <code>Sql.Session.attempt(A, action)</code> if your caller needs the inner outcome and can recover. The outer transaction owns the commit.</p>\n" ++
-      "<p>This update runs under a savepoint in a <code>Sql.Session</code>.</p>\n" ++
+      "    return count</code></pre><p>Here the second statement needs the first one’s result. For independent statements you can also use a typed pipeline.</p>"}},
+    Book.Section{"savepoint", "Recover from one failed step", Html.Trusted{
+      "<p>Imagine one update is optional. If you need to inspect its failure and carry on, wrap the update in <code>Sql.Session.attempt(A, action)</code>. That gives you its outcome after rolling the failed step back to a savepoint. <code>Sql.Session.transaction(A, action)</code> also uses a savepoint, but propagates the error. A successful inner step still depends on the outer commit.</p>\n" ++
+      "<p>Inside a session the optional update looks like this.</p>\n" ++
       "<pre><code data-language=\"bend\">result &lt;- Sql.Session.attempt(Sql.Integer, Sql.execute(Sql.Integer, update))</code></pre>"}},
     Book.Section{"exemple-journal", "See database writes in the Journal", Html.Trusted{
       "<a class=\"\" href=\"/chapitres/journal#favoris\">Save a favorite article</a>"}}
   ]}
 
 def pagination() -> Book.Chapter:
-  Book.Chapter{Api.ChapterSlugSegment{"pagination", Unit{}}, "Page through a filtered list",
-    "Notice what stays in the address when you click Next in the Journal. It keeps the tag and changes the page.", [
-    Book.Section{"pourquoi", "Count one row past the page", Html.Trusted{
-      "<p>Django’s Paginator has page counts and navigation. The Journal only needs to know whether there is a next page. It asks for one extra result. If the query needs to scale past large offsets, a cursor is another way to keep a position in the list.</p><p><a class=\"\" href=\"https://docs.djangoproject.com/en/5.2/topics/pagination/\">Django pagination</a></p>"}},
-    Book.Section{"query", "Put the selection in the GET", Html.Trusted{
-      "<p>Declare the page number and each filter in the operation’s query parameters. The generated record tells you which values were supplied. Set the default and cap the page number to keep the offset within the range your application supports.</p>\n" ++
-      "<p>Here <code>page</code> has a minimum and a maximum.</p>\n" ++
+  Book.Chapter{Api.ChapterSlugSegment{"pagination", Unit{}}, "Where the Next link comes from",
+    "Look at LIMIT 11 in the query below. A page in the Journal only has room for ten articles. We’ll use the extra article to answer one question before we send the page to the browser.", [
+    Book.Section{"pourquoi", "Take one more than you need", Html.Trusted{
+      "<p>Say there are twenty articles under the same tag. The first page takes ten. We’d like to draw a Next link there and leave it off the second page. We could count all twenty matches, but the view only needs to know whether there’s one more. A cursor can also be useful if the list grows large.</p><p><a class=\"\" href=\"https://docs.djangoproject.com/en/5.2/topics/pagination/\">Django pagination</a></p>"}},
+    Book.Section{"query", "Read the page number", Html.Trusted{
+      "<p>Open the tag in a tab and look at the query string. The operation has an optional <code>page</code> as well as a tag. Both go into the generated query record. When the client leaves the page out, pick the default in the action. Give it a maximum too, since this value determines how many rows the database skips.</p>\n" ++
+      "<p>Here we accept a page number from zero to one thousand.</p>\n" ++
       "<pre><code data-language=\"yaml\">name: page\n" ++
       "in: query\n" ++
       "schema: {type: integer, minimum: 0, maximum: 1000}</code></pre>"}},
-    Book.Section{"requete", "Keep ties in a predictable order", Html.Trusted{
-      "<p>Sort by the date and then by a unique ID. Read eleven rows and show ten. The eleventh row tells the view to include Next. Inserts can shift which rows fall on an offset page. If you use a cursor, include both the date and the ID.</p>\n" ++
-      "<p>This is the end of the Journal’s offset query.</p>\n" ++
+    Book.Section{"requete", "Try it with twenty articles", Html.Trusted{
+      "<p>Read <code>OFFSET 10</code> first. It skips articles one to ten. That leaves ten rows to return, even though we asked for eleven. Now suppose there’s a twenty-first article. The query returns eleven rows this time. Keep that last row out of the list and draw Next.</p>\n" ++
+      "<p>The ID in the sort order breaks ties between articles with the same timestamp. An insert between clicks can still move a row across an offset boundary. If you switch to a cursor, include the date and ID.</p>\n" ++
       "<pre><code data-language=\"sql\">ORDER BY created_at DESC, id DESC\n" ++
       "LIMIT 11 OFFSET 10</code></pre>"}},
-    Book.Section{"lien", "Keep the tag when the page changes", Html.Trusted{
-      "<p>Use the current selection when you build the Next URL. The new value is the page number. Open the link in another tab to see whether it still opens on the same tag.</p>\n" ++
-      "<p>The Journal’s home operation takes an optional tag and page. This example assumes the menu’s values are in scope.</p>\n" ++
+    Book.Section{"lien", "Carry the tag into the link", Html.Trusted{
+      "<p>Build the link with the tag you read from this GET and the new page number. Try copying its address and opening it in a different tab. You should land on the same slice of the same tag, even in a tab that never opened the first page.</p>\n" ++
+      "<p>In this view the selected tag and next page are already in scope. Watch where each goes in the call to <code>url</code>.</p>\n" ++
       "<pre><code data-language=\"bsx\">&lt;a href={url(\"/?tag={selected}&amp;page={next_page}\")}&gt;Next&lt;/a&gt;</code></pre>"}},
     Book.Section{"exemple-journal", "Try the feed in the Journal", Html.Trusted{
       "<a class=\"\" href=\"/chapitres/journal#flux-global\">Filter and paginate the feed</a><a class=\"\" href=\"/chapitres/journal#favoris\">Save a favorite article</a>"}}
@@ -425,15 +442,15 @@ def pagination() -> Book.Chapter:
 
 def sessions() -> Book.Chapter:
   Book.Chapter{Api.ChapterSlugSegment{"sessions", Unit{}}, "Sessions and cookie context",
-    "A health check can run without a session. A write to somebody’s account needs an authenticated context. Set that per operation in OpenAPI.", [
+    "A visitor can read the Journal before they sign in. By the time they save an article, the action needs to know which account is writing. We’ll choose what each route receives.", [
     Book.Section{"pourquoi", "Choose what the handler receives", Html.Trusted{
-      "<p>Django adds session data to the request with middleware. Bwf puts the access requirement in the generated handler signature. The route decides whether to look for a session, create one for an anonymous reader, or require an account.</p><p><a class=\"\" href=\"https://docs.djangoproject.com/en/5.2/topics/http/sessions/\">Django sessions</a></p>"}},
+      "<p>Look at the access setting on the operation in OpenAPI. It determines whether Bwf looks for a session, starts one for an anonymous reader, or requires a signed-in account. You’ll see that choice in the generated handler signature.</p><p><a class=\"\" href=\"https://docs.djangoproject.com/en/5.2/topics/http/sessions/\">Django sessions</a></p>"}},
     Book.Section{"acces", "Read x-bwf-access", Html.Trusted{
-      "<p>With <code>public</code>, the action gets configuration. <code>visitor</code> can read an existing session. <code>session</code> supplies a session for a signed-in or anonymous reader. <code>signed-in</code> requires an account and passes <code>Controller.SignedIn</code>.</p>\n" ++
+      "<p>Which context fits this route? A health check can use <code>public</code> and take the configuration. With <code>visitor</code> you can read a session if one already exists. Use <code>session</code> when an anonymous reader needs one too. For an action that needs the account, <code>signed-in</code> supplies <code>Controller.SignedIn</code>.</p>\n" ++
       "<p>Set this extension on an operation that needs an account.</p>\n" ++
       "<pre><code data-language=\"yaml\">x-bwf-access: signed-in</code></pre>"}},
     Book.Section{"connexion", "Follow the cookie to its session row", Html.Trusted{
-      "<p>The cookie contains a session token. Its expiration is checked on the server.</p><p>The session row can hold a CSRF token before anyone signs in. Sign-in rotates the tokens, and sign-out removes the session. See <a href=\"/chapitres/authentification\">password authentication</a> for the controller response.</p>\n" ++
+      "<p>Look at what the browser carries between requests. The cookie contains a token. The server uses it to find the session and check its expiration.</p><p>The session row can hold a CSRF token before anyone signs in. Sign-in rotates the tokens, and sign-out removes the session. See <a href=\"/chapitres/authentification\">password authentication</a> for the controller response.</p>\n" ++
       "<p>In a development database, inspect the timestamps and account IDs without selecting the session or CSRF tokens.</p>\n" ++
       "<pre><code data-language=\"sql\">SELECT user_id IS NOT NULL AS signed_in, expires_at\n" ++
       "FROM bwf_sessions\n" ++
@@ -448,15 +465,15 @@ def sessions() -> Book.Chapter:
 
 def authentification() -> Book.Chapter:
   Book.Chapter{Api.ChapterSlugSegment{"authentification", Unit{}}, "Password authentication",
-    "The Journal looks up its own accounts. Bwf supplies password hashing, verification and the response that starts a session.", [
+    "We’ll follow a Journal account from registration to its next sign-in. Along the way we’ll see what goes into the account table and how the controller starts a session.", [
     Book.Section{"pourquoi", "Keep the lookup in the controller", Html.Trusted{
-      "<p>Django ships an account model and authentication forms. With Bwf you choose the account table and the fields to look up. The framework handles the password verifier and the session. Rules for account recovery or additional identity checks belong to the application.</p><p><a class=\"\" href=\"https://docs.djangoproject.com/en/5.2/topics/auth/default/\">Django authentication</a></p>"}},
+      "<p>Choose which account field your reader will use to sign in, and look up that row in the controller. Bwf provides password hashing, verification and session support. Your application decides how to recover an account or ask for another identity check.</p><p><a class=\"\" href=\"https://docs.djangoproject.com/en/5.2/topics/auth/default/\">Django authentication</a></p>"}},
     Book.Section{"compte", "Save the encoded verifier", Html.Trusted{
-      "<p>Call <code>Auth.hash</code> when you register a password. It returns an encoded salted scrypt verifier. For login, load the row with a parameterized query and pass the password and the saved verifier to <code>Auth.verify</code>.</p>\n" ++
+      "<p>On registration, pass the password to <code>Auth.hash</code> and store the encoded salted scrypt verifier it returns. Later, when the reader signs in, fetch that row with a parameterized query. Give <code>Auth.verify</code> the newly submitted password and the verifier from that row.</p>\n" ++
       "<p>This binding goes in the registration action’s IO block.</p>\n" ++
       "<pre><code data-language=\"bend\">hash &lt;- Auth.hash(password)</code></pre>"}},
     Book.Section{"enregistrer", "Start a fresh session on login", Html.Trusted{
-      "<p>Render the login form with a session so it gets a CSRF token. After verifying the password, return the account ID and a GET destination in the sign-in response. Bwf rotates both the session token and the CSRF token.</p>\n" ++
+      "<p>Render the login form with a session so the browser receives its CSRF token. Once the password checks out, give the sign-in response the account ID and a GET destination. Bwf rotates the session and CSRF tokens as part of signing the reader in.</p>\n" ++
       "<p>The Journal redirects to its home GET after a successful login.</p>\n" ++
       "<pre><code data-language=\"bend\">Api.Login303{\n" ++
       "  Contract.SignIn{context, id, Api.target_home(None{}, None{}, None{})}\n" ++
@@ -477,15 +494,15 @@ def authentification() -> Book.Chapter:
 
 def autorisation() -> Book.Chapter:
   Book.Chapter{Api.ChapterSlugSegment{"autorisation", Unit{}}, "Authorization and ownership",
-    "In the Journal, only the author can edit an article. The controller reads the account from the session and checks it against the row it updates.", [
+    "Sign in to the Journal with a second account and open somebody else’s article. You can read it. What stops you from sending the editor’s request yourself?", [
     Book.Section{"pourquoi", "Check the policy where the write happens", Html.Trusted{
-      "<p>Django has standard model permissions. The Journal uses a rule tied to one row. An edit matches the slug and the account that wrote the article. Put both in the update so the database makes the check when it writes.</p><p><a class=\"\" href=\"https://docs.djangoproject.com/en/5.2/topics/auth/default/#permissions-and-authorization\">Django authentication and permissions</a></p>"}},
+      "<p>Look at the update the Journal runs when an edit is saved. It matches two things together, the article’s slug and the account that wrote it. Keeping them in the same SQL statement makes the ownership check part of the write.</p><p><a class=\"\" href=\"https://docs.djangoproject.com/en/5.2/topics/auth/default/#permissions-and-authorization\">Django authentication and permissions</a></p>"}},
     Book.Section{"identite", "Take the account from the signed-in context", Html.Trusted{
-      "<p>Read the authenticated account with <code>Controller.signed_in_user</code>. The slug from the URL tells you which article was requested. Use the account ID from the context for the ownership check.</p>\n" ++
+      "<p>There are two IDs to keep track of here. The address supplies the slug of the article the visitor wants to edit. The context supplies the account actually making the request. Read that second value with <code>Controller.signed_in_user</code> and use it for the ownership check.</p>\n" ++
       "<p>This call goes in a controller that already takes <code>Controller.SignedIn</code>.</p>\n" ++
       "<pre><code data-language=\"bend\">actor = Controller.signed_in_user(context)</code></pre>"}},
     Book.Section{"ecriture", "Match the article and the author in SQL", Html.Trusted{
-      "<p>A separate lookup can run before another request changes the row. Put the author in the predicate of the statement that updates it.</p><pre><code data-language=\"sql\">UPDATE articles SET title = ${title}\n" ++
+      "<p>Put the author check in the update itself. If you read the article, check its owner and only then issue a separate update by slug, another request can change the row between those two statements. Matching the author in the update makes the condition apply to the row you actually change.</p><pre><code data-language=\"sql\">UPDATE articles SET title = ${title}\n" ++
       "WHERE slug = ${slug} AND author_id = ${actor_id}</code></pre>\n" ++
       "<p>Read the affected row count or the returned row to tell whether the update took place.</p>"}},
     Book.Section{"commentaire", "Choose the response for a refusal", Html.Trusted{
@@ -504,18 +521,18 @@ def autorisation() -> Book.Chapter:
 
 def flux_social() -> Book.Chapter:
   Book.Chapter{Api.ChapterSlugSegment{"flux-social", Unit{}}, "Personalized lists and viewer state",
-    "Two readers can see the same favorite count and different buttons. The query needs both the shared total and the current reader’s selection.", [
+    "Open the same article in two accounts and mark it as a favorite in one. Both readers should see the same total, but only one should see the article marked as theirs.", [
     Book.Section{"pourquoi", "Read the two values from SQL", Html.Trusted{
-      "<p>An ORM can express these filters as annotations. In the Journal’s SQL, you can see which expression counts everyone’s favorites and which expression refers to the current reader. TypedSQL checks the resulting fields in Bend.</p><p><a class=\"\" href=\"https://docs.djangoproject.com/en/5.2/ref/models/querysets/\">Django QuerySet API</a></p>"}},
+      "<p>Read the favorite count and the current reader’s selection in the same query. In the SQL below, look for the expression that counts all favorites and the one that uses the viewer’s ID. The Bend result gives the view a field for each.</p><p><a class=\"\" href=\"https://docs.djangoproject.com/en/5.2/ref/models/querysets/\">Django QuerySet API</a></p>"}},
     Book.Section{"favoris", "Count favorites and read the current reader’s selection", Html.Trusted{
-      "<p>Count every favorite for the article. For the button, look for a row matching that article and the account from the request.</p>\n" ++
+      "<p>Suppose Camille and Lou have both marked an article as a favorite. The count on the card should be two for everyone who opens the feed. To decide how to draw Lou’s button, the query needs one more answer. Is there a row with this article’s ID and Lou’s account ID?</p>\n" ++
       "<p>This expression needs <code>viewer_id</code> and the article alias <code>a</code> in scope.</p>\n" ++
       "<pre><code data-language=\"sql\">EXISTS (\n" ++
       "  SELECT 1 FROM article_favorites AS f\n" ++
       "  WHERE f.article_id = a.id AND f.user_id = ${viewer_id}\n" ++
       ") AS favorited</code></pre>"}},
     Book.Section{"abonnements", "Show posts by authors the reader follows", Html.Trusted{
-      "<p>Use <code>EXISTS</code> to check a follow without adding result rows.</p><p>Store the follower and the followed author as a unique pair. Bind the current reader’s ID in the query. A public GET for the global list can keep its own selection.</p>\n" ++
+      "<p>For the follow button, ask whether the pair exists with <code>EXISTS</code>. You can use that answer on the card without multiplying the article rows returned by the feed query.</p><p>Store the follower and the followed author as a unique pair. Bind the current reader’s ID in the query. A public GET for the global list can keep its own selection.</p>\n" ++
       "<p>Add this predicate where the feed filters articles.</p>\n" ++
       "<pre><code data-language=\"sql\">WHERE EXISTS (\n" ++
       "  SELECT 1 FROM follows AS f\n" ++
@@ -535,18 +552,18 @@ def flux_social() -> Book.Chapter:
 
 def assets() -> Book.Chapter:
   Book.Chapter{Api.ChapterSlugSegment{"assets", Unit{}}, "Static assets",
-    "Put browser-ready files under static/. The URL helper lets a BSX view refer to them by the path you gave them there.", [
+    "Let’s add a file the browser can request on its own. We’ll put it under static/ and build its URL in a BSX view.", [
     Book.Section{"pourquoi", "Use a file path for each public URL", Html.Trusted{
-      "<p>Rails can build an asset manifest with versioned filenames. Bwf serves from the working directory’s <code>static/</code> tree. If you give an asset a versioned name for a release, update its link and ship that file together with the app.</p><p><a class=\"\" href=\"https://guides.rubyonrails.org/asset_pipeline.html\">Rails asset pipeline</a></p>"}},
+      "<p>Start in the <code>static/</code> directory under the application’s working directory. Bwf serves files from this tree. If you give a file a new name for a release, update the URL in the view and ship the renamed file with the application.</p><p><a class=\"\" href=\"https://guides.rubyonrails.org/asset_pipeline.html\">Rails asset pipeline</a></p>"}},
     Book.Section{"statique", "Open a file under /static/", Html.Trusted{
-      "<p>Place the file under <code>static/</code> in the directory where you run the server. Keep subdirectories in its URL. In a stylesheet, a path like <code>url(\"./fonts/inter.woff2\")</code> is resolved relative to the stylesheet’s URL.</p>\n" ++
+      "<p>Start the server in the directory containing <code>static/</code>. If you put the stylesheet in a subdirectory, keep that part of its path when you request it. One easy detail to miss is that the browser resolves <code>url(\"./fonts/inter.woff2\")</code> relative to the URL of the stylesheet itself.</p>\n" ++
       "<table><thead><tr><th scope=\"col\">File</th><th scope=\"col\">Browser URL</th></tr></thead><tbody><tr><td><code>static/site.css</code></td><td><code>/static/site.css</code></td></tr><tr><td><code>static/app.mjs</code></td><td><code>/static/app.mjs</code></td></tr><tr><td><code>static/images/logo.svg</code></td><td><code>/static/images/logo.svg</code></td></tr><tr><td><code>static/fonts/inter.woff2</code></td><td><code>/static/fonts/inter.woff2</code></td></tr></tbody></table>\n" ++
       "<p>Try a small stylesheet from the project root and request it from the running app.</p>\n" ++
       "<pre><code data-language=\"shell\">mkdir -p static\n" ++
       "printf '%s\\n' 'body { color: #25322e; }' &gt; static/guide-example.css\n" ++
       "curl -fsS http://127.0.0.1:18088/static/guide-example.css</code></pre>"}},
     Book.Section{"layout", "Link the file from a BSX view", Html.Trusted{
-      "<p>Import the framework’s <code>Static</code> and <code>Html</code> modules. Put links to shared CSS and scripts in the layout. Put a link that belongs to one page beside the view that uses it.</p>\n" ++
+      "<p>Once the browser can fetch the file, link to it from the view. Import <code>Static</code> and <code>Html</code>. Put the stylesheet in the layout if every page needs it. A script used by only one view can live with that view.</p>\n" ++
       "<pre><code data-language=\"bsx\">&lt;link rel=\"stylesheet\" href={Static.asset_path(\"site.css\")} /&gt;\n" ++
       "{Html.script_module(Static.asset_path(\"app.mjs\"))}\n" ++
       "&lt;img src={Static.asset_path(\"images/logo.svg\")} alt=\"Project logo\" /&gt;</code></pre>"}},
@@ -573,15 +590,15 @@ def assets() -> Book.Chapter:
 
 def htmx() -> Book.Chapter:
   Book.Chapter{Api.ChapterSlugSegment{"htmx", Unit{}}, "HTMX and fragment responses",
-    "Open a feed URL in a new tab to get a document. Click Next inside it to replace only the list.", [
+    "Open the feed in a fresh tab, then click Next. The second page only needs a new list of articles. We’ll use the same URL whether the reader follows the link or pastes it into another tab.", [
     Book.Section{"pourquoi", "Keep an address for the full page", Html.Trusted{
-      "<p>Phoenix LiveView can keep state in a server process and send diffs. The Journal’s HTMX links use ordinary URLs. For the same GET, the request headers can select the document or one region of it.</p><p><a class=\"\" href=\"https://hexdocs.pm/phoenix_live_view/Phoenix.LiveView.html\">Phoenix LiveView</a></p>"}},
+      "<p>Give each page of results an ordinary link. When a GET arrives, its headers tell the Journal whether to send the whole document or just the region HTMX will replace.</p><p><a class=\"\" href=\"https://hexdocs.pm/phoenix_live_view/Phoenix.LiveView.html\">Phoenix LiveView</a></p>"}},
     Book.Section{"activer", "Add the client and declare a fragment", Html.Trusted{
-      "<p>Load <code>Htmx.assets()</code> in the layout. For an operation with <code>x-bwf-htmx: true</code>, the action receives <code>fragment: Bool</code>. Its generated response covers the full page and fragment variants declared by the operation.</p>\n" ++
+      "<p>Add <code>Htmx.assets()</code> to the head in your layout. Next, look at the operation serving the feed. When it declares <code>x-bwf-htmx: true</code>, its action takes <code>fragment: Bool</code>. Use this argument to pick the full document or fragment response declared for the operation.</p>\n" ++
       "<p>Put the helper in the document head.</p>\n" ++
       "<pre><code data-language=\"bsx\">{Htmx.assets()}</code></pre>"}},
     Book.Section{"cible", "Name the element to replace", Html.Trusted{
-      "<p>Add <code>hx-boost</code> to an ordinary link or form to preserve its normal browser behavior. For an explicit <code>hx-get</code> or <code>hx-post</code>, a typed <code>url(…)</code> picks the matching operation. Check in the rendered page that the selector really finds the intended element.</p>\n" ++
+      "<p>Start with a link you can open in its own tab. Add <code>hx-boost</code> to enhance that link or a regular form. If you write <code>hx-get</code> or <code>hx-post</code> explicitly, build its destination with the typed <code>url(…)</code>. Inspect the rendered page once and check your target selector against the element you mean to replace.</p>\n" ++
       "<pre><code data-language=\"bsx\">&lt;a href={url(\"/items/{id}\")} hx-boost=\"true\" hx-target=\"#item\"&gt;View item&lt;/a&gt;</code></pre>"}},
     Book.Section{"verifier", "Compare the two responses", Html.Trusted{
       "<p>Send an ordinary GET, then send <code>HX-Request: true</code>. Inspect both bodies and the <code>Vary</code> header. A history restore should get the full document. Also open the URL directly after testing the click.</p>\n" ++
@@ -597,15 +614,15 @@ def htmx() -> Book.Chapter:
 
 def tests() -> Book.Chapter:
   Book.Chapter{Api.ChapterSlugSegment{"tests", Unit{}}, "Testing a Bwf application",
-    "Start with a build check before testing behavior. An HTTP test can then check what happens after the application receives a request.", [
+    "Before starting a server, we can already check the Journal’s routes, queries and views. Then we’ll make an HTTP request to check what a reader actually receives.", [
     Book.Section{"pourquoi", "Check the application before making a request", Html.Trusted{
-      "<p>Django has an in-process test client. In Bwf, check the generated Bend inputs first, then run HTTP tests against the native or Bun server. A checked build catches a mismatched query, route or view without starting the app.</p><p><a class=\"\" href=\"https://docs.djangoproject.com/en/5.2/topics/testing/tools/\">Django test client</a></p>"}},
+      "<p>Run the application check first. A mismatch in a generated route, query or view can show up here before the server starts. Once that passes, run the HTTP tests against the native server or the Bun server.</p><p><a class=\"\" href=\"https://docs.djangoproject.com/en/5.2/topics/testing/tools/\">Django test client</a></p>"}},
     Book.Section{"verifier", "Check one entry", Html.Trusted{
-      "<p><code>scripts/bwf check</code> stages BSX, OpenAPI and the TypedSQL reached by the selected entry. Add <code>--entry</code> to work on one program or module. A successful check means the generated code typechecks.</p>\n" ++
+      "<p>From the checkout, try checking just the account view with the command below. The <code>--entry</code> option selects the module to check. <code>scripts/bwf check</code> stages its BSX and OpenAPI inputs and any TypedSQL reachable from that entry, then typechecks the generated Bend code.</p>\n" ++
       "<p>Run this from the checkout to check the account view.</p>\n" ++
       "<pre><code data-language=\"shell\">scripts/bwf check --entry examples/canonical/View/Account.bsx</code></pre>"}},
     Book.Section{"cible", "Run the focused OpenAPI tests", Html.Trusted{
-      "<p>Use <code>scripts/bwf test</code> for the framework suite. For route changes, run the URL and handler checks below. Run <code>tests/run-bend TypedSqlChecks</code> when changing SQL integration. Point tests that write rows at a separate test database.</p>\n" ++
+      "<p>Use <code>scripts/bwf test</code> for the framework suite. For a route edit, the smaller URL and handler checks below are a useful place to start. For SQL integration, run <code>tests/run-bend TypedSqlChecks</code>. Give tests that write rows their own test database.</p>\n" ++
       "<p>Run these commands from the repository root.</p>\n" ++
       "<pre><code data-language=\"shell\">tests/run-bend OpenApiTests urls\n" ++
       "tests/run-bend OpenApiTests handlers</code></pre>"}},
@@ -619,17 +636,17 @@ def tests() -> Book.Chapter:
 
 def deploiement() -> Book.Chapter:
   Book.Chapter{Api.ChapterSlugSegment{"deploiement", Unit{}}, "Build and deploy an application",
-    "The server needs its own build, the files under static/ and a database with the matching schema.", [
+    "We’ll build the server and put its public files beside it. Once the service is running, we can make a health request to check the deployment.", [
     Book.Section{"pourquoi", "Decide what to ship", Html.Trusted{
-      "<p>IHP documents Nix and OCI packaging. For a small Bwf service, you can ship a native executable and its public directory. Supply the database address at runtime, and make the required libraries and HTTPS proxy available on the host.</p><p><a class=\"\" href=\"https://ihp.digitallyinduced.com/Guide/deployment.html\">IHP deployment guide</a></p>"}},
+      "<p>For a native deployment, copy the executable and the <code>static/</code> directory to the host. The server will also need its runtime libraries and a database with the application’s schema. Set the database address on the host and configure the HTTPS proxy there.</p><p><a class=\"\" href=\"https://ihp.digitallyinduced.com/Guide/deployment.html\">IHP deployment guide</a></p>"}},
     Book.Section{"binaire", "Build the native release", Html.Trusted{
-      "<p>Run <code>scripts/bwf build</code> from the project root. The default executable is <code>build/app</code>. Copy the generated files in <code>static/</code> too. Start the server from the directory that contains that folder.</p>\n" ++
+      "<p>Build from the project root with <code>scripts/bwf build</code>. You should now have <code>build/app</code>. Check for the stylesheet as well. Ship the generated contents of <code>static/</code> with the executable and start the service with that directory under its working directory.</p>\n" ++
       "<p>Build the app and check that the stylesheet is present.</p>\n" ++
       "<pre><code data-language=\"shell\">scripts/bwf build --target native\n" ++
       "test -x build/app\n" ++
       "test -f static/app.css</code></pre>"}},
     Book.Section{"configuration", "Set the database URL and public origin", Html.Trusted{
-      "<p>Apply the release’s migrations to the database selected by <code>DATABASE_URL</code>. Set secure cookies for HTTPS. If you use Auto Refresh, give <code>BWF_PUBLIC_ORIGIN</code> the public HTTPS origin and forward WebSocket upgrades through the proxy.</p>\n" ++
+      "<p>Point <code>DATABASE_URL</code> at the release database before running the migrations. For a site served over HTTPS, enable secure cookies. If the site uses Auto Refresh, set <code>BWF_PUBLIC_ORIGIN</code> to the HTTPS origin a reader sees in the browser, and have your proxy forward WebSocket upgrades.</p>\n" ++
       "<p>Supply the database connection through the host environment. Use the public address clients will actually visit.</p>\n" ++
       "<pre><code data-language=\"shell\">BWF_PUBLIC_ORIGIN=https://journal.example.org ./build/app</code></pre>"}},
     Book.Section{"sondes", "Make three requests after deployment", Html.Trusted{
@@ -649,15 +666,15 @@ def deploiement() -> Book.Chapter:
 
 def depannage() -> Book.Chapter:
   Book.Chapter{Api.ChapterSlugSegment{"depannage", Unit{}}, "Troubleshoot a Bwf application",
-    "Keep the failing command or HTTP request handy. The terminal, the response headers and the WebSocket frames give you different places to look.", [
+    "Keep the terminal running bwf dev in sight while you reproduce the problem. First we need to know whether the build stopped or the running server received a request.", [
     Book.Section{"pourquoi", "Check whether the server started", Html.Trusted{
-      "<p>Start with the terminal running <code>bwf dev</code>. If the build stops there, read the first error and the file it names. After <samp>Bwf listening</samp>, reproduce the problem and inspect the request. Express has a separate reference for runtime error middleware.</p><p><a class=\"\" href=\"https://expressjs.com/en/guide/error-handling/\">Express error handling</a></p>"}},
+      "<p>Look for <samp>Bwf listening</samp> in the terminal. If the build stopped before that message, start with the first error and the file it names. If the server is listening, repeat the request so you can inspect its status and headers.</p><p><a class=\"\" href=\"https://expressjs.com/en/guide/error-handling/\">Express error handling</a></p>"}},
     Book.Section{"postgres", "Find the PostgreSQL used by this run", Html.Trusted{
-      "<p>If Bwf says <samp>PostgreSQL server tools (postgres, initdb, pg_ctl) are required</samp>, check the bin directory. Set <code>BWF_PG_BIN</code> to the directory containing all three executables. TypedSQL also needs the schema produced by the migrations. If the error occurs after the server starts, inspect the migration ledger in the database selected by <code>DATABASE_URL</code>.</p>\n" ++
+      "<p>If the error names <code>postgres</code>, <code>initdb</code> and <code>pg_ctl</code>, find the directory containing all three and set <code>BWF_PG_BIN</code> to that directory. If PostgreSQL starts but a query fails to check, look at the schema produced by the migrations. For an error after startup, use the migration ledger below to see what the database at <code>DATABASE_URL</code> has actually applied.</p>\n" ++
       "<p>Use this query to see which migration files that database has recorded.</p>\n" ++
       "<pre><code data-language=\"shell\">psql \"$DATABASE_URL\" -c 'SELECT name FROM bwf_migrations ORDER BY name'</code></pre>"}},
     Book.Section{"statuts", "Read the method, path and Allow", Html.Trusted{
-      "<p>In a new starter, <code>GET /</code> gives 200. <code>POST /</code> gives 405 with <code>Allow: GET, HEAD</code>. Both <code>/missing-page</code> and <code>/static/missing.css</code> give 404. For the page, look in <code>openapi.yaml</code>. For the stylesheet, check the file under <code>static/</code> in the server’s working directory.</p>\n" ++
+      "<p>Try GET and POST on <code>/</code> in a new starter. GET returns 200. POST returns 405 and its <code>Allow</code> header lists GET and HEAD. Now request a missing page and a missing stylesheet. Both give 404, but the next place to look differs. For a page, find the path in <code>openapi.yaml</code>. For an asset, find the file under <code>static/</code> in the server’s working directory.</p>\n" ++
       "<p>In the Journal, this POST should also give 405. A 403 after a local POST is a reason to check the session and CSRF token. With 422, compare the submitted fields to the schema and the action’s validation.</p>\n" ++
       "<pre><code data-language=\"shell\">curl -si -X POST http://127.0.0.1:18088/healthz</code></pre>"}},
     Book.Section{"websocket", "Check the handshake in the browser", Html.Trusted{
