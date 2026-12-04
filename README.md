@@ -30,11 +30,11 @@ The first launch downloads BWF’s pinned Bend compiler and builds its developme
 
 ## Explore the Journal
 
-Journal is BWF’s implementation of the RealWorld example app. Follow accounts, article publishing, and live comments from their OpenAPI routes through PostgreSQL to server-rendered HTML. [RealWorld](https://github.com/realworld-apps/realworld) · [Journal source](examples/canonical/) · [Build the Journal](https://vcombey.github.io/bwf/chapitres/journal/)
+Journal is BWF’s implementation of the RealWorld example app. Follow accounts, article publishing, and live comments from their OpenAPI routes through PostgreSQL to server-rendered HTML. [RealWorld](https://github.com/realworld-apps/realworld) · [Journal source](examples/canonical/) · [Explore the Journal](https://vcombey.github.io/bwf/chapitres/journal/)
 
 | Selected RealWorld implementation | Nonblank lines, client + server |
 | --- | ---: |
-| **BWF Journal** | **2,317** |
+| **Ours !** | **2,317** |
 | Next.js + tRPC | 2,824 |
 | Vue + FastAPI | 4,021 |
 | React + Django Ninja | 4,139 |

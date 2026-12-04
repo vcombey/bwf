@@ -8,8 +8,8 @@ def tests() -> Book.Chapter:
   Book.Chapter{Api.ChapterSlugSegment{"tests", Unit{}}, "Tester une application",
     "Vérifiez d’abord les types et les routes, puis lancez les tests qui écrivent et relisent des données dans PostgreSQL.", [
     Book.Section{"verifier", "Vérifier les types", <>
-      <pre><code data-language="shell">{"scripts/bwf check"}</code></pre>
-      <p>Cette commande vérifie l’entrée de l’application et les tests communs. Pour voir une erreur, remplacez provisoirement le chemin d’un <code>url(...)</code> par une route absente du contrat. Le contrôle doit signaler le lien dans la vue. Rétablissez ensuite le chemin.</p>
+      <p>Depuis le dépôt Bwf, vérifiez une vue du Journal. Pour voir une erreur, remplacez provisoirement le chemin d’un <code>url(...)</code> par une route absente du contrat. Le contrôle doit signaler le lien dans la vue. Rétablissez ensuite le chemin.</p>
+      <pre><code data-language="shell">{"./scripts/bwf check --entry examples/canonical/View/Account.bsx"}</code></pre>
     </>},
     Book.Section{"cible", "Exécuter les tests du routeur", <>
       <pre><code data-language="shell">{"tests/run-bend OpenApiTests urls\n" ++
@@ -17,10 +17,11 @@ def tests() -> Book.Chapter:
       <p><code>urls</code> vérifie la construction d’URL. <code>handlers</code> teste les associations entre opérations et actions Bend. Les deux suites couvrent aussi des cas que le générateur doit refuser.</p>
     </>},
     Book.Section{"integration", "Tester un parcours complet", <>
-      <p>Pour la suite complète, configurez <code>DATABASE_URL</code> vers une base de test dédiée. Les scénarios y créent des comptes et des articles. Depuis la racine du dépôt, appliquez le schéma puis lancez les tests.</p>
-      <pre><code data-language="shell">{"scripts/bwf migrate\n" ++
-          "scripts/bwf test"}</code></pre>
-      <p>Pour vérifier une modification du formulaire, publiez un article, rechargez la page de lecture et vérifiez le titre. Depuis un autre compte, ouvrez la même URL et vérifiez que le texte est lisible.</p>
+      <p>Sur le Journal en cours d’exécution, vérifiez d’abord sa réponse HTTP. Pour tester une modification du formulaire, publiez un article, rechargez la page de lecture et vérifiez le titre. Ouvrez la même URL depuis un autre compte pour vérifier l’accès.</p>
+      <pre><code data-language="shell">{"test \"$(curl -fsS http://127.0.0.1:18088/healthz)\" = ok"}</code></pre>
+      <p>Pour lancer la suite complète du framework, configurez <code>DATABASE_URL</code> vers une base de test dédiée. La suite crée des comptes et des articles et utilise <code>python3</code> pour les tests de traduction.</p>
+      <pre><code data-language="shell">{"./scripts/bwf migrate &&\n" ++
+          "./scripts/bwf test --target js"}</code></pre>
     </>}
   ]}
 
@@ -44,9 +45,10 @@ def deploiement() -> Book.Chapter:
     </>},
     Book.Section{"statique", "Exporter un site statique pour GitHub Pages", <>
       <p><code>bwf static</code> rend les routes publiques déclarées dans <code>static.bend</code>. Chaque route doit renvoyer une page HTML avec un statut 200 à une requête GET anonyme. Un projet créé avec <code>bwf new</code> exporte déjà sa page d’accueil.</p>
-      <pre><code data-language="shell">{"bwf static --base-path /mon-site"}</code></pre>
-      <p>Le dossier <code>build/site/</code> contient le HTML, les assets et le fichier <code>.nojekyll</code>. Publiez ce dossier sur GitHub Pages et remplacez <code>/mon-site</code> par le préfixe du dépôt. Omettez <code>--base-path</code> si le site est servi à la racine du domaine.</p>
-      <p>Depuis la racine de Bwf, <code>bwf static --base-path /bwf</code> exporte la landing et les deux versions de ce guide. La recherche fonctionne alors dans le navigateur.</p>
+      <p>Depuis le dossier <code>my-site</code> créé pendant l’installation, lancez la commande suivante.</p>
+      <pre><code data-language="shell">{"../bwf/scripts/bwf static --base-path /my-site"}</code></pre>
+      <p>Le dossier <code>build/site/</code> contient le HTML, les assets et le fichier <code>.nojekyll</code>. Publiez ce dossier sur GitHub Pages et remplacez <code>/my-site</code> par le préfixe du dépôt. Omettez <code>--base-path</code> si le site est servi à la racine du domaine.</p>
+      <p>Depuis la racine de Bwf, <code>./scripts/bwf static --base-path /bwf</code> exporte la page d’accueil et les deux versions du guide. La recherche fonctionne dans le navigateur.</p>
     </>}
   ]}
 

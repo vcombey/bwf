@@ -2,9 +2,8 @@
 
 Run the framework commands in this guide from the repository root. For an
 independent application, see the [Journal example](../examples/canonical/README.md).
-Bend module paths should use letters,
-digits and underscores: Bend 2.0.20's JavaScript output does not sanitize hyphens
-in module names. Import core modules before higher-level modules in aggregate
+Bend module paths should use letters, digits and underscores.
+Import core modules before higher-level modules in aggregate
 entrypoints; this compiler also has limitations around aliases in diamond imports.
 `tests/All.bend` checks the full public surface together.
 
@@ -102,8 +101,8 @@ source belong to the application.
 
 Bwf hashes the package manifest in BendHub format. Framework edits produce a
 new hash, while Journal controllers, BSX views, generated OpenAPI routes,
-database models and TypedSQL queries belong to the application. Bend 2.0.20
-and 2.0.40 use different hashes because they require different framework source.
+database models and TypedSQL queries belong to the application. The installed
+framework package targets the compiler release pinned by Bwf.
 During development a persistent compiler process keeps the checked declarations
 of Base and the framework package in memory. It verifies them at startup and
 again when the imported framework sources or package identity change. Each
@@ -326,7 +325,7 @@ the record that matches the result:
 
 ```bend
 type ArticleTitle is Data:
-  ArticleTitle{id: String, title: String}
+  ArticleTitle{id: Sql.Id<"articles">, title: String}
 
 def titles() -> IO(Sql.Outcome(List<&2, ArticleTitle>)):
   do IO<Sql.Outcome(List<&2, ArticleTitle>)>:

@@ -93,7 +93,7 @@ or edge responsibilities. Expired sessions need periodic database cleanup.
 
 ## Native ABI
 
-Custom effects follow the installed Bend 2.0.20 runtime ABI. C code is compiled
+Custom effects follow the runtime ABI of the Bend release pinned by Bwf. C code is compiled
 into the executable. libpq/OpenSSL are loaded from explicitly configurable
 `BWF_LIBPQ`/`BWF_LIBCRYPTO` paths or standard installation locations. Re-run the
 native regression tests when upgrading Bend; its effect ABI is not stable.

@@ -26,7 +26,7 @@ def installation_en() -> Book.Chapter:
     Book.Section{"journal", "4. Open the Journal example", Html.Trusted{
       "<p>Stop the starter with Ctrl+C. To run the Journal, install libpq, OpenSSL 3 and the PostgreSQL server tools. If Bwf can’t find <code>postgres</code>, <code>initdb</code> and <code>pg_ctl</code>, set <code>BWF_PG_BIN</code> to the directory containing them.</p>\n" ++
       "<pre><code data-language=\"shell\">cd ../bwf &amp;&amp;\n./scripts/bwf dev</code></pre>\n" ++
-      "<p>The server prepares a local database under <code>.bwf/postgres</code> and runs the migrations. Open <a href=\"http://127.0.0.1:18088/\">the Journal on port 18088</a> after startup. If you want to put that application together yourself, continue with <a href=\"/chapitres/journal\">Build the Journal</a>.</p>"}}
+      "<p>The server prepares a local database under <code>.bwf/postgres</code> and runs the migrations. Open <a href=\"http://127.0.0.1:18088/\">the Journal on port 18088</a> after startup. Continue with the <a href=\"/chapitres/journal\">Journal tutorial</a> to register two readers, publish an article, and open it from another session.</p>"}}
   ]}
 
 def architecture_en() -> Book.Chapter:
@@ -154,7 +154,7 @@ def philosophie() -> Book.Chapter:
     Book.Section{"html", "Rendre les pages sur le serveur", Html.Trusted{
       "<p>Une vue BSX produit du HTML. Le même contrôleur peut répondre à un GET complet et à une demande de fragment HTMX. Pour une vue active, Auto Refresh réutilise le GET et les droits du lecteur quand la base change.</p>"}},
     Book.Section{"journal", "Suivre un exemple complet", Html.Trusted{
-      "<p>Dans <a href=\"/fr/chapitres/journal\">Construire le Journal</a>, vous ajoutez ces mécanismes au fil des besoins, depuis la première page jusqu’aux commentaires en direct.</p>"}}
+      "<p>Dans <a href=\"/fr/chapitres/journal\">le tutoriel Journal</a>, suivez ces mécanismes dans le code de l’application, depuis la page d’accueil jusqu’aux commentaires en direct.</p>"}}
   ]}
 
 def validation() -> Book.Chapter:
@@ -239,8 +239,18 @@ def relations_sql() -> Book.Chapter:
 def transactions_sql() -> Book.Chapter:
   Book.Chapter{Api.ChapterSlugSegment{"transactions-sql", Unit{}}, "Transactions SQL",
     "Regroupez les écritures qui doivent réussir ou échouer ensemble.", [
-    Book.Section{"transaction", "Définir l’unité de travail", Html.Trusted{
-      "<p>Exécutez les écritures liées sur la même connexion et dans la même transaction. PostgreSQL les valide ensemble au commit. Sur échec, annulez la transaction avec un rollback. Les fonctions de transaction sont dans <code>libs/postgres_runtime/Postgres.bend</code>.</p>"}},
+    Book.Section{"transaction", "Définir l’unité de travail", <>
+      <p>Pour exécuter plusieurs blocs TypedSQL sur la même connexion et les valider ensemble, regroupez-les dans un bloc <code>{"do Sql.Session<A>"}</code>. Dans un serveur Bwf, lancez cette session avec <code>Sql.application_transaction</code> pour utiliser le pool partagé. Si vous gérez votre propre pool, utilisez <code>Sql.transaction(A, pool, action)</code>.</p>
+      <pre><code data-language="typedsql">{"def compter_articles(email: String) -> Sql.Session<Sql.Integer>:\n" ++
+          "  do Sql.Session<Sql.Integer>:\n" ++
+          "    total <- sql \"\"\"\n" ++
+          "      SELECT COUNT(*) FROM articles\n" ++
+          "      JOIN users ON users.id = articles.author_id\n" ++
+          "      WHERE users.email = ${email}\n" ++
+          "    \"\"\"\n" ++
+          "    return total"}</code></pre>
+      <p>Lancez cette session avec <code>Sql.application_transaction(Sql.Integer, compter_articles(email))</code>. Dans la session, un bloc SQL produit directement sa valeur. L’appel à l’extérieur renvoie <code>IO(Sql.Outcome(A))</code>. Une erreur non gérée annule la transaction. Utilisez <code>Sql.Session.fail(A, message)</code> pour l’annuler depuis votre code.</p>
+    </>},
     Book.Section{"erreurs", "Vérifier le chemin d’échec", Html.Trusted{
       "<p>Choisissez une contrainte que la dernière écriture peut enfreindre en développement. Provoquez l’erreur, puis faites un nouveau GET pour vérifier qu’aucune écriture intermédiaire n’est visible. Auto Refresh reçoit les notifications quand la transaction aboutit.</p>"}}
   ]}

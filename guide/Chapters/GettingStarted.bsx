@@ -30,7 +30,7 @@ def installation() -> Book.Chapter:
       <p>Arrêtez votre site avec Ctrl+C. Pour lancer le Journal, installez libpq, OpenSSL 3 et les outils serveur de PostgreSQL. Si Bwf ne trouve pas <code>postgres</code>, <code>initdb</code> et <code>pg_ctl</code>, indiquez le dossier qui les contient dans <code>BWF_PG_BIN</code>.</p>
       <pre><code data-language="shell">{"cd ../bwf &&\n./scripts/bwf dev"}</code></pre>
       <p>Le Journal crée la base dans <code>.bwf/postgres</code> si elle manque. Il applique les migrations avant de lancer Bun. Sur le port 18088, un Journal neuf affiche « There are no articles here yet. »</p>
-      <p>Dans « Register », créez un compte de test. Depuis « Write », enregistrez « Les carnets du dimanche » avec une description, quelques lignes et le tag <code>carnet</code>. Gardez l’URL affichée après « Save article ». Vous pouvez la rouvrir dans une fenêtre privée pour vérifier l’accès sans compte.</p>
+      <p>Suivez <a href="/fr/chapitres/journal">le tutoriel Journal</a> pour créer deux comptes, publier un article et ouvrir son URL depuis une autre session.</p>
     </>}
   ]}
 
@@ -38,7 +38,7 @@ def premiere_page() -> Book.Chapter:
   Book.Chapter{Api.ChapterSlugSegment{"premiere-page", Unit{}}, "Votre première page",
     "Un fichier suffit pour servir une page BSX sur le port 8080. Cet exemple fonctionne sans PostgreSQL.", [
     Book.Section{"fichier", "Le serveur dans un fichier", <>
-      <p>Créez <code>Bonjour.bsx</code> à côté de <code>main.bend</code>. Dans <code>welcome</code>, les accolades insèrent la valeur de <code>name</code> dans la balise. C’est la syntaxe BSX pour écrire du HTML avec des valeurs Bend.</p>
+      <p>Après avoir installé <a href="/fr/chapitres/installation#outils">les outils de compilation</a> et lancé <code>npm ci</code> dans votre copie de Bwf, créez <code>Bonjour.bsx</code> à la racine du dépôt. Dans <code>welcome</code>, les accolades insèrent la valeur de <code>name</code> dans la balise. C’est la syntaxe BSX pour écrire du HTML avec des valeurs Bend.</p>
       <pre><code data-language="bsx">{"import Base\n" ++
           "import ./libs/http/Text.bend as Text\n" ++
           "import ./libs/http/Http.bend as Http\n" ++
@@ -57,9 +57,9 @@ def premiere_page() -> Book.Chapter:
       <p><code>main</code> démarre le serveur. À chaque requête, <code>hello</code> appelle <code>welcome</code>, sérialise la valeur obtenue avec <code>Html.render</code> et renvoie le texte HTML dans une réponse HTTP 200.</p>
     </>},
     Book.Section{"compiler", "Voir ce que reçoit le navigateur", <>
-      <p>À la racine du dépôt, compilez le serveur dans <code>build/bonjour</code>, puis lancez-le.</p>
-      <pre><code data-language="shell">{"scripts/bwf build --entry Bonjour.bsx --output build/bonjour\n" ++
-          "./build/bonjour"}</code></pre>
+      <p>À la racine du dépôt, compilez le serveur pour JavaScript, puis lancez-le avec Bun.</p>
+      <pre><code data-language="shell">{"./scripts/bwf build --target js --entry Bonjour.bsx --output build/bonjour.js &&\n" ++
+          "bun build/bonjour.js"}</code></pre>
       <p>Ouvrez <code>http://127.0.0.1:8080</code>. La page affiche « Bonjour Bend ! ». Dans un autre terminal, lancez <code>curl -i http://127.0.0.1:8080/</code> pour voir le statut HTTP, les en-têtes et le titre avec ses balises.</p>
     </>},
     Book.Section{"modifier", "Modifier le texte du titre", <>
@@ -75,7 +75,7 @@ def architecture() -> Book.Chapter:
   Book.Chapter{Api.ChapterSlugSegment{"architecture", Unit{}}, "Architecture du Journal",
     "Pour modifier la page d’un article, partez de son URL. Elle vous indique quelle route chercher dans le contrat OpenAPI.", [
     Book.Section{"contrat", "De l’URL au contrôleur", <>
-      <p>Ouvrez « Les carnets du dimanche » depuis le flux. Dans l’adresse, la partie après <code>/article/</code> est le <code>slug</code>. Cherchez <code>{"/article/{slug}"}</code> dans <code>examples/canonical/openapi.yaml</code>. L’opération GET a pour identifiant <code>article</code>.</p>
+      <p>Ouvrez un article du flux. Si le flux est vide, <a href="/fr/chapitres/journal#articles">publiez un article</a>. Dans l’adresse, la partie après <code>/article/</code> est le <code>slug</code>. Cherchez <code>{"/article/{slug}"}</code> dans <code>examples/canonical/openapi.yaml</code>. L’opération GET a pour identifiant <code>article</code>.</p>
       <p>Dans <code>examples/canonical/RouteBindings.bend</code>, cette opération est reliée à <code>ArticleShow.action</code>. Les chemins qui suivent sont relatifs à <code>examples/canonical/</code>.</p>
       <pre><code data-language="bend">{"case Api.OnArticle{}: ArticleShow.action"}</code></pre>
     </>},

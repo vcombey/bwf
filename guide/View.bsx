@@ -89,9 +89,9 @@ def index(+french: Bool) -> Html.Html:
   +part_list = Catalog.parts(french)
   content = {<><h1>{title}</h1>
     <p class="lede">{Catalog.label(french,
-      "Build the Journal, publish an article, and follow a request through OpenAPI routing, a Bend controller, TypedSQL, and a BSX view.",
-      "Construisez le Journal, publiez un article et suivez le trajet d’une requête, du routage OpenAPI à la vue BSX en passant par un contrôleur Bend et TypedSQL.")}</p>
-    <a class="start" href={localized(french, "/chapitres/journal")}>{Catalog.label(french, "Build the Journal", "Construire le Journal")}</a>
+      "Run the Journal, publish an article, and follow a request through OpenAPI routing, a Bend controller, TypedSQL, and a BSX view.",
+      "Lancez le Journal, publiez un article et suivez le trajet d’une requête, du routage OpenAPI à la vue BSX en passant par un contrôleur Bend et TypedSQL.")}</p>
+    <a class="start" href={localized(french, "/chapitres/journal")}>{Catalog.label(french, "Explore the Journal", "Explorer le Journal")}</a>
     <div class="stages">{stages(part_list, french)}</div></> : Html.Html}
   +toc = Catalog.label(french, "On this page", "Sur cette page")
   layout(french, "/guide", "", title, frame(french, "", content,

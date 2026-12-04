@@ -214,8 +214,8 @@ def journal() -> Html.Html:
   <section class="journal" id="journal" aria-labelledby="journal-title">
     <div class="wrap journal-inner">
       <div>
-        <h2 id="journal-title">Build the Journal.</h2>
-        <p>Journal is BWF’s implementation of the <a href="https://github.com/realworld-apps/realworld">RealWorld example app</a>. Build accounts, article publishing, and live comments from the OpenAPI route through PostgreSQL to the HTML view.</p>
+        <h2 id="journal-title">Explore the Journal.</h2>
+        <p>Journal is BWF’s implementation of the <a href="https://github.com/realworld-apps/realworld">RealWorld example app</a>. Create an account, publish an article, and trace live comments from the OpenAPI route through PostgreSQL to the HTML view.</p>
         <a class="button button-primary" href={Api.url_chapter(Api.ChapterSlugSegment{"journal", Unit{}})}>Start the tutorial</a>
       </div>
       <div class="journal-comparison">

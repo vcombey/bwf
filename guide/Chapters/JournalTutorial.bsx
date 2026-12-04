@@ -1,456 +1,103 @@
 import Base
+import ../../libs/http/Text.bend as Text
 import ../../libs/html/Html.bend as Html
 import ../Guide.openapi.yaml as Api
 import ../Book.bend as Book
 
+def start_commands() -> Html.Html:
+  <pre><code data-language="shell">{"git clone https://github.com/vcombey/bwf.git &&\ncd bwf &&\nnpm ci &&\n./scripts/bwf dev"}</code></pre>
+
+def json_command() -> Html.Html:
+  <pre><code data-language="shell">{"curl -i -H 'Accept: application/json' \"$ARTICLE_URL\""}</code></pre>
+
 def journal() -> Book.Chapter:
-  Book.Chapter{Api.ChapterSlugSegment{"journal", Unit{}}, "Build the Journal",
-    "We’ll build the Journal a piece at a time. First we need a home page. By the end you’ll be able to publish an article in one account and watch a comment from another reader appear beneath it.", [
-    Book.Section{"atelier", "Before you start", Html.Trusted{
-      "<p>Set <code>GUIDE_URL</code> in the terminal where you’ll apply the patches. For the published guide, run <code>export GUIDE_URL=https://vcombey.github.io/bwf</code>. For a local copy served on port 18089, use <code>http://127.0.0.1:18089</code>. In either case leave off the trailing slash.</p><p>Use one workshop directory for all eight patches. From step 2 on, keep the same database so your accounts and articles are still there when you restart. Begin with <a class=\"\" href=\"#premiere-page--atelier\">the workshop setup</a>.</p>"}},
-    Book.Section{"premiere-page", "1. Serve the empty Journal", Html.Trusted{
-      "<p>Apply the first patch and open the home page. You should see a heading and a message. At this point there’s only one page to serve, so you can run it before setting up PostgreSQL.</p><div class=\"design-rationale\"><p>For now a single handler can answer every request. Keep it that simple for the first page. When we add registration, opening the form and submitting it will need different actions, and that’s when we’ll add the router.</p><p><a class=\"\" href=\"https://docs.djangoproject.com/en/5.2/topics/http/urls/\">Django URL dispatcher</a></p></div><section id=\"premiere-page--atelier\"><h3>Create the workshop directory</h3><p>Start in a Bwf clone that contains <code>410fea1</code>. The workshop expects Bend 2.0.20 on your <code>PATH</code>. Check it with <code>bend --help</code>. You also need clang, PostgreSQL 14 or newer with its server binaries and libpq, OpenSSL 3, Python 3.10 or newer, Node.js 20 or newer with npm, Git and curl.</p>\n" ++
-      "<p>From the Bwf checkout, run these commands to put the required files from that revision in a new directory.</p>\n" ++
-      "<pre><code data-language=\"shell\">mkdir ../journal-workshop\n" ++
-      "git archive 410fea1 libs src scripts requirements.txt package.json package-lock.json \\\n" ++
-      "  | tar -x -C ../journal-workshop\n" ++
-      "cd ../journal-workshop\n" ++
-      "python3 -m venv .venv\n" ++
-      ". .venv/bin/activate\n" ++
-      "python -m pip install -r requirements.txt\n" ++
-      "npm ci</code></pre>\n" ++
-      "<p>Keep the terminal in <code>journal-workshop</code> with the virtual environment active. The patches put application code in <code>examples/canonical/</code>. The accounts and articles will live in the local database under <code>.bwf/</code>.</p></section><section id=\"premiere-page--vue\"><h3>Write the view</h3><p>The <code>page()</code> function in <code>examples/canonical/Web/View/Home.bsx</code> returns the heading and a paragraph. Both are part of the HTML value.</p>\n" ++
-      "<pre><code data-language=\"bsx\">import Base\n" ++
-      "import ../../../../libs/html/Html.bend as Html\n" ++
-      "\n" ++
-      "def page() -&gt; Html.Html:\n" ++
-      "  &lt;main&gt;&lt;h1&gt;Journal&lt;/h1&gt;&lt;p&gt;There are no articles here yet.&lt;/p&gt;&lt;/main&gt;</code></pre></section><section id=\"premiere-page--serveur\"><h3>Serve the view as HTML</h3><p>In <code>main.bend</code>, <code>Server.serve</code> takes the handler and the address to listen on. <code>home</code> calls <code>Home.page()</code>. <code>Html.render</code> converts the result to text for the body of the <code>Http.html</code> response.</p>\n" ++
-      "<pre><code data-language=\"bend\">import Base\n" ++
-      "import ./libs/http/Http.bend as Http\n" ++
-      "import ./libs/html/Html.bend as Html\n" ++
-      "import ./src/Bwf/Server.bend as Server\n" ++
-      "import ./examples/canonical/Web/View/Home.bsx as Home\n" ++
-      "\n" ++
-      "def home(request: Http.Request) -&gt; IO(Http.Response):\n" ++
-      "  IO.pure(Http.Response, Http.html(200, Html.render(Home.page())))\n" ++
-      "\n" ++
-      "def main() -&gt; IO(Unit):\n" ++
-      "  Server.serve(~home, \"127.0.0.1\", 18088)</code></pre></section><section id=\"premiere-page--code\"><h3>Apply patch 01 and start the server</h3><p>Patch 01 writes the two files above. Run <code>scripts/bwf serve</code> after applying it. There are no migrations in this step.</p>\n" ++
-      "<pre><code data-language=\"shell\">curl -fsSLo journal-01.patch \\\n" ++
-      "  $GUIDE_URL/static/guide-patches/01.patch\n" ++
-      "git apply --check journal-01.patch\n" ++
-      "git apply journal-01.patch\n" ++
-      "scripts/bwf serve</code></pre>\n" ++
-      "<p class=\"files\"><a download href=\"/static/guide-patches/01.patch\">Download the patch</a></p></section><section id=\"premiere-page--essayer\"><h3>Look at the response</h3><p>Open <a href=\"http://127.0.0.1:18088/\">the Journal on port 18088</a>. Look for <strong>Journal</strong> and <strong>There are no articles here yet.</strong> In another terminal, check that the server sent the text in the HTML.</p>\n" ++
-      "<pre><code data-language=\"shell\">curl -fsS http://127.0.0.1:18088/ | grep -F 'There are no articles here yet.'</code></pre>\n" ++
-      "<p>In the first terminal, press <kbd>Ctrl</kbd>+<kbd>C</kbd> before applying patch 02.</p></section><aside aria-label=\"Related technical chapters\" class=\"related\"><a class=\"\" href=\"/chapitres/architecture\">Application architecture</a><a class=\"\" href=\"/chapitres/vues-bsx\">BSX views and HTML values</a></aside>"}},
-    Book.Section{"comptes", "2. Register two readers", Html.Trusted{
-      "<p>Register Camille in one browser session and Lou in a second session. Keep both open. In a later step one reader will publish an article and the other will leave a comment, so you’ll want to switch between them without signing out.</p><div class=\"design-rationale\"><p>Before Camille has an account, her registration form already needs a session for its CSRF token. Later, the action that publishes her article will need her account as well. In Bwf the operation determines which of those contexts the handler receives.</p><p><a class=\"\" href=\"https://docs.djangoproject.com/en/5.2/topics/http/sessions/\">Django sessions</a></p></div><section id=\"comptes--tables\"><h3>Give sessions their own table</h3><p>The account has an ID in <code>users</code>. A row in <code>bwf_sessions</code> carries session identity, expiry and the CSRF token. That row can expire while the account and its articles stay in place.</p>\n" ++
-      "<pre><code data-language=\"sql\">CREATE TABLE bwf_sessions (\n" ++
-      "  token text PRIMARY KEY,\n" ++
-      "  csrf text NOT NULL,\n" ++
-      "  user_id text REFERENCES users(id) ON DELETE CASCADE,\n" ++
-      "  expires_at timestamptz NOT NULL\n" ++
-      ");\n" ++
-      "CREATE INDEX ON bwf_sessions(expires_at);</code></pre></section><section id=\"comptes--formulaire\"><h3>Read the GET and POST for /register</h3><p>Find <code>/register</code> in <code>Application/Journal.openapi.yaml</code>. The GET shows the form. The POST gives the action the record decoded from the submitted values.</p>\n" ++
-      "<p>The three inputs in <code>Web/View/Account.bsx</code> use names from that record. Bwf adds the hidden CSRF input when it renders the form.</p>\n" ++
-      "<pre><code data-language=\"bsx\">    &lt;form action={url(\"/register\")} method=\"post\"&gt;\n" ++
-      "      &lt;label&gt;Username&lt;input name=\"username\" autocomplete=\"username\" maxlength=\"64\" required /&gt;&lt;/label&gt;\n" ++
-      "      &lt;label&gt;Email&lt;input name=\"email\" type=\"email\" autocomplete=\"email\" required /&gt;&lt;/label&gt;\n" ++
-      "      &lt;label&gt;Password&lt;input name=\"password\" type=\"password\" autocomplete=\"new-password\" minlength=\"8\" required /&gt;&lt;/label&gt;\n" ++
-      "      &lt;button type=\"submit\"&gt;Create account&lt;/button&gt;\n" ++
-      "    &lt;/form&gt;</code></pre>\n" ++
-      "<p>In <code>Web/RouteBindings.bend</code>, the two cases select the page and the registration action.</p>\n" ++
-      "<pre><code data-language=\"bend\">case Api.OnRegisterPage{}: AccountPage.register\n" ++
-      "case Api.OnRegister{}: AccountRegister.action</code></pre></section><section id=\"comptes--retour\"><h3>Return a 303 after creating the account</h3><p>Hash the password before the insert. On success, the action returns a 303 with <code>Contract.SignIn</code>. Bwf rotates the session and the browser follows the URL in the response. A conflicting username or email gets 409.</p>\n" ++
-      "<p>Look at the three branches for a database failure, a new ID and a conflict.</p>\n" ++
-      "<pre><code data-language=\"bend\">def registered(result: Sql.Outcome(Maybe&lt;&amp;2, String&gt;), context: Controller.Context) -&gt; IO(Api.RegisterResponse):\n" ++
-      "  match result:\n" ++
-      "    case Fail{_}: IO.pure(Api.RegisterResponse, Api.Register500{\"Request failed\"})\n" ++
-      "    case Done{Some{id}}: IO.pure(Api.RegisterResponse, Api.Register303{Contract.SignIn{context, id, Api.target_home(None{}, None{}, None{})}})\n" ++
-      "    case Done{None{}}: IO.pure(Api.RegisterResponse, Api.Register409{\"Username or email is already in use\"})</code></pre></section><section id=\"comptes--code\"><h3>Apply patch 02 and start PostgreSQL</h3><p><code>scripts/bwf dev</code> initializes PostgreSQL for this step, applies <code>001_accounts.sql</code> and starts the app.</p>\n" ++
-      "<p>Stop the previous server with <kbd>Ctrl</kbd>+<kbd>C</kbd>, then run these commands from <code>journal-workshop</code>.</p>\n" ++
-      "<pre><code data-language=\"shell\">curl -fsSLo journal-02.patch \\\n" ++
-      "  $GUIDE_URL/static/guide-patches/02.patch\n" ++
-      "git apply --check journal-02.patch\n" ++
-      "git apply journal-02.patch\n" ++
-      "scripts/bwf dev</code></pre>\n" ++
-      "<p class=\"files\"><a download href=\"/static/guide-patches/02.patch\">Download the patch</a></p></section><section id=\"comptes--essayer\"><h3>Confirm the sessions are independent</h3><p>In the regular window, select <strong>Register</strong> and create <code>camille</code> with <code>camille@example.test</code> and a local test password. Look for <strong>You are signed in.</strong> Open the same URL in a private window. Register <code>lou</code> there and keep both windows open.</p>\n" ++
-      "<p>Paste this expression into the console after registering. It should return <code>true</code>.</p>\n" ++
-      "<pre><code data-language=\"js\">document.body.innerText.includes(\"You are signed in.\")</code></pre></section><aside aria-label=\"Related technical chapters\" class=\"related\"><a class=\"\" href=\"/chapitres/sessions\">Sessions and cookie context</a><a class=\"\" href=\"/chapitres/formulaires\">HTML forms and CSRF</a><a class=\"\" href=\"/chapitres/authentification\">Password authentication</a><a class=\"\" href=\"/chapitres/validation\">Validation and error responses</a></aside>"}},
-    Book.Section{"articles", "3. Publish and edit an article", Html.Trusted{
-      "<p>Camille will publish the keyboard article. Save its URL so Lou can open it again after Camille edits the title.</p><div class=\"design-rationale\"><p>Read the publishing action from the insert to the redirect. PostgreSQL returns the slug it has just stored. Use that result for the destination so Camille lands on the article she actually created. TypedSQL checks the query against PostgreSQL during the build.</p><p><a class=\"\" href=\"https://ihp.digitallyinduced.com/Guide/typed-sql.html\">IHP TypedSQL</a></p></div><section id=\"articles--identite\"><h3>Store a slug when the article is created</h3><p>The migration <code>002_articles.sql</code> gives each article an author and a slug. <code>journal_slug</code> combines a readable part from the title with a unique suffix. Two articles can start with the same title. The description appears on cards and the full body appears on the article page.</p>\n" ++
-      "<p>Here is the PostgreSQL function that makes the slug.</p>\n" ++
-      "<pre><code data-language=\"sql\">CREATE FUNCTION journal_slug(title text) RETURNS text\n" ++
-      "LANGUAGE sql VOLATILE AS $$\n" ++
-      "  SELECT coalesce(nullif(trim(both '-' FROM left(regexp_replace(lower(title), '[^a-z0-9]+', '-', 'g'), 80)), ''),\n" ++
-      "    'article') || '-' || gen_random_uuid()::text\n" ++
-      "$$;</code></pre></section><section id=\"articles--publier\"><h3>Use the slug returned by PostgreSQL</h3><p><code>Web/View/Editor.bsx</code> sends four inputs to <code>POST /articles</code>. The signed-in context supplies the author. The action uses the slug returned by the insert to build the URL for the redirect.</p>\n" ++
-      "<p>Find the insert in <code>Web/Controller/Articles/Create.bend</code>.</p>\n" ++
-      "<pre><code data-language=\"typedsql\">        article &lt;- sql(database) \"\"\"\n" ++
-      "          INSERT INTO articles (slug, author_id, title, description, body, tags)\n" ++
-      "          VALUES (journal_slug(${title}), ${author}, ${title}, ${description}, ${body}, journal_tags(${tags}))\n" ++
-      "          RETURNING slug\n" ++
-      "        \"\"\"</code></pre></section><section id=\"articles--lire\"><h3>Check the result of reading an article</h3><p>A successful query can return no matching row. Treat that as a missing article. If the query itself fails, use the operation’s server error response.</p>\n" ++
-      "<p>In <code>Web/Controller/Articles/Show.bend</code>, those outcomes return 404 and 500.</p>\n" ++
-      "<pre><code data-language=\"bend\">case Fail{_}: IO.pure(Api.ArticlePageResponse, Api.ArticlePage500{\"Request failed\"})\n" ++
-      "case Done{None{}}: IO.pure(Api.ArticlePageResponse, Api.ArticlePage404{\"Article not found\"})</code></pre></section><section id=\"articles--corriger\"><h3>Check the author in the update</h3><p>The view shows <strong>Edit article</strong> to the author. The update also compares the article’s author to the signed-in account. Both that ID and the slug have to match the row being updated.</p>\n" ++
-      "<p>The statement changes the editor fields and leaves the original slug in the row.</p>\n" ++
-      "<pre><code data-language=\"sql\">          UPDATE articles SET title = ${title}, description = ${description}, body = ${body},\n" ++
-      "            tags = journal_tags(${tags}), updated_at = now()\n" ++
-      "          WHERE slug = ${slug} AND author_id = ${author}\n" ++
-      "          RETURNING slug\n" ++
-      "        \"\"\"</code></pre></section><section id=\"articles--code\"><h3>Apply patch 03 and restart</h3><p>After applying patch 03, restart to add the article tables and routes. The two accounts should still be there.</p>\n" ++
-      "<p>Stop the previous server with <kbd>Ctrl</kbd>+<kbd>C</kbd>, then run these commands from <code>journal-workshop</code>.</p>\n" ++
-      "<pre><code data-language=\"shell\">curl -fsSLo journal-03.patch \\\n" ++
-      "  $GUIDE_URL/static/guide-patches/03.patch\n" ++
-      "git apply --check journal-03.patch\n" ++
-      "git apply journal-03.patch\n" ++
-      "scripts/bwf dev</code></pre>\n" ++
-      "<p class=\"files\"><a download href=\"/static/guide-patches/03.patch\">Download the patch</a></p></section><section id=\"articles--essayer\"><h3>Confirm the link survives a title change</h3><p>As Camille, select <strong>Write</strong>. Save <strong>My first keyboard</strong> with the description <strong>Build notes</strong> and the tags <code>workshop, keyboard</code>. Copy the address, edit the title, then open the copied URL as Lou. Check the new title in Lou’s window.</p>\n" ++
-      "<p>In Camille’s browser console, compare the pathname before and after the edit.</p>\n" ++
-      "<pre><code data-language=\"js\">window.location.pathname</code></pre>\n" ++
-      "<p>For a separate check, open <a href=\"http://127.0.0.1:18088/article/missing\">a missing article</a>. Expect 404.</p></section><aside aria-label=\"Related technical chapters\" class=\"related\"><a class=\"\" href=\"/chapitres/routage\">Typed routing and URL construction</a><a class=\"\" href=\"/chapitres/controleurs\">Controllers and typed responses</a><a class=\"\" href=\"/chapitres/autorisation\">Authorization and ownership</a><a class=\"\" href=\"/chapitres/sql-type\">TypedSQL</a></aside>"}},
-    Book.Section{"flux-global", "4. Filter and paginate the feed", Html.Trusted{
-      "<p>Keep the tag and page number in the address so either reader can open the same selection.</p><div class=\"design-rationale\"><p>For a page of ten articles, what would an eleventh row tell us? We can draw a Next link. That’s all this feed needs to know, so the query can skip counting the whole collection.</p><p><a class=\"\" href=\"https://docs.djangoproject.com/en/5.2/topics/pagination/\">Django pagination</a></p></div><section id=\"flux-global--tags\"><h3>Give each tag an address</h3><p>PostgreSQL already has the tags in an array. The cards and <strong>Popular tags</strong> can both link to a filtered feed. The keyboard tag opens <code>/?tag=keyboard</code>.</p>\n" ++
-      "<p><code>Web/View/Feed.bsx</code> builds a typed home link for each tag.</p>\n" ++
-      "<pre><code data-language=\"bsx\">def tag_links(tags: List&lt;&amp;2, String&gt;) -&gt; Html.Html:\n" ++
-      "  match tags:\n" ++
-      "    case Nil{}: &lt;&gt;&lt;/&gt;\n" ++
-      "    case \"\" &lt;&gt; rest: tag_links(rest)\n" ++
-      "    case +tag &lt;&gt; rest:\n" ++
-      "      selected = {Some{tag} : Maybe&lt;&amp;2, String&gt;}\n" ++
-      "      &lt;&gt;&lt;a class=\"tag\" href={url(\"/?tag={selected}\")}&gt;{tag}&lt;/a&gt;{tag_links(rest)}&lt;/&gt;</code></pre></section><section id=\"flux-global--page\"><h3>Ask for the eleventh row</h3><p>Show ten cards at most. If the query gives you an eleventh row, add Next. Rows with the same publication date are ordered by ID.</p>\n" ++
-      "<p>The end of the query shows the order and limit.</p>\n" ++
-      "<pre><code data-language=\"sql\">      ORDER BY a.created_at DESC, a.id DESC LIMIT 11 OFFSET ${offset}::bigint</code></pre>\n" ++
-      "<p>In the view, check whether there is an extra row separately from displaying the first ten.</p>\n" ++
-      "<pre><code data-language=\"bsx\">def list_content(+rows: List&lt;&amp;2, Journal.Entry&gt;, signed_in: Bool, +pages: Pages.Feed, +page: U32) -&gt; Html.Html:\n" ++
-      "  match rows:\n" ++
-      "    case Nil{}: &lt;&gt;&lt;p class=\"empty\"&gt;There are no articles here yet.&lt;/p&gt;{previous(pages, page)}&lt;/&gt;\n" ++
-      "    case _:\n" ++
-      "      &lt;&gt;\n" ++
-      "        {cards(rows, signed_in, 10n)}\n" ++
-      "        &lt;div class=\"pagination\"&gt;{previous(pages, page)}{next(pages, page, Nat.is_gt(List.length(&amp;2, Journal.Entry, rows), 10n))}&lt;/div&gt;\n" ++
-      "      &lt;/&gt;</code></pre></section><section id=\"flux-global--adresse\"><h3>Carry the tag to the next URL</h3><p>Page zero is the first page. When building the next URL, send the current tag with the new page number.</p>\n" ++
-      "<p>The home branch of <code>Application/FeedPages.bend</code> also carries the current feed filter.</p>\n" ++
-      "<pre><code data-language=\"bend\">case Home{tag, filter}: Api.url_home(tag, filter, Some{n})</code></pre></section><section id=\"flux-global--code\"><h3>Apply patch 04 and restart</h3><p>Patch 04 adds the tag panel and pages. Restart, then check that the keyboard article is still in the feed.</p>\n" ++
-      "<p>Stop the previous server with <kbd>Ctrl</kbd>+<kbd>C</kbd>, then run these commands from <code>journal-workshop</code>.</p>\n" ++
-      "<pre><code data-language=\"shell\">curl -fsSLo journal-04.patch \\\n" ++
-      "  $GUIDE_URL/static/guide-patches/04.patch\n" ++
-      "git apply --check journal-04.patch\n" ++
-      "git apply journal-04.patch\n" ++
-      "scripts/bwf dev</code></pre>\n" ++
-      "<p class=\"files\"><a download href=\"/static/guide-patches/04.patch\">Download the patch</a></p></section><section id=\"flux-global--essayer\"><h3>Confirm filtering survives a reload</h3><p>As Camille, publish another article without the <code>keyboard</code> tag. Click <strong>keyboard</strong> under <strong>Popular tags</strong> and open that URL in Lou’s window. The untagged article should be absent.</p>\n" ++
-      "<pre><code data-language=\"js\">new URLSearchParams(window.location.search).get(\"tag\")</code></pre>\n" ++
-      "<p>To check Next, add enough articles tagged <code>keyboard</code> to reach eleven. The first page should have ten cards and the second one should have the last card.</p></section><aside aria-label=\"Related technical chapters\" class=\"related\"><a class=\"\" href=\"/chapitres/pagination\">Pagination and filterable lists</a><a class=\"\" href=\"/chapitres/sql-type\">TypedSQL</a><a class=\"\" href=\"/chapitres/routage\">Typed routing and URL construction</a></aside>"}},
-    Book.Section{"commentaires", "5. Add a discussion", Html.Trusted{
-      "<p>Lou can now ask Camille about the keyboard. Use the two accounts to check who can post and delete a comment.</p><div class=\"design-rationale\"><p>A comment has two relationships. Its article ID tells us where to display it, and its author ID tells us whose comment it is. Watch for both when you read the query that lets Lou delete her comment.</p><p><a class=\"\" href=\"https://guides.rubyonrails.org/association_basics.html\">Rails Active Record associations</a></p></div><section id=\"commentaires--modele\"><h3>Store the article ID and author ID</h3><p><code>003_comments.sql</code> gives each comment an ID, an <code>article_id</code> and an <code>author_id</code>. Deleting an article also deletes its comments through the foreign key.</p>\n" ++
-      "<p>The index helps when reading one article’s comments in order.</p>\n" ++
-      "<pre><code data-language=\"sql\">CREATE TABLE article_comments (\n" ++
-      "  id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n" ++
-      "  article_id text NOT NULL REFERENCES articles(id) ON DELETE CASCADE,\n" ++
-      "  author_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE,\n" ++
-      "  body text NOT NULL CHECK (char_length(body) BETWEEN 1 AND 20000),\n" ++
-      "  created_at timestamptz NOT NULL DEFAULT now()\n" ++
-      ");\n" ++
-      "CREATE INDEX article_comments_article ON article_comments (article_id, id);</code></pre></section><section id=\"commentaires--discussion\"><h3>Pass the slug in the form address</h3><p>The form sends the comment body. The route supplies the article’s slug and the session supplies the reader. A reader who hasn’t signed in can still open the article.</p>\n" ++
-      "<p>In <code>Web/View/Article.bsx</code>, the form uses the typed slug to build its POST address.</p>\n" ++
-      "<pre><code data-language=\"bsx\">def comment_form(slug: Api.ArticleSlug, signed: Bool) -&gt; Html.Html:\n" ++
-      "  match signed:\n" ++
-      "    case False{}: &lt;p&gt;&lt;a href={url(\"/login\")}&gt;Sign in&lt;/a&gt; or &lt;a href={url(\"/register\")}&gt;create an account&lt;/a&gt; to leave a comment.&lt;/p&gt;\n" ++
-      "    case True{}:\n" ++
-      "      &lt;form method=\"post\" action={url(\"/article/{slug}/comments\")}&gt;\n" ++
-      "        &lt;label&gt;Write a comment&lt;textarea name=\"body\" rows=\"3\" maxlength=\"20000\" required&gt;&lt;/textarea&gt;&lt;/label&gt;\n" ++
-      "        &lt;button type=\"submit\"&gt;Post comment&lt;/button&gt;\n" ++
-      "      &lt;/form&gt;</code></pre></section><section id=\"commentaires--retrait\"><h3>Check the account in the deletion</h3><p>The delete statement matches the comment ID, the article and the signed-in account. It removes the row only when all three match.</p>\n" ++
-      "<p>Those predicates are in <code>Web/Controller/Articles/Comment.bend</code>.</p>\n" ++
-      "<pre><code data-language=\"sql\">      DELETE FROM article_comments\n" ++
-      "      WHERE id::text = ${comment} AND author_id = ${user}\n" ++
-      "        AND article_id = (SELECT id FROM articles WHERE slug = ${target})</code></pre></section><section id=\"commentaires--code\"><h3>Apply patch 05 and restart</h3><p>Apply patch 05 and restart to add the table, comment form and delete action.</p>\n" ++
-      "<p>Stop the previous server with <kbd>Ctrl</kbd>+<kbd>C</kbd>, then run these commands from <code>journal-workshop</code>.</p>\n" ++
-      "<pre><code data-language=\"shell\">curl -fsSLo journal-05.patch \\\n" ++
-      "  $GUIDE_URL/static/guide-patches/05.patch\n" ++
-      "git apply --check journal-05.patch\n" ++
-      "git apply journal-05.patch\n" ++
-      "scripts/bwf dev</code></pre>\n" ++
-      "<p class=\"files\"><a download href=\"/static/guide-patches/05.patch\">Download the patch</a></p></section><section id=\"commentaires--essayer\"><h3>Read the same discussion in two sessions</h3><p>In Lou’s window, post <strong>Which switch did you choose?</strong> on the keyboard article. Reload as Camille and reply. Each reader should see a delete button for their own message. Open a signed-out window to check the public discussion.</p>\n" ++
-      "<p>Before deleting Lou’s question, run this expression in the signed-out window. Expect <code>true</code>.</p>\n" ++
-      "<pre><code data-language=\"js\">document.body.innerText.includes(\"Which switch did you choose?\")</code></pre></section><aside aria-label=\"Related technical chapters\" class=\"related\"><a class=\"\" href=\"/chapitres/relations-sql\">Relationships, joins and SQL projections</a><a class=\"\" href=\"/chapitres/autorisation\">Authorization and ownership</a><a class=\"\" href=\"/chapitres/vues-bsx\">BSX views and HTML values</a></aside>"}},
-    Book.Section{"abonnements", "6. Follow an author", Html.Trusted{
-      "<p>Lou will follow Camille from her profile. The keyboard article should appear in Lou’s Following feed after that.</p><div class=\"design-rationale\"><p>Lou and Camille already have accounts. To record the follow, add a row with Lou as the follower and Camille as the author she follows. The Following query can now use <code>EXISTS</code> to decide whether to include Camille’s article.</p><p><a class=\"\" href=\"https://guides.rubyonrails.org/association_basics.html\">Rails Active Record associations</a></p></div><section id=\"abonnements--profil\"><h3>Open a public profile by username</h3><p>The profile gets its username from the URL. The settings action gets its account ID from the session. Update Camille’s bio in settings and the public profile shows the new text.</p>\n" ++
-      "<p><code>Web/View/Profile.bsx</code> renders the bio and the correct follow button for the reader.</p>\n" ++
-      "<pre><code data-language=\"bsx\">{avatar(image)}\n" ++
-      "&lt;h1&gt;{name}&lt;/h1&gt;\n" ++
-      "&lt;p&gt;{bio}&lt;/p&gt;\n" ++
-      "{Feed.follow_control(username, following, owner, signed_in)}</code></pre></section><section id=\"abonnements--relation\"><h3>Read the pair in follows</h3><p>When Lou follows Camille, <code>follower</code> is Lou and <code>followed</code> is Camille. The pair is unique. The check constraint rejects a pair made from the same account twice.</p>\n" ++
-      "<p>Read the key on both columns in <code>004_follows.sql</code>.</p>\n" ++
-      "<pre><code data-language=\"sql\">CREATE TABLE follows (\n" ++
-      "  follower text REFERENCES users(id) ON DELETE CASCADE,\n" ++
-      "  followed text REFERENCES users(id) ON DELETE CASCADE,\n" ++
-      "  PRIMARY KEY (follower, followed),\n" ++
-      "  CHECK (follower &lt;&gt; followed)\n" ++
-      ");\n" ++
-      "CREATE INDEX follows_followed ON follows (followed);</code></pre></section><section id=\"abonnements--personnel\"><h3>Filter the feed by the current reader</h3><p>Use the same order and article fields as the global feed. In Following, keep an article only if its author is followed by the account in the current request.</p>\n" ++
-      "<p>In <code>Application/Journal.bend</code>, <code>EXISTS</code> does this without adding copies of the article row.</p>\n" ++
-      "<pre><code data-language=\"sql\">        AND (NOT ${subscribed}::boolean OR EXISTS (\n" ++
-      "          SELECT FROM follows f WHERE f.followed = a.author_id AND f.follower = ${viewer}))</code></pre></section><section id=\"abonnements--code\"><h3>Apply patch 06 and restart</h3><p>Patch 06 adds profiles, settings and the follow migration. Restart before trying the new controls.</p>\n" ++
-      "<p>Stop the previous server with <kbd>Ctrl</kbd>+<kbd>C</kbd>, then run these commands from <code>journal-workshop</code>.</p>\n" ++
-      "<pre><code data-language=\"shell\">curl -fsSLo journal-06.patch \\\n" ++
-      "  $GUIDE_URL/static/guide-patches/06.patch\n" ++
-      "git apply --check journal-06.patch\n" ++
-      "git apply journal-06.patch\n" ++
-      "scripts/bwf dev</code></pre>\n" ++
-      "<p class=\"files\"><a download href=\"/static/guide-patches/06.patch\">Download the patch</a></p></section><section id=\"abonnements--essayer\"><h3>Verify that following changes the feed</h3><p>Give Camille a bio from <strong>Settings</strong>. As Lou, open Camille’s profile from the article and check that the bio is visible. Click <strong>Follow</strong> and open <strong>Following</strong> on the home page. Then unfollow and compare.</p>\n" ++
-      "<p>While Following is open, this expression should return <code>following</code>.</p>\n" ++
-      "<pre><code data-language=\"js\">new URLSearchParams(window.location.search).get(\"feed\")</code></pre></section><aside aria-label=\"Related technical chapters\" class=\"related\"><a class=\"\" href=\"/chapitres/flux-social\">Personalized lists and viewer state</a><a class=\"\" href=\"/chapitres/sessions\">Sessions and cookie context</a><a class=\"\" href=\"/chapitres/relations-sql\">Relationships, joins and SQL projections</a></aside>"}},
-    Book.Section{"favoris", "7. Save a favorite article", Html.Trusted{
-      "<p>Lou adds Camille’s keyboard article to her favorites and finds it again on her profile.</p><div class=\"design-rationale\"><p>Clicking Favorite records a pair of IDs in <code>article_favorites</code>. If Lou sends the same form twice, PostgreSQL sees the same key twice. That’s why the pair makes a useful primary key.</p><p><a class=\"\" href=\"https://guides.rubyonrails.org/association_basics.html\">Rails Active Record associations</a></p></div><section id=\"favoris--paire\"><h3>Store a row for the reader and the article</h3><p>In <code>005_favorites.sql</code>, <code>user_id</code> and <code>article_id</code> form the key. Count every row for that article to get the number by the heart. Check Lou’s ID as well when deciding whether her heart is filled.</p>\n" ++
-      "<p>The migration also adds an index on <code>article_id</code>.</p>\n" ++
-      "<pre><code data-language=\"sql\">CREATE TABLE article_favorites (\n" ++
-      "  user_id text REFERENCES users(id) ON DELETE CASCADE,\n" ++
-      "  article_id text REFERENCES articles(id) ON DELETE CASCADE,\n" ++
-      "  PRIMARY KEY (user_id, article_id)\n" ++
-      ");\n" ++
-      "CREATE INDEX article_favorites_article ON article_favorites (article_id);</code></pre></section><section id=\"favoris--action\"><h3>Add or remove the pair</h3><p>The add and remove buttons go to different operations. The first adds the pair. If the add POST is repeated, <code>ON CONFLICT DO NOTHING</code> leaves the count where it was.</p>\n" ++
-      "<p>The insert is in <code>Web/Controller/Articles/Favorite.bend</code>.</p>\n" ++
-      "<pre><code data-language=\"sql\">      INSERT INTO article_favorites (user_id, article_id) SELECT ${user}, id FROM articles WHERE slug = ${target}\n" ++
-      "      ON CONFLICT DO NOTHING</code></pre></section><section id=\"favoris--bibliotheque\"><h3>Find the favorites URL</h3><p>In <code>Web/View/Profile.bsx</code>, the link ending in <code>/favorites</code> opens the saved articles. Both tabs use the same cards and pagination. The keyboard card still says Camille.</p>\n" ++
-      "<p>The two links point to separate typed GET operations.</p>\n" ++
-      "<pre><code data-language=\"bsx\">&lt;a href={url(\"/profile/{username}\")}&gt;Published articles&lt;/a&gt;\n" ++
-      "&lt;a href={url(\"/profile/{username}/favorites\")}&gt;Favorited articles&lt;/a&gt;</code></pre></section><section id=\"favoris--code\"><h3>Apply patch 07 and restart</h3><p>Restart after applying patch 07. The article page, feed and profile can all use the new table.</p>\n" ++
-      "<p>Stop the previous server with <kbd>Ctrl</kbd>+<kbd>C</kbd>, then run these commands from <code>journal-workshop</code>.</p>\n" ++
-      "<pre><code data-language=\"shell\">curl -fsSLo journal-07.patch \\\n" ++
-      "  $GUIDE_URL/static/guide-patches/07.patch\n" ++
-      "git apply --check journal-07.patch\n" ++
-      "git apply journal-07.patch\n" ++
-      "scripts/bwf dev</code></pre>\n" ++
-      "<p class=\"files\"><a download href=\"/static/guide-patches/07.patch\">Download the patch</a></p></section><section id=\"favoris--essayer\"><h3>Check the count and the saved list</h3><p>As Lou, favorite the keyboard from the card. Find it under <strong>Favorited articles</strong> on her profile. Open the article, remove the favorite and return to the profile. The card should be gone from the favorites tab, and the published tab should still show the same articles.</p>\n" ++
-      "<p>This console check should be true after saving the keyboard and false after removing it.</p>\n" ++
-      "<pre><code data-language=\"js\">document.querySelector(\"main\").innerText.includes(\"My first mechanical keyboard\")</code></pre></section><aside aria-label=\"Related technical chapters\" class=\"related\"><a class=\"\" href=\"/chapitres/flux-social\">Personalized lists and viewer state</a><a class=\"\" href=\"/chapitres/transactions-sql\">Transactions and SQL sessions</a><a class=\"\" href=\"/chapitres/pagination\">Pagination and filterable lists</a></aside>"}},
-    Book.Section{"journal-vivant", "8. Update the Journal in place", Html.Trusted{
-      "<p>Keep the keyboard article open in both windows. You’ll use the same page to check a favorite, a new comment and a line of Markdown.</p><div class=\"design-rationale\"><p>There are two updates to watch here. A click can ask for fresh markup through HTMX. A comment posted in the other window changes PostgreSQL, which lets Auto Refresh run the first window’s GET again.</p><p><a class=\"\" href=\"https://hexdocs.pm/phoenix_live_view/Phoenix.LiveView.html\">Phoenix LiveView</a></p></div><section id=\"journal-vivant--fragment\"><h3>Return a button on an HTMX request</h3><p>When the request asks for a fragment, the favorite action writes the row and returns the button HTML. With a normal submission it writes the same row and sends a redirect to the article.</p>\n" ++
-      "<p>The controller uses the <code>fragment</code> argument to choose the response after the write.</p>\n" ++
-      "<pre><code data-language=\"bend\">def completed(result: Sql.Outcome(Sql.Integer), fragment: Bool, database: String, user: String, +slug: Api.ArticleSlug) -&gt; IO(Api.FavoriteResponse):\n" ++
-      "  match result fragment:\n" ++
-      "    case Fail{_} _: IO.pure(Api.FavoriteResponse, Api.Favorite500{\"Request failed\"})\n" ++
-      "    case Done{_} False{}: IO.pure(Api.FavoriteResponse, Api.Favorite303{Contract.To{Api.target_article(slug)}})\n" ++
-      "    case Done{_} True{}:\n" ++
-      "      do IO&lt;Api.FavoriteResponse&gt;:\n" ++
-      "        row : Sql.Outcome(Maybe&lt;&amp;2, Journal.Entry&gt;) &lt;- Journal.article(database, user, Api.encode_ArticleSlug(slug))\n" ++
-      "        return control(row, slug)</code></pre></section><section id=\"journal-vivant--direct\"><h3>Replay the article for each reader</h3><p>Start the server with <code>Server.serve_with_refresh</code>. In this workshop version, mark the article with <code>watch_page</code> and the feed with <code>watch_fragment</code>. After the comment commits, the server can render the page for the other reader with that reader’s session.</p>\n" ++
-      "<p>The marker in <code>Web/View/Feed.bsx</code> includes the URL that can reproduce the current list.</p>\n" ++
-      "<pre><code data-language=\"bsx\">def live_list(number: Result&lt;&amp;2, &amp;2, String, Api.PageNumber&gt;, pages: Pages.Feed, body: Html.Html) -&gt; Html.Html:\n" ++
-      "  match number:\n" ++
-      "    case Done{n}: AutoRefresh.watch_fragment(\"article-feed\", Pages.url(pages, n), body)\n" ++
-      "    case Fail{_}: &lt;div id=\"article-feed\"&gt;{body}&lt;/div&gt;</code></pre></section><section id=\"journal-vivant--markdown\"><h3>Render the article’s Markdown</h3><p>The page sends the original Markdown as text. <code>static/journal.mjs</code> uses Marked to turn it into HTML and DOMPurify before inserting the result. The script runs again when the client replaces the article.</p>\n" ++
-      "<p>Put this text in the article. Its asterisks stay in the page source. In the rendered document, the words are inside a <code>strong</code> element.</p>\n" ++
-      "<pre><code data-language=\"markdown\">**Build complete**</code></pre></section><section id=\"journal-vivant--code\"><h3>Apply patch 08 and restart</h3><p>Patch 08 adds HTMX, live subscriptions, the Markdown renderer and the public JSON and OpenAPI endpoints.</p>\n" ++
-      "<p>Stop the previous server with <kbd>Ctrl</kbd>+<kbd>C</kbd>, then run these commands from <code>journal-workshop</code>.</p>\n" ++
-      "<pre><code data-language=\"shell\">curl -fsSLo journal-08.patch \\\n" ++
-      "  $GUIDE_URL/static/guide-patches/08.patch\n" ++
-      "git apply --check journal-08.patch\n" ++
-      "git apply journal-08.patch\n" ++
-      "scripts/bwf dev</code></pre>\n" ++
-      "<p class=\"files\"><a download href=\"/static/guide-patches/08.patch\">Download the patch</a></p></section><section id=\"journal-vivant--essayer\"><h3>Verify live updates and the HTML fallback</h3><p>Open the article as both readers. As Camille, add the sample Markdown and check that <strong>Build complete</strong> appears in bold. Post as Lou and watch Camille’s discussion change without a reload. Disable JavaScript and submit a favorite again. This time the browser should navigate to the article.</p>\n" ++
-      "<p>Before posting from the second window, set up this listener in the window waiting for the comment.</p>\n" ++
-      "<pre><code data-language=\"js\">document.addEventListener(\"bwf:refresh\", () =&gt; {\n" ++
-      "  console.log(\"Journal applied the refreshed HTML.\");\n" ++
-      "});</code></pre>\n" ++
-      "<p>Check the health probe, the public article list and the imported OpenAPI document from a terminal.</p>\n" ++
-      "<pre><code data-language=\"shell\">curl -fsS http://127.0.0.1:18088/healthz\n" ++
-      "curl -fsS http://127.0.0.1:18088/api/articles\n" ++
-      "curl -fsS http://127.0.0.1:18088/docs/openapi.json</code></pre></section><aside aria-label=\"Related technical chapters\" class=\"related\"><a class=\"\" href=\"/chapitres/htmx\">HTMX and fragment responses</a><a class=\"\" href=\"/chapitres/auto-refresh\">Auto Refresh</a><a class=\"\" href=\"/chapitres/fragments-actifs\">Auto Refresh for independent fragments</a><a class=\"\" href=\"/chapitres/json\">OpenAPI and JSON APIs</a><a class=\"\" href=\"/chapitres/tests\">Testing a Bwf application</a><a class=\"\" href=\"/chapitres/deploiement\">Build and deployment</a></aside>"}}
+  Book.Chapter{Api.ChapterSlugSegment{"journal", Unit{}}, "Explore and modify the Journal",
+    "Run the Journal shipped with Bwf. Follow a two-reader workflow through its views, controllers, PostgreSQL queries, and live updates.", [
+    Book.Section{"atelier", "Start the Journal", <>
+      <p>Install the <a href="/chapitres/installation#outils">Bwf build tools</a> and the Journal’s database and cryptography dependencies. On macOS with Homebrew, run <code>brew install libpq openssl@3 postgresql@18</code>, then <code>export BWF_PG_BIN="$(brew --prefix postgresql@18)/bin"</code>. On Debian or Ubuntu, run <code>sudo apt install postgresql libpq-dev libssl-dev</code>.</p>
+      <p>Open a terminal in the directory where you want to clone Bwf. On macOS, use the same terminal where you set <code>BWF_PG_BIN</code>.</p>
+      {start_commands()}
+      <p>If you already cloned Bwf and ran <code>npm ci</code>, run <code>./scripts/bwf dev</code> from the checkout root. If port 18088 is busy, run <code>BWF_PORT=18089 ./scripts/bwf dev</code> and use port 18089 throughout this tutorial. The first launch installs Bend, compiles the tools, and creates the Journal’s development database in <code>.bwf/postgres</code>. If Bwf can’t find the server tools, set <code>BWF_PG_BIN</code> to the directory containing <code>postgres</code>, <code>initdb</code>, and <code>pg_ctl</code>.</p>
+      <p>Wait for <samp>Bwf listening</samp> and open <a href="http://127.0.0.1:18088/">the local Journal</a>. A fresh database shows an empty feed. Keep the server running for the rest of the tutorial. The file paths below start at <code>examples/canonical/</code> inside your checkout.</p>
+    </>},
+    Book.Section{"premiere-page", "1. Change the home page", <>
+      <p>In <code>View/Home.bsx</code>, change the text in <code>&lt;h1&gt;Journal&lt;/h1&gt;</code>. Save, wait for the rebuild to finish, and reload the page. The heading reflects your edit.</p>
+      <p>In <code>openapi.yaml</code>, find the GET for <code>/</code>. <code>RouteBindings.bend</code> maps <code>Api.OnHome</code> to the action in <code>Controller/Articles/Index.bend</code>. That action loads the feed and renders the view you edited. For a minimal server you can write yourself, see <a href="/chapitres/premiere-page">Your first BSX page</a>.</p>
+    </>},
+    Book.Section{"comptes", "2. Register two readers", <>
+      <p>Register <code>camille</code> with <code>camille@example.test</code> and a test password. In a private window, register <code>lou</code> with <code>lou@example.test</code>. Use unique addresses and names if you’ve used the database before. Open <strong>Settings</strong> in each window and compare the usernames.</p>
+      <p>Read the POST <code>/register</code> contract and <code>Controller/Account/Register/Submit.bend</code>. The action validates the input, writes the account, and returns a redirect that signs the reader in. The two windows retain independent session cookies. See <a href="/chapitres/sessions">Sessions and access</a> and <a href="/chapitres/validation">Form validation</a>.</p>
+    </>},
+    Book.Section{"articles", "3. Publish and edit an article", <>
+      <p>As Camille, select <strong>Write</strong>. Enter <strong>My first keyboard</strong>, a description, and a body. Use the tags <code>workshop, keyboard</code> and select <strong>Save article</strong>. Copy the article URL. Edit its title, then open the copied URL as Lou. The new title is visible and editing controls appear only for Camille.</p>
+      <p>Compare <code>Controller/Articles/Create.bend</code> and <code>Controller/Articles/Update.bend</code>. Creation assigns the slug. The update uses the slug and the signed-in author ID in the same SQL predicate. See <a href="/chapitres/autorisation">Authorization and ownership</a>.</p>
+    </>},
+    Book.Section{"flux-global", "4. Filter the feed by tag", <>
+      <p>Publish a second article without the <code>keyboard</code> tag. Select <strong>keyboard</strong> under <strong>Popular tags</strong>. Open the resulting <code>/?tag=keyboard</code> URL as Lou. The second article is absent.</p>
+      <p>Open <code>Controller/Articles/Index.bend</code> and <code>View/Feed.bsx</code>. The query fetches up to eleven rows. The view renders ten and shows <strong>Next</strong> when the extra row exists. Follow the query and link construction in <a href="/chapitres/pagination">the pagination chapter</a>.</p>
+    </>},
+    Book.Section{"commentaires", "5. Discuss the article", <>
+      <p>As Lou, use <strong>Post comment</strong> to add a message. Open the article as Camille and reply. Each reader can delete their own comment. Open the article in a signed-out browser session to confirm that the discussion is public.</p>
+      <p><code>View/Article.bsx</code> renders the forms. <code>Controller/Articles/Comments/Remove.bend</code> checks the comment ID, article, and signed-in author in the deletion query. See <a href="/chapitres/formulaires">Forms and CSRF protection</a>.</p>
+    </>},
+    Book.Section{"abonnements", "6. Follow an author", <>
+      <p>Give Camille a bio from <strong>Settings</strong>. As Lou, select Camille’s username on the article, check her bio, then select <strong>Follow</strong>. Select <strong>Following</strong> on the home page. Camille’s articles are in the feed. Unfollow her and compare.</p>
+      <p>In <code>Migrations/007_journal_schema.sql</code>, the <code>follows</code> table stores the reader in <code>follower</code> and the author in <code>followed</code>. The feed query uses that direction when selecting articles. See <a href="/chapitres/flux-social">Social feeds and profiles</a>.</p>
+    </>},
+    Book.Section{"favoris", "7. Save a favorite", <>
+      <p>As Lou, select the heart on the keyboard article. Open <code>/profile/lou/favorites</code>, using your actual username if it differs. The article appears under <strong>Favorited articles</strong>. Remove the favorite and check the list again.</p>
+      <p>Read <code>Controller/Articles/Favorites/Add.bend</code> and <code>Remove.bend</code> in the same directory. The operation changes a row in <code>article_favorites</code>. Its composite key limits each reader to one favorite per article.</p>
+    </>},
+    Book.Section{"journal-vivant", "8. Watch a live update and read the JSON", <>
+      <p>Open the same article in both windows. Type a draft comment as Camille and leave it unsent. Post another comment as Lou. Camille’s discussion updates and her draft stays in the input. The HTML action in <code>Controller/Articles/Show.bend</code> uses <code>AutoRefresh.autoRefreshWith</code> through its <code>Live</code> import. See <a href="/chapitres/auto-refresh">Auto Refresh</a>.</p>
+      <p>As Camille, edit the article and add <code>**Build complete**</code> on its own line. The article displays it in bold. The Markdown source is rendered by <code>static/journal.mjs</code>.</p>
+      <p>In another terminal, set <code>ARTICLE_URL</code> to the article URL you copied. Request the same article with a JSON <code>Accept</code> header. The response has <code>Content-Type: application/json</code>. You can also explore the contract on <a href="http://127.0.0.1:18088/docs">the local Swagger UI</a>.</p>
+      {json_command()}
+    </>}
   ]}
 
 def journal_fr() -> Book.Chapter:
-  Book.Chapter{Api.ChapterSlugSegment{"journal", Unit{}}, "Construire le Journal",
-    "Partez d’une page BSX vide. En huit étapes, vous ajouterez les comptes, la publication, les abonnements, les favoris et les commentaires en direct.", [
-    Book.Section{"atelier", "Avant de commencer", Html.Trusted{
-      "<p>Pour télécharger les patchs depuis GitHub Pages, lancez <code>export GUIDE_URL=https://vcombey.github.io/bwf</code> dans votre terminal. Si le guide tourne en local, donnez à <code>GUIDE_URL</code> la valeur <code>http://127.0.0.1:18089</code>. Omettez la barre oblique finale.</p><p>Appliquez les patchs dans l’ordre depuis le dossier de l’atelier. À partir de l’étape 2, gardez la même base pour retrouver vos comptes et vos articles à chaque lancement.</p>"}},
-    Book.Section{"premiere-page", "1. Ouvrir un Journal vide", Html.Trusted{
-      "<p>Cette étape sert l’accueil du Journal sur le port 18088. La liste est vide et la page fonctionne sans base de données.</p>\n" ++
-      "<section id=\"premiere-page--atelier\"><h3>Préparer un dossier vide</h3><p>Utilisez une copie du dépôt Bwf qui contient la révision <code>410fea1</code>. Les patchs du tutoriel reposent sur cette révision et Bend 2.0.20. Installez aussi clang, PostgreSQL avec ses outils serveur, libpq, OpenSSL 3, Python 3.10 ou plus récent, et Node.js 20 ou plus récent avec npm. Depuis le dépôt Bwf, exportez les outils et les bibliothèques dans un nouveau dossier.</p><pre><code>mkdir ../mon-journal\n" ++
-      "git archive 410fea1 libs src scripts requirements.txt package.json package-lock.json | tar -x -C ../mon-journal\n" ++
-      "cd ../mon-journal\n" ++
-      "python3 -m venv .venv\n" ++
-      ". .venv/bin/activate\n" ++
-      "python -m pip install -r requirements.txt\n" ++
-      "npm ci</code></pre><p>Exécutez les commandes suivantes depuis <code>mon-journal</code> avec l’environnement Python activé. Les patchs ajoutent l’application sous <code>examples/canonical</code>, où <code>scripts/bwf</code> cherchera les migrations.</p></section>\n" ++
-      "<section id=\"premiere-page--vue\"><h3>Écrire la vue d’accueil</h3><p>Dans <code>examples/canonical/Web/View/Home.bsx</code>, <code>page</code> renvoie un titre et le message affiché quand le flux est vide. Sa signature ne prend aucun argument.</p><pre><code>import Base\n" ++
-      "import ../../../../libs/html/Html.bend as Html\n" ++
-      "\n" ++
-      "def page() -&gt; Html.Html:\n" ++
-      "  &lt;main&gt;&lt;h1&gt;Journal&lt;/h1&gt;&lt;p&gt;There are no articles here yet.&lt;/p&gt;&lt;/main&gt;</code></pre></section>\n" ++
-      "<section id=\"premiere-page--serveur\"><h3>Servir la vue sur le port 18088</h3><p>Dans <code>main.bend</code>, le serveur passe les requêtes à <code>home</code>. Cette fonction sérialise la vue avec <code>Html.render</code> et envoie le résultat dans une réponse HTTP 200.</p><pre><code>import Base\n" ++
-      "import ./libs/http/Http.bend as Http\n" ++
-      "import ./libs/html/Html.bend as Html\n" ++
-      "import ./src/Bwf/Server.bend as Server\n" ++
-      "import ./examples/canonical/Web/View/Home.bsx as Home\n" ++
-      "\n" ++
-      "def home(request: Http.Request) -&gt; IO(Http.Response):\n" ++
-      "  IO.pure(Http.Response, Http.html(200, Html.render(Home.page())))\n" ++
-      "\n" ++
-      "def main() -&gt; IO(Unit):\n" ++
-      "  Server.serve(~home, \"127.0.0.1\", 18088)</code></pre></section>\n" ++
-      "<section id=\"premiere-page--code\"><h3>Appliquer le patch et lancer le serveur</h3><p>Le premier patch crée <code>main.bend</code> et <code>Home.bsx</code>. Depuis <code>mon-journal</code>, appliquez-le ou recopiez les deux fichiers ci-dessus.</p><pre><code>curl -fsSLo /tmp/journal-01.patch $GUIDE_URL/static/guide-patches/01.patch\n" ++
-      "git apply --check /tmp/journal-01.patch\n" ++
-      "git apply /tmp/journal-01.patch</code></pre><p>Si vous avez déjà fait les modifications à la main, lancez directement le serveur.</p><pre><code>scripts/bwf serve</code></pre><p><a download href=\"/static/guide-patches/01.patch\">Télécharger le patch de cette étape</a></p></section>\n" ++
-      "<section id=\"premiere-page--essayer\"><h3>À vous dans le Journal</h3><p>Ouvrez <code>http://127.0.0.1:18088/</code>. Vous devez voir « Journal » et « There are no articles here yet. ». Changez cette phrase, relancez le serveur et rechargez. Rétablissez le texte d’origine avant d’appliquer le patch 02.</p></section>\n" ++
-      "<p>Pour approfondir, consultez <a href=\"/fr/chapitres/architecture\">Architecture</a>, <a href=\"/fr/chapitres/vues-bsx\">Vues BSX</a>.</p>"}},
-    Book.Section{"comptes", "2. Donner une identité aux auteurs", Html.Trusted{
-      "<p>Créez un compte pour Camille et un pour Lou. Utilisez deux fenêtres, l’une normale et l’autre privée, pour garder les deux sessions pendant la suite.</p>\n" ++
-      "<section id=\"comptes--tables\"><h3>Stocker les comptes et les sessions</h3><p>Dans <code>001_accounts.sql</code>, <code>users</code> garde les comptes et <code>bwf_sessions</code> garde les sessions. Quand une session expire, le compte reste dans <code>users</code>. Le champ <code>csrf</code> de la session sert à vérifier les formulaires envoyés depuis cette fenêtre.</p><figure><figcaption>001_accounts.sql</figcaption><pre><code>CREATE TABLE bwf_sessions (\n" ++
-      "  token text PRIMARY KEY,\n" ++
-      "  csrf text NOT NULL,\n" ++
-      "  user_id text REFERENCES users(id) ON DELETE CASCADE,\n" ++
-      "  expires_at timestamptz NOT NULL\n" ++
-      ");\n" ++
-      "CREATE INDEX ON bwf_sessions(expires_at);</code></pre></figure></section>\n" ++
-      "<section id=\"comptes--formulaire\"><h3>Déclarer GET et POST /register</h3><p>Cherchez <code>/register</code> dans <code>Application/Journal.openapi.yaml</code>. Le GET affiche le formulaire avec <code>AccountPage.register</code>. Le POST décode ses champs et les passe à <code>AccountRegister.action</code>. Les attributs <code>name</code> du formulaire correspondent aux champs du contrat.</p><figure><figcaption>Account.bsx</figcaption><pre><code>    &lt;form action={url(\"/register\")} method=\"post\"&gt;\n" ++
-      "      &lt;label&gt;Username&lt;input name=\"username\" autocomplete=\"username\" maxlength=\"64\" required /&gt;&lt;/label&gt;\n" ++
-      "      &lt;label&gt;Email&lt;input name=\"email\" type=\"email\" autocomplete=\"email\" required /&gt;&lt;/label&gt;\n" ++
-      "      &lt;label&gt;Password&lt;input name=\"password\" type=\"password\" autocomplete=\"new-password\" minlength=\"8\" required /&gt;&lt;/label&gt;\n" ++
-      "      &lt;button type=\"submit\"&gt;Create account&lt;/button&gt;\n" ++
-      "    &lt;/form&gt;</code></pre></figure><p>Dans <code>Web/RouteBindings.bend</code>, les deux cas ci-dessous associent chaque opération à sa fonction.</p><figure><figcaption>Web/RouteBindings.bend</figcaption><pre><code>case Api.OnRegisterPage{}: AccountPage.register\n" ++
-      "case Api.OnRegister{}: AccountRegister.action</code></pre></figure></section>\n" ++
-      "<section id=\"comptes--retour\"><h3>Reconnaître Camille après la redirection</h3><p>Après l’insertion du compte, <code>Contract.SignIn</code> associe son identifiant à la session. Le 303 ramène le navigateur à l’accueil avec son cookie.</p><figure><figcaption>Register.bend</figcaption><pre><code>def registered(result: Sql.Outcome(Maybe&lt;&amp;2, String&gt;), context: Controller.Context) -&gt; IO(Api.RegisterResponse):\n" ++
-      "  match result:\n" ++
-      "    case Fail{_}: IO.pure(Api.RegisterResponse, Api.Register500{\"Request failed\"})\n" ++
-      "    case Done{Some{id}}: IO.pure(Api.RegisterResponse, Api.Register303{Contract.SignIn{context, id, Api.target_home(None{}, None{}, None{})}})\n" ++
-      "    case Done{None{}}: IO.pure(Api.RegisterResponse, Api.Register409{\"Username or email is already in use\"})</code></pre></figure></section>\n" ++
-      "<section id=\"comptes--code\"><h3>Appliquer le patch et lancer le serveur</h3><p>Arrêtez le serveur avec <kbd>Ctrl</kbd>+<kbd>C</kbd>. Depuis <code>mon-journal</code>, appliquez le patch puis relancez le serveur.</p><pre><code>curl -fsSLo /tmp/journal-02.patch $GUIDE_URL/static/guide-patches/02.patch\n" ++
-      "git apply --check /tmp/journal-02.patch\n" ++
-      "git apply /tmp/journal-02.patch</code></pre><p>Si vous avez déjà fait les modifications à la main, lancez directement le serveur.</p><pre><code>scripts/bwf dev</code></pre><p>Au premier <code>dev</code>, Bwf initialise PostgreSQL dans <code>.bwf/postgres</code>. Les lancements suivants retrouvent les mêmes comptes et articles. Si les outils serveur sont dans un répertoire particulier, indiquez-le avec <code>BWF_PG_BIN</code>.</p><p><a download href=\"/static/guide-patches/02.patch\">Télécharger le patch de cette étape</a></p></section>\n" ++
-      "<section id=\"comptes--essayer\"><h3>À vous dans le Journal</h3><p>Créez Camille via « Register ». L’accueil affiche « You are signed in. ». Dans une fenêtre privée, l’accueil affiche toujours son état anonyme. Créez Lou dans cette deuxième fenêtre avec une autre adresse. Gardez les deux fenêtres ouvertes pour la suite.</p></section>\n" ++
-      "<p>Pour approfondir, consultez <a href=\"/fr/chapitres/sessions\">Sessions</a>, <a href=\"/fr/chapitres/formulaires\">Formulaires</a>, <a href=\"/fr/chapitres/authentification\">Authentification</a>, <a href=\"/fr/chapitres/validation\">Validation</a>.</p>"}},
-    Book.Section{"articles", "3. Publier et retrouver un article", Html.Trusted{
-      "<p>Publiez un article avec le compte de Camille. Lou doit pouvoir l’ouvrir à la même adresse après un changement de titre.</p>\n" ++
-      "<section id=\"articles--identite\"><h3>Donner une adresse durable au texte</h3><p>Créez la table <code>articles</code> avec une clé étrangère vers <code>users</code>. Deux personnes peuvent donner le même titre à leurs articles. La fonction <code>journal_slug</code> fabrique donc une adresse lisible à partir du titre et lui ajoute un identifiant. Le titre restera libre de changer. La description courte servira sur la carte du flux, le corps sur la page de lecture.</p><figure><figcaption>002_articles.sql</figcaption><pre><code>CREATE FUNCTION journal_slug(title text) RETURNS text\n" ++
-      "LANGUAGE sql VOLATILE AS $$\n" ++
-      "  SELECT coalesce(nullif(trim(both '-' FROM left(regexp_replace(lower(title), '[^a-z0-9]+', '-', 'g'), 80)), ''),\n" ++
-      "    'article') || '-' || gen_random_uuid()::text\n" ++
-      "$$;</code></pre></figure></section>\n" ++
-      "<section id=\"articles--publier\"><h3>Relier l’éditeur à la publication</h3><p>Dans <code>Web/View/Editor.bsx</code>, le formulaire envoie titre, description, texte et tags à <code>POST /articles</code>. Le contrat exige un utilisateur connecté. Dans <code>Articles/Create.bend</code>, prenez l’auteur dans ce contexte et laissez PostgreSQL renvoyer le slug créé. Ce retour donne au contrôleur l’adresse exacte de la page à ouvrir.</p><figure><figcaption>Articles/Create.bend</figcaption><pre><code>        article &lt;- sql(database) \"\"\"\n" ++
-      "          INSERT INTO articles (slug, author_id, title, description, body, tags)\n" ++
-      "          VALUES (journal_slug(${title}), ${author}, ${title}, ${description}, ${body}, journal_tags(${tags}))\n" ++
-      "          RETURNING slug\n" ++
-      "        \"\"\"</code></pre></figure></section>\n" ++
-      "<section id=\"articles--lire\"><h3>Du clic sur le titre à la page de lecture</h3><p>Branchez <code>GET /article/{slug}</code> dans <code>RouteBindings.bend</code>. Dans <code>Articles/Show.bend</code>, décodez l’adresse puis cherchez l’article. Il y a trois issues distinctes. Une ligne donne une page à lire. Aucune ligne signifie que cette adresse ne correspond à aucun article. Une erreur de base signifie que le serveur ne peut pas répondre. Le lecteur doit pouvoir distinguer ces deux derniers cas.</p><figure><figcaption>Web/Controller/Articles/Show.bend</figcaption><pre><code>case Fail{_}: IO.pure(Api.ArticlePageResponse, Api.ArticlePage500{\"Request failed\"})\n" ++
-      "case Done{None{}}: IO.pure(Api.ArticlePageResponse, Api.ArticlePage404{\"Article not found\"})</code></pre></figure><p>Dans <code>Web/View/Article.bsx</code>, placez le titre et la description dans l’en-tête, puis le corps dans la partie lecture. Ouvrez <code>/article/introuvable</code> pour essayer la branche sans résultat.</p></section>\n" ++
-      "<section id=\"articles--corriger\"><h3>Faire respecter la signature de l’article</h3><p>Branchez la page de lecture et les actions de modification et de suppression. La vue affiche « Edit article » à l’auteur. La condition SQL doit aussi vérifier cet auteur, car une personne peut saisir elle-même une adresse. Quand Camille corrige son titre, la requête met à jour les champs éditables et conserve le slug.</p><figure><figcaption>Articles/Create.bend</figcaption><pre><code>          UPDATE articles SET title = ${title}, description = ${description}, body = ${body},\n" ++
-      "            tags = journal_tags(${tags}), updated_at = now()\n" ++
-      "          WHERE slug = ${slug} AND author_id = ${author}\n" ++
-      "          RETURNING slug\n" ++
-      "        \"\"\"</code></pre></figure></section>\n" ++
-      "<section id=\"articles--code\"><h3>Appliquer le patch et lancer le serveur</h3><p>Arrêtez le serveur avec <kbd>Ctrl</kbd>+<kbd>C</kbd>. Depuis <code>mon-journal</code>, appliquez le patch puis relancez le serveur.</p><pre><code>curl -fsSLo /tmp/journal-03.patch $GUIDE_URL/static/guide-patches/03.patch\n" ++
-      "git apply --check /tmp/journal-03.patch\n" ++
-      "git apply /tmp/journal-03.patch</code></pre><p>Si vous avez déjà fait les modifications à la main, lancez directement le serveur.</p><pre><code>scripts/bwf dev</code></pre><p><a download href=\"/static/guide-patches/03.patch\">Télécharger le patch de cette étape</a></p></section>\n" ++
-      "<section id=\"articles--essayer\"><h3>À vous dans le Journal</h3><p>Dans la fenêtre de Camille, cliquez sur « Write ». Publiez « Mon premier clavier » avec la description « Notes de montage » et les tags <code>atelier, clavier</code>. Copiez l’adresse de lecture, renommez le titre puis ouvrez l’ancienne adresse chez Lou. Lou lit le titre corrigé. Seule Camille voit « Edit article ». Conservez cet article pour la suite.</p></section>\n" ++
-      "<p>Pour approfondir, consultez <a href=\"/fr/chapitres/routage\">Routage</a>, <a href=\"/fr/chapitres/controleurs\">Contrôleurs</a>, <a href=\"/fr/chapitres/autorisation\">Autorisation</a>, <a href=\"/fr/chapitres/sql-type\">TypedSQL</a>.</p>"}},
-    Book.Section{"flux-global", "4. Parcourir les articles par sujet", Html.Trusted{
-      "<p>Ajoutez un filtre par tag et limitez l’accueil à dix articles par page. L’URL doit suffire pour retrouver la sélection dans un autre onglet.</p>\n" ++
-      "<section id=\"flux-global--tags\"><h3>Retrouver les autres articles sur le clavier</h3><p>Les tags saisis dans l’éditeur sont déjà enregistrés dans un tableau PostgreSQL. Affichez-les maintenant sur les cartes et dans la colonne « Popular tags ». Le clic sur « clavier » mène à <code>/?tag=clavier</code>. En copiant cette adresse, Lou partage la même sélection sans avoir à décrire où cliquer.</p><figure><figcaption>Feed.bsx</figcaption><pre><code>def tag_links(tags: List&lt;&amp;2, String&gt;) -&gt; Html.Html:\n" ++
-      "  match tags:\n" ++
-      "    case Nil{}: &lt;&gt;&lt;/&gt;\n" ++
-      "    case \"\" &lt;&gt; rest: tag_links(rest)\n" ++
-      "    case +tag &lt;&gt; rest:\n" ++
-      "      selected = {Some{tag} : Maybe&lt;&amp;2, String&gt;}\n" ++
-      "      &lt;&gt;&lt;a class=\"tag\" href={url(\"/?tag={selected}\")}&gt;{tag}&lt;/a&gt;{tag_links(rest)}&lt;/&gt;</code></pre></figure></section>\n" ++
-      "<section id=\"flux-global--page\"><h3>Savoir si une page suivante existe</h3><p>Le SQL lit onze lignes triées et la vue rend dix cartes. La onzième répond simplement à la question « reste-t-il quelque chose ? ». Avec exactement dix articles, aucun lien « Next » ne devrait apparaître. L’ordre utilise la date puis l’identifiant pour départager deux publications au même instant.</p><figure><figcaption>Journal.bend</figcaption><pre><code>      ORDER BY a.created_at DESC, a.id DESC LIMIT 11 OFFSET ${offset}::bigint</code></pre></figure><figure><figcaption>Feed.bsx</figcaption><pre><code>def list_content(+rows: List&lt;&amp;2, Journal.Entry&gt;, signed_in: Bool, +pages: Pages.Feed, +page: U32) -&gt; Html.Html:\n" ++
-      "  match rows:\n" ++
-      "    case Nil{}: &lt;&gt;&lt;p class=\"empty\"&gt;There are no articles here yet.&lt;/p&gt;{previous(pages, page)}&lt;/&gt;\n" ++
-      "    case _:\n" ++
-      "      &lt;&gt;\n" ++
-      "        {cards(rows, signed_in, 10n)}\n" ++
-      "        &lt;div class=\"pagination\"&gt;{previous(pages, page)}{next(pages, page, Nat.is_gt(List.length(&amp;2, Journal.Entry, rows), 10n))}&lt;/div&gt;\n" ++
-      "      &lt;/&gt;</code></pre></figure></section>\n" ++
-      "<section id=\"flux-global--adresse\"><h3>Garder le sujet en tournant la page</h3><p>Passez le tag et le numéro de page à <code>Pages.url</code>. Le lien suivant conserve les paramètres de la sélection. La page zéro est la première. En ouvrant le lien dans un autre onglet, vous pourrez vérifier que le serveur possède tout ce dont il a besoin dans l’URL.</p><figure><figcaption>Application/FeedPages.bend</figcaption><pre><code>case Home{tag, filter}: Api.url_home(tag, filter, Some{n})</code></pre></figure></section>\n" ++
-      "<section id=\"flux-global--code\"><h3>Appliquer le patch et lancer le serveur</h3><p>Arrêtez le serveur avec <kbd>Ctrl</kbd>+<kbd>C</kbd>. Depuis <code>mon-journal</code>, appliquez le patch puis relancez le serveur.</p><pre><code>curl -fsSLo /tmp/journal-04.patch $GUIDE_URL/static/guide-patches/04.patch\n" ++
-      "git apply --check /tmp/journal-04.patch\n" ++
-      "git apply /tmp/journal-04.patch</code></pre><p>Si vous avez déjà fait les modifications à la main, lancez directement le serveur.</p><pre><code>scripts/bwf dev</code></pre><p><a download href=\"/static/guide-patches/04.patch\">Télécharger le patch de cette étape</a></p></section>\n" ++
-      "<section id=\"flux-global--essayer\"><h3>À vous dans le Journal</h3><p>Publiez un deuxième article sans le tag « clavier ». Sur l’accueil, cliquez sur « clavier », copiez l’adresse puis ouvrez-la chez Lou. Seul l’article correspondant apparaît. Avec onze articles sur le même sujet, la première page en montre dix et « Next » mène au dernier.</p></section>\n" ++
-      "<p>Pour approfondir, consultez <a href=\"/fr/chapitres/pagination\">Pagination</a>, <a href=\"/fr/chapitres/sql-type\">TypedSQL</a>, <a href=\"/fr/chapitres/routage\">Routage</a>.</p>"}},
-    Book.Section{"commentaires", "5. Ouvrir une discussion", Html.Trusted{
-      "<p>Ajoutez un formulaire de commentaire sous l’article. Avec les deux comptes, vérifiez que chacun peut publier et supprimer ses propres messages.</p>\n" ++
-      "<section id=\"commentaires--modele\"><h3>Donner au commentaire deux liens</h3><p>Ajoutez <code>003_comments.sql</code>. Chaque commentaire a son propre identifiant, un article et un auteur. Le lien vers l’article permet de retrouver sa discussion. Le lien vers l’auteur permettra de décider qui peut retirer le message. La suppression en cascade évite de laisser une discussion orpheline après le retrait de l’article.</p><pre><code>CREATE TABLE article_comments (\n" ++
-      "  id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n" ++
-      "  article_id text NOT NULL REFERENCES articles(id) ON DELETE CASCADE,\n" ++
-      "  author_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE,\n" ++
-      "  body text NOT NULL CHECK (char_length(body) BETWEEN 1 AND 20000),\n" ++
-      "  created_at timestamptz NOT NULL DEFAULT now()\n" ++
-      ");\n" ++
-      "CREATE INDEX article_comments_article ON article_comments (article_id, id);</code></pre></section>\n" ++
-      "<section id=\"commentaires--discussion\"><h3>Placer le formulaire là où on lit</h3><p>Ajoutez le formulaire directement dans <code>Article.bsx</code>. La route transporte le slug de l’article. Le formulaire ne demande donc à Lou que le texte de sa question. Le serveur récupère son identité dans la session et revient à l’article après l’insertion.</p><figure><figcaption>Article.bsx</figcaption><pre><code>def comment_form(slug: Api.ArticleSlug, signed: Bool) -&gt; Html.Html:\n" ++
-      "  match signed:\n" ++
-      "    case False{}: &lt;p&gt;&lt;a href={url(\"/login\")}&gt;Sign in&lt;/a&gt; or &lt;a href={url(\"/register\")}&gt;create an account&lt;/a&gt; to leave a comment.&lt;/p&gt;\n" ++
-      "    case True{}:\n" ++
-      "      &lt;form method=\"post\" action={url(\"/article/{slug}/comments\")}&gt;\n" ++
-      "        &lt;label&gt;Write a comment&lt;textarea name=\"body\" rows=\"3\" maxlength=\"20000\" required&gt;&lt;/textarea&gt;&lt;/label&gt;\n" ++
-      "        &lt;button type=\"submit\"&gt;Post comment&lt;/button&gt;\n" ++
-      "      &lt;/form&gt;</code></pre></figure></section>\n" ++
-      "<section id=\"commentaires--retrait\"><h3>Retirer seulement son propre message</h3><p>Pour supprimer, vérifiez ensemble l’identifiant du commentaire, son article et son auteur. Un numéro de commentaire envoyé par le navigateur ne prouve aucune de ces trois choses à lui seul.</p><figure><figcaption>Comment.bend</figcaption><pre><code>      DELETE FROM article_comments\n" ++
-      "      WHERE id::text = ${comment} AND author_id = ${user}\n" ++
-      "        AND article_id = (SELECT id FROM articles WHERE slug = ${target})</code></pre></figure></section>\n" ++
-      "<section id=\"commentaires--code\"><h3>Appliquer le patch et lancer le serveur</h3><p>Arrêtez le serveur avec <kbd>Ctrl</kbd>+<kbd>C</kbd>. Depuis <code>mon-journal</code>, appliquez le patch puis relancez le serveur.</p><pre><code>curl -fsSLo /tmp/journal-05.patch $GUIDE_URL/static/guide-patches/05.patch\n" ++
-      "git apply --check /tmp/journal-05.patch\n" ++
-      "git apply /tmp/journal-05.patch</code></pre><p>Si vous avez déjà fait les modifications à la main, lancez directement le serveur.</p><pre><code>scripts/bwf dev</code></pre><p><a download href=\"/static/guide-patches/05.patch\">Télécharger le patch de cette étape</a></p></section>\n" ++
-      "<section id=\"commentaires--essayer\"><h3>À vous dans le Journal</h3><p>Chez Lou, ajoutez « Quel interrupteur as-tu choisi ? ». Rechargez chez Camille et répondez. Lou peut retirer sa question, Camille peut retirer sa réponse. En ouvrant une troisième fenêtre déconnectée, vous devez pouvoir lire la discussion et voir une invitation à vous connecter pour participer.</p></section>\n" ++
-      "<p>Pour approfondir, consultez <a href=\"/fr/chapitres/relations-sql\">Relations SQL</a>, <a href=\"/fr/chapitres/autorisation\">Autorisation</a>, <a href=\"/fr/chapitres/vues-bsx\">Vues BSX</a>.</p>"}},
-    Book.Section{"abonnements", "6. Suivre une autrice", Html.Trusted{
-      "<p>Ajoutez un profil public, une page de réglages et le flux « Following ». Lou pourra y retrouver les articles de Camille après l’avoir suivie.</p>\n" ++
-      "<section id=\"abonnements--profil\"><h3>Séparer le profil public des réglages privés</h3><p>Rendez le nom de l’auteur cliquable sur chaque carte. <code>/profile/{username}</code> montre sa bio et ses publications. <code>/settings</code> permet à la personne connectée de changer ses informations. La requête des réglages part de la session, alors que la lecture du profil part du nom dans l’adresse. Les deux pages parlent de la même personne, avec des droits différents.</p><figure><figcaption>Web/View/Profile.bsx</figcaption><pre><code>{avatar(image)}\n" ++
-      "&lt;h1&gt;{name}&lt;/h1&gt;\n" ++
-      "&lt;p&gt;{bio}&lt;/p&gt;\n" ++
-      "{Feed.follow_control(username, following, owner, signed_in)}</code></pre></figure></section>\n" ++
-      "<section id=\"abonnements--relation\"><h3>Enregistrer le sens de l’abonnement</h3><p>Ajoutez la table <code>follows</code>. Le premier identifiant désigne la personne qui décide de suivre, le second celle dont elle veut lire les articles. La paire suffit à décrire la relation. Ainsi Lou peut suivre Camille sans que Camille suive Lou.</p><pre><code>CREATE TABLE follows (\n" ++
-      "  follower text REFERENCES users(id) ON DELETE CASCADE,\n" ++
-      "  followed text REFERENCES users(id) ON DELETE CASCADE,\n" ++
-      "  PRIMARY KEY (follower, followed),\n" ++
-      "  CHECK (follower &lt;&gt; followed)\n" ++
-      ");\n" ++
-      "CREATE INDEX follows_followed ON follows (followed);</code></pre></section>\n" ++
-      "<section id=\"abonnements--personnel\"><h3>Transformer une relation en flux de lecture</h3><p>Ajoutez « Follow » au profil et « Following » à l’accueil des personnes connectées. Le flux global affichait tous les articles. Pour construire le flux personnel, gardez les articles dont l’auteur figure parmi les abonnements de la personne connectée. Une publication future y entrera dès sa prochaine lecture.</p><figure><figcaption>Journal.bend</figcaption><pre><code>        AND (NOT ${subscribed}::boolean OR EXISTS (\n" ++
-      "          SELECT FROM follows f WHERE f.followed = a.author_id AND f.follower = ${viewer}))</code></pre></figure></section>\n" ++
-      "<section id=\"abonnements--code\"><h3>Appliquer le patch et lancer le serveur</h3><p>Arrêtez le serveur avec <kbd>Ctrl</kbd>+<kbd>C</kbd>. Depuis <code>mon-journal</code>, appliquez le patch puis relancez le serveur.</p><pre><code>curl -fsSLo /tmp/journal-06.patch $GUIDE_URL/static/guide-patches/06.patch\n" ++
-      "git apply --check /tmp/journal-06.patch\n" ++
-      "git apply /tmp/journal-06.patch</code></pre><p>Si vous avez déjà fait les modifications à la main, lancez directement le serveur.</p><pre><code>scripts/bwf dev</code></pre><p><a download href=\"/static/guide-patches/06.patch\">Télécharger le patch de cette étape</a></p></section>\n" ++
-      "<section id=\"abonnements--essayer\"><h3>À vous dans le Journal</h3><p>Donnez une bio à Camille dans « Settings ». Chez Lou, cliquez sur Camille puis « Follow ». Ouvrez « Following » sur l’accueil. Le clavier de Camille s’y trouve. Cliquez sur « Unfollow », puis rouvrez le flux. L’article y a disparu et son adresse publique fonctionne toujours.</p></section>\n" ++
-      "<p>Pour approfondir, consultez <a href=\"/fr/chapitres/flux-social\">Fil et abonnements</a>, <a href=\"/fr/chapitres/sessions\">Sessions</a>, <a href=\"/fr/chapitres/relations-sql\">Relations SQL</a>.</p>"}},
-    Book.Section{"favoris", "7. Garder un article en favori", Html.Trusted{
-      "<p>Dans cette étape, Lou ajoute un article de Camille à ses favoris, puis le retrouve depuis son profil.</p>\n" ++
-      "<section id=\"favoris--paire\"><h3>Stocker la paire utilisateur et article</h3><p>Dans <code>005_favorites.sql</code>, les colonnes <code>user_id</code> et <code>article_id</code> forment la clé de la table. Le nombre affiché près du cœur compte toutes les lignes pour cet article. Pour remplir le cœur dans la fenêtre de Lou, la requête vérifie aussi son <code>user_id</code>.</p><pre><code>CREATE TABLE article_favorites (\n" ++
-      "  user_id text REFERENCES users(id) ON DELETE CASCADE,\n" ++
-      "  article_id text REFERENCES articles(id) ON DELETE CASCADE,\n" ++
-      "  PRIMARY KEY (user_id, article_id)\n" ++
-      ");\n" ++
-      "CREATE INDEX article_favorites_article ON article_favorites (article_id);</code></pre></section>\n" ++
-      "<section id=\"favoris--action\"><h3>Ajouter et retirer un favori</h3><p>Dans <code>Favorite.bend</code>, l’ajout fait un <code>INSERT</code> avec <code>ON CONFLICT DO NOTHING</code>, et le retrait fait un <code>DELETE</code>. Le premier POST ajoute la paire. Si la même requête revient, le compteur reste identique.</p><figure><figcaption>Favorite.bend</figcaption><pre><code>      INSERT INTO article_favorites (user_id, article_id) SELECT ${user}, id FROM articles WHERE slug = ${target}\n" ++
-      "      ON CONFLICT DO NOTHING</code></pre></figure></section>\n" ++
-      "<section id=\"favoris--bibliotheque\"><h3>Afficher les favoris sur le profil</h3><p>Dans <code>Web/View/Profile.bsx</code>, le lien qui se termine par <code>/favorites</code> ouvre les articles mis en favori. La carte et la pagination sont communes aux deux onglets. La carte du clavier affiche toujours Camille.</p><figure><figcaption>Web/View/Profile.bsx</figcaption><pre><code>&lt;a href={url(\"/profile/{username}\")}&gt;Published articles&lt;/a&gt;\n" ++
-      "&lt;a href={url(\"/profile/{username}/favorites\")}&gt;Favorited articles&lt;/a&gt;</code></pre></figure></section>\n" ++
-      "<section id=\"favoris--code\"><h3>Appliquer le patch et lancer le serveur</h3><p>Arrêtez le serveur avec <kbd>Ctrl</kbd>+<kbd>C</kbd>. Depuis <code>mon-journal</code>, appliquez le patch puis relancez le serveur.</p><pre><code>curl -fsSLo /tmp/journal-07.patch $GUIDE_URL/static/guide-patches/07.patch\n" ++
-      "git apply --check /tmp/journal-07.patch\n" ++
-      "git apply /tmp/journal-07.patch</code></pre><p>Si vous avez déjà fait les modifications à la main, lancez directement le serveur.</p><pre><code>scripts/bwf dev</code></pre><p><a download href=\"/static/guide-patches/07.patch\">Télécharger le patch de cette étape</a></p></section>\n" ++
-      "<section id=\"favoris--essayer\"><h3>À vous dans le Journal</h3><p>Chez Lou, ajoutez le clavier aux favoris depuis sa carte. Ouvrez le profil de Lou puis « Favorited articles ». Le clavier doit apparaître dans les favoris. Retirez-le depuis la page de l’article et revenez au profil. La carte doit disparaître de « Favorited articles ». Comparez aussi les publications de Lou avant et après le retrait.</p></section>\n" ++
-      "<p>Pour approfondir, consultez <a href=\"/fr/chapitres/flux-social\">Fil et abonnements</a>, <a href=\"/fr/chapitres/transactions-sql\">Transactions</a>, <a href=\"/fr/chapitres/pagination\">Pagination</a>.</p>"}},
-    Book.Section{"journal-vivant", "8. Voir le Journal réagir", Html.Trusted{
-      "<p>Chargez HTMX pour remplacer le bouton Favori sur place. Ajoutez Auto Refresh pour les commentaires et le rendu Markdown pour le corps de l’article. Les liens et formulaires doivent aussi fonctionner sans JavaScript.</p>\n" ++
-      "<section id=\"journal-vivant--fragment\"><h3>Remplacer le bouton Favori avec HTMX</h3><p>Chargez HTMX dans le layout. Un clic sur le cœur peut maintenant envoyer le formulaire et remplacer seulement le bouton. Le contrôleur renvoie sa nouvelle représentation HTML lorsque la requête demande un fragment. Pour une navigation ordinaire, il renvoie une redirection vers l’article. Les deux chemins exécutent la même écriture.</p><figure><figcaption>Favorite.bend</figcaption><pre><code>def completed(result: Sql.Outcome(Sql.Integer), fragment: Bool, database: String, user: String, +slug: Api.ArticleSlug) -&gt; IO(Api.FavoriteResponse):\n" ++
-      "  match result fragment:\n" ++
-      "    case Fail{_} _: IO.pure(Api.FavoriteResponse, Api.Favorite500{\"Request failed\"})\n" ++
-      "    case Done{_} False{}: IO.pure(Api.FavoriteResponse, Api.Favorite303{Contract.To{Api.target_article(slug)}})\n" ++
-      "    case Done{_} True{}:\n" ++
-      "      do IO&lt;Api.FavoriteResponse&gt;:\n" ++
-      "        row : Sql.Outcome(Maybe&lt;&amp;2, Journal.Entry&gt;) &lt;- Journal.article(database, user, Api.encode_ArticleSlug(slug))\n" ++
-      "        return control(row, slug)</code></pre></figure></section>\n" ++
-      "<section id=\"journal-vivant--direct\"><h3>Mettre à jour la discussion dans l’autre fenêtre</h3><p>Branchez <code>Server.serve_with_refresh</code>, marquez la page d’un article avec <code>watch_page</code> et le flux avec <code>watch_fragment</code>. Bwf suit les tables lues pendant le rendu. Après une écriture validée, le navigateur peut obtenir un nouveau rendu avec sa propre session. Lou et Camille peuvent ainsi lire la même discussion tout en conservant des boutons différents.</p><figure><figcaption>Feed.bsx</figcaption><pre><code>def live_list(number: Result&lt;&amp;2, &amp;2, String, Api.PageNumber&gt;, pages: Pages.Feed, body: Html.Html) -&gt; Html.Html:\n" ++
-      "  match number:\n" ++
-      "    case Done{n}: AutoRefresh.watch_fragment(\"article-feed\", Pages.url(pages, n), body)\n" ++
-      "    case Fail{_}: &lt;div id=\"article-feed\"&gt;{body}&lt;/div&gt;</code></pre></figure></section>\n" ++
-      "<section id=\"journal-vivant--markdown\"><h3>Afficher le Markdown en HTML</h3><p>Ajoutez <code>static/journal.mjs</code>. Le serveur fournit le texte de l’article dans le HTML. Le client lit ce texte, interprète Markdown puis passe le résultat à DOMPurify avant de l’insérer. Le traitement se relance après un rafraîchissement. Le chapitre branche aussi la liste JSON <code>/api/articles</code>, le document <code>/docs/openapi.json</code> et la sonde <code>/healthz</code>. L’application RealWorld construite ici utilise ses routes HTML pour les parcours du lecteur.</p><p>Pour voir le texte qu’a reçu le navigateur avant cette transformation, affichez le code source de la page. Vous y retrouvez les deux astérisques écrits dans l’éditeur. L’inspecteur du navigateur montre ensuite un élément <code>strong</code>.</p></section>\n" ++
-      "<section id=\"journal-vivant--code\"><h3>Appliquer le patch et lancer le serveur</h3><p>Arrêtez le serveur avec <kbd>Ctrl</kbd>+<kbd>C</kbd>. Depuis <code>mon-journal</code>, appliquez le patch puis relancez le serveur.</p><pre><code>curl -fsSLo /tmp/journal-08.patch $GUIDE_URL/static/guide-patches/08.patch\n" ++
-      "git apply --check /tmp/journal-08.patch\n" ++
-      "git apply /tmp/journal-08.patch</code></pre><p>Si vous avez déjà fait les modifications à la main, lancez directement le serveur.</p><pre><code>scripts/bwf dev</code></pre><p><a download href=\"/static/guide-patches/08.patch\">Télécharger le patch de cette étape</a></p></section>\n" ++
-      "<section id=\"journal-vivant--essayer\"><h3>À vous dans le Journal</h3><p>Chez Camille, ajoutez <code>**Montage terminé**</code> au corps de l’article. Ouvrez sa fiche dans les deux fenêtres. Le texte apparaît en gras. Ajoutez une réponse chez Lou et observez la discussion chez Camille sans recharger. Désactivez JavaScript, rechargez puis ajoutez un favori. Le formulaire fonctionne encore, avec une navigation complète.</p></section>\n" ++
-      "<p>Pour approfondir, consultez <a href=\"/fr/chapitres/htmx\">HTMX</a>, <a href=\"/fr/chapitres/auto-refresh\">Auto Refresh</a>, <a href=\"/fr/chapitres/fragments-actifs\">Fragments dynamiques</a>, <a href=\"/fr/chapitres/json\">OpenAPI et JSON</a>, <a href=\"/fr/chapitres/tests\">Tests</a>, <a href=\"/fr/chapitres/deploiement\">Déploiement</a>.</p>"}}
+  Book.Chapter{Api.ChapterSlugSegment{"journal", Unit{}}, "Explorer et modifier le Journal",
+    "Lancez le Journal livré avec Bwf. Suivez le parcours de deux lecteurs dans les vues, les contrôleurs, les requêtes PostgreSQL et les mises à jour en direct.", [
+    Book.Section{"atelier", "Démarrer le Journal", <>
+      <p>Installez les <a href="/fr/chapitres/installation#outils">outils de compilation de Bwf</a> et les dépendances de base de données et de cryptographie du Journal. Sur macOS avec Homebrew, lancez <code>brew install libpq openssl@3 postgresql@18</code>, puis <code>export BWF_PG_BIN="$(brew --prefix postgresql@18)/bin"</code>. Sur Debian ou Ubuntu, lancez <code>sudo apt install postgresql libpq-dev libssl-dev</code>.</p>
+      <p>Placez-vous dans le dossier où vous voulez cloner Bwf. Sur macOS, utilisez le même terminal que pour définir <code>BWF_PG_BIN</code>.</p>
+      {start_commands()}
+      <p>Si vous avez déjà cloné Bwf et lancé <code>npm ci</code>, exécutez <code>./scripts/bwf dev</code> depuis la racine du dépôt. Si le port 18088 est occupé, lancez <code>BWF_PORT=18089 ./scripts/bwf dev</code> et utilisez le port 18089 pour la suite du tutoriel. Le premier lancement installe Bend, compile les outils et crée la base de développement du Journal dans <code>.bwf/postgres</code>. Si Bwf ne trouve pas les outils serveur, indiquez le dossier qui contient <code>postgres</code>, <code>initdb</code> et <code>pg_ctl</code> avec <code>BWF_PG_BIN</code>.</p>
+      <p>Attendez <samp>Bwf listening</samp> et ouvrez <a href="http://127.0.0.1:18088/">le Journal local</a>. Avec une base neuve, le flux est vide. Gardez le serveur ouvert. Les chemins de fichiers ci-dessous partent de <code>examples/canonical/</code> dans votre dépôt.</p>
+    </>},
+    Book.Section{"premiere-page", "1. Modifier l’accueil", <>
+      <p>Dans <code>View/Home.bsx</code>, changez le texte de <code>&lt;h1&gt;Journal&lt;/h1&gt;</code>. Enregistrez, attendez la fin de la recompilation et rechargez la page. Le titre affiche votre modification.</p>
+      <p>Dans <code>openapi.yaml</code>, repérez le GET de <code>/</code>. <code>RouteBindings.bend</code> associe <code>Api.OnHome</code> à l’action de <code>Controller/Articles/Index.bend</code>. Elle charge le flux et rend la vue que vous avez modifiée. Pour écrire votre premier serveur, suivez <a href="/fr/chapitres/premiere-page">Votre première page</a>.</p>
+    </>},
+    Book.Section{"comptes", "2. Créer deux comptes", <>
+      <p>Créez le compte <code>camille</code> avec <code>camille@example.test</code> et un mot de passe de test. Dans une fenêtre privée, créez le compte <code>lou</code> avec <code>lou@example.test</code>. Choisissez des valeurs uniques si vous avez déjà utilisé la base. Ouvrez <strong>Paramètres</strong> ou <strong>Settings</strong> dans chaque fenêtre et comparez les noms.</p>
+      <p>Lisez le contrat du POST <code>/register</code> et <code>Controller/Account/Register/Submit.bend</code>. L’action valide la saisie, enregistre le compte et renvoie une redirection qui connecte le lecteur. Les deux fenêtres conservent leurs propres cookies de session. Voir <a href="/fr/chapitres/sessions">les sessions</a> et <a href="/fr/chapitres/validation">la validation des formulaires</a>.</p>
+    </>},
+    Book.Section{"articles", "3. Publier et modifier un article", <>
+      <p>Avec Camille, sélectionnez <strong>Écrire</strong> ou <strong>Write</strong>. Saisissez <strong>Mon premier clavier</strong>, une description et un texte. Ajoutez les tags <code>atelier, clavier</code> et cliquez sur <strong>Save article</strong>. Copiez l’URL. Modifiez le titre, puis ouvrez l’URL copiée avec Lou. Le titre a changé et seule Camille voit les commandes d’édition.</p>
+      <p>Comparez <code>Controller/Articles/Create.bend</code> et <code>Controller/Articles/Update.bend</code>. La création attribue le slug. La requête de mise à jour vérifie le slug et l’identifiant de l’auteur connecté dans le même prédicat SQL. Voir <a href="/fr/chapitres/autorisation">l’autorisation et la propriété des ressources</a>.</p>
+    </>},
+    Book.Section{"flux-global", "4. Filtrer le flux par tag", <>
+      <p>Publiez un deuxième article sans le tag <code>clavier</code>. Sous <strong>Popular tags</strong>, sélectionnez <strong>clavier</strong>. Ouvrez l’URL <code>/?tag=clavier</code> avec Lou. Le deuxième article est absent.</p>
+      <p>Ouvrez <code>Controller/Articles/Index.bend</code> et <code>View/Feed.bsx</code>. La requête lit au plus onze lignes. La vue en affiche dix et présente <strong>Next</strong> si la ligne supplémentaire existe. Voir <a href="/fr/chapitres/pagination">la pagination</a> pour suivre la requête et la construction du lien.</p>
+    </>},
+    Book.Section{"commentaires", "5. Discuter de l’article", <>
+      <p>Avec Lou, publiez un message avec <strong>Post comment</strong>. Ouvrez l’article avec Camille et répondez. Chaque lectrice peut supprimer son propre commentaire. Ouvrez l’article dans une session déconnectée pour vérifier que la discussion est publique.</p>
+      <p><code>View/Article.bsx</code> rend les formulaires. <code>Controller/Articles/Comments/Remove.bend</code> vérifie l’identifiant du commentaire, l’article et l’auteur connecté dans la requête de suppression. Voir <a href="/fr/chapitres/formulaires">les formulaires et la protection CSRF</a>.</p>
+    </>},
+    Book.Section{"abonnements", "6. Suivre une autrice", <>
+      <p>Donnez une bio à Camille dans ses paramètres. Avec Lou, sélectionnez le nom de Camille dans l’article, lisez sa bio et cliquez sur <strong>Follow</strong>. Ouvrez <strong>Following</strong> depuis l’accueil. Les articles de Camille apparaissent. Désabonnez-vous et comparez.</p>
+      <p>Dans <code>Migrations/007_journal_schema.sql</code>, la table <code>follows</code> stocke le lecteur dans <code>follower</code> et l’auteur dans <code>followed</code>. La requête du flux sélectionne les articles selon ce sens. Voir <a href="/fr/chapitres/flux-social">les flux et les profils</a>.</p>
+    </>},
+    Book.Section{"favoris", "7. Ajouter un favori", <>
+      <p>Avec Lou, cliquez sur le cœur de l’article. Ouvrez <code>/profile/lou/favorites</code>, en adaptant le nom si nécessaire. L’article apparaît sous <strong>Favorited articles</strong>. Retirez le favori et vérifiez de nouveau la liste.</p>
+      <p>Lisez <code>Controller/Articles/Favorites/Add.bend</code> et <code>Remove.bend</code> dans le même dossier. L’action modifie une ligne de <code>article_favorites</code>. Sa clé composée limite chaque lecteur à un favori par article.</p>
+    </>},
+    Book.Section{"journal-vivant", "8. Observer le direct et lire le JSON", <>
+      <p>Ouvrez le même article dans les deux fenêtres. Avec Camille, tapez un commentaire sans l’envoyer. Avec Lou, publiez un autre commentaire. La discussion se met à jour chez Camille et son brouillon reste dans le champ. L’action HTML dans <code>Controller/Articles/Show.bend</code> appelle <code>AutoRefresh.autoRefreshWith</code> sous l’alias <code>Live</code>. Voir <a href="/fr/chapitres/auto-refresh">Auto Refresh</a>.</p>
+      <p>Avec Camille, éditez l’article et ajoutez <code>**Montage terminé**</code> sur sa propre ligne. Le texte apparaît en gras. Le rendu Markdown passe par <code>static/journal.mjs</code>.</p>
+      <p>Dans un autre terminal, affectez l’URL de l’article à <code>ARTICLE_URL</code>. Demandez le même article avec un en-tête <code>Accept</code> JSON. La réponse porte <code>Content-Type: application/json</code>. Vous pouvez aussi parcourir le contrat dans <a href="http://127.0.0.1:18088/docs">le Swagger UI local</a>.</p>
+      {json_command()}
+    </>}
   ]}

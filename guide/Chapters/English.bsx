@@ -26,9 +26,9 @@ def premiere_page() -> Book.Chapter:
       "def main() -&gt; IO(Unit):\n" ++
       "  Server.serve(~hello, \"127.0.0.1\", 8080)</code></pre>"}},
     Book.Section{"compiler", "2. Build the app and open the page", Html.Trusted{
-      "<p>Build the example from the root of the checkout. The last command starts the server and keeps your terminal busy. Leave it there and open a second terminal for the request.</p><pre><code data-language=\"shell\">scripts/bwf install-compiler\n" ++
-      "scripts/bwf build --target native --entry Hello.bsx --output build/hello\n" ++
-      "./build/hello</code></pre>\n" ++
+      "<p>Install the <a href=\"/chapitres/installation#outils\">build tools</a> and run <code>npm ci</code> in the Bwf checkout. Run these commands from the same directory. The second command leaves the server running in the terminal.</p>\n" ++
+      "<pre><code data-language=\"shell\">./scripts/bwf build --target js --entry Hello.bsx --output build/hello.js &amp;&amp;\n" ++
+      "bun build/hello.js</code></pre>\n" ++
       "<p>Open <code>http://127.0.0.1:8080/</code>. You should see <strong>Hello, Bend!</strong> in the browser. In a separate terminal, run <code>curl -i http://127.0.0.1:8080/</code>. Look for status <code>200</code> at the top and the heading tag after the response headers.</p>"}},
     Book.Section{"modifier", "3. Follow the HTML through the handler", Html.Trusted{
       "<p>Start at <code>welcome()</code>. The markup gives you an <code>Html.Html</code> value. In <code>hello</code>, <code>Html.render</code> turns that value into a string. <code>Http.html</code> uses it as the response body and supplies the HTML content type. In <code>main</code>, <code>~hello</code> passes the server a closed template for handling requests.</p>\n" ++
@@ -37,10 +37,10 @@ def premiere_page() -> Book.Chapter:
       "  IO.pure(Http.Response, Http.html(200, Html.render(welcome())))</code></pre>"}},
     Book.Section{"journal", "4. Try a second path", Html.Trusted{
       "<p>Run <code>curl -i http://127.0.0.1:8080/example</code>. It returns the same heading because the handler always builds the same response.</p><p>The <a href=\"/chapitres/journal\">Journal</a> needs a different action for each operation. It uses an OpenAPI contract to <a href=\"/chapitres/routage\">route requests</a> by method and path.</p>\n" ++
-      "<p>Open <code>RouteBindings.bend</code> in the example to see where the layout and generated handlers go.</p>\n" ++
-      "<pre><code data-language=\"bend\">def app(config: Controller.Config, request: Http.Request) -&gt; IO(Http.Response):\n" ++
-      "  Router.dispatch(~Layout.default_layout, Api.mount(~handler), config, request)</code></pre>"}},
-    Book.Section{"exemple-journal", "Next: Build the Journal", Html.Trusted{
+      "<p>Open <code>examples/canonical/RouteBindings.bend</code> and find <code>localized_app</code>. The Journal mounts the handlers and supplies a localized layout, a form field error renderer, and the error views.</p>\n" ++
+      "<pre><code data-language=\"bend\">Router.dispatch_with_form_theme(~Config.field_error, body =&gt; Layout.default_layout(locale, body),\n" ++
+      "  Errors.views(), Api.mount(~handler), config, request)</code></pre>"}},
+    Book.Section{"exemple-journal", "Next: Explore the Journal", Html.Trusted{
       "<a class=\"\" href=\"/chapitres/journal\">Open the Journal chapter</a>"}}
   ]}
 
@@ -124,10 +124,7 @@ def controleurs() -> Book.Chapter:
       "<p>Having written the action, we still need to tell the router where to find it. Look for the <code>Api.OnHealth{}</code> case in <code>handler</code> below. Its right-hand side is our function. Mount the closed template with <code>Api.mount(~handler)</code>. When you add a second operation to the YAML, add a case for it here too.</p>\n" ++
       "<pre><code data-language=\"bend\">def handler(op: Api.Operation) -&gt; Api.Handler(op):\n" ++
       "  match op:\n" ++
-      "    case Api.OnHealth{}: HealthCheck.action\n" ++
-      "\n" ++
-      "# In the application, for a contract with just this operation:\n" ++
-      "# Router.dispatch(~Layout.default_layout, Api.mount(~handler), config, request)</code></pre>"}},
+      "    case Api.OnHealth{}: HealthCheck.action</code></pre>"}},
     Book.Section{"redirection", "Send HTML, JSON or a redirect", Html.Trusted{
       "<p>For a page, supply a title and an <code>Html.Html</code> body to the layout. A fragment can carry just the HTML going into the target. For JSON, build the value declared for the response. A 303 takes a GET destination with the right arguments.</p>\n" ++
       "<p>After saving an article, the Journal sends a 303 to the article’s GET with the slug returned by the insert.</p>\n" ++
@@ -168,7 +165,7 @@ def vues_bsx() -> Book.Chapter:
       "<p>Replace the path in this command with the view you want to check.</p>\n" ++
       "<pre><code data-language=\"shell\">scripts/bwf check --entry examples/canonical/View/Account.bsx</code></pre>"}},
     Book.Section{"exemple-journal", "Find a BSX view in the Journal", Html.Trusted{
-      "<a class=\"\" href=\"/chapitres/journal#premiere-page\">Serve the empty Journal</a><a class=\"\" href=\"/chapitres/journal#commentaires\">Add a discussion</a>"}}
+      "<a class=\"\" href=\"/chapitres/journal#premiere-page\">Change the Journal home page</a><a class=\"\" href=\"/chapitres/journal#commentaires\">Add a discussion</a>"}}
   ]}
 
 def formulaires() -> Book.Chapter:
@@ -199,13 +196,16 @@ def validation() -> Book.Chapter:
     Book.Section{"pourquoi", "What the action receives", Html.Trusted{
       "<p>The decoder can give the action a string and still leave a little work to do. We want an article title that has something in it after trimming. The action has the value in hand and can make that decision before it saves the article.</p><p><a class=\"\" href=\"https://docs.djangoproject.com/en/5.2/topics/forms/\">Django form validation</a></p>"}},
     Book.Section{"title-schema", "What the contract accepts", Html.Trusted{
-      "<p>Read the schema as a client sending the request. You need a key named <code>title</code> and a string of 1 to 200 characters. A title consisting of three spaces meets those conditions.</p>\n" ++
-      "<p>A misspelled field is different. Send <code>titel</code> and this schema rejects the object. The required key is missing and additional properties are disallowed. The same rules apply to a request sent directly to the server.</p>\n" ++
+      "<p>In the Journal’s <code>ArticleForm</code> schema, <code>title</code>, <code>description</code>, and <code>body</code> are required strings. A title consisting of three spaces is a string. <code>Model/Article/Draft.bend</code> trims it and enforces the 200-character limit.</p>\n" ++
+      "<p>The schema rejects a misspelled key such as <code>titel</code> because the required key is missing and additional properties are disallowed. The same rule applies to a request sent directly to the server.</p>\n" ++
       "<pre><code data-language=\"yaml\">type: object\n" ++
       "additionalProperties: false\n" ++
-      "required: [title]\n" ++
+      "required: [title, description, body]\n" ++
       "properties:\n" ++
-      "  title: {type: string, minLength: 1, maxLength: 200}</code></pre>"}},
+      "  title: {type: string}\n" ++
+      "  description: {type: string}\n" ++
+      "  body: {type: string}\n" ++
+      "  tags: {type: string}</code></pre>"}},
     Book.Section{"trim-title", "What’s left after trimming?", Html.Trusted{
       "<p>Keep the submitted draft available while you check it. Run the two lines below with the three spaces as <code>raw_title</code>. The cleaned string has length zero, so <code>empty</code> is true.</p>\n" ++
       "<p>At this point return the error declared by the operation. The reader can correct the draft. With a nonempty title, use the trimmed value for the write.</p>\n" ++
@@ -333,17 +333,17 @@ def sql_type() -> Book.Chapter:
       "<p>Start with the columns you want in your result. During the build PostgreSQL describes their types and labels. For a query returning a named Bend record, Bwf checks that description against the record so the action can use the result directly.</p><p><a class=\"\" href=\"https://ihp.digitallyinduced.com/Guide/typed-sql.html\">IHP TypedSQL</a></p>"}},
     Book.Section{"parametres", "Bind a value to the query", Html.Trusted{
       "<p>Read the query below with the migrated database in mind. At build time Bwf asks PostgreSQL to prepare the statement against that schema. PostgreSQL resolves the names, expressions and parameter types. Bwf can then generate a Bend binding for this particular statement.</p>\n" ++
-      "<pre><code data-language=\"typedsql\">title &lt;- sql(database) \"\"\"\n" ++
+      "<pre><code data-language=\"typedsql\">title &lt;- sql \"\"\"\n" ++
       "  SELECT title\n" ++
       "  FROM articles\n" ++
       "  WHERE slug = ${slug}\n" ++
       "\"\"\"</code></pre>\n" ++
-      "<p>Inside <code>do IO&lt;…&gt;</code>, pass <code>slug</code> as a bound parameter as shown. In a function with a supported controller context, <code>sql</code> can get its connection from the application.</p>"}},
+      "<p>Inside <code>do IO&lt;…&gt;</code>, pass <code>slug</code> as a bound parameter. With <code>sql</code> as shown, the execution uses the application pool initialized by <code>Server.serve_with_refresh</code>. A standalone script can supply its connection with <code>sql(database)</code>.</p>"}},
     Book.Section{"projection", "Read the result as a scalar, tuple or record", Html.Trusted{
       "<p>Start with a single selected column and each row gives you a scalar. Add a second column and you can read the pair as a tuple. For a named record, use <code>as RecordName</code> and match its fields with the SQL column labels. When a join gives you two columns called <code>id</code>, give each its own alias.</p>\n" ++
       "<p>A unique lookup can return <code>Maybe</code> for a missing row. A nullable column has a separate <code>Maybe</code> for its value. An ungrouped <code>COUNT(*)</code> can return one value. A query with no narrow cardinality gives the action a list.</p>\n" ++
       "<pre><code data-language=\"typedsql\">type ArticleTitle is Data:\n" ++
-      "  ArticleTitle{id: String, title: String}\n" ++
+      "  ArticleTitle{id: Sql.Id&lt;\"articles\"&gt;, title: String}\n" ++
       "\n" ++
       "def titles(database: String) -&gt; IO(Sql.Outcome(List&lt;&amp;2, ArticleTitle&gt;)):\n" ++
       "  do IO&lt;Sql.Outcome(List&lt;&amp;2, ArticleTitle&gt;)&gt;:\n" ++
@@ -355,7 +355,7 @@ def sql_type() -> Book.Chapter:
       "<p>Change a column name and run <code>scripts/bwf check</code>. PostgreSQL reports the missing column as it describes the SQL. Bend reports a wrong parameter or record field type. When you run the app, <code>Sql.Outcome(A)</code> still handles failures such as a dropped connection or a rejected write.</p>\n" ++
       "<p>For related operations on one connection, see <a href=\"/chapitres/transactions-sql\">transactions and SQL sessions</a>.</p>\n" ++
       "<p>Try the check in a scratch copy. Change a selected column to a name that isn’t in your migrations, then restore it after you see the error.</p>\n" ++
-      "<pre><code data-language=\"shell\">scripts/bwf build --target native</code></pre>"}},
+      "<pre><code data-language=\"shell\">./scripts/bwf check --entry examples/canonical/main.bend</code></pre>"}},
     Book.Section{"exemple-journal", "Find a query in the Journal", Html.Trusted{
       "<a class=\"\" href=\"/chapitres/journal#articles\">Publish and edit an article</a><a class=\"\" href=\"/chapitres/journal#flux-global\">Filter and paginate the feed</a>"}}
   ]}
@@ -394,9 +394,8 @@ def transactions_sql() -> Book.Chapter:
     Book.Section{"pourquoi", "Keep the queries together", Html.Trusted{
       "<p>Use a <code>Sql.Session</code> when several steps belong on the same connection. It’s fine for a helper to return a session. The helper describes the work, and its caller decides which other steps should commit along with it.</p><p><a class=\"\" href=\"https://docs.djangoproject.com/en/5.2/topics/db/transactions/\">Django transactions</a></p>"}},
     Book.Section{"frontiere", "Start the transaction", Html.Trusted{
-      "<p>Two SQL blocks in <code>do IO&lt;…&gt;</code> would each get a transaction of their own. If the second one failed after the first had written a row, that row would still be there. Instead, put the steps in <code>do Sql.Session&lt;A&gt;</code> and run the whole thing with <code>Sql.transaction(A, pool, action)</code>.</p>\n" ++
-      "<p>Here we already have a pool. The function in the next section supplies the session.</p>\n" ++
-      "<pre><code data-language=\"bend\">Sql.transaction(Sql.Integer, pool, author_article_count())</code></pre>"}},
+      "<p>Each separate <code>sql</code> block in <code>do IO&lt;…&gt;</code> runs in its own transaction. To give several steps one commit, put them in <code>do Sql.Session&lt;A&gt;</code>. In a Bwf server, run the session on the application pool with <code>Sql.application_transaction</code>. With your own pool, use <code>Sql.transaction(A, pool, action)</code>.</p>\n" ++
+      "<pre><code data-language=\"bend\">Sql.application_transaction(Sql.Integer, author_article_count())</code></pre>"}},
     Book.Section{"session", "Follow the email address", Html.Trusted{
       "<p>Read the line beginning <code>email &lt;-</code>. For this little example it selects a literal, so we know exactly what it will return. In the next query, <code>${email}</code> is a bound parameter. Try substituting the address of an author in your own Journal in that first line.</p><p>Within the session you can use the integer count directly. Outside it you get <code>IO(Sql.Outcome(A))</code>, since running the transaction can fail. An unhandled failure rolls back the transaction. To ask for a rollback yourself, use <code>Sql.Session.fail(A, message)</code>.</p>\n" ++
       "<pre><code data-language=\"typedsql\">def author_article_count() -&gt; Sql.Session&lt;Sql.Integer&gt;:\n" ++
@@ -485,9 +484,7 @@ def authentification() -> Book.Chapter:
       "  Contract.SignOut{context, Api.target_home(None{}, None{}, None{})}\n" ++
       "}</code></pre>"}},
     Book.Section{"rejouer", "Exercise sign-in and sign-out over HTTP", Html.Trusted{
-      "<p>After login, check what the next request can access. After logout, retry with the previous session and check that access has ended.</p><p>Include a wrong password in the test as well as a successful login. Account recovery and additional factors have their own application tests.</p>\n" ++
-      "<p>Run this with the Journal’s dedicated test database configured.</p>\n" ++
-      "<pre><code data-language=\"shell\">scripts/bwf test</code></pre>"}},
+      "<p>On a running Journal, sign in with a wrong password, then with the correct password. After login, open <strong>Settings</strong> and check the account details. Sign out and revisit the settings URL to check that access has ended.</p>"}},
     Book.Section{"exemple-journal", "Try it in the Journal", Html.Trusted{
       "<a class=\"\" href=\"/chapitres/journal#comptes\">Register two readers</a>"}}
   ]}
@@ -622,7 +619,7 @@ def tests() -> Book.Chapter:
       "<p>Run this from the checkout to check the account view.</p>\n" ++
       "<pre><code data-language=\"shell\">scripts/bwf check --entry examples/canonical/View/Account.bsx</code></pre>"}},
     Book.Section{"cible", "Run the focused OpenAPI tests", Html.Trusted{
-      "<p>Use <code>scripts/bwf test</code> for the framework suite. For a route edit, the smaller URL and handler checks below are a useful place to start. For SQL integration, run <code>tests/run-bend TypedSqlChecks</code>. Give tests that write rows their own test database.</p>\n" ++
+      "<p>For a route edit, start with the focused URL and handler checks. For SQL integration, run <code>tests/run-bend TypedSqlChecks</code>. The full <code>scripts/bwf test</code> suite for framework contributors additionally uses <code>python3</code> for its translation test harness and requires a dedicated test database.</p>\n" ++
       "<p>Run these commands from the repository root.</p>\n" ++
       "<pre><code data-language=\"shell\">tests/run-bend OpenApiTests urls\n" ++
       "tests/run-bend OpenApiTests handlers</code></pre>"}},
@@ -653,13 +650,14 @@ def deploiement() -> Book.Chapter:
       "<p>Try the health endpoint, a database-backed page or API response, and a static file. A successful health probe can be independent of PostgreSQL. If the app uses accounts or live views, test login and the WebSocket through the public host too.</p>\n" ++
       "<p>The three commands below check the running Journal.</p>\n" ++
       "<pre><code data-language=\"shell\">curl -fsS http://127.0.0.1:18088/healthz\n" ++
-      "curl -fsS http://127.0.0.1:18088/api/articles\n" ++
+      "curl -fsS http://127.0.0.1:18088/\n" ++
       "curl -fsSI http://127.0.0.1:18088/static/app.css</code></pre>"}},
     Book.Section{"statique", "Export the public pages", Html.Trusted{
       "<p>List the public GET routes in <code>static.bend</code>. Each must return a complete HTML page with status 200 without signing in. The starter from <code>bwf new</code> already lists its home page.</p>\n" ++
-      "<pre><code data-language=\"shell\">bwf static --base-path /my-site</code></pre>\n" ++
+      "<p>From <code>my-site</code>, created during installation, run:</p>\n" ++
+      "<pre><code data-language=\"shell\">../bwf/scripts/bwf static --base-path /my-site</code></pre>\n" ++
       "<p><code>bwf static</code> writes HTML, public files and <code>.nojekyll</code> to <code>build/site/</code>. For a GitHub Pages project site, pass the repository prefix as the base path. For a site at the domain root, omit it.</p>\n" ++
-      "<p>In the Bwf checkout, <code>bwf static --base-path /bwf</code> exports the landing page and both languages of the guide. Search runs in the browser.</p>"}},
+      "<p>From the Bwf checkout root, <code>./scripts/bwf static --base-path /bwf</code> exports the landing page and both languages of the guide. Search runs in the browser.</p>"}},
     Book.Section{"exemple-journal", "See the running Journal", Html.Trusted{
       "<a class=\"\" href=\"/chapitres/journal#journal-vivant\">Update the Journal in place</a>"}}
   ]}
