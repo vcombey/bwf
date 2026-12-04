@@ -224,7 +224,7 @@ def journal() -> Html.Html:
             <caption>Selected RealWorld apps</caption>
             <thead><tr><th scope="col">Implementation</th><th scope="col">Client + server lines</th></tr></thead>
             <tbody>
-              <tr><th scope="row">BWF Journal</th><td>2,317</td></tr>
+              <tr><th scope="row">Ours !</th><td>2,317</td></tr>
               <tr><th scope="row">Next.js + tRPC</th><td>2,824</td></tr>
               <tr><th scope="row">Vue + FastAPI</th><td>4,021</td></tr>
               <tr><th scope="row">React + Django Ninja</th><td>4,139</td></tr>
