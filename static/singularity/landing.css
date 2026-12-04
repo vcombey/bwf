@@ -261,14 +261,14 @@ pre {
 pre:focus-visible { outline-offset: -4px; }
 code { font: inherit; }
 .example pre { padding: clamp(1rem, 3vw, 1.75rem) clamp(1rem, 3vw, 2rem); }
-.code-key { color: #f1a4ae; }
+.code-key, .syntax-keyword, .syntax-operator { color: #f1a4ae; }
 .code-type { color: #c4afea; }
-.code-tag, .code-string { color: #ffc191; }
+.code-tag, .code-string, .syntax-string { color: #ffc191; }
 .code-var { color: #ede2f7; }
-.code-fn { color: #b7ddeb; }
+.code-fn, .syntax-function, .syntax-tag { color: #b7ddeb; }
 .code-param { color: #b6e3d4; }
-.code-literal { color: #f0d699; }
-.code-comment { color: var(--muted); }
+.code-literal, .syntax-number { color: #f0d699; }
+.code-comment, .syntax-comment { color: var(--muted); }
 .schema-check, .contract-view {
   border-top: 1px solid var(--line);
   background: color-mix(in srgb, var(--point-color) 5%, #140e12);

@@ -1,4 +1,6 @@
-import './guide-syntax.mjs';
+import { highlightExamples } from './guide-syntax.mjs';
+
+highlightExamples(document);
 
 // The search form can wrap onto a second line on narrow screens.
 const mast = document.querySelector('.mast');

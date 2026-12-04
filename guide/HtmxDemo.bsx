@@ -157,7 +157,7 @@ def react_list_code() -> String:
     "}"
 
 def react_example() -> Html.Html:
-  <pre tabindex="0" aria-label="React search and pagination" data-search-implementation="react"><code>{"import { useEffect, useRef, useState } from 'react'\n\n"}{react_form_code()}{
+  <pre tabindex="0" aria-label="React search and pagination" data-search-implementation="react"><code data-language="jsx">{"import { useEffect, useRef, useState } from 'react'\n\n"}{react_form_code()}{
       "function ChapterPages({ q }) {\n" ++
       "  const [page, setPage] = useState(1)\n" ++
       "  const [pages, setPages] = useState([])\n" ++
@@ -177,7 +177,7 @@ def react_example() -> Html.Html:
       "  const loadMore = next && !busy && !failed ? () => setPage(next) : null\n"}{react_list_code()}</code></pre>
 
 def tanstack_example() -> Html.Html:
-  <pre tabindex="0" aria-label="TanStack Query search and pagination" data-search-implementation="tanstack" hidden><code>{"import { useEffect, useRef, useState } from 'react'\nimport { useInfiniteQuery } from '@tanstack/react-query'\n\n// Mount GuideSearch inside a QueryClientProvider.\n"}{react_form_code()}{
+  <pre tabindex="0" aria-label="TanStack Query search and pagination" data-search-implementation="tanstack" hidden><code data-language="jsx">{"import { useEffect, useRef, useState } from 'react'\nimport { useInfiniteQuery } from '@tanstack/react-query'\n\n// Mount GuideSearch inside a QueryClientProvider.\n"}{react_form_code()}{
       "function ChapterPages({ q }) {\n" ++
       "  const { data, isFetching: busy, isError: failed,\n" ++
       "    hasNextPage, fetchNextPage } = useInfiniteQuery({\n" ++

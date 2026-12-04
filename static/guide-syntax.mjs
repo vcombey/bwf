@@ -12,6 +12,14 @@ const bend = {
   number,
   operator: /<-|->|=>/,
 }
+const javascript = {
+  comment: /\/\/[^\n]*/,
+  string: strings,
+  keyword: /\b(?:import|from|as|export|const|let|if|return|function|await|new|true|false|null|undefined)\b/,
+  function: /\b[\w$]+(?=\s*\()/,
+  number,
+  operator: /=>|===|!==|\?\?|\?\.|&&|\|\|/,
+}
 const languages = {
   bend,
   bsx: {
@@ -19,13 +27,10 @@ const languages = {
     attribute: /\b[\w:-]+(?=\s*=)/,
     ...bend,
   },
-  js: {
-    comment: /\/\/[^\n]*/,
-    string: strings,
-    keyword: /\b(?:const|let|if|return|function|await|new|true|false)\b/,
-    function: /\b[\w$]+(?=\s*\()/,
-    number,
-    operator: /=>|===|!==/,
+  js: javascript,
+  jsx: {
+    tag: /<\/?(?:[A-Za-z][\w.-]*(?=[\s/>])|(?=>))/,
+    ...javascript,
   },
   sql: {
     comment: /--[^\n]*/,
@@ -93,18 +98,20 @@ function exampleLanguage(code) {
   if (/^(document\.|const |let )/.test(source)) return 'js'
 }
 
-for (const code of document.querySelectorAll('pre code')) {
-  const fragment = document.createDocumentFragment()
-  const language = exampleLanguage(code)
-  if (!languages[language] && language !== 'typedsql') continue
-  if (language === 'typedsql') {
-    const parts = code.textContent.split('"""')
-    parts.forEach((part, i) => {
-      if (i) tokenize('"""', 'bend', fragment)
-      tokenize(part, i % 2 ? 'sql' : 'bend', fragment)
-    })
-  } else {
-    tokenize(code.textContent, language, fragment)
+export function highlightExamples(root) {
+  for (const code of root.querySelectorAll('pre code')) {
+    const fragment = document.createDocumentFragment()
+    const language = exampleLanguage(code)
+    if (!languages[language] && language !== 'typedsql') continue
+    if (language === 'typedsql') {
+      const parts = code.textContent.split('"""')
+      parts.forEach((part, i) => {
+        if (i) tokenize('"""', 'bend', fragment)
+        tokenize(part, i % 2 ? 'sql' : 'bend', fragment)
+      })
+    } else {
+      tokenize(code.textContent, language, fragment)
+    }
+    code.replaceChildren(fragment)
   }
-  code.replaceChildren(fragment)
 }

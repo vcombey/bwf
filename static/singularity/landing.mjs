@@ -1,4 +1,5 @@
 import { mountHorizon } from './horizon.mjs'
+import { highlightExamples } from '../guide-syntax.mjs'
 
 const scene = document.querySelector('.scene')
 if (scene) mountHorizon(scene)
@@ -67,6 +68,7 @@ if (searchComparison) {
   const left = surface.querySelector('.search-comparison-left')
   const right = surface.querySelector('.search-comparison-right')
   const picker = searchComparison.querySelector('select')
+  highlightExamples(right)
   let split = 50
   let dragStart
 
