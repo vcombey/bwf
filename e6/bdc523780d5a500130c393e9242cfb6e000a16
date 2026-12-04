@@ -1,0 +1,27 @@
+README.md
+  s_fa1b95db97350c::t_3b20673f4d940f 16-18,21-25,29
+guide/Chapters/GettingStarted.bsx
+  s_fa1b95db97350c::t_8823d5e5eb09f8 9,11-12,14-22,24-27,30-32
+guide/Chapters/ReferenceExtras.bsx
+  s_fa1b95db97350c::t_003ed9beb3e8de 9,11-25,27-28
+scripts/new-project.mjs
+  s_fa1b95db97350c::t_fdba0dacd23078 32
+templates/application/README.md
+  s_fa1b95db97350c::t_e76d70d0010491 3-4,7,10-13,21
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "e6bdc523780d5a500130c393e9242cfb6e000a16",
+  "prompts": {},
+  "sessions": {
+    "s_fa1b95db97350c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a23dd6-b93d-7d91-b1eb-fad15c75b9b7",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "vcombey <vincent.combey@gmail.com>"
+    }
+  }
+}
