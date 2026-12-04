@@ -6,7 +6,7 @@ shift
 case "$tool" in
     DevReload|DevBench) parent=/tmp ;;
     OpenApiTests|OpenApiFuzz|OpenApiCorpus) parent="$root/examples/openapi" ;;
-    IhpSql|FrameworkPackage|DevTypecheck|SqlModels|TypedSqlChecks|NativeCache) parent=${TMPDIR:-/tmp} ;;
+    IhpSql|I18n|FrameworkPackage|DevTypecheck|SqlModels|TypedSqlChecks|NativeCache) parent=${TMPDIR:-/tmp} ;;
     *) echo "Unknown test suite: $tool" >&2; exit 1 ;;
 esac
 suite=$tool

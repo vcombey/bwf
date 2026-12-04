@@ -619,7 +619,7 @@ def tests() -> Book.Chapter:
       "<p>Run this from the checkout to check the account view.</p>\n" ++
       "<pre><code data-language=\"shell\">scripts/bwf check --entry examples/canonical/View/Account.bsx</code></pre>"}},
     Book.Section{"cible", "Run the focused OpenAPI tests", Html.Trusted{
-      "<p>For a route edit, start with the focused URL and handler checks. For SQL integration, run <code>tests/run-bend TypedSqlChecks</code>. The full <code>scripts/bwf test</code> suite for framework contributors additionally uses <code>python3</code> for its translation test harness and requires a dedicated test database.</p>\n" ++
+      "<p>For a route edit, start with the focused URL and handler checks. For SQL integration, run <code>tests/run-bend TypedSqlChecks</code>. To check the translation catalogs on both targets, run <code>tests/run-bend I18n</code>. The full <code>scripts/bwf test</code> suite requires a dedicated test database.</p>\n" ++
       "<p>Run these commands from the repository root.</p>\n" ++
       "<pre><code data-language=\"shell\">tests/run-bend OpenApiTests urls\n" ++
       "tests/run-bend OpenApiTests handlers</code></pre>"}},

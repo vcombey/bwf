@@ -55,7 +55,7 @@ def auto_refresh(+root: String, +target: String) -> IO(Unit):
 
 def js(+root: String) -> IO(Unit):
   do IO<Unit>:
-    Child.run(["python3", root ++ "/tests/i18n.py", "js"])
+    Child.run([root ++ "/tests/run-bend", "I18n", "js"])
     journal_laws(root)
     Child.run([root ++ "/tests/run-bend","DevTypecheck"])
     database()
@@ -77,7 +77,7 @@ def native(+root: String) -> IO(Unit):
   +test = root ++ "/tests/"
   +out = root ++ "/build/"
   do IO<Unit>:
-    Child.run(["python3", root ++ "/tests/i18n.py", "native"])
+    Child.run([root ++ "/tests/run-bend", "I18n", "native"])
     journal_laws(root)
     Child.run(["bend",test ++ "Core.bend"])
     Child.run(["bend",test ++ "Json.bend"])

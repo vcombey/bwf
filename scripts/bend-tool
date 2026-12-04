@@ -6,7 +6,7 @@ export BWF_FRAMEWORK_ROOT
 tool=$1
 shift
 case "$tool" in
-    HttpSmoke|JournalSmoke|IhpSql|IhpSuite|OpenApiTests|OpenApiFuzz|OpenApiCorpus|FrameworkPackage|DevReload|DevTypecheck|SqlModels|TypedSqlChecks|NativeCache) source="$root/tests/$tool" ;;
+    HttpSmoke|JournalSmoke|IhpSql|IhpSuite|I18n|OpenApiTests|OpenApiFuzz|OpenApiCorpus|FrameworkPackage|DevReload|DevTypecheck|SqlModels|TypedSqlChecks|NativeCache) source="$root/tests/$tool" ;;
     *) source="$root/scripts/$tool" ;;
 esac
 sha256() {

@@ -1,0 +1,19 @@
+import Base
+import ./messages.mf2.json as M
+import Bwf.I18n as I18n
+
+def main() -> IO(Unit):
+  do IO<Unit>:
+    IO.print(M.count_items(M.Fr{}, 0n))
+    IO.print(M.count_items(M.Fr{}, 1n))
+    IO.print(M.count_items(M.Pl{}, 22n))
+    IO.print(M.count_items(M.Pl{}, 25n))
+    IO.print(M.count_items(M.Fr{}, 1000000n))
+    IO.print(M.number(M.Fr{}, 1234567n))
+    IO.print(M.number(M.Hi{}, 123456789n))
+    IO.print(M.number(M.Ar_EG{}, 1234n))
+    IO.print(M.greet(M.Fr{}, "\"<&>"))
+    IO.print(M.named_count(M.Fr{}, 3n, "Ada"))
+    IO.print(M.locale_code(I18n.preferred(~M.Locale, ~M.locale_from_code, M.En{}, "en;q=0.3, FR-ca;q=0.8")))
+    IO.print(M.locale_code(I18n.preferred(~M.Locale, ~M.locale_from_code, M.En{}, "fr;q=0, en;q=0.2")))
+    IO.print(M.locale_code(I18n.preferred(~M.Locale, ~M.locale_from_code, M.En{}, "de, *")))

@@ -19,7 +19,7 @@ def tests() -> Book.Chapter:
     Book.Section{"integration", "Tester un parcours complet", <>
       <p>Sur le Journal en cours d’exécution, vérifiez d’abord sa réponse HTTP. Pour tester une modification du formulaire, publiez un article, rechargez la page de lecture et vérifiez le titre. Ouvrez la même URL depuis un autre compte pour vérifier l’accès.</p>
       <pre><code data-language="shell">{"test \"$(curl -fsS http://127.0.0.1:18088/healthz)\" = ok"}</code></pre>
-      <p>Pour lancer la suite complète du framework, configurez <code>DATABASE_URL</code> vers une base de test dédiée. La suite crée des comptes et des articles et utilise <code>python3</code> pour les tests de traduction.</p>
+      <p>Exécutez <code>tests/run-bend I18n</code> pour vérifier les catalogues de traduction sur les deux cibles. Pour la suite complète, configurez <code>DATABASE_URL</code> vers une base de test dédiée. La suite y crée des comptes et des articles.</p>
       <pre><code data-language="shell">{"./scripts/bwf migrate &&\n" ++
           "./scripts/bwf test --target js"}</code></pre>
     </>}
