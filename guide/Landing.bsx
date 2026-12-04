@@ -202,6 +202,11 @@ def htmx_section(demo: Html.Html) -> Html.Html:
 
 def framework(demo: Html.Html) -> Html.Html:
   <div id="framework">
+    <div class="wrap bend-intro" id="bend">
+      <h2><a href="https://github.com/bendlang/bend#readme">Bend</a> is a programming language designed for AI agents.</h2>
+      <p>It brings dependent types to traditional software development. The same idea underlies <a href="https://lean-lang.org/doc/reference/latest/The-Type-System/">Lean</a>, which checked AI-assisted proofs of the <a href="https://math.mit.edu/~drew/grh/">Riemann hypothesis</a> and the <a href="https://openai.com/index/navier-stokes-solution/">Navier–Stokes blowup result</a>. In Bend, your agent can prove that its code obeys the laws you define, and the compiler checks the proof.</p>
+      <p><strong>Bend Web Framework brings this to the web.</strong></p>
+    </div>
     {route_section()}
     {JournalProof.section()}
     {query_section()}

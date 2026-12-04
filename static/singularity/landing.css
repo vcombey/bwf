@@ -125,6 +125,10 @@ h1 em {
   line-height: 1.55;
 }
 .actions { display: flex; align-items: center; flex-wrap: wrap; gap: .8rem; }
+.bend-intro { padding-block: clamp(2.5rem, 6vw, 5rem); }
+.bend-intro h2 { max-width: 32ch; font-size: clamp(1.7rem, 3.4vw, 3rem); }
+.bend-intro p { max-width: 68ch; margin: 1rem 0 0; line-height: 1.65; }
+.bend-intro a { text-decoration: underline; text-underline-offset: .15em; }
 .button {
   display: inline-flex;
   justify-content: center;
