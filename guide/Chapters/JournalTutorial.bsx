@@ -25,7 +25,7 @@ def journal() -> Book.Chapter:
       <p>In <code>openapi.yaml</code>, find the GET for <code>/</code>. <code>RouteBindings.bend</code> maps <code>Api.OnHome</code> to the action in <code>Controller/Articles/Index.bend</code>. That action loads the feed and renders the view you edited. For a minimal server you can write yourself, see <a href="/chapitres/premiere-page">Your first BSX page</a>.</p>
     </>},
     Book.Section{"comptes", "2. Register two readers", <>
-      <p>Register <code>camille</code> with <code>camille@example.test</code> and a test password. In a private window, register <code>lou</code> with <code>lou@example.test</code>. Use unique addresses and names if you’ve used the database before. Open <strong>Settings</strong> in each window and compare the usernames.</p>
+      <p>Register <code>camille</code> with <code>camille@example.test</code> and a test password of at least eight characters. In a private window, register <code>lou</code> with <code>lou@example.test</code>. Use unique addresses and names if you’ve used the database before. Open <strong>Settings</strong> in each window and compare the usernames.</p>
       <p>Read the POST <code>/register</code> contract and <code>Controller/Account/Register/Submit.bend</code>. The action validates the input, writes the account, and returns a redirect that signs the reader in. The two windows retain independent session cookies. See <a href="/chapitres/sessions">Sessions and access</a> and <a href="/chapitres/validation">Form validation</a>.</p>
     </>},
     Book.Section{"articles", "3. Publish and edit an article", <>
@@ -71,7 +71,7 @@ def journal_fr() -> Book.Chapter:
       <p>Dans <code>openapi.yaml</code>, repérez le GET de <code>/</code>. <code>RouteBindings.bend</code> associe <code>Api.OnHome</code> à l’action de <code>Controller/Articles/Index.bend</code>. Elle charge le flux et rend la vue que vous avez modifiée. Pour écrire votre premier serveur, suivez <a href="/fr/chapitres/premiere-page">Votre première page</a>.</p>
     </>},
     Book.Section{"comptes", "2. Créer deux comptes", <>
-      <p>Créez le compte <code>camille</code> avec <code>camille@example.test</code> et un mot de passe de test. Dans une fenêtre privée, créez le compte <code>lou</code> avec <code>lou@example.test</code>. Choisissez des valeurs uniques si vous avez déjà utilisé la base. Ouvrez <strong>Paramètres</strong> ou <strong>Settings</strong> dans chaque fenêtre et comparez les noms.</p>
+      <p>Créez le compte <code>camille</code> avec <code>camille@example.test</code> et un mot de passe de test d’au moins huit caractères. Dans une fenêtre privée, créez le compte <code>lou</code> avec <code>lou@example.test</code>. Choisissez des valeurs uniques si vous avez déjà utilisé la base. Ouvrez <strong>Paramètres</strong> ou <strong>Settings</strong> dans chaque fenêtre et comparez les noms.</p>
       <p>Lisez le contrat du POST <code>/register</code> et <code>Controller/Account/Register/Submit.bend</code>. L’action valide la saisie, enregistre le compte et renvoie une redirection qui connecte le lecteur. Les deux fenêtres conservent leurs propres cookies de session. Voir <a href="/fr/chapitres/sessions">les sessions</a> et <a href="/fr/chapitres/validation">la validation des formulaires</a>.</p>
     </>},
     Book.Section{"articles", "3. Publier et modifier un article", <>

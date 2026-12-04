@@ -5,4 +5,4 @@ def serve(port: U32) -> IO(Unit):
   Journal.serve(port)
 
 def main() -> IO(Unit):
-  serve(18088)
+  Journal.main()
