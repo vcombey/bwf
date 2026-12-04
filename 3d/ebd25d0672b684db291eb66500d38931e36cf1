@@ -1,0 +1,14 @@
+guide/HtmxDemo.bsx
+  h_39ce90a04346de 155-165
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "3debd25d0672b684db291eb66500d38931e36cf1",
+  "prompts": {},
+  "humans": {
+    "h_39ce90a04346de": {
+      "author": "vcombey <vincent.combey@gmail.com>"
+    }
+  }
+}
