@@ -1,0 +1,23 @@
+guide/HtmxDemo.bsx
+  s_37fe3262293157::t_f6f92536686dff 44-46,53-54,121,158
+static/singularity/landing.css
+  s_37fe3262293157::t_0e65573e4875ec 357,359-360,364
+tests/guide_search_browser.js
+  s_37fe3262293157::t_c363cabdd4314e 35,37-39,45-47,49
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "077a59b31eaaccb94d862f8f08d5970bd1fae9bb",
+  "prompts": {},
+  "sessions": {
+    "s_37fe3262293157": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a23b6b-1c29-7503-94a8-46fbc7332565",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "vcombey <vincent.combey@gmail.com>"
+    }
+  }
+}
