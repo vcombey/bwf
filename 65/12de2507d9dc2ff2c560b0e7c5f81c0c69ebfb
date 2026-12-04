@@ -1,0 +1,16 @@
+guide/Chapters/JournalTutorial.bsx
+  h_39ce90a04346de 28,74
+main.bend
+  h_39ce90a04346de 8
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "6512de2507d9dc2ff2c560b0e7c5f81c0c69ebfb",
+  "prompts": {},
+  "humans": {
+    "h_39ce90a04346de": {
+      "author": "vcombey <vincent.combey@gmail.com>"
+    }
+  }
+}
