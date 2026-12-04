@@ -26,7 +26,7 @@ def layout(+french: Bool, path: String, +query: String, title: String, body: Htm
     <body>
       <a class="skip" href="#contenu">{Catalog.label(french, "Skip to content", "Aller au contenu")}</a>
       <header class="mast"><div class="bar">
-        <a class="brand" href={localized(french, "/guide")}>Bwf<span>/ Guide</span></a>
+        <a class="brand" href="/">Bwf<span>/ Guide</span></a>
         <a class="guide-language" href={Catalog.label(french, "/fr", "") ++ path}
           hreflang={alternate_lang} lang={alternate_lang}>{alternate_label}</a>
         <form role="search" method="get" action={localized(french, "/recherche")}>
