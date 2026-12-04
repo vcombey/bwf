@@ -1,0 +1,21 @@
+guide/Landing.bsx
+  s_afa06f3882bcdf::t_a5d6190c4d51b9 29-33
+static/singularity/landing.css
+  s_afa06f3882bcdf::t_b80a275078d743 121,127-130
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "35105cac3362d4a1a10a0f75f57cdc327d08a360",
+  "prompts": {},
+  "sessions": {
+    "s_afa06f3882bcdf": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2374d-6b41-7f40-aee9-ac2535a2ac1c",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "vcombey <vincent.combey@gmail.com>"
+    }
+  }
+}
