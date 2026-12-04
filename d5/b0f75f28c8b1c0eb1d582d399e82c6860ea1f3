@@ -1,0 +1,45 @@
+README.md
+  s_fa1b95db97350c::t_9f2f24a2268910 33,37
+docs/design.md
+  s_fa1b95db97350c::t_f0a8c082bba709 96
+docs/development.md
+  s_fa1b95db97350c::t_dd083360a706fa 5-6,104-105,328
+guide/Chapters/English.bsx
+  s_fa1b95db97350c::t_7d18da9c48118f 29-31,40-43,127,168,199-200,203,205-208,336,341,346,358,397-398,487,622,653,657-658,660
+guide/Chapters/GettingStarted.bsx
+  s_fa1b95db97350c::t_facf246ccbee0f 33,41,60-62,78
+guide/Chapters/JournalTutorial.bsx
+  s_37fe3262293157::t_dd2f24c3fee8b7 2,7-12,14-56,60-102
+guide/Chapters/Operations.bsx
+  s_fa1b95db97350c::t_bd16cbc949c569 11-12,20-24,48-51
+guide/Chapters/ReferenceExtras.bsx
+  s_fa1b95db97350c::t_4e0c8695cf1bb1 29,157,242-253
+guide/Landing.bsx
+  s_fa1b95db97350c::t_794c0df77dd7d4 217-218
+guide/View.bsx
+  s_fa1b95db97350c::t_578809133a0beb 92-94
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "d5b0f75f28c8b1c0eb1d582d399e82c6860ea1f3",
+  "prompts": {},
+  "sessions": {
+    "s_37fe3262293157": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a23b6b-1c29-7503-94a8-46fbc7332565",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "vcombey <vincent.combey@gmail.com>"
+    },
+    "s_fa1b95db97350c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a23dd6-b93d-7d91-b1eb-fad15c75b9b7",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "vcombey <vincent.combey@gmail.com>"
+    }
+  }
+}
