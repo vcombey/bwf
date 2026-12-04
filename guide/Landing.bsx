@@ -27,8 +27,7 @@ def hero() -> Html.Html:
         <p class="framework-name">Bend Web Framework</p>
         <h1 id="hero-title">The Singularity<br /><em>Framework.</em></h1>
         <div class="hero-summary" id="bend">
-          <p><strong><a href="https://github.com/bendlang/bend#readme">Bend</a> is a programming language designed for AI agents.</strong></p>
-          <p>It brings dependent types to traditional software development. The same idea underlies Lean, which checked AI-assisted proofs of the Riemann hypothesis and the Navier–Stokes blowup result. In Bend, your agent can prove that its code obeys the laws you define, and the compiler checks the proof.</p>
+          <p><a href="https://github.com/bendlang/bend#readme">Bend</a> is a programming language designed for AI agents. It brings dependent types to traditional software development. The same idea underlies Lean, which checked AI-assisted proofs of the Riemann hypothesis and the Navier–Stokes blowup result. In Bend, your agent can prove that its code obeys the laws you define, and the compiler checks the proof.</p>
           <p><strong>Bend Web Framework brings this to the web.</strong></p>
         </div>
         <div class="actions">
