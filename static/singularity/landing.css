@@ -266,7 +266,7 @@ code { font: inherit; }
 .code-tag, .code-string, .syntax-string { color: #ffc191; }
 .code-var { color: #ede2f7; }
 .code-fn, .syntax-function, .syntax-tag { color: #b7ddeb; }
-.code-param { color: #b6e3d4; }
+.code-param, .syntax-attribute { color: #b6e3d4; }
 .code-literal, .syntax-number { color: #f0d699; }
 .code-comment, .syntax-comment { color: var(--muted); }
 .schema-check, .contract-view {

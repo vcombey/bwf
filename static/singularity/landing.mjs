@@ -68,7 +68,7 @@ if (searchComparison) {
   const left = surface.querySelector('.search-comparison-left')
   const right = surface.querySelector('.search-comparison-right')
   const picker = searchComparison.querySelector('select')
-  highlightExamples(left)
+  highlightExamples(searchComparison)
   const defaultSplit = Number(divider.getAttribute('aria-valuenow'))
   let split = defaultSplit
   let dragStart

@@ -111,9 +111,10 @@ def initial_search_trigger() -> String:
   "load, " ++ search_trigger()
 
 def htmx_example() -> Html.Html:
-  <pre tabindex="0" aria-label="HTMX search and pagination"><code>{"<div id=\"htmx-demo\" hx-sync=\"this:replace\">\n" ++
+  <pre tabindex="0" aria-label="HTMX search and pagination"><code data-language="html">{"<div id=\"htmx-demo\" hx-sync=\"this:replace\">\n" ++
     "  <form method=\"get\" action=\"/browse\"\n" ++
-    "    hx-get=\"/browse\"\n    "}<span class="code-key">hx-trigger</span>{"=\""}<span class="code-string">{initial_search_trigger()}</span>{
+    "    hx-get=\"/browse\"\n" ++
+    "    hx-trigger=\"" ++ initial_search_trigger() ++
     "\"\n    hx-target=\"#htmx-results\" hx-swap=\"outerHTML show:none\"\n" ++
     "    hx-indicator=\"#htmx-loading\">\n" ++
     "    <label>Search the guide <input name=\"q\" type=\"search\"></label>\n" ++
@@ -121,7 +122,7 @@ def htmx_example() -> Html.Html:
     "  </form>\n" ++
     "  <div id=\"htmx-results\"></div>\n" ++
     "  <span id=\"htmx-guide-count\" role=\"status\"></span>\n" ++
-    "</div>\n\n"}<span class="code-comment">{"<!-- /browse returns this link inside the results list. -->"}</span>{"\n<template>\n  "}{Example.nodes([more_link(Api.url_browse(None{}, Some{Api.BrowsePage{2, Unit{}}}))], "  ")}{"\n</template>"}</code></pre>
+    "</div>\n\n"}</code><code><span class="code-comment">{"<!-- /browse returns this link inside the results list. -->"}</span>{"\n"}{Example.nodes([more_link(Api.url_browse(None{}, Some{Api.BrowsePage{2, Unit{}}}))], "")}</code></pre>
 
 def react_debounce_code() -> String:
     "  useEffect(() => {\n" ++

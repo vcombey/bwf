@@ -28,6 +28,12 @@ const languages = {
     ...bend,
   },
   js: javascript,
+  html: {
+    comment: /<!--[\s\S]*?-->/,
+    string: strings,
+    tag: /<\/?[A-Za-z][\w:-]*|\/?>/,
+    attribute: /\b[\w:-]+(?=\s*=)/,
+  },
   jsx: {
     tag: /<\/?(?:[A-Za-z][\w.-]*(?=[\s/>])|(?=>))/,
     ...javascript,
