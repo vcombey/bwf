@@ -188,7 +188,7 @@ def htmx_section(demo: Html.Html) -> Html.Html:
     <div class="wrap point-layout">
       <div class="point-copy">
         <p class="point-name">HTMX</p>
-        <h2 id="htmx-title">A form and a link. Live search and infinite scroll.</h2>
+        <h2 id="htmx-title">Forms and links are all you need.</h2>
         <p>A few HTML attributes tell HTMX when to search, when to load more, and where to put the results.</p>
         <p>Compare the same search in HTMX, React, and React with TanStack Query.</p>
         <a class="point-link" href={Api.url_chapter(Api.ChapterSlugSegment{"htmx", Unit{}})}>Read the HTMX guide</a>
