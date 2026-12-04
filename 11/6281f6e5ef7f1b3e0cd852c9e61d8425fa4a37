@@ -1,0 +1,18 @@
+guide/HtmxDemo.bsx
+  h_39ce90a04346de 29-34,38,49,110-112,119,129-134,139,152-153,160-165,174-182,199,211-232,241,244-245,248,252
+static/singularity/landing.css
+  h_39ce90a04346de 397,412,414,422,427-447,472-474,477-481
+static/singularity/landing.mjs
+  h_39ce90a04346de 71-73,80,98,101
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "116281f6e5ef7f1b3e0cd852c9e61d8425fa4a37",
+  "prompts": {},
+  "humans": {
+    "h_39ce90a04346de": {
+      "author": "vcombey <vincent.combey@gmail.com>"
+    }
+  }
+}
