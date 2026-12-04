@@ -111,10 +111,7 @@ def initial_search_trigger() -> String:
   "load, " ++ search_trigger()
 
 def htmx_example() -> Html.Html:
-  <pre tabindex="0" aria-label="HTMX search and pagination"><code><span class="code-comment">{"<!-- Run on the BWF guide server, which serves /browse. -->"}</span>{
-    "\n<script src=\"/static/htmx.min.js\" defer></script>\n" ++
-    "<style>#htmx-results { height: 17rem; overflow-y: auto }</style>\n\n" ++
-    "<div id=\"htmx-demo\" hx-sync=\"this:replace\">\n" ++
+  <pre tabindex="0" aria-label="HTMX search and pagination"><code>{"<div id=\"htmx-demo\" hx-sync=\"this:replace\">\n" ++
     "  <form method=\"get\" action=\"/browse\"\n" ++
     "    hx-get=\"/browse\"\n    "}<span class="code-key">hx-trigger</span>{"=\""}<span class="code-string">{initial_search_trigger()}</span>{
     "\"\n    hx-target=\"#htmx-results\" hx-swap=\"outerHTML show:none\"\n" ++
