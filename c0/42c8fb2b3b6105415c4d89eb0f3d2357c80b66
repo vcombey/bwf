@@ -1,0 +1,19 @@
+guide/Landing.bsx
+  s_afa06f3882bcdf::t_b55b6164b113e1 31
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "c042c8fb2b3b6105415c4d89eb0f3d2357c80b66",
+  "prompts": {},
+  "sessions": {
+    "s_afa06f3882bcdf": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2374d-6b41-7f40-aee9-ac2535a2ac1c",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "vcombey <vincent.combey@gmail.com>"
+    }
+  }
+}
