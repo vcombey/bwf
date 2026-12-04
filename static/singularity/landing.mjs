@@ -74,7 +74,7 @@ if (searchComparison) {
 
   function setSplit(value) {
     split = Math.max(0, Math.min(100, Math.round(value)))
-    surface.style.setProperty('--search-split', `${split}%`)
+    surface.style.setProperty('--search-split', String(split / 100))
     divider.setAttribute('aria-valuenow', String(split))
     divider.setAttribute('aria-valuetext', `${split}% HTMX, ${100 - split}% ${picker.selectedOptions[0].textContent}`)
     left.inert = split === 0
@@ -104,14 +104,15 @@ if (searchComparison) {
     if (!event.isPrimary || event.button !== 0) return
     const position = parseFloat(getComputedStyle(surface).getPropertyValue('--search-split'))
     stopPreview()
-    setSplit(position)
+    setSplit(position * 100)
     dragStart = { x: event.clientX, split }
     divider.focus({ preventScroll: true })
     divider.setPointerCapture(event.pointerId)
   })
   divider.addEventListener('pointermove', event => {
     if (!divider.hasPointerCapture(event.pointerId)) return
-    const delta = (event.clientX - dragStart.x) / surface.clientWidth
+    const travel = surface.clientWidth - divider.offsetWidth
+    const delta = (event.clientX - dragStart.x) / travel
     setSplit(dragStart.split + delta * 100)
   })
   divider.addEventListener('keydown', event => {
