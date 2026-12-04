@@ -1,0 +1,19 @@
+guide/HtmxDemo.bsx
+  s_37fe3262293157::t_2111c88558b9c8 105-118
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "b4a1210791196b9db32d1259748e948b35c3ce0c",
+  "prompts": {},
+  "sessions": {
+    "s_37fe3262293157": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a23b6b-1c29-7503-94a8-46fbc7332565",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "vcombey <vincent.combey@gmail.com>"
+    }
+  }
+}
