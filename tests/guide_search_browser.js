@@ -32,18 +32,21 @@ async page => {
 
   await page.goBack()
   const results = page.getByRole('region', { name: 'Search results' })
-  const more = results.getByRole('link', { name: 'Load more chapters' })
+  const more = results.locator('li.htmx-more[hx-get]')
   await more.waitFor()
+  if (await results.getByRole('link', { name: 'Load more chapters' }).count()) {
+    throw Error('Infinite scrolling should not show a manual pagination link')
+  }
   const scrollCode = page.locator('.htmx-markup pre').filter({ hasText: 'intersect once' })
   const colors = await scrollCode.evaluate(el => ['.code-tag', '.code-key', '.code-string'].map(selector =>
     getComputedStyle(el.querySelector(selector)).color))
   if (new Set(colors).size !== 3) throw Error('Tags, attributes and values need distinct syntax colors')
   const snippet = await scrollCode.innerText()
-  const matchesCode = await more.evaluate((link, html) => {
-    const example = new DOMParser().parseFromString(html, 'text/html').querySelector('li a')
-    return example && example.getAttributeNames().every(name => example.getAttribute(name) === link.getAttribute(name))
+  const matchesCode = await more.evaluate((trigger, html) => {
+    const example = new DOMParser().parseFromString(html, 'text/html').querySelector('li[hx-get]')
+    return example && example.getAttributeNames().every(name => example.getAttribute(name) === trigger.getAttribute(name))
   }, snippet)
-  if (!matchesCode) throw Error('The infinite scroll example differs from the live link')
+  if (!matchesCode) throw Error('The infinite scroll example differs from the live trigger')
 
   const links = results.locator('a[href^="/chapitres/"]')
   const total = parseInt(await page.locator('#htmx-guide-count').innerText(), 10)

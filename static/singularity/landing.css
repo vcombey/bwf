@@ -354,14 +354,14 @@ code { font: inherit; }
   line-height: 1.45;
 }
 .htmx-empty { margin: .75rem 0; color: var(--muted); }
-.htmx-chapters .htmx-more { border: 0; }
+.htmx-chapters .htmx-more { min-height: 1px; padding: 0; border: 0; }
 .htmx-more a { display: inline-flex; align-items: center; block-size: auto; min-height: 2.75rem; }
-.htmx-more a.htmx-request::before {
-  content: ""; width: .9rem; height: .9rem; margin-right: .5rem;
+.htmx-more.htmx-request::before {
+  content: ""; display: inline-block; width: .9rem; height: .9rem;
   border: 2px solid #45606a; border-top-color: currentColor; border-radius: 50%;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .htmx-more a.htmx-request::before { animation: search-spin .7s linear infinite; }
+  .htmx-more.htmx-request::before { animation: search-spin .7s linear infinite; }
 }
 .htmx-demo-foot { border-top: 1px solid var(--line); }
 .htmx-demo:not(:has(.htmx-more)) .htmx-demo-foot span:first-child { visibility: hidden; }

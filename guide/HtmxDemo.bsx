@@ -41,17 +41,17 @@ def search_form(term: String) -> Html.Html:
     <input id="htmx-query" data-animation-trigger type="search" name="q" value={term} placeholder="Try HTMX or SQL" />
   </form>
 
-def more_link(+href: String) -> Html.Html:
-  <li class="htmx-more" lang="en"><a href={href ++ "#htmx"} hx-get={href}
-    hx-trigger="intersect once root:#htmx-results, click" hx-target="closest li"
-    hx-swap="outerHTML" hx-sync="#htmx-demo:abort">Load more chapters</a></li>
+def more_trigger(href: String, fallback: Html.Html) -> Html.Html:
+  <li class="htmx-more" hx-get={href} hx-trigger="intersect once root:#htmx-results"
+    hx-swap="outerHTML" hx-sync="#htmx-demo:abort">{fallback}</li>
 
 def next_link(+term: String, number: Result<&2, &2, String, Api.BrowsePage>) -> Html.Html:
   match number:
     case Fail{_}: <></>
     case Done{page}:
       q = Text.choose(Maybe<&2, String>, String.is_empty(term), None{}, Some{term})
-      more_link(Api.url_browse(q, Some{page}))
+      +href = Api.url_browse(q, Some{page})
+      more_trigger(href, <noscript><a href={href ++ "#htmx"}>Load more chapters</a></noscript>)
 
 def rows(results: Results) -> Html.Html:
   Results{term, +page, pages, _, items} = results
@@ -118,7 +118,7 @@ def htmx_example() -> Html.Html:
     "    <span id=\"htmx-loading\" class=\"htmx-indicator\">Searching…</span>\n" ++
     "  </form>\n" ++
     "  <div id=\"htmx-results\"></div>\n" ++
-    "</div>\n\n"}</code><code><span class="code-comment">{"<!-- /browse returns this link inside the results list. -->"}</span>{"\n"}{Example.nodes([more_link(Api.url_browse(None{}, Some{Api.BrowsePage{2, Unit{}}}))], "")}</code></pre>
+    "</div>\n\n"}</code><code><span class="code-comment">{"<!-- /browse returns this trigger after the last result. -->"}</span>{"\n"}{Example.nodes([more_trigger(Api.url_browse(None{}, Some{Api.BrowsePage{2, Unit{}}}), <></>)], "")}</code></pre>
 
 def react_form_code() -> String:
   "function GuideSearch() {\n" ++
@@ -155,7 +155,7 @@ def react_list_code() -> String:
     "    {busy && <p role=\"status\">Loading…</p>}\n" ++
     "    {failed && <p role=\"alert\">Couldn’t load chapters.</p>}\n" ++
     "    <ChapterLinks pages={pages} />\n" ++
-    "    {loadMore && <button ref={more} onClick={loadMore}>Load more</button>}\n" ++
+    "    {loadMore && <div ref={more} style={{ height: 1 }} aria-hidden=\"true\" />}\n" ++
     "  </div>\n" ++
     "}"
 
