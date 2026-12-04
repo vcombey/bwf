@@ -440,10 +440,6 @@ code { font: inherit; }
   background: var(--point-color); color: #15212b;
 }
 .search-comparison-divider:focus-visible span { outline: 2px solid var(--point-color); outline-offset: 4px; }
-.search-comparison-note {
-  margin: 0; padding: .7rem var(--htmx-inset); border-top: 1px solid var(--line);
-  color: var(--muted); font-size: .82rem;
-}
 @media (prefers-reduced-motion: no-preference) {
   .search-comparison-surface[data-drag-preview] { animation: search-divider-nudge 1.8s var(--ease-in-out); }
 }

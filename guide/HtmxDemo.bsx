@@ -102,7 +102,20 @@ def fragment(+results: Results) -> Html.Html:
     case _: rows(results)
 
 def htmx_example() -> Html.Html:
-  <pre tabindex="0" aria-label="HTMX search and pagination"><code><span class="code-tag">{"<form"}</span>{" method=\"get\" action=\"/browse#htmx\"\n  "}<span class="code-key">hx-trigger</span>{"=\""}<span class="code-string">input delay:300ms, submit</span>{"\"\n  hx-get=\"/browse#htmx\"\n  hx-target=\"#htmx-results\"\n  hx-swap=\"outerHTML show:none\"\n  hx-push-url=\"true\" hx-indicator=\"#htmx-loading\">\n"}<span class="code-tag">{"  <input"}</span>{" name=\"q\" type=\"search\" />\n"}<span class="code-tag">{"</form>"}</span>{"\n\n"}{Example.nodes([more_link(Api.url_browse(None{}, Some{Api.BrowsePage{2, Unit{}}}))], "")}</code></pre>
+  <pre tabindex="0" aria-label="HTMX search and pagination"><code><span class="code-comment">{"<!-- Run on the BWF guide server, which serves /browse. -->"}</span>{
+    "\n<script src=\"/static/htmx.min.js\" defer></script>\n" ++
+    "<style>#htmx-results { height: 17rem; overflow-y: auto }</style>\n\n" ++
+    "<div id=\"htmx-demo\" hx-sync=\"this:replace\">\n" ++
+    "  <form method=\"get\" action=\"/browse\"\n" ++
+    "    hx-get=\"/browse\"\n    "}<span class="code-key">hx-trigger</span>{"=\""}<span class="code-string">load, input delay:300ms, submit</span>{
+    "\"\n    hx-target=\"#htmx-results\" hx-swap=\"outerHTML show:none\"\n" ++
+    "    hx-indicator=\"#htmx-loading\">\n" ++
+    "    <label>Search the guide <input name=\"q\" type=\"search\"></label>\n" ++
+    "    <span id=\"htmx-loading\" class=\"htmx-indicator\">Searching…</span>\n" ++
+    "  </form>\n" ++
+    "  <div id=\"htmx-results\"></div>\n" ++
+    "  <span id=\"htmx-guide-count\" role=\"status\"></span>\n" ++
+    "</div>\n\n"}<span class="code-comment">{"<!-- /browse returns this link inside the results list. -->"}</span>{"\n<template>\n  "}{Example.nodes([more_link(Api.url_browse(None{}, Some{Api.BrowsePage{2, Unit{}}}))], "  ")}{"\n</template>"}</code></pre>
 
 def react_form_code() -> String:
   "function GuideSearch() {\n" ++
@@ -196,5 +209,4 @@ def comparison() -> Html.Html:
         <span aria-hidden="true">↔</span>
       </div>
     </div>
-    <p class="search-comparison-note">HTMX receives HTML. The React examples fetch JSON with <code>readPage</code> and render it with <code>ChapterLinks</code>.</p>
   </div>
