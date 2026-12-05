@@ -304,22 +304,24 @@ def json() -> Book.Chapter:
   ]}
 
 def migrations() -> Book.Chapter:
-  Book.Chapter{Api.ChapterSlugSegment{"migrations", Unit{}}, "Add a column to the Journal",
-    "We’d like to give each article a short summary. There are already articles in the Journal, written before anyone thought to ask for a summary. Let’s add a column they can leave empty.", [
-    Book.Section{"pourquoi", "Find the existing schema", Html.Trusted{
-      "<p>Open <code>examples/canonical/Migrations/</code> in your workshop checkout. There’s a file called <code>007_journal_schema.sql</code>. If you wondered where 001 went, take a look inside 007. It can build the schema for a fresh database and it also contains upgrade logic for earlier Journal installations.</p><p><a class=\"\" href=\"https://docs.djangoproject.com/en/5.2/topics/migrations/\">Django migrations</a></p>"}},
-    Book.Section{"schema", "Read a table definition", Html.Trusted{
-      "<p>A migration contains ordinary PostgreSQL statements. For instance, the small table below gives an account an ID and requires an email. Try reading the declaration of <code>articles</code> in 007 the same way. Which fields must an author fill in, and which ones have defaults?</p>\n" ++
-      "<p>On a fresh database, Bwf runs the migration files in order. TypedSQL checks its queries against the schema those files produce.</p>\n" ++
+  Book.Chapter{Api.ChapterSlugSegment{"migrations", Unit{}}, "Applied migration changed",
+    "Say you’ve added a column to the articles table in 007_journal_schema.sql. The SQL looks fine. On your existing workshop database, however, bwf migrate stops with “Applied migration changed: 007_journal_schema.sql”. To see why, let’s add the same column in a new file.", [
+    Book.Section{"pourquoi", "Inside 007_journal_schema.sql", Html.Trusted{
+      "<p>You’ll find 007 in <code>examples/canonical/Migrations/</code>. The first few lines read a table called <code>bwf_migrations</code>. If it’s empty, the SQL creates <code>users</code>, <code>articles</code> and the other Journal tables. With an old Journal database you’d already have some entries there. In that case the <code>IF</code> is false and PostgreSQL skips down to the part of 007 that upgrades the old schema.</p>\n" ++
+      "<p><a class=\"\" href=\"https://docs.djangoproject.com/en/5.2/topics/migrations/\">Django migrations</a></p>"}},
+    Book.Section{"schema", "What to put in a migration", Html.Trusted{
+      "<p>In the <code>accounts</code> example below we have two columns. What would we write for <code>id</code> when we insert the first account? Nothing: the <code>GENERATED ALWAYS AS IDENTITY</code> is there for just that reason. We do have to supply <code>email</code>. If we use it again for another account PostgreSQL will complain about the unique constraint.</p>\n" ++
+      "<p>What TypedSQL gets to check is the schema after these files have run. The runner takes them in filename order, which is why we’re going to call the next one 008.</p>\n" ++
       "<pre><code data-language=\"sql\">CREATE TABLE accounts (\n" ++
       "  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n" ++
       "  email text NOT NULL UNIQUE\n" ++
       ");</code></pre>"}},
-    Book.Section{"ajouter", "Write the next migration", Html.Trusted{
-      "<p>In a workshop checkout where 007 is the latest migration, create <code>008_article_summary.sql</code> beside it. Put the statement below in the file. Once it’s applied, the old articles will have a null summary. If you decide to require one later, give those rows a value before you add <code>NOT NULL</code>. Keep 007 as it was. A database that has already recorded it won’t run it again.</p>\n" ++
+    Book.Section{"ajouter", "Adding summary", Html.Trusted{
+      "<p>Put 007 back the way it was. Assuming that’s the last file in your workshop checkout, save the one line below as <code>008_article_summary.sql</code> beside it. There’s deliberately no <code>NOT NULL</code> after <code>text</code> here. We have <code>articles</code> in the database already and don’t have summaries for them. If you want a required summary, you’ll need a value for each of those rows first.</p>\n" ++
       "<pre><code data-language=\"sql\">ALTER TABLE articles ADD COLUMN summary text;</code></pre>"}},
-    Book.Section{"appliquer", "Run it twice", Html.Trusted{
-      "<p>Set <code>DATABASE_URL</code> to the database for your workshop. Run the two commands below from the checkout. You should find the new filename in <code>bwf_migrations</code>. Run them again. You’ll still see one entry for 008. Bwf runs the migration in a transaction and uses the ledger to tell which files it has already applied.</p>\n" ++
+    Book.Section{"appliquer", "What gets recorded", Html.Trusted{
+      "<p>Point <code>DATABASE_URL</code> at your workshop database and run the two commands below from the checkout. The first should print <code>Applied 008_article_summary.sql</code>. You can actually see which branch did that: open <code>scripts/Migrate/Main.bend</code> at <code>apply_file</code> and look for the call to <code>IO.print</code>. Run <code>migrate</code> again and you’ll take the other branch, <code>verify_digest</code>. This time there’s nothing to print.</p>\n" ++
+      "<p>The second command gives you just the filenames. To look at the value checked by <code>verify_digest</code>, change <code>SELECT name</code> to <code>SELECT name, sha256</code>. You’ll see the digest that Bwf committed in the same transaction as the <code>ALTER TABLE</code>.</p>\n" ++
       "<pre><code data-language=\"shell\">scripts/bwf migrate\n" ++
       "psql \"$DATABASE_URL\" -c 'SELECT name FROM bwf_migrations ORDER BY name'</code></pre>"}},
     Book.Section{"exemple-journal", "Try it in the Journal", Html.Trusted{
