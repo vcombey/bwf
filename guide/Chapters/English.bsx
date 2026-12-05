@@ -69,14 +69,13 @@ def philosophie() -> Book.Chapter:
   ]}
 
 def routage() -> Book.Chapter:
-  Book.Chapter{Api.ChapterSlugSegment{"routage", Unit{}}, "Renaming the home operation",
-    "Open RouteBindings.bend in the my-site project from the installation chapter. There’s a case called Api.OnHome{} there. You can rename the function it points to, or move that function to a different file, but where would you go to change the name OnHome itself?", [
-    Book.Section{"pourquoi", "Try it in my-site", Html.Trusted{
-      "<p>Find the <code>GET</code> on <code>/</code> in <code>my-site/openapi.yaml</code>. Change <code>operationId: home</code> to <code>operationId: welcome</code> and run <code>../bwf/scripts/bwf check</code> from <code>my-site</code>. We’ve changed one line in the contract. There are three names in the starter that still refer to the old operation.</p>\n" ++
-      "<p>In <code>RouteBindings.bend</code> change Api.<code>OnHome</code>{} to Api.<code>OnWelcome</code>{}. In <code>Controller/Home.bend</code> change the return type to IO(<code>Api.WelcomeResponse</code>) and the response constructor to <code>Api.Welcome200</code>. Run the check again. You can still go to <code>/</code> for the home page. Nothing in that edit moved the <code>GET</code> to /welcome.</p>\n" ++
+  Book.Chapter{Api.ChapterSlugSegment{"routage", Unit{}}, "Keep /items/new for the editor",
+    "Suppose your app uses /items/new for a blank form. An item called pencil can have the address /items/pencil. What address would you give an item whose slug is new? You can catch that conflict while the two routes are still in your editor.", [
+    Book.Section{"pourquoi", "Start with the method and path", Html.Trusted{
+      "<p>Look up <code>/articles/{id}</code> in <code>docs/examples/articles.openapi.yaml</code>. The <code>GET</code> shows an article and the <code>POST</code> updates it. Each has an operation ID. The router uses the request method and path to decide which action to call. The operation ID gives that action its name in the generated API.</p>\n" ++
       "<p><a class=\"\" href=\"https://docs.djangoproject.com/en/5.2/topics/http/urls/\">Django URL dispatcher</a></p>"}},
-    Book.Section{"operation", "An address with an ID in it", Html.Trusted{
-      "<p>For our next operation we’ll want a link to /items/42. The first example below declares a path parameter called id. Have a look at the minimum and maximum. PostgreSQL might well have an <code>item</code> numbered 1001, but this particular route only accepts 1 through 1000. Whether there’s an <code>item</code> at a permitted ID is a question for the action.</p>\n" ++
+    Book.Section{"operation", "Give an item a numeric ID", Html.Trusted{
+      "<p>Here’s a <code>GET</code> for an <code>item</code> number. Put the parameter in the path and say which numbers it accepts:</p>\n" ++
       "<pre><code data-language=\"yaml\">paths:\n" ++
       "  /items/{id}:\n" ++
       "    get:\n" ++
@@ -84,30 +83,32 @@ def routage() -> Book.Chapter:
       "      parameters:\n" ++
       "        - {name: id, in: path, required: true, schema: {type: integer, minimum: 1, maximum: 1000}}\n" ++
       "      responses:\n" ++
-      "        '200': {description: Item found, content: {text/plain: {schema: {type: string}}}}</code></pre>"}},
-    Book.Section{"url", "What goes inside the braces?", Html.Trusted{
-      "<p>In item_link below, the <code>id</code> between braces is a Bend value. Its type is <code>Api.ItemId</code>, generated from the contract we imported as <code>Api</code>. Give the view the ID for item 42 and inspect the anchor. By the time the browser sees it, its href is just <code>/items/42</code>. From plain Bend we can get the same address with <code>Api.url_item</code>.</p>\n" ++
+      "        '200': {description: Item found, content: {text/plain: {schema: {type: string}}}}</code></pre>\n" ++
+      "<p>42 is in range. 1001 is outside it. Even for 42 the action still needs to look up the <code>item</code> before it can return a successful response.</p>"}},
+    Book.Section{"url", "Make a link that accepts the ID", Html.Trusted{
+      "<p>In your view, import the contract as <code>Api</code>. Give the link function an <code>Api.ItemId</code>. For item 42 the resulting href is <code>/items/42</code>:</p>\n" ++
       "<pre><code data-language=\"bsx\">def item_link(id: Api.ItemId) -&gt; Html.Html:\n" ++
       "  &lt;a href={url(\"/items/{id}\")}&gt;View item&lt;/a&gt;</code></pre>\n" ++
-      "<p>In BSX, url in a link looks up the <code>GET</code>. In a form it looks up the method on that form. For a route that accepts a <code>page</code> query, write <code>?page={current_page}</code> to take the value from <code>current_page</code>. If the variable is called <code>page</code> too, <code>?{page}</code> is enough. An optional parameter with the value <code>None{}</code> is left out of the address.</p>"}},
-    Book.Section{"verifier", "Which errors can we catch here?", Html.Trusted{
-      "<p>Try changing the argument to item_link from <code>Api.ItemId</code> to <code>String</code>. Now the build won’t accept the call to url. Restore the type. If the ID comes to you as data at runtime, check it with its generated <code>make_…</code> function before passing it on.</p>\n" ++
-      "<p>A missing path in the contract, a missing required argument or a scalar query key supplied twice will also fail the build. A reader typing in an address hasn’t gone through that check. The router decodes their request; an invalid query value on a matched route gives 400. The action still has to look the item up and decide whether the reader can see it.</p>\n" ++
-      "<p>Try the three requests below against the Journal. You should get 200 for <code>GET</code> <code>/healthz</code>. The <code>POST</code> gets <code>405</code>; look for <code>Allow</code> in its headers. The final path has no operation, so the response is <code>404</code>.</p>\n" ++
+      "<p>In plain Bend use <code>Api.url_item</code>. In BSX, <code>url</code> in an anchor looks up the <code>GET</code>. On a form it looks up the operation for the form’s method. An optional query argument set to <code>None{}</code> is left out. In <code>examples/openapi/Article.bsx</code>, try that with <code>page</code>: with only the recent sort order present, the form action ends in <code>?order=recent</code>.</p>"}},
+    Book.Section{"verifier", "Read the response to a request", Html.Trusted{
+      "<p>A view that uses an unknown path or supplies a scalar query twice fails the build. Validate values you receive at runtime with the generated constructor before using them in a link. The router also decodes incoming requests; on a matched route an invalid query can give 400.</p>\n" ++
+      "<p>Try these against the running Journal:</p>\n" ++
       "<pre><code data-language=\"shell\">curl -si http://127.0.0.1:18088/healthz\n" ++
       "curl -si -X POST http://127.0.0.1:18088/healthz\n" ++
-      "curl -si http://127.0.0.1:18088/missing-route</code></pre>"}},
-    Book.Section{"choisir", "What about an item called new?", Html.Trusted{
-      "<p>If <code>/items/new</code> opens a form and <code>/items/{slug}</code> opens an item, the literal route wins for <code>/items/new</code>. That takes care of dispatch. We’d also like to stop a link for an item slug from building the form’s address. Exclude <code>new</code> in the slug schema as shown below.</p>\n" ++
+      "curl -si http://127.0.0.1:18088/missing-route</code></pre>\n" ++
+      "<p>Read the status line and the <code>Allow</code> header. The <code>GET</code> gets 200. The <code>POST</code> names an existing path with the wrong method and gets <code>405</code>. The last <code>GET</code> names an unknown path and gets <code>404</code>.</p>"}},
+    Book.Section{"choisir", "Reserve a word in the slug schema", Html.Trusted{
+      "<p>Now use a string slug for item links. Declare <code>/items/new</code> for the editor and <code>/items/{slug}</code> for reading an item. Exclude <code>new</code> from the slug like this:</p>\n" ++
       "<pre><code data-language=\"yaml\">name: slug\n" ++
       "in: path\n" ++
       "required: true\n" ++
       "schema:\n" ++
       "  type: string\n" ++
       "  not:\n" ++
-      "    enum: [new]</code></pre>"}},
-    Book.Section{"exemple-journal", "Try it in the Journal", Html.Trusted{
-      "<p><a class=\"\" href=\"/chapitres/journal#articles\">Publish and edit an article</a> <a class=\"\" href=\"/chapitres/journal#flux-global\">Filter and paginate the feed</a></p>"}}
+      "    enum: [new]</code></pre>\n" ++
+      "<p>Otherwise the two patterns can describe the very same URL. In <code>tests/OpenApiTests/Urls.bend</code> the contract already reserves <code>new</code> for articles. Adding a literal <code>/articles/new</code> works there. Adding <code>/articles/fixed</code> gives “Overlapping OpenAPI routes” because fixed is still a valid article ID.</p>"}},
+    Book.Section{"exemple-journal", "In the Journal", Html.Trusted{
+      "<p><a class=\"\" href=\"/chapitres/journal#articles\">Publish and edit an article</a> · <a class=\"\" href=\"/chapitres/journal#flux-global\">Filter and paginate the feed</a></p>"}}
   ]}
 
 def controleurs() -> Book.Chapter:
