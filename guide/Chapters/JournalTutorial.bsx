@@ -11,47 +11,47 @@ def json_command() -> Html.Html:
   <pre><code data-language="shell">{"curl -i -H 'Accept: application/json' \"$ARTICLE_URL\""}</code></pre>
 
 def journal() -> Book.Chapter:
-  Book.Chapter{Api.ChapterSlugSegment{"journal", Unit{}}, "Explore and modify the Journal",
-    "Run the Journal shipped with Bwf. Follow a two-reader workflow through its views, controllers, PostgreSQL queries, and live updates.", [
-    Book.Section{"atelier", "Start the Journal", <>
-      <p>Install the <a href="/chapitres/installation#outils">Bwf build tools</a> and the Journal’s database and cryptography dependencies. On macOS with Homebrew, run <code>brew install libpq openssl@3 postgresql@18</code>, then <code>export BWF_PG_BIN="$(brew --prefix postgresql@18)/bin"</code>. On Debian or Ubuntu, run <code>sudo apt install postgresql libpq-dev libssl-dev</code>.</p>
-      <p>Open a terminal in the directory where you want to clone Bwf. On macOS, use the same terminal where you set <code>BWF_PG_BIN</code>.</p>
+  Book.Chapter{Api.ChapterSlugSegment{"journal", Unit{}}, "A keyboard article in the Journal",
+    "Camille is going to write about her first keyboard. Lou will find the article by its tag, add a comment and save it to read later. Keep a browser window for each of them. A few parts of the Journal are much easier to understand when you can see what the other reader sees.", [
+    Book.Section{"atelier", "Get the Journal running", <>
+      <p>Install the <a href="/chapitres/installation#outils">Bwf build tools</a>. The Journal also uses PostgreSQL, libpq and OpenSSL. On macOS with Homebrew, run <code>brew install libpq openssl@3 postgresql@18</code>, then <code>export BWF_PG_BIN="$(brew --prefix postgresql@18)/bin"</code>. On Debian or Ubuntu, use <code>sudo apt install postgresql libpq-dev libssl-dev</code>.</p>
+      <p>Run the following commands in the directory where you keep projects. If you set <code>BWF_PG_BIN</code> in a terminal, use that terminal for the first launch.</p>
       {start_commands()}
-      <p>If you already cloned Bwf and ran <code>npm ci</code>, run <code>./scripts/bwf dev</code> from the checkout root. If port 18088 is busy, run <code>BWF_PORT=18089 ./scripts/bwf dev</code> and use port 18089 throughout this tutorial. The first launch installs Bend, compiles the tools, and creates the Journal’s development database in <code>.bwf/postgres</code>. If Bwf can’t find the server tools, set <code>BWF_PG_BIN</code> to the directory containing <code>postgres</code>, <code>initdb</code>, and <code>pg_ctl</code>.</p>
-      <p>Wait for <samp>Bwf listening</samp> and open <a href="http://127.0.0.1:18088/">the local Journal</a>. A fresh database shows an empty feed. Keep the server running for the rest of the tutorial. The file paths below start at <code>examples/canonical/</code> inside your checkout.</p>
+      <p>Already have the checkout and its npm dependencies? Start with <code>./scripts/bwf dev</code> in the repository root. The first launch installs Bend, builds the development tools and creates the Journal database in <code>.bwf/postgres</code>. If it asks for PostgreSQL server tools, point <code>BWF_PG_BIN</code> at the directory containing <code>postgres</code>, <code>initdb</code> and <code>pg_ctl</code>. If port 18088 is occupied, use <code>BWF_PORT=18089 ./scripts/bwf dev</code> and substitute 18089 in the addresses below.</p>
+      <p>When the terminal prints <code>Bwf listening</code>, open <a href="http://127.0.0.1:18088/">the Journal</a>. An empty feed is exactly what you should see in a fresh database. Leave the server running. In the rest of the chapter, file paths start at <code>examples/canonical/</code>.</p>
     </>},
-    Book.Section{"premiere-page", "1. Change the home page", <>
-      <p>In <code>View/Home.bsx</code>, change the text in <code>&lt;h1&gt;Journal&lt;/h1&gt;</code>. Save, wait for the rebuild to finish, and reload the page. The heading reflects your edit.</p>
-      <p>In <code>openapi.yaml</code>, find the GET for <code>/</code>. <code>RouteBindings.bend</code> maps <code>Api.OnHome</code> to the action in <code>Controller/Articles/Index.bend</code>. That action loads the feed and renders the view you edited. For a minimal server you can write yourself, see <a href="/chapitres/premiere-page">Your first BSX page</a>.</p>
+    Book.Section{"premiere-page", "Give the home page a different heading", <>
+      <p>Open <code>View/Home.bsx</code> and change the words inside <code>&lt;h1&gt;Journal&lt;/h1&gt;</code> to Keyboard club. Save the file, wait for the rebuild to finish and refresh the browser. The new name appears above the feed.</p>
+      <p>To find out why editing this file worked, follow the GET on <code>/</code> in <code>openapi.yaml</code>. The <code>Api.OnHome</code> case in <code>RouteBindings.bend</code> leads to <code>Controller/Articles/Index.bend</code>. That action loads the articles and calls the home view. <a href="/chapitres/premiere-page">Your first BSX page</a> builds a smaller server from scratch.</p>
     </>},
-    Book.Section{"comptes", "2. Register two readers", <>
-      <p>Register <code>camille</code> with <code>camille@example.test</code> and a test password of at least eight characters. In a private window, register <code>lou</code> with <code>lou@example.test</code>. Use unique addresses and names if you’ve used the database before. Open <strong>Settings</strong> in each window and compare the usernames.</p>
-      <p>Read the POST <code>/register</code> contract and <code>Controller/Account/Register/Submit.bend</code>. The action validates the input, writes the account, and returns a redirect that signs the reader in. The two windows retain independent session cookies. See <a href="/chapitres/sessions">Sessions and access</a> and <a href="/chapitres/validation">Form validation</a>.</p>
+    Book.Section{"comptes", "Give each reader a window", <>
+      <p>Register <code>camille</code> with <code>camille@example.test</code> and a test password of at least eight characters. Open a private window and register <code>lou</code> with <code>lou@example.test</code>. Pick fresh names and email addresses if those are already taken. Open <strong>Settings</strong> in each window. One should show Camille’s username and the other Lou’s.</p>
+      <p>Both went through POST <code>/register</code>. In <code>Controller/Account/Register/Submit.bend</code>, a successful registration creates the account and returns a redirect that signs the reader in. Each window has its own session cookie. See <a href="/chapitres/sessions">Sessions</a> for the account on the next request, and <a href="/chapitres/validation">Form validation</a> for the case where registration fails.</p>
     </>},
-    Book.Section{"articles", "3. Publish and edit an article", <>
-      <p>As Camille, select <strong>Write</strong>. Enter <strong>My first keyboard</strong>, a description, and a body. Use the tags <code>workshop, keyboard</code> and select <strong>Save article</strong>. Copy the article URL. Edit its title, then open the copied URL as Lou. The new title is visible and editing controls appear only for Camille.</p>
-      <p>Compare <code>Controller/Articles/Create.bend</code> and <code>Controller/Articles/Update.bend</code>. Creation assigns the slug. The update uses the slug and the signed-in author ID in the same SQL predicate. See <a href="/chapitres/autorisation">Authorization and ownership</a>.</p>
+    Book.Section{"articles", "Give Lou a link to Camille’s article", <>
+      <p>As Camille, select <strong>Write</strong>. Call the article <strong>My first keyboard</strong>, add a description and a body, and enter <code>workshop, keyboard</code> as its tags. Choose <strong>Save article</strong> and copy the address you land on. Now change the title and save it again. Paste the original address into Lou’s window. Lou sees the revised title and has no edit button.</p>
+      <p>The link survives the rename because <code>Controller/Articles/Create.bend</code> assigns the slug on the insert. In <code>Controller/Articles/Update.bend</code>, the same slug and the signed-in author’s ID are the conditions for the update. The <a href="/chapitres/autorisation">ownership chapter</a> follows that query.</p>
     </>},
-    Book.Section{"flux-global", "4. Filter the feed by tag", <>
-      <p>Publish a second article without the <code>keyboard</code> tag. Select <strong>keyboard</strong> under <strong>Popular tags</strong>. Open the resulting <code>/?tag=keyboard</code> URL as Lou. The second article is absent.</p>
-      <p>Open <code>Controller/Articles/Index.bend</code> and <code>View/Feed.bsx</code>. The query fetches up to eleven rows. The view renders ten and shows <strong>Next</strong> when the extra row exists. Follow the query and link construction in <a href="/chapitres/pagination">the pagination chapter</a>.</p>
+    Book.Section{"flux-global", "Find it by tag", <>
+      <p>Publish a second article as Camille and give it just the tag <code>workshop</code>. On the home page, choose <strong>keyboard</strong> under <strong>Popular tags</strong>. Copy <code>/?tag=keyboard</code> into Lou’s window. You should see the first article there. Switch to the global feed to see both.</p>
+      <p>Compare the limit in <code>Controller/Articles/Index.bend</code> with the cards in <code>View/Feed.bsx</code>. The query can fetch eleven articles, but the view draws at most ten. The extra row tells it whether to show <strong>Next</strong>. Try a full page in <a href="/chapitres/pagination">the pagination chapter</a>.</p>
     </>},
-    Book.Section{"commentaires", "5. Discuss the article", <>
-      <p>As Lou, use <strong>Post comment</strong> to add a message. Open the article as Camille and reply. Each reader can delete their own comment. Open the article in a signed-out browser session to confirm that the discussion is public.</p>
-      <p><code>View/Article.bsx</code> renders the forms. <code>Controller/Articles/Comments/Remove.bend</code> checks the comment ID, article, and signed-in author in the deletion query. See <a href="/chapitres/formulaires">Forms and CSRF protection</a>.</p>
+    Book.Section{"commentaires", "Start a discussion", <>
+      <p>As Lou, open the keyboard article and ask a question with <strong>Post comment</strong>. Reply as Camille. Check the delete control in each window. Each reader can remove their own comment. Open the same article while signed out and you can still read the discussion.</p>
+      <p>The forms are in <code>View/Article.bsx</code>. On deletion, <code>Controller/Articles/Comments/Remove.bend</code> checks the comment ID, the article and the signed-in author in its query. For the fields the browser submits, see <a href="/chapitres/formulaires">HTML forms and CSRF</a>.</p>
     </>},
-    Book.Section{"abonnements", "6. Follow an author", <>
-      <p>Give Camille a bio from <strong>Settings</strong>. As Lou, select Camille’s username on the article, check her bio, then select <strong>Follow</strong>. Select <strong>Following</strong> on the home page. Camille’s articles are in the feed. Unfollow her and compare.</p>
-      <p>In <code>Migrations/007_journal_schema.sql</code>, the <code>follows</code> table stores the reader in <code>follower</code> and the author in <code>followed</code>. The feed query uses that direction when selecting articles. See <a href="/chapitres/flux-social">Social feeds and profiles</a>.</p>
+    Book.Section{"abonnements", "Follow Camille", <>
+      <p>As Camille, add a short bio in <strong>Settings</strong>. As Lou, select Camille’s name on the article. Look for the bio on her profile and click <strong>Follow</strong>. Back on the home page, open <strong>Following</strong> to find her articles. Return to her profile, unfollow her and check that feed again.</p>
+      <p>Open the definition of <code>follows</code> in <code>Migrations/007_journal_schema.sql</code>. In the row you just removed, Lou was the follower and Camille the followed account. The feed reads the pair in that direction. See <a href="/chapitres/flux-social">Social feeds and profiles</a>.</p>
     </>},
-    Book.Section{"favoris", "7. Save a favorite", <>
-      <p>As Lou, select the heart on the keyboard article. Open <code>/profile/lou/favorites</code>, using your actual username if it differs. The article appears under <strong>Favorited articles</strong>. Remove the favorite and check the list again.</p>
-      <p>Read <code>Controller/Articles/Favorites/Add.bend</code> and <code>Remove.bend</code> in the same directory. The operation changes a row in <code>article_favorites</code>. Its composite key limits each reader to one favorite per article.</p>
+    Book.Section{"favoris", "Save the keyboard article", <>
+      <p>As Lou, click the heart on the keyboard article. Open <code>/profile/lou/favorites</code>, substituting your username if necessary. You should find it under <strong>Favorited articles</strong>. Remove the favorite and reload that tab.</p>
+      <p>Compare <code>Controller/Articles/Favorites/Add.bend</code> with <code>Remove.bend</code> in the same directory. Saving adds a row in <code>article_favorites</code>. The primary key is the reader and the article together, so clicking twice cannot give Lou two copies.</p>
     </>},
-    Book.Section{"journal-vivant", "8. Watch a live update and read the JSON", <>
-      <p>Open the same article in both windows. Type a draft comment as Camille and leave it unsent. Post another comment as Lou. Camille’s discussion updates and her draft stays in the input. The HTML action in <code>Controller/Articles/Show.bend</code> uses <code>AutoRefresh.autoRefreshWith</code> through its <code>Live</code> import. See <a href="/chapitres/auto-refresh">Auto Refresh</a>.</p>
-      <p>As Camille, edit the article and add <code>**Build complete**</code> on its own line. The article displays it in bold. The Markdown source is rendered by <code>static/journal.mjs</code>.</p>
-      <p>In another terminal, set <code>ARTICLE_URL</code> to the article URL you copied. Request the same article with a JSON <code>Accept</code> header. The response has <code>Content-Type: application/json</code>. You can also explore the contract on <a href="http://127.0.0.1:18088/docs">the local Swagger UI</a>.</p>
+    Book.Section{"journal-vivant", "Leave a comment half written", <>
+      <p>Open the keyboard article in both windows. Start typing a reply as Camille and leave it in the form. Post a new comment as Lou. In Camille’s window, look for Lou’s comment as well as the words you were still typing. In <code>Controller/Articles/Show.bend</code>, the HTML branch uses <code>Live.autoRefreshWith</code> for this read. See <a href="/chapitres/auto-refresh">Auto Refresh</a> to follow the update.</p>
+      <p>Edit the article as Camille and add the line <code>**Build complete**</code>. After you save it, those words appear in bold. The stored body is still Markdown. <code>static/journal.mjs</code> renders it in the browser.</p>
+      <p>Set <code>ARTICLE_URL</code> in another terminal to the copied article address. Run the command below and check the response’s <code>Content-Type</code>. Asking for JSON at the same address gives you <code>application/json</code> and the article data, including its body. The <a href="http://127.0.0.1:18088/docs">local Swagger UI</a> shows the contract for this response.</p>
       {json_command()}
     </>}
   ]}

@@ -5,61 +5,68 @@ import ../Guide.openapi.yaml as Api
 import ../Book.bend as Book
 
 def installation_en() -> Book.Chapter:
-  Book.Chapter{Api.ChapterSlugSegment{"installation", Unit{}}, "Set up your first Bwf project",
-    "Clone Bwf, create a small application called my-site, and change the heading on its home page.", [
-    Book.Section{"outils", "1. Install the build tools", Html.Trusted{
-      "<p>Install <a href=\"https://nodejs.org/en/download\">Node.js 22 (22.12 or later) with npm</a> and <a href=\"https://bun.sh/docs/installation\">Bun</a>. Make sure <code>node --version</code>, <code>npm --version</code> and <code>bun --version</code> work in your terminal.</p>\n" ++
-      "<p>On macOS, install the Xcode Command Line Tools with <code>xcode-select --install</code> if needed, then install libyaml with <code>brew install libyaml</code>. On Debian or Ubuntu, install the system packages with <code>sudo apt install git curl build-essential clang libyaml-dev</code>.</p>"}},
-    Book.Section{"dependances", "2. Clone Bwf and start my-site", Html.Trusted{
-      "<p>Open a terminal in a directory where you want to create the sibling folders <code>bwf</code> and <code>my-site</code>. Run this block there.</p>\n" ++
+  Book.Chapter{Api.ChapterSlugSegment{"installation", Unit{}}, "Install Bwf and make a home page",
+    "We’ll make a site called my-site. Its home page has a heading and one line of text telling you where to edit it. You can have that page running before you install PostgreSQL.", [
+    Book.Section{"outils", "What to install", Html.Trusted{
+      "<p>You’ll need <a href=\"https://nodejs.org/en/download\">Node.js 22 (at least 22.12), npm</a> and <a href=\"https://bun.sh/docs/installation\">Bun</a>. Check all three from the terminal where you’ll run Bwf. The commands are <code>node --version</code>, <code>npm --version</code> and <code>bun --version</code>.</p>\n" ++
+      "<p>On a Mac, <code>xcode-select --install</code> gives you the command line tools if you don’t have them already. For the YAML headers, use <code>brew install libyaml</code>. On Debian or Ubuntu you can get the system packages together with <code>sudo apt install git curl build-essential clang libyaml-dev</code>.</p>"}},
+    Book.Section{"dependances", "Where to put the two directories", Html.Trusted{
+      "<p>Pick a place where you keep projects. The commands below put two folders there. The first, <code>bwf</code>, contains the framework and the launcher. The second, <code>my-site</code>, is yours. Notice where the cd comes before <code>npm ci</code>. It’s the framework that needs those packages.</p>\n" ++
       "<pre><code data-language=\"shell\">git clone https://github.com/vcombey/bwf.git &amp;&amp;\n" ++
       "cd bwf &amp;&amp;\n" ++
       "npm ci &amp;&amp;\n" ++
       "./scripts/bwf new ../my-site &amp;&amp;\n" ++
       "cd ../my-site &amp;&amp;\n" ++
       "../bwf/scripts/bwf dev</code></pre>\n" ++
-      "<p><code>npm ci</code> runs in the framework checkout. <code>dev</code> runs in your new app using the launcher from the sibling checkout. The first launch downloads Bend and builds Bwf’s development tools. This can take a few minutes. The starter runs without a PostgreSQL server.</p>"}},
-    Book.Section{"nouveau-projet", "3. Open and edit my-site", Html.Trusted{
-      "<p>Wait for <samp>Bwf listening</samp>, then open <a href=\"http://127.0.0.1:18088/\">http://127.0.0.1:18088/</a>. Change the heading in <code>View/Home.bsx</code> and save it. After the server reloads, refresh the page.</p>\n" ++
-      "<p>If port 18088 is in use, run <code>BWF_PORT=18089 ../bwf/scripts/bwf dev</code> from <code>my-site</code> and open port 18089. From that directory you can also <a href=\"/chapitres/deploiement#statique\">export the home page to disk</a> with <code>../bwf/scripts/bwf static</code>.</p>\n" ++
-      "<p>To run <code>bwf</code> by name, run <code>./scripts/install-cli</code> from the Bwf checkout and add the directory it prints to your <code>PATH</code>.</p>"}},
-    Book.Section{"journal", "4. Open the Journal example", Html.Trusted{
-      "<p>Stop the starter with Ctrl+C. To run the Journal, install libpq, OpenSSL 3 and the PostgreSQL server tools. If Bwf can’t find <code>postgres</code>, <code>initdb</code> and <code>pg_ctl</code>, set <code>BWF_PG_BIN</code> to the directory containing them.</p>\n" ++
-      "<pre><code data-language=\"shell\">cd ../bwf &amp;&amp;\n./scripts/bwf dev</code></pre>\n" ++
-      "<p>The server prepares a local database under <code>.bwf/postgres</code> and runs the migrations. Open <a href=\"http://127.0.0.1:18088/\">the Journal on port 18088</a> after startup. Continue with the <a href=\"/chapitres/journal\">Journal tutorial</a> to register two readers, publish an article, and open it from another session.</p>"}}
+      "<p>The last command leaves a server running in your terminal. Give it a few minutes the first time. Bwf has to download the version of Bend it uses and build its development tools.</p>"}},
+    Book.Section{"nouveau-projet", "Change the heading", Html.Trusted{
+      "<p>When you see <code>Bwf listening</code>, visit <a href=\"http://127.0.0.1:18088/\">http://127.0.0.1:18088/</a>. If that port is taken, use <code>BWF_PORT=18089 ../bwf/scripts/bwf dev</code> in <code>my-site</code> and visit the same address on port 18089. Open <code>View/Home.bsx</code> in <code>my-site</code>. There are two copies of the project name in this file. The title near the top appears in the browser tab. The h1 down in page is the one you see on the page itself. Try putting a different name in the h1. Save, wait for the reload and refresh your browser. The tab should still say <code>my-site</code>.</p>\n" ++
+      "<p>You can also <a href=\"/chapitres/deploiement#statique\">export the home page to disk</a>. Run <code>../bwf/scripts/bwf static</code> from <code>my-site</code> and look in build/site/. If you’d like a shorter command, run <code>./scripts/install-cli</code> in <code>bwf</code> and make sure its bin directory is on your <code>PATH</code>. Then <code>bwf</code> dev works from <code>my-site</code> too.</p>"}},
+    Book.Section{"journal", "Try the Journal", Html.Trusted{
+      "<p>Stop the little site with Ctrl+C. This time we’ll start the server from the bwf directory. That brings up the Journal, which does need PostgreSQL. Install libpq, OpenSSL 3 and the PostgreSQL server tools first. If you have those tools but Bwf can’t find them, point <code>BWF_PG_BIN</code> at the directory containing <code>postgres</code>, <code>initdb</code> and <code>pg_ctl</code>.</p>\n" ++
+      "<pre><code data-language=\"shell\">cd ../bwf &amp;&amp;\n" ++
+      "./scripts/bwf dev</code></pre>\n" ++
+      "<p>The Journal keeps its development database in <code>.bwf/postgres</code> and applies its migrations on startup. <a href=\"http://127.0.0.1:18088/\">Open the Journal on port 18088</a>. In the <a href=\"/chapitres/journal\">Journal tutorial</a> you’ll make two accounts so you can publish an article as one reader and open it as the other.</p>"}}
   ]}
 
 def architecture_en() -> Book.Chapter:
-  Book.Chapter{Api.ChapterSlugSegment{"architecture", Unit{}}, "Changing the article page",
-    "Let’s make a small change to the Journal. We’ll add “Summary” under the title of each article. Open an article from the feed and keep it open so you can check your edit. The files we’ll use are in examples/canonical.", [
-    Book.Section{"contrat", "Finding the route", Html.Trusted{
-      "<p>First look at the address in your browser. The part after <code>/article/</code> identifies the post. Open <code>openapi.yaml</code> and find <code>/article/{slug}</code>. Its GET operation is called <code>article</code>.</p><p>Now open <code>RouteBindings.bend</code> and look for the matching case:</p><pre><code data-language=\"bend\">case Api.OnArticle{}: ArticleShow.action</code></pre><p>The import for <code>ArticleShow</code> at the top of this file takes us to the controller.</p>"}},
-    Book.Section{"action", "Opening the article view", Html.Trusted{
-      "<p>In <code>Controller/Articles/Show.bend</code>, find <code>present</code>. By the time we reach it, <code>load_article</code> has fetched the article with its author. Look at what’s still missing for our HTML page. The controller reads the comments here and gives them, together with the article, to <code>Article.content</code>.</p><p>If you’re wondering why comments are missing when you request JSON, look at the next case in the same function. The JSON response only includes the article.</p>"}},
-    Book.Section{"layout", "Adding the label", Html.Trusted{
-      "<p>Follow <code>Article.content</code> into <code>View/Article.bsx</code>. Inside <code>def content</code>, find the H1. The very next paragraph contains <code>{description}</code>. Keep the headline as it is and add the label to the paragraph as shown below.</p><pre><code data-language=\"bsx\">&lt;h1&gt;{title}&lt;/h1&gt;\n" ++
-      "&lt;p&gt;Summary: {description}&lt;/p&gt;</code></pre><p>Save the file with <code>bwf dev</code> running. When the server is listening again, reload the article. You should see the label under the headline. If the page looks the same, check that you edited the paragraph. The meta tag a few lines above it also uses <code>description</code>.</p>"}},
-    Book.Section{"conventions", "Back on the feed", Html.Trusted{
-      "<p>Go back to the feed and find the card for the same article. Its description still appears without the label. The card has its own paragraph in <code>View/Feed.bsx</code>. The navigation above both pages comes from <code>View/Layout.bsx</code>.</p><p>You can follow another page through the Journal in the same way. Start with its address in <code>openapi.yaml</code>, then follow the operation into the controller. The <a href=\"/chapitres/routage\">routing chapter</a> shows how Bwf derives the Bend name for each operation.</p>"}}
+  Book.Chapter{Api.ChapterSlugSegment{"architecture", Unit{}}, "Where does the article description come from?",
+    "Open an article in the Journal and find the short description under its title. We’re going to put the word “Summary” in front of it. Leave the tab open. All the paths in this example start in examples/canonical/.", [
+    Book.Section{"contrat", "Start with the address bar", Html.Trusted{
+      "<p>Copy the part of the address after <code>/article/</code>. That’s the <code>article</code> slug. Search for the slug itself in <code>openapi.yaml</code> and you probably won’t find anything. Look for <code>/article/{slug}</code> instead. The <code>GET</code> under that path has <code>article</code> as its operation ID.</p>\n" ++
+      "<p>Now look for OnArticle in <code>RouteBindings.bend</code>. You should find the following line.</p>\n" ++
+      "<pre><code data-language=\"bend\">case Api.OnArticle{}: ArticleShow.action</code></pre>\n" ++
+      "<p>Follow the import for <code>ArticleShow</code> at the top of the file. It takes you to Controller/Articles/Show.bend.</p>"}},
+    Book.Section{"action", "What the action gives the page", Html.Trusted{
+      "<p>Find <code>present</code> in that controller. We already have the result of <code>load_article</code>, including the author, by the time we get here. For an HTML response we still need the discussion. Follow the comments and the article into the call to <code>Article.content</code>.</p>\n" ++
+      "<p>What if we only ask for JSON? You’ll find that case in the same function. We just get the article back. The comments are part of what we put on the HTML page.</p>"}},
+    Book.Section{"layout", "Try the edit", Html.Trusted{
+      "<p>Open <code>View/Article.bsx</code> and search for <code>def content</code>. There’s a reference to <code>description</code> in a meta tag. Keep going until you get to the h1 with the article title in it. The paragraph immediately below it is the one you want. Make it read as follows.</p>\n" ++
+      "<pre><code data-language=\"bsx\">&lt;h1&gt;{title}&lt;/h1&gt;\n" ++
+      "&lt;p&gt;Summary: {description}&lt;/p&gt;</code></pre>\n" ++
+      "<p>Save with <code>bwf dev</code> running. Wait for it to finish rebuilding, then reload the tab you left open. You should see Summary followed by the same <code>description</code> you started with.</p>"}},
+    Book.Section{"conventions", "Does the feed change too?", Html.Trusted{
+      "<p>Go back to the feed and find the article you just looked at. There’s your description again, this time without Summary. The cards on this page come from <code>View/Feed.bsx</code>. If you wanted the label on both pages you’d have to put it there as well.</p>\n" ++
+      "<p>For something that appears on both pages, look at the navigation in <code>View/Layout.bsx</code>. To trace a different request, start with its method and path in <code>openapi.yaml</code>. The <a href=\"/chapitres/routage\">routing chapter</a> shows where names like OnArticle come from.</p>"}}
   ]}
 
 def auto_refresh_en() -> Book.Chapter:
-  Book.Chapter{Api.ChapterSlugSegment{"auto-refresh", Unit{}}, "Auto Refresh",
-    "Open the same article in two sessions of the Journal. Leave a comment in one and watch the other. We’ll set up the subscription that lets the new comment appear in the open page.", [
-    Book.Section{"serveur", "Run the same GET again", Html.Trusted{
-      "<p>Start with the GET that drew the article. Its controller already knows the article, the reader and the sort order. After a PostgreSQL commit, Auto Refresh can run the GET again with that session. If the HTML has changed, the browser receives the new rendering over a WebSocket and applies it with morphdom.</p>"}},
-    Book.Section{"sujets", "Follow one change to the page", Html.Trusted{
-      "<ol><li>Open an article in the first tab. While handling that GET, its controller declares a filter and renders the page. Bwf keeps a fingerprint of the HTML it sent.</li><li>The tab attaches the subscription at <code>/_bwf/live</code>. If a watched table changed before the tab attached, Bwf can run a catch-up GET.</li><li>After a commit to a watched table, the controller receives the typed changes and decides whether to reread. A rollback does not trigger an update.</li><li>If the new HTML has a different fingerprint, Bwf sends it to the browser. The browser updates the affected DOM.</li></ol>"}},
-    Book.Section{"activation", "Choose the tables for the HTML response", Html.Trusted{
-      "<p>Wrap the HTML branch’s read and render in <code>Live.autoRefreshWith</code>. Name every table that can change what the reader sees. Reading a table inside the block does not add it to the filter automatically. In the Journal you can find the other two pieces in the server startup (<code>Server.serve_with_refresh</code>) and the layout (<code>AutoRefresh.assets()</code>).</p>"}},
-    Book.Section{"postgresql", "Check the old and new values", Html.Trusted{
-      "<p><code>scripts/bwf migrate</code> installs the triggers. An insert records the new row, a delete records the old one and an update records both. After commit, PostgreSQL sends Bwf a reference to the change. When the controller needs fresh HTML, it reads the current data.</p>"}},
-    Book.Section{"filtre", "Decide which writes require a read", Html.Trusted{
-      "<p>Start with a filter that accepts every change to the tables you listed. Narrow it when many writes concern rows outside the reader’s list.</p>\n" ++
+  Book.Chapter{Api.ChapterSlugSegment{"auto-refresh", Unit{}}, "Keeping a discussion open",
+    "Camille is halfway through a reply when Lou posts a comment on the same article. How does Lou’s comment get into Camille’s page, and what happens to the sentence she hasn’t posted yet?", [
+    Book.Section{"serveur", "Start from Camille’s GET", Html.Trusted{
+      "<p>The server already knows how to draw the article for Camille. Auto Refresh keeps enough information to run that GET again with her session after a database commit. When the HTML changes, the server sends the new rendering over a WebSocket. The client uses morphdom to apply it to the open page.</p>"}},
+    Book.Section{"sujets", "From the first response to the next comment", Html.Trusted{
+      "<ol><li>Camille opens the article. Its controller declares which changes matter and Bwf records a fingerprint of the HTML it sends her.</li><li>Her browser attaches the subscription at <code>/_bwf/live</code>. If a watched table changed between the GET and the attachment, Bwf can catch up by repeating the read.</li><li>Lou posts a comment. After the write commits, the server passes typed changes to the filter. A rolled-back comment never reaches this step.</li><li>If the filter asks for a read, Bwf can compare the new HTML to the recorded fingerprint. Only a different rendering needs to travel back to Camille.</li></ol>"}},
+    Book.Section{"activation", "Wire up the read", Html.Trusted{
+      "<p>In the HTML branch of the controller, wrap the read and render in <code>Live.autoRefreshWith</code>. Declare every table whose values can change this response. A table used in a SELECT does not join that list automatically. The Journal starts its server with <code>Server.serve_with_refresh</code> and includes <code>AutoRefresh.assets()</code> in the layout.</p>"}},
+    Book.Section{"postgresql", "What PostgreSQL records", Html.Trusted{
+      "<p>The triggers installed by <code>scripts/bwf migrate</code> record the new row for an insert, the old row for a delete, and both rows for an update. After commit, the notification identifies the change. The controller reads the current data when it needs to render the article again.</p>"}},
+    Book.Section{"filtre", "Watch the tables first", Html.Trusted{
+      "<p>This filter accepts any write to articles or comments. It’s enough to make a discussion update while you work on the page.</p>\n" ++
       "<pre><code data-language=\"bend\">Db.watch_lists([Db.table.Article{}, Db.table.ArticleComment{}], _ =&gt; _ =&gt; True{})</code></pre>\n" ++
-      "<p>Check both sides of any update that can move a row in or out of the list. A changed count or sort key can also be enough to render again.</p>"}},
-    Book.Section{"type-des-changements", "Use the types of the watched rows", Html.Trusted{
-      "<p><code>Db.watch_lists</code> passes one list per table in the order you declared them. In the comment list, <code>Refresh.Update{old, new}</code> contains two <code>Db.ArticleComment</code> values. Bend checks that the filter accepts those types.</p>\n" ++
+      "<p>As the table grows, an edit to an unrelated article can mean an unnecessary read. Narrow the filter using the values that determine the page. Besides the article ID, consider any changed value used to count, filter or sort the list.</p>"}},
+    Book.Section{"type-des-changements", "What is in the comment list?", Html.Trusted{
+      "<p>Read the two arguments to <code>should_refresh</code> alongside the table list passed to <code>Db.watch_lists</code>. They’re in the same order. For the second argument, <code>Refresh.Update{old, new}</code> gives you two values of type <code>Db.ArticleComment</code>. Try following the example with no article changes and one comment insert. It’s <code>has_insert</code> that returns true.</p>\n" ++
       "<pre><code data-language=\"bend\">def has_insert(comments: Db.change_list(Db.table.ArticleComment{})) -&gt; Bool:\n" ++
       "  match comments:\n" ++
       "    case Nil{}: False{}\n" ++
@@ -74,9 +81,9 @@ def auto_refresh_en() -> Book.Chapter:
       "\n" ++
       "def filter() -&gt; Refresh.Filter:\n" ++
       "  Db.watch_lists([Db.table.Article{}, Db.table.ArticleComment{}], should_refresh)</code></pre>\n" ++
-      "<p>Use <code>Db.watch</code> when you need the order of changes across tables.</p>"}},
-    Book.Section{"plusieurs-tables", "Handle a comment that changed article", Html.Trusted{
-      "<p>If a comment moves from article A to article B, both pages change. Article C has nothing new to display. The filter for the article page is in <code>Controller/Articles/Show.bend</code>.</p>\n" ++
+      "<p>Use <code>Db.watch</code> if your decision depends on the order of changes across tables.</p>"}},
+    Book.Section{"plusieurs-tables", "Moving a comment to another article", Html.Trusted{
+      "<p>Suppose a correction moves a comment from article A to article B. A has lost a comment and B has gained one. Open <code>Controller/Articles/Show.bend</code> and look at the filter passed to <code>Live.autoRefreshWith</code>. The full Journal watches five tables, since favorites and author information appear beside the discussion too.</p>\n" ++
       "<pre><code data-language=\"bend\">Live.autoRefreshWith(Api.ArticlePageResponse&lt;Accept.Html{}&gt;,\n" ++
       "  article_filter(address, id), Api.ArticlePageUnchanged{},\n" ++
       "  load(context, Accept.Html{}, address))</code></pre>\n" ++
@@ -92,23 +99,23 @@ def auto_refresh_en() -> Book.Chapter:
       "      Db.any_change(~Db.table.Article{}, ~String, ~matches_address, address, articles) ||\n" ++
       "        Db.any_change(~Db.table.ArticleComment{}, ~Sql.Id&lt;\"articles\"&gt;, ~comment_matches, article, comments)\n" ++
       "    case _ _ _: True{}</code></pre>\n" ++
-      "<p><code>Db.any_change</code> sees both row versions. A matches the old <code>article_id</code> and B matches the new one. On C’s GET, <code>ArticlePageUnchanged</code> finishes the replay before it has to fetch the article details.</p>"}},
-    Book.Section{"rejeu", "Catch up after a missed change", Html.Trusted{
-      "<p>If a change expires or PostgreSQL reports a table-wide operation such as <code>TRUNCATE</code>, Bwf can read the view again. On reconnect, the browser sends its last fingerprint. Route the first GET and its WebSocket to the same process, since that is where the subscription lives.</p>"}},
-    Book.Section{"essayer", "Watch the browser receive a comment", Html.Trusted{
-      "<ol><li>Sign into two accounts in separate browser sessions. Open the same article in both.</li><li>Type a reply in the first window and leave it in the form.</li><li>Post in the second window. The first page should show the new comment and keep the draft.</li></ol><p>In the first window’s Network panel, inspect the WebSocket to see the rendered response. For regions with a GET of their own, see <a href=\"/chapitres/fragments-actifs\">Auto Refresh for HTMX fragments</a>.</p>"}}
+      "<p>Follow <code>Db.any_change</code> for the comments. For A, <code>comment_matches</code> can match the old row. For B it can match the new one. There’s nothing to fetch for article C on account of this move. Its replay can return <code>ArticlePageUnchanged</code> before loading the details.</p>"}},
+    Book.Section{"rejeu", "Reconnecting", Html.Trusted{
+      "<p>A browser that reconnects sends its last fingerprint. If the change has expired, or PostgreSQL reports a table-wide operation such as <code>TRUNCATE</code>, Bwf can read the view again. Keep the original GET and the WebSocket on the same server process. That process holds the subscription.</p>"}},
+    Book.Section{"essayer", "Try it with a draft in the form", Html.Trusted{
+      "<ol><li>Sign in as Camille and Lou in separate browser sessions. Open the same article in both.</li><li>As Camille, start a reply. Leave the cursor in the form without submitting it.</li><li>Post a comment as Lou. In Camille’s window you should see both Lou’s new comment and the words you were still typing.</li></ol><p>In the Network panel on Camille’s side, open the WebSocket to inspect the rendered response. For a list with its own address, see <a href=\"/chapitres/fragments-actifs\">Auto Refresh for HTMX fragments</a>.</p>"}}
   ]}
 
 def translations_en() -> Book.Chapter:
-  Book.Chapter{Api.ChapterSlugSegment{"traductions", Unit{}}, "Typed translations",
-    "We’ll ask the Journal for the same missing page twice. Watch the sign-in link in the navigation. The first request asks for English and the second for Canadian French.", [
-    Book.Section{"journal", "Ask for the page in two languages", Html.Trusted{
-      "<p>From the checkout, start the Journal with <code>scripts/bwf dev</code>. In a second terminal, run the two requests below and compare the sign-in links in the returned HTML.</p>\n" ++
+  Book.Chapter{Api.ChapterSlugSegment{"traductions", Unit{}}, "Translating the sign-in link",
+    "On the Journal’s English home page the account link reads Sign in. On the French page it reads Se connecter. Both come from sign_in in examples/canonical/messages.mf2.json. There’s only one call to write in the layout.", [
+    Book.Section{"journal", "Read the link on a missing page", Html.Trusted{
+      "<p>Run <code>scripts/bwf dev</code> from the checkout. The address in the commands below is deliberately wrong. Even a <code>404</code> uses the Journal layout, so you can read the sign-in link without creating any articles.</p>\n" ++
       "<pre><code data-language=\"shell\">curl -i -H 'Accept-Language: en' http://127.0.0.1:18088/introuvable\n" ++
       "curl -i -H 'Accept-Language: fr-CA' http://127.0.0.1:18088/introuvable</code></pre>\n" ++
-      "<p>The second request asks for <code>fr-CA</code>. In <code>examples/canonical/RouteBindings.bend</code>, <code>Bwf.I18n.preferred</code> can choose <code>fr</code> because that is in the catalog. The layout calls <code>Messages.sign_in(locale)</code>. Look for <code>lang=\"fr\"</code> and “Se connecter.” The response varies by <code>Accept-Language</code> and <code>Accept</code>.</p>"}},
-    Book.Section{"catalogue", "Write the zero, one and other cases", Html.Trusted{
-      "<p>Create <code>messages.mf2.json</code> next to the application entry. If you’d like to see how the Journal organizes its messages, open <code>examples/canonical/messages.mf2.json</code> alongside your file.</p>\n" ++
+      "<p>Notice the request for <code>fr-CA</code>. The catalog only has en and <code>fr</code>. <code>I18n.preferred</code> in <code>RouteBindings.bend</code> finds <code>fr</code>, then <code>Messages.sign_in(locale)</code> gives the layout the French string. The document says <code>lang=\"fr\"</code>. Look at Vary in the response headers too. Both <code>Accept</code> and <code>Accept-Language</code> affect this page.</p>"}},
+    Book.Section{"catalogue", "A message that takes a number", Html.Trusted{
+      "<p>For your own application put <code>messages.mf2.json</code> next to the entry file. Here’s a complete catalog for an article count.</p>\n" ++
       "<pre><code data-language=\"json\">{\n" ++
       "  \"default\": \"en\",\n" ++
       "  \"locales\": {\n" ++
@@ -120,9 +127,9 @@ def translations_en() -> Book.Chapter:
       "    }\n" ++
       "  }\n" ++
       "}</code></pre>\n" ++
-      "<p><code>.input</code> declares the message argument. <code>.match</code> tries the exact value <code>0</code> first. <code>one</code> is a plural category for the selected language. <code>*</code> handles anything else.</p>"}},
-    Book.Section{"vue", "Pass the locale and count from BSX", Html.Trusted{
-      "<p>Put this view beside the catalog so the import below resolves. Call the generated message function with the reader’s locale and the count as a <code>Nat</code>. What comes back is a string. Insert it in BSX just like any other text and the view will escape it.</p>\n" ++
+      "<p>For zero, the French reader gets Aucun article. Change the <code>0</code> branch and you can make it say Pas encore d’articles without touching the view. Exact numbers take precedence over a language’s plural categories. The <code>one</code> branch handles the singular here and <code>*</code> supplies the fallback. The <code>.input</code> line gives the count its type.</p>"}},
+    Book.Section{"vue", "ArticleCount.bsx", Html.Trusted{
+      "<p>Save this file next to the catalog. In Bend the integer input is a <code>Nat</code>. The generated function takes your locale and that count and returns a string. In the p below, ordinary BSX escaping applies to the whole translated message.</p>\n" ++
       "<pre><code data-language=\"bsx\">import Base\n" ++
       "import Bwf.Html as Html\n" ++
       "import Bwf.Text as Text\n" ++
@@ -130,8 +137,9 @@ def translations_en() -> Book.Chapter:
       "\n" ++
       "def summary(+locale: Messages.Locale, count: Nat) -&gt; Html.Html:\n" ++
       "  &lt;p lang={Messages.locale_code(locale)}&gt;{Messages.article_count(locale, count)}&lt;/p&gt;</code></pre>"}},
-    Book.Section{"verification", "Try a broken catalog in a scratch copy", Html.Trusted{
-      "<p>Run <code>npm ci</code> in the checkout, then <code>scripts/bwf check --entry ArticleCount.bsx</code>. Change <code>$count</code> to <code>$total</code> in the French message and run the check again. It reports a mismatch with the default locale. Restore the name and pass <code>\"3\"</code> in the view to see a Bend argument error.</p><p>The supported MessageFormat 2 templates and CLDR plural rules are compiled into Bend. The native server and the Bun server call those generated functions.</p>"}}
+    Book.Section{"verification", "Check the French against the English", Html.Trusted{
+      "<p>Install the build dependencies with <code>npm ci</code> in the framework checkout. Run <code>scripts/bwf check --entry ArticleCount.bsx</code>. As a quick experiment, give the French input the name <code>$total</code> everywhere in its message. The build looks at the default locale, finds <code>$count</code> there and reports the disagreement. Restore <code>$count</code> and try passing the string <code>\"3\"</code> to the function. Bend expects a Nat at that argument.</p>\n" ++
+      "<p>MessageFormat 2 and the CLDR plural rules used here are compiled into the app. You can run the same view on the native and Bun targets.</p>"}}
   ]}
 
 def fragments_en() -> Book.Chapter:
