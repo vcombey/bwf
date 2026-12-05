@@ -50,13 +50,13 @@ def architecture_en() -> Book.Chapter:
   ]}
 
 def auto_refresh_en() -> Book.Chapter:
-  Book.Chapter{Api.ChapterSlugSegment{"auto-refresh", Unit{}}, "Keeping a discussion open",
-    "Camille is halfway through a reply when Lou posts a comment on the same article. How does Lou’s comment get into Camille’s page, and what happens to the sentence she hasn’t posted yet?", [
-    Book.Section{"serveur", "Start from Camille’s GET", Html.Trusted{
+  Book.Chapter{Api.ChapterSlugSegment{"auto-refresh", Unit{}}, "Updating an open discussion with Auto Refresh",
+    "Open the same Journal article in two separate browser profiles. Start typing a comment as Camille. In the other profile, post a reply as Lou. The first page should now show both the posted reply and the draft in its text box. What tells the server which article to read again?", [
+    Book.Section{"serveur", "Keep the GET that drew the page", Html.Trusted{
       "<p>The server already knows how to draw the article for Camille. Auto Refresh keeps enough information to run that GET again with her session after a database commit. When the HTML changes, the server sends the new rendering over a WebSocket. The client uses morphdom to apply it to the open page.</p>"}},
     Book.Section{"sujets", "From the first response to the next comment", Html.Trusted{
       "<ol><li>Camille opens the article. Its controller declares which changes matter and Bwf records a fingerprint of the HTML it sends her.</li><li>Her browser attaches the subscription at <code>/_bwf/live</code>. If a watched table changed between the GET and the attachment, Bwf can catch up by repeating the read.</li><li>Lou posts a comment. After the write commits, the server passes typed changes to the filter. A rolled-back comment never reaches this step.</li><li>If the filter asks for a read, Bwf can compare the new HTML to the recorded fingerprint. Only a different rendering needs to travel back to Camille.</li></ol>"}},
-    Book.Section{"activation", "Wire up the read", Html.Trusted{
+    Book.Section{"activation", "Register the article read in the controller", Html.Trusted{
       "<p>In the HTML branch of the controller, wrap the read and render in <code>Live.autoRefreshWith</code>. Declare every table whose values can change this response. A table used in a SELECT does not join that list automatically. The Journal starts its server with <code>Server.serve_with_refresh</code> and includes <code>AutoRefresh.assets()</code> in the layout.</p>"}},
     Book.Section{"postgresql", "What PostgreSQL records", Html.Trusted{
       "<p>The triggers installed by <code>scripts/bwf migrate</code> record the new row for an insert, the old row for a delete, and both rows for an update. After commit, the notification identifies the change. The controller reads the current data when it needs to render the article again.</p>"}},
@@ -64,7 +64,7 @@ def auto_refresh_en() -> Book.Chapter:
       "<p>This filter accepts any write to articles or comments. It’s enough to make a discussion update while you work on the page.</p>\n" ++
       "<pre><code data-language=\"bend\">Db.watch_lists([Db.table.Article{}, Db.table.ArticleComment{}], _ =&gt; _ =&gt; True{})</code></pre>\n" ++
       "<p>As the table grows, an edit to an unrelated article can mean an unnecessary read. Narrow the filter using the values that determine the page. Besides the article ID, consider any changed value used to count, filter or sort the list.</p>"}},
-    Book.Section{"type-des-changements", "What is in the comment list?", Html.Trusted{
+    Book.Section{"type-des-changements", "Inspect a typed comment change", Html.Trusted{
       "<p>Read the two arguments to <code>should_refresh</code> alongside the table list passed to <code>Db.watch_lists</code>. They’re in the same order. For the second argument, <code>Refresh.Update{old, new}</code> gives you two values of type <code>Db.ArticleComment</code>. Try following the example with no article changes and one comment insert. It’s <code>has_insert</code> that returns true.</p>\n" ++
       "<pre><code data-language=\"bend\">def has_insert(comments: Db.change_list(Db.table.ArticleComment{})) -&gt; Bool:\n" ++
       "  match comments:\n" ++
@@ -101,7 +101,7 @@ def auto_refresh_en() -> Book.Chapter:
       "<p>Follow <code>Db.any_change</code> for the comments. For A, <code>comment_matches</code> can match the old row. For B it can match the new one. There’s nothing to fetch for article C on account of this move. Its replay can return <code>ArticlePageUnchanged</code> before loading the details.</p>"}},
     Book.Section{"rejeu", "Reconnecting", Html.Trusted{
       "<p>A browser that reconnects sends its last fingerprint. If the change has expired, or PostgreSQL reports a table-wide operation such as <code>TRUNCATE</code>, Bwf can read the view again. Keep the original GET and the WebSocket on the same server process. That process holds the subscription.</p>"}},
-    Book.Section{"essayer", "Try it with a draft in the form", Html.Trusted{
+    Book.Section{"essayer", "Check an update with an unsent reply", Html.Trusted{
       "<ol><li>Sign in as Camille and Lou in separate browser sessions. Open the same article in both.</li><li>As Camille, start a reply. Leave the cursor in the form without submitting it.</li><li>Post a comment as Lou. In Camille’s window you should see both Lou’s new comment and the words you were still typing.</li></ol><p>In the Network panel on Camille’s side, open the WebSocket to inspect the rendered response. For a list with its own address, see <a href=\"/chapitres/fragments-actifs\">Auto Refresh for HTMX fragments</a>.</p>"}}
   ]}
 
