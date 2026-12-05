@@ -280,10 +280,10 @@ def validation() -> Book.Chapter:
   ]}
 
 def json() -> Book.Chapter:
-  Book.Chapter{Api.ChapterSlugSegment{"json", Unit{}}, "Where does the article JSON come from?",
-    "Look up Article in examples/canonical/openapi.yaml. The list under required ends with tagList, favoritesCount and favorited. If you request an article as JSON those are the names you’ll find in the response, capital L and all. Let’s follow one of those responses out of the Journal.", [
-    Book.Section{"pourquoi", "Returning one article", Html.Trusted{
-      "<p>Find the last case in present in Controller/Articles/Show.bend. The match has already picked Accept.Json. See the line that takes view apart? Of its three fields we keep just article. That’s the value expected inside Api.ArticlePage200 here. The other successful case in the same function puts a page in the 200 and fetches the comments for it.</p>\n" ++
+  Book.Chapter{Api.ChapterSlugSegment{"json", Unit{}}, "A required string can be empty",
+    "The feed in the Journal leaves the body of every article empty. You can see it written out in the query in Controller/Articles/Index.bend: two single quotes where you might expect a.body. How does that fit with body being required in the Article schema?", [
+    Book.Section{"pourquoi", "Follow the body of an article", Html.Trusted{
+      "<p>A required key has to be there. An empty string is still a string. For the full article, open <code>Controller/Articles/Show.bend</code> and find the same column, <code>\"article.body\"</code>. This query reads <code>a.body</code>. Ask for a published article with <code>Accept: application/json</code> and you get the Markdown stored in that column. The home feed uses the short version to render its HTML.</p>\n" ++
       "<p><a class=\"\" href=\"https://fastapi.tiangolo.com/tutorial/response-model/\">FastAPI response models</a></p>"}},
     Book.Section{"contrat", "What should a client send?", Html.Trusted{
       "<p>The required list in the example below stops after title. Had it continued with archived, every client would have to send a boolean with every title. As written we can send just {\"title\":\"First draft\"}. To see what’s allowed for archived when it does turn up, read its definition under properties.</p>\n" ++
