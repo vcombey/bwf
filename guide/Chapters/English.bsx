@@ -278,7 +278,7 @@ def json() -> Book.Chapter:
     Book.Section{"pourquoi", "Pick the response in Bend", Html.Trusted{
       "<p>Find the status code and content type you want to return in the operation. Bwf generates a Bend constructor for that response. Use it in your action and the compiler will check the value you put inside.</p><p><a class=\"\" href=\"https://fastapi.tiangolo.com/tutorial/response-model/\">FastAPI response models</a></p>"}},
     Book.Section{"contrat", "Import the JSON schema", Html.Trusted{
-      "<p>Start with a local OpenAPI 3.0.x or 3.1.x file. Give the fields the names you want clients to see in JSON. The decoder looks for those names on input and the encoder writes them on output. The build can follow supported references to definitions in local files.</p>\n" ++
+      "<p>Start with a local OpenAPI 3.0.x or 3.1.x file. Give the fields the names you want clients to see in JSON. The decoder looks for those names on input and the encoder writes them on output. For a shared definition in the same document, reference it with a local JSON Pointer such as <code>#/components/schemas/Article</code>.</p>\n" ++
       "<pre><code data-language=\"yaml\">type: object\n" ++
       "additionalProperties: false\n" ++
       "required: [title]\n" ++
@@ -287,7 +287,7 @@ def json() -> Book.Chapter:
       "  archived: {type: boolean}</code></pre>"}},
     Book.Section{"action", "Read the body and return a response", Html.Trusted{
       "<p>Try leaving out the boolean in this object. It’s optional. Leave out the title instead and the decoder rejects the request. It also checks that the title is a string. On the way out, pick the generated response constructor for the status and content type your action is returning.</p>\n" ++
-      "<p>The Journal puts the article list directly into its generated response constructor.</p>\n" ++
+      "<p>For a GET named <code>articles</code> that returns an array with status 200, put the list directly in the generated constructor below. The Journal’s own article GET returns one object. Its JSON branch in <code>Controller/Articles/Show.bend</code> returns <code>Api.ArticlePage200{article}</code>.</p>\n" ++
       "<pre><code data-language=\"bend\">Api.Articles200{articles}</code></pre>"}},
     Book.Section{"sortie", "Tell a missing key from JSON null", Html.Trusted{
       "<p>For an update, you may want a missing subtitle to mean ‘leave it alone’ and an explicit null to mean ‘clear it.’</p><p>An optional nullable field can carry all three cases. Supported decimal codecs can preserve the decimal representation, and enum encoders keep the values named in the public schema.</p>\n" ++
@@ -297,7 +297,7 @@ def json() -> Book.Chapter:
       "{\"subtitle\": \"Field notes\"}</code></pre>"}},
     Book.Section{"choisir", "Publish the contract you imported", Html.Trusted{
       "<p>Call <code>Api.document_json()</code> to return the same document the app imported. External references, multipart uploads and overlapping untagged object unions are outside the supported subset. A schema format like <code>email</code> gives you a string. Apply the app’s email rules where you use it.</p>\n" ++
-      "<p>With the Journal running, request the generated contract.</p>\n" ++
+      "<p>The Journal embeds the contract in its Swagger UI at <code>/docs</code>. To use the command below in your own app, first declare a GET at <code>/docs/openapi.json</code> that serves the imported document as <code>application/json</code>.</p>\n" ++
       "<pre><code data-language=\"shell\">curl -fsS http://127.0.0.1:18088/docs/openapi.json</code></pre>"}},
     Book.Section{"exemple-journal", "Try it in the Journal", Html.Trusted{
       "<a class=\"\" href=\"/chapitres/journal#journal-vivant\">Update the Journal in place</a>"}}
@@ -466,28 +466,27 @@ def sessions() -> Book.Chapter:
   ]}
 
 def authentification() -> Book.Chapter:
-  Book.Chapter{Api.ChapterSlugSegment{"authentification", Unit{}}, "Password authentication",
-    "We’ll follow a Journal account from registration to its next sign-in. Along the way we’ll see what goes into the account table and how the controller starts a session.", [
-    Book.Section{"pourquoi", "Keep the lookup in the controller", Html.Trusted{
-      "<p>Choose which account field your reader will use to sign in, and look up that row in the controller. Bwf provides password hashing, verification and session support. Your application decides how to recover an account or ask for another identity check.</p><p><a class=\"\" href=\"https://docs.djangoproject.com/en/5.2/topics/auth/default/\">Django authentication</a></p>"}},
-    Book.Section{"compte", "Save the encoded verifier", Html.Trusted{
-      "<p>On registration, pass the password to <code>Auth.hash</code> and store the encoded salted scrypt verifier it returns. Later, when the reader signs in, fetch that row with a parameterized query. Give <code>Auth.verify</code> the newly submitted password and the verifier from that row.</p>\n" ++
-      "<p>This binding goes in the registration action’s IO block.</p>\n" ++
-      "<pre><code data-language=\"bend\">hash &lt;- Auth.hash(password)</code></pre>"}},
-    Book.Section{"enregistrer", "Start a fresh session on login", Html.Trusted{
-      "<p>Render the login form with a session so the browser receives its CSRF token. Once the password checks out, give the sign-in response the account ID and a GET destination. Bwf rotates the session and CSRF tokens as part of signing the reader in.</p>\n" ++
-      "<p>The Journal redirects to its home GET after a successful login.</p>\n" ++
+  Book.Chapter{Api.ChapterSlugSegment{"authentification", Unit{}}, "Signing a Journal reader in",
+    "There are two values we need from users when someone signs in to the Journal. One is the password_hash we wrote at registration. The other is id. We’ll use the first to check the password and the second to tell Bwf whose session this is.", [
+    Book.Section{"pourquoi", "Finding the reader", Html.Trusted{
+      "<p>Open <code>Controller/Account/Login/Submit.bend</code> in the Journal example. Right at the bottom, <code>action</code> takes the two fields out of <code>Api.Credentials</code>. Follow <code>raw</code> through <code>Validation.normalize_email</code> and into the <code>WHERE</code> on <code>users</code>. The Journal has chosen email for its lookup. An app using a different account name would make a different query here. Password recovery and any extra identity checks belong to that app as well.</p>\n" ++
+      "<p><a class=\"\" href=\"https://docs.djangoproject.com/en/5.2/topics/auth/default/\">Django authentication</a></p>"}},
+    Book.Section{"compte", "What goes in password_hash?", Html.Trusted{
+      "<p>Look in <code>Controller/Account/Register/Submit.bend</code> for the call to <code>Auth.hash</code>. That’s the operation shown below in its <code>IO</code> block. It takes the submitted password and gives us an encoded salted scrypt verifier to store in <code>password_hash</code> if hashing succeeds.</p>\n" ++
+      "<pre><code data-language=\"bend\">hash &lt;- Auth.hash(password)</code></pre>\n" ++
+      "<p>Now go back to the login <code>SELECT</code>. We bind the reader’s email as a parameter. If we find <code>(id, hash)</code> we can call <code>Auth.verify(password, hash)</code> with the password from the form and the value from the row. Have a look at the two ways to get <code>Invalid credentials</code>: one is a missing account, the other is a password that fails the check.</p>"}},
+    Book.Section{"enregistrer", "After the password checks out", Html.Trusted{
+      "<p>The login form itself needs a session so it can include a CSRF token. After verification, find the <code>True</code> case in <code>authenticated</code>. It takes <code>id</code> out of <code>Sql.Id</code> and returns the response below. The destination is the home GET. <code>Contract.SignIn</code> rotates the session and CSRF tokens, so the browser that follows the redirect is signed in to that account.</p>\n" ++
       "<pre><code data-language=\"bend\">Api.Login303{\n" ++
       "  Contract.SignIn{context, id, Api.target_home(None{}, None{}, None{})}\n" ++
       "}</code></pre>"}},
-    Book.Section{"retrouver", "Sign out and go home", Html.Trusted{
-      "<p>A <code>signed-in</code> operation receives a <code>Controller.SignedIn</code> value. To sign out, invalidate the server-side session and expire its cookie. <a href=\"/chapitres/sessions\">Sessions and cookie context</a> lists the other access levels.</p>\n" ++
-      "<p>Here the logout action returns the constructor that clears the session and redirects.</p>\n" ++
+    Book.Section{"retrouver", "Signing out", Html.Trusted{
+      "<p>Look at the arguments to <code>Contract.SignOut</code> in <code>Controller/Account/Logout.bend</code>. We still give it the context and a destination, but there’s no user ID to supply this time. Bwf invalidates the current session on the server and expires the cookie. For an operation declared <code>signed-in</code>, the generated handler receives <code>Controller.SignedIn</code>. See <a href=\"/chapitres/sessions\">Sessions and cookie context</a> for the access settings.</p>\n" ++
       "<pre><code data-language=\"bend\">Api.Logout303{\n" ++
       "  Contract.SignOut{context, Api.target_home(None{}, None{}, None{})}\n" ++
       "}</code></pre>"}},
-    Book.Section{"rejouer", "Exercise sign-in and sign-out over HTTP", Html.Trusted{
-      "<p>On a running Journal, sign in with a wrong password, then with the correct password. After login, open <strong>Settings</strong> and check the account details. Sign out and revisit the settings URL to check that access has ended.</p>"}},
+    Book.Section{"rejouer", "Try it with your account", Html.Trusted{
+      "<p>Register a reader in the Journal, sign out, then use that email on the login form with a wrong password. Try it once more with the right one. Open Settings and check which username you see there. Bookmark that address, sign out and go back to the bookmark. It should no longer show the account’s settings.</p>"}},
     Book.Section{"exemple-journal", "Try it in the Journal", Html.Trusted{
       "<a class=\"\" href=\"/chapitres/journal#comptes\">Register two readers</a>"}}
   ]}
