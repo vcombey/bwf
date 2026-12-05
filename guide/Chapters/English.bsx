@@ -557,38 +557,38 @@ def flux_social() -> Book.Chapter:
   ]}
 
 def assets() -> Book.Chapter:
-  Book.Chapter{Api.ChapterSlugSegment{"assets", Unit{}}, "Loading a logo from static/",
-    "Suppose the designer gives you a file called site logo.svg. Put it in static/images and keep the space in the filename. When you open the logo in a browser, you’ll see %20 where the space was.", [
-    Book.Section{"pourquoi", "Where to put the file", Html.Trusted{
-      "<p>The Journal looks for a directory called <code>static/</code> in its working directory. Copy this directory when you deploy a new executable. If you give the logo a new filename, change the name in the view to match.</p><p>See also the <a class=\"\" href=\"https://guides.rubyonrails.org/asset_pipeline.html\">Rails asset pipeline</a>.</p>"}},
-    Book.Section{"statique", "Try the URL before editing the view", Html.Trusted{
-      "<p>Start the server from the directory above <code>static/</code>. Here are a few example files and the addresses the browser will request. A relative URL inside a stylesheet starts at the stylesheet. In <code>/static/site.css</code>, <code>url(\"./fonts/inter.woff2\")</code> points to the font in the last row. Move the CSS under <code>/static/css/</code> and that same URL now points into <code>/static/css/fonts/</code>.</p>\n" ++
+  Book.Chapter{Api.ChapterSlugSegment{"assets", Unit{}}, "One dot or two in a font URL?",
+    "Open the Network panel and select the request for inter.woff2. Does its address have css/fonts in the middle when the font on disk is just under fonts? Let’s work out where the extra css came from.", [
+    Book.Section{"pourquoi", "Two files on disk", Html.Trusted{
+      "<p>Start the server in a directory containing static/. Put site.css and fonts/inter.woff2 inside static, as shown below. This directory also goes to the host when you publish the app.</p><p><a class=\"\" href=\"https://guides.rubyonrails.org/asset_pipeline.html\">Rails asset pipeline</a></p>"}},
+    Book.Section{"statique", "Follow the request for the font", Html.Trusted{
+      "<p>A relative URL inside a stylesheet starts at the stylesheet. If the CSS rule says <code>url(\"./fonts/inter.woff2\")</code>, the first row in this table leads to the last row. Move only the stylesheet to /static/css/site.css. Follow the same rule again. There’s the extra css in the request! Change the reference to <code>../fonts/inter.woff2</code> to get back to the font.</p>\n" ++
       "<table><thead><tr><th scope=\"col\">File</th><th scope=\"col\">Browser URL</th></tr></thead><tbody><tr><td><code>static/site.css</code></td><td><code>/static/site.css</code></td></tr><tr><td><code>static/app.mjs</code></td><td><code>/static/app.mjs</code></td></tr><tr><td><code>static/images/logo.svg</code></td><td><code>/static/images/logo.svg</code></td></tr><tr><td><code>static/fonts/inter.woff2</code></td><td><code>/static/fonts/inter.woff2</code></td></tr></tbody></table>\n" ++
-      "<p>You can check the file server with a single CSS rule. Run these commands from the project root and look for the rule in the response.</p>\n" ++
+      "<p>To check that Bwf is serving CSS, try this in the project root. The response body should consist of the one rule you just wrote.</p>\n" ++
       "<pre><code data-language=\"shell\">mkdir -p static\n" ++
       "printf '%s\\n' 'body { color: #25322e; }' &gt; static/guide-example.css\n" ++
       "curl -fsS http://127.0.0.1:18088/static/guide-example.css</code></pre>"}},
-    Book.Section{"layout", "Give the view a path", Html.Trusted{
-      "<p>Import <code>Static</code> and <code>Html</code> in your BSX module. The argument to <code>Static.asset_path</code> starts inside the public directory, so the first call below takes just <code>site.css</code>. Put that link in the layout if the whole site uses the stylesheet. A module that only runs on one page belongs with that view.</p>\n" ++
+    Book.Section{"layout", "Give the browser the first URL", Html.Trusted{
+      "<p>In BSX, build the address of a public file with Static.asset_path. It takes the part inside static/. Import Static and Html and try the three calls below. A stylesheet shared by the whole application belongs in its layout. A script just for the editor can be loaded by that view.</p>\n" ++
       "<pre><code data-language=\"bsx\">&lt;link rel=\"stylesheet\" href={Static.asset_path(\"site.css\")} /&gt;\n" ++
       "{Html.script_module(Static.asset_path(\"app.mjs\"))}\n" ++
       "&lt;img src={Static.asset_path(\"images/logo.svg\")} alt=\"Project logo\" /&gt;</code></pre>"}},
-    Book.Section{"garanties", "What happens to the space?", Html.Trusted{
-      "<p>Look at <code>encode_path</code> in <code>libs/http/Static.bend</code>. The slash in <code>images/site logo.svg</code> gets copied. The space goes through <code>Text.encode_char</code>. The resulting URL is <code>/static/images/site%20logo.svg</code>. For <a href=\"/chapitres/routage\">application routes</a> use the OpenAPI builder, which also checks the operation and parameter types.</p>\n" ++
-      "<p>Pass the original name to the helper as shown below.</p>\n" ++
+    Book.Section{"garanties", "Try a filename containing a space", Html.Trusted{
+      "<p>Give your logo the name site logo.svg. The helper supplies /static/ and leaves the directory separators in the name alone. What happens to the space? Inspect the src in the page: between site and logo you should find %20. Use the OpenAPI builder for a link to one of your <a href=\"/chapitres/routage\">application routes</a>.</p>\n" ++
+      "<p>Here’s the call for the renamed file.</p>\n" ++
       "<pre><code data-language=\"bend\">logo_url = Static.asset_path(\"images/site logo.svg\")</code></pre>"}},
-    Book.Section{"service", "A 404 for a file you can see on disk", Html.Trusted{
-      "<p>Check the working directory of the process that answered the request. Bwf handles <code>GET</code> and <code>HEAD</code> under <code>/static/</code> before it calls a controller. Check that the generated file exists under that directory, with the same spelling as in the URL.</p>\n" ++
-      "<p>A HEAD request shows the media type Bwf chose from the extension. An unknown extension gets <code>application/octet-stream</code>. Everything under this directory is public. Serve account-only downloads from a route where you can check access.</p>\n" ++
+    Book.Section{"service", "What the headers tell you", Html.Trusted{
+      "<p>Ask for the file with HEAD. A 200 and a Content-Type of font/woff2 mean that Bwf found the font. It chooses the type from the extension, falling back to application/octet-stream. GET for the same URL gives you the bytes as well.</p>\n" ++
+      "<p>A nonexistent file under /static/ gets a 404 before a controller sees the request. Look in the working directory of the process that answered. Keep files needing an access check outside the public tree and serve those from an action.</p>\n" ++
       "<pre><code data-language=\"shell\">curl -I http://127.0.0.1:18088/static/app.css</code></pre>"}},
-    Book.Section{"tailwind", "Which app.css should I edit?", Html.Trusted{
-      "<p>For the Journal, edit <code>tailwind/app.css</code>. The build reads the <code>@source</code> directives to find the views whose classes should go in the stylesheet. Once the dependencies are installed with <code>npm ci</code>, it writes <code>static/app.css</code> and prepares the browser modules. Hand-written CSS can go straight into <code>static/</code>.</p>\n" ++
-      "<p>Here’s the part of the Tailwind entry that points at the Journal views.</p>\n" ++
+    Book.Section{"tailwind", "Finding the source of the Journal stylesheet", Html.Trusted{
+      "<p>Run npm ci in the checkout to install the build dependencies. For the Journal, start at tailwind/app.css. Follow the import to examples/canonical/tailwind/journal.css and you’ll find a source directive pointing at ../View. When you build, Tailwind uses those views to produce static/app.css and the build also prepares the browser modules. Plain CSS can go in static/ without going through Tailwind.</p>\n" ++
+      "<p>Here’s how you could write the directive if it were directly in tailwind/app.css.</p>\n" ++
       "<pre><code data-language=\"css\">@import \"tailwindcss\";\n" ++
       "@source \"../examples/canonical/View\";</code></pre>"}},
-    Book.Section{"cache", "When an old stylesheet comes back", Html.Trusted{
-      "<p>The built-in file server sends <code>Cache-Control: max-age=0</code>. A CDN with a longer lifetime can keep serving yesterday’s file under the old name. Give a changed stylesheet a fresh filename and ship the new link and file together.</p>\n" ++
-      "<p>For this link the file on the host needs to be called <code>static/site.v2.css</code>.</p>\n" ++
+    Book.Section{"cache", "Naming the next version", Html.Trusted{
+      "<p>The built-in server sends Cache-Control: max-age=0. But say you configured a CDN to keep site.css for a week. How will it know today’s link should get a different file? Put the new version in the filename and ship the new link with it.</p>\n" ++
+      "<p>For this link the file to install is static/site.v2.css.</p>\n" ++
       "<pre><code data-language=\"bsx\">&lt;link rel=\"stylesheet\" href={Static.asset_path(\"site.v2.css\")} /&gt;</code></pre>"}},
     Book.Section{"exemple-journal", "In the Journal", Html.Trusted{
       "<a class=\"\" href=\"/chapitres/journal\">Open the Journal chapter</a>"}}
