@@ -361,18 +361,18 @@ def sql_type() -> Book.Chapter:
   ]}
 
 def relations_sql() -> Book.Chapter:
-  Book.Chapter{Api.ChapterSlugSegment{"relations-sql", Unit{}}, "Relationships, joins and SQL projections",
-    "An article card shows a headline and the name of the person who wrote it. Let’s fetch the two together and pass the result to the view.", [
-    Book.Section{"pourquoi", "Read the join in the query", Html.Trusted{
-      "<p>Join the article to its author in the query. Select just the fields your card needs and give each result column the label expected by the Bend record. TypedSQL checks that the column types fit.</p><p><a class=\"\" href=\"https://guides.rubyonrails.org/association_basics.html\">Rails Active Record associations</a></p>"}},
-    Book.Section{"auteur", "Join an article to its author", Html.Trusted{
-      "<p>A foreign key points to a row in another table. Add <code>NOT NULL</code> when that relationship is required. An inner join drops articles with no match. A left join keeps them, so even a right-side column declared <code>NOT NULL</code> can come back as SQL null.</p>\n" ++
-      "<p>This inner join selects the author’s username for each article it finds.</p>\n" ++
+  Book.Chapter{Api.ChapterSlugSegment{"relations-sql", Unit{}}, "What goes into an article card?",
+    "For this example we’ll use the article My first keyboard from the Journal tutorial. The card for it needs the title and the name camille. We’d like to hand both strings to the view in a single Bend record.", [
+    Book.Section{"pourquoi", "The schema", Html.Trusted{
+      "<p>Open <code>Migrations/007_journal_schema.sql</code> in the Journal example. Look at the definition of <code>author_id</code> on articles and follow <code>REFERENCES users(id)</code>. This is the relationship that Rails would call <code>belongs_to</code>. The <code>NOT NULL</code> on the same line means every article needs an author.</p>\n" ++
+      "<p><a class=\"\" href=\"https://guides.rubyonrails.org/association_basics.html\">Rails Active Record associations</a></p>"}},
+    Book.Section{"auteur", "One author per article", Html.Trusted{
+      "<p>Look at the columns on either side of the equals sign in the first query. They both contain user IDs. Selecting either of those would give us a <code>UUID</code> on our card. Now look up at <code>SELECT</code> and you’ll see <code>u.username</code> there instead. That’s where we get camille. If a reader has written several articles, their username will occur once for each one.</p>\n" ++
       "<pre><code data-language=\"sql\">SELECT a.title, u.username\n" ++
       "FROM articles AS a\n" ++
       "JOIN users AS u ON u.id = a.author_id;</code></pre>"}},
-    Book.Section{"favoris", "Store who favorited which article", Html.Trusted{
-      "<p>Use a join table with a key on the pair of IDs. A second add for the same pair cannot create another row. To find out whether the current reader added an article, use <code>EXISTS</code> in its projection.</p>\n" ++
+    Book.Section{"favoris", "Many readers per article", Html.Trusted{
+      "<p>For favorites we need another table. Think of one row in the table below as “Lou saved My first keyboard”. Which part should be unique? If we made <code>user_id</code> unique, Lou could never save a second article. Instead we make the combination of <code>user_id</code> and <code>article_id</code> the primary key. We can now use <code>EXISTS</code> with those two IDs to decide whether to fill the heart for the current reader.</p>\n" ++
       "<p>The Journal uses UUIDs for both sides of this pair.</p>\n" ++
       "<pre><code data-language=\"sql\">CREATE TABLE article_favorites (\n" ++
       "  user_id uuid REFERENCES users(id) ON DELETE CASCADE,\n" ++
@@ -380,7 +380,8 @@ def relations_sql() -> Book.Chapter:
       "  PRIMARY KEY (user_id, article_id)\n" ++
       ");</code></pre>"}},
     Book.Section{"lire", "Give the result column a record field name", Html.Trusted{
-      "<p>Use an alias for the name you want in Bend. The record only needs the columns you select.</p><pre><code data-language=\"sql\">SELECT a.title, u.username AS author_name\n" ++
+      "<p>Use an alias for the name you want in Bend. The record only needs the columns you select.</p>\n" ++
+      "<pre><code data-language=\"sql\">SELECT a.title, u.username AS author_name\n" ++
       "FROM articles AS a\n" ++
       "LEFT JOIN users AS u ON u.id = a.author_id</code></pre>\n" ++
       "<p>Here the left join makes <code>author_name</code> nullable. In <a href=\"/chapitres/sql-type\">TypedSQL</a>, that is the value of one column. The whole row can have a separate absence case.</p>"}},
