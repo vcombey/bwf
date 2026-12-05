@@ -5,12 +5,12 @@ import ../Guide.openapi.yaml as Api
 import ../Book.bend as Book
 
 def premiere_page() -> Book.Chapter:
-  Book.Chapter{Api.ChapterSlugSegment{"premiere-page", Unit{}}, "A page at localhost:8080",
-    "Our first server will have a peculiar property. Bookmark its home page, change the bookmark to /example, and it will still work. We can account for that just by reading the program.", [
-    Book.Section{"pourquoi", "One request handler", Html.Trusted{
-      "<p>The server needs an address to listen on and a function it can call when a request comes in. We’ll use port 8080 on the loopback interface and call the function <code>hello</code>. A router, such as <a class=\"\" href=\"https://docs.djangoproject.com/en/5.2/topics/http/urls/\">Django’s URL dispatcher</a>, can wait until we actually have a second page.</p>"}},
-    Book.Section{"fichier", "Hello.bsx", Html.Trusted{
-      "<p>Put this file beside <code>main.bend</code> in the Bwf checkout. The dot at the start of ./libs refers to that directory.</p>\n" ++
+  Book.Chapter{Api.ChapterSlugSegment{"premiere-page", Unit{}}, "Why don’t I see the h1 tags?",
+    "Our first server will send the string <h1>Hello, Bend!</h1> to a browser. We’ll use curl to see the tags, then change one word in the request handler to make them show up in the browser too.", [
+    Book.Section{"pourquoi", "Start with a single handler", Html.Trusted{
+      "<p>All we need from Bwf for this page is an HTTP server that calls our function for each request. When we have more than one page we can choose a handler by its path, as in the <a class=\"\" href=\"https://docs.djangoproject.com/en/5.2/topics/http/urls/\">Django URL dispatcher</a>. For now every path can say <code>hello</code>.</p>"}},
+    Book.Section{"fichier", "Put the example in Hello.bsx", Html.Trusted{
+      "<p>Make <code>Hello.bsx</code> in the Bwf checkout. Notice the dot at the beginning of each import path. If you put this file in a new directory of its own, there won’t be a libs directory there for that first import after Base.</p>\n" ++
       "<pre><code data-language=\"bsx\">import Base\n" ++
       "import ./libs/http/Text.bend as Text\n" ++
       "import ./libs/http/Http.bend as Http\n" ++
@@ -25,18 +25,19 @@ def premiere_page() -> Book.Chapter:
       "\n" ++
       "def main() -&gt; IO(Unit):\n" ++
       "  Server.serve(~hello, \"127.0.0.1\", 8080)</code></pre>"}},
-    Book.Section{"compiler", "Run it with Bun", Html.Trusted{
-      "<p>With the <a href=\"/chapitres/installation#outils\">build tools</a> installed, run <code>npm ci</code> in the checkout. The first command below builds <code>Hello.bsx</code>. The second runs the result and occupies this terminal until you press Ctrl+C.</p>\n" ++
+    Book.Section{"compiler", "Open the page", Html.Trusted{
+      "<p>Run <code>npm ci</code> in the checkout with the <a href=\"/chapitres/installation#outils\">build tools</a> installed. The build gives us a file called hello.js. The command that runs it won’t give you your prompt back while the server is listening.</p>\n" ++
       "<pre><code data-language=\"shell\">./scripts/bwf build --target js --entry Hello.bsx --output build/hello.js &amp;&amp;\n" ++
       "bun build/hello.js</code></pre>\n" ++
-      "<p>Visit <code>http://127.0.0.1:8080/</code>. The heading reads Hello, Bend! To see what the browser received, type <code>curl -i http://127.0.0.1:8080/</code> in a second terminal. The <code>200</code> belongs to the HTTP response. The h1 below the blank line belongs to the document.</p>"}},
-    Book.Section{"modifier", "Where the heading comes from", Html.Trusted{
-      "<p>Read from the inside of the parentheses out. <code>welcome()</code> builds a value of type <code>Html.Html</code>. <code>Html.render</code> writes the tags as a string. <code>Http.html</code> takes that string and the status code and sets the content type for us. Back in <code>main</code>, <code>~hello</code> gives Server.serve the closed handler template.</p>\n" ++
+      "<p>Open <code>http://127.0.0.1:8080/</code> and you should see the greeting as a heading. In another terminal run <code>curl -i http://127.0.0.1:8080/</code>. Find the blank line. Above it there’s a Content-Type of text/html with a charset. Below it you’ll find both h1 tags.</p>"}},
+    Book.Section{"modifier", "Change html to text", Html.Trusted{
+      "<p>Here’s the handler again. The call to <code>Html.render</code> has already produced the string by the time we get to <code>Http.html</code>.</p>\n" ++
       "<pre><code data-language=\"bend\">def hello(request: Http.Request) -&gt; IO(Http.Response):\n" ++
-      "  IO.pure(Http.Response, Http.html(200, Html.render(welcome())))</code></pre>"}},
-    Book.Section{"journal", "Why does /example work?", Html.Trusted{
-      "<p>Try <code>curl -i http://127.0.0.1:8080/example</code>. Notice that hello takes a request but never uses it. You could ask for tomorrow’s weather and get the same heading.</p>\n" ++
-      "<p>The <a href=\"/chapitres/journal\">Journal</a> does inspect the request. Its <a href=\"/chapitres/routage\">router</a> chooses an operation from the method and path in the OpenAPI contract. Look for <code>localized_app</code> in <code>examples/canonical/RouteBindings.bend</code>. The call below mounts both the HTTP handlers and the MCP endpoint. It also supplies the layout for this locale and tells the router how to render field errors and error pages.</p>\n" ++
+      "  IO.pure(Http.Response, Http.html(200, Html.render(welcome())))</code></pre>\n" ++
+      "<p>Try replacing <code>Http.html</code> with <code>Http.text</code>. Stop Bun with Ctrl+C, repeat the build and run commands and reload. The tags are visible now. Compare the two <code>curl</code> responses: the body is the same and the Content-Type is different. Change it back to html for the rest of the example.</p>"}},
+    Book.Section{"journal", "Give each page its own address", Html.Trusted{
+      "<p>Try visiting <code>/hello</code> on port 8080. Why does that work too? There’s a request in the signature of hello but nothing reads it. In <code>main</code>, <code>~hello</code> passes that handler to <code>Server.serve</code> for every request.</p>\n" ++
+      "<p>The <a href=\"/chapitres/journal\">Journal</a> has several pages. Its <a href=\"/chapitres/routage\">router</a> reads the method and path, then calls the matching operation from the imported contract. Look for <code>localized_app</code> in <code>examples/canonical/RouteBindings.bend</code>. The excerpt below shows the HTTP mount along with the layout and the error views. The full application mounts its MCP endpoint there too.</p>\n" ++
       "<pre><code data-language=\"bend\">Router.dispatch_with_form_theme(~Config.field_error, body =&gt; Layout.default_layout(locale, body),\n" ++
       "  Errors.views(), Api.mount_mcp(~handler) &lt;&gt; Api.mount(~handler), config, request)</code></pre>"}},
     Book.Section{"exemple-journal", "Next", Html.Trusted{
