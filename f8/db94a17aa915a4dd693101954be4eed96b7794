@@ -1,0 +1,51 @@
+GLOSSARY.md
+  s_864132525c1f4a::t_4430f32d52c564 19-22
+docs/adr/0014-exposer-les-operations-openapi-en-mcp.md
+  s_864132525c1f4a::t_951aad4b4ae90a 1-7
+docs/controller.md
+  s_864132525c1f4a::t_55645d0a6833b8 34-43
+examples/canonical/RouteBindings.bend
+  s_864132525c1f4a::t_008229634b676d 81
+examples/canonical/openapi.yaml
+  s_864132525c1f4a::t_e525f9c3c8f71b 163
+guide/Landing.bsx
+  s_864132525c1f4a::t_06a8f1124a2881 129
+guide/OpenApiDemo.bsx
+  s_864132525c1f4a::t_2e3b21513125f8 67-74
+scripts/OpenApi/Contract.bend
+  s_864132525c1f4a::t_dceee2a5c9f65a 91,103-106,120
+scripts/OpenApi/Imports.bend
+  s_864132525c1f4a::t_c1106b0c1a2daa 10
+scripts/OpenApi/Mcp.bend
+  s_864132525c1f4a::t_d52cd6208688ae 1-186
+scripts/OpenApi/Paths.bend
+  s_864132525c1f4a::t_a01d5fac8f2ab9 3,102,117,119,142-144
+scripts/OpenApiCode/Module.bend
+  s_864132525c1f4a::t_17bbf2afbf0cd2 7,16,27,69,83,95-102,112,117,135-142,149,169,175
+scripts/Tooling/FrameworkImports.bend
+  s_864132525c1f4a::t_ff7541c1692088 27
+src/Bwf/Mcp.bend
+  s_864132525c1f4a::t_837847cb59994f 1-309
+static/singularity/landing.css
+  s_864132525c1f4a::t_6ce589edfa206f 489,492-493,657
+tests/OpenApiTests/Handlers.bend
+  s_864132525c1f4a::t_358dfa0eaeda18 59-65
+tests/OpenApiTests/mcp.fixture.bend
+  s_864132525c1f4a::t_6723719c679a46 1-41
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "f8db94a17aa915a4dd693101954be4eed96b7794",
+  "prompts": {},
+  "sessions": {
+    "s_864132525c1f4a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a24350-376b-72b1-baaa-c90a532805b1",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "vcombey <vincent.combey@gmail.com>"
+    }
+  }
+}
