@@ -96,7 +96,7 @@ def demo() -> Html.Html:
           <h3 id="openapi-mcp-title" class="file-name">MCP</h3>
           <code>POST /mcp</code>
         </div>
-        <pre tabindex="0" aria-label="MCP call to publish an article"><code>{"{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 1,\n  \"method\": "}<span class="code-string">{"\"tools/call\""}</span>{",\n  \"params\": {\n    \"name\": "}<span class="contract-token" data-type="request" data-link="operation">{Json.quote(name)}</span>{",\n    \"arguments\": {\n      \"body\": {"}{example_body(example)}{"\n      }\n    }\n  }\n}"}</code></pre>
+        <pre tabindex="0" aria-label="MCP call to publish an article"><span class="code-comment"># Generated from openapi.yaml</span>{"\n"}<code>{"{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 1,\n  \"method\": "}<span class="code-string">{"\"tools/call\""}</span>{",\n  \"params\": {\n    \"name\": "}<span class="contract-token" data-type="request" data-link="operation">{Json.quote(name)}</span>{",\n    \"arguments\": {\n      \"body\": {"}{example_body(example)}{"\n      }\n    }\n  }\n}"}</code></pre>
       </article>
     </div>
   </div>
