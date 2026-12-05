@@ -173,27 +173,27 @@ def vues_bsx() -> Book.Chapter:
   ]}
 
 def formulaires() -> Book.Chapter:
-  Book.Chapter{Api.ChapterSlugSegment{"formulaires", Unit{}}, "Submitting an article form",
-    "The Journal has a form for new articles and another for editing a published article. The four fields look exactly alike. In View/Editor.bsx they are the same four fields. The difference is where the browser sends them.", [
-    Book.Section{"pourquoi", "What the Save button sends", Html.Trusted{
-      "<p>Read fields in View/Editor.bsx. Title is the label you see. The lowercase title inside <code>name</code> is what travels with the value when you click Save article. You can change the label to Headline without changing the request.</p>\n" ++
-      "<p>Follow the call to fields back to form. An article with a slug goes to /editor/{slug}. For a new article the address is /articles. Both <code>POST</code> operations in the Journal contract accept ArticleForm.</p>\n" ++
+  Book.Chapter{Api.ChapterSlugSegment{"formulaires", Unit{}}, "Prefilling the article editor",
+    "Open an article you wrote and choose Edit article. The editor shows your old title and the Markdown you saved for the body. In the Journal view there is a value attribute on the title input. Where is the equivalent on the body field?", [
+    Book.Section{"pourquoi", "Look inside the textarea", Html.Trusted{
+      "<p>Open <code>examples/canonical/View/Editor.bsx</code> at <code>fields</code>. The body goes between the opening and closing textarea tags. The <code>name</code> on that element is <code>body</code>. When the reader submits the form, that’s the <code>name</code> the browser sends with the edited text.</p>\n" ++
+      "<p>Both editor pages call <code>fields</code>. For a new article <code>form</code> posts to <code>/articles</code>; for an existing one it posts to <code>/editor/{slug}</code>.</p>\n" ++
       "<p><a class=\"\" href=\"https://docs.djangoproject.com/en/5.2/topics/forms/\">Django forms</a></p>"}},
-    Book.Section{"contrat", "Writing a smaller form", Html.Trusted{
-      "<p>Suppose an item has just one editable field, its <code>title</code>. In the <code>POST</code> operation for /items/{id}, declare <code>title</code> in the <code>application/x-www-form-urlencoded</code> body. Here we have an id in scope and can let url build the address for it.</p>\n" ++
+    Book.Section{"contrat", "Set the action", Html.Trusted{
+      "<p>Here’s a smaller form for an item with just a <code>title</code>. Declare the <code>POST</code> in your contract with an <code>application/x-www-form-urlencoded</code> body containing that field:</p>\n" ++
       "<pre><code data-language=\"bsx\">&lt;form method=\"post\" action={url(\"/items/{id}\")}&gt;\n" ++
       "  &lt;label&gt;Title &lt;input name=\"title\" required /&gt;&lt;/label&gt;\n" ++
       "  &lt;button type=\"submit\"&gt;Save&lt;/button&gt;\n" ++
       "&lt;/form&gt;</code></pre>\n" ++
-      "<p>Keep the method literal. With a closed schema, Bwf can point out a name it doesn’t recognize in the view while you’re building the app. A successful <code>POST</code> delivers the decoded fields to your action. For a search form you would normally use <code>GET</code>. Its named fields go in the URL query.</p>"}},
-    Book.Section{"csrf", "The extra input in the browser", Html.Trusted{
-      "<p>Open the article editor while signed in and look at the form in the browser’s inspector. Among the fields you wrote there’s a hidden one called <code>_csrf</code>. You can search <code>Editor.bsx</code> for that name all day. Bwf puts the input in the rendered form because this <code>POST</code> goes back to the local app.</p>\n" ++
+      "<p>With a literal method and a typed action, Bwf can check the URL and the field names against a closed schema. A <code>GET</code> form for a search would put its named fields in the query.</p>"}},
+    Book.Section{"csrf", "Find the field Bwf added", Html.Trusted{
+      "<p>Inspect a rendered editor in the browser. A local <code>POST</code> form also contains a hidden field like this one:</p>\n" ++
       "<pre><code data-language=\"bsx\">&lt;input type=\"hidden\" name=\"_csrf\" value=\"session-generated-token\"&gt;</code></pre>\n" ++
-      "<p>The value shown here is a stand-in. When you save an article, the browser sends the actual value with the form and the session cookie with the request. If the token doesn’t match that session, Bwf returns <code>403</code> before calling the action.</p>"}},
-    Book.Section{"valider", "Can a title consist of spaces?", Html.Trusted{
-      "<p>Three spaces make a string. That’s enough to decode a title, but a reader would have a hard time finding it on the feed. In Model/Article/Draft.bend, prepare trims the title and checks that there’s something left. It also checks the limit of 200 characters.</p>\n" ++
-      "<p>A form whose structure doesn’t match the schema can get a <code>422</code> before the action runs. To show a reader which value to fix, follow the registration form in <a href=\"/chapitres/validation\">Validation and error responses</a>.</p>"}},
-    Book.Section{"exemple-journal", "Try the registration form", Html.Trusted{
+      "<p>The actual token belongs to the reader’s session. The browser sends the field with the form. Bwf checks it before passing the decoded input to the action. A missing or mismatched token gives a <code>403</code>.</p>"}},
+    Book.Section{"valider", "Keep the formatting in the body", Html.Trusted{
+      "<p>Look up <code>prepare</code> in <code>Model/Article/Draft.bend</code>. The Journal trims the title and description before saving them. For the body it checks that something remains after trimming, then keeps the original text. That matters if a reader indented a Markdown paragraph.</p>\n" ++
+      "<p>The schema can reject an invalid form with <code>422</code>. The action can also reject a decoded draft that fails its checks. See <a href=\"/chapitres/validation\">validation and error responses</a> for displaying a problem next to its field.</p>"}},
+    Book.Section{"exemple-journal", "In the Journal", Html.Trusted{
       "<p><a class=\"\" href=\"/chapitres/journal#comptes\">Register two readers</a></p>"}}
   ]}
 
@@ -646,30 +646,32 @@ def tests() -> Book.Chapter:
   ]}
 
 def deploiement() -> Book.Chapter:
-  Book.Chapter{Api.ChapterSlugSegment{"deploiement", Unit{}}, "Putting the Journal on a server",
-    "There are two applications you can publish from this checkout. One is the Journal, where readers sign in and write articles. The other is the guide you’re reading. If you unpack the guide from a Pages build, you’ll find a directory full of HTML. There’s no Journal process to start in there.", [
-    Book.Section{"pourquoi", "For a Journal host", Html.Trusted{
-      "<p>The Journal needs PostgreSQL, the runtime libraries used by the executable, and a service to run it behind your HTTPS proxy. On the host, give the service a working directory containing its public files in <code>static/</code>. It looks there on each request.</p>\n" ++
+  Book.Chapter{Api.ChapterSlugSegment{"deploiement", Unit{}}, "Find a page in the export",
+    "The French architecture chapter lives at /bwf/fr/chapitres/architecture/ on GitHub Pages. Open the exported site and look for the file behind that address. Its path starts with fr, even though the link you followed starts with bwf.", [
+    Book.Section{"pourquoi", "Choose what to deploy", Html.Trusted{
+      "<p>To publish a guide you can serve the exported files from a static host. To let people sign in to the Journal and post articles, run the application on a host with PostgreSQL and put an HTTPS proxy in front of it.</p>\n" ++
       "<p><a class=\"\" href=\"https://ihp.digitallyinduced.com/Guide/deployment.html\">IHP deployment guide</a></p>"}},
-    Book.Section{"binaire", "What to copy", Html.Trusted{
-      "<p>From the project root, run the three commands below. The native build produces <code>build/app</code>. Notice where the last test looks for the CSS. If you copy only the contents of build/, the executable will start but the browser won’t get its stylesheet. Copy <code>static/</code> as well.</p>\n" ++
+    Book.Section{"binaire", "Build the Journal", Html.Trusted{
+      "<p>From the project directory, build the executable and check for the stylesheet:</p>\n" ++
       "<pre><code data-language=\"shell\">scripts/bwf build --target native\n" ++
       "test -x build/app\n" ++
-      "test -f static/app.css</code></pre>"}},
-    Book.Section{"configuration", "Which address goes in the environment?", Html.Trusted{
-      "<p>Set <code>DATABASE_URL</code> on the host and run the migrations against that database. The Journal example listens on loopback. Let the proxy serve HTTPS and forward WebSocket upgrades for live views. In your release configuration set secure_cookies to true. This is the third field of Controller.Config in the Journal’s main.bend.</p>\n" ++
+      "test -f static/app.css</code></pre>\n" ++
+      "<p>Copy both to the server. Keep <code>static/</code> in the service’s working directory and install the runtime libraries used by the executable.</p>"}},
+    Book.Section{"configuration", "Start the service", Html.Trusted{
+      "<p>Set <code>DATABASE_URL</code> and apply the migrations to the release database. The Journal binds to loopback. Give the app its public HTTPS origin and have the proxy forward WebSocket upgrades. In the production configuration set the secure cookie flag to true.</p>\n" ++
       "<pre><code data-language=\"shell\">BWF_PUBLIC_ORIGIN=https://journal.example.org ./build/app</code></pre>\n" ++
-      "<p>Here journal.example.org is the name a reader would type into the address bar. Auto Refresh needs that public origin even when the proxy talks to the application over HTTP.</p>"}},
-    Book.Section{"sondes", "After starting the service", Html.Trusted{
-      "<p>The first command below can succeed with PostgreSQL stopped. If you look at the health action you’ll see why. It just returns ok. The second asks the database for the feed, and the third asks the file server for the stylesheet’s headers. Try all three from the host, then use the public address to sign in and watch a live page update through the proxy.</p>\n" ++
+      "<p>Use the origin a reader sees in their browser. The loopback address belongs in the proxy’s upstream configuration.</p>"}},
+    Book.Section{"sondes", "Check the release", Html.Trusted{
+      "<p>Run these on the host:</p>\n" ++
       "<pre><code data-language=\"shell\">curl -fsS http://127.0.0.1:18088/healthz\n" ++
       "curl -fsS http://127.0.0.1:18088/\n" ++
-      "curl -fsSI http://127.0.0.1:18088/static/app.css</code></pre>"}},
-    Book.Section{"statique", "For a Pages site", Html.Trusted{
-      "<p>In the starter from <code>bwf new</code>, open <code>static.bend</code>. The list passed to StaticSite.export contains one path, /. To add another page, put its concrete path in the list. An anonymous <code>GET</code> for it must return a complete HTML page with status 200.</p>\n" ++
+      "curl -fsSI http://127.0.0.1:18088/static/app.css</code></pre>\n" ++
+      "<p>You should get ok from the first request, HTML from the second and the stylesheet headers from the third. Only the feed request needs PostgreSQL. At the public address, sign in and check a live update through the proxy.</p>"}},
+    Book.Section{"statique", "Publish the guide", Html.Trusted{
+      "<p>For a project created with <code>bwf new</code>, look in <code>static.bend</code>. Add the concrete paths you want to the list passed to <code>StaticSite.export</code>. Each one needs to return a full HTML page with status 200 for an anonymous <code>GET</code>. Run this from the starter directory:</p>\n" ++
       "<pre><code data-language=\"shell\">../bwf/scripts/bwf static --base-path /my-site</code></pre>\n" ++
-      "<p>Run that command from <code>my-site</code>. Look in build/site for index.html, the public files and <code>.nojekyll</code>. The /my-site prefix belongs in the links if people visit the site at that path. Leave out --base-path for a site at the domain root.</p>\n" ++
-      "<p>For this guide, run <code>./scripts/bwf static --base-path /bwf</code> in the framework checkout. Its entry is guide/Static.bend. Open the export and look under chapitres/ and fr/chapitres/. Each chapter has its own index.html. Search works in the browser after the files are uploaded.</p>"}},
+      "<p>Upload the contents of <code>build/site/</code>. That directory has the HTML, public assets and a <code>.nojekyll</code> file. The base path goes in the URLs. Omit it for a site served at the domain root.</p>\n" ++
+      "<p>For this guide, <code>guide/Static.bend</code> supplies the chapter paths in both languages. From the checkout use <code>./scripts/bwf static --base-path /bwf</code>. The French chapter is written to <code>fr/chapitres/architecture/index.html</code> inside the export. Open the file as text and find the link to <code>/bwf/static/guide.css</code>. The stylesheet itself is under <code>static/</code>.</p>"}},
     Book.Section{"exemple-journal", "In the Journal", Html.Trusted{
       "<p><a class=\"\" href=\"/chapitres/journal#journal-vivant\">Update the Journal in place</a></p>"}}
   ]}
