@@ -1,0 +1,19 @@
+guide/OpenApiDemo.bsx
+  s_864132525c1f4a::t_d8f6ab3343803e 99
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "d5b59c621de764f042d4afe19a428e31220c65e9",
+  "prompts": {},
+  "sessions": {
+    "s_864132525c1f4a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a24350-376b-72b1-baaa-c90a532805b1",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "vcombey <vincent.combey@gmail.com>"
+    }
+  }
+}
