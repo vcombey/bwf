@@ -417,24 +417,24 @@ def transactions_sql() -> Book.Chapter:
   ]}
 
 def pagination() -> Book.Chapter:
-  Book.Chapter{Api.ChapterSlugSegment{"pagination", Unit{}}, "Where the Next link comes from",
-    "Look at LIMIT 11 in the query below. A page in the Journal only has room for ten articles. We’ll use the extra article to answer one question before we send the page to the browser.", [
-    Book.Section{"pourquoi", "Take one more than you need", Html.Trusted{
-      "<p>Say there are twenty articles under the same tag. The first page takes ten. We’d like to draw a Next link there and leave it off the second page. We could count all twenty matches, but the view only needs to know whether there’s one more. A cursor can also be useful if the list grows large.</p><p><a class=\"\" href=\"https://docs.djangoproject.com/en/5.2/topics/pagination/\">Django pagination</a></p>"}},
-    Book.Section{"query", "Read the page number", Html.Trusted{
-      "<p>Open the tag in a tab and look at the query string. The operation has an optional <code>page</code> as well as a tag. Both go into the generated query record. When the client leaves the page out, pick the default in the action. Give it a maximum too, since this value determines how many rows the database skips.</p>\n" ++
-      "<p>Here we accept a page number from zero to one thousand.</p>\n" ++
+  Book.Chapter{Api.ChapterSlugSegment{"pagination", Unit{}}, "What happens to row eleven?",
+    "In View/Feed.bsx, find list_content and look at the call to cards. The last argument is 10n. If you got here by following the feed query, this might look like a mistake: the SQL you just read asks PostgreSQL for eleven articles.", [
+    Book.Section{"pourquoi", "Look at the call to next", Html.Trusted{
+      "<p>Notice what happens to <code>rows</code> immediately after <code>cards</code> returns. We pass its length to <code>Nat.is_gt</code>. Follow the result into <code>next</code> and you’ll find a match on <code>more</code>. This is the bit that gives us an empty fragment for a short page. When we’ve got eleven articles the other branch gets to build a link.</p>\n" ++
+      "<p><a class=\"\" href=\"https://docs.djangoproject.com/en/5.2/topics/pagination/\">Django pagination</a></p>"}},
+    Book.Section{"query", "Page numbers start at zero", Html.Trusted{
+      "<p>Open <code>/?tag=keyboard</code> and then <code>/?tag=keyboard&amp;page=0</code>. You should see the same page. In the Journal’s display action the number is optional in <code>Api.HomeQuery</code>. Follow it through <code>Maybe.default</code> and you’ll find a zero there. This is also where page gets multiplied by ten to obtain the offset.</p>\n" ++
+      "<p>The maximum in the YAML below is 1000. At ten articles per page, that’s an offset of 10,000 rows for the last page number our contract will accept.</p>\n" ++
       "<pre><code data-language=\"yaml\">name: page\n" ++
       "in: query\n" ++
       "schema: {type: integer, minimum: 0, maximum: 1000}</code></pre>"}},
-    Book.Section{"requete", "Try it with twenty articles", Html.Trusted{
-      "<p>Read <code>OFFSET 10</code> first. It skips articles one to ten. That leaves ten rows to return, even though we asked for eleven. Now suppose there’s a twenty-first article. The query returns eleven rows this time. Keep that last row out of the list and draw Next.</p>\n" ++
-      "<p>The ID in the sort order breaks ties between articles with the same timestamp. An insert between clicks can still move a row across an offset boundary. If you switch to a cursor, include the date and ID.</p>\n" ++
+    Book.Section{"requete", "Ten rows left", Html.Trusted{
+      "<p>Take a look at the two lines below with twenty articles in mind. <code>OFFSET 10</code> leaves ten articles for the query to read. Lou will see all ten, with no Next link underneath them. Add one more article and repeat the query. There are eleven rows now. Keep the eleventh one out of the HTML. We’ll show it when Lou comes back for the next page.</p>\n" ++
+      "<p>Why sort by <code>id</code> as well? Two articles might have the same <code>created_at</code>, and we’d like PostgreSQL to return them in the same order next time. Now imagine that Camille publishes an article between Lou’s two clicks. An offset of ten still skips ten articles, but they’re a different ten. On a feed where that happens a lot it can be better to remember the <code>created_at</code> and <code>id</code> of the last card Lou saw. Those two values together can serve as the cursor for the following query.</p>\n" ++
       "<pre><code data-language=\"sql\">ORDER BY created_at DESC, id DESC\n" ++
       "LIMIT 11 OFFSET 10</code></pre>"}},
-    Book.Section{"lien", "Carry the tag into the link", Html.Trusted{
-      "<p>Build the link with the tag you read from this GET and the new page number. Try copying its address and opening it in a different tab. You should land on the same slice of the same tag, even in a tab that never opened the first page.</p>\n" ++
-      "<p>In this view the selected tag and next page are already in scope. Watch where each goes in the call to <code>url</code>.</p>\n" ++
+    Book.Section{"lien", "The next link", Html.Trusted{
+      "<p>Copy the link under Lou’s filtered feed and open it in a fresh tab. Look for both <code>selected</code> and <code>next_page</code> in the BSX below. If we leave the tag out, our reader lands on the global feed.</p>\n" ++
       "<pre><code data-language=\"bsx\">&lt;a href={url(\"/?tag={selected}&amp;page={next_page}\")}&gt;Next&lt;/a&gt;</code></pre>"}},
     Book.Section{"exemple-journal", "Try the feed in the Journal", Html.Trusted{
       "<a class=\"\" href=\"/chapitres/journal#flux-global\">Filter and paginate the feed</a><a class=\"\" href=\"/chapitres/journal#favoris\">Save a favorite article</a>"}}
