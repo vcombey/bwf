@@ -2,6 +2,7 @@ import Base
 import ../libs/html/Html.bend as Html
 import ../libs/http/Static.bend as Static
 import ../libs/http/Text.bend as Text
+import ../libs/json/Json.bend as Json
 import ../examples/canonical/openapi.yaml as JournalApi
 import ./Browser.bsx as Browser
 import ./Guide.openapi.yaml as GuideApi
@@ -22,18 +23,44 @@ def swagger() -> Html.Html:
     </body>
   </html>
 
-def editor() -> Html.Html:
+def at(path: List<&2, String>, value: Json.Json) -> Json.Json:
+  match path:
+    case Nil{}: value
+    case key <> rest: at(rest, Maybe.default(&2, Json.Json, Json.field(value, key), Json.Null{}))
+
+def string(value: Json.Json) -> String:
+  match value:
+    case Json.Str{text}: text
+    case _: ""
+
+def example_fields(fields: List<&2, Sigma<&2, &2, String, _ => Json.Json>>) -> Html.Html:
+  match fields:
+    case Nil{}: Html.Fragment{[]}
+    case (+key, value) <> +rest:
+      <>{"\n        "}<span class="contract-token" data-type="form" data-link={key}>{Json.quote(key)}</span>{": " ++ Json.quote(string(value)) ++ Text.choose(String, List.is_empty(&2, Sigma<&2, &2, String, _ => Json.Json>, rest), "", ",")}{example_fields(rest)}</>
+
+def example_body(value: Json.Json) -> Html.Html:
+  match value:
+    case Json.Obj{fields}: example_fields(fields)
+    case _: Html.Fragment{[]}
+
+def editor(+example: Json.Json) -> Html.Html:
   <form class="openapi-editor" method="post" action={url("/articles")}>
     <fieldset disabled>
       <legend>New article</legend>
-      <label data-type="form" data-link="title">Title<input type="text" name="title" value="Notes from the Observatory" required /></label>
-      <label data-type="form" data-link="description">Description<input type="text" name="description" value="First light, just after dusk." required /></label>
-      <label data-type="form" data-link="body">Body<textarea name="body" rows="2" required>The dome opened as the last light faded.</textarea></label>
-      <label data-type="form" data-link="tags">Tags<input type="text" name="tags" value="astronomy, journal" /></label>
+      <label data-type="form" data-link="title">Title<input type="text" name="title" value={string(at(["title"], example))} required /></label>
+      <label data-type="form" data-link="description">Description<input type="text" name="description" value={string(at(["description"], example))} required /></label>
+      <label data-type="form" data-link="body">Body<textarea name="body" rows="2" required>{string(at(["body"], example))}</textarea></label>
+      <label data-type="form" data-link="tags">Tags<input type="text" name="tags" value={string(at(["tags"], example))} /></label>
     </fieldset>
   </form>
 
 def demo() -> Html.Html:
+  +spec = Result.default(&2, &2, String, Json.Json, Json.parse(JournalApi.document_json()), Json.Null{})
+  +operation = at(["paths", JournalApi.path_createArticle(), "post"], spec)
+  +name = string(at(["operationId"], operation))
+  body_ref = string(at(["requestBody", "$ref"], operation))
+  +example = at(["content", "application/x-www-form-urlencoded", "example"], at(String.split(String.drop(body_ref, 2n), '/'), spec))
   <div class="example contract-demo openapi-demo" data-feature-animation data-animation-duration="5300" data-cycle-errors data-mismatch-type="String">
     <div class="openapi-contract contract-source">
       <div class="contract-heading">
@@ -41,7 +68,7 @@ def demo() -> Html.Html:
         <span class="contract-status">Type check succeeded</span>
       </div>
       <div class="openapi-contract-code">
-        <pre tabindex="0" aria-label="OpenAPI operation"><code><span class="code-key">paths</span>{":\n  "}<span class="code-string link-route" data-link-source="route">/articles</span>{":\n    "}<span class="code-key">post</span>{":\n      "}<span class="code-key">operationId</span>{": createArticle\n      "}<span class="code-key">x-bwf-response-type</span>{": "}<span class="contract-token" data-type="response" data-link-source="response">ArticleWrite</span>{"\n      "}<span class="code-key">requestBody</span>{":\n        "}<span class="code-key">$ref</span>{": "}<span class="code-string">{"'#/components/requestBodies/"}</span><span class="contract-token" data-type="request" data-link-source="request">ArticleForm</span>{"'"}</code></pre>
+        <pre tabindex="0" aria-label="OpenAPI operation"><code><span class="code-key">paths</span>{":\n  "}<span class="code-string link-route" data-link-source="route">/articles</span>{":\n    "}<span class="code-key">post</span>{":\n      "}<span class="code-key">operationId</span>{": "}<span class="contract-token" data-type="request" data-link-source="operation">{name}</span>{"\n      "}<span class="code-key">x-bwf-mcp</span>{": "}<span class="code-literal">{Result.default(&2, &2, String, String, Json.render(at(["x-bwf-mcp"], operation)), "")}</span>{"\n      "}<span class="code-key">x-bwf-response-type</span>{": "}<span class="contract-token" data-type="response" data-link-source="response">{string(at(["x-bwf-response-type"], operation))}</span>{"\n      "}<span class="code-key">requestBody</span>{":\n        "}<span class="code-key">$ref</span>{": "}<span class="code-string">{"'#/components/requestBodies/"}</span><span class="contract-token" data-type="request" data-link-source="request">ArticleForm</span>{"'"}</code></pre>
         <pre tabindex="0" aria-label="OpenAPI form schema"><code><span class="code-comment"># components / schemas</span>{"\n"}<span class="code-type">ArticleForm</span>{":\n  type: object\n  "}<span class="code-key">required</span>{": [title, description, body]\n  "}<span class="code-key">additionalProperties</span>{": false\n  "}<span class="code-key">properties</span>{":\n    "}<span class="contract-token" data-type="form" data-link-source="title">title</span>{": {type: "}<span class="code-type">string</span>{"}\n    "}<span class="contract-token" data-type="form" data-link-source="description">description</span>{": {type: "}<span class="code-type">string</span>{"}\n    "}<span class="contract-token" data-type="form" data-link-source="body">body</span>{": {type: "}<span class="code-type">string</span>{"}\n    "}<span class="contract-token" data-type="form" data-link-source="tags">tags</span>{": {type: "}<span class="code-type">string</span>{"}"}</code></pre>
       </div>
     </div>
@@ -54,7 +81,7 @@ def demo() -> Html.Html:
         <div class="contract-heading">
           <p class="file-name">View/Editor.bsx</p>
         </div>
-        {editor()}
+        {editor(example)}
         <pre class="openapi-form-code" tabindex="0" aria-label="BSX form for publishing an article"><code><span class="code-tag">{"<form"}</span>{" method=\"post\"\n  action="}<span class="code-var">{"{url("}</span><span class="code-string link-route" data-link="route">{"\"" ++ JournalApi.url_createArticle() ++ "\""}</span><span class="code-var">{")}"}</span><span class="code-tag">{">"}</span>{"\n  "}<span class="code-tag">{"<input"}</span>{" name=\""}<span class="contract-token contract-input contract-destination" data-type="form" data-link="title" data-invalid-value="headline" data-error-label="Unknown form field">title</span>{"\" required />\n  "}<span class="code-tag">{"<input"}</span>{" name=\""}<span class="contract-token" data-type="form" data-link="description">description</span>{"\" required />\n  "}<span class="code-tag">{"<textarea"}</span>{" name=\""}<span class="contract-token" data-type="form" data-link="body">body</span>{"\" required></textarea>\n  "}<span class="code-tag">{"<input"}</span>{" name=\""}<span class="contract-token" data-type="form" data-link="tags">tags</span>{"\" />\n"}<span class="code-tag">{"</form>"}</span></code></pre>
         <p class="form-diagnostic">Unknown form field <code>"headline"</code> for <code>createArticle</code></p>
       </div>
@@ -62,15 +89,14 @@ def demo() -> Html.Html:
         <div class="contract-heading">
           <p class="file-name">Controller/Articles/Create.bend</p>
         </div>
-        <pre tabindex="0" aria-label="Generated Bend type and article controller"><code><span class="code-comment"># Generated from openapi.yaml</span>{"\n"}<span class="code-key">type</span>{" ArticleForm is Data:\n  ArticleForm{\n    "}<span class="contract-token" data-type="form" data-link="title">title</span>{": String,\n    "}<span class="contract-token" data-type="form" data-link="description">description</span>{": String,\n    "}<span class="contract-token" data-type="form" data-link="body">body</span>{": String,\n    "}<span class="contract-token" data-type="form" data-link="tags">tags</span>{": Maybe<&2, String>\n  }\n\n"}<span class="code-key">def</span>{" action(\n  context: "}<span class="code-type">Controller.SignedIn</span>{",\n  input: "}<span class="contract-token contract-input" data-type="request" data-link="request" data-error-label="Controller expects ArticleForm">Api.ArticleForm</span>{"\n) -> IO("}<span class="contract-token" data-type="response" data-link="response">Api.ArticleWriteResponse</span>{"):\n  publish(Draft.prepare(input), context)"}</code></pre>
+        <pre tabindex="0" aria-label="Generated Bend type and article controller"><code><span class="code-comment"># Generated from openapi.yaml</span>{"\n"}<span class="code-key">type</span>{" ArticleForm is Data:\n  ArticleForm{\n    "}<span class="contract-token" data-type="form" data-link="title">title</span>{": String,\n    "}<span class="contract-token" data-type="form" data-link="description">description</span>{": String,\n    "}<span class="contract-token" data-type="form" data-link="body">body</span>{": String,\n    "}<span class="contract-token" data-type="form" data-link="tags">tags</span>{": Maybe<&2, String>\n  }\n\n"}<span class="code-key">def</span>{" action(\n  context: "}<span class="code-type">Controller.SignedIn</span>{",\n  format: Accept.Representation,\n  input: "}<span class="contract-token contract-input" data-type="request" data-link="request" data-error-label="Controller expects ArticleForm">Api.ArticleForm</span>{"\n) -> IO("}<span class="contract-token" data-type="response" data-link="response">Api.ArticlePublicationResponse{"<format>"}</span>{"):\n  publish(Draft.prepare(input), context, format)"}</code></pre>
       </div>
       <article class="openapi-box" aria-labelledby="openapi-mcp-title">
         <div class="contract-heading">
           <h3 id="openapi-mcp-title" class="file-name">MCP</h3>
           <code>POST /mcp</code>
         </div>
-        <pre tabindex="0" aria-label="OpenAPI operation exposed as an MCP tool"><code><span class="code-comment"># GET /article/{"{slug}"}</span>{"\n"}<span class="code-key">operationId</span>{": "}<span class="code-string">article</span>{"\n"}<span class="code-key">x-bwf-mcp</span>{": "}<span class="code-literal">true</span></code></pre>
-        <pre class="openapi-mcp-call" tabindex="0" aria-label="MCP call to the article tool"><code>{"{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 1,\n  \"method\": "}<span class="code-string">{"\"tools/call\""}</span>{",\n  \"params\": {\n    \"name\": "}<span class="code-string">{"\"article\""}</span>{",\n    \"arguments\": {\n      \"slug\": \"observatory-notes\"\n    }\n  }\n}"}</code></pre>
+        <pre tabindex="0" aria-label="MCP call to publish an article"><code>{"{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 1,\n  \"method\": "}<span class="code-string">{"\"tools/call\""}</span>{",\n  \"params\": {\n    \"name\": "}<span class="contract-token" data-type="request" data-link="operation">{Json.quote(name)}</span>{",\n    \"arguments\": {\n      \"body\": {"}{example_body(example)}{"\n      }\n    }\n  }\n}"}</code></pre>
       </article>
     </div>
   </div>

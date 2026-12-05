@@ -24,16 +24,17 @@ law whitespace_title_is_rejected:
   for tags: Maybe<&2, String>
   {Draft.prepare(Api.ArticleForm{" \t\n", description, body, tags}) == None{} : Maybe<&2, Api.ArticleForm>}
 
-def rejected_publication() -> IO(Api.ArticleWriteResponse):
-  do IO<Api.ArticleWriteResponse>:
-    return Api.ArticleWrite422{"Title, description and body are required and must fit their length limits"}
+def rejected_publication(format: Accept.Representation) -> IO(Api.ArticlePublicationResponse<format>):
+  do IO<Api.ArticlePublicationResponse<format>>:
+    return Api.ArticlePublication422{"Title, description and body are required and must fit their length limits"}
 
 law invalid_draft_cannot_publish:
   for context: Controller.SignedIn
+  for format: Accept.Representation
   for input: Api.ArticleForm
   for invalid: {None{} == Draft.prepare(input) : Maybe<&2, Api.ArticleForm>}
-  {ArticleCreate.action(context, input)
-    == rejected_publication() : IO(Api.ArticleWriteResponse)}
+  {ArticleCreate.action(context, format, input)
+    == rejected_publication(format) : IO(Api.ArticlePublicationResponse<format>)}
 
 law blank_draft_field_is_rejected:
   for value: String

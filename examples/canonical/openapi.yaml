@@ -271,10 +271,24 @@ paths:
       operationId: createArticle
       tags: [Articles]
       summary: Publish an article
-      description: Publish an article from the submitted title, summary, Markdown body and optional tags. Redirect to the article's generated URL.
+      description: Publish a signed-in author's article. Browsers redirect to the article. JSON clients receive its slug.
       x-bwf-access: signed-in
-      x-bwf-response-type: ArticleWrite
-      responses: *ArticleWriteResponses
+      x-bwf-mcp: true
+      x-bwf-response-type: ArticlePublication
+      responses:
+        '201':
+          description: The published article identifier.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PublishedArticle'}
+            text/html:
+              schema: {type: string}
+        '303': {$ref: '#/components/responses/Redirect'}
+        '400': {$ref: '#/components/responses/400'}
+        '403': {$ref: '#/components/responses/403'}
+        '406': {description: No acceptable representation.}
+        '422': {$ref: '#/components/responses/422'}
+        '500': {$ref: '#/components/responses/500'}
       requestBody: {$ref: '#/components/requestBodies/ArticleForm'}
   /article/{slug}/delete:
     parameters:
@@ -454,6 +468,11 @@ components:
       content:
         application/x-www-form-urlencoded:
           schema: {$ref: '#/components/schemas/ArticleForm'}
+          example:
+            title: Notes from the Observatory
+            description: First light, just after dusk.
+            body: The dome opened as the last light faded.
+            tags: astronomy, journal
     CommentForm:
       required: true
       content:
@@ -540,6 +559,12 @@ components:
         bio: {type: string, description: Biography shown on the public profile.}
         image: {type: string, description: Profile image URL.}
       required: [username, email, bio, image]
+      additionalProperties: false
+    PublishedArticle:
+      type: object
+      properties:
+        slug: {type: string}
+      required: [slug]
       additionalProperties: false
     ArticleSlug:
       description: Nonempty article identifier. The path segments `.` and `..` are reserved.

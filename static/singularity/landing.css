@@ -489,8 +489,7 @@ code { font: inherit; }
 .openapi-boxes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(.8rem, 1.6vw, 1.2rem); }
 .openapi-box { display: flex; flex-direction: column; }
 .openapi-box > pre { flex: 1; }
-.openapi-box > pre:has(+ .openapi-mcp-call) { flex: 0 0 auto; }
-.openapi-mcp-call { border-top: 1px solid var(--line); }
+.openapi-box [data-link="response"] { white-space: normal; }
 .openapi-demo[data-playing] .openapi-checked { --box-color: color-mix(in srgb, #b6e3d4 55%, var(--line)); box-shadow: 0 0 28px #b6e3d41c; }
 .openapi-demo[data-mismatch] .openapi-checked:has([data-invalid]) { --box-color: color-mix(in srgb, #ff9aab 60%, var(--line)); box-shadow: 0 0 28px #ff9aab24; }
 

@@ -39,7 +39,7 @@ Le nom de l’outil reprend l’`operationId`. Sa description reprend `summary`,
 
 Le client fournit l’en-tête `Cookie` pour utiliser une session existante et `X-CSRF-Token` si l’opération vérifie le CSRF. Bwf applique les mêmes vérifications que pour une requête HTTP ordinaire. Utilise un client qui peut configurer ces en-têtes pour appeler une opération protégée. Le point d’entrée refuse les requêtes qui portent un en-tête `Origin`.
 
-Le Journal expose `article`. Dans le client, appelle cet outil avec un argument `slug` et vérifie que tu reçois le JSON de l’article. La réponse MCP contient le JSON en texte et, pour un objet, dans `structuredContent`. [Contrat du Journal](../examples/canonical/openapi.yaml) · [Montage du Journal](../examples/canonical/RouteBindings.bend)
+Le Journal expose `article` et `createArticle`. Pour lire un article, passe son `slug` à `article`. Pour publier depuis une session connectée, appelle `createArticle` avec `arguments.body` contenant `title`, `description`, `body` et, éventuellement, `tags`. L’outil renvoie le `slug` du nouvel article. La réponse MCP contient le JSON en texte et, pour un objet, dans `structuredContent`. [Contrat du Journal](../examples/canonical/openapi.yaml) · [Montage du Journal](../examples/canonical/RouteBindings.bend)
 
 ## Répondre et rediriger
 
