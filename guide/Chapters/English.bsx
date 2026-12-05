@@ -294,7 +294,7 @@ def json() -> Book.Chapter:
       "properties:\n" ++
       "  title: {type: string}\n" ++
       "  archived: {type: boolean}</code></pre>\n" ++
-      "<p>In a local OpenAPI 3.0.x or 3.1.x document we can move a schema into components and give it a name. That’s what the Journal’s <code>GET</code> does with its reference to <code>#/components/schemas/Article</code>.</p>"}},
+      "<p>In a local OpenAPI 3.0.x, 3.1.x or 3.2.x document we can move a schema into components and give it a name. That’s what the Journal’s <code>GET</code> does with its reference to <code>#/components/schemas/Article</code>.</p>"}},
     Book.Section{"action", "Which side does the checking?", Html.Trusted{
       "<p>Try sending true for title instead of \"First draft\". It’s the decoder that rejects this value, before the action gets called. It would also object to an extra key in this particular schema. The original property names on the wire come from the contract.</p>\n" ++
       "<p>Suppose we now have a separate <code>GET</code> called <code>articles</code>, with a list under 200 and application/json. Below is the complete Bend value for that response, assuming <code>articles</code> already contains the list we want to send.</p>\n" ++

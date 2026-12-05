@@ -1,6 +1,7 @@
 import Base
 import ../Tooling/JsonFile.bend as JF
 import ./Union.bend as Union
+import ./Methods.bend as Methods
 import ../OpenApiCode/SchemaGraph.bend as Graph
 import ../Tooling/Worker.bend as Worker
 import ../../libs/json/Json.bend as Json
@@ -17,6 +18,7 @@ def dispatch(command: Worker.Command, +doc: Json.Json) -> Step:
   match command:
     case Worker.Invalid{error}: Step{Fail{error}, doc}
     case Worker.Call{"document", args}: document(args, doc)
+    case Worker.Call{"methods", args}: Step{Methods.read(args), doc}
     case Worker.Call{"union", args}: Step{Union.query(args, doc), doc}
     case Worker.Call{"schema", args}: Step{Graph.query(args, doc, True{}), doc}
     case Worker.Call{"reference", args}: Step{Graph.query(args, doc, False{}), doc}

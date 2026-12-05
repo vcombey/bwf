@@ -1,4 +1,5 @@
 import Base
+import ../../libs/json/Json.bend as Json
 import ./Client.bend as C
 import ../Probe.bend as Probe
 import ../../scripts/Tooling/Host.bend as Host
@@ -305,6 +306,17 @@ def settings(+alice: C.Client, +username: String, +email: String, +article: Stri
     _ : C.Reply <- C.get(alice, "/articles/new", "200")
     IO.print("PASS registration, session rotation and revocation, article CRUD, CSRF, ownership, XSS, profiles, follows, favorites, comments, settings and pagination")
 
+def search_articles(client: C.Client, name: String, slug: String) -> IO(Unit):
+  C.Client{+base,_} = client
+  +filters = "{\"authors\":[" ++ Json.quote(name) ++ "],\"tags\":[\"bend\",\"postgres\"]}"
+  call = "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"searchArticles\",\"arguments\":{\"body\":" ++ filters ++ "}}}"
+  do IO<Unit>:
+    +rows : String <- Host.run("curl", ["--fail","--silent","--show-error","--request","QUERY","--json",filters,base ++ "/articles"])
+    C.contains(rows, "\"slug\":" ++ Json.quote(slug), True{})
+    result : String <- Host.run("curl", ["--fail","--silent","--show-error","--json",call,base ++ "/mcp"])
+    C.contains(result, "\"structuredContent\":" ++ String.trim(rows), True{})
+    IO.print("PASS Journal QUERY and MCP return the same articles")
+
 def online(+alice: C.Client, +bob: C.Client, +id: String) -> IO(Unit):
   +name = "writer_" ++ id
   +email = name ++ "@example.test"
@@ -312,6 +324,7 @@ def online(+alice: C.Client, +bob: C.Client, +id: String) -> IO(Unit):
     C.initialize(bob)
     register(alice, name, email)
     +article : String <- publish(alice)
+    search_articles(alice, name, String.drop(article, String.length("/article/")))
     social(alice, bob, article, name, "fan_" ++ id, email)
     settings(alice, name, email, article)
 

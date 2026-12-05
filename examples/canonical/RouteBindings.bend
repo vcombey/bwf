@@ -27,6 +27,7 @@ import ./Controller/Articles/Editor/Show.bend as EditorShow
 import ./Controller/Articles/Favorites/Add.bend as FavoriteAdd
 import ./Controller/Articles/Favorites/Remove.bend as FavoriteRemove
 import ./Controller/Articles/Index.bend as ArticleIndex
+import ./Controller/Articles/Search.bend as ArticleSearch
 import ./Controller/Articles/Show.bend as ArticleShow
 import ./Controller/Articles/Update.bend as ArticleUpdate
 import ./Controller/Docs/Swagger.bend as Swagger
@@ -56,6 +57,7 @@ def handler(op: Api.Operation) -> Api.Handler(op):
     case Api.OnRegister{}: RegisterSubmit.action
     case Api.OnLogout{}: AccountLogout.action
     case Api.OnSaveSettings{}: SettingsSave.action
+    case Api.OnSearchArticles{}: ArticleSearch.action
     case Api.OnCreateArticle{}: ArticleCreate.action
     case Api.OnUpdateArticle{}: ArticleUpdate.action
     case Api.OnDeleteArticle{}: ArticleDelete.action

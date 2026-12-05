@@ -26,6 +26,26 @@ def schema_comments(+root: String, fixture: String) -> IO(Unit):
     reply : Json.Json <- Probe.parse(Json.parse(String.trim(output)))
     verify_comments(reply)
 
+def method_case(+root: String, +version: String, fields: String, +expected: String) -> IO(Unit):
+  spec = "{\"openapi\":" ++ Json.quote(version) ++ ",\"info\":{\"title\":\"Test\",\"version\":\"1\"},\"paths\":{\"/articles\":{" ++ fields ++ "}}}"
+  do IO<Unit>:
+    result : U32 & (String & String) <- Probe.command(root ++ "/scripts/bend-tool", ["OpenApi", "--worker", root], "[\"compile\"," ++ spec ++ "]\n")
+    +output : String <- Host.process_result(result)
+    Probe.expect(String.contains(output, expected), version ++ ": expected " ++ expected ++ " in " ++ output)
+
+def query_methods(+root: String) -> IO(Unit):
+  +op : String = "{\"operationId\":\"searchArticles\",\"responses\":{\"200\":{\"description\":\"OK\"}}}"
+  +direct = "\"query\":" ++ op
+  +extension = "\"x-oai-additionalOperations\":{\"QUERY\":" ++ op ++ "}"
+  do IO<Unit>:
+    method_case(root, "3.2.1", direct, "\"QUERY /articles\":")
+    method_case(root, "3.1.0", extension, "\"QUERY /articles\":")
+    method_case(root, "3.0.4", extension, "\"QUERY /articles\":")
+    method_case(root, "3.1.0", direct, "query requires OpenAPI 3.2")
+    method_case(root, "3.2.1", "\"additionalOperations\":{\"REPORT\":" ++ op ++ "}", "\"REPORT /articles\":")
+    method_case(root, "3.2.1", "\"additionalOperations\":{\"QUERY\":" ++ op ++ "}", "Use the fixed OpenAPI field")
+    method_case(root, "3.3.0", direct, "Expected OpenAPI")
+
 def handlers(+root: String, +tmp: String) -> IO(Unit):
   +driver = root ++ "/scripts/bwf"
   +entry = tmp ++ "/Test.bend"
@@ -33,6 +53,7 @@ def handlers(+root: String, +tmp: String) -> IO(Unit):
   +payload : String = "{\"text\":\"a & b\",\"labels\":[\"x\",\"y\"],\"urgent\":true}"
   +empty : String = "{\"text\":\"\",\"labels\":[]}"
   do IO<Unit>:
+    query_methods(root)
     schema_comments(root, fixtures ++ "/service.json")
     Host.command("cp", [fixtures ++ "/service.json", tmp ++ "/service.json"])
     +template : String <- Host.read(fixtures ++ "/Handler.template.bend")

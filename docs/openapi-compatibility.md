@@ -1,6 +1,12 @@
 # OpenAPI compatibility
 
-Bwf imports local OpenAPI 3.0.x and 3.1.x documents. The generator follows local JSON Pointers, including escaped component names. It emits Bend types for referenced schemas used by requests and responses, validates incoming values, and generates encoders for outgoing values. API operation IDs, record labels and enum values may contain punctuation. The original property names and enum values are preserved on the wire.
+Bwf imports local OpenAPI 3.0.x, 3.1.x and 3.2.x documents. The generator follows local JSON Pointers, including escaped component names. It emits Bend types for referenced schemas used by requests and responses, validates incoming values, and generates encoders for outgoing values. API operation IDs, record labels and enum values may contain punctuation. The original property names and enum values are preserved on the wire.
+
+## HTTP QUERY
+
+In OpenAPI 3.2 use the `query` field on a path. In 3.0 and 3.1 put the operation under `x-oai-additionalOperations.QUERY`. Both declarations generate the same typed HTTP handler. With `x-bwf-mcp: true`, its JSON body is also available as the tool’s `arguments.body`. The Journal example exposes `searchArticles` at `QUERY /articles`. Creation still uses `POST /articles`.
+
+OpenAPI 3.2 also supports `additionalOperations` for custom HTTP methods. BWF preserves their case when routing. The schema and media-type limits below apply to all three versions. [OpenAPI 3.2 Path Item](https://spec.openapis.org/oas/v3.2.1.html#path-item-object) · [OpenAPI extension for earlier versions](https://spec.openapis.org/registry/extension/x-oai-additionalOperations)
 
 ## What the types express
 

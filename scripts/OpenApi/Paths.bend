@@ -141,20 +141,17 @@ def operation(+path: String, method: String, +spec: Json.Json, common: Doc.Field
     extra : Doc.Fields <- P.keys(Doc.items(Doc.get(spec,"parameters")),[])
     +fields : Doc.Fields = P.overlay(extra,common)
     params : P.Params <- P.read(fields,op,P.Params{[],[],[],[]})
-    record(params,path,String.to_upper(method),op,spec,fields)
-
-def method(s: String) -> Bool:
-  S.contains(["get","post","put","patch","delete","head","options","trace"],s)
+    record(params,path,method,op,spec,fields)
 
 def methods(xs: Doc.Fields, +path: String, +common: Doc.Fields, +security: Json.Json) -> S.Job<Unit>:
   match xs:
     case Nil{}: S.Job.pure(Unit,Unit{})
-    case (+m,spec) <> rest:
+    case (verb,spec) <> rest:
       do S.Job<Unit>:
-        Lex.select(S.Job<Unit>,method(m),_ => operation(path,m,spec,common,security),_ => S.Job.pure(Unit,Unit{}))
+        operation(path,verb,spec,common,security)
         methods(rest,path,common,security)
 
-def paths(xs: Doc.Fields, +security: Json.Json, +shapes: List<&2,String>) -> S.Job<Unit>:
+def paths(xs: Doc.Fields, +security: Json.Json, +shapes: List<&2,String>, +oas32: Bool) -> S.Job<Unit>:
   match xs:
     case Nil{}: S.Job.pure(Unit,Unit{})
     case (+path,raw) <> rest:
@@ -165,5 +162,6 @@ def paths(xs: Doc.Fields, +security: Json.Json, +shapes: List<&2,String>) -> S.J
         S.require(Bool.not(S.contains(shapes,pattern)),"Ambiguous route " ++ path)
         +item : Json.Json <- P.resolved(raw)
         common : Doc.Fields <- P.keys(Doc.items(Doc.get(item,"parameters")),[])
-        methods(S.fields(item),path,common,security)
-        paths(rest,security,pattern <> shapes)
+        verbs : Json.Json <- S.graph("methods",[item,Json.Boolean{oas32}])
+        methods(S.fields(verbs),path,common,security)
+        paths(rest,security,pattern <> shapes,oas32)

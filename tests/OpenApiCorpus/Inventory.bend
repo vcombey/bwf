@@ -13,7 +13,7 @@ type Case is Data:
   Same{name: String}
 
 def method(s: String) -> Bool:
-  List.contains(~String,~String.eq,["get","put","post","delete","patch","head","options","trace"],s)
+  List.contains(~String,~String.eq,["get","put","post","delete","patch","head","options","trace","query"],s)
 
 def common(xs: Doc.Fields) -> Doc.Fields:
   match xs:

@@ -1,4 +1,4 @@
-openapi: 3.1.0
+openapi: 3.2.1
 info:
   title: Bwf Journal
   version: 0.1.0
@@ -267,6 +267,30 @@ paths:
         '500': {$ref: '#/components/responses/500'}
       requestBody: {$ref: '#/components/requestBodies/EmptyForm'}
   /articles:
+    query:
+      operationId: searchArticles
+      tags: [Articles]
+      summary: Search published articles
+      description: Return up to 50 articles, newest first. Match any supplied author and all supplied tags. Omitted or empty lists leave that filter unrestricted.
+      x-bwf-mcp: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ArticleSearch'}
+      responses:
+        '200':
+          description: Matching articles.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  articles: {type: array, items: {$ref: '#/components/schemas/ArticleHit'}}
+                required: [articles]
+                additionalProperties: false
+        '400': {$ref: '#/components/responses/400'}
+        '500': {$ref: '#/components/responses/500'}
     post:
       operationId: createArticle
       tags: [Articles]
@@ -559,6 +583,22 @@ components:
         bio: {type: string, description: Biography shown on the public profile.}
         image: {type: string, description: Profile image URL.}
       required: [username, email, bio, image]
+      additionalProperties: false
+    ArticleSearch:
+      type: object
+      properties:
+        authors: {type: array, items: {type: string}}
+        tags: {type: array, items: {type: string}}
+        fromUnix: {type: integer, format: uint32, description: Earliest publication time in Unix seconds (inclusive).}
+        untilUnix: {type: integer, format: uint32, description: Latest publication time in Unix seconds (exclusive).}
+      additionalProperties: false
+    ArticleHit:
+      type: object
+      properties:
+        slug: {type: string}
+        title: {type: string}
+        author: {type: string}
+      required: [slug, title, author]
       additionalProperties: false
     PublishedArticle:
       type: object

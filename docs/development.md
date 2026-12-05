@@ -127,7 +127,7 @@ tests/run-bend DevReload --target js --controller --no-typecheck-cache
 
 ## OpenAPI URL templates in BSX
 
-Import a local OpenAPI 3.0.x or 3.1.x YAML or JSON file with a Bend module alias. The Bwf build compiles it in the same staging directory as the views. YAML imports use the native Bend reader and require the libyaml library and development headers.
+Import a local OpenAPI 3.0.x, 3.1.x or 3.2.x YAML or JSON file with a Bend module alias. The Bwf build compiles it in the same staging directory as the views. YAML imports use the native Bend reader and require the libyaml library and development headers.
 
 ```jsx
 import ../../docs/examples/articles.openapi.yaml as Api

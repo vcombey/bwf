@@ -166,7 +166,7 @@ def metadata(+spec: Json.Json, +op: String, +method: String, params: Doc.Fields,
   +responses = Doc.get(spec, "responses")
   do S.Job<Json.Json>:
     S.require(Nat.is_le(String.length(name), 128n) && name_chars(name), op ++ ": invalid MCP tool name")
-    S.require(S.contains(["GET", "POST", "PUT", "PATCH", "DELETE"], method), op ++ ": unsupported MCP method")
+    S.require(S.contains(["GET", "QUERY", "POST", "PUT", "PATCH", "DELETE"], method), op ++ ": unsupported MCP method")
     +rows : List<&2, Maybe<&2, Json.Json>> <- success(S.fields(responses))
     S.require(has_json(rows), op ++ ": x-bwf-mcp requires a JSON success response")
     inputs : Inputs <- parameters(params, op, Inputs{[], [], []})

@@ -14,7 +14,7 @@ def digits(s: String) -> Bool:
 
 def version(parts: List<&2,String>) -> Bool:
   match parts:
-    case "3" <> minor <> +patch <> Nil{}: S.contains(["0","1"],minor) && Bool.not(String.is_empty(patch)) && digits(patch)
+    case "3" <> minor <> +patch <> Nil{}: S.contains(["0","1","2"],minor) && Bool.not(String.is_empty(patch)) && digits(patch)
     case _: False{}
 
 def string(value: Json.Json) -> Bool:
@@ -111,10 +111,10 @@ def compile(+doc: Json.Json, imports: Json.Json, document: String) -> S.Job<Json
   +info = Doc.get(doc,"info")
   +paths = Doc.get(doc,"paths")
   do S.Job<Json.Json>:
-    S.require(version(String.split(S.string(doc,"openapi"),'.')),"Expected OpenAPI 3.0.x or 3.1.x")
+    S.require(version(String.split(S.string(doc,"openapi"),'.')),"Expected OpenAPI 3.0.x, 3.1.x or 3.2.x")
     S.require(string(Doc.get(info,"title")) && string(Doc.get(info,"version")),"Expected info.title and info.version strings")
     S.require(Bool.not(Paths.present(Doc.get(doc,"webhooks"))),"Unsupported webhooks")
     S.require(Types.object(paths),"Expected OpenAPI paths")
-    Paths.paths(S.fields(paths),Doc.get(doc,"security"),[])
+    Paths.paths(S.fields(paths),Doc.get(doc,"security"),[],String.starts_with(S.string(doc,"openapi"),"3.2."))
     export_models(Doc.get(doc,"x-bwf-models"))
     source(imports,document,info)
