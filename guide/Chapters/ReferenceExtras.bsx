@@ -104,15 +104,15 @@ def auto_refresh_en() -> Book.Chapter:
   ]}
 
 def translations_en() -> Book.Chapter:
-  Book.Chapter{Api.ChapterSlugSegment{"traductions", Unit{}}, "Typed translations",
-    "We’ll ask the Journal for the same missing page twice. Watch the sign-in link in the navigation. The first request asks for English and the second for Canadian French.", [
-    Book.Section{"journal", "Ask for the page in two languages", Html.Trusted{
-      "<p>From the checkout, start the Journal with <code>scripts/bwf dev</code>. In a second terminal, run the two requests below and compare the sign-in links in the returned HTML.</p>\n" ++
+  Book.Chapter{Api.ChapterSlugSegment{"traductions", Unit{}}, "Where do the French links come from?",
+    "The Journal has a /login link in both languages. In French the reader sees Se connecter. There’s also a name for the navigation which you won’t see printed beside any link. You can find it in the HTML.", [
+    Book.Section{"journal", "Read the nav element", Html.Trusted{
+      "<p>With <code>scripts/bwf dev</code> running, compare the bodies from these two requests:</p>\n" ++
       "<pre><code data-language=\"shell\">curl -i -H 'Accept-Language: en' http://127.0.0.1:18088/introuvable\n" ++
       "curl -i -H 'Accept-Language: fr-CA' http://127.0.0.1:18088/introuvable</code></pre>\n" ++
-      "<p>The second request asks for <code>fr-CA</code>. In <code>examples/canonical/RouteBindings.bend</code>, <code>Bwf.I18n.preferred</code> can choose <code>fr</code> because that is in the catalog. The layout calls <code>Messages.sign_in(locale)</code>. Look for <code>lang=\"fr\"</code> and “Se connecter.” The response varies by <code>Accept-Language</code> and <code>Accept</code>.</p>"}},
-    Book.Section{"catalogue", "Write the zero, one and other cases", Html.Trusted{
-      "<p>Create <code>messages.mf2.json</code> next to the application entry. If you’d like to see how the Journal organizes its messages, open <code>examples/canonical/messages.mf2.json</code> alongside your file.</p>\n" ++
+      "<p>Search the second for Navigation principale. It’s the aria-label on the nav. Now look up <code>main_navigation</code> in <code>examples/canonical/messages.mf2.json</code>. Both values come from this one key. The French entry serves <code>fr-CA</code> through <code>I18n.preferred</code>. The nav is marked as French; the rest of the error page is in English. Look for <code>Accept</code> and <code>Accept-Language</code> in Vary.</p>"}},
+    Book.Section{"catalogue", "Write a count in two languages", Html.Trusted{
+      "<p>Here’s a catalog for a new view. Save it as <code>messages.mf2.json</code>:</p>\n" ++
       "<pre><code data-language=\"json\">{\n" ++
       "  \"default\": \"en\",\n" ++
       "  \"locales\": {\n" ++
@@ -124,18 +124,20 @@ def translations_en() -> Book.Chapter:
       "    }\n" ++
       "  }\n" ++
       "}</code></pre>\n" ++
-      "<p><code>.input</code> declares the message argument. <code>.match</code> tries the exact value <code>0</code> first. <code>one</code> is a plural category for the selected language. <code>*</code> handles anything else.</p>"}},
-    Book.Section{"vue", "Pass the locale and count from BSX", Html.Trusted{
-      "<p>Put this view beside the catalog so the import below resolves. Call the generated message function with the reader’s locale and the count as a <code>Nat</code>. What comes back is a string. Insert it in BSX just like any other text and the view will escape it.</p>\n" ++
+      "<p>Follow the French message for a count of zero. It has an exact match for <code>0</code>, which gives Aucun article. The <code>one</code> line gives Un article for 1, and the last line prints the count for the other numbers.</p>"}},
+    Book.Section{"vue", "Put the text on the page", Html.Trusted{
+      "<p>Save this view next to the catalog as <code>ArticleCount.bsx</code>. The import generates the function used inside the paragraph:</p>\n" ++
       "<pre><code data-language=\"bsx\">import Base\n" ++
       "import Bwf.Html as Html\n" ++
       "import Bwf.Text as Text\n" ++
       "import ./messages.mf2.json as Messages\n" ++
       "\n" ++
       "def summary(+locale: Messages.Locale, count: Nat) -&gt; Html.Html:\n" ++
-      "  &lt;p lang={Messages.locale_code(locale)}&gt;{Messages.article_count(locale, count)}&lt;/p&gt;</code></pre>"}},
-    Book.Section{"verification", "Try a broken catalog in a scratch copy", Html.Trusted{
-      "<p>Run <code>npm ci</code> in the checkout, then <code>scripts/bwf check --entry ArticleCount.bsx</code>. Change <code>$count</code> to <code>$total</code> in the French message and run the check again. It reports a mismatch with the default locale. Restore the name and pass <code>\"3\"</code> in the view to see a Bend argument error.</p><p>The supported MessageFormat 2 templates and CLDR plural rules are compiled into Bend. The native server and the Bun server call those generated functions.</p>"}}
+      "  &lt;p lang={Messages.locale_code(locale)}&gt;{Messages.article_count(locale, count)}&lt;/p&gt;</code></pre>\n" ++
+      "<p>Give it the current locale and a <code>Nat</code>. Use its result like any other String in BSX. The text is escaped and the paragraph’s lang attribute identifies its language.</p>"}},
+    Book.Section{"verification", "Find a missing input", Html.Trusted{
+      "<p>Run <code>npm ci</code> in the checkout, then <code>scripts/bwf check --entry ArticleCount.bsx</code>. If you change every count to total in the French message alone, you’ll see “fr: article_count: missing input <code>$count</code>”. Match the inputs of the default locale. At the call site use a number for count; the string <code>\"3\"</code> won’t typecheck.</p>\n" ++
+      "<p>The compiler builds the supported message templates and CLDR plural rules for both native and Bun.</p>"}}
   ]}
 
 def fragments_en() -> Book.Chapter:
