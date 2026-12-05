@@ -329,21 +329,21 @@ def migrations() -> Book.Chapter:
   ]}
 
 def sql_type() -> Book.Chapter:
-  Book.Chapter{Api.ChapterSlugSegment{"sql-type", Unit{}}, "TypedSQL",
-    "Let’s read a row from PostgreSQL in a Bend function. We can write the query next to the code that uses it and have the build check the fields we get back.", [
-    Book.Section{"pourquoi", "Let PostgreSQL describe the query", Html.Trusted{
-      "<p>Start with the columns you want in your result. During the build PostgreSQL describes their types and labels. For a query returning a named Bend record, Bwf checks that description against the record so the action can use the result directly.</p><p><a class=\"\" href=\"https://ihp.digitallyinduced.com/Guide/typed-sql.html\">IHP TypedSQL</a></p>"}},
-    Book.Section{"parametres", "Bind a value to the query", Html.Trusted{
-      "<p>Read the query below with the migrated database in mind. At build time Bwf asks PostgreSQL to prepare the statement against that schema. PostgreSQL resolves the names, expressions and parameter types. Bwf can then generate a Bend binding for this particular statement.</p>\n" ++
+  Book.Chapter{Api.ChapterSlugSegment{"sql-type", Unit{}}, "Two columns called id",
+    "There’s a curious query in the TypedSQL tests: SELECT id, title AS id FROM articles. PostgreSQL will run it. The error in tests/TypedSqlChecks/diagnostics.jsonl says “duplicate result labels: id”. Let’s see why Bwf cares about the names at the top of a result.", [
+    Book.Section{"pourquoi", "Read a query in Bend", Html.Trusted{
+      "<p>Write SQL between triple quotes after <code>sql</code>. During the build PostgreSQL prepares the query against the migrated database and describes its inputs and its result columns. Bwf uses that description to check the Bend on either side.</p>\n" ++
+      "<p><a class=\"\" href=\"https://ihp.digitallyinduced.com/Guide/typed-sql.html\">IHP TypedSQL</a></p>"}},
+    Book.Section{"parametres", "Start with just the title", Html.Trusted{
+      "<p>This one reads one column. The <code>slug</code> between the braces is a Bend value bound to a SQL parameter. The title you get back is already a string if the article is there.</p>\n" ++
       "<pre><code data-language=\"typedsql\">title &lt;- sql \"\"\"\n" ++
       "  SELECT title\n" ++
       "  FROM articles\n" ++
       "  WHERE slug = ${slug}\n" ++
       "\"\"\"</code></pre>\n" ++
-      "<p>Inside <code>do IO&lt;…&gt;</code>, pass <code>slug</code> as a bound parameter. With <code>sql</code> as shown, the execution uses the application pool initialized by <code>Server.serve_with_refresh</code>. A standalone script can supply its connection with <code>sql(database)</code>.</p>"}},
-    Book.Section{"projection", "Read the result as a scalar, tuple or record", Html.Trusted{
-      "<p>Start with a single selected column and each row gives you a scalar. Add a second column and you can read the pair as a tuple. For a named record, use <code>as RecordName</code> and match its fields with the SQL column labels. When a join gives you two columns called <code>id</code>, give each its own alias.</p>\n" ++
-      "<p>A unique lookup can return <code>Maybe</code> for a missing row. A nullable column has a separate <code>Maybe</code> for its value. An ungrouped <code>COUNT(*)</code> can return one value. A query with no narrow cardinality gives the action a list.</p>\n" ++
+      "<p>Put the binding in a <code>do IO</code> block. In a Bwf server, a bare <code>sql</code> uses the application pool installed by <code>Server.serve_with_refresh</code>. Below we’re writing a function that takes its own database address, so it uses <code>sql(database)</code>.</p>"}},
+    Book.Section{"projection", "Cover up the SELECT", Html.Trusted{
+      "<p>Look at the first two lines below. What would you name the two columns in the result? Now uncover the SELECT. The names fit. Does the order fit?</p>\n" ++
       "<pre><code data-language=\"typedsql\">type ArticleTitle is Data:\n" ++
       "  ArticleTitle{id: Sql.Id&lt;\"articles\"&gt;, title: String}\n" ++
       "\n" ++
@@ -352,14 +352,15 @@ def sql_type() -> Book.Chapter:
       "    rows &lt;- sql(database) as ArticleTitle \"\"\"\n" ++
       "      SELECT title, id FROM articles ORDER BY title\n" ++
       "    \"\"\"\n" ++
-      "    return rows</code></pre><p>In this example, the record and query put the fields in different orders. The decoder uses their names. To select a full row, import <code>Bwf.Db</code> and use <code>table_alias.*</code> with the generated table model where supported.</p>"}},
-    Book.Section{"compilation", "See a schema error before starting the server", Html.Trusted{
-      "<p>Change a column name and run <code>scripts/bwf check</code>. PostgreSQL reports the missing column as it describes the SQL. Bend reports a wrong parameter or record field type. When you run the app, <code>Sql.Outcome(A)</code> still handles failures such as a dropped connection or a rejected write.</p>\n" ++
-      "<p>For related operations on one connection, see <a href=\"/chapitres/transactions-sql\">transactions and SQL sessions</a>.</p>\n" ++
-      "<p>Try the check in a scratch copy. Change a selected column to a name that isn’t in your migrations, then restore it after you see the error.</p>\n" ++
-      "<pre><code data-language=\"shell\">./scripts/bwf check --entry examples/canonical/main.bend</code></pre>"}},
-    Book.Section{"exemple-journal", "Find a query in the Journal", Html.Trusted{
-      "<a class=\"\" href=\"/chapitres/journal#articles\">Publish and edit an article</a><a class=\"\" href=\"/chapitres/journal#flux-global\">Filter and paginate the feed</a>"}}
+      "    return rows</code></pre>\n" ++
+      "<p>The record starts with <code>id</code>. The SELECT starts with title. That’s fine, because both names occur exactly once. Go back to the query with two columns called <code>id</code>. Which one would you put in the record’s <code>id</code> field, and what would you put in title? Give different fields different labels, especially when joining two tables which each have an <code>id</code>.</p>\n" ++
+      "<p>For an unnamed pair of columns you can use a tuple. For a complete table row see <code>Controller/Articles/Editor/Edit.bend</code>: it imports <code>Bwf.Db</code> and reads <code>SELECT a.* FROM articles a</code> as <code>Db.Article</code>. The function above wants a list. A unique lookup can come back with no row. A nullable column can be absent even in a row you did find. Those are two separate uses for <code>Maybe</code>. A plain <code>COUNT(*)</code> without grouping returns one row even for an empty table.</p>"}},
+    Book.Section{"compilation", "Check the module", Html.Trusted{
+      "<p>Run the check from the Bwf checkout after editing a query. Try selecting body in place of title in the record example. See if you can account for both “missing columns: title” and “unexpected columns: body”.</p>\n" ++
+      "<pre><code data-language=\"shell\">./scripts/bwf check --entry examples/canonical/main.bend</code></pre>\n" ++
+      "<p>The build checks what the database can tell us about the query. A real request can still lose its connection or have a write refused, so handle its <code>Sql.Outcome</code>. See <a href=\"/chapitres/transactions-sql\">transactions and SQL sessions</a> for keeping several writes together.</p>"}},
+    Book.Section{"exemple-journal", "In the Journal", Html.Trusted{
+      "<p><a class=\"\" href=\"/chapitres/journal#articles\">Publish and edit an article</a> · <a class=\"\" href=\"/chapitres/journal#flux-global\">Filter and paginate the feed</a></p>"}}
   ]}
 
 def relations_sql() -> Book.Chapter:
