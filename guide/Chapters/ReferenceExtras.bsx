@@ -135,15 +135,17 @@ def translations_en() -> Book.Chapter:
   ]}
 
 def fragments_en() -> Book.Chapter:
-  Book.Chapter{Api.ChapterSlugSegment{"fragments-actifs", Unit{}}, "Auto Refresh for HTMX fragments",
-    "Click Next on the Journal feed and leave that page open. For new articles to appear there, Auto Refresh needs to know which slice of the feed you’re looking at.", [
-    Book.Section{"outer", "Give the list a stable ID", Html.Trusted{
-      "<p>Give the list the ID <code>article-feed</code>. When Next replaces the whole list, return a new element with the same ID. The next time an update arrives, the client can still find the list on the page.</p>\n" ++
+  Book.Chapter{Api.ChapterSlugSegment{"fragments-actifs", Unit{}}, "Keeping a feed open on the right page",
+    "Say we’re looking at the keyboard tag in the Journal. We’ve clicked Next, and the feed now shows the second page of keyboard articles. Lou, in another window, saves one of those articles. Which URL should Bwf use to fetch the new count for our window?", [
+    Book.Section{"outer", "The article-feed element", Html.Trusted{
+      "<p>First find <code>article-feed</code> in the page inspector. It’s the <code>div</code> in the example below. Leave the inspector open and click Next again. The old <code>div</code> has gone, but there’s another one with the same <code>id</code>. This is how the browser can find the feed the next time it has some HTML to put there.</p>\n" ++
       "<pre><code data-language=\"bsx\">&lt;div id=\"article-feed\"&gt;{list_content(destination, rows, signed_in, page)}&lt;/div&gt;</code></pre>"}},
-    Book.Section{"inner", "Choose what the response replaces", Html.Trusted{
-      "<p>Look at the first tag of the fragment your controller returns. If the response includes the target element itself, replace it with <code>outerHTML</code>. If the fragment only contains the children, keep the target in place and use <code>innerHTML</code>.</p>"}},
-    Book.Section{"mutation", "Refresh the list after a favorite", Html.Trusted{
-      "<p>Try this with two readers. Leave one on a filtered feed and favorite an article as the other. The button uses POST, but the subscription needs the list’s GET with the first reader’s filters. That way their count can change without sending them back to page one. Next replaces that list’s subscription. Removing the list ends it.</p><p>See <a href=\"/chapitres/auto-refresh\">Auto Refresh</a> for the controller setup and typed filters.</p>"}}
+    Book.Section{"inner", "Does the response include the div?", Html.Trusted{
+      "<p>In the Network panel, inspect the response to Next. If it starts with the <code>article-feed</code> <code>div</code>, use <code>outerHTML</code> for the swap. With <code>innerHTML</code> you would end up with one <code>article-feed</code> inside another. Use <code>innerHTML</code> when the controller returns just the contents of the <code>div</code>.</p>"}},
+    Book.Section{"mutation", "After Lou clicks the heart", Html.Trusted{
+      "<p>Leave both windows open and watch the Network panel on Lou’s side. You’ll see a <code>POST</code>. Would replaying it tell us what to put on page two of the keyboard feed? The <code>POST</code> doesn’t even say which page we’re on. We have that information in the <code>GET</code> that brought the feed into our window. That’s the request that needs to be registered for <code>article-feed</code>.</p>\n" ++
+      "<p>When we click Next, replace the subscription with the one for the new page. When we remove the feed from the page, its subscription can end as well.</p>\n" ++
+      "<p>See <a href=\"/chapitres/auto-refresh\">Auto Refresh</a> for the controller setup and typed filters.</p>"}}
   ]}
 
 def philosophie() -> Book.Chapter:
