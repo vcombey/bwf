@@ -1,0 +1,49 @@
+docs/controller.md
+  s_864132525c1f4a::t_3aa6e2954a2854 42
+docs/development.md
+  s_864132525c1f4a::t_e05454a7f56687 130
+docs/openapi-compatibility.md
+  s_864132525c1f4a::t_47a89852379ff0 3-9
+examples/canonical/Controller/Articles/Search.bend
+  s_864132525c1f4a::t_52aef89b32fdf8 1-27
+examples/canonical/RouteBindings.bend
+  s_864132525c1f4a::t_e9e55aa221dc23 30,60
+examples/canonical/openapi.yaml
+  s_864132525c1f4a::t_67082431cafd1a 1,270-293,587-602
+guide/Chapters/English.bsx
+  s_864132525c1f4a::t_e9296522ea7eb2 297
+scripts/OpenApi/Contract.bend
+  s_864132525c1f4a::t_2313b56f666527 17,114,118
+scripts/OpenApi/Mcp.bend
+  s_864132525c1f4a::t_ba0f828686f604 169
+scripts/OpenApi/Paths.bend
+  s_864132525c1f4a::t_d7a096ea0b94b5 144,149,151,154,165-167
+scripts/OpenApiGraph/Main.bend
+  s_864132525c1f4a::t_1596426733dfa8 4,21
+scripts/OpenApiGraph/Methods.bend
+  s_864132525c1f4a::t_41abde6ddad432 1-55
+static/singularity/swagger-preview.js
+  s_864132525c1f4a::t_2f05ac436824ee 8
+tests/JournalSmoke/Main.bend
+  s_864132525c1f4a::t_6b398004149520 2,309-319,327
+tests/OpenApiCorpus/Inventory.bend
+  s_864132525c1f4a::t_730af0121e2b6a 16
+tests/OpenApiTests/Handlers.bend
+  s_864132525c1f4a::t_7dba0dbd3adcdd 29-48,56
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "c233e383ca90fa1f29aaf85d7c09fc76597711dc",
+  "prompts": {},
+  "sessions": {
+    "s_864132525c1f4a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a24350-376b-72b1-baaa-c90a532805b1",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "vcombey <vincent.combey@gmail.com>"
+    }
+  }
+}
