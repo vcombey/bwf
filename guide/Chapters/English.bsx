@@ -111,28 +111,31 @@ def routage() -> Book.Chapter:
   ]}
 
 def controleurs() -> Book.Chapter:
-  Book.Chapter{Api.ChapterSlugSegment{"controleurs", Unit{}}, "Returning a response from a controller",
-    "What comes back when the Journal publishes an article? In the browser you land on the article you just wrote. Ask for JSON and you get a small object containing its slug. To see where the controller gets to make that choice, it helps to start with an operation that has only one answer.", [
-    Book.Section{"pourquoi", "Two letters at /healthz", Html.Trusted{
-      "<p>Open Controller/Health/Check.bend. The whole response body fits between the quotes in the example below. The router already knows this is <code>GET</code> <code>/healthz</code> before it calls action. You can follow the name health from the Journal’s <code>openapi.yaml</code> to OnHealth in <code>RouteBindings.bend</code>.</p>\n" ++
+  Book.Chapter{Api.ChapterSlugSegment{"controleurs", Unit{}}, "Publish two articles with the same title",
+    "Say two readers each publish an article called Field notes. After clicking Save, each of them ends up reading their own article. We couldn’t have picked those two addresses from the title alone. Where does the controller get the address to send back?", [
+    Book.Section{"pourquoi", "Start with an action that can answer straight away", Html.Trusted{
+      "<p>For a smaller example look up <code>/healthz</code> in the Journal’s <code>openapi.yaml</code>. It declares a <code>GET</code> called health. You can read the whole action in Controller/Health/Check.bend. It doesn’t have to decide which path was requested. The router has done that by the time we get here.</p>\n" ++
       "<p><a class=\"\" href=\"https://ihp.digitallyinduced.com/Guide/controller.html\">IHP controllers</a></p>"}},
-    Book.Section{"signature", "What does Health200 mean?", Html.Trusted{
-      "<p>Here the operation declares text/plain for status 200. Health200 therefore takes a string. The outer <code>IO.pure</code> wraps the finished response so a caller can use it like any other action. There’s a config argument because this operation has public access. We have no use for a session just to say ok.</p>\n" ++
+    Book.Section{"signature", "Return a 200", Html.Trusted{
+      "<p>The body we promised for the 200 was plain text. Put a string inside Health200 and we have the response. This action has no work left to do so we just lift it into IO:</p>\n" ++
       "<pre><code data-language=\"bend\">def action(config: Controller.Config) -&gt; IO(Api.HealthResponse):\n" ++
       "  IO.pure(Api.HealthResponse, Api.Health200{\"ok\"})</code></pre>\n" ++
-      "<p>For a different operation, look up <code>Api.Handler(op)</code>. Its arguments follow the access setting and the parameters and body declared for that operation. For example, publishing an article needs a signed-in context, the chosen representation and the submitted fields.</p>"}},
-    Book.Section{"brancher", "Where the router finds action", Html.Trusted{
-      "<p>Here’s the health branch by itself. <code>Api.OnHealth</code> picks the type of the right-hand side. Add a new operation to the contract and the match needs another branch with its own action. Mount the finished <code>handler</code> with <code>Api.mount(~handler)</code>.</p>\n" ++
+      "<p>What would the argument be for an article publication? Open Create.bend beside this example. Where health takes the public config, publishing needs the signed-in context. The other two arguments give us the chosen representation and the decoded form.</p>"}},
+    Book.Section{"brancher", "Connect the name to the function", Html.Trusted{
+      "<p>Here is the health case from <code>RouteBindings.bend</code>. The value on the left selects the <code>handler</code> type that must appear on the right. That’s what the op inside <code>Api.Handler</code>(op) is for.</p>\n" ++
       "<pre><code data-language=\"bend\">def handler(op: Api.Operation) -&gt; Api.Handler(op):\n" ++
       "  match op:\n" ++
-      "    case Api.OnHealth{}: HealthCheck.action</code></pre>"}},
-    Book.Section{"redirection", "A 303 in the browser, a 201 for JSON", Html.Trusted{
-      "<p>Find created in <code>Controller/Articles/Create.bend</code>. In both success cases we have a slug back from the insert. For HTML the controller puts it in a <code>GET</code> destination and redirects the browser. For JSON it wraps the slug in PublishedArticle and sends status <code>201</code>. The client can read the identifier straight out of that response.</p>\n" ++
-      "<p>The edit action in Update.bend uses a different response family. Here’s its redirect after a successful change. Both controllers point to the article <code>GET</code>. An action serving the page itself can give the layout its HTML view, or send only the view for a requested fragment.</p>\n" ++
-      "<pre><code data-language=\"bend\">Api.ArticleWrite303{Contract.To{Api.target_article(slug)}}</code></pre>"}},
-    Book.Section{"droits", "Who is saving the edit?", Html.Trusted{
-      "<p>The signed-in context gives us the ID below. It answers the question of who submitted the form. Look in the WHERE of the update for the other half of the <a href=\"/chapitres/autorisation\">ownership check</a>. Only a row with that author and that slug can be changed.</p>\n" ++
-      "<pre><code data-language=\"bend\">user_id = Controller.signed_in_user(context)</code></pre>"}},
+      "    case Api.OnHealth{}: HealthCheck.action</code></pre>\n" ++
+      "<p>Add a new operation in the contract and add its case to the match. The router gets the complete <code>handler</code> through <code>Api.mount(~handler)</code>.</p>"}},
+    Book.Section{"redirection", "Read what the insert returned", Html.Trusted{
+      "<p>Back to our two readers. In <code>Controller/Articles/Create.bend</code> the INSERT calls journal_slug with the title and ends with RETURNING slug. Look up journal_slug in migration 007. Both titles give us the prefix field-notes, but each call adds a fresh UUID. A controller that tried to reconstruct the address from the title would be missing the rather important part at the end.</p>\n" ++
+      "<p>Follow the returned value into created. An HTML submission gets a <code>303</code> to the article <code>GET</code>. For a JSON response the same slug goes into PublishedArticle and comes back with status <code>201</code>. Here’s the redirect from the edit action, which has its own ArticleWrite response type:</p>\n" ++
+      "<pre><code data-language=\"bend\">Api.ArticleWrite303{Contract.To{Api.target_article(slug)}}</code></pre>\n" ++
+      "<p>The <code>GET</code> that follows renders a view in the page layout. Where an operation offers a fragment it can return just the view needed by the browser.</p>"}},
+    Book.Section{"droits", "Who made the change?", Html.Trusted{
+      "<p>The reader who saved the form is available in the signed-in context. Here is the accessor for the account ID:</p>\n" ++
+      "<pre><code data-language=\"bend\">user_id = Controller.signed_in_user(context)</code></pre>\n" ++
+      "<p>In Update.bend, match that ID against author_id in the same UPDATE that matches the article slug. Having an account didn’t make both of our readers the author of both articles. See <a href=\"/chapitres/autorisation\">authorization and ownership</a>.</p>"}},
     Book.Section{"exemple-journal", "In the Journal", Html.Trusted{
       "<p><a class=\"\" href=\"/chapitres/journal#articles\">Publish and edit an article</a></p>"}}
   ]}
@@ -618,24 +621,26 @@ def htmx() -> Book.Chapter:
   ]}
 
 def tests() -> Book.Chapter:
-  Book.Chapter{Api.ChapterSlugSegment{"tests", Unit{}}, "A body of two bytes",
-    "The health action in the Journal returns the string ok. A GET for /healthz should send both letters. A HEAD for /healthz should send neither of them and still report Content-Length: 2. We can typecheck the action as often as we like without finding out whether those two responses actually make it to the browser.", [
-    Book.Section{"pourquoi", "Start with the change you made", Html.Trusted{
-      "<p>For a change to the account view, we can start one step earlier. The view and its dependencies can be checked without a server. We’ll use that first command for type errors. For an actual request we can run the HTTP tests with either the native server or the Bun server.</p>\n" ++
+  Book.Chapter{Api.ChapterSlugSegment{"tests", Unit{}}, "Change ok to okay",
+    "For a small experiment, open Controller/Health/Check.bend in a scratch checkout of the Journal. Change the two letters ok in its response to the four letters okay. Which test ought to fail first? We’ve still returned a string and the HTTP status is still 200.", [
+    Book.Section{"pourquoi", "What we can check without a server", Html.Trusted{
+      "<p>Start by checking a single entry. Bwf stages the BSX, OpenAPI and TypedSQL inputs it reaches from there and typechecks the generated Bend. Both ok and okay are perfectly good strings, so don’t expect this check to settle our question. To inspect an HTTP response we can use the native server or the Bun server.</p>\n" ++
       "<p><a class=\"\" href=\"https://docs.djangoproject.com/en/5.2/topics/testing/tools/\">Django test client</a></p>"}},
-    Book.Section{"verifier", "Checking the account view", Html.Trusted{
-      "<p>Start at <code>examples/canonical/View/Account.bsx</code>. That’s the entry passed to <code>scripts/bwf check</code> in this example. The checker prepares the BSX and OpenAPI inputs and any TypedSQL it reaches from that entry, then checks the generated Bend code. If a form still uses the name of a field you removed from the contract, this is a good place to find out.</p>\n" ++
-      "<pre><code data-language=\"shell\">scripts/bwf check --entry examples/canonical/View/Account.bsx</code></pre>"}},
-    Book.Section{"cible", "Checking the operation", Html.Trusted{
-      "<p>The two commands below run from the checkout root. Look at the names after OpenApiTests. The urls case checks addresses built from a contract. The handlers case tries changes to the routing and response code. In tests/OpenApiTests/Handlers.bend, for instance, one of the edits removes the case for OnStore. The test expects an error naming the missing case.</p>\n" ++
+    Book.Section{"verifier", "Choose an entry", Html.Trusted{
+      "<p>Suppose the file you changed was the account view. Run this from the framework checkout:</p>\n" ++
+      "<pre><code data-language=\"shell\">scripts/bwf check --entry examples/canonical/View/Account.bsx</code></pre>\n" ++
+      "<p>That path chooses the module to check. For a change to the health action, substitute its path. If you give Health200 a value of the wrong type you’ll find out here, even with no health server running.</p>"}},
+    Book.Section{"cible", "Run a smaller suite", Html.Trusted{
+      "<p>For a change to a URL or a handler there are two focused commands. In tests/OpenApiTests/Handlers.bend, find the edit that leaves out the case for OnStore. That test passes when the compiler actually reports the missing case.</p>\n" ++
       "<pre><code data-language=\"shell\">tests/run-bend OpenApiTests urls\n" ++
       "tests/run-bend OpenApiTests handlers</code></pre>\n" ++
-      "<p>For SQL integration the suite is <code>tests/run-bend TypedSqlChecks</code>. For translation catalogs on both targets use <code>tests/run-bend I18n</code>. Set <code>DATABASE_URL</code> to a dedicated test database before you run the full <code>scripts/bwf test</code> suite.</p>"}},
-    Book.Section{"integration", "Reading the response", Html.Trusted{
-      "<p>In tests/JournalSmoke/Main.bend, find offline and look at the first two requests. <code>GET</code> <code>/healthz</code> has a body of ok. <code>HEAD</code> on the same path has no body but still reports a content length of 2. That’s worth checking over HTTP: the compiler can check the type of the body without ever sending its bytes to a client. The command below tries the <code>GET</code> on a running Journal.</p>\n" ++
+      "<p>Use <code>tests/run-bend TypedSqlChecks</code> for SQL integration. For message catalogs on the native and Bun targets use <code>tests/run-bend I18n</code>. Point <code>DATABASE_URL</code> at a dedicated test database for the whole <code>scripts/bwf test</code> suite.</p>"}},
+    Book.Section{"integration", "Find the two letters in the reply", Html.Trusted{
+      "<p>With the Journal running, this command gives a success status for the original handler. After our change the <code>curl</code> still succeeds. It’s the test around it that fails:</p>\n" ++
       "<pre><code data-language=\"shell\">test \"$(curl -fsS http://127.0.0.1:18088/healthz)\" = ok</code></pre>\n" ++
-      "<p>For a write, try a request that should go through and one that should be refused, then read the row back. For an ownership check use two accounts so the second request really comes from a different reader. For an HTMX or Auto Refresh view, open the URL directly, trigger an update and reload that address. Can you still see the state the update just showed you?</p>"}},
-    Book.Section{"exemple-journal", "Try it in the Journal", Html.Trusted{
+      "<p>In <code>tests/JournalSmoke/Main.bend</code>, read the first <code>GET</code> in offline. The comparison that expects ok reports “Unexpected health response”. The next request is a <code>HEAD</code>. There must be no body and the Content-Length should still describe what a <code>GET</code> would have sent. With okay that’s four bytes, so this case would fail its comparison with 2 as well. Put ok back when you’re done.</p>\n" ++
+      "<p>For an edit, send one request that should be accepted and one that should be refused, then read back the saved row. Give the second reader their own session if ownership matters. With HTMX or Auto Refresh, visit the URL directly, do something that updates the page, then reload. Check the result of each of those three visits.</p>"}},
+    Book.Section{"exemple-journal", "In the Journal", Html.Trusted{
       "<p><a class=\"\" href=\"/chapitres/journal#journal-vivant\">Update the Journal in place</a></p>"}}
   ]}
 
