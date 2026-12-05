@@ -447,26 +447,26 @@ def pagination() -> Book.Chapter:
   ]}
 
 def sessions() -> Book.Chapter:
-  Book.Chapter{Api.ChapterSlugSegment{"sessions", Unit{}}, "Whose settings should the Journal open?",
-    "Sign in to the Journal in two windows, one as Camille and one as Lou, and open /settings in each. There’s no username in that URL. If we look at Controller/Account/Settings/Show.bend, we won’t find one in the arguments to action either. How does the SELECT end up reading a different row in each window?", [
-    Book.Section{"pourquoi", "Where the user ID comes from", Html.Trusted{
-      "<p>Open examples/canonical/openapi.yaml and find the <code>GET</code> on /settings. The line that matters here is x-bwf-access: signed-in. By the time the action gets called the router has already looked up the session. That’s why its first argument has type Controller.SignedIn. We can read the user ID from that value.</p>\n" ++
+  Book.Chapter{Api.ChapterSlugSegment{"sessions", Unit{}}, "Why is there a session before I sign in?",
+    "Open the Journal in a fresh private window and follow Sign in. Stop there. Don’t fill in the email or password yet. If you look in bwf_sessions now you can already find a row for a reader who hasn’t signed in.", [
+    Book.Section{"pourquoi", "Where the row came from", Html.Trusted{
+      "<p>Look up <code>GET</code> /login in examples/canonical/openapi.yaml. Under the operation called account you’ll see x-bwf-access: session. That word means Bwf should give the action a session even if this is the reader’s first visit. The form needs it for its CSRF token. In src/Bwf/Session.bend, look at the INSERT in create_with. It supplies token, csrf and expires_at. No user_id in that list.</p>\n" ++
       "<p><a class=\"\" href=\"https://docs.djangoproject.com/en/5.2/topics/http/sessions/\">Django sessions</a></p>"}},
-    Book.Section{"acces", "Picking an access setting", Html.Trusted{
-      "<p>Compare /settings with <code>/healthz</code> in the same file. The health check uses <code>public</code>. Its action takes the configuration and has no use for a <code>session</code>. The home feed uses <code>visitor</code>: it can show Lou which articles she’s saved if she already has a <code>session</code>, and it can show the feed to a new reader without starting one.</p>\n" ++
-      "<p>On /login the <code>GET</code> uses <code>session</code>. Even a reader who hasn’t signed in needs a <code>session</code> for the form’s CSRF token. Use the setting shown below for an operation like /settings where you need an actual account.</p>\n" ++
+    Book.Section{"acces", "What about the home page?", Html.Trusted{
+      "<p>Go back to the contract and compare the GETs on /, <code>/healthz</code> and /settings. The home feed asks for <code>visitor</code>. It can show you which articles you’ve saved when a <code>session</code> already exists. Someone dropping in for the first time can read the feed without getting a <code>session</code> just for that. The <code>public</code> health check simply takes the configuration and returns ok.</p>\n" ++
+      "<p>The little declaration below belongs on an operation such as settings. Its handler needs an actual user. A reader who hasn’t signed in is sent to the login page.</p>\n" ++
       "<pre><code data-language=\"yaml\">x-bwf-access: signed-in</code></pre>"}},
-    Book.Section{"connexion", "Reading a session row", Html.Trusted{
-      "<p>The cookie carries a token. The Journal looks it up in bwf_sessions and checks when the row expires. Try the SELECT below on a development database. It gives you the active rows without printing the tokens. A false in the signed_in column means a session exists, but it has no user_id yet.</p>\n" ++
+    Book.Section{"connexion", "What to look for in psql", Html.Trusted{
+      "<p>Run the query below on the Journal’s development database. The expression before AS signed_in is worth a look. A row with f in that column isn’t half a registration. It’s a session that can already take care of a form, with no account attached to it.</p>\n" ++
       "<pre><code data-language=\"sql\">SELECT user_id IS NOT NULL AS signed_in, expires_at\n" ++
       "FROM bwf_sessions\n" ++
       "WHERE expires_at &gt; now();</code></pre>\n" ++
-      "<p>Sign in and run the query again. Bwf rotates the session and CSRF tokens at sign-in. Signing out removes the current session. See <a href=\"/chapitres/authentification\">password authentication</a> for the response that does this.</p>"}},
-    Book.Section{"auteur", "Using the account in a query", Html.Trusted{
-      "<p>Go back to the settings action. It takes the user out of Controller.SignedIn and binds that ID in WHERE id = ${user}. The helper below reads the account ID from the same kind of context. That accounts for the two different settings pages we opened earlier.</p>\n" ++
+      "<p>On the next request the browser sends bwf_session. Bwf looks up the token from that cookie and checks expires_at. Finish signing in and run the SELECT again. Sign-in rotates the session and CSRF tokens and gives the session a user ID. Signing out invalidates the session and expires the cookie. For the password check that precedes all this, see <a href=\"/chapitres/authentification\">Signing a Journal reader in</a>.</p>"}},
+    Book.Section{"auteur", "Which settings does the action load?", Html.Trusted{
+      "<p>Find action in Controller/Account/Settings/Show.bend. It takes one argument, context, with type Controller.SignedIn. The SELECT below it reads the row for the ID in that context. Two readers can open the same /settings address and get different usernames. A controller can also get the ID with the helper shown here.</p>\n" ++
       "<pre><code data-language=\"bend\">author_id = Controller.signed_in_user(context)</code></pre>\n" ++
-      "<p>For an article edit we also need to know whether this account owns the article. Checking ownership, membership or a role belongs in the application. See <a href=\"/chapitres/autorisation\">authorization and ownership</a> for the edit query.</p>"}},
-    Book.Section{"exemple-journal", "Try a session in the Journal", Html.Trusted{
+      "<p>An article edit has a policy of its own. Being signed in gives us an account ID; the write still has to match that ID to the author. Membership and role checks also belong to the application. See <a href=\"/chapitres/autorisation\">authorization and ownership</a>.</p>"}},
+    Book.Section{"exemple-journal", "Try it in the Journal", Html.Trusted{
       "<p><a class=\"\" href=\"/chapitres/journal#comptes\">Register two readers</a> <a class=\"\" href=\"/chapitres/journal#abonnements\">Follow an author</a></p>"}}
   ]}
 
