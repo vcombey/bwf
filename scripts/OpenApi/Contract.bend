@@ -88,7 +88,7 @@ def export_models(value: Json.Json) -> S.Job<Unit>:
     case Json.Arr{items}: models(items)
     case _: S.fail(Unit, "x-bwf-models must list component schema names")
 
-def source(modules: Json.Json, document: String) -> S.Job<Json.Json>:
+def source(+modules: Json.Json, document: String, +info: Json.Json) -> S.Job<Json.Json>:
   do S.Job<Json.Json>:
     enums : Json.Json <- S.table("enums")
     defs : List<&2,Json.Json> <- all("definitions")
@@ -100,8 +100,10 @@ def source(modules: Json.Json, document: String) -> S.Job<Json.Json>:
     fs : Json.Json <- S.table("families")
     +replies : List<&2,Json.Json> = families(S.fields(fs))
     chunks : List<&2,Json.Json> = List.append(&2,Json.Json,writers,List.append(&2,Json.Json,readers,List.append(&2,Json.Json,proofs,replies)))
-    code : Json.Json <- S.emit("module",[Json.Arr{S.entries(S.fields(modules))},Json.Str{document},Json.Arr{S.entries(S.fields(enums))},
-      Json.Arr{defs},Json.Arr{bodies},Json.Arr{ops},Json.Arr{chunks},Json.Boolean{redirects(replies)}])
+    tools : Json.Json <- S.table("mcp")
+    imports : Doc.Fields = Text.choose(Doc.Fields, Doc.exists(tools), S.fields(modules), Doc.without(S.fields(modules), "Mcp"))
+    code : Json.Json <- S.emit("module",[Json.Arr{S.entries(imports)},Json.Str{document},Json.Arr{S.entries(S.fields(enums))},
+      Json.Arr{defs},Json.Arr{bodies},Json.Arr{ops},Json.Arr{chunks},Json.Boolean{redirects(replies)},Doc.get(info,"title"),Doc.get(info,"version")])
     forms : Json.Json <- S.table("forms")
     return Json.Arr{[code,Json.Obj{S.fields(forms)}]}
 
@@ -115,4 +117,4 @@ def compile(+doc: Json.Json, imports: Json.Json, document: String) -> S.Job<Json
     S.require(Types.object(paths),"Expected OpenAPI paths")
     Paths.paths(S.fields(paths),Doc.get(doc,"security"),[])
     export_models(Doc.get(doc,"x-bwf-models"))
-    source(imports,document)
+    source(imports,document,info)

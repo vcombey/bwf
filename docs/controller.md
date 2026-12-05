@@ -31,6 +31,16 @@ Si tu ajoutes une opération, Bend demande sa branche. Si son paramètre ou sa r
 3. L’extension OpenAPI `x-bwf-access` choisit le contexte de l’action. `public` fournit la configuration. `visitor` permet de personnaliser l’accueil si un cookie est présent. `session` fournit une session. `signed-in` exige un utilisateur connecté. La sonde `/healthz` et le document OpenAPI restent accessibles quand PostgreSQL est arrêté.
 4. Pour un formulaire, Bwf vérifie le type de contenu, la session et le CSRF avant de transmettre les champs décodés. Un jeton invalide donne 403. Sur une action protégée, un visiteur avec un jeton valide est redirigé vers la connexion. Un formulaire incompatible avec son schéma donne 422. Les règles métier, par exemple vérifier que l’utilisateur possède l’article, restent dans l’action. [Session et CSRF](../src/Bwf/Controller.bend) · [Adaptation du contrat](../src/Bwf/Contract.bend)
 
+## Exposer une opération en MCP
+
+Ajoute `x-bwf-mcp: true` à une opération OpenAPI qui déclare un succès JSON. Dans le montage du routeur, passe `Api.mount_mcp(~handler) <> Api.mount(~handler)` comme liste de points d’entrée. Le même `handler` relie les opérations HTTP et les outils MCP aux actions. Configure ensuite le client MCP avec l’URL de ton application suivie de `/mcp`. Le serveur utilise Streamable HTTP et la révision `2025-06-18`.
+
+Le nom de l’outil reprend l’`operationId`. Sa description reprend `summary`, puis `description` si le résumé est vide. Les paramètres de chemin, de query et d’en-tête sont au premier niveau des arguments. Le corps JSON ou les champs du formulaire se placent dans `body`. `bwf check` indique si deux arguments ont le même nom ou si l’opération utilise un format que Bwf ne sait pas exposer.
+
+Le client fournit l’en-tête `Cookie` pour utiliser une session existante et `X-CSRF-Token` si l’opération vérifie le CSRF. Bwf applique les mêmes vérifications que pour une requête HTTP ordinaire. Utilise un client qui peut configurer ces en-têtes pour appeler une opération protégée. Le point d’entrée refuse les requêtes qui portent un en-tête `Origin`.
+
+Le Journal expose `article`. Dans le client, appelle cet outil avec un argument `slug` et vérifie que tu reçois le JSON de l’article. La réponse MCP contient le JSON en texte et, pour un objet, dans `structuredContent`. [Contrat du Journal](../examples/canonical/openapi.yaml) · [Montage du Journal](../examples/canonical/RouteBindings.bend)
+
 ## Répondre et rediriger
 
 `Api.ArticleWrite303{Contract.To{Api.ToArticle{slug}}}` construit une redirection 303 vers la page de l’article. `ToArticle` est généré depuis le GET du contrat et exige son type de slug. Les opérations POST ne fournissent aucun constructeur de destination de redirection.

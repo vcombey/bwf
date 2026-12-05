@@ -64,5 +64,13 @@ def demo() -> Html.Html:
         </div>
         <pre tabindex="0" aria-label="Generated Bend type and article controller"><code><span class="code-comment"># Generated from openapi.yaml</span>{"\n"}<span class="code-key">type</span>{" ArticleForm is Data:\n  ArticleForm{\n    "}<span class="contract-token" data-type="form" data-link="title">title</span>{": String,\n    "}<span class="contract-token" data-type="form" data-link="description">description</span>{": String,\n    "}<span class="contract-token" data-type="form" data-link="body">body</span>{": String,\n    "}<span class="contract-token" data-type="form" data-link="tags">tags</span>{": Maybe<&2, String>\n  }\n\n"}<span class="code-key">def</span>{" action(\n  context: "}<span class="code-type">Controller.SignedIn</span>{",\n  input: "}<span class="contract-token contract-input" data-type="request" data-link="request" data-error-label="Controller expects ArticleForm">Api.ArticleForm</span>{"\n) -> IO("}<span class="contract-token" data-type="response" data-link="response">Api.ArticleWriteResponse</span>{"):\n  publish(Draft.prepare(input), context)"}</code></pre>
       </div>
+      <article class="openapi-box" aria-labelledby="openapi-mcp-title">
+        <div class="contract-heading">
+          <h3 id="openapi-mcp-title" class="file-name">MCP</h3>
+          <code>POST /mcp</code>
+        </div>
+        <pre tabindex="0" aria-label="OpenAPI operation exposed as an MCP tool"><code><span class="code-comment"># GET /article/{"{slug}"}</span>{"\n"}<span class="code-key">operationId</span>{": "}<span class="code-string">article</span>{"\n"}<span class="code-key">x-bwf-mcp</span>{": "}<span class="code-literal">true</span></code></pre>
+        <pre class="openapi-mcp-call" tabindex="0" aria-label="MCP call to the article tool"><code>{"{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 1,\n  \"method\": "}<span class="code-string">{"\"tools/call\""}</span>{",\n  \"params\": {\n    \"name\": "}<span class="code-string">{"\"article\""}</span>{",\n    \"arguments\": {\n      \"slug\": \"observatory-notes\"\n    }\n  }\n}"}</code></pre>
+      </article>
     </div>
   </div>

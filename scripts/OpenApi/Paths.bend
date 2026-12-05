@@ -1,5 +1,6 @@
 import Base
 import ./Session.bend as S
+import ./Mcp.bend as Mcp
 import ./Parameters.bend as P
 import ./Responses.bend as Resp
 import ../Tooling/Document.bend as Doc
@@ -98,7 +99,7 @@ def signature(form: P.Form) -> List<&2,Json.Json>:
   P.Form{params,allowed,component} = form
   [params,Json.Boolean{Doc.exists(allowed)},Json.Str{component}]
 
-def record(params: P.Params, +path: String, +method: String, +op: String, +spec: Json.Json) -> S.Job<Unit>:
+def record(params: P.Params, +path: String, +method: String, +op: String, +spec: Json.Json, declarations: Doc.Fields) -> S.Job<Unit>:
   P.Params{+fields,+schemas,+query,headers} = params
   +parts = String.split(path,'/')
   +names = holes(parts)
@@ -113,8 +114,9 @@ def record(params: P.Params, +path: String, +method: String, +op: String, +spec:
     +body : Json.Json <- Lex.select(S.Job<Json.Json>,Doc.exists(raw),_ => P.resolved(raw),_ => S.Job.pure(Json.Json,Json.Null{}))
     +form : P.Form <- P.form(body,op)
     reply : List<&2,Json.Json> <- Resp.add(op,spec,form,body)
+    mcp : Json.Json <- Mcp.project(spec,op,method,declarations,body)
     S.save("operations",op,Json.Arr{Json.Str{op} <> Json.Str{method} <> Json.Str{path} <> Json.Arr{caps} <> Json.Arr{query} <> Json.Arr{headers} <>
-      List.append(&2,Json.Json,signature(form),reply)})
+      List.append(&2,Json.Json,signature(form),List.append(&2,Json.Json,reply,[mcp]))})
     S.save("forms",method ++ " " ++ path,form_info(op,method,caps,query,form,Doc.exists(raw)))
 
 def present(v: Json.Json) -> Bool:
@@ -137,8 +139,9 @@ def operation(+path: String, method: String, +spec: Json.Json, common: Doc.Field
     existing : Json.Json <- S.lookup("operations",op)
     S.require(Bool.not(Doc.exists(existing)),"Duplicate operationId " ++ op)
     extra : Doc.Fields <- P.keys(Doc.items(Doc.get(spec,"parameters")),[])
-    params : P.Params <- P.read(P.overlay(extra,common),op,P.Params{[],[],[],[]})
-    record(params,path,String.to_upper(method),op,spec)
+    +fields : Doc.Fields = P.overlay(extra,common)
+    params : P.Params <- P.read(fields,op,P.Params{[],[],[],[]})
+    record(params,path,String.to_upper(method),op,spec,fields)
 
 def method(s: String) -> Bool:
   S.contains(["get","post","put","patch","delete","head","options","trace"],s)

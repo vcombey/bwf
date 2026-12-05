@@ -78,7 +78,7 @@ def localized_app(config: Controller.Config, +request: Http.Request) -> IO(Http.
   +locale = I18n.preferred(~Messages.Locale, ~Messages.locale_from_code, Messages.default_locale(), language)
   do IO<Http.Response>:
     response : Http.Response <- Router.dispatch_with_form_theme(~Config.field_error, body => Layout.default_layout(locale, body),
-      Errors.views(), Api.mount(~handler), config, request)
+      Errors.views(), Api.mount_mcp(~handler) <> Api.mount(~handler), config, request)
     return localized(response)
 
 def app(config: Controller.Config, request: Http.Request) -> IO(Http.Response):

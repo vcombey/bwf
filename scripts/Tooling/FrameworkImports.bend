@@ -24,6 +24,7 @@ def public_path(name: String) -> String:
     case "Contract": "src/Bwf/Contract.bend"
     case "RefreshPolicy": "src/Bwf/RefreshPolicy.bend"
     case "Controller": "src/Bwf/Controller.bend"
+    case "Mcp": "src/Bwf/Mcp.bend"
     case "ErrorPage": "src/Bwf/ErrorPage.bend"
     case "Action": "src/Bwf/Action.bend"
     case "Route": "src/Bwf/Route.bend"

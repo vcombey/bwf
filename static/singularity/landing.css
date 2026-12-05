@@ -486,9 +486,11 @@ code { font: inherit; }
 .openapi-contract-code { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); }
 .openapi-contract-code pre + pre { border-left: 1px solid var(--line); }
 .openapi-demo pre { margin: 0; padding: 1rem var(--contract-inset); font-size: clamp(.8rem, 1.1vw, .9375rem); line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
-.openapi-boxes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(.8rem, 1.6vw, 1.2rem); }
+.openapi-boxes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(.8rem, 1.6vw, 1.2rem); }
 .openapi-box { display: flex; flex-direction: column; }
 .openapi-box > pre { flex: 1; }
+.openapi-box > pre:has(+ .openapi-mcp-call) { flex: 0 0 auto; }
+.openapi-mcp-call { border-top: 1px solid var(--line); }
 .openapi-demo[data-playing] .openapi-checked { --box-color: color-mix(in srgb, #b6e3d4 55%, var(--line)); box-shadow: 0 0 28px #b6e3d41c; }
 .openapi-demo[data-mismatch] .openapi-checked:has([data-invalid]) { --box-color: color-mix(in srgb, #ff9aab 60%, var(--line)); box-shadow: 0 0 28px #ff9aab24; }
 
@@ -652,6 +654,7 @@ code { font: inherit; }
   }
   .openapi-demo[data-playing] .openapi-box:nth-child(2) { animation-delay: 440ms; }
   .openapi-demo[data-playing] .openapi-box:nth-child(3) { animation-delay: 880ms; }
+  .openapi-demo[data-playing] .openapi-box:nth-child(4) { animation-delay: 1320ms; }
   .openapi-demo[data-playing] .openapi-editor label:first-of-type input {
     animation: feature-spotlight 760ms 1200ms both;
     --trace: #b6e3d4;
@@ -909,7 +912,6 @@ code { font: inherit; }
 }
 @media (max-width: 67rem) {
   .openapi-boxes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .openapi-swagger { grid-column: 1 / -1; }
 }
 @media (max-width: 53rem) {
   .hero { min-height: max(44rem, calc(100svh - 5rem)); }

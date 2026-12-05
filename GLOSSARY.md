@@ -16,6 +16,10 @@ L’association d’une **route** à l’action qui la traite et aux conditions 
 
 Le document qui décrit un ensemble de **routes** d’une application Bwf et précise leurs paramètres, leurs corps de requête et leurs réponses HTTP.
 
+### Opération exposée en MCP
+
+Une opération du **contrat OpenAPI** que l’application choisit de rendre appelable comme outil MCP. L’outil et la **route** donnent accès à la même action de l’application.
+
 ### Réponse négociée
 
 La réponse d’une **route** dont le **contrat OpenAPI** propose plusieurs représentations pour un même statut. La requête indique laquelle le client préfère recevoir.

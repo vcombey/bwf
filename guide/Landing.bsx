@@ -126,7 +126,7 @@ def route_section() -> Html.Html:
           <h2 id="route-title">One contract to rule them all.</h2>
         </div>
         <div class="point-copy">
-          <p>Let your agent define the contract in <code>openapi.yaml</code>. BWF derives the API routes and types, then checks path and query parameters, forms, and controller responses against that same contract at build time.</p>
+          <p>Let your agent define the contract in <code>openapi.yaml</code>. BWF derives the API routes and types, then checks path and query parameters, forms, and controller responses against that same contract at build time. Mark an operation with <code>x-bwf-mcp: true</code> to generate an MCP tool that calls the same controller.</p>
           <a class="point-link" href={Api.url_chapter(Api.ChapterSlugSegment{"routage", Unit{}})}>Read the OpenAPI guide</a>
         </div>
       </div>

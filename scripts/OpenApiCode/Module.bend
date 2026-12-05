@@ -4,6 +4,7 @@ import ./Routes.bend as Routes
 import ./Enums.bend as Enums
 import ./Bindings.bend as Bindings
 import ../Tooling/Document.bend as Doc
+import ../Tooling/JsonIO.bend as JsonIO
 import ../Tooling/Syntax.bend as Lex
 import ../../libs/http/Text.bend as Text
 import ../../libs/json/Json.bend as Json
@@ -12,7 +13,7 @@ type Destination is Data:
   Destination{tag: String, branch: String, helper: String}
 
 type Operation is Data:
-  Operation{source: String, target: Maybe<&2, Destination>, handler: Bindings.Adapter}
+  Operation{source: String, target: Maybe<&2, Destination>, handler: Bindings.Adapter, mcp: Json.Json}
 
 type Column is Data:
   Source{}
@@ -23,6 +24,7 @@ type Column is Data:
   Tag{}
   Branch{}
   Endpoint{}
+  Tool{}
 
 def destination(+name: String, +params: List<&2, Params.Parameter>) -> Destination:
   +tag = "To" ++ Routes.uppercase_first(name)
@@ -64,7 +66,7 @@ def operation(input: Json.Json) -> Result<&2, &2, String, Operation>:
   match input:
     case Json.Arr{Json.Str{+name} <> Json.Str{+method} <> Json.Str{+path} <> Json.Arr{path_params} <> Json.Arr{query_params} <>
          Json.Arr{header_params} <> form_params <> Json.Boolean{+closed} <> Json.Str{+component} <>
-         Json.Str{reply} <> Json.Str{access} <> Json.Boolean{htmx} <> body <> Json.Boolean{negotiated} <> Nil{}}:
+         Json.Str{reply} <> Json.Str{access} <> Json.Boolean{htmx} <> body <> Json.Boolean{negotiated} <> mcp <> Nil{}}:
       do Result<&2, &2, String, Operation>:
         +captures : List<&2, Params.Parameter> <- Params.all(path_params)
         +query : List<&2, Params.Parameter> <- Params.all(query_params)
@@ -78,7 +80,7 @@ def operation(input: Json.Json) -> Result<&2, &2, String, Operation>:
         target : Maybe<&2, Destination> = Text.choose(Maybe<&2, Destination>, String.eq(method, "GET"),
           Some{destination(name, List.append(&2, Params.Parameter, captures, query))}, None{})
         return Operation{code, target, Bindings.adapter(name, reply, mode, entity, captures, htmx, negotiated,
-          Bool.not(List.is_empty(&2, Params.Parameter, query)), Bool.not(List.is_empty(&2, Params.Parameter, headers)))}
+          Bool.not(List.is_empty(&2, Params.Parameter, query)), Bool.not(List.is_empty(&2, Params.Parameter, headers))), mcp}
     case _: Fail{"Invalid OpenAPI operation descriptor"}
 
 def operations(items: List<&2, Json.Json>) -> Result<&2, &2, String, List<&2, Operation>>:
@@ -90,7 +92,14 @@ def operations(items: List<&2, Json.Json>) -> Result<&2, &2, String, List<&2, Op
         tail : List<&2, Operation> <- operations(rest)
         return op <> tail
 
-def column_value(column: Column, target: Maybe<&2, Destination>, source: String, handler: Bindings.Adapter) -> String:
+def tool(metadata: Json.Json, endpoint: String) -> String:
+  match metadata:
+    case Json.Null{}: ""
+    case +value:
+      name = Doc.text(Doc.get(Doc.get(value, "tool"), "name"))
+      "Mcp.McpOperation{" ++ String.quote(name) ++ ", " ++ String.quote(JsonIO.encode(value)) ++ ", " ++ endpoint ++ "}"
+
+def column_value(column: Column, target: Maybe<&2, Destination>, source: String, handler: Bindings.Adapter, mcp: Json.Json) -> String:
   match column target handler:
     case Source{} _ _: source
     case Variant{} Some{Destination{variant, _, _}} _: variant
@@ -100,11 +109,12 @@ def column_value(column: Column, target: Maybe<&2, Destination>, source: String,
     case Tag{} _ Bindings.Adapter{_, tag, _, _}: tag
     case Branch{} _ Bindings.Adapter{_, _, branch, _}: branch
     case Endpoint{} _ Bindings.Adapter{_, _, _, endpoint}: endpoint
+    case Tool{} _ Bindings.Adapter{_, _, _, endpoint}: tool(mcp, endpoint)
     case _ _ _: ""
 
 def select(op: Operation, column: Column) -> String:
   match op:
-    case Operation{source, target, handler}: column_value(column, target, source, handler)
+    case Operation{source, target, handler, mcp}: column_value(column, target, source, handler, mcp)
 
 def collect(ops: List<&2, Operation>, +column: Column) -> List<&2, String>:
   match ops:
@@ -122,14 +132,21 @@ def destinations(+ops: List<&2, Operation>, redirects: Bool) -> Result<&2, &2, S
       "\n\ndef location(target: Destination) -> String:\n  match target:\n" ++ String.join(collect(ops, Location{}), "\n") ++
       "\n\n" ++ String.join(collect(ops, Helper{}), "\n\n")})
 
-def bindings(+ops: List<&2, Operation>) -> String:
+def mcp_bindings(tools: List<&2, String>, title: String, version: String) -> String:
+  match tools:
+    case Nil{}: ""
+    case items:
+      "\n\ndef mount_mcp(~handler: @op: Operation -> Handler(op)) -> Router.Endpoint:\n  Mcp.endpoint(" ++
+        "[" ++ String.join(items, ",\n    ") ++ "], " ++ String.quote(title) ++ ", " ++ String.quote(version) ++ ")"
+
+def bindings(+ops: List<&2, Operation>, title: String, version: String) -> String:
   match ops:
     case Nil{}: ""
     case _:
       String.join(collect(ops, Handler{}), "\n\n") ++ "\n\ntype Operation is Data:\n" ++ String.join(collect(ops, Tag{}), "\n") ++
       "\n\ndef Handler(op: Operation) -> Type:\n  match op:\n" ++ String.join(collect(ops, Branch{}), "\n") ++
       "\n\ndef mount(~handler: @op: Operation -> Handler(op)) -> List<&1, Router.Endpoint>:\n  [" ++
-      String.join(collect(ops, Endpoint{}), ",\n   ") ++ "]"
+      String.join(collect(ops, Endpoint{}), ",\n   ") ++ "]" ++ mcp_bindings(collect(ops, Tool{}), title, version)
 
 def records(items: List<&2, Json.Json>) -> Result<&2, &2, String, List<&2, String>>:
   match items:
@@ -149,13 +166,13 @@ def nonempty(values: List<&2, String>) -> List<&2, String>:
 
 def body(input: List<&2, Json.Json>) -> Result<&2, &2, String, String>:
   match input:
-    case Json.Arr{definitions} <> Json.Arr{forms} <> Json.Arr{actions} <> Json.Arr{families} <> Json.Boolean{redirects} <> Nil{}:
+    case Json.Arr{definitions} <> Json.Arr{forms} <> Json.Arr{actions} <> Json.Arr{families} <> Json.Boolean{redirects} <> Json.Str{title} <> Json.Str{version} <> Nil{}:
       do Result<&2, &2, String, String>:
         named : List<&2, String> <- records(forms)
         +ops : List<&2, Operation> <- operations(actions)
         targets : String <- destinations(ops, redirects)
         return String.join(nonempty([String.join(Doc.strings(definitions), "\n\n"), String.join(named, "\n\n"),
-          String.join(collect(ops, Source{}), "\n\n"), targets, String.join(Doc.strings(families), "\n\n"), bindings(ops)]), "\n\n")
+          String.join(collect(ops, Source{}), "\n\n"), targets, String.join(Doc.strings(families), "\n\n"), bindings(ops, title, version)]), "\n\n")
     case _: Fail{"Invalid OpenAPI module descriptor"}
 
 @unsafe

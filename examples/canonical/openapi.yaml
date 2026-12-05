@@ -160,6 +160,7 @@ paths:
       tags: [Articles]
       summary: Read an article
       description: Return the article and its author. The HTML page also includes comments.
+      x-bwf-mcp: true
       x-bwf-access: session
       x-bwf-response-type: ArticlePage
       responses: &ArticlePageResponses

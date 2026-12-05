@@ -56,4 +56,11 @@ def handlers(+root: String, +tmp: String) -> IO(Unit):
     V.edits(driver, entry, negotiation, [
       V.Edit{"Api.Preview200{\"JSON page\", headers}", "Api.Preview200{page(), headers}", V.Error{"String"}}])
     V.compile(driver, entry, negotiation, V.Contains{"PASS negotiation for HTML, fragments, history restore, JSON and Auto Refresh"})
+    +service : String <- Host.read(fixtures ++ "/service.json")
+    +annotated : String = Probe.replace(service, "\"operationId\": \"store\",", "\"operationId\": \"store\", \"x-bwf-mcp\": true,")
+    fixture : String <- Host.read(fixtures ++ "/mcp.fixture.bend")
+    Host.write(tmp ++ "/service.json", annotated)
+    Host.write(entry, fixture)
+    mcp : U32 & (String & String) <- Probe.command(driver, ["test", "--entry", entry, "--target", "js", "--output", tmp ++ "/mcp.js"], "")
+    V.checked(V.Contains{"PASS MCP projection and dispatch"}, mcp)
     IO.print("PASS OpenAPI exhaustive dispatch, typed replies, JSON request and response codecs")
