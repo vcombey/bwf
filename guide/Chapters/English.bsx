@@ -138,33 +138,35 @@ def controleurs() -> Book.Chapter:
   ]}
 
 def vues_bsx() -> Book.Chapter:
-  Book.Chapter{Api.ChapterSlugSegment{"vues-bsx", Unit{}}, "BSX views",
-    "In a .bsx file a function can return a span, a paragraph, or even two list items side by side. Give the function the return type Html.Html. You can then use it anywhere another view expects a child.", [
-    Book.Section{"pourquoi", "The module", Html.Trusted{
-      "<p>Import Bwf.Html as Html and Bwf.Text as Text. Bwf translates the markup into Bend when it builds your module. If you’re coming from IHP, the equivalent view syntax there is <a class=\"\" href=\"https://ihp.digitallyinduced.com/Guide/hsx.html\">HSX</a>.</p>"}},
-    Book.Section{"composant", "A badge beside a heading", Html.Trusted{
-      "<p>Call heading with the string Draft. The result is a header containing an h1 and a span. The h1 always says Items. The span takes its text from the argument to badge.</p>\n" ++
+  Book.Chapter{Api.ChapterSlugSegment{"vues-bsx", Unit{}}, "An ampersand in a badge",
+    "Give a badge the label Q&A. Now find the badge in the HTML source. Why is the ampersand spelt &amp; there when the badge itself looks quite right in the browser?", [
+    Book.Section{"pourquoi", "Write a function in a BSX file", Html.Trusted{
+      "<p>A BSX view is a Bend function whose body can contain tags. Give the file a .bsx extension and import <code>Bwf.Html</code> as Html and <code>Bwf.Text</code> as Text. Bwf translates the markup at build time. For the corresponding view syntax in IHP see <a class=\"\" href=\"https://ihp.digitallyinduced.com/Guide/hsx.html\">HSX</a>.</p>"}},
+    Book.Section{"composant", "Use a view inside a view", Html.Trusted{
+      "<p>Read the definition of heading below. It puts two things in the header: an h1 of its own and whatever badge returns. With Q&amp;A for the label that second child will be a span with the class tag.</p>\n" ++
       "<pre><code data-language=\"bsx\">def badge(label: String) -&gt; Html.Html:\n" ++
       "  &lt;span class=\"tag\"&gt;{label}&lt;/span&gt;\n" ++
       "\n" ++
       "def heading(label: String) -&gt; Html.Html:\n" ++
-      "  &lt;header&gt;&lt;h1&gt;Items&lt;/h1&gt;{badge(label)}&lt;/header&gt;</code></pre>"}},
-    Book.Section{"echappement", "Angle brackets in a title", Html.Trusted{
-      "<p>Pass the string <code>&lt;Bend&gt;</code> to this function. The heading on the page reads <code>&lt;Bend&gt;</code>, brackets included.</p>\n" ++
+      "  &lt;header&gt;&lt;h1&gt;Items&lt;/h1&gt;{badge(label)}&lt;/header&gt;</code></pre>\n" ++
+      "<p>Follow the ampersand through <code>libs/html/Html.bend</code>. The first character that escape_char tests for is &amp;. That’s where the five characters in the source come from.</p>"}},
+    Book.Section{"echappement", "A title that looks like a tag", Html.Trusted{
+      "<p>Here’s a view consisting of a heading and a label. If the label is the string <code>&lt;special&gt;</code>, which angle brackets are part of the element?</p>\n" ++
       "<pre><code data-language=\"bsx\">def title(label: String) -&gt; Html.Html:\n" ++
       "  &lt;h1&gt;{label}&lt;/h1&gt;</code></pre>\n" ++
-      "<p>BSX escapes strings in text and in attribute values. A call like badge(label) has a different type, <code>Html.Html</code>. Interpolating it inserts the span. You can also write <code>{@expression}</code> for a child. Check allowed schemes for URLs and sanitize any raw HTML you choose to accept.</p>"}},
-    Book.Section{"fragments", "A view with two roots", Html.Trusted{
-      "<p>Inside a <code>ul</code>, call list_pair(\"Tea\", \"Coffee\"). In the inspector you’ll see two li children. The empty tags in the source create no element of their own.</p>\n" ++
+      "<p>The h1 brackets come from the view. Those around special belong to the label. Take a look at the source for this page as well: there’s an &amp;lt; where you saw the opening bracket on the screen. The same escaping is used for strings in attributes. For a link supplied by a reader you still have to decide which URL schemes to accept.</p>\n" ++
+      "<p>Go back to the braces round badge(label). What’s the type there? We have an actual piece of HTML to put beside Items. We can write <code>{@badge(label)}</code> for that child too. If you mean to insert raw markup from elsewhere, sanitize it before handing it to the view.</p>"}},
+    Book.Section{"fragments", "What goes round the two list items?", Html.Trusted{
+      "<p>Say we want one list item for Questions and another for Answers. Put a call to list_pair inside a <code>ul</code>, using those two labels, and find the <code>ul</code> in the browser inspector. Expand it once.</p>\n" ++
       "<pre><code data-language=\"bsx\">def list_pair(first: String, second: String) -&gt; Html.Html:\n" ++
       "  &lt;&gt;&lt;li&gt;{first}&lt;/li&gt;&lt;li&gt;{second}&lt;/li&gt;&lt;/&gt;</code></pre>\n" ++
-      "<p>Keep shared assets in the layout. A fragment response can use these same list items without sending the layout a second time.</p>"}},
-    Book.Section{"discussion", "Checking a module", Html.Trusted{
-      "<p>From the checkout, pass your view’s path to scripts/bwf check --entry. Here’s the invocation for the Journal’s account pages.</p>\n" ++
+      "<p>There’s Questions followed by Answers. Both are children of the <code>ul</code>. There’s nothing you can click on for the empty pair of tags in the source. If a reader already has the rest of the page, the server can send just these items in a fragment response. The surrounding layout supplied the head and the assets on the first visit.</p>"}},
+    Book.Section{"discussion", "Try the Journal account view", Html.Trusted{
+      "<p>Here’s a module with a fragment you can look at in the checkout. Run this command from the directory containing the scripts folder.</p>\n" ++
       "<pre><code data-language=\"shell\">scripts/bwf check --entry examples/canonical/View/Account.bsx</code></pre>\n" ++
-      "<p>A type error tells you which call to fix. Open the corresponding page to check the elements and their appearance. For inputs, see <a href=\"/chapitres/formulaires\">HTML forms and CSRF</a>.</p>"}},
-    Book.Section{"exemple-journal", "Examples", Html.Trusted{
-      "<p><a class=\"\" href=\"/chapitres/journal#premiere-page\">Change the Journal home page</a> <a class=\"\" href=\"/chapitres/journal#commentaires\">Add a discussion</a></p>"}}
+      "<p>Open registration_page in that file. Its return type is Html.Html and the first thing after the function signature is the opening of a fragment. It contains a head and a section. Substitute the path to your own view in the command to check the calls in it, then open the page to inspect the result. For the inputs in the registration form, see <a href=\"/chapitres/formulaires\">HTML forms and CSRF</a>.</p>"}},
+    Book.Section{"exemple-journal", "In the Journal", Html.Trusted{
+      "<p><a class=\"\" href=\"/chapitres/journal#premiere-page\">Change the Journal home page</a> · <a class=\"\" href=\"/chapitres/journal#commentaires\">Add a discussion</a></p>"}}
   ]}
 
 def formulaires() -> Book.Chapter:
