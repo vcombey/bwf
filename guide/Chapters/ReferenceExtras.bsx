@@ -5,31 +5,30 @@ import ../Guide.openapi.yaml as Api
 import ../Book.bend as Book
 
 def installation_en() -> Book.Chapter:
-  Book.Chapter{Api.ChapterSlugSegment{"installation", Unit{}}, "Make a site called my-site",
-    "The first thing you’ll see on your new home page is the name you gave its directory. Let’s change that heading, then try the Journal that comes with the framework. The same launcher runs both.", [
-    Book.Section{"outils", "Before you clone the repository", Html.Trusted{
-      "<p>Install <a href=\"https://nodejs.org/en/download\">Node.js and npm</a> and <a href=\"https://bun.sh/docs/installation\">Bun</a>. For Node 22 you need at least 22.12. Open a terminal and check that all three commands work there: <code>node --version</code>, <code>npm --version</code>, <code>bun --version</code>.</p>\n" ++
-      "<p>On Debian or Ubuntu, run <code>sudo apt install git curl build-essential clang libyaml-dev</code>. On a Mac, install the command line tools with <code>xcode-select --install</code> and the YAML library with <code>brew install libyaml</code>. PostgreSQL can wait until you get to the Journal.</p>"}},
-    Book.Section{"dependances", "Create my-site beside bwf", Html.Trusted{
-      "<p>Start in the directory where you keep your projects. Leave the name <code>my-site</code> free. The launcher creates that directory itself, and even an empty directory of the same name will make it stop.</p>\n" ++
+  Book.Chapter{Api.ChapterSlugSegment{"installation", Unit{}}, "Start a site without a database",
+    "The home page we’re going to make has a heading, a stylesheet and a line telling you which file to edit. It has a Migrations directory too. You can leave that directory empty for now and start the site without PostgreSQL.", [
+    Book.Section{"outils", "Install the tools", Html.Trusted{
+      "<p>Install <a href=\"https://nodejs.org/en/download\">Node.js and npm</a> and <a href=\"https://bun.sh/docs/installation\">Bun</a>. If you use Node 22, use 22.12 or later. Check <code>node --version</code>, <code>npm --version</code> and <code>bun --version</code> in the terminal you’ll use for the project.</p>\n" ++
+      "<p>On Debian or Ubuntu run <code>sudo apt install git curl build-essential clang libyaml-dev</code>. On macOS use <code>xcode-select --install</code> for the command line tools and <code>brew install libyaml</code> for the YAML headers.</p>"}},
+    Book.Section{"dependances", "Create the application", Html.Trusted{
+      "<p>Choose a directory for your projects. The commands below put the framework checkout and a new site called <code>my-site</code> beside each other. The new directory name must be free.</p>\n" ++
       "<pre><code data-language=\"shell\">git clone https://github.com/vcombey/bwf.git &amp;&amp;\n" ++
       "cd bwf &amp;&amp;\n" ++
       "npm ci &amp;&amp;\n" ++
       "./scripts/bwf new ../my-site &amp;&amp;\n" ++
       "cd ../my-site &amp;&amp;\n" ++
       "../bwf/scripts/bwf dev</code></pre>\n" ++
-      "<p>After <code>Created</code> you’ll see the full path to the new site. If you got <code>The destination already exists</code> on a second attempt, look in that directory for <code>View/Home.bsx</code> and the generated <code>README.md</code>. If it’s the site you just made, pick up at <code>cd ../my-site</code>. If it belongs to another project, choose a fresh name and use it in both commands.</p>\n" ++
-      "<p>The first run of <code>dev</code> takes longer. It fetches the pinned version of Bend and builds the tools for running your app. Keep this terminal open.</p>"}},
-    Book.Section{"nouveau-projet", "Give the home page a heading", Html.Trusted{
-      "<p>Open <a href=\"http://127.0.0.1:18088/\">the home page</a> when the server prints <code>Bwf listening</code>. Under the heading you’ll find a line telling you which file to edit. Open that file in your editor. The name <code>my-site</code> appears twice. Leave the <code>title</code> in the head alone and replace the text inside <code>h1</code> with <code>Field notes</code>. Save, wait for the rebuild, then refresh. You should see “Field notes” above the instructions and “<code>my-site</code>” on the tab.</p>\n" ++
-      "<p>If you’ve already got a server on port 18088, start this one from <code>my-site</code> with <code>BWF_PORT=18089 ../bwf/scripts/bwf dev</code> and visit port 18089 instead. To keep a copy of the page, run <code>../bwf/scripts/bwf static</code> from the same directory. Your <a href=\"/chapitres/deploiement#statique\">HTML export</a> goes in <code>build/site/</code>.</p>\n" ++
-      "<p>You can shorten the launcher command to <code>bwf dev</code>. Run <code>./scripts/install-cli</code> in the framework checkout and add the installation directory to your <code>PATH</code>.</p>"}},
-    Book.Section{"journal", "Run the Journal from the checkout", Html.Trusted{
-      "<p>The little site had nothing to save. The Journal stores accounts and articles in PostgreSQL. Install libpq, OpenSSL 3 and the PostgreSQL server tools. If Bwf can’t find the server tools, set <code>BWF_PG_BIN</code> to the directory containing <code>postgres</code>, <code>initdb</code> and <code>pg_ctl</code>.</p>\n" ++
-      "<p>Press Ctrl+C in the terminal running your site. Change back to the framework directory and run the launcher there:</p>\n" ++
+      "<p>Run <code>npm ci</code> in bwf. Once you reach <code>cd ../my-site</code>, you’re in your own application. If you already created it on a previous run, open the README there and continue with its launch command. On the first run, <code>dev</code> fetches the pinned Bend toolchain and builds the development tools.</p>"}},
+    Book.Section{"nouveau-projet", "Change the heading", Html.Trusted{
+      "<p>When the terminal prints <code>Bwf listening</code>, open <a href=\"http://127.0.0.1:18088/\">the home page</a>. Look in <code>View/Home.bsx</code> for the <code>h1</code> in <code>page</code>. Change <code>my-site</code> to <code>Field notes</code>, save and refresh when the rebuild finishes. The heading changes. The browser tab still takes its <code>title</code> from <code>layout</code> further up the file.</p>\n" ++
+      "<p>If port 18088 is in use, run <code>BWF_PORT=18089 ../bwf/scripts/bwf dev</code> from <code>my-site</code> and open port 18089. To keep an <a href=\"/chapitres/deploiement#statique\">HTML export</a>, run <code>../bwf/scripts/bwf static</code> from the same directory. The output is in <code>build/site/</code>.</p>\n" ++
+      "<p>For a shorter launcher command, run <code>./scripts/install-cli</code> in the framework checkout. With its default installation directory <code>~/.local/bin</code> on your <code>PATH</code>, you can type <code>bwf dev</code> in the application.</p>"}},
+    Book.Section{"journal", "Run the Journal", Html.Trusted{
+      "<p>Look inside <code>my-site/Migrations</code>. The new project has a .gitkeep file in there and no SQL migrations. When you add the first .sql migration, restart dev: it now looks for the PostgreSQL server tools. For the Journal you’ll need these tools from the start, together with libpq and OpenSSL 3. If necessary, set <code>BWF_PG_BIN</code> to the directory containing <code>postgres</code>, <code>initdb</code> and <code>pg_ctl</code>.</p>\n" ++
+      "<p>Stop the starter with Ctrl+C, then run:</p>\n" ++
       "<pre><code data-language=\"shell\">cd ../bwf &amp;&amp;\n" ++
       "./scripts/bwf dev</code></pre>\n" ++
-      "<p>Bwf prepares the Journal database under <code>.bwf/postgres</code> and applies its migrations. Reopen <a href=\"http://127.0.0.1:18088/\">the local server</a>. The page at the address where you saw “Field notes” now has a sign-in link. Follow <a href=\"/chapitres/journal\">the Journal tutorial</a> to publish your first article.</p>"}}
+      "<p>This starts the Journal from the framework checkout. Bwf prepares its database under <code>.bwf/postgres</code> and runs the migrations. Open <a href=\"http://127.0.0.1:18088/\">the local server</a> and follow <a href=\"/chapitres/journal\">the Journal tutorial</a> to publish an article.</p>"}}
   ]}
 
 def architecture_en() -> Book.Chapter:
