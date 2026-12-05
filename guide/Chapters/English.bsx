@@ -37,9 +37,9 @@ def premiere_page() -> Book.Chapter:
       "  IO.pure(Http.Response, Http.html(200, Html.render(welcome())))</code></pre>"}},
     Book.Section{"journal", "4. Try a second path", Html.Trusted{
       "<p>Run <code>curl -i http://127.0.0.1:8080/example</code>. It returns the same heading because the handler always builds the same response.</p><p>The <a href=\"/chapitres/journal\">Journal</a> needs a different action for each operation. It uses an OpenAPI contract to <a href=\"/chapitres/routage\">route requests</a> by method and path.</p>\n" ++
-      "<p>Open <code>examples/canonical/RouteBindings.bend</code> and find <code>localized_app</code>. The Journal mounts the handlers and supplies a localized layout, a form field error renderer, and the error views.</p>\n" ++
+      "<p>Open <code>examples/canonical/RouteBindings.bend</code> and find <code>localized_app</code>. The Journal mounts both the HTTP handlers and the MCP endpoint. Both use the same <code>handler</code>. The other arguments supply the layout for the reader’s language, the renderer for field errors, and the error views.</p>\n" ++
       "<pre><code data-language=\"bend\">Router.dispatch_with_form_theme(~Config.field_error, body =&gt; Layout.default_layout(locale, body),\n" ++
-      "  Errors.views(), Api.mount(~handler), config, request)</code></pre>"}},
+      "  Errors.views(), Api.mount_mcp(~handler) &lt;&gt; Api.mount(~handler), config, request)</code></pre>"}},
     Book.Section{"exemple-journal", "Next: Explore the Journal", Html.Trusted{
       "<a class=\"\" href=\"/chapitres/journal\">Open the Journal chapter</a>"}}
   ]}
@@ -127,7 +127,7 @@ def controleurs() -> Book.Chapter:
       "    case Api.OnHealth{}: HealthCheck.action</code></pre>"}},
     Book.Section{"redirection", "Send HTML, JSON or a redirect", Html.Trusted{
       "<p>For a page, supply a title and an <code>Html.Html</code> body to the layout. A fragment can carry just the HTML going into the target. For JSON, build the value declared for the response. A 303 takes a GET destination with the right arguments.</p>\n" ++
-      "<p>After saving an article, the Journal sends a 303 to the article’s GET with the slug returned by the insert.</p>\n" ++
+      "<p>In <code>Controller/Articles/Create.bend</code>, publishing an article from the editor redirects the browser to the new article. A client asking for JSON receives <code>201</code> and an object containing the new slug. The example below comes from <code>Controller/Articles/Update.bend</code>. After an edit, its <code>ArticleWrite303</code> redirects to the article whose slug the update returned.</p>\n" ++
       "<pre><code data-language=\"bend\">Api.ArticleWrite303{Contract.To{Api.target_article(slug)}}</code></pre>"}},
     Book.Section{"droits", "Use the account from the context", Html.Trusted{
       "<p>The router decodes the request and hands the action its access context. With <code>Controller.SignedIn</code>, the action already has an account. Whether that account may change the article is an <a href=\"/chapitres/autorisation\">application rule</a>.</p>\n" ++
