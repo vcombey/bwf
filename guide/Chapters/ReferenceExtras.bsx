@@ -33,24 +33,21 @@ def installation_en() -> Book.Chapter:
   ]}
 
 def architecture_en() -> Book.Chapter:
-  Book.Chapter{Api.ChapterSlugSegment{"architecture", Unit{}}, "Where does the article description come from?",
-    "Open an article in the Journal and find the short description under its title. We’re going to put the word “Summary” in front of it. Leave the tab open. All the paths in this example start in examples/canonical/.", [
-    Book.Section{"contrat", "Start with the address bar", Html.Trusted{
-      "<p>Copy the part of the address after <code>/article/</code>. That’s the <code>article</code> slug. Search for the slug itself in <code>openapi.yaml</code> and you probably won’t find anything. Look for <code>/article/{slug}</code> instead. The <code>GET</code> under that path has <code>article</code> as its operation ID.</p>\n" ++
-      "<p>Now look for OnArticle in <code>RouteBindings.bend</code>. You should find the following line.</p>\n" ++
+  Book.Chapter{Api.ChapterSlugSegment{"architecture", Unit{}}, "Where to change the article page",
+    "The easiest way to find the view for a page is to start with a link to it. For the Journal’s article page there’s one in View/Feed.bsx, on every card. All the paths here are relative to examples/canonical/.", [
+    Book.Section{"contrat", "Look up the GET", Html.Trusted{
+      "<p>Find <code>def article_link</code>. It builds an address using <code>/article/{slug}</code>, so that’s the path to look up in <code>openapi.yaml</code>. The operation ID on its <code>GET</code> is <code>article</code>. Here it is in <code>RouteBindings.bend</code>:</p>\n" ++
       "<pre><code data-language=\"bend\">case Api.OnArticle{}: ArticleShow.action</code></pre>\n" ++
-      "<p>Follow the import for <code>ArticleShow</code> at the top of the file. It takes you to Controller/Articles/Show.bend.</p>"}},
-    Book.Section{"action", "What the action gives the page", Html.Trusted{
-      "<p>Find <code>present</code> in that controller. We already have the result of <code>load_article</code>, including the author, by the time we get here. For an HTML response we still need the discussion. Follow the comments and the article into the call to <code>Article.content</code>.</p>\n" ++
-      "<p>What if we only ask for JSON? You’ll find that case in the same function. We just get the article back. The comments are part of what we put on the HTML page.</p>"}},
-    Book.Section{"layout", "Try the edit", Html.Trusted{
-      "<p>Open <code>View/Article.bsx</code> and search for <code>def content</code>. There’s a reference to <code>description</code> in a meta tag. Keep going until you get to the h1 with the article title in it. The paragraph immediately below it is the one you want. Make it read as follows.</p>\n" ++
+      "<p>Follow the import for <code>ArticleShow</code> to <code>Controller/Articles/Show.bend</code>.</p>"}},
+    Book.Section{"action", "Find who renders the page", Html.Trusted{
+      "<p>Search that file for <code>ArticlePage200</code>. You’ll find two ways to make one in <code>present</code>. For JSON the action returns the article it got from the database. For the page we see in a browser it loads the comments and passes the view and the comments to <code>Article.content</code>.</p>"}},
+    Book.Section{"layout", "Try a small change", Html.Trusted{
+      "<p>Go to <code>content</code> in <code>View/Article.bsx</code>. Find the h1. Add a label to the paragraph below it, like so:</p>\n" ++
       "<pre><code data-language=\"bsx\">&lt;h1&gt;{title}&lt;/h1&gt;\n" ++
       "&lt;p&gt;Summary: {description}&lt;/p&gt;</code></pre>\n" ++
-      "<p>Save with <code>bwf dev</code> running. Wait for it to finish rebuilding, then reload the tab you left open. You should see Summary followed by the same <code>description</code> you started with.</p>"}},
-    Book.Section{"conventions", "Does the feed change too?", Html.Trusted{
-      "<p>Go back to the feed and find the article you just looked at. There’s your description again, this time without Summary. The cards on this page come from <code>View/Feed.bsx</code>. If you wanted the label on both pages you’d have to put it there as well.</p>\n" ++
-      "<p>For something that appears on both pages, look at the navigation in <code>View/Layout.bsx</code>. To trace a different request, start with its method and path in <code>openapi.yaml</code>. The <a href=\"/chapitres/routage\">routing chapter</a> shows where names like OnArticle come from.</p>"}}
+      "<p>Save and refresh the page after the development server rebuilds. You’ll see Summary in front of the article <code>description</code>. It’s still the same value in the meta tag near the top of this file.</p>"}},
+    Book.Section{"conventions", "What about the home page?", Html.Trusted{
+      "<p>Go back to the feed. If you want the word Summary on the card as well, you’ll need to change the paragraph in <code>View/Feed.bsx</code>. For something common to both pages, like the site navigation, use <code>View/Layout.bsx</code>. See <a href=\"/chapitres/routage\">routing</a> for the connection between a URL and its operation.</p>"}}
   ]}
 
 def auto_refresh_en() -> Book.Chapter:

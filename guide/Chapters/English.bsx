@@ -453,26 +453,26 @@ def pagination() -> Book.Chapter:
   ]}
 
 def sessions() -> Book.Chapter:
-  Book.Chapter{Api.ChapterSlugSegment{"sessions", Unit{}}, "Why is there a session before I sign in?",
-    "Open the Journal in a fresh private window and follow Sign in. Stop there. Don’t fill in the email or password yet. If you look in bwf_sessions now you can already find a row for a reader who hasn’t signed in.", [
-    Book.Section{"pourquoi", "Where the row came from", Html.Trusted{
-      "<p>Look up <code>GET</code> /login in examples/canonical/openapi.yaml. Under the operation called account you’ll see x-bwf-access: session. That word means Bwf should give the action a session even if this is the reader’s first visit. The form needs it for its CSRF token. In src/Bwf/Session.bend, look at the INSERT in create_with. It supplies token, csrf and expires_at. No user_id in that list.</p>\n" ++
+  Book.Chapter{Api.ChapterSlugSegment{"sessions", Unit{}}, "Why did the other tab ask me to sign in?",
+    "You can see this with two tabs. Open the new article form in one, then sign out of the Journal in the other. Go back to the first tab and reload. The address ends up at /login. You never clicked Sign out in this tab.", [
+    Book.Section{"pourquoi", "One cookie for both tabs", Html.Trusted{
+      "<p>The browser used the same <code>bwf_session</code> cookie for the two requests. Open <code>Controller/Account/Logout.bend</code> and look at the value inside the <code>303</code>. <code>SignOut</code> ends the current session and sends the reader home. The form in the first tab was drawn while that session still existed.</p>\n" ++
       "<p><a class=\"\" href=\"https://docs.djangoproject.com/en/5.2/topics/http/sessions/\">Django sessions</a></p>"}},
-    Book.Section{"acces", "What about the home page?", Html.Trusted{
-      "<p>Go back to the contract and compare the GETs on /, <code>/healthz</code> and /settings. The home feed asks for <code>visitor</code>. It can show you which articles you’ve saved when a <code>session</code> already exists. Someone dropping in for the first time can read the feed without getting a <code>session</code> just for that. The <code>public</code> health check simply takes the configuration and returns ok.</p>\n" ++
-      "<p>The little declaration below belongs on an operation such as settings. Its handler needs an actual user. A reader who hasn’t signed in is sent to the login page.</p>\n" ++
-      "<pre><code data-language=\"yaml\">x-bwf-access: signed-in</code></pre>"}},
-    Book.Section{"connexion", "What to look for in psql", Html.Trusted{
-      "<p>Run the query below on the Journal’s development database. The expression before AS signed_in is worth a look. A row with f in that column isn’t half a registration. It’s a session that can already take care of a form, with no account attached to it.</p>\n" ++
+    Book.Section{"acces", "Opening a page after sign-out", Html.Trusted{
+      "<p>Find <code>/articles/new</code> in the Journal’s OpenAPI file. Here’s its access setting:</p>\n" ++
+      "<pre><code data-language=\"yaml\">x-bwf-access: signed-in</code></pre>\n" ++
+      "<p>The router needs an account to call that action. The login page only asks for <code>session</code>: its form needs a CSRF token, so an anonymous <code>session</code> will do. For the home feed choose <code>visitor</code> to use a <code>session</code> if the reader already has one. A <code>public</code> handler like <code>/healthz</code> just gets the config.</p>"}},
+    Book.Section{"connexion", "Keeping track of a session", Html.Trusted{
+      "<p>Look at the live rows in a local Journal database with the query below. A row with <code>f</code> has no user ID. Try it when you have opened the login form but haven’t submitted it yet.</p>\n" ++
       "<pre><code data-language=\"sql\">SELECT user_id IS NOT NULL AS signed_in, expires_at\n" ++
       "FROM bwf_sessions\n" ++
       "WHERE expires_at &gt; now();</code></pre>\n" ++
-      "<p>On the next request the browser sends bwf_session. Bwf looks up the token from that cookie and checks expires_at. Finish signing in and run the SELECT again. Sign-in rotates the session and CSRF tokens and gives the session a user ID. Signing out invalidates the session and expires the cookie. For the password check that precedes all this, see <a href=\"/chapitres/authentification\">Signing a Journal reader in</a>.</p>"}},
-    Book.Section{"auteur", "Which settings does the action load?", Html.Trusted{
-      "<p>Find action in Controller/Account/Settings/Show.bend. It takes one argument, context, with type Controller.SignedIn. The SELECT below it reads the row for the ID in that context. Two readers can open the same /settings address and get different usernames. A controller can also get the ID with the helper shown here.</p>\n" ++
+      "<p>Bwf looks up the token from the cookie and checks the expiry on the row. When you sign in, both the session token and the CSRF token change. Sign-out deletes the current row and tells the browser to expire the cookie. For the code that signs a reader in, see <a href=\"/chapitres/authentification\">password authentication</a>.</p>"}},
+    Book.Section{"auteur", "Reading the account ID", Html.Trusted{
+      "<p>Once you have a signed-in reader you can get their account ID like this:</p>\n" ++
       "<pre><code data-language=\"bend\">author_id = Controller.signed_in_user(context)</code></pre>\n" ++
-      "<p>An article edit has a policy of its own. Being signed in gives us an account ID; the write still has to match that ID to the author. Membership and role checks also belong to the application. See <a href=\"/chapitres/autorisation\">authorization and ownership</a>.</p>"}},
-    Book.Section{"exemple-journal", "Try it in the Journal", Html.Trusted{
+      "<p>The settings action uses the ID in its query against <code>users</code>. If you want to see two different settings pages side by side, use two browser profiles. Signing in gives each profile its own session. An application can then check roles, membership or ownership for that reader. The Journal’s edit query is in <a href=\"/chapitres/autorisation\">authorization and ownership</a>.</p>"}},
+    Book.Section{"exemple-journal", "In the Journal", Html.Trusted{
       "<p><a class=\"\" href=\"/chapitres/journal#comptes\">Register two readers</a> <a class=\"\" href=\"/chapitres/journal#abonnements\">Follow an author</a></p>"}}
   ]}
 
@@ -530,30 +530,31 @@ def autorisation() -> Book.Chapter:
   ]}
 
 def flux_social() -> Book.Chapter:
-  Book.Chapter{Api.ChapterSlugSegment{"flux-social", Unit{}}, "Whose favorites are these?",
-    "Here’s a little puzzle in the Journal. Lou has saved an article. Camille opens Lou’s Favorites tab and sees that article, with an empty heart beside it. Shouldn’t everything on a Favorites tab have a filled heart?", [
-    Book.Section{"pourquoi", "Look at the two names in the query", Html.Trusted{
-      "<p>Open <code>Controller/Profiles/Show.bend</code> and find <code>load_feed</code>. There’s a name near the bottom of the SQL and a viewer nearer the top. In our example the name is Lou’s. It arrived in the address. The viewer is Camille. She’s the one who opened that address. We need both to draw the card.</p>\n" ++
+  Book.Chapter{Api.ChapterSlugSegment{"flux-social", Unit{}}, "When is the little heart a link?",
+    "Open an article card in the Journal while signed out. The heart has a number beside it. Click it and you get the login page. Sign in, find the same card and try again. This time a click can actually change the number.", [
+    Book.Section{"pourquoi", "Look at the heart in the inspector", Html.Trusted{
+      "<p>Find <code>favorite_control</code> in <code>View/Feed.bsx</code>. The first case makes an ordinary link. The other cases each make a form with one submit button. Look at the labels: “Sign in to favorite”, “Remove favorite” and “Favorite article”. They tell you what the next click will do. To choose among them we need to know who is looking at the card.</p>\n" ++
       "<p><a class=\"\" href=\"https://docs.djangoproject.com/en/5.2/ref/models/querysets/\">Django QuerySet API</a></p>"}},
-    Book.Section{"favoris", "One favorite, two different hearts", Html.Trusted{
-      "<p>Let’s give Lou’s saved article the title Field notes. If Lou is the only one who saved it, there’s just one row for Field notes in article_favorites. Counting by article gives us 1 in either window. For the heart we also have to match the reader. Here’s the expression for <code>a</code> single article <code>a</code> and <code>a</code> given <code>viewer_id</code>.</p>\n" ++
+    Book.Section{"favoris", "Has this reader saved the article?", Html.Trusted{
+      "<p>Start with the number. Count the rows for this article in <code>article_favorites</code>. Everybody sees the same count. Now find the one row with both this article and the current reader, if there is one:</p>\n" ++
       "<pre><code data-language=\"sql\">EXISTS (\n" ++
       "  SELECT 1 FROM article_favorites AS f\n" ++
       "  WHERE f.article_id = a.id AND f.user_id = ${viewer_id}\n" ++
       ") AS favorited</code></pre>\n" ++
-      "<p>Follow the resulting boolean into <code>favorite_control</code> in View/Feed.bsx. Lou gets the button labelled Remove favorite. With the very same count of 1, Camille gets Favorite article. The words are in the aria-label if you’re looking for them in the inspector.</p>"}},
-    Book.Section{"abonnements", "Following Lou", Html.Trusted{
-      "<p>Now suppose Camille follows Lou. Which posts belong on Camille’s Following feed? Look for the pair (Camille, Lou) in follows. The first column holds the follower, the second the author she follows. The primary key covers the pair. A second reader can follow Lou too.</p>\n" ++
+      "<p>The result goes into the argument called <code>mine</code>. It can be false even when the number beside the heart is quite large. If this reader saves the article twice, the insert in <code>Controller/Articles/Favorites/Add.bend</code> uses <code>ON CONFLICT DO NOTHING</code>. The pair still counts once.</p>"}},
+    Book.Section{"abonnements", "Which authors do I follow?", Html.Trusted{
+      "<p>The pair for a follow has two account IDs. Read the SQL below with Lou as the viewer and Camille as the author. We’re asking whether Lou follows Camille. Swapping the two names asks a different question.</p>\n" ++
       "<pre><code data-language=\"sql\">WHERE EXISTS (\n" ++
       "  SELECT 1 FROM follows AS f\n" ++
       "  WHERE f.follower = ${viewer_id} AND f.followed = a.author_id\n" ++
       ")</code></pre>\n" ++
-      "<p>That <code>EXISTS</code> goes in the WHERE for a following-only feed. In the Journal’s global feed we skip the filter. To show a Follow or Unfollow button on a card, the same test can go in the SELECT. Either way there’s still only one card per article.</p>"}},
-    Book.Section{"profils", "Share the tab", Html.Trusted{
-      "<p>Copy the address of Lou’s Favorites tab from the browser. The link below is how we build it with a username in scope. When we paginate this list, we carry the profile, the tab and the page number along in the next link.</p>\n" ++
-      "<pre><code data-language=\"bsx\">&lt;a href={url(\"/profile/{username}/favorites\")}&gt;Favorites&lt;/a&gt;</code></pre>"}},
-    Book.Section{"observer", "Read the rows", Html.Trusted{
-      "<p>Open the <a href=\"/chapitres/journal\">Journal</a> as Camille and save Field notes too. Now you should see 2 in both windows and two filled hearts. <a href=\"/chapitres/auto-refresh\">Auto Refresh</a> runs the read again for each session. If the windows disagree about the count, the query below will show you the pairs in your development database. Look for two rows with the same article_id.</p>\n" ++
+      "<p>In the Following feed, put that condition in the WHERE so it decides which articles get a card. On a global feed it belongs in the SELECT if you just need to label a Follow or Unfollow button. An <code>EXISTS</code> test doesn’t multiply cards by the number of followers.</p>"}},
+    Book.Section{"profils", "Open somebody else’s favorites", Html.Trusted{
+      "<p>Open a profile and choose Favorites. The link in the view looks like this:</p>\n" ++
+      "<pre><code data-language=\"bsx\">&lt;a href={url(\"/profile/{username}/favorites\")}&gt;Favorites&lt;/a&gt;</code></pre>\n" ++
+      "<p><code>username</code> belongs to the person whose profile you opened. Their favorites determine which articles you see; your favorites determine which hearts are filled in. Keep that username and the Favorites route when you build the link for the next page.</p>"}},
+    Book.Section{"observer", "Watch a second reader", Html.Trusted{
+      "<p>Open the <a href=\"/chapitres/journal\">Journal</a> in two browser profiles. Give the two readers the same article and save it as one of them. With <a href=\"/chapitres/auto-refresh\">Auto Refresh</a> the count can change in both windows, but only the reader who saved it should get “Remove favorite”. Here’s where you can check the two IDs on your development database:</p>\n" ++
       "<pre><code data-language=\"sql\">SELECT user_id, article_id FROM article_favorites ORDER BY user_id, article_id;</code></pre>"}},
     Book.Section{"exemple-journal", "In the Journal", Html.Trusted{
       "<p><a class=\"\" href=\"/chapitres/journal#abonnements\">Follow an author</a> <a class=\"\" href=\"/chapitres/journal#favoris\">Save a favorite article</a></p>"}}
