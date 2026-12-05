@@ -30,17 +30,21 @@ def installation_en() -> Book.Chapter:
   ]}
 
 def architecture_en() -> Book.Chapter:
-  Book.Chapter{Api.ChapterSlugSegment{"architecture", Unit{}}, "Changing the article page",
-    "Let’s make a small change to the Journal. We’ll add “Summary” under the title of each article. Open an article from the feed and keep it open so you can check your edit. The files we’ll use are in examples/canonical.", [
-    Book.Section{"contrat", "Finding the route", Html.Trusted{
-      "<p>First look at the address in your browser. The part after <code>/article/</code> identifies the post. Open <code>openapi.yaml</code> and find <code>/article/{slug}</code>. Its GET operation is called <code>article</code>.</p><p>Now open <code>RouteBindings.bend</code> and look for the matching case:</p><pre><code data-language=\"bend\">case Api.OnArticle{}: ArticleShow.action</code></pre><p>The import for <code>ArticleShow</code> at the top of this file takes us to the controller.</p>"}},
-    Book.Section{"action", "Opening the article view", Html.Trusted{
-      "<p>In <code>Controller/Articles/Show.bend</code>, find <code>present</code>. By the time we reach it, <code>load_article</code> has fetched the article with its author. Look at what’s still missing for our HTML page. The controller reads the comments here and gives them, together with the article, to <code>Article.content</code>.</p><p>If you’re wondering why comments are missing when you request JSON, look at the next case in the same function. The JSON response only includes the article.</p>"}},
-    Book.Section{"layout", "Adding the label", Html.Trusted{
-      "<p>Follow <code>Article.content</code> into <code>View/Article.bsx</code>. Inside <code>def content</code>, find the H1. The very next paragraph contains <code>{description}</code>. Keep the headline as it is and add the label to the paragraph as shown below.</p><pre><code data-language=\"bsx\">&lt;h1&gt;{title}&lt;/h1&gt;\n" ++
-      "&lt;p&gt;Summary: {description}&lt;/p&gt;</code></pre><p>Save the file with <code>bwf dev</code> running. When the server is listening again, reload the article. You should see the label under the headline. If the page looks the same, check that you edited the paragraph. The meta tag a few lines above it also uses <code>description</code>.</p>"}},
-    Book.Section{"conventions", "Back on the feed", Html.Trusted{
-      "<p>Go back to the feed and find the card for the same article. Its description still appears without the label. The card has its own paragraph in <code>View/Feed.bsx</code>. The navigation above both pages comes from <code>View/Layout.bsx</code>.</p><p>You can follow another page through the Journal in the same way. Start with its address in <code>openapi.yaml</code>, then follow the operation into the controller. The <a href=\"/chapitres/routage\">routing chapter</a> shows how Bwf derives the Bend name for each operation.</p>"}}
+  Book.Chapter{Api.ChapterSlugSegment{"architecture", Unit{}}, "Where to change the article page",
+    "The easiest way to find the view for a page is to start with a link to it. For the Journal’s article page there’s one in View/Feed.bsx, on every card. All the paths here are relative to examples/canonical/.", [
+    Book.Section{"contrat", "Look up the GET", Html.Trusted{
+      "<p>Find <code>def article_link</code>. It builds an address using <code>/article/{slug}</code>, so that’s the path to look up in <code>openapi.yaml</code>. The operation ID on its <code>GET</code> is <code>article</code>. Here it is in <code>RouteBindings.bend</code>:</p>\n" ++
+      "<pre><code data-language=\"bend\">case Api.OnArticle{}: ArticleShow.action</code></pre>\n" ++
+      "<p>Follow the import for <code>ArticleShow</code> to <code>Controller/Articles/Show.bend</code>.</p>"}},
+    Book.Section{"action", "Find who renders the page", Html.Trusted{
+      "<p>Search that file for <code>ArticlePage200</code>. You’ll find two ways to make one in <code>present</code>. For JSON the action returns the article it got from the database. For the page we see in a browser it loads the comments and passes the view and the comments to <code>Article.content</code>.</p>"}},
+    Book.Section{"layout", "Try a small change", Html.Trusted{
+      "<p>Go to <code>content</code> in <code>View/Article.bsx</code>. Find the h1. Add a label to the paragraph below it, like so:</p>\n" ++
+      "<pre><code data-language=\"bsx\">&lt;h1&gt;{title}&lt;/h1&gt;\n" ++
+      "&lt;p&gt;Summary: {description}&lt;/p&gt;</code></pre>\n" ++
+      "<p>Save and refresh the page after the development server rebuilds. You’ll see Summary in front of the article <code>description</code>. It’s still the same value in the meta tag near the top of this file.</p>"}},
+    Book.Section{"conventions", "What about the home page?", Html.Trusted{
+      "<p>Go back to the feed. If you want the word Summary on the card as well, you’ll need to change the paragraph in <code>View/Feed.bsx</code>. For something common to both pages, like the site navigation, use <code>View/Layout.bsx</code>. See <a href=\"/chapitres/routage\">routing</a> for the connection between a URL and its operation.</p>"}}
   ]}
 
 def auto_refresh_en() -> Book.Chapter:
