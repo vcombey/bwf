@@ -2,6 +2,7 @@ import Base
 import ../libs/http/Text.bend as Text
 import ../libs/html/Html.bend as Html
 import ../libs/http/Static.bend as Static
+import ../src/Bwf/Htmx.bsx as Htmx
 import ./Guide.openapi.yaml as Api
 import ./Book.bend as Book
 import ./Catalog.bend as Catalog
@@ -21,6 +22,7 @@ def layout(+french: Bool, path: String, +query: String, title: String, body: Htm
       <link rel="icon" href="data:," />
       <title>{title ++ " · Bwf"}</title>
       <link rel="stylesheet" href={Static.asset_path("guide.css")} />
+      {Htmx.assets()}
       {Html.script_module(Static.asset_path("guide.mjs"))}
     </head>
     <body>
@@ -57,14 +59,18 @@ def groups(parts: List<&2, Book.Part>, +active: String, +french: Bool) -> Html.H
 
 def frame(+french: Bool, active: String, content: Html.Html, aside: Html.Html) -> Html.Html:
   <div class="spread">
-    <nav class="library" aria-label={Catalog.label(french, "Guide chapters", "Chapitres du guide")}>
+    <nav class="library" aria-label={Catalog.label(french, "Guide chapters", "Chapitres du guide")}
+      hx-boost="true" hx-target="#guide-page" hx-select="#guide-page > *"
+      hx-swap="innerHTML show:#contenu:top" hx-sync="#guide-page:replace">
       <details open><summary>{Catalog.label(french, "Guide chapters", "Sommaire du guide")}</summary>
         <a class="overview" href={localized(french, "/guide")}>{Catalog.label(french, "Guide home", "Accueil du guide")}</a>
         {groups(Catalog.parts(french), active, french)}
       </details>
     </nav>
-    <main id="contenu">{content}</main>
-    <aside class="outline">{aside}</aside>
+    <div id="guide-page" hx-history-elt>
+      <main id="contenu">{content}</main>
+      <aside class="outline">{aside}</aside>
+    </div>
   </div>
 
 def entries(chapters: List<&2, Book.Chapter>, +french: Bool) -> Html.Html:
@@ -232,6 +238,5 @@ def static_search(+french: Bool) -> Html.Html:
     <h1>{title}</h1>
     <ul class="results">{@Html.Fragment{static_results(french, all_chapters(Catalog.parts(french)))}}</ul>
     <p data-search-empty hidden>{Catalog.label(french, "No chapters found.", "Aucun chapitre trouvé.")}</p>
-    {Html.script_module(Static.asset_path("guide-static-search.mjs"))}
   </section> : Html.Html}
   layout(french, "/recherche", "", title, frame(french, "", content, <></>))

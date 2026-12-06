@@ -35,6 +35,7 @@ form input { width: 13.5rem; min-width: 0; padding: .48rem .7rem; border: 0; bac
 form input::placeholder { color: var(--muted); opacity: 1; }
 form button { background: var(--accent-surface); color: var(--accent); border: 0; border-left: 1px solid var(--line); cursor: pointer; padding-inline: .8rem; font-weight: 600; }
 .spread { display: grid; grid-template-columns: minmax(10rem, 13rem) minmax(0, 46rem) minmax(9rem, 13rem); gap: clamp(1.5rem, 4vw, 4.6rem); align-items: start; padding-block: 2.7rem 5rem; }
+#guide-page { display: contents; }
 .library, .outline { font-size: .86rem; position: sticky; top: calc(var(--mast-height) + 1.3rem); max-height: calc(100vh - var(--mast-height) - 2.6rem); overflow-y: auto; scrollbar-width: thin; }
 .library summary, .outline h2 { color: var(--muted); font: 650 .75rem/1.5 var(--ui); letter-spacing: .05em; text-transform: uppercase; }
 .library summary { cursor: pointer; margin-bottom: .75rem; }
@@ -44,7 +45,7 @@ form button { background: var(--accent-surface); color: var(--accent); border: 0
 .nav-group { margin-block: 1.1rem; }
 .nav-group h3 { margin: 0 0 .3rem; font-size: .88rem; }
 .library ul, .outline ul, .stage ul, .results { padding: 0; margin: 0; list-style: none; }
-.library [aria-current=page] { color: var(--accent); background: var(--accent-surface); box-shadow: inset 2px 0 var(--accent); font-weight: 650; }
+.library [aria-current=page] { color: var(--accent); background: var(--accent-surface); box-shadow: inset 2px 0 var(--accent); }
 main { min-width: 0; }
 .context, .pager small { display: block; margin: 0 0 .65rem; color: var(--accent); font: 600 .83rem/1.6 var(--ui); text-decoration: none; }
 h1, main h2 { font-family: var(--reading); letter-spacing: -.045em; font-weight: 500; line-height: 1.09; text-wrap: balance; }
