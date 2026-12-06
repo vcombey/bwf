@@ -104,6 +104,19 @@ def swagger_assets(+root: String, framework: String) -> IO(Unit):
     installed : Bool <- Host.is_file(swagger ++ "/swagger-ui.css")
     Lex.select(IO(Unit), installed, _ => publish_swagger(root, swagger, framework), _ => do IO<Unit>: return Unit{})
 
+def ui_sdk_assets(+root: String) -> IO(Unit):
+  +package = root ++ "/node_modules/@ui-sdk/web"
+  +browser = package ++ "/browser"
+  +output = root ++ "/static/ui-sdk"
+  do IO<Unit>:
+    installed : Bool <- Host.is_file(browser ++ "/web.js")
+    Lex.select(IO(Unit), installed, _ =>
+      do IO<Unit>:
+        Host.command("mkdir", ["-p", "--", output])
+        Host.command("cp", ["-R", "--", browser ++ "/web", output])
+        Host.command("cp", ["--", browser ++ "/web.js", package ++ "/LICENSE", output]),
+      _ => do IO<Unit>: return Unit{})
+
 def emit(path: String) -> IO(Unit):
   do IO<Unit>:
     css : String <- stylesheet(path)
@@ -131,6 +144,7 @@ def assets(+framework: String) -> IO(Unit):
     found : Bool <- Host.is_file(source)
     with_tailwind(Unit, found, _ => build(root, source, framework), _ => publish_htmx(root, framework))
     swagger_assets(root, framework)
+    ui_sdk_assets(root)
 
 def run(args: List<String>) -> IO(Unit):
   match args:

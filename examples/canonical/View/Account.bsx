@@ -12,9 +12,9 @@ def login() -> Html.Html:
       <p><a href={url("/register")}>Create an account</a></p>
       <form data-bwf-form-error="journal-form-error" class="card" action={url("/login")} method="post">
         <section class="form-fields">
-          <label class="field">Email<input class="input" name="email" type="email" autocomplete="email" required /></label>
-          <label class="field">Password<input class="input" name="password" type="password" autocomplete="current-password" required /></label>
-          <button class="btn" type="submit">Sign in</button>
+          <label data-slot="field">Email<ui-input><input data-slot="input" name="email" type="email" autocomplete="email" required /></ui-input></label>
+          <label data-slot="field">Password<ui-input><input data-slot="input" name="password" type="password" autocomplete="current-password" required /></ui-input></label>
+          <ui-button><button data-slot="button" data-variant="solid" type="submit">Sign in</button></ui-button>
         </section>
       </form>
     </section>
@@ -24,14 +24,14 @@ def registration_fields(input: Api.Registration) -> Html.Html:
   Api.Registration{username, email, _} = input
   <form data-bwf-form-error="journal-form-error" class="card" action={url("/register")} method="post">
     <section class="form-fields">
-      <label class="field">Username<input class="input" name="username" autocomplete="username" maxlength="64" value={username} required /></label>
-      <label class="field">Email<input class="input" name="email" type="email" autocomplete="email" value={email} required /></label>
-      <div class="field" data-bwf-field="true">
+      <label data-slot="field">Username<ui-input><input data-slot="input" name="username" autocomplete="username" maxlength="64" value={username} required /></ui-input></label>
+      <label data-slot="field">Email<ui-input><input data-slot="input" name="email" type="email" autocomplete="email" value={email} required /></ui-input></label>
+      <div data-slot="field" data-bwf-field="true">
         <label for="registration-password">Password</label>
-        <input id="registration-password" class="input" name="password" type="password" autocomplete="new-password" minlength="8" required />
+        <ui-input><input id="registration-password" data-slot="input" name="password" type="password" autocomplete="new-password" minlength="8" required /></ui-input>
         <span data-bwf-field-error="true" class="registration-password-error" hidden></span>
       </div>
-      <button class="btn" type="submit">Create account</button>
+      <ui-button><button data-slot="button" data-variant="solid" type="submit">Create account</button></ui-button>
     </section>
   </form>
 
@@ -59,14 +59,14 @@ def settings(profile: Api.AccountSettings) -> Html.Html:
       <h1>Settings</h1>
       <form data-bwf-form-error="journal-form-error" class="card" action={url("/settings")} method="post">
         <section class="form-fields">
-          <label class="field">Profile image URL<input class="input" name="image" type="url" value={image} maxlength="2048" /></label>
-          <label class="field">Username<input class="input" name="username" value={username} maxlength="64" required /></label>
-          <label class="field">Bio<textarea class="textarea" name="bio" rows="4" maxlength="4000">{bio}</textarea></label>
-          <label class="field">Email<input class="input" name="email" type="email" value={email} maxlength="254" required /></label>
-          <label class="field">New password <small>Leave blank to keep your password.</small><input class="input" name="password" type="password" autocomplete="new-password" minlength="8" /></label>
-          <button class="btn" type="submit">Save settings</button>
+          <label data-slot="field">Profile image URL<ui-input><input data-slot="input" name="image" type="url" value={image} maxlength="2048" /></ui-input></label>
+          <label data-slot="field">Username<ui-input><input data-slot="input" name="username" value={username} maxlength="64" required /></ui-input></label>
+          <label data-slot="field">Bio<ui-textarea><textarea data-slot="textarea" name="bio" rows="4" maxlength="4000">{bio}</textarea></ui-textarea></label>
+          <label data-slot="field">Email<ui-input><input data-slot="input" name="email" type="email" value={email} maxlength="254" required /></ui-input></label>
+          <label data-slot="field">New password <small>Leave blank to keep your password.</small><ui-input><input data-slot="input" name="password" type="password" autocomplete="new-password" minlength="8" /></ui-input></label>
+          <ui-button><button data-slot="button" data-variant="solid" type="submit">Save settings</button></ui-button>
         </section>
       </form>
-      <form data-bwf-form-error="journal-form-error" action={url("/logout")} method="post"><button class="btn" data-variant="outline" type="submit">Sign out</button></form>
+      <form data-bwf-form-error="journal-form-error" action={url("/logout")} method="post"><ui-button><button data-slot="button" data-variant="outline" type="submit">Sign out</button></ui-button></form>
     </section>
   </>

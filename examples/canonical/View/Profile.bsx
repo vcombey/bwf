@@ -6,7 +6,7 @@ import ./Feed.bsx as Feed
 
 def show_avatar(visible: Bool, image: String) -> Html.Html:
   match visible:
-    case True{}: <span class="avatar" data-size="lg"><img src={image} alt="" referrerpolicy="no-referrer" /></span>
+    case True{}: <ui-avatar data-slot="avatar" aria-hidden="true"><img data-slot="avatar-image" src={image} alt="" referrerpolicy="no-referrer" /></ui-avatar>
     case False{}: <></>
 
 def avatar(+image: String) -> Html.Html:
@@ -23,8 +23,8 @@ def page(+destination: Api.Destination, +username: Api.Username, profile: Api.Pr
       {Feed.follow_control(username, following, owner, signed_in)}
     </header>
     <nav class="feed-tabs" aria-label="Profile feeds">
-      <a class="btn" data-variant="outline" data-size="sm" href={url("/profile/{username}")}>Published articles</a>
-      <a class="btn" data-variant="outline" data-size="sm" href={url("/profile/{username}/favorites")}>Favorited articles</a>
+      <ui-button><a data-slot="button" data-variant="outline" data-size="sm" href={url("/profile/{username}")}>Published articles</a></ui-button>
+      <ui-button><a data-slot="button" data-variant="outline" data-size="sm" href={url("/profile/{username}/favorites")}>Favorited articles</a></ui-button>
     </nav>
     {Feed.list(destination, rows, signed_in, page)}
   </>

@@ -5,11 +5,11 @@ import Bwf.Html as Html
 
 def fields(title: String, description: String, body: String, tags: String) -> Html.Html:
   <section class="form-fields">
-    <label class="field">Title<input class="input" name="title" type="text" value={title} maxlength="200" required /></label>
-    <label class="field">Description<input class="input" name="description" type="text" value={description} maxlength="1000" required /></label>
-    <label class="field">Body<textarea class="textarea" name="body" rows="12" maxlength="20000" required>{body}</textarea></label>
-    <label class="field">Tags <small>Separate each tag with a comma.</small><input class="input" name="tags" type="text" value={tags} maxlength="1024" /></label>
-    <button class="btn" type="submit">Save article</button>
+    <label data-slot="field">Title<ui-input><input data-slot="input" name="title" type="text" value={title} maxlength="200" required /></ui-input></label>
+    <label data-slot="field">Description<ui-input><input data-slot="input" name="description" type="text" value={description} maxlength="1000" required /></ui-input></label>
+    <label data-slot="field">Body<ui-textarea><textarea data-slot="textarea" name="body" rows="12" maxlength="20000" required>{body}</textarea></ui-textarea></label>
+    <label data-slot="field">Tags <small>Separate each tag with a comma.</small><ui-input><input data-slot="input" name="tags" type="text" value={tags} maxlength="1024" /></ui-input></label>
+    <ui-button><button data-slot="button" data-variant="solid" type="submit">Save article</button></ui-button>
   </section>
 
 def form(article: Maybe<&2, Api.ArticleSlug>, title: String, description: String, body: String, tags: String) -> Html.Html:

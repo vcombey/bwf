@@ -9,9 +9,9 @@ def edit_actions(+slug: Api.ArticleSlug, owner: Bool) -> Html.Html:
     case False{}: <></>
     case True{}:
       <>
-        <a class="btn" data-variant="outline" data-size="sm" href={url("/editor/{slug}")}>Edit article</a>
+        <ui-button><a data-slot="button" data-variant="outline" data-size="sm" href={url("/editor/{slug}")}>Edit article</a></ui-button>
         <form data-bwf-form-error="journal-form-error" class="inline-action" action={url("/article/{slug}/delete")} method="post">
-          <button class="btn" data-variant="destructive" data-size="sm" type="submit">Delete article</button>
+          <ui-button><button data-slot="button" data-variant="destructive" data-size="sm" type="submit">Delete article</button></ui-button>
         </form>
       </>
 
@@ -21,7 +21,7 @@ def comment_delete(slug: Api.ArticleSlug, id: String, owner: Bool) -> Html.Html:
     case True{}:
       <form hx-push-url="false" hx-target="this" hx-swap="none" data-bwf-form-error="journal-form-error" class="inline-action" method="post" action={url("/article/{slug}/comments/delete")}>
         <input type="hidden" name="comment" value={id} />
-        <button class="btn" data-variant="destructive" data-size="sm" type="submit">Delete comment</button>
+        <ui-button><button data-slot="button" data-variant="destructive" data-size="sm" type="submit">Delete comment</button></ui-button>
       </form>
 
 def comments(rows: List<&2, Api.Comment>, +slug: Api.ArticleSlug) -> Html.Html:
@@ -43,8 +43,8 @@ def comment_submission(slug: Api.ArticleSlug, input: Api.CommentForm) -> Html.Ht
   Api.CommentForm{text} = input
   <form class="card" hx-push-url="false" hx-target="this" hx-swap="none" data-bwf-form-error="journal-form-error" data-bwf-clear-on-204="body" method="post" action={url("/article/{slug}/comments")}>
     <section class="form-fields">
-      <label class="field">Write a comment<textarea class="textarea" name="body" rows="3" maxlength="20000" required>{text}</textarea></label>
-      <button class="btn" type="submit">Post comment</button>
+      <label data-slot="field">Write a comment<ui-textarea><textarea data-slot="textarea" name="body" rows="3" maxlength="20000" required>{text}</textarea></ui-textarea></label>
+      <ui-button><button data-slot="button" data-variant="solid" type="submit">Post comment</button></ui-button>
     </section>
   </form>
 

@@ -1,4 +1,4 @@
-@import "basecoat-css/maia";
+@import "@ui-sdk/core/web.css" layer(components);
 @source "../View";
 
 :root {
@@ -6,18 +6,29 @@
   --background: #f7f8f3;
   --foreground: #1c2923;
   --card: #fff;
-  --card-foreground: var(--foreground);
   --primary: #235543;
   --primary-foreground: #fff;
   --secondary: #dcece1;
   --secondary-foreground: #1d4a38;
   --accent: #e8f1e9;
-  --accent-foreground: #1d4a38;
   --muted: #eef2ec;
   --muted-foreground: #516258;
   --border: #dce6de;
-  --input: #ccd9cf;
+  --input: #84998d;
   --ring: #437d62;
+  --destructive: #a82333;
+  --radius: .625rem;
+  --ui-background: var(--card);
+  --ui-foreground: var(--foreground);
+  --ui-muted: var(--muted);
+  --ui-muted-foreground: var(--muted-foreground);
+  --ui-input: var(--input);
+  --ui-primary: var(--primary);
+  --ui-primary-foreground: var(--primary-foreground);
+  --ui-destructive: var(--destructive);
+  --ui-ring: var(--ring);
+  --ui-ring-border: var(--ring);
+  --ui-radius: var(--radius);
 }
 
 body {
@@ -46,8 +57,25 @@ body > nav {
 
 .brand, h1, h2 { font-family: Georgia, serif; }
 .brand { color: var(--primary); font-size: 1.8rem; font-weight: bold; letter-spacing: -.045em; }
-a:focus-visible { outline: 2px solid var(--ring); outline-offset: 3px; }
-a:not(.btn, .badge, .brand) { color: var(--primary); text-decoration: underline; text-underline-offset: .2em; }
+a:not([data-slot="button"], .badge, .brand) { color: var(--primary); text-decoration: underline; text-underline-offset: .2em; }
+:is(a, button, input, textarea):focus-visible { outline: 2px solid var(--ring); outline-offset: 3px; }
+
+ui-button, ui-input, ui-textarea { display: contents; }
+[data-slot="button"] { height: 2.5rem; text-decoration: none; }
+[data-slot="button"][data-size="sm"] { height: 2rem; }
+[data-slot="button"][data-variant="ghost"] { border-color: transparent; background: transparent; }
+[data-slot="button"][data-variant="secondary"], .badge {
+  border-color: var(--secondary);
+  background: var(--secondary);
+  color: var(--secondary-foreground);
+}
+[data-slot="button"]:is([data-variant="ghost"], [data-variant="secondary"]):hover { background: var(--accent); }
+.brand:hover, a.badge { text-decoration: none; }
+
+.card, .alert { padding: clamp(1rem, 3vw, 1.5rem); border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); }
+.card > footer:not(:empty), .entry-card > section { margin-top: .75rem; }
+.alert[data-variant="destructive"] { color: var(--destructive); border-color: currentColor; }
+.badge { display: inline-block; padding: .15rem .65rem; border-radius: 999px; font-size: .8125rem; }
 
 .journal-hero {
   margin-block: 1.25rem 1.75rem;
@@ -72,8 +100,8 @@ a:not(.btn, .badge, .brand) { color: var(--primary); text-decoration: underline;
 }
 
 .article-hero h1, .profile-hero h1 { font-size: clamp(2.25rem, 6vw, 4rem); }
-.profile-hero > .avatar { margin-bottom: .75rem; }
-.profile-hero > .btn, .profile-hero > .inline-action, .article-actions { margin-top: 1.1rem; }
+.profile-hero > ui-avatar { width: 3rem; height: 3rem; border-radius: 50%; margin-bottom: .75rem; }
+.profile-hero > ui-button > a, .profile-hero > .inline-action, .article-actions { margin-top: 1.1rem; }
 .article-actions { gap: .75rem; }
 .article-actions > div { margin-inline-end: .25rem; }
 .feed-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(12rem, 15rem); gap: 1.2rem; align-items: start; }
@@ -101,10 +129,12 @@ a:not(.btn, .badge, .brand) { color: var(--primary); text-decoration: underline;
 .form-page h1 { font-size: clamp(2.15rem, 6vw, 3.15rem); margin-bottom: .9rem; }
 .auth-page h1, .auth-page > p { text-align: center; }
 .form-page .card { margin-block: 1rem; }
-.form-fields { display: grid; justify-items: start; gap: 1rem; }
-.form-fields .field { font-weight: 550; font-size: .875rem; }
-.form-fields :is(.input, .textarea) { font-weight: 400; font-size: 1rem; }
-.form-fields .textarea { field-sizing: fixed; resize: vertical; }
+.form-fields { display: grid; gap: 1rem; }
+.form-fields [data-slot="field"] { font-weight: 550; font-size: .875rem; }
+.form-fields :is(input, textarea) { font-weight: 400; font-size: 1rem; }
+.form-fields input { height: 2.5rem; }
+.form-fields textarea { field-sizing: fixed; min-height: 0; resize: vertical; }
+.form-fields button { justify-self: start; }
 .form-fields small { color: var(--muted-foreground); font-weight: 400; }
 .form-fields [data-bwf-error-for] { color: var(--destructive); font-size: .875rem; }
 .form-fields [aria-invalid="true"] { border-color: var(--destructive); }

@@ -120,7 +120,7 @@ Sur un formulaire HTMX, `data-bwf-clear-on-204="body"` demande à Bwf de vider l
 
 ## Afficher une erreur dans un formulaire HTMX
 
-`Bwf.Alert` sépare le message (`Alert.Success{texte}` ou `Alert.Error{texte}`) de son rendu. `Alert.render` reçoit le message et les attributs de présentation de l’application. Le Journal lui passe la classe `alert` et la variante `destructive` de Basecoat.
+`Bwf.Alert` sépare le message (`Alert.Success{texte}` ou `Alert.Error{texte}`) de son rendu. `Alert.render` reçoit le message et les attributs de présentation de l’application. Le Journal applique à ses erreurs la classe `alert` et la variante `destructive` définies dans sa feuille de style.
 
 Dans le layout, placez votre alerte de repli dans un `<template>` doté d’un `id`. Sur le formulaire HTMX, indiquez cet identifiant avec `data-bwf-form-error`. Après une réponse d’erreur générale ou une erreur réseau, Bwf affiche l’alerte dans le formulaire qui a envoyé la requête et conserve la saisie. Si la réponse fournit un message `text/plain`, Bwf l’affiche comme texte. À la prochaine tentative, Bwf retire l’alerte précédente. [Layout du Journal](../examples/canonical/View/Layout.bsx) · [Formulaire de commentaire](../examples/canonical/View/Article.bsx)
 
