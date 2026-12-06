@@ -1,0 +1,41 @@
+examples/canonical/View/Account.bsx
+  s_2b3810ad0417f3::t_e4d5830800d473 15-17,27-29,31,34,62-67,70
+examples/canonical/View/Article.bsx
+  s_2b3810ad0417f3::t_53b036d09380cb 12,14,24,46-47
+examples/canonical/View/Editor.bsx
+  s_2b3810ad0417f3::t_511892d24a4d71 8-12
+examples/canonical/View/Feed.bsx
+  s_2b3810ad0417f3::t_5eb2ad0955b726 12,16,19,23,33-34,37,41,85
+examples/canonical/View/Home.bsx
+  s_2b3810ad0417f3::t_cc75da34e6f344 11,23
+examples/canonical/View/Layout.bsx
+  s_2b3810ad0417f3::t_c59194cf9b71e1 20,30-33
+examples/canonical/View/Profile.bsx
+  s_2b3810ad0417f3::t_956b300d7f0dcc 9,26-27
+examples/canonical/package-lock.json
+  s_2b3810ad0417f3::t_87f221b6e028ed 17-18,717-720,722-732
+examples/canonical/package.json
+  s_2b3810ad0417f3::t_640f06350cdc6a 9-10
+examples/canonical/tailwind/journal.css
+  s_2b3810ad0417f3::t_46b3b7a5b57b30 1,17,19-31,60-78,103-104,132-137
+package-lock.json
+  s_2b3810ad0417f3::t_f2f910b6978e34 17-18,722-725,727-737
+package.json
+  s_2b3810ad0417f3::t_ad19121d5082d3 9-10
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "f09298e2cb2496e28b2935af6165dd1d3296b427",
+  "prompts": {},
+  "sessions": {
+    "s_2b3810ad0417f3": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a24ac4-e3a7-7c91-a7ea-4ec5725ae904",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "vcombey <vincent.combey@gmail.com>"
+    }
+  }
+}
