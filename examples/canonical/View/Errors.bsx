@@ -7,8 +7,8 @@ import Bwf.Text as Text
 def not_found() -> Html.Html:
   <>
     <head><title>Page not found · Journal</title></head>
-    <section class="journal-hero">
-      <h1>Page not found</h1>
+    <section class="grid gap-3">
+      <h1 class="text-3xl font-semibold">Page not found</h1>
       <a href={url("/")}>Back to the Journal</a>
     </section>
   </>
@@ -22,7 +22,7 @@ def unavailable() -> Html.Html:
     </head>
     <body>
       <main>
-        <h1>The Journal is temporarily unavailable</h1>
+        <h1 class="text-3xl font-semibold">The Journal is temporarily unavailable</h1>
         <p>Try again in a moment.</p>
         <a href={url("/")}>Back to the Journal</a>
       </main>

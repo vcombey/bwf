@@ -9,9 +9,9 @@ def edit_actions(+slug: Api.ArticleSlug, owner: Bool) -> Html.Html:
     case False{}: <></>
     case True{}:
       <>
-        <ui-button><a data-slot="button" data-variant="outline" data-size="sm" href={url("/editor/{slug}")}>Edit article</a></ui-button>
-        <form data-bwf-form-error="journal-form-error" class="inline-action" action={url("/article/{slug}/delete")} method="post">
-          <ui-button><button data-slot="button" data-variant="destructive" data-size="sm" type="submit">Delete article</button></ui-button>
+        <ui-button><a data-slot="button" href={url("/editor/{slug}")}>Edit article</a></ui-button>
+        <form data-bwf-form-error="journal-form-error" action={url("/article/{slug}/delete")} method="post">
+          <ui-button><button data-slot="button" data-variant="destructive" type="submit">Delete article</button></ui-button>
         </form>
       </>
 
@@ -19,9 +19,9 @@ def comment_delete(slug: Api.ArticleSlug, id: String, owner: Bool) -> Html.Html:
   match owner:
     case False{}: <></>
     case True{}:
-      <form hx-push-url="false" hx-target="this" hx-swap="none" data-bwf-form-error="journal-form-error" class="inline-action" method="post" action={url("/article/{slug}/comments/delete")}>
+      <form hx-push-url="false" hx-target="this" hx-swap="none" data-bwf-form-error="journal-form-error" method="post" action={url("/article/{slug}/comments/delete")}>
         <input type="hidden" name="comment" value={id} />
-        <ui-button><button data-slot="button" data-variant="destructive" data-size="sm" type="submit">Delete comment</button></ui-button>
+        <ui-button><button data-slot="button" data-variant="destructive" type="submit">Delete comment</button></ui-button>
       </form>
 
 def comments(rows: List<&2, Api.Comment>, +slug: Api.ArticleSlug) -> Html.Html:
@@ -29,10 +29,10 @@ def comments(rows: List<&2, Api.Comment>, +slug: Api.ArticleSlug) -> Html.Html:
     case Nil{}: <></>
     case Api.Comment{id, +username, body, published, owner} <> rest:
       <>
-        <article class="card comment">
+        <article class="grid gap-2 py-4 wrap-anywhere">
           <section><p class="whitespace-pre-wrap">{body}</p></section>
-          <footer class="entry-meta">
-            <div>{Feed.author(username)}<small>{published}</small></div>
+          <footer class="flex flex-wrap items-center justify-between gap-2 text-sm text-(--ui-muted-foreground)">
+            <div>{Feed.author(username)}<small class="ms-2">{published}</small></div>
             {comment_delete(slug, id, owner)}
           </footer>
         </article>
@@ -41,10 +41,13 @@ def comments(rows: List<&2, Api.Comment>, +slug: Api.ArticleSlug) -> Html.Html:
 
 def comment_submission(slug: Api.ArticleSlug, input: Api.CommentForm) -> Html.Html:
   Api.CommentForm{text} = input
-  <form class="card" hx-push-url="false" hx-target="this" hx-swap="none" data-bwf-form-error="journal-form-error" data-bwf-clear-on-204="body" method="post" action={url("/article/{slug}/comments")}>
-    <section class="form-fields">
-      <label data-slot="field">Write a comment<ui-textarea><textarea data-slot="textarea" name="body" rows="3" maxlength="20000" required>{text}</textarea></ui-textarea></label>
-      <ui-button><button data-slot="button" data-variant="solid" type="submit">Post comment</button></ui-button>
+  <form hx-push-url="false" hx-target="this" hx-swap="none" data-bwf-form-error="journal-form-error" data-bwf-clear-on-204="body" method="post" action={url("/article/{slug}/comments")}>
+    <section class="grid gap-4">
+      <ui-field data-slot="field">
+        <ui-field-label id="article-body-label" data-slot="field-label"><label for="article-body">Write a comment</label></ui-field-label>
+        <ui-textarea><textarea data-slot="textarea" id="article-body" name="body" rows="3" maxlength="20000" required>{text}</textarea></ui-textarea>
+      </ui-field>
+      <ui-button><button data-slot="button" data-variant="solid" type="submit" class="justify-self-start">Post comment</button></ui-button>
     </section>
   </form>
 
@@ -66,21 +69,21 @@ def content(+slug: Api.ArticleSlug, article: Api.ArticleView, rows: List<&2, Api
       <title>{title}</title>
       <meta name="description" content={description} />
     </head>
-    <header class="journal-hero article-hero">
-      <h1>{title}</h1>
+    <header class="grid gap-3 wrap-anywhere">
+      <h1 class="text-3xl font-semibold">{title}</h1>
       <p>{description}</p>
-      <div class="article-actions">
-        <div>{Feed.author(username)}<small>{published}</small></div>
+      <div class="flex flex-wrap items-center gap-2">
+        <div>{Feed.author(username)}<small class="ms-2">{published}</small></div>
         {edit_actions(slug, owner)}
         {follow_author(Api.make_Username(username), following, owner, signed)}
         {Feed.favorite_control(slug, Api.encode_ArticleFavoritesCount(favorites_count), favorited, signed)}
       </div>
     </header>
-    <div class="reading">
-      <div class="markdown whitespace-pre-wrap" hx-disable="true" data-markdown="true">{body}</div>
-      <div class="tags">{Feed.tag_links(tags)}</div>
-      <section class="comment-section">
-        <h2>Comments</h2>
+    <div class="grid max-w-2xl gap-6">
+      <div class="prose prose-neutral dark:prose-invert whitespace-pre-wrap wrap-anywhere" hx-disable="true" data-markdown="true">{body}</div>
+      <div class="flex flex-wrap gap-2 empty:hidden">{Feed.tag_links(tags)}</div>
+      <section class="grid gap-4">
+        <h2 class="text-lg font-semibold">Comments</h2>
         {comment_form(slug, signed, rejected)}
         {comments(rows, slug)}
       </section>

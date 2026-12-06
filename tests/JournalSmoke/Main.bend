@@ -15,8 +15,8 @@ def occurrences(page: String, key: String) -> Nat:
 
 def layout(+page: String, title: String) -> IO(Unit):
   Probe.expect(String.starts_with(page, "<!doctype html><html lang=\"en\">") &&
-    Nat.is_eq(occurrences(page, "<!doctype html>"), 1n) && Nat.is_eq(occurrences(page, "<main>"), 1n) &&
-    Nat.is_eq(occurrences(page, "<nav lang=\"en\" aria-label=\"Main navigation\" class=\"flex items-center gap-6\">"), 1n) &&
+    Nat.is_eq(occurrences(page, "<!doctype html>"), 1n) && Nat.is_eq(occurrences(page, "<main "), 1n) &&
+    Nat.is_eq(occurrences(page, "<nav lang=\"en\" aria-label=\"Main navigation\""), 1n) &&
     String.contains(page, "<title>" ++ title ++ "</title>") && String.contains(page, "<link rel=\"stylesheet\" href=\"/static/app.css\">"), "Incorrect Journal layout")
 
 def no_cookie(r: C.Reply) -> IO(Unit):
@@ -86,7 +86,7 @@ def offline(+guest: C.Client) -> IO(Unit):
     no_cookie(css)
     +styles : String = C.body(css)
     Probe.expect(String.eq(C.header(css, "content-type"), "text/css; charset=utf-8") && String.contains(styles, ".flex{display:flex}") &&
-      String.contains(styles, ".gap-6{") && String.contains(styles, ".whitespace-pre-wrap{white-space:pre-wrap}") &&
+      String.contains(styles, "[data-slot=field]") && String.contains(styles, ".whitespace-pre-wrap{white-space:pre-wrap}") &&
       Bool.not(String.contains(styles, "@import \"tailwindcss")), "Unexpected Tailwind stylesheet")
     error_pages(guest)
     method : C.Reply <- C.request(guest, "PUT", "/login", [], "405")
@@ -287,10 +287,10 @@ def settings(+alice: C.Client, +username: String, +email: String, +article: Stri
     +created : List<&2, String> <- pages(11n, alice, tag)
     +oldest : String = Maybe.default(&2, String, List.head(&2, String, created), "")
     +first : String <- C.page(alice, "/?tag=" ++ tag)
-    Probe.expect(Nat.is_eq(occurrences(first, "class=\"card entry-card\""), 10n) && Bool.not(String.contains(first, oldest)) &&
+    Probe.expect(Nat.is_eq(occurrences(first, "<article "), 10n) && Bool.not(String.contains(first, oldest)) &&
       String.contains(first, "/?tag=" ++ tag ++ "&amp;page=1"), "Unexpected first page")
     +second : String <- C.page(alice, "/?tag=" ++ tag ++ "&page=1")
-    Probe.expect(Nat.is_eq(occurrences(second, "class=\"card entry-card\""), 1n) && String.contains(second, oldest), "Unexpected second page")
+    Probe.expect(Nat.is_eq(occurrences(second, "<article "), 1n) && String.contains(second, oldest), "Unexpected second page")
     remove(created, alice)
     _ : C.Reply <- C.get(alice, article, "200")
     _ : C.Reply <- C.post(alice, article ++ "/delete", [], "303")

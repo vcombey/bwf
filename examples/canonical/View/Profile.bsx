@@ -16,15 +16,15 @@ def page(+destination: Api.Destination, +username: Api.Username, profile: Api.Pr
   Api.Profile{name, bio, image, following, owner} = profile
   <>
     <head><title>Profile • Journal</title></head>
-    <header class="journal-hero profile-hero">
+    <header class="grid gap-3 justify-items-start wrap-anywhere">
       {avatar(image)}
-      <h1>{name}</h1>
+      <h1 class="text-3xl font-semibold">{name}</h1>
       <p>{bio}</p>
       {Feed.follow_control(username, following, owner, signed_in)}
     </header>
-    <nav class="feed-tabs" aria-label="Profile feeds">
-      <ui-button><a data-slot="button" data-variant="outline" data-size="sm" href={url("/profile/{username}")}>Published articles</a></ui-button>
-      <ui-button><a data-slot="button" data-variant="outline" data-size="sm" href={url("/profile/{username}/favorites")}>Favorited articles</a></ui-button>
+    <nav class="flex flex-wrap gap-2" aria-label="Profile feeds">
+      <ui-button><a data-slot="button" href={url("/profile/{username}")}>Published articles</a></ui-button>
+      <ui-button><a data-slot="button" href={url("/profile/{username}/favorites")}>Favorited articles</a></ui-button>
     </nav>
     {Feed.list(destination, rows, signed_in, page)}
   </>

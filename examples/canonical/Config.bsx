@@ -3,4 +3,4 @@ import Bwf.Html as Html
 import Bwf.Text as Text
 
 def field_error(message: String) -> Html.Html:
-  <span class="journal-field-error">{message}</span>
+  <span data-slot="field-error">{message}</span>

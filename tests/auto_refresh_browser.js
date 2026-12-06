@@ -11,7 +11,7 @@ async page => {
     const p = await context.newPage();
     await p.goto(base + '/register');
     const username = p.getByLabel('Username');
-    const password = p.getByLabel('Password');
+    const password = p.getByLabel('Password', {exact: true});
     await p.getByLabel('Email').fill(name + '@example.test');
     await username.fill('.');
     await password.fill('x'.repeat(257));
@@ -21,16 +21,22 @@ async page => {
     }, {times: 1});
     const invalid = p.waitForResponse(res => res.status() === 422 && res.request().method() === 'POST' && res.url() === base + '/register');
     await p.getByRole('button', {name: 'Create account'}).click();
-    const passwordError = p.locator('.registration-password-error[role="alert"]');
+    const passwordError = p.locator('[data-bwf-field-error][role="alert"]');
     await passwordError.waitFor();
     const invalidHtml = await (await invalid).text();
     check(invalidHtml.includes('data-bwf-error-for="username"'), 'Controller did not send the username error');
     check(!invalidHtml.includes('x'.repeat(257)), 'Server echoed the password');
     check(await passwordError.textContent() === 'Use a password of 8 to 256 characters', 'Missing password error in the view slot');
-    check(await passwordError.locator('.journal-field-error').count() === 0, 'App theme replaced the view’s custom error slot');
+    check(await passwordError.locator('[data-slot="field-error"]').count() === 0, 'App theme replaced the view’s custom error slot');
+    check(await password.getAttribute('aria-describedby') === await passwordError.getAttribute('id'), 'Password error is not described by its control');
     check(await username.inputValue() === name && await username.getAttribute('aria-invalid') === null, 'A stale username error overwrote a newer draft');
     check(await password.inputValue() === 'x'.repeat(257), 'Validation changed the password entered in this tab');
     await password.fill('fixture-' + name);
+    const showPassword = p.getByRole('button', {name: 'Show password'});
+    await showPassword.press('Space');
+    check(await password.getAttribute('type') === 'text', 'UI SDK did not reveal the password');
+    await showPassword.press('Space');
+    check(await password.getAttribute('type') === 'password', 'UI SDK did not hide the password');
     const pending = p.waitForRequest(req => req.method() === 'POST' && req.url() === base + '/register');
     await p.getByRole('button', {name: 'Create account'}).click();
     check((await pending).headers()['hx-boosted'] === 'true', 'Registration did not inherit hx-boost');
@@ -81,7 +87,7 @@ async page => {
 
     await feed.getByRole('link', {name: 'Next'}).click();
     await feed.waitForURL(/page=1/);
-    await feed.waitForFunction(() => document.querySelectorAll('.entry-card').length === 1);
+    await feed.waitForFunction(() => document.querySelectorAll('#article-feed article').length === 1);
     await feed.evaluate(() => window.originalFeed = document.getElementById('article-feed'));
 
     let automaticReads = 0;
@@ -122,7 +128,7 @@ async page => {
     await commentError.waitFor();
     check(await commentError.textContent() === 'Write a comment of 1 to 20,000 characters', 'Missing validation message');
     check(await commentError.getAttribute('data-bwf-error-for') === 'body', 'Error was not associated with the comment field');
-    check(await commentError.locator('.journal-field-error').count() === 1, 'Default error did not use the app theme');
+    check(await commentError.locator('[data-slot="field-error"]').count() === 1, 'Default error did not use the app theme');
     check(await submission.getAttribute('aria-describedby') === await commentError.getAttribute('id'), 'Comment error is not described by its control');
     check(await submission.inputValue() === '   ', 'Invalid submission cleared the draft');
 
