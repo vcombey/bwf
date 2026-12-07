@@ -1,0 +1,30 @@
+examples/canonical/View/Feed.bsx
+  h_39ce90a04346de 76,78-80,83-85
+guide/Chapters/CoreConcepts.bsx
+  h_39ce90a04346de 186,193,197-200,302,309,313-316
+guide/Static.bend
+  h_39ce90a04346de 16
+guide/View.bsx
+  h_39ce90a04346de 45,52,78,149,202,248
+scripts/Bsx/Project.bend
+  h_39ce90a04346de 4-5,26-28
+scripts/Bsx/Render.bend
+  h_39ce90a04346de 5,13,33,41-49,67,70-77,80,115,139,149-166,182,186,188-191,194,199-200,206
+scripts/Bsx/Urls.bend
+  h_39ce90a04346de 1-163
+scripts/Stage/Main.bend
+  h_39ce90a04346de 12-15,21,43,87,123-155,161-162,165,171-174,240-242
+tests/OpenApiTests/Urls.bend
+  h_39ce90a04346de 75-176,193
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "4d4c650f7e5e7ef0099edbffc49fc5dd51c75e29",
+  "prompts": {},
+  "humans": {
+    "h_39ce90a04346de": {
+      "author": "vcombey <vincent.combey@gmail.com>"
+    }
+  }
+}
