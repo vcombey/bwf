@@ -213,6 +213,13 @@ document.addEventListener('htmx:beforeSend', ({detail: {xhr, target, elt}}) => {
   xhr.addEventListener('loadend', () => { requests.delete(xhr); scan(); }, {once: true});
 });
 
+// A live "gone" frame can reload the old URL while HTMX is redirecting.
+document.addEventListener('htmx:beforeOnLoad', ({detail: {xhr}}) => {
+  if (!xhr.getResponseHeader('HX-Redirect')) return;
+  suspended = true;
+  disconnect();
+});
+
 new MutationObserver(records => {
   const containsMarker = node => node.nodeType === 1 && (node.matches(markerSelector) || node.querySelector(markerSelector));
   if (records.some(r => r.type === 'attributes' || [...r.addedNodes, ...r.removedNodes].some(containsMarker))) scan();

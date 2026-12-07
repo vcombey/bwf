@@ -10,19 +10,19 @@ def edit_actions(+slug: Api.ArticleSlug, owner: Bool) -> Html.Html:
     case True{}:
       <>
         <ui-button><a data-slot="button" href={url("/editor/{slug}")}>Edit article</a></ui-button>
-        <form data-bwf-form-error="journal-form-error" action={url("/article/{slug}/delete")} method="post">
-          <ui-button><button data-slot="button" data-variant="destructive" type="submit">Delete article</button></ui-button>
-        </form>
+        <ui-button><button data-slot="button" data-variant="destructive" type="button" data-bwf-form-error="journal-form-error" hx-delete={url("/article/{slug}")}>Delete article</button></ui-button>
       </>
+
+def comment_delete_button(slug: Api.ArticleSlug, target: Result<&2, &2, String, Api.DeleteCommentCommentSegment>) -> Html.Html:
+  match target:
+    case Fail{_}: <></>
+    case Done{comment}:
+      <ui-button><button data-slot="button" data-variant="destructive" type="button" hx-push-url="false" hx-target="this" hx-swap="none" data-bwf-form-error="journal-form-error" hx-delete={url("/article/{slug}/comments/{comment}")}>Delete comment</button></ui-button>
 
 def comment_delete(slug: Api.ArticleSlug, id: String, owner: Bool) -> Html.Html:
   match owner:
     case False{}: <></>
-    case True{}:
-      <form hx-push-url="false" hx-target="this" hx-swap="none" data-bwf-form-error="journal-form-error" method="post" action={url("/article/{slug}/comments/delete")}>
-        <input type="hidden" name="comment" value={id} />
-        <ui-button><button data-slot="button" data-variant="destructive" type="submit">Delete comment</button></ui-button>
-      </form>
+    case True{}: comment_delete_button(slug, Api.make_DeleteCommentCommentSegment(id))
 
 def comments(rows: List<&2, Api.Comment>, +slug: Api.ArticleSlug) -> Html.Html:
   match rows:

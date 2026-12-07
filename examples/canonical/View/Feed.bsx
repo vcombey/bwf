@@ -15,9 +15,7 @@ def favorite_control(+slug: Api.ArticleSlug, count: String, mine: Bool, signed_i
   match mine signed_in:
     case _ False{}: <ui-button><a data-slot="button" href={url("/login")} aria-label="Sign in to favorite">{"♡ " ++ count}</a></ui-button>
     case True{} True{}:
-      <form hx-push-url="false" hx-target="this" hx-swap="none" data-bwf-form-error="journal-form-error" method="post" action={url("/article/{slug}/unfavorite")}>
-        <ui-button><button data-slot="button" data-variant="solid" type="submit" aria-label="Remove favorite">{"♥ " ++ count}</button></ui-button>
-      </form>
+      <ui-button><button data-slot="button" data-variant="solid" type="button" hx-push-url="false" hx-target="this" hx-swap="none" data-bwf-form-error="journal-form-error" hx-delete={url("/article/{slug}/favorite")} aria-label="Remove favorite">{"♥ " ++ count}</button></ui-button>
     case False{} True{}:
       <form hx-push-url="false" hx-target="this" hx-swap="none" data-bwf-form-error="journal-form-error" method="post" action={url("/article/{slug}/favorite")}>
         <ui-button><button data-slot="button" type="submit" aria-label="Favorite article">{"♡ " ++ count}</button></ui-button>
@@ -33,9 +31,7 @@ def follow_control(+username: Api.Username, following: Bool, owner: Bool, signed
     case _ True{} _: <ui-button><a data-slot="button" href={url("/settings")}>Edit profile</a></ui-button>
     case _ False{} False{}: <ui-button><a data-slot="button" href={url("/login")}>{"Follow " ++ Api.encode_Username(username)}</a></ui-button>
     case True{} False{} True{}:
-      <form hx-push-url="false" hx-target="this" hx-swap="none" data-bwf-form-error="journal-form-error" method="post" action={url("/profile/{username}/unfollow")}>
-        <ui-button><button data-slot="button" data-variant="solid" type="submit">{"Unfollow " ++ Api.encode_Username(username)}</button></ui-button>
-      </form>
+      <ui-button><button data-slot="button" data-variant="solid" type="button" hx-push-url="false" hx-target="this" hx-swap="none" data-bwf-form-error="journal-form-error" hx-delete={url("/profile/{username}/follow")}>{"Unfollow " ++ Api.encode_Username(username)}</button></ui-button>
     case False{} False{} True{}:
       <form hx-push-url="false" hx-target="this" hx-swap="none" data-bwf-form-error="journal-form-error" method="post" action={url("/profile/{username}/follow")}>
         <ui-button><button data-slot="button" type="submit">{"Follow " ++ Api.encode_Username(username)}</button></ui-button>

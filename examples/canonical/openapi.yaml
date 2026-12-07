@@ -178,6 +178,20 @@ paths:
             text/plain:
               schema: {type: string}
         '500': {$ref: '#/components/responses/500'}
+    delete:
+      operationId: deleteArticle
+      tags: [Articles]
+      summary: Delete an article
+      description: Remove an article owned by the signed-in author and redirect to the home feed.
+      x-bwf-access: signed-in
+      x-bwf-response-type: ArticleWrite
+      responses: &ArticleWriteResponses
+        '303': {$ref: '#/components/responses/Redirect'}
+        '400': {$ref: '#/components/responses/400'}
+        '403': {$ref: '#/components/responses/403'}
+        '422': {$ref: '#/components/responses/422'}
+        '500': {$ref: '#/components/responses/500'}
+        '404': {$ref: '#/components/responses/404'}
   /articles/{address}:
     parameters:
       - {$ref: '#/components/parameters/address'}
@@ -189,6 +203,14 @@ paths:
       x-bwf-access: session
       x-bwf-response-type: ArticlePage
       responses: *ArticlePageResponses
+    delete:
+      operationId: deleteArticleAlias
+      tags: [Articles]
+      summary: Delete an article from the plural URL
+      description: Delete an owned article using its plural URL.
+      x-bwf-access: signed-in
+      x-bwf-response-type: ArticleWrite
+      responses: *ArticleWriteResponses
   /editor/{slug}:
     parameters:
       - {$ref: '#/components/parameters/slug'}
@@ -211,13 +233,7 @@ paths:
       description: Save the author's changes and redirect to the article. The original slug stays the same.
       x-bwf-access: signed-in
       x-bwf-response-type: ArticleWrite
-      responses: &ArticleWriteResponses
-        '303': {$ref: '#/components/responses/Redirect'}
-        '400': {$ref: '#/components/responses/400'}
-        '403': {$ref: '#/components/responses/403'}
-        '422': {$ref: '#/components/responses/422'}
-        '500': {$ref: '#/components/responses/500'}
-        '404': {$ref: '#/components/responses/404'}
+      responses: *ArticleWriteResponses
       requestBody: {$ref: '#/components/requestBodies/ArticleForm'}
   /profile/{username}:
     parameters:
@@ -314,30 +330,6 @@ paths:
         '422': {$ref: '#/components/responses/422'}
         '500': {$ref: '#/components/responses/500'}
       requestBody: {$ref: '#/components/requestBodies/ArticleForm'}
-  /article/{slug}/delete:
-    parameters:
-      - {$ref: '#/components/parameters/slug'}
-    post:
-      operationId: deleteArticle
-      tags: [Articles]
-      summary: Delete an article
-      description: Remove an article owned by the signed-in author and redirect to the home feed.
-      x-bwf-access: signed-in
-      x-bwf-response-type: ArticleWrite
-      responses: *ArticleWriteResponses
-      requestBody: {$ref: '#/components/requestBodies/EmptyForm'}
-  /articles/{slug}/delete:
-    parameters:
-      - {$ref: '#/components/parameters/slug'}
-    post:
-      operationId: deleteArticleAlias
-      tags: [Articles]
-      summary: Delete an article from the plural URL
-      description: Apply the same deletion as POST /article/{slug}/delete.
-      x-bwf-access: signed-in
-      x-bwf-response-type: ArticleWrite
-      responses: *ArticleWriteResponses
-      requestBody: {$ref: '#/components/requestBodies/EmptyForm'}
   /article/{slug}/favorite:
     parameters:
       - {$ref: '#/components/parameters/slug'}
@@ -358,10 +350,7 @@ paths:
         '422': {$ref: '#/components/responses/422'}
         '500': {$ref: '#/components/responses/500'}
       requestBody: {$ref: '#/components/requestBodies/EmptyForm'}
-  /article/{slug}/unfavorite:
-    parameters:
-      - {$ref: '#/components/parameters/slug'}
-    post:
+    delete:
       operationId: unfavorite
       tags: [Favorites]
       summary: Remove an article from favorites
@@ -370,7 +359,6 @@ paths:
       x-bwf-access: signed-in
       x-bwf-response-type: Favorite
       responses: *FavoriteResponses
-      requestBody: {$ref: '#/components/requestBodies/EmptyForm'}
   /article/{slug}/comments:
     parameters:
       - {$ref: '#/components/parameters/slug'}
@@ -391,10 +379,11 @@ paths:
         '500': {$ref: '#/components/responses/500'}
         '404': {$ref: '#/components/responses/404'}
       requestBody: {$ref: '#/components/requestBodies/CommentForm'}
-  /article/{slug}/comments/delete:
+  /article/{slug}/comments/{comment}:
     parameters:
       - {$ref: '#/components/parameters/slug'}
-    post:
+      - {name: comment, in: path, required: true, schema: {type: string}}
+    delete:
       operationId: deleteComment
       tags: [Comments]
       summary: Delete a comment
@@ -403,7 +392,6 @@ paths:
       x-bwf-access: signed-in
       x-bwf-response-type: Comment
       responses: *CommentResponses
-      requestBody: {$ref: '#/components/requestBodies/DeleteComment'}
   /profile/{username}/follow:
     parameters:
       - {$ref: '#/components/parameters/username'}
@@ -423,10 +411,7 @@ paths:
         '422': {$ref: '#/components/responses/422'}
         '500': {$ref: '#/components/responses/500'}
       requestBody: {$ref: '#/components/requestBodies/EmptyForm'}
-  /profile/{username}/unfollow:
-    parameters:
-      - {$ref: '#/components/parameters/username'}
-    post:
+    delete:
       operationId: unfollow
       tags: [Profiles]
       summary: Unfollow a profile
@@ -435,7 +420,6 @@ paths:
       x-bwf-access: signed-in
       x-bwf-response-type: Social
       responses: *SocialResponses
-      requestBody: {$ref: '#/components/requestBodies/EmptyForm'}
 components:
   parameters:
     slug:
@@ -502,11 +486,6 @@ components:
       content:
         application/x-www-form-urlencoded:
           schema: {$ref: '#/components/schemas/CommentForm'}
-    DeleteComment:
-      required: true
-      content:
-        application/x-www-form-urlencoded:
-          schema: {$ref: '#/components/schemas/DeleteComment'}
     EmptyForm:
       required: true
       content:
@@ -681,13 +660,6 @@ components:
         body: {type: string}
       additionalProperties: false
       required: [body]
-    DeleteComment:
-      description: Identifier of the comment to delete.
-      type: object
-      properties:
-        comment: {type: string}
-      additionalProperties: false
-      required: [comment]
     EmptyForm:
       description: A form with no operation-specific fields. The browser may still send the session CSRF token.
       type: object

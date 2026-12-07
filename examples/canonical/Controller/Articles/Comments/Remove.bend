@@ -11,16 +11,16 @@ def comment_response(result: Sql.Outcome(Sql.Integer), live: Bool, slug: Api.Art
     case Done{_} True{}: Api.Comment204{}
     case Done{_} False{}: Api.Comment303{Contract.To{Api.target_article(slug)}}
 
-def action(context: Controller.SignedIn, live: Bool, slug: Api.ArticleSlug, input: Api.DeleteComment) -> IO(Api.CommentResponse):
+def action(context: Controller.SignedIn, live: Bool, slug: Api.ArticleSlug, comment: Api.DeleteCommentCommentSegment) -> IO(Api.CommentResponse):
   Controller.SignedIn{_, raw_user, _} = context
-  Api.DeleteComment{comment} = input
   +user = {Sql.Id{raw_user} : Sql.Id<"users">}
   +address = slug
   target = Api.encode_ArticleSlug(address)
+  id = Api.encode_DeleteCommentCommentSegment(comment)
   do IO<Api.CommentResponse>:
     result <- sql """
       DELETE FROM article_comments
-      WHERE id::text = ${comment} AND author_id = ${user}
+      WHERE id::text = ${id} AND author_id = ${user}
         AND article_id = (SELECT id FROM articles WHERE slug = ${target})
     """
     return comment_response(result, live, address)

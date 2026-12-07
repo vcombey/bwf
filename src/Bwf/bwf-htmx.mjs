@@ -20,8 +20,8 @@ function clearSubmittedField(form, formData) {
   if (submitted.length === 1 && field.value === submitted[0]) field.value = '';
 }
 
-function showFormError(form, xhr) {
-  const id = form.getAttribute('data-bwf-form-error');
+function showFormError(trigger, xhr) {
+  const id = trigger.getAttribute('data-bwf-form-error');
   if (!id) return;
   const template = document.getElementById(id);
   if (!(template instanceof HTMLTemplateElement) || !template.content.firstElementChild) return;
@@ -29,7 +29,7 @@ function showFormError(form, xhr) {
   const alert = template.content.firstElementChild.cloneNode(true);
   if (responseMediaType(xhr) === 'text/plain' && xhr.responseText.trim()) alert.textContent = xhr.responseText;
   alert.setAttribute('data-bwf-form-alert', '');
-  form.append(alert);
+  trigger.append(alert);
 }
 
 function syncValidity(from, to) {
@@ -105,19 +105,33 @@ document.addEventListener('htmx:beforeSwap', ({ detail }) => {
   if (mediaType === 'text/html' || mediaType === 'text/plain') detail.shouldSwap = true;
 });
 
+document.addEventListener('htmx:configRequest', ({ detail }) => {
+  if (!['post', 'put', 'patch', 'delete'].includes(detail.verb.toLowerCase())) return;
+  let url;
+  try {
+    url = new URL(detail.path, document.baseURI);
+  } catch {
+    return;
+  }
+  if (url.origin !== window.location.origin) return;
+
+  const token = document.querySelector('meta[name="bwf-csrf"]')?.content;
+  if (token) detail.headers['X-CSRF-Token'] = token;
+});
+
 document.addEventListener('htmx:beforeRequest', ({ detail: { elt } }) => {
   if (elt.matches('form[data-bwf-invalid-form]')) {
     for (const error of elt.querySelectorAll('[data-bwf-error-for]')) clearFieldError(elt, error);
     elt.removeAttribute('data-bwf-invalid-form');
   }
-  if (elt.matches('form[data-bwf-form-error]')) {
+  if (elt.matches('[data-bwf-form-error]')) {
     elt.querySelector(':scope > [data-bwf-form-alert]')?.remove();
   }
 });
 
 document.addEventListener('htmx:afterRequest', ({ detail: { requestConfig, xhr } }) => {
-  const form = requestConfig.elt;
-  if (!(form instanceof HTMLFormElement) || !form.isConnected) return;
-  if (xhr.status === 204) clearSubmittedField(form, requestConfig.formData);
-  else if (!requestConfig.bwfValidationHandled && (xhr.status === 0 || xhr.status >= 400)) showFormError(form, xhr);
+  const trigger = requestConfig.elt;
+  if (!trigger.isConnected) return;
+  if (xhr.status === 204 && trigger instanceof HTMLFormElement) clearSubmittedField(trigger, requestConfig.formData);
+  else if (!requestConfig.bwfValidationHandled && (xhr.status === 0 || xhr.status >= 400)) showFormError(trigger, xhr);
 });

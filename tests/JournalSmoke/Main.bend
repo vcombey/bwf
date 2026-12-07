@@ -227,7 +227,7 @@ def social(+alice: C.Client, +bob: C.Client, +article: String, +username: String
     _ : C.Reply <- C.post(bob, "/register", ["username=" ++ fan, "email=" ++ fan ++ "@example.test", password()], "303")
     _ : C.Reply <- C.get(bob, "/articles/new", "200")
     has(bob, article, "Edit article", False{})
-    _ : C.Reply <- C.post(bob, article ++ "/delete", [], "404")
+    _ : C.Reply <- C.delete(bob, article, "404")
     _ : C.Reply <- C.get(bob, editor, "404")
     _ : C.Reply <- C.post(bob, editor, ["title=Wrong owner", "description=Unauthorized", "body=Wrong owner"], "404")
     _ : C.Reply <- C.get(alice, editor, "200")
@@ -239,19 +239,20 @@ def social(+alice: C.Client, +bob: C.Client, +article: String, +username: String
     _ : C.Reply <- C.get(bob, profile, "200")
     _ : C.Reply <- C.post(bob, profile ++ "/follow", [], "303")
     has(bob, "/?feed=following", article, True{})
-    _ : C.Reply <- C.post(bob, profile ++ "/unfollow", [], "303")
+    _ : C.Reply <- C.delete(bob, profile ++ "/follow", "303")
     has(bob, "/?feed=following", article, False{})
     _ : C.Reply <- C.post(bob, article ++ "/favorite", [], "303")
     has(bob, article, "Remove favorite", True{})
     has(bob, favorites, article, True{})
-    _ : C.Reply <- C.post(bob, article ++ "/unfavorite", [], "303")
+    _ : C.Reply <- C.delete(bob, article ++ "/favorite", "303")
     has(bob, favorites, article, False{})
     _ : C.Reply <- C.post(bob, article ++ "/comments", ["body=A reader comment"], "303")
     +comments : String <- C.page(bob, article)
     C.contains(comments, "A reader comment", True{})
-    +id : String <- first_value(C.values(comments, "name=\"comment\" value=\""))
-    _ : C.Reply <- C.post(alice, article ++ "/comments/delete", ["comment=" ++ id], "404")
-    _ : C.Reply <- C.post(bob, article ++ "/comments/delete", ["comment=" ++ id], "303")
+    +prefix : String = article ++ "/comments/"
+    +id : String <- first_value(C.values(comments, "hx-delete=\"" ++ prefix))
+    _ : C.Reply <- C.delete(alice, prefix ++ id, "404")
+    _ : C.Reply <- C.delete(bob, prefix ++ id, "303")
     has(bob, article, "A reader comment", False{})
 
 def pages(count: Nat, +client: C.Client, +tag: String) -> IO(List<&2, String>):
@@ -272,7 +273,7 @@ def remove(xs: List<&2, String>, +client: C.Client) -> IO(Unit):
         return Unit{}
     case page <> rest:
       do IO<Unit>:
-        _ : C.Reply <- C.post(client, page ++ "/delete", [], "303")
+        _ : C.Reply <- C.delete(client, "/articles/" ++ String.drop(page, 9n), "303")
         remove(rest, client)
 
 def settings(+alice: C.Client, +username: String, +email: String, +article: String) -> IO(Unit):
@@ -293,7 +294,9 @@ def settings(+alice: C.Client, +username: String, +email: String, +article: Stri
     Probe.expect(Nat.is_eq(occurrences(second, "<article "), 1n) && String.contains(second, oldest), "Unexpected second page")
     remove(created, alice)
     _ : C.Reply <- C.get(alice, article, "200")
-    _ : C.Reply <- C.post(alice, article ++ "/delete", [], "303")
+    _ : C.Reply <- C.request(alice, "DELETE", article, [], "403")
+    _ : C.Reply <- C.request_with_headers(alice, "DELETE", article, [], ["X-CSRF-Token: invalid"], "403")
+    _ : C.Reply <- C.delete(alice, article, "303")
     _ : C.Reply <- C.get(alice, article, "404")
     old : String <- C.saved(alice, "cookie")
     _ : C.Reply <- C.post(alice, "/logout", [], "303")

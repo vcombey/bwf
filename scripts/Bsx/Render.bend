@@ -160,7 +160,7 @@ def single_raw_url(nodes: List<&2, P.Node>, view: View) -> Bool:
 
 def typed_attr(+tag: String, +key: String, nodes: List<&2, P.Node>, view: View) -> Bool:
   +target = Forms.attribute(String.to_lower(tag))
-  Lex.select(Bool, Bool.not(String.is_empty(target)) && String.eq(String.to_lower(key), target),
+  Lex.select(Bool, (Bool.not(String.is_empty(target)) && String.eq(String.to_lower(key), target)) || Bool.not(String.is_empty(Forms.hx_verb(String.to_lower(key)))),
     _ => single_raw_url(nodes, view),
     _ => False{})
 
@@ -179,7 +179,25 @@ def expression(nodes: List<&2,P.Node>, +view: View, form: Json.Json, end: Nat) -
     inside : Piece <- render(nodes,Code{0n,String.length(source(view))},view,form)
     hole(inside,end)
 
-def attr_value(children: List<&2,P.Node>, +view: View, +form: Json.Json, tag: String, +name: String) -> ResultOf(Piece):
+def linked_piece(link: Forms.Link, calls: List<&2, Json.Json>) -> Piece:
+  Forms.Link{_, expr, _} = link
+  Piece{expr, calls}
+
+def resolve_htmx(+tag: String, +key: String, +routes: Json.Json, +piece: Piece, end: Nat) -> ResultOf(Piece):
+  Piece{code, calls} = piece
+  do Result<&2, &2, Error, Piece>:
+    link : Forms.Link <- validated(Forms.typed(Forms.url_argument(code), tag, [], routes, key), end)
+    return linked_piece(link, calls)
+
+def typed_value(tag: String, name: String, nodes: List<&2, P.Node>, +view: View, form: Json.Json, +end: Nat) -> ResultOf(Piece):
+  +key = String.to_lower(name)
+  +index = routes(view)
+  do Result<&2, &2, Error, Piece>:
+    +piece : Piece <- expression(nodes, no_urls(view), form, end)
+    Lex.select(ResultOf(Piece), String.is_empty(Forms.hx_verb(key)) || Forms.no_routes(index),
+      _ => Done{piece}, _ => resolve_htmx(tag, key, index, piece, end))
+
+def attr_value(children: List<&2,P.Node>, +view: View, +form: Json.Json, +tag: String, +name: String) -> ResultOf(Piece):
   match children:
     case Nil{}: plain(String.quote(name))
     case P.Static{+start,end} <> _:
@@ -187,7 +205,7 @@ def attr_value(children: List<&2,P.Node>, +view: View, +form: Json.Json, tag: St
       plain(String.quote(Entities.decode(String.take(String.drop(text,start),Nat.sub(end,start)),entities)))
     case P.Hole{_,+end,_,+nodes} <> _:
       Lex.select(ResultOf(Piece), typed_attr(tag, name, nodes, view),
-        _ => expression(nodes, no_urls(view), form, end),
+        _ => typed_value(tag, name, nodes, view, form, end),
         _ => expression(nodes, view, form, end))
     case _: Fail{At{0n,"Invalid BSX attribute"}}
 

@@ -79,7 +79,7 @@ def operation(input: Json.Json) -> Result<&2, &2, String, Operation>:
           form_alias(form, component, Routes.record_type(name, "Body"), closed)
         target : Maybe<&2, Destination> = Text.choose(Maybe<&2, Destination>, String.eq(method, "GET"),
           Some{destination(name, List.append(&2, Params.Parameter, captures, query))}, None{})
-        return Operation{code, target, Bindings.adapter(name, reply, mode, entity, captures, htmx, negotiated,
+        return Operation{code, target, Bindings.adapter(method, name, reply, mode, entity, captures, htmx, negotiated,
           Bool.not(List.is_empty(&2, Params.Parameter, query)), Bool.not(List.is_empty(&2, Params.Parameter, headers))), mcp}
     case _: Fail{"Invalid OpenAPI operation descriptor"}
 

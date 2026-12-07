@@ -52,10 +52,10 @@ async page => {
     return [p, await p.locator('input[name="_csrf"]').inputValue()];
   }
 
-  async function write(page, button, route, status = 204) {
+  async function write(page, button, route, status = 204, method = 'POST') {
     const url = page.url();
     const pending = page.waitForResponse(response =>
-      response.request().method() === 'POST' && response.url().split('?')[0] === base + route);
+      response.request().method() === method && response.url().split('?')[0] === base + route);
     await button.click();
     const response = await pending;
     check(response.status() === status, route + ' returned ' + response.status());
@@ -78,6 +78,22 @@ async page => {
       if (!i) first = res.headers().location;
     }
     await article.goto(base + first);
+    const csrfHeaders = await article.evaluate(() => {
+      const token = document.querySelector('meta[name="bwf-csrf"]')?.content;
+      const header = (verb, path) => {
+        const headers = {};
+        document.body.dispatchEvent(new CustomEvent('htmx:configRequest', {
+          bubbles: true, detail: {verb, path, headers},
+        }));
+        return headers['X-CSRF-Token'];
+      };
+      return {
+        local: Boolean(token) && ['post', 'put', 'patch', 'delete'].every(verb => header(verb, '/local') === token),
+        external: Boolean(header('delete', '//example.invalid/external')),
+        read: Boolean(header('get', '/local')),
+      };
+    });
+    check(csrfHeaders.local && !csrfHeaders.external && !csrfHeaders.read, 'HTMX CSRF header escaped its method or origin scope');
     const draft = article.getByRole('textbox', {name: 'Write a comment'});
     await draft.fill('unfinished comment');
     await article.evaluate(() => window.originalDraft = document.activeElement);
@@ -150,7 +166,15 @@ async page => {
     await readerArticle.waitForFunction(() => document.querySelector('textarea[name="body"]').value === '');
     await article.getByText(comment, {exact: true}).waitFor();
     check(await draft.inputValue() === 'unfinished comment', 'Live comment cleared another tab’s draft');
-    await write(readerArticle, readerArticle.getByRole('button', {name: 'Delete comment'}), first + '/comments/delete');
+    const deleteComment = readerArticle.getByRole('button', {name: 'Delete comment'});
+    const commentRoute = await deleteComment.getAttribute('hx-delete');
+    check(commentRoute.startsWith(first + '/comments/'), 'Delete comment is missing its path identifier');
+    await readerArticle.route(base + commentRoute, route => route.fulfill({
+      status: 403, contentType: 'text/plain', body: 'Invalid CSRF token',
+    }), {times: 1});
+    await write(readerArticle, deleteComment, commentRoute, 403, 'DELETE');
+    await deleteComment.getByRole('alert').waitFor();
+    await write(readerArticle, deleteComment, commentRoute, 204, 'DELETE');
     await article.getByText(comment, {exact: true}).waitFor({state: 'detached'});
     check(readerArticle.url() === base + first, 'Comment mutation navigated away from the article');
 
@@ -174,7 +198,7 @@ async page => {
     await readerArticle.getByRole('button', {name: 'Unfollow ' + tag + 'a'}).waitFor();
     const profileUrl = base + profile + '/favorites?page=1';
     await readerArticle.goto(profileUrl);
-    await write(readerArticle, readerArticle.getByRole('button', {name: 'Unfollow ' + tag + 'a'}), profile + '/unfollow');
+    await write(readerArticle, readerArticle.getByRole('button', {name: 'Unfollow ' + tag + 'a'}), profile + '/follow', 204, 'DELETE');
     await readerArticle.getByRole('button', {name: 'Follow ' + tag + 'a'}).waitFor();
     check(readerArticle.url() === profileUrl, 'Unfollow changed the profile tab or page');
     check(automaticReads === 0, 'Comment or follow triggered a GET in the watching tabs');
@@ -191,12 +215,17 @@ async page => {
     await feed.getByRole('heading', {name: 'Reconnected ' + tag}).waitFor({timeout: 20000});
     check(connections === 2, 'Expected just one new WebSocket after reconnect');
     check(automaticReads === 0, 'Reconnect fetched HTML from the browser');
-    await write(feed, feed.getByRole('button', {name: 'Remove favorite'}), first + '/unfavorite');
+    await write(feed, feed.getByRole('button', {name: 'Remove favorite'}), first + '/favorite', 204, 'DELETE');
     await feed.getByRole('button', {name: 'Favorite article'}).waitFor();
     check(feed.url() === feedUrl && automaticReads === 0, 'Unfavorite reloaded the paginated feed');
-    return 'PASS seven HTTP 204 writes, scoped form alerts, comment validation and drafts, pagination and reconnect without GET';
+    const pendingDelete = article.waitForResponse(response =>
+      response.request().method() === 'DELETE' && response.url() === base + first);
+    await article.getByRole('button', {name: 'Delete article'}).click();
+    const deleted = await pendingDelete;
+    check(deleted.status() === 200 && deleted.headers()['hx-redirect'] === '/', 'Delete did not return HX-Redirect');
+    await article.waitForURL(base + '/');
+    return 'PASS article deletion and seven HTTP 204 writes, scoped form alerts, comment validation and drafts, pagination and reconnect without GET';
   } finally {
-    await reader.close();
-    await author.close();
+    await Promise.allSettled([reader.close(), author.close()]);
   }
 }

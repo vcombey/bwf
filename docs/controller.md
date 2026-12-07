@@ -110,7 +110,9 @@ Le nom entre accolades désigne une variable Bend. Dans la query, `?{page}&{orde
 
 ## Servir une page et un fragment avec HTMX
 
-Le layout de Journal charge le client local avec `{Htmx.assets()}` et place `hx-boost="true"` sur le `<body>`. Les liens internes et les formulaires héritent de cet attribut. HTMX utilise leur `href` ou leur `action`. Pour choisir directement une opération, les attributs `hx-get`, `hx-post`, `hx-put`, `hx-patch` et `hx-delete` acceptent `url("…")`. Bwf vérifie le verbe et les paramètres contre le contrat importé.
+Le layout de Journal charge le client local avec `{Htmx.assets()}` et place `hx-boost="true"` sur le `<body>`. Les liens internes et les formulaires héritent de cet attribut. HTMX utilise leur `href` ou leur `action`. Pour choisir directement une opération, les attributs `hx-get`, `hx-post`, `hx-put`, `hx-patch` et `hx-delete` acceptent `url("…")`. Bwf vérifie le verbe et les paramètres contre le contrat importé. Les mêmes attributs existent avec le préfixe `data-hx-`. Un formulaire avec une destination typée conserve son `action` et sa `method`.
+
+Pour une mutation `POST`, `PUT`, `PATCH` ou `DELETE` protégée par `session` ou `signed-in`, Bwf exige un jeton CSRF même si le contrat ne déclare aucun corps. Le client HTMX de Bwf lit le jeton du document et ajoute `X-CSRF-Token` aux mutations de même origine. Une réponse `303` à une mutation HTMX déclenche une navigation complète via `HX-Redirect`.
 
 Sur une opération avec `x-bwf-htmx: true`, Bwf ajoute le paramètre `fragment: Bool` après le contexte ou après le format si l’opération négocie le contenu. Chaque statut HTML possède un constructeur de page et un constructeur de fragment. Pour le flux du Journal, `Api.Feed200{view}` applique le layout et `Api.Feed200Fragment{body}` rend directement la liste. Les deux passent par le traitement CSRF. L’action renvoie une page complète pour une navigation directe, un lien boosté vers la cible par défaut (`body`) ou une restauration d’historique. La pagination cible `#article-feed` et reçoit le fragment. Bwf ajoute `Vary: HX-Request, HX-History-Restore-Request, HX-Boosted, HX-Target` aux réponses de l’opération.
 

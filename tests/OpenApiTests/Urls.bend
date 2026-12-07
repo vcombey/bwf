@@ -69,6 +69,16 @@ def variants(+driver: String, +entry: String, +variant: String, +contract: Strin
     +both : String = Probe.replace(plain,"  /articles/{id}:\n","  /articles/{id}:\n    delete:\n      operationId: deleteAnyArticle\n      parameters: [{in: path, name: id, required: true, schema: {type: string}}]\n      responses: {'204': {description: Done}}\n")
     Host.write(variant,Probe.replace(both,"components:\n",route("/articles/new","fixedArticle") ++ "components:\n"))
     V.compile(driver,entry,free,V.Error{"Overlapping OpenAPI routes"})
+    +delete_contract : String = Probe.replace(contract, "  /articles/{id}:\n", "  /articles/{id}:\n    delete:\n      operationId: removeArticle\n      responses: {'204': {description: Done}}\n")
+    +delete_view : String = Probe.replace(custom, "<a href={url(\"/articles/{id}\")}>Lire</a>",
+      "<button hx-delete={url(\"/articles/{id}\")}>Remove</button>")
+    Host.write(variant,delete_contract)
+    V.compile(driver,entry,delete_view,V.Contains{"hx-delete=\"/articles/mon-article\""})
+    V.edits(driver,entry,delete_view,[
+      V.Edit{"hx-delete=", "data-hx-delete=", V.Contains{"data-hx-delete=\"/articles/mon-article\""}},
+      V.Edit{"hx-delete=", "hx-patch=", V.Error{"Unknown OpenAPI route PATCH"}},
+      V.Edit{"hx-delete={url(\"/articles/{id}\")}", "hx-delete={url(\"/articles/{id}?{oops}\")}", V.Error{"Unknown query parameter"}},
+      V.Edit{"method=\"post\"", "method=\"post\" data-hx-delete=\"/elsewhere\"", V.Error{"cannot override its destination"}}])
     Host.write(variant,crossed())
     V.compile(driver,entry,Probe.replace(precedence,"~Unit, ~Api.route_newArticle()","~Api.NewArticlePath, ~Api.route_newArticle()"),V.Output{"/:section/new"})
 

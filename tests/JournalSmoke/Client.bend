@@ -114,5 +114,10 @@ def post(+client: Client, path: String, fields: List<&2, String>, status: String
     token : String <- saved(client, "csrf")
     request(client, "POST", path, ("_csrf=" ++ token) <> fields, status)
 
+def delete(+client: Client, path: String, status: String) -> IO(Reply):
+  do IO<Reply>:
+    token : String <- saved(client, "csrf")
+    request_with_headers(client, "DELETE", path, [], ["X-CSRF-Token: " ++ token], status)
+
 def contains(+page: String, +fragment: String, expected: Bool) -> IO(Unit):
   Probe.expect(U32.is_eq(Bool.to_u32(String.contains(page, fragment)), Bool.to_u32(expected)), "Unexpected page content for " ++ fragment)

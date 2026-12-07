@@ -36,13 +36,30 @@ def unique(attrs: List<&2, Text.Field>) -> Bool:
     case Nil{}: True{}
     case Text.Field{key, _} <> +rest: Bool.not(present(rest, key)) && unique(rest)
 
+def hx_method(key: String) -> String:
+  match key:
+    case "hx-get": "get"
+    case "hx-post": "post"
+    case "hx-put": "put"
+    case "hx-patch": "patch"
+    case "hx-delete": "delete"
+    case _: ""
+
+def hx_verb(+name: String) -> String:
+  hx_method(Text.choose(String, String.starts_with(name, "data-"), String.drop(name, 5n), name))
+
+def destination_override(attrs: List<&2, Text.Field>) -> Bool:
+  match attrs:
+    case Nil{}: False{}
+    case Text.Field{key, _} <> rest: Bool.not(String.is_empty(hx_verb(key))) || destination_override(rest)
+
 def control(+tag: String, +attrs: List<&2, Text.Field>, +form: Json.Json) -> Checked(Unit):
   +allowed = Doc.get(form, "allowed")
   +named = present(attrs, "name")
   +value = field(attrs, "name", "")
   do Result<&2, &2, String, Unit>:
     _ : Unit <- require(Bool.not(String.eq(tag, "form")), "A typed form cannot contain another form")
-    _ : Unit <- require(Bool.not(present(attrs, "formmethod") || present(attrs, "formaction") || present(attrs, "formenctype")),
+    _ : Unit <- require(Bool.not(present(attrs, "formmethod") || present(attrs, "formaction") || present(attrs, "formenctype") || destination_override(attrs)),
       "A typed form cannot override its destination on a submit button")
     require(Bool.not(Doc.exists(allowed) && named && List.contains(~String, ~String.eq, ["input","select","textarea","button"], tag))
       || (String.starts_with(value, "\"") && Doc.contains(Doc.items(allowed), string(Json.parse(value)))),
@@ -150,14 +167,16 @@ def resolve(parts: String & String, +routes: Json.Json, +spec: String, +form: Bo
     expression : String <- call(form && get, op, spec, query)
     return Link{name, expression, op}
 
-def link(+tag: String, +attrs: List<&2, Text.Field>, routes: Json.Json, name: String, args: String) -> Checked(Link):
-  +form = String.eq(tag,"form")
-  +verb = Text.choose(String, form, String.to_lower(string(Json.parse(field(attrs,"method","\"get\"")))), "get")
+def link(+tag: String, +attrs: List<&2, Text.Field>, routes: Json.Json, +name: String, args: String) -> Checked(Link):
+  +hx = hx_verb(name)
+  +form = String.eq(tag,"form") && String.is_empty(hx)
+  +verb = Text.choose(String, form, String.to_lower(string(Json.parse(field(attrs,"method","\"get\"")))), Text.choose(String, String.is_empty(hx), "get", hx))
   +get = String.eq(verb,"get")
   do Result<&2, &2, String, Link>:
     +spec : String <- template(args)
+    _ : Unit <- require(Bool.not(form && destination_override(attrs)), "A typed form cannot override its destination with an HTMX request attribute")
     _ : Unit <- require(unique(attrs), "Duplicate attribute on a typed link or form")
-    _ : Unit <- require(get || String.eq(verb,"post"), "Use a literal GET or POST method on a typed form")
+    _ : Unit <- require(Bool.not(form) || get || String.eq(verb,"post"), "Use a literal GET or POST method on a typed form")
     _ : Unit <- require(Bool.not(form && get && String.contains(spec,"?")), "GET form query values belong in named form controls")
     parts : String & String = Text.split_first(spec,'?')
     resolve(parts, routes, spec, form, get, verb, name, attrs)

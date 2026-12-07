@@ -86,15 +86,17 @@ def authenticated(policy: Access, wrapper: String, prefix: String, inner: String
     case SignedIn{}: wrapper ++ "(config, wire, session => " ++ prefix ++ "Controller.require_user(session, context => " ++ inner ++ "))"
     case _: wrapper ++ "(config, wire, context => " ++ prefix ++ inner ++ ")"
 
-def authorize(entity: Body, policy: Access, inner: String) -> String:
-  match entity policy:
-    case Form{_, _} mode: authenticated(mode, "Controller.with_form", "fields => ", inner)
-    case Payload{_, _, _, _} SignedIn{}: authenticated(SignedIn{}, "Contract.json_session", "", inner)
-    case Payload{_, _, _, _} Session{}: authenticated(Session{}, "Contract.json_session", "", inner)
-    case _ Visitor{}: "Contract.with_visitor(config, wire, context => " ++ inner ++ ")"
-    case _ Session{}: "Controller.with_session(config, wire, context => " ++ inner ++ ")"
-    case _ SignedIn{}: "Controller.with_user(config, wire, context => " ++ inner ++ ")"
-    case _ Public{}: inner
+def authorize(entity: Body, policy: Access, mutating: Bool, inner: String) -> String:
+  match entity policy mutating:
+    case Form{_, _} mode _: authenticated(mode, "Controller.with_form", "fields => ", inner)
+    case Payload{_, _, _, _} SignedIn{} _: authenticated(SignedIn{}, "Contract.json_session", "", inner)
+    case Payload{_, _, _, _} Session{} _: authenticated(Session{}, "Contract.json_session", "", inner)
+    case NoBody{} SignedIn{} True{}: authenticated(SignedIn{}, "Contract.json_session", "", inner)
+    case NoBody{} Session{} True{}: authenticated(Session{}, "Contract.json_session", "", inner)
+    case _ Visitor{} _: "Contract.with_visitor(config, wire, context => " ++ inner ++ ")"
+    case _ Session{} _: "Controller.with_session(config, wire, context => " ++ inner ++ ")"
+    case _ SignedIn{} _: "Controller.with_user(config, wire, context => " ++ inner ++ ")"
+    case _ Public{} _: inner
 
 def decode_part(enabled: Bool, +kind: String, source: String, label: String, +inner: String) -> String:
   Text.choose(String, enabled, decoded(kind, "decode_" ++ kind ++ "(" ++ source ++ ")", "400", label, inner), inner)
@@ -110,7 +112,7 @@ def wrap_response(htmx: Bool, negotiated: Bool, response: String) -> String:
 type Adapter is Data:
   Adapter{handler: String, tag: String, branch: String, endpoint: String}
 
-def adapter(+symbol: String, +reply: String, +policy: Access, +entity: Body, +path: List<&2, Params.Parameter>,
+def adapter(+method: String, +symbol: String, +reply: String, +policy: Access, +entity: Body, +path: List<&2, Params.Parameter>,
             +htmx: Bool, +negotiated: Bool, +query: Bool, +headers: Bool) -> Adapter:
   +name = Routes.uppercase_first(symbol)
   +has_path = Bool.not(List.is_empty(&2, Params.Parameter, path))
@@ -123,13 +125,15 @@ def adapter(+symbol: String, +reply: String, +policy: Access, +entity: Body, +pa
   +signature = parameters ++ " -> IO(" ++ response_type ++ ")"
   encode = Text.choose(String, negotiated, "result => render_" ++ reply ++ "(representation, result)", "render_" ++ reply)
   call = "Contract.finish(" ++ response_type ++ ", handler(" ++ arguments ++ "), " ++ encode ++ ")"
+  +mutating = List.contains(~String, ~String.eq, ["POST", "PUT", "PATCH", "DELETE"], method)
   with_headers = decode_part(headers, name ++ "RequestHeaders", "Http.request_headers(wire)", "headers",
-    authorize(entity, policy, decode_body(entity, call)))
-  response = decode_part(query, name ++ "Query", "Http.request_query(wire)", "query", with_headers)
+    authorize(entity, policy, mutating, decode_body(entity, call)))
+  +response = decode_part(query, name ++ "Query", "Http.request_query(wire)", "query", with_headers)
   +run_args = "handler: " ++ signature ++ ", config: Controller.Config, path: " ++ path_type ++ ", request: Http.Request) -> IO(Controller.Response):\n"
   code = "def run_" ++ symbol ++ "(" ++ run_args ++ Text.choose(String, has_path,
       "  " ++ path_type ++ "{" ++ String.join(captures(path, 0n, False{}), ", ") ++ "} = path\n", "") ++ "  +wire = request\n  "
-    ++ wrap_response(htmx, negotiated, response)
+    ++ wrap_response(htmx, negotiated, Text.choose(String, mutating && Bool.not(htmx),
+      "Contract.htmx_response(Contract.fragment_requested(wire), " ++ response ++ ")", response))
   +tag = "On" ++ name ++ "{}"
   bind = "Router.bind_runtime(~" ++ path_type ++ ", route_" ++ symbol ++ "(), "
   Adapter{code, "  " ++ tag, "    case " ++ tag ++ ": " ++ signature, bind ++ "run_" ++ symbol ++ "(handler(" ++ tag ++ ")))"}

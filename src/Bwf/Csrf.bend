@@ -66,19 +66,23 @@ def protected_children(is_form: Bool, +fields: List<&2, Text.Field>, token: Stri
         Html.Void{"input", [Text.Field{"type", "hidden"}, Text.Field{"name", "_csrf"}, Text.Field{"value", token}]} <> children,
         children)
 
-def protect_forms(nodes: List<&2, Html.Html>, +token: String, +inside_form: Bool) -> List<&2, Html.Html>:
+def csrf_meta(token: String) -> Html.Html:
+  Html.Void{"meta", [Text.Field{"name", "bwf-csrf"}, Text.Field{"content", token}]}
+
+def protect_forms(nodes: List<&2, Html.Html>, +token: String, +inside_form: Bool, +local: Bool) -> List<&2, Html.Html>:
   match nodes:
     case Nil{}: []
     case Html.Element{+tag, +fields, children} <> rest:
       +is_form = String.eq(String.to_lower(tag), "form")
-      protected = protect_forms(children, token, inside_form || is_form)
-      Html.Element{tag, fields, protected_children(is_form && Bool.not(inside_form), fields, token, protected)} <> protect_forms(rest, token, inside_form)
+      protected = protect_forms(children, token, inside_form || is_form, local)
+      +content = protected_children(local && is_form && Bool.not(inside_form), fields, token, protected)
+      Html.Element{tag, fields, Text.choose(List<&2, Html.Html>, String.eq(String.to_lower(tag), "head"), csrf_meta(token) <> content, content)} <> protect_forms(rest, token, inside_form, local)
     case Html.Fragment{children} <> rest:
-      Html.Fragment{protect_forms(children, token, inside_form)} <> protect_forms(rest, token, inside_form)
-    case node <> rest: node <> protect_forms(rest, token, inside_form)
+      Html.Fragment{protect_forms(children, token, inside_form, local)} <> protect_forms(rest, token, inside_form, local)
+    case node <> rest: node <> protect_forms(rest, token, inside_form, local)
 
 def protect_page(token: Maybe<&2, String>, +page: Html.Html) -> Html.Html:
   match token:
     case None{}: page
     case Some{value}:
-      Text.choose(Html.Html, local_submissions([page]), Html.Fragment{protect_forms([page], value, False{})}, page)
+      Html.Fragment{protect_forms([page], value, False{}, local_submissions([page]))}
