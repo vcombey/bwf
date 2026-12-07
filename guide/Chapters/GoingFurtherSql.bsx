@@ -41,10 +41,13 @@ def typed_sql_en() -> Book.Chapter:
       "<li><strong>Nullable column</strong> → wrapped in its own <code>Maybe&lt;&amp;2, ...&gt;</code>, separate from row absence (a matching row whose column is <code>NULL</code> decodes as <code>Some{None{}}</code>). Use <code>COALESCE(col, '')</code> when you want a non-nullable value.</li>\n" ++
       "</ul>"}},
     Book.Section{"projections", "Projecting Into Records (sql as)", Html.Trusted{
-      "<p>Add <code>as TypeName</code> to decode columns directly into a Bend record or an OpenAPI model declared in <code>x-bwf-models</code>:</p>\n" ++
-      "<pre><code data-language=\"typedsql\">def load_settings(user: Sql.Id&lt;\"users\"&gt;) -&gt; IO(Sql.Outcome(Maybe&lt;&amp;2, Api.AccountSettings&gt;)):\n" ++
-      "  do IO&lt;Sql.Outcome(Maybe&lt;&amp;2, Api.AccountSettings&gt;)&gt;:\n" ++
-      "    profile &lt;- sql as Api.AccountSettings \"\"\"\n" ++
+      "<p>Add <code>as TypeName</code> to decode columns directly into a Bend record:</p>\n" ++
+      "<pre><code data-language=\"typedsql\">type AccountSettings is Data:\n" ++
+      "  AccountSettings{username: String, email: String, bio: String, image: String}\n" ++
+      "\n" ++
+      "def load_settings(user: Sql.Id&lt;\"users\"&gt;) -&gt; IO(Sql.Outcome(Maybe&lt;&amp;2, AccountSettings&gt;)):\n" ++
+      "  do IO&lt;Sql.Outcome(Maybe&lt;&amp;2, AccountSettings&gt;)&gt;:\n" ++
+      "    profile &lt;- sql as AccountSettings \"\"\"\n" ++
       "      SELECT username,\n" ++
       "             email,\n" ++
       "             COALESCE(bio, '')   AS bio,\n" ++
@@ -55,7 +58,7 @@ def typed_sql_en() -> Book.Chapter:
       "    return profile</code></pre>\n" ++
       "<ul>\n" ++
       "<li>Columns match record fields by <strong>alias name</strong>, regardless of column order in the <code>SELECT</code> list.</li>\n" ++
-      "<li>For nested records (such as <code>Api.ArticleView</code> containing <code>article.author.username</code>), use quoted dotted aliases: <code>u.username AS \"article.author.username\"</code>.</li>\n" ++
+      "<li><code>sql as</code> also accepts generated OpenAPI models; for nested records, use quoted dotted aliases such as <code>u.username AS \"article.author.username\"</code>.</li>\n" ++
       "</ul>"}},
     Book.Section{"writes", "INSERT, UPDATE, DELETE & RETURNING", Html.Trusted{
       "<p>Write queries use the exact same syntax. Add <code>RETURNING</code> to retrieve generated IDs or slugs in the same round trip:</p>\n" ++
@@ -124,10 +127,13 @@ def typed_sql_fr() -> Book.Chapter:
       "<li><strong>Colonne nullable</strong> → enveloppée dans son propre <code>Maybe&lt;&amp;2, ...&gt;</code>, distinct de l’absence de ligne (une ligne présente avec une colonne <code>NULL</code> donne <code>Some{None{}}</code>). Utilisez <code>COALESCE(col, '')</code> pour obtenir une valeur non nullable.</li>\n" ++
       "</ul>"}},
     Book.Section{"projections", "Projeter dans un record (sql as)", Html.Trusted{
-      "<p>Ajoutez <code>as NomDuType</code> pour remplir directement un record Bend ou un modèle OpenAPI déclaré dans <code>x-bwf-models</code> :</p>\n" ++
-      "<pre><code data-language=\"typedsql\">def load_settings(user: Sql.Id&lt;\"users\"&gt;) -&gt; IO(Sql.Outcome(Maybe&lt;&amp;2, Api.AccountSettings&gt;)):\n" ++
-      "  do IO&lt;Sql.Outcome(Maybe&lt;&amp;2, Api.AccountSettings&gt;)&gt;:\n" ++
-      "    profile &lt;- sql as Api.AccountSettings \"\"\"\n" ++
+      "<p>Ajoutez <code>as NomDuType</code> pour décoder les colonnes directement dans un record Bend :</p>\n" ++
+      "<pre><code data-language=\"typedsql\">type AccountSettings is Data:\n" ++
+      "  AccountSettings{username: String, email: String, bio: String, image: String}\n" ++
+      "\n" ++
+      "def load_settings(user: Sql.Id&lt;\"users\"&gt;) -&gt; IO(Sql.Outcome(Maybe&lt;&amp;2, AccountSettings&gt;)):\n" ++
+      "  do IO&lt;Sql.Outcome(Maybe&lt;&amp;2, AccountSettings&gt;)&gt;:\n" ++
+      "    profile &lt;- sql as AccountSettings \"\"\"\n" ++
       "      SELECT username,\n" ++
       "             email,\n" ++
       "             COALESCE(bio, '')   AS bio,\n" ++
@@ -138,7 +144,7 @@ def typed_sql_fr() -> Book.Chapter:
       "    return profile</code></pre>\n" ++
       "<ul>\n" ++
       "<li>La correspondance se fait par <strong>nom d’alias</strong>, peu importe l’ordre des colonnes dans le <code>SELECT</code>.</li>\n" ++
-      "<li>Pour un record imbriqué (ex. <code>Api.ArticleView</code> contenant <code>article.author.username</code>), utilisez des alias pointés entre guillemets : <code>u.username AS \"article.author.username\"</code>.</li>\n" ++
+      "<li><code>sql as</code> accepte aussi les modèles OpenAPI générés ; pour les records imbriqués, utilisez des alias pointés entre guillemets comme <code>u.username AS \"article.author.username\"</code>.</li>\n" ++
       "</ul>"}},
     Book.Section{"writes", "INSERT, UPDATE, DELETE et RETURNING", Html.Trusted{
       "<p>Les écritures suivent la même syntaxe. Ajoutez <code>RETURNING</code> pour récupérer un identifiant ou un slug généré dans le même aller-retour :</p>\n" ++

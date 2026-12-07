@@ -139,8 +139,8 @@ def routing_en() -> Book.Chapter:
       "<ul>\n" ++
       "<li><code>Api.OnHealth{}</code> — the operation constructor wired in <code>RouteBindings.bend</code>.</li>\n" ++
       "<li><code>Api.HealthResponse</code> and <code>Api.Health200</code> — the typed response variants.</li>\n" ++
-      "<li><code>Api.url_health()</code> — the URL builder function.</li>\n" ++
-      "</ul>"}},
+      "</ul>\n" ++
+      "<p>In BSX views importing this contract as <code>Api</code>, <code>url(\"/healthz\")</code> is checked against this route at compile time.</p>"}},
     Book.Section{"captures", "Path Captures", Html.Trusted{
       "<p>Bind dynamic URL segments with <code>{name}</code> and declare their schema under <code>parameters</code>:</p>\n" ++
       "<pre><code data-language=\"yaml\">paths:\n" ++
@@ -182,8 +182,8 @@ def routing_en() -> Book.Chapter:
       "<li>Invalid value or repeated scalar key (<code>?page=1&amp;page=2</code>) → automatic <code>400</code> response before your action runs.</li>\n" ++
       "<li>Array parameters in <code>form</code> style with <code>explode: true</code> (<code>?tag=a&amp;tag=b</code>) decode as an ordered list.</li>\n" ++
       "</ul>"}},
-    Book.Section{"urls", "Building URLs in BSX and Bend", Html.Trusted{
-      "<p>Inside any <code>.bsx</code> view importing the contract as <code>Api</code>, use <code>url(\"...\")</code> in <code>href</code>, <code>action</code>, or <code>hx-*</code> attributes:</p>\n" ++
+    Book.Section{"urls", "Building URLs", Html.Trusted{
+      "<p>In BSX views importing the contract as <code>Api</code>, <code>url(\"...\")</code> is the primary way to build typed links and form targets in <code>href</code>, <code>action</code>, or <code>hx-*</code> attributes:</p>\n" ++
       "<pre><code data-language=\"bsx\">&lt;!-- Path capture --&gt;\n" ++
       "&lt;a href={url(\"/article/{slug}\")}&gt;Read article&lt;/a&gt;\n" ++
       "\n" ++
@@ -194,9 +194,7 @@ def routing_en() -> Book.Chapter:
       "&lt;form method=\"post\" action={url(\"/article/{slug}/favorite\")}&gt;\n" ++
       "  &lt;button type=\"submit\"&gt;Favorite&lt;/button&gt;\n" ++
       "&lt;/form&gt;</code></pre>\n" ++
-      "<p>An optional query variable holding <code>None{}</code> is automatically omitted from the rendered URL. Outside BSX, call the generated builder directly:</p>\n" ++
-      "<pre><code data-language=\"bend\">Api.url_article(slug)\n" ++
-      "Api.url_home(Some{\"bend\"}, None{}, Some{page})</code></pre>"}},
+      "<p>An optional query variable holding <code>None{}</code> is automatically omitted from the rendered URL. For plain Bend code outside BSX, BWF also generates lower-level helpers such as <code>Api.url_article(slug)</code> and <code>Api.url_home(Some{\"bend\"}, None{}, Some{page})</code>.</p>"}},
     Book.Section{"precedence", "Static Paths vs Captures", Html.Trusted{
       "<p>A static segment always takes precedence over a capture at the same position. When <code>/articles/new</code> coexists with <code>/articles/{slug}</code>, exclude <code>new</code> in the capture schema so URL builders can never produce an ambiguous link:</p>\n" ++
       "<pre><code data-language=\"yaml\">name: slug\n" ++
@@ -212,7 +210,6 @@ def routing_en() -> Book.Chapter:
       "<tr><td><code>x-bwf-response-type</code></td><td>PascalCase name (e.g. <code>Feed</code>)</td><td>Names the response family (<code>Api.FeedResponse</code>, <code>Api.Feed200</code>, …)</td></tr>\n" ++
       "<tr><td><code>x-bwf-htmx</code></td><td><code>true</code></td><td>Adds <code>fragment: Bool</code> to the action and generates <code>*Fragment</code> constructors</td></tr>\n" ++
       "<tr><td><code>x-bwf-mcp</code></td><td><code>true</code></td><td>Exposes the operation as an MCP tool on <code>/mcp</code> (requires a JSON success response)</td></tr>\n" ++
-      "<tr><td><code>x-bwf-models</code></td><td>List of schema names (root level)</td><td>Exports named schemas for direct Typed SQL projections (<code>sql as Api.Model</code>)</td></tr>\n" ++
       "</tbody></table>"}},
     Book.Section{"statuses", "Router HTTP Status Codes", Html.Trusted{
       "<table><thead><tr><th scope=\"col\">Status</th><th scope=\"col\">Returned automatically when</th></tr></thead><tbody>\n" ++
@@ -255,8 +252,8 @@ def routing_fr() -> Book.Chapter:
       "<ul>\n" ++
       "<li><code>Api.OnHealth{}</code> — le constructeur d’opération à brancher dans <code>RouteBindings.bend</code>.</li>\n" ++
       "<li><code>Api.HealthResponse</code> et <code>Api.Health200</code> — les variantes de réponse typées.</li>\n" ++
-      "<li><code>Api.url_health()</code> — le constructeur d’URL.</li>\n" ++
-      "</ul>"}},
+      "</ul>\n" ++
+      "<p>Dans les vues BSX qui importent ce contrat sous le nom <code>Api</code>, <code>url(\"/healthz\")</code> est vérifié par rapport à cette route à la compilation.</p>"}},
     Book.Section{"captures", "Paramètres de chemin", Html.Trusted{
       "<p>Déclarez un segment dynamique avec <code>{nom}</code> et son schéma dans <code>parameters</code> :</p>\n" ++
       "<pre><code data-language=\"yaml\">paths:\n" ++
@@ -298,8 +295,8 @@ def routing_fr() -> Book.Chapter:
       "<li>Valeur invalide ou clé scalaire répétée (<code>?page=1&amp;page=2</code>) → réponse <code>400</code> automatique avant l’action.</li>\n" ++
       "<li>Un tableau en style <code>form</code> avec <code>explode: true</code> (<code>?tag=a&amp;tag=b</code>) est décodé en liste ordonnée.</li>\n" ++
       "</ul>"}},
-    Book.Section{"urls", "Construire des URL dans BSX et en Bend", Html.Trusted{
-      "<p>Dans toute vue <code>.bsx</code> qui importe le contrat sous le nom <code>Api</code>, utilisez <code>url(\"...\")</code> dans <code>href</code>, <code>action</code> ou les attributs <code>hx-*</code> :</p>\n" ++
+    Book.Section{"urls", "Construire des URL", Html.Trusted{
+      "<p>Dans les vues BSX qui importent le contrat sous le nom <code>Api</code>, <code>url(\"...\")</code> est la manière principale de construire des liens et cibles de formulaires typés dans <code>href</code>, <code>action</code> ou les attributs <code>hx-*</code> :</p>\n" ++
       "<pre><code data-language=\"bsx\">&lt;!-- Capture de chemin --&gt;\n" ++
       "&lt;a href={url(\"/article/{slug}\")}&gt;Lire l’article&lt;/a&gt;\n" ++
       "\n" ++
@@ -310,9 +307,7 @@ def routing_fr() -> Book.Chapter:
       "&lt;form method=\"post\" action={url(\"/article/{slug}/favorite\")}&gt;\n" ++
       "  &lt;button type=\"submit\"&gt;Favori&lt;/button&gt;\n" ++
       "&lt;/form&gt;</code></pre>\n" ++
-      "<p>Une variable facultative à <code>None{}</code> omet automatiquement sa clé dans l’URL. En Bend pur, appelez directement la fonction générée :</p>\n" ++
-      "<pre><code data-language=\"bend\">Api.url_article(slug)\n" ++
-      "Api.url_home(Some{\"bend\"}, None{}, Some{page})</code></pre>"}},
+      "<p>Une variable facultative à <code>None{}</code> omet automatiquement sa clé dans l’URL. Pour du code Bend pur hors BSX, BWF génère aussi des helpers de plus bas niveau comme <code>Api.url_article(slug)</code> et <code>Api.url_home(Some{\"bend\"}, None{}, Some{page})</code>.</p>"}},
     Book.Section{"precedence", "Segments statiques vs captures", Html.Trusted{
       "<p>Un segment statique a toujours priorité sur une capture au même niveau. Si <code>/articles/new</code> coexiste avec <code>/articles/{slug}</code>, excluez <code>new</code> dans le schéma de <code>slug</code> pour empêcher la construction d’une URL ambiguë :</p>\n" ++
       "<pre><code data-language=\"yaml\">name: slug\n" ++
@@ -328,7 +323,6 @@ def routing_fr() -> Book.Chapter:
       "<tr><td><code>x-bwf-response-type</code></td><td>Nom PascalCase (ex. <code>Feed</code>)</td><td>Nomme la famille de réponses (<code>Api.FeedResponse</code>, <code>Api.Feed200</code>…)</td></tr>\n" ++
       "<tr><td><code>x-bwf-htmx</code></td><td><code>true</code></td><td>Ajoute <code>fragment: Bool</code> à l’action et génère les variantes <code>*Fragment</code></td></tr>\n" ++
       "<tr><td><code>x-bwf-mcp</code></td><td><code>true</code></td><td>Expose aussi l’opération comme outil MCP sur <code>/mcp</code> (succès JSON requis)</td></tr>\n" ++
-      "<tr><td><code>x-bwf-models</code></td><td>Liste de schémas (racine)</td><td>Exporte des modèles nommés pour les projections Typed SQL (<code>sql as Api.Modele</code>)</td></tr>\n" ++
       "</tbody></table>"}},
     Book.Section{"statuses", "Codes HTTP gérés par le routeur", Html.Trusted{
       "<table><thead><tr><th scope=\"col\">Statut</th><th scope=\"col\">Renvoyé automatiquement lorsque</th></tr></thead><tbody>\n" ++
