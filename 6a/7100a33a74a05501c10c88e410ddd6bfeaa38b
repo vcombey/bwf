@@ -1,0 +1,19 @@
+guide/View.bsx
+  s_bcad3db255fadd::t_86085e35064bc6 22
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "6a7100a33a74a05501c10c88e410ddd6bfeaa38b",
+  "prompts": {},
+  "sessions": {
+    "s_bcad3db255fadd": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a25134-6cc8-7ea0-9a5c-a102fd235ff9",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "vcombey <vincent.combey@gmail.com>"
+    }
+  }
+}
