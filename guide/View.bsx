@@ -19,7 +19,7 @@ def layout(+french: Bool, path: String, +query: String, title: String, body: Htm
     <head>
       <meta charset="utf-8" />
       <meta name="viewport" content="width=device-width, initial-scale=1" />
-      <link rel="icon" href="data:," />
+      <link rel="icon" href={Static.asset_path("singularity/mark.png")} />
       <title>{title ++ " · Bwf"}</title>
       <link rel="stylesheet" href={Static.asset_path("guide.css")} />
       {Htmx.assets()}
