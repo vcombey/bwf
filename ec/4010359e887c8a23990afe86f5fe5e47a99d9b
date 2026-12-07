@@ -1,0 +1,16 @@
+guide/Chapters/CoreConcepts.bsx
+  h_39ce90a04346de 142-143,185-186,197,255-256,298-299,310
+guide/Chapters/GoingFurtherSql.bsx
+  h_39ce90a04346de 44-50,61,130-136,147
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "ec4010359e887c8a23990afe86f5fe5e47a99d9b",
+  "prompts": {},
+  "humans": {
+    "h_39ce90a04346de": {
+      "author": "vcombey <vincent.combey@gmail.com>"
+    }
+  }
+}
