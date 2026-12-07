@@ -2,6 +2,7 @@ import Base
 import ./Parser.bend as P
 import ./Scope.bend as Scope
 import ./Forms.bend as Forms
+import ./Urls.bend as Urls
 import ./Entities.bend as Entities
 import ../Tooling/Document.bend as Doc
 import ../Tooling/Syntax.bend as Lex
@@ -9,7 +10,7 @@ import ../../libs/json/Json.bend as Json
 import ../../libs/http/Text.bend as Text
 
 type View is Data:
-  View{source: String, funcs: List<&2, Json.Json>, scopes: List<&2, Json.Json>, routes: Json.Json, entities: Json.Json}
+  View{source: String, funcs: List<&2, Json.Json>, scopes: List<&2, Json.Json>, routes: Json.Json, entities: Json.Json, rewrite_urls: Bool}
 
 type Mode is Data:
   Code{begin: Nat, limit: Nat}
@@ -29,13 +30,22 @@ def ResultOf(-A: Data) -> Type:
 
 def source(view: View) -> String:
   match view:
-    case View{text, _, _, _, _}: text
+    case View{text, _, _, _, _, _}: text
 
 def section(+view: View, +begin: Nat, end: Nat) -> String:
   String.take(String.drop(source(view),begin), Nat.sub(end,begin))
 
 def plain(code: String) -> ResultOf(Piece):
   Done{Piece{code,[]}}
+
+def no_urls(view: View) -> View:
+  match view:
+    case View{text, funcs, scopes, routes, entities, _}: View{text, funcs, scopes, routes, entities, False{}}
+
+def rewritten(result: Urls.ResultOf(String)) -> ResultOf(Piece):
+  match result:
+    case Done{code}: plain(code)
+    case Fail{Urls.At{pos, msg}}: Fail{At{pos, msg}}
 
 def count_newlines(text: String) -> Nat:
   match text:
@@ -54,13 +64,20 @@ def separator(mode: Mode) -> String:
     case Code{_,_}: ""
     case Children{}: ", "
 
-def raw(mode: Mode, view: View, start: Nat, end: Nat) -> ResultOf(Piece):
+def raw(mode: Mode, +view: View, start: Nat, end: Nat) -> ResultOf(Piece):
   match mode:
     case Children{}: plain("")
-    case Code{begin,limit}: plain(section(view, Nat.max(start,begin), Nat.min(end,limit)))
+    case Code{begin,limit}:
+      View{_,_,_,+routes,_,+active} = view
+      +from = Nat.max(start,begin)
+      +to = Nat.min(end,limit)
+      +text = section(view, from, to)
+      Lex.select(ResultOf(Piece), active && Nat.is_lt(from, to),
+        _ => rewritten(Urls.rewrite(text, from, routes)),
+        _ => plain(text))
 
 def text_node(+view: View, start: Nat, end: Nat) -> ResultOf(Piece):
-  View{_,_,_,_,entities} = view
+  View{_,_,_,_,entities,_} = view
   +value = section(view,start,end)
   Lex.select(ResultOf(Piece), String.is_empty(String.trim(value)) && String.contains(value,"\n"),
     _ => plain(""), _ => plain("Html.Text{" ++ String.quote(Entities.decode(value,entities)) ++ "}"))
@@ -95,7 +112,7 @@ def hole(piece: Piece, end: Nat) -> ResultOf(Piece):
 
 def child_expression(piece: Piece, view: View, position: Nat, explicit: Bool, +form: Json.Json) -> Piece:
   Piece{+value,calls} = piece
-  View{source,+funcs,scopes,_,_} = view
+  View{source,+funcs,scopes,_,_,_} = view
   +html = explicit || Scope.expression(value, Scope.variables(scopes,position,source,funcs),funcs)
   +func = Scope.callee(String.trim_start(String.drop(value,1n)))
   more = Text.choose(List<&2,Json.Json>, html && Doc.exists(form) && Doc.contains(funcs,func),
@@ -119,7 +136,7 @@ def tag_code(+name: String, +empty: Bool, fields: Fields, link: Forms.Link, chil
 
 def routes(view: View) -> Json.Json:
   match view:
-    case View{_,_,_,r,_}: r
+    case View{_,_,_,r,_,_}: r
 
 def checked(name: String, fields: Fields, form: Json.Json, view: View, pos: Nat) -> ResultOf(Forms.Link):
   Fields{attrs,_} = fields
@@ -128,6 +145,24 @@ def checked(name: String, fields: Fields, form: Json.Json, view: View, pos: Nat)
 def nested_form(+name: String, parent: Json.Json, link: Forms.Link) -> Json.Json:
   Forms.Link{_,_,route} = link
   Text.choose(Json.Json, String.eq(String.to_lower(name),"form"), route,parent)
+
+def direct_url(+text: String) -> Bool:
+  +trimmed = String.trim(text)
+  +after_name = Lex.rest(Lex.token(Lex.Cursor{String.drop(trimmed, 3n), 3n}, Lex.Horizontal{}))
+  Lex.select(Bool, String.starts_with(trimmed, "url") && Lex.begins(after_name, "("),
+    _ => Scope.closing(Lex.balanced("(", ")", 1n, Lex.advance(after_name, 1n))),
+    _ => False{})
+
+def single_raw_url(nodes: List<&2, P.Node>, view: View) -> Bool:
+  match nodes:
+    case P.Raw{start, end} <> Nil{}: direct_url(section(view, start, end))
+    case _: False{}
+
+def typed_attr(+tag: String, +key: String, nodes: List<&2, P.Node>, view: View) -> Bool:
+  +target = Forms.attribute(String.to_lower(tag))
+  Lex.select(Bool, Bool.not(String.is_empty(target)) && String.eq(String.to_lower(key), target),
+    _ => single_raw_url(nodes, view),
+    _ => False{})
 
 @unsafe
 def render(nodes: List<&2,P.Node>, +mode: Mode, +view: View, +form: Json.Json) -> ResultOf(Piece):
@@ -144,28 +179,31 @@ def expression(nodes: List<&2,P.Node>, +view: View, form: Json.Json, end: Nat) -
     inside : Piece <- render(nodes,Code{0n,String.length(source(view))},view,form)
     hole(inside,end)
 
-def attr_value(children: List<&2,P.Node>, view: View, form: Json.Json, name: String) -> ResultOf(Piece):
+def attr_value(children: List<&2,P.Node>, +view: View, +form: Json.Json, tag: String, +name: String) -> ResultOf(Piece):
   match children:
     case Nil{}: plain(String.quote(name))
     case P.Static{+start,end} <> _:
-      View{text,_,_,_,entities} = view
+      View{text,_,_,_,entities,_} = view
       plain(String.quote(Entities.decode(String.take(String.drop(text,start),Nat.sub(end,start)),entities)))
-    case P.Hole{_,end,_,nodes} <> _: expression(nodes,view,form,end)
+    case P.Hole{_,+end,_,+nodes} <> _:
+      Lex.select(ResultOf(Piece), typed_attr(tag, name, nodes, view),
+        _ => expression(nodes, no_urls(view), form, end),
+        _ => expression(nodes, view, form, end))
     case _: Fail{At{0n,"Invalid BSX attribute"}}
 
-def attributes(nodes: List<&2,P.Node>, +view: View, +form: Json.Json) -> ResultOf(Fields):
+def attributes(nodes: List<&2,P.Node>, +view: View, +form: Json.Json, +tag: String) -> ResultOf(Fields):
   match nodes:
     case Nil{}: Done{Fields{[],[]}}
     case P.Attribute{+key,value} <> rest:
       do Result<&2,&2,Error,Fields>:
-        field : Piece <- attr_value(value,view,form,key)
-        tail : Fields <- attributes(rest,view,form)
+        field : Piece <- attr_value(value,view,form,tag,key)
+        tail : Fields <- attributes(rest,view,form,tag)
         return attribute(field,key,tail)
     case _: Fail{At{0n,"Invalid BSX attribute list"}}
 
 def element(+view: View, +form: Json.Json, +name: String, at: Nat, empty: Bool, attrs: List<&2,P.Node>, children: List<&2,P.Node>) -> ResultOf(Piece):
   do Result<&2,&2,Error,Piece>:
-    +fields : Fields <- attributes(attrs,view,form)
+    +fields : Fields <- attributes(attrs,view,form,name)
     +link : Forms.Link <- checked(name,fields,form,view,at)
     body : Piece <- render(children,Children{},view,nested_form(name,form,link))
     return tag_code(name,empty,fields,link,body)

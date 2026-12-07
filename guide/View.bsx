@@ -42,14 +42,14 @@ def layout(+french: Bool, path: String, +query: String, title: String, body: Htm
 
 def chapter_link(french: Bool, ch: Book.Chapter) -> Html.Html:
   Book.Chapter{slug, title, _, _} = ch
-  <a href={localized(french, Api.url_chapter(slug))}>{title}</a>
+  <a href={localized(french, url("/chapitres/{slug}"))}>{title}</a>
 
 def nav_links(chapters: List<&2, Book.Chapter>, +active: String, +french: Bool) -> Html.Html:
   match chapters:
     case Nil{}: <></>
     case Book.Chapter{+slug, title, _, _} <> rest:
       current = Text.choose(String, String.eq(Api.encode_ChapterSlugSegment(slug), active), "page", "false")
-      <><li><a aria-current={current} href={localized(french, Api.url_chapter(slug))}>{title}</a></li>{nav_links(rest, active, french)}</>
+      <><li><a aria-current={current} href={localized(french, url("/chapitres/{slug}"))}>{title}</a></li>{nav_links(rest, active, french)}</>
 
 def groups(parts: List<&2, Book.Part>, +active: String, +french: Bool) -> Html.Html:
   match parts:
@@ -75,7 +75,7 @@ def frame(+french: Bool, active: String, content: Html.Html, aside: Html.Html) -
 
 def entry_item(french: Bool, ch: Book.Chapter) -> Html.Html:
   Book.Chapter{slug, title, intro, _} = ch
-  <li><a href={localized(french, Api.url_chapter(slug))}>{title}</a><p>{intro}</p></li>
+  <li><a href={localized(french, url("/chapitres/{slug}"))}>{title}</a><p>{intro}</p></li>
 
 def entries(chapters: List<&2, Book.Chapter>, +french: Bool) -> Html.Html:
   match chapters:
@@ -146,7 +146,7 @@ def read_chapter(+french: Bool, ch: Book.Chapter, prev: Maybe<&2, Book.Chapter>,
       {neighbor(french, Catalog.label(french, "Next", "Suivant"), next)}
     </nav></> : Html.Html}
   +toc = Catalog.label(french, "On this page", "Dans ce chapitre")
-  layout(french, Api.url_chapter(slug), "", title,
+  layout(french, url("/chapitres/{slug}"), "", title,
     frame(french, Api.encode_ChapterSlugSegment(slug), content,
       <nav aria-label={toc}><h2>{toc}</h2><ul>{outline(items)}</ul></nav>))
 
@@ -199,7 +199,7 @@ def section_match(+term: String, items: List<&2, Book.Section>) -> Maybe<&2, Str
 
 def result_link(french: Bool, ch: Book.Chapter, anchor: String) -> Html.Html:
   Book.Chapter{slug, title, intro, _} = ch
-  <li><a href={localized(french, Api.url_chapter(slug)) ++ anchor}>{title}</a><p>{intro}</p></li>
+  <li><a href={localized(french, url("/chapitres/{slug}")) ++ anchor}>{title}</a><p>{intro}</p></li>
 
 def add_result(french: Bool, title_match: Bool, section: Maybe<&2, String>, ch: Book.Chapter, rest: List<&2, Html.Html>) -> List<&2, Html.Html>:
   match title_match section:
@@ -245,7 +245,7 @@ def static_results(+french: Bool, chapters: List<&2, Book.Chapter>) -> List<&2, 
     case Nil{}: []
     case Book.Chapter{+slug, +title, +intro, sections} <> rest:
       text = Api.encode_ChapterSlugSegment(slug) ++ " " ++ title ++ " " ++ intro ++ section_text(sections)
-      <li data-search-text={text}><a href={localized(french, Api.url_chapter(slug))}>{title}</a><p>{intro}</p></li> <> static_results(french, rest)
+      <li data-search-text={text}><a href={localized(french, url("/chapitres/{slug}"))}>{title}</a><p>{intro}</p></li> <> static_results(french, rest)
 
 def static_search(+french: Bool) -> Html.Html:
   +title = Catalog.label(french, "Search", "Recherche")

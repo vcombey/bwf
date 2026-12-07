@@ -1,6 +1,8 @@
 import Base
 import ./Parser.bend as P
 import ./Render.bend as R
+import ./Forms.bend as Forms
+import ./Urls.bend as Urls
 import ./Scope.bend as Scope
 import ../Tooling/Document.bend as Doc
 import ../Tooling/Syntax.bend as Lex
@@ -21,7 +23,9 @@ def parsed(result: P.Parsed, +path: String, +source: String, +meta: Json.Json, e
   match result:
     case P.Invalid{at,msg}: issue(Module,path,source,at,msg)
     case P.Parsed{nodes,_}:
-      view : R.View = R.View{source,Doc.items(Doc.get(meta,"functions")),Doc.items(Doc.get(meta,"scopes")),Doc.get(meta,"routes"),entities}
+      +routes = Doc.get(meta,"routes")
+      +rewrite_urls = Bool.not(Forms.no_routes(routes)) && Bool.not(Urls.shadowed(source))
+      view : R.View = R.View{source,Doc.items(Doc.get(meta,"functions")),Doc.items(Doc.get(meta,"scopes")),routes,entities,rewrite_urls}
       do IO<Module>:
         return Module{path,nodes,view,Doc.get(meta,"components"),Doc.get(meta,"imports")}
 

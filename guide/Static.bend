@@ -13,7 +13,7 @@ def chapter_paths(+french: Bool, chapters: List<&2, Book.Chapter>) -> List<&2, S
   match chapters:
     case Nil{}: []
     case Book.Chapter{slug, _, _, _} <> rest:
-      View.localized(french, Api.url_chapter(slug)) <> chapter_paths(french, rest)
+      View.localized(french, url("/chapitres/{slug}")) <> chapter_paths(french, rest)
 
 def paths() -> List<&2, String>:
   List.append(&2, String, ["/", "/guide", "/fr/guide", "/recherche", "/fr/recherche", "/openapi-preview"],

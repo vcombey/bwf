@@ -73,12 +73,15 @@ def cards(rows: List<&2, Api.ArticleView>, +signed_in: Bool, fuel: Nat) -> Html.
     case row <> rest 1n+n: <>{card(row, signed_in)}{cards(rest, signed_in, n)}</>
     case _ _: <></>
 
-def page_url(destination: Api.Destination, number: Api.PageNumber) -> String:
+def page_url_at(destination: Api.Destination, +page: Maybe<&2, Api.PageNumber>) -> String:
   match destination:
-    case Api.ToHome{tag, filter, _}: Api.url_home(tag, filter, Some{number})
-    case Api.ToProfile{username, _}: Api.url_profile(username, Some{number})
-    case Api.ToProfileFavorites{username, _}: Api.url_profileFavorites(username, Some{number})
+    case Api.ToHome{tag, filter, _}: url("/?{tag}&feed={filter}&{page}")
+    case Api.ToProfile{username, _}: url("/profile/{username}?{page}")
+    case Api.ToProfileFavorites{username, _}: url("/profile/{username}/favorites?{page}")
     case other: Api.location(other)
+
+def page_url(destination: Api.Destination, number: Api.PageNumber) -> String:
+  page_url_at(destination, Some{number})
 
 def page_link(destination: Api.Destination, page: U32, number: Result<&2, &2, String, Api.PageNumber>, label: String) -> Html.Html:
   match number:

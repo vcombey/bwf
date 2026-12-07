@@ -183,18 +183,21 @@ def routing_en() -> Book.Chapter:
       "<li>Array parameters in <code>form</code> style with <code>explode: true</code> (<code>?tag=a&amp;tag=b</code>) decode as an ordered list.</li>\n" ++
       "</ul>"}},
     Book.Section{"urls", "Building URLs", Html.Trusted{
-      "<p>In BSX views importing the contract as <code>Api</code>, <code>url(\"...\")</code> is the primary way to build typed links and form targets in <code>href</code>, <code>action</code>, or <code>hx-*</code> attributes:</p>\n" ++
+      "<p>In any <code>.bsx</code> or <code>.bend</code> module that imports your OpenAPI contract, <code>url(\"...\")</code> builds compile-time-checked URLs in both BSX attributes and plain Bend expressions:</p>\n" ++
       "<pre><code data-language=\"bsx\">&lt;!-- Path capture --&gt;\n" ++
       "&lt;a href={url(\"/article/{slug}\")}&gt;Read article&lt;/a&gt;\n" ++
       "\n" ++
       "&lt;!-- Query shorthand: {page} matches key \"page\"; tag={selected} maps a local variable --&gt;\n" ++
       "&lt;a href={url(\"/?{page}&amp;tag={selected}\")}&gt;Next page&lt;/a&gt;\n" ++
       "\n" ++
-      "&lt;!-- POST form: BWF verifies POST exists on this path --&gt;\n" ++
+      "&lt;!-- POST form: BWF verifies POST exists on this path and checks every form field --&gt;\n" ++
       "&lt;form method=\"post\" action={url(\"/article/{slug}/favorite\")}&gt;\n" ++
       "  &lt;button type=\"submit\"&gt;Favorite&lt;/button&gt;\n" ++
       "&lt;/form&gt;</code></pre>\n" ++
-      "<p>An optional query variable holding <code>None{}</code> is automatically omitted from the rendered URL. For plain Bend code outside BSX, BWF also generates lower-level helpers such as <code>Api.url_article(slug)</code> and <code>Api.url_home(Some{\"bend\"}, None{}, Some{page})</code>.</p>"}},
+      "<p>Outside BSX tag attributes—inside helper functions, plain <code>.bend</code> modules, or nested attribute expressions—<code>url(\"...\")</code> resolves <code>GET</code> routes with the exact same compile-time path and query checks:</p>\n" ++
+      "<pre><code data-language=\"bend\">def page_url(tag: Maybe&lt;&amp;2, String&gt;, filter: Maybe&lt;&amp;2, Api.FeedFilter&gt;, page: Maybe&lt;&amp;2, Api.PageNumber&gt;) -&gt; String:\n" ++
+      "  url(\"/?{tag}&amp;feed={filter}&amp;{page}\")</code></pre>\n" ++
+      "<p>An optional query variable holding <code>None{}</code> is automatically omitted from the rendered URL. Non-<code>GET</code> mutations stay on BSX <code>&lt;form method=\"post\" action={url(\"...\")}&gt;</code> attributes where BWF also validates form controls.</p>"}},
     Book.Section{"precedence", "Static Paths vs Captures", Html.Trusted{
       "<p>A static segment always takes precedence over a capture at the same position. When <code>/articles/new</code> coexists with <code>/articles/{slug}</code>, exclude <code>new</code> in the capture schema so URL builders can never produce an ambiguous link:</p>\n" ++
       "<pre><code data-language=\"yaml\">name: slug\n" ++
@@ -296,18 +299,21 @@ def routing_fr() -> Book.Chapter:
       "<li>Un tableau en style <code>form</code> avec <code>explode: true</code> (<code>?tag=a&amp;tag=b</code>) est décodé en liste ordonnée.</li>\n" ++
       "</ul>"}},
     Book.Section{"urls", "Construire des URL", Html.Trusted{
-      "<p>Dans les vues BSX qui importent le contrat sous le nom <code>Api</code>, <code>url(\"...\")</code> est la manière principale de construire des liens et cibles de formulaires typés dans <code>href</code>, <code>action</code> ou les attributs <code>hx-*</code> :</p>\n" ++
+      "<p>Dans tout module <code>.bsx</code> ou <code>.bend</code> qui importe votre contrat OpenAPI, <code>url(\"...\")</code> construit des URL vérifiées à la compilation aussi bien dans les attributs BSX que dans les expressions Bend ordinaires :</p>\n" ++
       "<pre><code data-language=\"bsx\">&lt;!-- Capture de chemin --&gt;\n" ++
       "&lt;a href={url(\"/article/{slug}\")}&gt;Lire l’article&lt;/a&gt;\n" ++
       "\n" ++
       "&lt;!-- Query : {page} reprend la variable du même nom, tag={selected} associe une autre variable --&gt;\n" ++
       "&lt;a href={url(\"/?{page}&amp;tag={selected}\")}&gt;Page suivante&lt;/a&gt;\n" ++
       "\n" ++
-      "&lt;!-- Formulaire POST : BWF vérifie que POST est déclaré sur ce chemin --&gt;\n" ++
+      "&lt;!-- Formulaire POST : BWF vérifie que POST est déclaré sur ce chemin et contrôle chaque champ --&gt;\n" ++
       "&lt;form method=\"post\" action={url(\"/article/{slug}/favorite\")}&gt;\n" ++
       "  &lt;button type=\"submit\"&gt;Favori&lt;/button&gt;\n" ++
       "&lt;/form&gt;</code></pre>\n" ++
-      "<p>Une variable facultative à <code>None{}</code> omet automatiquement sa clé dans l’URL. Pour du code Bend pur hors BSX, BWF génère aussi des helpers de plus bas niveau comme <code>Api.url_article(slug)</code> et <code>Api.url_home(Some{\"bend\"}, None{}, Some{page})</code>.</p>"}},
+      "<p>Hors attributs de balises BSX — dans des fonctions auxiliaires, des modules <code>.bend</code> ordinaires ou des expressions imbriquées — <code>url(\"...\")</code> résout les routes <code>GET</code> avec les mêmes vérifications de chemin et de query à la compilation :</p>\n" ++
+      "<pre><code data-language=\"bend\">def page_url(tag: Maybe&lt;&amp;2, String&gt;, filter: Maybe&lt;&amp;2, Api.FeedFilter&gt;, page: Maybe&lt;&amp;2, Api.PageNumber&gt;) -&gt; String:\n" ++
+      "  url(\"/?{tag}&amp;feed={filter}&amp;{page}\")</code></pre>\n" ++
+      "<p>Une variable facultative à <code>None{}</code> omet automatiquement sa clé dans l’URL. Les mutations hors <code>GET</code> restent sur les attributs BSX <code>&lt;form method=\"post\" action={url(\"...\")}&gt;</code>, où BWF vérifie également les champs du formulaire.</p>"}},
     Book.Section{"precedence", "Segments statiques vs captures", Html.Trusted{
       "<p>Un segment statique a toujours priorité sur une capture au même niveau. Si <code>/articles/new</code> coexiste avec <code>/articles/{slug}</code>, excluez <code>new</code> dans le schéma de <code>slug</code> pour empêcher la construction d’une URL ambiguë :</p>\n" ++
       "<pre><code data-language=\"yaml\">name: slug\n" ++
