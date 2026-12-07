@@ -1,0 +1,236 @@
+README.md
+  h_39ce90a04346de 9,29
+docs/adr/0001-htmx.md
+  h_39ce90a04346de 5
+docs/adr/0007-reponses-erreur-du-framework.md
+  h_39ce90a04346de 3
+docs/adr/0013-erreurs-de-champ-en-html.md
+  h_39ce90a04346de 3
+docs/auto-refresh.md
+  h_39ce90a04346de 60,99
+docs/controller.md
+  h_39ce90a04346de 5,7,9-12,15,18-24,27-35,46,52,58,60,62,72,78,85,94,97,99,108,112,119,127,129,135,150,152
+docs/development.md
+  h_39ce90a04346de 39,49,103,128,145,149-151,156,182,194,215,309,352
+docs/journal-benchmarks.md
+  h_39ce90a04346de 21
+docs/openapi-compatibility.md
+  h_39ce90a04346de 24
+docs/routing-research.md
+  h_39ce90a04346de 3,54,72,82,84,90,98,105,111,117,119,125,129,131,152,154,156
+docs/translations.md
+  h_39ce90a04346de 24,39,55
+examples/canonical/LAWS.bend
+  h_39ce90a04346de 5-8,13,26,28,30,35,38-39,116,121
+examples/canonical/Model/Article/Draft.bend
+  h_39ce90a04346de 4,9-21,23-25
+examples/canonical/PROOF.bend
+  h_39ce90a04346de 4,25-26,95-99,101-107
+examples/canonical/View/Article.bend
+  h_39ce90a04346de 5
+examples/canonical/View/Editor.bend
+  h_39ce90a04346de 4,11,36,41,44-51
+examples/canonical/View/Home.bend
+  h_39ce90a04346de 5
+examples/canonical/View/Profile.bend
+  h_39ce90a04346de 5
+examples/canonical/main.bend
+  h_39ce90a04346de 3-4,6,10-31,36
+examples/canonical/openapi.yaml
+  h_39ce90a04346de 137,210-211,216-217,221,299-300,319-323,336-342,394,619-625,694
+examples/canonical/routes/article/_slug/comments/delete/post.bend
+  h_39ce90a04346de 2
+examples/canonical/routes/article/_slug/comments/post.bend
+  h_39ce90a04346de 2,7,10-11,51,57-66
+examples/canonical/routes/article/_slug/delete/post.bend
+  h_39ce90a04346de 2
+examples/canonical/routes/article/_slug/favorite/post.bend
+  h_39ce90a04346de 2
+examples/canonical/routes/article/_slug/get.bend
+  h_39ce90a04346de 2,5,13
+examples/canonical/routes/article/_slug/unfavorite/post.bend
+  h_39ce90a04346de 2
+examples/canonical/routes/articles/_address/get.bend
+  h_39ce90a04346de 5
+examples/canonical/routes/articles/_slug/delete/post.bend
+  h_39ce90a04346de 2,4
+examples/canonical/routes/articles/new/get.bend
+  h_39ce90a04346de 4
+examples/canonical/routes/articles/post.bend
+  h_39ce90a04346de 5-6,23-35,39-40,43,53-58
+examples/canonical/routes/docs/get.bend
+  h_39ce90a04346de 3,6
+examples/canonical/routes/editor/_slug/get.bend
+  h_39ce90a04346de 6
+examples/canonical/routes/editor/_slug/post.bend
+  h_39ce90a04346de 2,4-5,9,11,13-14,16,19-20,22-26,29-31,34-35,37,46-51
+examples/canonical/routes/editor/get.bend
+  h_39ce90a04346de 2,4
+examples/canonical/routes/get.bend
+  h_39ce90a04346de 2,5,7,9-10
+examples/canonical/routes/login/get.bend
+  h_39ce90a04346de 2,4
+examples/canonical/routes/login/post.bend
+  h_39ce90a04346de 2-3
+examples/canonical/routes/profile/_username/favorites/get.bend
+  h_39ce90a04346de 2,4
+examples/canonical/routes/profile/_username/follow/post.bend
+  h_39ce90a04346de 2
+examples/canonical/routes/profile/_username/get.bend
+  h_39ce90a04346de 2-3,7,10-11
+examples/canonical/routes/profile/_username/unfollow/post.bend
+  h_39ce90a04346de 2
+examples/canonical/routes/register/get.bend
+  h_39ce90a04346de 2,4
+examples/canonical/routes/register/post.bend
+  h_39ce90a04346de 2,9-10,56,63-69
+examples/canonical/routes/settings/get.bend
+  h_39ce90a04346de 2,5
+examples/canonical/routes/settings/post.bend
+  h_39ce90a04346de 2,8
+guide/Catalog.bend
+  h_39ce90a04346de 3-11,37
+guide/Chapters/Database.bend
+  h_39ce90a04346de 33,42,64,69
+guide/Chapters/English.bend
+  h_39ce90a04346de 12-14,30,40,42,49,55-56,59,66,90,92,118,126-128,130,142-143,145-146,149,157,163,168,178,183,190,205,211,241-242,251-252,257,283,285,307,365,432,448-449,458,482,485,494,506,520,535,543,553,574-576,595,608,611-612,627,631
+guide/Chapters/Features.bend
+  h_39ce90a04346de 22
+guide/Chapters/Frontend.bend
+  h_39ce90a04346de 16-17,34-35,63,114,128,134,151-153,159,162
+guide/Chapters/GettingStarted.bend
+  h_39ce90a04346de 25,39,41-42,61,67,79-80,83,87-89
+guide/Chapters/JournalTutorial.bend
+  h_39ce90a04346de 24-25,29,33,37,41,49,52,70-71,75,79,83,87,95,98
+guide/Chapters/Operations.bend
+  h_39ce90a04346de 12
+guide/Chapters/ReferenceExtras.bend
+  h_39ce90a04346de 23,36,38-39,43-44,48,84,130-131,138,140,149,164,193-194,203-204,209,271
+guide/Chapters/Web.bend
+  h_39ce90a04346de 24-26,47-49,52,58-60,62-63,73,76-77,82,84,96-97,117
+guide/HtmxDemo.bend
+  h_39ce90a04346de 5,7-8
+guide/JournalProof.bend
+  h_39ce90a04346de 16,19,21
+guide/Landing.bend
+  h_39ce90a04346de 5,7-10,79,247
+guide/Main.bend
+  h_39ce90a04346de 8-11
+guide/OpenApiDemo.bend
+  h_39ce90a04346de 7,48,56,72,82,85,90,92
+guide/Static.bend
+  h_39ce90a04346de 8,10
+guide/TranslationDemo.bend
+  h_39ce90a04346de 32
+guide/View.bend
+  h_39ce90a04346de 92-93,199
+libs/html/Html.bend
+  h_39ce90a04346de 11-63
+scripts/Compiler/Main.bend
+  h_39ce90a04346de 52,61
+scripts/Driver/Main.bend
+  h_39ce90a04346de 38-42,48
+scripts/Driver/Options.bend
+  h_39ce90a04346de 8,10,16
+scripts/Driver/Tests.bend
+  h_39ce90a04346de 84
+scripts/HtmlSyntax/Forms.bend
+  h_39ce90a04346de 2,40-84,91,93,186-212,233,246-275,277-297
+scripts/HtmlSyntax/Main.bend
+  h_39ce90a04346de 23,38
+scripts/HtmlSyntax/Parser.bend
+  h_39ce90a04346de 144,149-163
+scripts/HtmlSyntax/Project.bend
+  h_39ce90a04346de 24,98,124
+scripts/HtmlSyntax/Render.bend
+  h_39ce90a04346de 12,32,63,98-101,111-127,129-140,142,147,153-154,156-158,179,182,192-283,285,288-292,302,305-306,308
+scripts/HtmlSyntax/Scope.bend
+  h_39ce90a04346de 44,55-63,69
+scripts/NativeBuild/Inputs.bend
+  h_39ce90a04346de 22,32-38,83
+scripts/OpenApi/App.bend
+  h_39ce90a04346de 1-192
+scripts/OpenApi/Main.bend
+  h_39ce90a04346de 8-9,50-55,60-103,223-224
+scripts/OpenApi/Parameters.bend
+  h_39ce90a04346de 56-69,86,91-94,115,120-129,154
+scripts/OpenApi/Paths.bend
+  h_39ce90a04346de 92,96,120-121
+scripts/OpenApi/Responses.bend
+  h_39ce90a04346de 46,53,165-167
+scripts/OpenApi/Sync.bend
+  h_39ce90a04346de 1-149
+scripts/OpenApiCode/Bindings.bend
+  h_39ce90a04346de 9,29,52,78-79,92
+scripts/OpenApiCode/Routes.bend
+  h_39ce90a04346de 131-143
+scripts/OpenApiCode/Scalar.bend
+  h_39ce90a04346de 107-114,116,130
+scripts/SqlSyntax/Graph.bend
+  h_39ce90a04346de 6,23,37,40,97-112,122
+scripts/SqlSyntax/Plan.bend
+  h_39ce90a04346de 20,23-24,51,53
+scripts/SqlSyntax/Views.bend
+  h_39ce90a04346de 22-25,29,31,105,108
+scripts/Stage/Main.bend
+  h_39ce90a04346de 13-14,36-47,52-53,55-58,176
+scripts/Stage/Sources.bend
+  h_39ce90a04346de 19-21,23,32-35,69
+scripts/Tooling/FrameworkImports.bend
+  h_39ce90a04346de 20-22
+scripts/bwf-compile
+  h_39ce90a04346de 20-22
+scripts/new-project.mjs
+  h_39ce90a04346de 23
+src/Bwf/Form.bend
+  h_39ce90a04346de 12-34,147-148,202-205
+src/Bwf/Htmx.bend
+  h_39ce90a04346de 7-11
+src/Bwf/SwaggerUi.bend
+  h_39ce90a04346de 7-19
+src/Bwf/bwf-htmx.mjs
+  h_39ce90a04346de 6-66
+static/guide-syntax.mjs
+  h_39ce90a04346de 24,74,99,102
+templates/application/README.md
+  h_39ce90a04346de 15-19
+templates/application/main.bend
+  h_39ce90a04346de 2-4,7-11,14
+templates/application/routes/get.bend
+  h_39ce90a04346de 3,8-10
+templates/application/static.bend
+  h_39ce90a04346de 2,4,7
+tests/DevReload/Bench.bend
+  h_39ce90a04346de 39,106,110,264-265
+tests/DevReload/Main.bend
+  h_39ce90a04346de 81,101-102
+tests/Html.bend
+  h_39ce90a04346de 4,28-29
+tests/LiveViews.bend
+  h_39ce90a04346de 4
+tests/OpenApiFuzz/Routes.bend
+  h_39ce90a04346de 6
+tests/OpenApiTests/Urls.bend
+  h_39ce90a04346de 37-46,53-56,91,93,105-116
+tests/OpenApiTests/form-controls.fixture.bend
+  h_39ce90a04346de 1-31
+tests/OpenApiTests/form-controls.yaml
+  h_39ce90a04346de 1-23
+tests/SqlModels/Article.bend.in
+  h_39ce90a04346de 2
+tests/SqlModels/Main.bend
+  h_39ce90a04346de 94-95,116
+tests/form_contract_browser.js
+  h_39ce90a04346de 1-99
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "4bc3690e2c24cde42dd9682ef21c4ad4dccb4333",
+  "prompts": {},
+  "humans": {
+    "h_39ce90a04346de": {
+      "author": "vcombey <vincent.combey@gmail.com>"
+    }
+  }
+}
