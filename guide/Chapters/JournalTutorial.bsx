@@ -11,10 +11,10 @@ def json_command() -> Html.Html:
   <pre><code data-language="shell">{"curl -i -H 'Accept: application/json' \"$ARTICLE_URL\""}</code></pre>
 
 def journal() -> Book.Chapter:
-  Book.Chapter{Api.ChapterSlugSegment{"journal", Unit{}}, "Publish an article in the Journal",
-    "Use one regular browser window for Camille and a private window for Lou. Camille will publish an article about her keyboard, and Lou will follow the author and join the discussion. The separate sessions let you see which controls belong to the author and which ones another reader can use.", [
+  Book.Chapter{Api.ChapterSlugSegment{"journal", Unit{}}, "Your First Project",
+    "Run and modify the Journal RealWorld app: publish articles, follow authors, join discussions, and trace every request across BSX, controllers, and Typed SQL.", [
     Book.Section{"atelier", "Get the Journal running", <>
-      <p>Install the <a href="/chapitres/installation#outils">Bwf build tools</a>. The Journal also uses PostgreSQL, libpq and OpenSSL. On macOS with Homebrew, run <code>brew install libpq openssl@3 postgresql@18</code>, then <code>export BWF_PG_BIN="$(brew --prefix postgresql@18)/bin"</code>. On Debian or Ubuntu, use <code>sudo apt install postgresql libpq-dev libssl-dev</code>.</p>
+      <p>Install the <a href="/chapitres/installation#prerequisites">Bwf build tools</a>. The Journal also uses PostgreSQL, libpq and OpenSSL. On macOS with Homebrew, run <code>brew install libpq openssl@3 postgresql@18</code>, then <code>export BWF_PG_BIN="$(brew --prefix postgresql@18)/bin"</code>. On Debian or Ubuntu, use <code>sudo apt install postgresql libpq-dev libssl-dev</code>.</p>
       <p>Run the following commands in the directory where you keep projects. If you set <code>BWF_PG_BIN</code> in a terminal, use that terminal for the first launch.</p>
       {start_commands()}
       <p>Already have the checkout and its npm dependencies? Start with <code>./scripts/bwf dev</code> in the repository root. The first launch installs Bend, builds the development tools and creates the Journal database in <code>.bwf/postgres</code>. If it asks for PostgreSQL server tools, point <code>BWF_PG_BIN</code> at the directory containing <code>postgres</code>, <code>initdb</code> and <code>pg_ctl</code>. If port 18088 is occupied, use <code>BWF_PORT=18089 ./scripts/bwf dev</code> and substitute 18089 in the addresses below.</p>
@@ -22,7 +22,7 @@ def journal() -> Book.Chapter:
     </>},
     Book.Section{"premiere-page", "Give the home page a different heading", <>
       <p>Open <code>View/Home.bsx</code> and change the words inside <code>&lt;h1&gt;Journal&lt;/h1&gt;</code> to Keyboard club. Save the file, wait for the rebuild to finish and refresh the browser. The new name appears above the feed.</p>
-      <p>To find out why editing this file worked, follow the GET on <code>/</code> in <code>openapi.yaml</code>. The <code>Api.OnHome</code> case in <code>RouteBindings.bend</code> leads to <code>Controller/Articles/Index.bend</code>. That action loads the articles and calls the home view. <a href="/chapitres/premiere-page">Your first BSX page</a> builds a smaller server from scratch.</p>
+      <p>To find out why editing this file worked, follow the GET on <code>/</code> in <code>openapi.yaml</code>. The <code>Api.OnHome</code> case in <code>RouteBindings.bend</code> leads to <code>Controller/Articles/Index.bend</code>. That action loads the articles and calls the home view. <a href="/chapitres/installation#first-server">Installing BWF</a> shows how to build a minimal BSX server from scratch.</p>
     </>},
     Book.Section{"comptes", "Register the author and the reader", <>
       <p>Register <code>camille</code> with <code>camille@example.test</code> and a test password of at least eight characters. Open a private window and register <code>lou</code> with <code>lou@example.test</code>. Pick fresh names and email addresses if those are already taken. Open <strong>Settings</strong> in each window. One should show Camille’s username and the other Lou’s.</p>
@@ -42,7 +42,7 @@ def journal() -> Book.Chapter:
     </>},
     Book.Section{"abonnements", "Follow Camille", <>
       <p>As Camille, add a short bio in <strong>Settings</strong>. As Lou, select Camille’s name on the article. Look for the bio on her profile and click <strong>Follow</strong>. Back on the home page, open <strong>Following</strong> to find her articles. Return to her profile, unfollow her and check that feed again.</p>
-      <p>Open the definition of <code>follows</code> in <code>Migrations/007_journal_schema.sql</code>. In the row you just removed, Lou was the follower and Camille the followed account. The feed reads the pair in that direction. See <a href="/chapitres/flux-social">Social feeds and profiles</a>.</p>
+      <p>Open the definition of <code>follows</code> in <code>Migrations/007_journal_schema.sql</code>. In the row you just removed, Lou was the follower and Camille the followed account. The feed reads the pair in that direction. See <a href="/chapitres/relations-sql#viewer-state">Relationships</a>.</p>
     </>},
     Book.Section{"favoris", "Save the keyboard article", <>
       <p>As Lou, click the heart on the keyboard article. Open <code>/profile/lou/favorites</code>, substituting your username if necessary. You should find it under <strong>Favorited articles</strong>. Remove the favorite and reload that tab.</p>
@@ -57,10 +57,10 @@ def journal() -> Book.Chapter:
   ]}
 
 def journal_fr() -> Book.Chapter:
-  Book.Chapter{Api.ChapterSlugSegment{"journal", Unit{}}, "Explorer et modifier le Journal",
-    "Lancez le Journal livré avec Bwf. Suivez le parcours de deux lecteurs dans les vues, les contrôleurs, les requêtes PostgreSQL et les mises à jour en direct.", [
+  Book.Chapter{Api.ChapterSlugSegment{"journal", Unit{}}, "Votre premier projet",
+    "Lancez et modifiez l’application Journal (RealWorld) : publiez des articles, suivez des auteurs, commentez et suivez une requête à travers BSX, contrôleurs et Typed SQL.", [
     Book.Section{"atelier", "Démarrer le Journal", <>
-      <p>Installez les <a href="/fr/chapitres/installation#outils">outils de compilation de Bwf</a> et les dépendances de base de données et de cryptographie du Journal. Sur macOS avec Homebrew, lancez <code>brew install libpq openssl@3 postgresql@18</code>, puis <code>export BWF_PG_BIN="$(brew --prefix postgresql@18)/bin"</code>. Sur Debian ou Ubuntu, lancez <code>sudo apt install postgresql libpq-dev libssl-dev</code>.</p>
+      <p>Installez les <a href="/fr/chapitres/installation#prerequisites">outils de compilation de Bwf</a> et les dépendances de base de données et de cryptographie du Journal. Sur macOS avec Homebrew, lancez <code>brew install libpq openssl@3 postgresql@18</code>, puis <code>export BWF_PG_BIN="$(brew --prefix postgresql@18)/bin"</code>. Sur Debian ou Ubuntu, lancez <code>sudo apt install postgresql libpq-dev libssl-dev</code>.</p>
       <p>Placez-vous dans le dossier où vous voulez cloner Bwf. Sur macOS, utilisez le même terminal que pour définir <code>BWF_PG_BIN</code>.</p>
       {start_commands()}
       <p>Si vous avez déjà cloné Bwf et lancé <code>npm ci</code>, exécutez <code>./scripts/bwf dev</code> depuis la racine du dépôt. Si le port 18088 est occupé, lancez <code>BWF_PORT=18089 ./scripts/bwf dev</code> et utilisez le port 18089 pour la suite du tutoriel. Le premier lancement installe Bend, compile les outils et crée la base de développement du Journal dans <code>.bwf/postgres</code>. Si Bwf ne trouve pas les outils serveur, indiquez le dossier qui contient <code>postgres</code>, <code>initdb</code> et <code>pg_ctl</code> avec <code>BWF_PG_BIN</code>.</p>
@@ -68,7 +68,7 @@ def journal_fr() -> Book.Chapter:
     </>},
     Book.Section{"premiere-page", "1. Modifier l’accueil", <>
       <p>Dans <code>View/Home.bsx</code>, changez le texte de <code>&lt;h1&gt;Journal&lt;/h1&gt;</code>. Enregistrez, attendez la fin de la recompilation et rechargez la page. Le titre affiche votre modification.</p>
-      <p>Dans <code>openapi.yaml</code>, repérez le GET de <code>/</code>. <code>RouteBindings.bend</code> associe <code>Api.OnHome</code> à l’action de <code>Controller/Articles/Index.bend</code>. Elle charge le flux et rend la vue que vous avez modifiée. Pour écrire votre premier serveur, suivez <a href="/fr/chapitres/premiere-page">Votre première page</a>.</p>
+      <p>Dans <code>openapi.yaml</code>, repérez le GET de <code>/</code>. <code>RouteBindings.bend</code> associe <code>Api.OnHome</code> à l’action de <code>Controller/Articles/Index.bend</code>. Elle charge le flux et rend la vue que vous avez modifiée. Pour écrire un serveur minimal, consultez <a href="/fr/chapitres/installation#first-server">Installer BWF</a>.</p>
     </>},
     Book.Section{"comptes", "2. Créer deux comptes", <>
       <p>Créez le compte <code>camille</code> avec <code>camille@example.test</code> et un mot de passe de test d’au moins huit caractères. Dans une fenêtre privée, créez le compte <code>lou</code> avec <code>lou@example.test</code>. Choisissez des valeurs uniques si vous avez déjà utilisé la base. Ouvrez <strong>Paramètres</strong> ou <strong>Settings</strong> dans chaque fenêtre et comparez les noms.</p>
@@ -88,7 +88,7 @@ def journal_fr() -> Book.Chapter:
     </>},
     Book.Section{"abonnements", "6. Suivre une autrice", <>
       <p>Donnez une bio à Camille dans ses paramètres. Avec Lou, sélectionnez le nom de Camille dans l’article, lisez sa bio et cliquez sur <strong>Follow</strong>. Ouvrez <strong>Following</strong> depuis l’accueil. Les articles de Camille apparaissent. Désabonnez-vous et comparez.</p>
-      <p>Dans <code>Migrations/007_journal_schema.sql</code>, la table <code>follows</code> stocke le lecteur dans <code>follower</code> et l’auteur dans <code>followed</code>. La requête du flux sélectionne les articles selon ce sens. Voir <a href="/fr/chapitres/flux-social">les flux et les profils</a>.</p>
+      <p>Dans <code>Migrations/007_journal_schema.sql</code>, la table <code>follows</code> stocke le lecteur dans <code>follower</code> et l’auteur dans <code>followed</code>. La requête du flux sélectionne les articles selon ce sens. Voir <a href="/fr/chapitres/relations-sql#viewer-state">Relations</a>.</p>
     </>},
     Book.Section{"favoris", "7. Ajouter un favori", <>
       <p>Avec Lou, cliquez sur le cœur de l’article. Ouvrez <code>/profile/lou/favorites</code>, en adaptant le nom si nécessaire. L’article apparaît sous <strong>Favorited articles</strong>. Retirez le favori et vérifiez de nouveau la liste.</p>

@@ -1,14 +1,14 @@
 import Base
 import ./Book.bend as Book
-import ./Chapters/English.bsx as En
-import ./Chapters/JournalTutorial.bsx as Tutorial
 import ./Chapters/GettingStarted.bsx as Start
-import ./Chapters/Web.bsx as Web
-import ./Chapters/Database.bsx as Db
+import ./Chapters/JournalTutorial.bsx as Tutorial
+import ./Chapters/CoreConcepts.bsx as Core
+import ./Chapters/CoreViews.bsx as Views
+import ./Chapters/CommonFeatures.bsx as Common
 import ./Chapters/Frontend.bsx as Frontend
-import ./Chapters/Features.bsx as Features
-import ./Chapters/Operations.bsx as Ops
-import ./Chapters/ReferenceExtras.bsx as Extra
+import ./Chapters/GoingFurtherSql.bsx as FurtherSql
+import ./Chapters/GoingFurtherMore.bsx as FurtherMore
+import ./Chapters/Production.bsx as Production
 
 def pick(french: Bool, en: Unit -> Book.Chapter, fr: Unit -> Book.Chapter) -> Book.Chapter:
   match french:
@@ -22,44 +22,40 @@ def label(french: Bool, en: String, fr: String) -> String:
 
 def parts(+french: Bool) -> List<&2, Book.Part>:
   [
-    Book.Part{"tutoriel", label(french, "Tutorial", "Tutoriel"), [
-      pick(french, _ => Tutorial.journal(), _ => Tutorial.journal_fr())
+    Book.Part{"getting-started", label(french, "1. Getting Started", "1. Premiers pas"), [
+      pick(french, _ => Start.installation_en(), _ => Start.installation_fr()),
+      pick(french, _ => Tutorial.journal(), _ => Tutorial.journal_fr()),
+      pick(french, _ => Start.architecture_en(), _ => Start.architecture_fr())
     ]},
-    Book.Part{"debuter", label(french, "Start and orient yourself", "Premiers pas"), [
-      pick(french, _ => Extra.installation_en(), _ => Start.installation()),
-      pick(french, _ => En.premiere_page(), _ => Start.premiere_page()),
-      pick(french, _ => En.philosophie(), _ => Extra.philosophie()),
-      pick(french, _ => Extra.architecture_en(), _ => Start.architecture())
+    Book.Part{"core-concepts", label(french, "2. Core Concepts", "2. Concepts fondamentaux"), [
+      pick(french, _ => Core.migrations_en(), _ => Core.migrations_fr()),
+      pick(french, _ => Core.routing_en(), _ => Core.routing_fr()),
+      pick(french, _ => Core.controllers_en(), _ => Core.controllers_fr()),
+      pick(french, _ => Views.views_en(), _ => Views.views_fr()),
+      pick(french, _ => Views.forms_en(), _ => Views.forms_fr()),
+      pick(french, _ => Views.validation_en(), _ => Views.validation_fr())
     ]},
-    Book.Part{"fondamentaux", label(french, "Routes, views, and forms", "Routes, vues et formulaires"), [
-      pick(french, _ => En.routage(), _ => Web.routage()),
-      pick(french, _ => En.controleurs(), _ => Web.controleurs()),
-      pick(french, _ => En.vues_bsx(), _ => Web.vues_bsx()),
-      pick(french, _ => En.formulaires(), _ => Web.formulaires()),
-      pick(french, _ => En.validation(), _ => Extra.validation()),
-      pick(french, _ => En.json(), _ => Extra.json())
+    Book.Part{"common-features", label(french, "3. Common Features", "3. Fonctionnalités courantes"), [
+      pick(french, _ => Common.authentication_en(), _ => Common.authentication_fr()),
+      pick(french, _ => Common.authorization_en(), _ => Common.authorization_fr()),
+      pick(french, _ => Common.json_api_en(), _ => Common.json_api_fr()),
+      pick(french, _ => Common.sessions_en(), _ => Common.sessions_fr())
     ]},
-    Book.Part{"donnees", label(french, "Data and access", "Données et accès"), [
-      pick(french, _ => En.migrations(), _ => Db.migrations()),
-      pick(french, _ => En.sql_type(), _ => Db.sql_type()),
-      pick(french, _ => En.relations_sql(), _ => Extra.relations_sql()),
-      pick(french, _ => En.transactions_sql(), _ => Extra.transactions_sql()),
-      pick(french, _ => En.sessions(), _ => Db.sessions()),
-      pick(french, _ => En.authentification(), _ => Extra.authentification()),
-      pick(french, _ => En.autorisation(), _ => Extra.autorisation())
+    Book.Part{"frontend", label(french, "4. Frontend", "4. Frontend"), [
+      pick(french, _ => Frontend.auto_refresh_en(), _ => Frontend.auto_refresh_fr()),
+      pick(french, _ => Frontend.htmx_en(), _ => Frontend.htmx_fr()),
+      pick(french, _ => Frontend.assets_en(), _ => Frontend.assets_fr())
     ]},
-    Book.Part{"interface", label(french, "Browser updates and Journal examples", "Navigateur et exemples du Journal"), [
-      pick(french, _ => En.assets(), _ => Frontend.assets()),
-      pick(french, _ => Extra.translations_en(), _ => Frontend.translations()),
-      pick(french, _ => En.htmx(), _ => Frontend.htmx()),
-      pick(french, _ => Extra.auto_refresh_en(), _ => Frontend.auto_refresh()),
-      pick(french, _ => Extra.fragments_en(), _ => Frontend.fragments_actifs()),
-      pick(french, _ => En.pagination(), _ => Features.pagination()),
-      pick(french, _ => En.flux_social(), _ => Extra.flux_social())
+    Book.Part{"going-further", label(french, "5. Going Further", "5. Aller plus loin"), [
+      pick(french, _ => FurtherSql.typed_sql_en(), _ => FurtherSql.typed_sql_fr()),
+      pick(french, _ => FurtherSql.relationships_en(), _ => FurtherSql.relationships_fr()),
+      pick(french, _ => FurtherSql.transactions_en(), _ => FurtherSql.transactions_fr()),
+      pick(french, _ => FurtherMore.pagination_en(), _ => FurtherMore.pagination_fr()),
+      pick(french, _ => FurtherMore.i18n_en(), _ => FurtherMore.i18n_fr()),
+      pick(french, _ => FurtherMore.testing_en(), _ => FurtherMore.testing_fr())
     ]},
-    Book.Part{"operation", label(french, "Develop and operate", "Développement et exploitation"), [
-      pick(french, _ => En.tests(), _ => Ops.tests()),
-      pick(french, _ => En.deploiement(), _ => Ops.deploiement()),
-      pick(french, _ => En.depannage(), _ => Ops.depannage())
+    Book.Part{"production", label(french, "6. Production", "6. Production"), [
+      pick(french, _ => Production.deployment_en(), _ => Production.deployment_fr()),
+      pick(french, _ => Production.troubleshooting_en(), _ => Production.troubleshooting_fr())
     ]}
   ]

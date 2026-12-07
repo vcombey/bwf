@@ -1,0 +1,528 @@
+import Base
+import ../../libs/html/Html.bend as Html
+import ../Book.bend as Book
+import ../Guide.openapi.yaml as Api
+
+def migrations_en() -> Book.Chapter:
+  Book.Chapter{Api.ChapterSlugSegment{"migrations", Unit{}}, "Database & Migrations",
+    "Define your PostgreSQL schema in ordered SQL migrations and keep your build-time Typed SQL schema aligned with production.", [
+    Book.Section{"introduction", "Introduction & Design", Html.Trusted{
+      "<p>BWF treats PostgreSQL SQL as the single source of truth for your database schema. Rather than describing tables in a separate ORM DSL and generating approximate DDL, you write plain, versioned SQL migration files under <code>Migrations/</code>.</p>\n" ++
+      "<p>This gives you two immediate advantages:</p>\n" ++
+      "<ul>\n" ++
+      "<li><strong>Full PostgreSQL expressiveness:</strong> check constraints, partial indexes, <code>GENERATED ALWAYS AS IDENTITY</code>, triggers, SQL functions, and backfills are written directly in SQL with zero abstraction leak.</li>\n" ++
+      "<li><strong>One schema for build and runtime:</strong> during <code>scripts/bwf check</code> and <code>build</code>, BWF replays these exact migration files into a disposable PostgreSQL instance so <a href=\"/chapitres/sql-type\">Typed SQL</a> and <code>Bwf.Db</code> models are checked against the real schema.</li>\n" ++
+      "</ul>"}},
+    Book.Section{"writing", "Writing Migrations", Html.Trusted{
+      "<p>Place numbered <code>.sql</code> files in your application’s <code>Migrations/</code> directory (for example <code>001_accounts.sql</code>, <code>002_articles.sql</code>). BWF executes them in lexicographical order inside a transaction.</p>\n" ++
+      "<pre><code data-language=\"sql\">CREATE TABLE users (\n" ++
+      "  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),\n" ++
+      "  username text NOT NULL UNIQUE,\n" ++
+      "  email text NOT NULL UNIQUE,\n" ++
+      "  password_hash text NOT NULL,\n" ++
+      "  created_at timestamptz NOT NULL DEFAULT now()\n" ++
+      ");\n" ++
+      "\n" ++
+      "CREATE TABLE articles (\n" ++
+      "  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),\n" ++
+      "  slug text NOT NULL UNIQUE,\n" ++
+      "  author_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,\n" ++
+      "  title text NOT NULL,\n" ++
+      "  body text NOT NULL,\n" ++
+      "  created_at timestamptz NOT NULL DEFAULT now()\n" ++
+      ");</code></pre>\n" ++
+      "<h3>Evolving an existing schema</h3>\n" ++
+      "<p>Never edit a migration file that has already been applied to a shared or production database. Always create a new file with the next sequence number:</p>\n" ++
+      "<pre><code data-language=\"sql\">-- Migrations/008_article_notes.sql\n" ++
+      "ALTER TABLE articles ADD COLUMN summary text;</code></pre>\n" ++
+      "<p>If you add a <code>NOT NULL</code> column or a strict constraint to a populated table, backfill existing rows first inside the migration (or add the column nullable, backfill, then apply <code>SET NOT NULL</code>).</p>"}},
+    Book.Section{"running", "Applying Migrations & Ledger", Html.Trusted{
+      "<p>In development, <code>scripts/bwf dev</code> automatically creates the local PostgreSQL cluster in <code>.bwf/postgres</code> and applies any pending migrations on startup.</p>\n" ++
+      "<p>Against an explicit database (staging, production, or a test database), set <code>DATABASE_URL</code> and run:</p>\n" ++
+      "<pre><code data-language=\"shell\">scripts/bwf migrate</code></pre>\n" ++
+      "<p>BWF records every applied file’s name and content checksum in the <code>bwf_migrations</code> ledger table. Running <code>scripts/bwf migrate</code> again is idempotent: already-applied files are skipped.</p>\n" ++
+      "<p>After applying application migrations, <code>bwf migrate</code> also installs the <code>bwf_table_changed</code> triggers used by <a href=\"/chapitres/auto-refresh\">Auto Refresh</a>.</p>\n" ++
+      "<p>Inspect applied migrations with <code>psql</code>:</p>\n" ++
+      "<pre><code data-language=\"shell\">psql \"$DATABASE_URL\" -c 'SELECT name FROM bwf_migrations ORDER BY name'</code></pre>"}},
+    Book.Section{"generated-models", "Generated Table Models (Bwf.Db)", Html.Trusted{
+      "<p>From the migrated schema, BWF generates typed table descriptors and row records in <code>Bwf.Db</code>. These are used directly by Typed SQL and Auto Refresh filters:</p>\n" ++
+      "<ul>\n" ++
+      "<li>Table tags such as <code>Db.table.Article{}</code> and <code>Db.table.ArticleComment{}</code> for <code>Db.watch_lists</code>.</li>\n" ++
+      "<li>Row records such as <code>Db.Article</code> with typed field accessors (e.g. <code>Db.Article.slug(row)</code>, <code>Db.ArticleComment.article_id(row)</code>).</li>\n" ++
+      "<li>Table-tagged primary and foreign key types: <code>Sql.Id&lt;\"articles\"&gt;</code>, <code>Sql.Id&lt;\"users\"&gt;</code>.</li>\n" ++
+      "</ul>"}},
+    Book.Section{"troubleshooting", "Troubleshooting", Html.Trusted{
+      "<h3>Checksum mismatch on an applied migration</h3>\n" ++
+      "<p>BWF compares the checksum stored in <code>bwf_migrations</code> against each file on disk. If an already-applied migration was edited, revert it and put the change in a new numbered file instead.</p>\n" ++
+      "<h3>Typed SQL fails to see a new column</h3>\n" ++
+      "<p>Verify the file lives in the project’s <code>Migrations/</code> directory with a <code>.sql</code> extension, then run <code>scripts/bwf check</code>. BWF rebuilds its compile-time schema from the migration files automatically.</p>"}}
+  ]}
+
+def migrations_fr() -> Book.Chapter:
+  Book.Chapter{Api.ChapterSlugSegment{"migrations", Unit{}}, "Base de données et migrations",
+    "Définir votre schéma PostgreSQL dans des migrations SQL ordonnées et garder le schéma de compilation Typed SQL aligné avec la production.", [
+    Book.Section{"introduction", "Introduction et philosophie", Html.Trusted{
+      "<p>BWF utilise le SQL PostgreSQL comme source de vérité unique du schéma. Plutôt que de décrire vos tables dans un DSL d’ORM et de générer un DDL approximatif, vous écrivez des fichiers de migration SQL versionnés dans <code>Migrations/</code>.</p>\n" ++
+      "<p>Ce choix apporte deux bénéfices directs :</p>\n" ++
+      "<ul>\n" ++
+      "<li><strong>Toute la puissance de PostgreSQL :</strong> contraintes <code>CHECK</code>, index partiels, <code>GENERATED ALWAYS AS IDENTITY</code>, fonctions SQL, triggers et backfills s’écrivent directement en SQL, sans couche intermédiaire.</li>\n" ++
+      "<li><strong>Un seul schéma pour la compilation et l’exécution :</strong> lors de <code>scripts/bwf check</code> et <code>build</code>, BWF rejoue exactement ces migrations dans un PostgreSQL temporaire pour vérifier <a href=\"/fr/chapitres/sql-type\">Typed SQL</a> et générer <code>Bwf.Db</code>.</li>\n" ++
+      "</ul>"}},
+    Book.Section{"writing", "Écrire des migrations", Html.Trusted{
+      "<p>Placez des fichiers <code>.sql</code> numérotés dans le dossier <code>Migrations/</code> de votre application (par ex. <code>001_accounts.sql</code>, <code>002_articles.sql</code>). BWF les applique dans l’ordre lexicographique, chacun dans une transaction.</p>\n" ++
+      "<pre><code data-language=\"sql\">CREATE TABLE users (\n" ++
+      "  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),\n" ++
+      "  username text NOT NULL UNIQUE,\n" ++
+      "  email text NOT NULL UNIQUE,\n" ++
+      "  password_hash text NOT NULL,\n" ++
+      "  created_at timestamptz NOT NULL DEFAULT now()\n" ++
+      ");\n" ++
+      "\n" ++
+      "CREATE TABLE articles (\n" ++
+      "  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),\n" ++
+      "  slug text NOT NULL UNIQUE,\n" ++
+      "  author_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,\n" ++
+      "  title text NOT NULL,\n" ++
+      "  body text NOT NULL,\n" ++
+      "  created_at timestamptz NOT NULL DEFAULT now()\n" ++
+      ");</code></pre>\n" ++
+      "<h3>Faire évoluer un schéma existant</h3>\n" ++
+      "<p>Ne modifiez jamais un fichier déjà appliqué sur une base partagée ou en production. Ajoutez toujours un nouveau fichier portant le numéro suivant :</p>\n" ++
+      "<pre><code data-language=\"sql\">-- Migrations/008_article_notes.sql\n" ++
+      "ALTER TABLE articles ADD COLUMN summary text;</code></pre>\n" ++
+      "<p>Si vous ajoutez une colonne <code>NOT NULL</code> ou une contrainte stricte sur une table déjà peuplée, effectuez d’abord le backfill dans la migration avant de poser <code>SET NOT NULL</code>.</p>"}},
+    Book.Section{"running", "Appliquer les migrations et consulter le journal", Html.Trusted{
+      "<p>En développement, <code>scripts/bwf dev</code> crée automatiquement le cluster PostgreSQL local dans <code>.bwf/postgres</code> et applique les migrations en attente au démarrage.</p>\n" ++
+      "<p>Sur une base dédiée (staging, production ou base de test), définissez <code>DATABASE_URL</code> et lancez :</p>\n" ++
+      "<pre><code data-language=\"shell\">scripts/bwf migrate</code></pre>\n" ++
+      "<p>BWF enregistre le nom et l’empreinte de chaque fichier appliqué dans la table <code>bwf_migrations</code>. Relancer <code>scripts/bwf migrate</code> est idempotent : les fichiers déjà joués sont ignorés.</p>\n" ++
+      "<p>Après vos migrations applicatives, <code>bwf migrate</code> installe également les triggers <code>bwf_table_changed</code> utilisés par <a href=\"/fr/chapitres/auto-refresh\">Auto Refresh</a>.</p>\n" ++
+      "<p>Inspectez les migrations appliquées avec <code>psql</code> :</p>\n" ++
+      "<pre><code data-language=\"shell\">psql \"$DATABASE_URL\" -c 'SELECT name FROM bwf_migrations ORDER BY name'</code></pre>"}},
+    Book.Section{"generated-models", "Modèles de table générés (Bwf.Db)", Html.Trusted{
+      "<p>À partir du schéma migré, BWF génère des descripteurs de tables et des records typés dans <code>Bwf.Db</code>, directement utilisables par Typed SQL et les filtres Auto Refresh :</p>\n" ++
+      "<ul>\n" ++
+      "<li>Les étiquettes de tables comme <code>Db.table.Article{}</code> et <code>Db.table.ArticleComment{}</code> pour <code>Db.watch_lists</code>.</li>\n" ++
+      "<li>Les records de lignes comme <code>Db.Article</code> et leurs accesseurs typés (ex. <code>Db.Article.slug(row)</code>, <code>Db.ArticleComment.article_id(row)</code>).</li>\n" ++
+      "<li>Les identifiants typés par table : <code>Sql.Id&lt;\"articles\"&gt;</code>, <code>Sql.Id&lt;\"users\"&gt;</code>.</li>\n" ++
+      "</ul>"}},
+    Book.Section{"troubleshooting", "Dépannage", Html.Trusted{
+      "<h3>Empreinte modifiée sur une migration déjà appliquée</h3>\n" ++
+      "<p>BWF compare l’empreinte enregistrée dans <code>bwf_migrations</code> au contenu actuel du fichier. Si une migration déjà appliquée a été modifiée, rétablissez-la et placez la correction dans un nouveau fichier numéroté.</p>\n" ++
+      "<h3>Typed SQL ne voit pas une nouvelle colonne</h3>\n" ++
+      "<p>Vérifiez que le fichier se trouve dans le dossier <code>Migrations/</code> du projet avec l’extension <code>.sql</code>, puis lancez <code>scripts/bwf check</code>. BWF reconstruit automatiquement son schéma de compilation depuis les migrations.</p>"}}
+  ]}
+
+def routing_en() -> Book.Chapter:
+  Book.Chapter{Api.ChapterSlugSegment{"routage", Unit{}}, "Routing",
+    "Declare routes once in OpenAPI so BWF generates the router, parameter decoders, typed URL builders, and controller signatures.", [
+    Book.Section{"introduction", "Introduction & Design", Html.Trusted{
+      "<p>A route always has two sides that must stay in sync: the server decoding incoming HTTP requests, and the views or redirects building URLs. In BWF, both sides are generated at build time from a single <code>openapi.yaml</code> file.</p>\n" ++
+      "<p>Instead of string-based URL formatting that silently breaks after a refactor, renaming a path segment or adding a required parameter makes every broken view link and controller action fail at compile time during <code>scripts/bwf check</code>. Meanwhile, the same contract produces interactive Swagger documentation and optional MCP tools.</p>"}},
+    Book.Section{"declaring", "Declaring a Route", Html.Trusted{
+      "<p>Add paths under <code>paths</code> in <code>openapi.yaml</code>. Every operation must have a unique <code>operationId</code>:</p>\n" ++
+      "<pre><code data-language=\"yaml\">paths:\n" ++
+      "  /healthz:\n" ++
+      "    get:\n" ++
+      "      operationId: health\n" ++
+      "      x-bwf-access: public\n" ++
+      "      x-bwf-response-type: Health\n" ++
+      "      responses:\n" ++
+      "        '200':\n" ++
+      "          description: Server ready\n" ++
+      "          content:\n" ++
+      "            text/plain:\n" ++
+      "              schema: { type: string }</code></pre>\n" ++
+      "<p>Import the OpenAPI file directly as a Bend module:</p>\n" ++
+      "<pre><code data-language=\"bend\">import ./openapi.yaml as Api</code></pre>\n" ++
+      "<p>From <code>operationId: health</code>, BWF generates:</p>\n" ++
+      "<ul>\n" ++
+      "<li><code>Api.OnHealth{}</code> — the operation constructor wired in <code>RouteBindings.bend</code>.</li>\n" ++
+      "<li><code>Api.HealthResponse</code> and <code>Api.Health200</code> — the typed response variants.</li>\n" ++
+      "<li><code>Api.url_health()</code> — the URL builder function.</li>\n" ++
+      "</ul>"}},
+    Book.Section{"captures", "Path Captures", Html.Trusted{
+      "<p>Bind dynamic URL segments with <code>{name}</code> and declare their schema under <code>parameters</code>:</p>\n" ++
+      "<pre><code data-language=\"yaml\">paths:\n" ++
+      "  /article/{slug}:\n" ++
+      "    parameters:\n" ++
+      "      - name: slug\n" ++
+      "        in: path\n" ++
+      "        required: true\n" ++
+      "        schema:\n" ++
+      "          type: string\n" ++
+      "          minLength: 1\n" ++
+      "    get:\n" ++
+      "      operationId: article\n" ++
+      "      x-bwf-access: visitor\n" ++
+      "      x-bwf-response-type: ArticlePage\n" ++
+      "      responses:\n" ++
+      "        '200': { $ref: '#/components/responses/Page' }\n" ++
+      "        '404': { $ref: '#/components/responses/404' }</code></pre>\n" ++
+      "<p>BWF generates a constrained type (e.g. <code>Api.ArticleSlug</code>). When a raw string comes from PostgreSQL or user input, validate it with <code>Api.make_ArticleSlug</code> before constructing a link:</p>\n" ++
+      "<pre><code data-language=\"bsx\">def article_link(raw_slug: String, title: String) -&gt; Html.Html:\n" ++
+      "  match Api.make_ArticleSlug(raw_slug):\n" ++
+      "    case Done{slug}: &lt;a href={url(\"/article/{slug}\")}&gt;{title}&lt;/a&gt;\n" ++
+      "    case Fail{_}:    &lt;span&gt;{title}&lt;/span&gt;</code></pre>"}},
+    Book.Section{"query", "Query Parameters", Html.Trusted{
+      "<p>Declare query parameters with <code>in: query</code>. BWF groups all query parameters of an operation into a single generated record (e.g. <code>Api.HomeQuery</code>):</p>\n" ++
+      "<pre><code data-language=\"yaml\">paths:\n" ++
+      "  /:\n" ++
+      "    get:\n" ++
+      "      operationId: home\n" ++
+      "      parameters:\n" ++
+      "        - name: tag\n" ++
+      "          in: query\n" ++
+      "          schema: { type: string }\n" ++
+      "        - name: page\n" ++
+      "          in: query\n" ++
+      "          schema: { type: integer, minimum: 0 }</code></pre>\n" ++
+      "<ul>\n" ++
+      "<li>Optional missing parameter → <code>None{}</code>.</li>\n" ++
+      "<li>Invalid value or repeated scalar key (<code>?page=1&amp;page=2</code>) → automatic <code>400</code> response before your action runs.</li>\n" ++
+      "<li>Array parameters in <code>form</code> style with <code>explode: true</code> (<code>?tag=a&amp;tag=b</code>) decode as an ordered list.</li>\n" ++
+      "</ul>"}},
+    Book.Section{"urls", "Building URLs in BSX and Bend", Html.Trusted{
+      "<p>Inside any <code>.bsx</code> view importing the contract as <code>Api</code>, use <code>url(\"...\")</code> in <code>href</code>, <code>action</code>, or <code>hx-*</code> attributes:</p>\n" ++
+      "<pre><code data-language=\"bsx\">&lt;!-- Path capture --&gt;\n" ++
+      "&lt;a href={url(\"/article/{slug}\")}&gt;Read article&lt;/a&gt;\n" ++
+      "\n" ++
+      "&lt;!-- Query shorthand: {page} matches key \"page\"; tag={selected} maps a local variable --&gt;\n" ++
+      "&lt;a href={url(\"/?{page}&amp;tag={selected}\")}&gt;Next page&lt;/a&gt;\n" ++
+      "\n" ++
+      "&lt;!-- POST form: BWF verifies POST exists on this path --&gt;\n" ++
+      "&lt;form method=\"post\" action={url(\"/article/{slug}/favorite\")}&gt;\n" ++
+      "  &lt;button type=\"submit\"&gt;Favorite&lt;/button&gt;\n" ++
+      "&lt;/form&gt;</code></pre>\n" ++
+      "<p>An optional query variable holding <code>None{}</code> is automatically omitted from the rendered URL. Outside BSX, call the generated builder directly:</p>\n" ++
+      "<pre><code data-language=\"bend\">Api.url_article(slug)\n" ++
+      "Api.url_home(Some{\"bend\"}, None{}, Some{page})</code></pre>"}},
+    Book.Section{"precedence", "Static Paths vs Captures", Html.Trusted{
+      "<p>A static segment always takes precedence over a capture at the same position. When <code>/articles/new</code> coexists with <code>/articles/{slug}</code>, exclude <code>new</code> in the capture schema so URL builders can never produce an ambiguous link:</p>\n" ++
+      "<pre><code data-language=\"yaml\">name: slug\n" ++
+      "in: path\n" ++
+      "required: true\n" ++
+      "schema:\n" ++
+      "  type: string\n" ++
+      "  not:\n" ++
+      "    enum: [new]</code></pre>"}},
+    Book.Section{"extensions", "BWF OpenAPI Extensions", Html.Trusted{
+      "<table><thead><tr><th scope=\"col\">Extension</th><th scope=\"col\">Values</th><th scope=\"col\">Effect</th></tr></thead><tbody>\n" ++
+      "<tr><td><code>x-bwf-access</code></td><td><code>public</code>, <code>visitor</code>, <code>session</code>, <code>signed-in</code></td><td>Selects the context type injected into the controller action</td></tr>\n" ++
+      "<tr><td><code>x-bwf-response-type</code></td><td>PascalCase name (e.g. <code>Feed</code>)</td><td>Names the response family (<code>Api.FeedResponse</code>, <code>Api.Feed200</code>, …)</td></tr>\n" ++
+      "<tr><td><code>x-bwf-htmx</code></td><td><code>true</code></td><td>Adds <code>fragment: Bool</code> to the action and generates <code>*Fragment</code> constructors</td></tr>\n" ++
+      "<tr><td><code>x-bwf-mcp</code></td><td><code>true</code></td><td>Exposes the operation as an MCP tool on <code>/mcp</code> (requires a JSON success response)</td></tr>\n" ++
+      "<tr><td><code>x-bwf-models</code></td><td>List of schema names (root level)</td><td>Exports named schemas for direct Typed SQL projections (<code>sql as Api.Model</code>)</td></tr>\n" ++
+      "</tbody></table>"}},
+    Book.Section{"statuses", "Router HTTP Status Codes", Html.Trusted{
+      "<table><thead><tr><th scope=\"col\">Status</th><th scope=\"col\">Returned automatically when</th></tr></thead><tbody>\n" ++
+      "<tr><td><code>404</code></td><td>No path in <code>openapi.yaml</code> matches the request URL</td></tr>\n" ++
+      "<tr><td><code>405</code></td><td>The path matches, but the HTTP method does not (includes <code>Allow</code> header)</td></tr>\n" ++
+      "<tr><td><code>400</code></td><td>A path capture or query parameter fails schema decoding, or a scalar query key is repeated</td></tr>\n" ++
+      "<tr><td><code>403</code></td><td>A form submission is missing a valid <code>_csrf</code> token</td></tr>\n" ++
+      "<tr><td><code>406</code></td><td>The <code>Accept</code> header does not match any declared response media type</td></tr>\n" ++
+      "</tbody></table>"}},
+    Book.Section{"troubleshooting", "Troubleshooting", Html.Trusted{
+      "<h3>Unknown operation in <code>url(\"...\")</code></h3>\n" ++
+      "<p><code>scripts/bwf check</code> fails if the path, HTTP method, or parameter name does not match <code>openapi.yaml</code>. Confirm the view imports the contract as <code>Api</code> and check that <code>&lt;form method=\"post\"&gt;</code> targets a declared <code>post</code> operation.</p>\n" ++
+      "<h3>Type error passing a <code>String</code> to <code>url(\"/article/{slug}\")</code></h3>\n" ++
+      "<p>Constrained path parameters generate a nominal type (like <code>Api.ArticleSlug</code>). Convert runtime strings with <code>Api.make_ArticleSlug(raw)</code> and handle <code>Done</code> / <code>Fail</code>.</p>"}}
+  ]}
+
+def routing_fr() -> Book.Chapter:
+  Book.Chapter{Api.ChapterSlugSegment{"routage", Unit{}}, "Routage",
+    "Déclarer vos routes une fois dans OpenAPI pour générer le routeur, les décodeurs, les constructeurs d’URL typés et les signatures des contrôleurs.", [
+    Book.Section{"introduction", "Introduction et philosophie", Html.Trusted{
+      "<p>Une route a toujours deux faces qui doivent rester synchronisées : le serveur qui décode les requêtes entrantes, et les vues ou redirections qui fabriquent les URL. Dans BWF, les deux sont générés à la compilation depuis un unique fichier <code>openapi.yaml</code>.</p>\n" ++
+      "<p>Plutôt que des chaînes d’URL qui cassent silencieusement après un renommage, changer un segment de chemin ou ajouter un paramètre obligatoire fait échouer chaque lien et chaque contrôleur concerné dès <code>scripts/bwf check</code>. Ce même contrat sert aussi à publier Swagger UI et, si besoin, des outils MCP.</p>"}},
+    Book.Section{"declaring", "Déclarer une route", Html.Trusted{
+      "<p>Déclarez vos chemins sous <code>paths</code> dans <code>openapi.yaml</code>. Chaque opération porte un <code>operationId</code> unique :</p>\n" ++
+      "<pre><code data-language=\"yaml\">paths:\n" ++
+      "  /healthz:\n" ++
+      "    get:\n" ++
+      "      operationId: health\n" ++
+      "      x-bwf-access: public\n" ++
+      "      x-bwf-response-type: Health\n" ++
+      "      responses:\n" ++
+      "        '200':\n" ++
+      "          description: Serveur disponible\n" ++
+      "          content:\n" ++
+      "            text/plain:\n" ++
+      "              schema: { type: string }</code></pre>\n" ++
+      "<p>Importez le contrat OpenAPI directement comme un module Bend :</p>\n" ++
+      "<pre><code data-language=\"bend\">import ./openapi.yaml as Api</code></pre>\n" ++
+      "<p>À partir de <code>operationId: health</code>, BWF génère :</p>\n" ++
+      "<ul>\n" ++
+      "<li><code>Api.OnHealth{}</code> — le constructeur d’opération à brancher dans <code>RouteBindings.bend</code>.</li>\n" ++
+      "<li><code>Api.HealthResponse</code> et <code>Api.Health200</code> — les variantes de réponse typées.</li>\n" ++
+      "<li><code>Api.url_health()</code> — le constructeur d’URL.</li>\n" ++
+      "</ul>"}},
+    Book.Section{"captures", "Paramètres de chemin", Html.Trusted{
+      "<p>Déclarez un segment dynamique avec <code>{nom}</code> et son schéma dans <code>parameters</code> :</p>\n" ++
+      "<pre><code data-language=\"yaml\">paths:\n" ++
+      "  /article/{slug}:\n" ++
+      "    parameters:\n" ++
+      "      - name: slug\n" ++
+      "        in: path\n" ++
+      "        required: true\n" ++
+      "        schema:\n" ++
+      "          type: string\n" ++
+      "          minLength: 1\n" ++
+      "    get:\n" ++
+      "      operationId: article\n" ++
+      "      x-bwf-access: visitor\n" ++
+      "      x-bwf-response-type: ArticlePage\n" ++
+      "      responses:\n" ++
+      "        '200': { $ref: '#/components/responses/Page' }\n" ++
+      "        '404': { $ref: '#/components/responses/404' }</code></pre>\n" ++
+      "<p>BWF génère un type contraint (ex. <code>Api.ArticleSlug</code>). Si une chaîne brute arrive de PostgreSQL ou d’une saisie, validez-la avec <code>Api.make_ArticleSlug</code> avant de construire un lien :</p>\n" ++
+      "<pre><code data-language=\"bsx\">def article_link(raw_slug: String, title: String) -&gt; Html.Html:\n" ++
+      "  match Api.make_ArticleSlug(raw_slug):\n" ++
+      "    case Done{slug}: &lt;a href={url(\"/article/{slug}\")}&gt;{title}&lt;/a&gt;\n" ++
+      "    case Fail{_}:    &lt;span&gt;{title}&lt;/span&gt;</code></pre>"}},
+    Book.Section{"query", "Paramètres de query", Html.Trusted{
+      "<p>Déclarez les paramètres <code>in: query</code>. BWF les regroupe dans un record généré (ex. <code>Api.HomeQuery</code>) :</p>\n" ++
+      "<pre><code data-language=\"yaml\">paths:\n" ++
+      "  /:\n" ++
+      "    get:\n" ++
+      "      operationId: home\n" ++
+      "      parameters:\n" ++
+      "        - name: tag\n" ++
+      "          in: query\n" ++
+      "          schema: { type: string }\n" ++
+      "        - name: page\n" ++
+      "          in: query\n" ++
+      "          schema: { type: integer, minimum: 0 }</code></pre>\n" ++
+      "<ul>\n" ++
+      "<li>Paramètre facultatif absent → <code>None{}</code>.</li>\n" ++
+      "<li>Valeur invalide ou clé scalaire répétée (<code>?page=1&amp;page=2</code>) → réponse <code>400</code> automatique avant l’action.</li>\n" ++
+      "<li>Un tableau en style <code>form</code> avec <code>explode: true</code> (<code>?tag=a&amp;tag=b</code>) est décodé en liste ordonnée.</li>\n" ++
+      "</ul>"}},
+    Book.Section{"urls", "Construire des URL dans BSX et en Bend", Html.Trusted{
+      "<p>Dans toute vue <code>.bsx</code> qui importe le contrat sous le nom <code>Api</code>, utilisez <code>url(\"...\")</code> dans <code>href</code>, <code>action</code> ou les attributs <code>hx-*</code> :</p>\n" ++
+      "<pre><code data-language=\"bsx\">&lt;!-- Capture de chemin --&gt;\n" ++
+      "&lt;a href={url(\"/article/{slug}\")}&gt;Lire l’article&lt;/a&gt;\n" ++
+      "\n" ++
+      "&lt;!-- Query : {page} reprend la variable du même nom, tag={selected} associe une autre variable --&gt;\n" ++
+      "&lt;a href={url(\"/?{page}&amp;tag={selected}\")}&gt;Page suivante&lt;/a&gt;\n" ++
+      "\n" ++
+      "&lt;!-- Formulaire POST : BWF vérifie que POST est déclaré sur ce chemin --&gt;\n" ++
+      "&lt;form method=\"post\" action={url(\"/article/{slug}/favorite\")}&gt;\n" ++
+      "  &lt;button type=\"submit\"&gt;Favori&lt;/button&gt;\n" ++
+      "&lt;/form&gt;</code></pre>\n" ++
+      "<p>Une variable facultative à <code>None{}</code> omet automatiquement sa clé dans l’URL. En Bend pur, appelez directement la fonction générée :</p>\n" ++
+      "<pre><code data-language=\"bend\">Api.url_article(slug)\n" ++
+      "Api.url_home(Some{\"bend\"}, None{}, Some{page})</code></pre>"}},
+    Book.Section{"precedence", "Segments statiques vs captures", Html.Trusted{
+      "<p>Un segment statique a toujours priorité sur une capture au même niveau. Si <code>/articles/new</code> coexiste avec <code>/articles/{slug}</code>, excluez <code>new</code> dans le schéma de <code>slug</code> pour empêcher la construction d’une URL ambiguë :</p>\n" ++
+      "<pre><code data-language=\"yaml\">name: slug\n" ++
+      "in: path\n" ++
+      "required: true\n" ++
+      "schema:\n" ++
+      "  type: string\n" ++
+      "  not:\n" ++
+      "    enum: [new]</code></pre>"}},
+    Book.Section{"extensions", "Extensions OpenAPI BWF", Html.Trusted{
+      "<table><thead><tr><th scope=\"col\">Extension</th><th scope=\"col\">Valeurs</th><th scope=\"col\">Effet</th></tr></thead><tbody>\n" ++
+      "<tr><td><code>x-bwf-access</code></td><td><code>public</code>, <code>visitor</code>, <code>session</code>, <code>signed-in</code></td><td>Choisit le type de contexte injecté au contrôleur</td></tr>\n" ++
+      "<tr><td><code>x-bwf-response-type</code></td><td>Nom PascalCase (ex. <code>Feed</code>)</td><td>Nomme la famille de réponses (<code>Api.FeedResponse</code>, <code>Api.Feed200</code>…)</td></tr>\n" ++
+      "<tr><td><code>x-bwf-htmx</code></td><td><code>true</code></td><td>Ajoute <code>fragment: Bool</code> à l’action et génère les variantes <code>*Fragment</code></td></tr>\n" ++
+      "<tr><td><code>x-bwf-mcp</code></td><td><code>true</code></td><td>Expose aussi l’opération comme outil MCP sur <code>/mcp</code> (succès JSON requis)</td></tr>\n" ++
+      "<tr><td><code>x-bwf-models</code></td><td>Liste de schémas (racine)</td><td>Exporte des modèles nommés pour les projections Typed SQL (<code>sql as Api.Modele</code>)</td></tr>\n" ++
+      "</tbody></table>"}},
+    Book.Section{"statuses", "Codes HTTP gérés par le routeur", Html.Trusted{
+      "<table><thead><tr><th scope=\"col\">Statut</th><th scope=\"col\">Renvoyé automatiquement lorsque</th></tr></thead><tbody>\n" ++
+      "<tr><td><code>404</code></td><td>Aucun chemin de <code>openapi.yaml</code> ne correspond à l’URL</td></tr>\n" ++
+      "<tr><td><code>405</code></td><td>Le chemin existe mais pas la méthode HTTP (avec en-tête <code>Allow</code>)</td></tr>\n" ++
+      "<tr><td><code>400</code></td><td>Une capture ou une query ne respecte pas le schéma, ou une clé scalaire est répétée</td></tr>\n" ++
+      "<tr><td><code>403</code></td><td>Une soumission de formulaire n’a pas de jeton <code>_csrf</code> valide</td></tr>\n" ++
+      "<tr><td><code>406</code></td><td>L’en-tête <code>Accept</code> ne correspond à aucun format déclaré</td></tr>\n" ++
+      "</tbody></table>"}},
+    Book.Section{"troubleshooting", "Dépannage", Html.Trusted{
+      "<h3>Opération inconnue dans <code>url(\"...\")</code></h3>\n" ++
+      "<p><code>scripts/bwf check</code> échoue si le chemin, la méthode ou un paramètre ne correspond pas à <code>openapi.yaml</code>. Vérifiez l’import <code>as Api</code> et que <code>&lt;form method=\"post\"&gt;</code> cible bien une opération <code>post</code>.</p>\n" ++
+      "<h3>Erreur de type en passant un <code>String</code> à <code>url(\"/article/{slug}\")</code></h3>\n" ++
+      "<p>Les captures contraintes génèrent un type nominal (comme <code>Api.ArticleSlug</code>). Convertissez les chaînes d’exécution avec <code>Api.make_ArticleSlug(raw)</code> et traitez <code>Done</code> / <code>Fail</code>.</p>"}}
+  ]}
+
+def controllers_en() -> Book.Chapter:
+  Book.Chapter{Api.ChapterSlugSegment{"controleurs", Unit{}}, "Controller & Actions",
+    "Implement typed request handlers wired to OpenAPI operations, chain SQL reads with Action.Task, and return pages, fragments, JSON, or redirects.", [
+    Book.Section{"introduction", "Introduction & Design", Html.Trusted{
+      "<p>In BWF, every OpenAPI operation maps to a single Bend function called an <strong>action</strong>. Rather than giving every action the same untyped request dictionary, BWF generates a dependent type <code>Api.Handler(op)</code> that computes the exact parameter list and response type for each operation.</p>\n" ++
+      "<p>This means:</p>\n" ++
+      "<ul>\n" ++
+      "<li>A public probe only receives <code>Controller.Config</code>, while a protected write receives a verified <code>Controller.SignedIn</code> context and decoded form record.</li>\n" ++
+      "<li>An action can only return status codes and payload types declared in its OpenAPI <code>responses</code>.</li>\n" ++
+      "<li>Adding a new route without wiring a controller fails compilation immediately via exhaustive pattern matching.</li>\n" ++
+      "</ul>"}},
+    Book.Section{"writing", "Writing an Action", Html.Trusted{
+      "<p>Here is the shortest complete action, implementing <code>GET /healthz</code> (<code>x-bwf-access: public</code>, <code>x-bwf-response-type: Health</code>):</p>\n" ++
+      "<pre><code data-language=\"bend\">import Base\n" ++
+      "import ../../openapi.yaml as Api\n" ++
+      "import Bwf.Controller as Controller\n" ++
+      "\n" ++
+      "def action(config: Controller.Config) -&gt; IO(Api.HealthResponse):\n" ++
+      "  do IO&lt;Api.HealthResponse&gt;:\n" ++
+      "    return Api.Health200{\"ok\"}</code></pre>"}},
+    Book.Section{"wiring", "Wiring Actions in RouteBindings", Html.Trusted{
+      "<p>Connect every generated operation constructor to its action in an exhaustive <code>match</code>, then pass <code>Api.mount(~handler)</code> to <code>Router.dispatch</code>:</p>\n" ++
+      "<pre><code data-language=\"bend\">import Base\n" ++
+      "import ./openapi.yaml as Api\n" ++
+      "import Bwf.Controller as Controller\n" ++
+      "import Bwf.Http as Http\n" ++
+      "import Bwf.Router as Router\n" ++
+      "import ./Controller/Health/Check.bend as HealthCheck\n" ++
+      "import ./Controller/Articles/Show.bend as ArticleShow\n" ++
+      "import ./Controller/Articles/Create.bend as ArticleCreate\n" ++
+      "import ./View/Layout.bsx as Layout\n" ++
+      "\n" ++
+      "def handler(op: Api.Operation) -&gt; Api.Handler(op):\n" ++
+      "  match op:\n" ++
+      "    case Api.OnHealth{}:        HealthCheck.action\n" ++
+      "    case Api.OnArticle{}:       ArticleShow.action\n" ++
+      "    case Api.OnCreateArticle{}: ArticleCreate.action\n" ++
+      "\n" ++
+      "def app(config: Controller.Config, request: Http.Request) -&gt; IO(Http.Response):\n" ++
+      "  Router.dispatch(~Layout.default_layout, Api.mount(~handler), config, request)</code></pre>\n" ++
+      "<p>To also mount custom error pages or a default form error renderer, use <code>Router.dispatch_with_errors</code> or <code>Router.dispatch_with_form_theme</code>.</p>"}},
+    Book.Section{"access", "Access Contexts (x-bwf-access)", Html.Trusted{
+      "<p>The first parameter of an action is determined by <code>x-bwf-access</code> in <code>openapi.yaml</code>:</p>\n" ++
+      "<table><thead><tr><th scope=\"col\"><code>x-bwf-access</code></th><th scope=\"col\">First argument</th><th scope=\"col\">Behavior</th></tr></thead><tbody>\n" ++
+      "<tr><td><code>public</code></td><td><code>Controller.Config</code></td><td>No session or DB lookup; stays reachable even if PostgreSQL is down</td></tr>\n" ++
+      "<tr><td><code>visitor</code></td><td><code>Contract.Visitor</code></td><td>Provides <code>user: Maybe&lt;&amp;2, String&gt;</code> if a valid session cookie is present; does not create a session</td></tr>\n" ++
+      "<tr><td><code>session</code></td><td><code>Controller.Context</code></td><td>Ensures an active session and CSRF token (used for login/register forms)</td></tr>\n" ++
+      "<tr><td><code>signed-in</code></td><td><code>Controller.SignedIn</code></td><td>Requires an authenticated user; redirects anonymous requests to <code>login_path</code></td></tr>\n" ++
+      "</tbody></table>\n" ++
+      "<p>Extract the authenticated user ID from <code>Controller.SignedIn</code>:</p>\n" ++
+      "<pre><code data-language=\"bend\">def action(context: Controller.SignedIn, input: Api.ArticleForm) -&gt; IO(Api.ArticleWriteResponse):\n" ++
+      "  Controller.SignedIn{_, raw_user, _} = context\n" ++
+      "  +author = {Sql.Id{raw_user} : Sql.Id&lt;\"users\"&gt;}\n" ++
+      "  # ...</code></pre>"}},
+    Book.Section{"task", "Chaining SQL Reads with Action.Task", Html.Trusted{
+      "<p>Actions that run multiple database reads can avoid deeply nested <code>match</code> blocks by using <code>Action.run</code> and the generated <code>Api.require_&lt;Family&gt;</code> / <code>Api.attempt_&lt;Family&gt;</code> helpers:</p>\n" ++
+      "<pre><code data-language=\"bend\">import Bwf.Action as Action\n" ++
+      "\n" ++
+      "def load_page(viewer: Maybe&lt;&amp;2, Sql.Id&lt;\"users\"&gt;&gt;, slug: String) -&gt; IO(Api.ArticlePageResponse):\n" ++
+      "  Action.run(Api.ArticlePageResponse, do Action.Task&lt;Api.ArticlePageResponse, Api.ArticlePageResponse&gt;:\n" ++
+      "    article  : Api.ArticleView       &lt;- Api.require_ArticlePage(Api.ArticleView, load_article(viewer, slug))\n" ++
+      "    comments : List&lt;&amp;2, Api.Comment&gt; &lt;- Api.attempt_ArticlePage(List&lt;&amp;2, Api.Comment&gt;, load_comments(slug, viewer))\n" ++
+      "    return Api.ArticlePage200{ArticleView.content(article, comments)})</code></pre>\n" ++
+      "<ul>\n" ++
+      "<li><code>require_*</code> takes <code>IO(Sql.Outcome(Maybe&lt;&amp;2, T&gt;))</code>: returns <code>404</code> on <code>Done{None{}}</code> and <code>500</code> on <code>Fail{_}</code>.</li>\n" ++
+      "<li><code>attempt_*</code> takes <code>IO(Sql.Outcome(T))</code>: treats <code>None{}</code> and <code>[]</code> as valid values and returns <code>500</code> on <code>Fail{_}</code>.</li>\n" ++
+      "<li>For custom error schemas, call <code>Action.require</code> or <code>Action.attempt</code> directly with your own error responses.</li>\n" ++
+      "</ul>"}},
+    Book.Section{"redirects", "Redirects & Session Transitions", Html.Trusted{
+      "<p><code>303 See Other</code> responses use typed <code>Api.target_&lt;operation&gt;</code> constructors generated exclusively from <code>GET</code> routes — you can never redirect a browser to a <code>POST</code> route or forget a required path capture:</p>\n" ++
+      "<pre><code data-language=\"bend\"># Standard Post/Redirect/Get after creating a resource\n" ++
+      "Api.ArticleWrite303{Contract.To{Api.target_article(slug)}}\n" ++
+      "\n" ++
+      "# Rotate session + set auth cookie, then redirect home\n" ++
+      "Api.Login303{Contract.SignIn{context, user_id, Api.target_home(None{}, None{}, None{})}}\n" ++
+      "\n" ++
+      "# Destroy server session + expire cookie, then redirect home\n" ++
+      "Api.Logout303{Contract.SignOut{context, Api.target_home(None{}, None{}, None{})}}</code></pre>"}},
+    Book.Section{"negotiation", "Content Negotiation & htmx Fragments", Html.Trusted{
+      "<ul>\n" ++
+      "<li><strong>HTML + JSON negotiation:</strong> if an operation declares both <code>text/html</code> and <code>application/json</code>, the action receives <code>format: Accept.Representation</code> (<code>Accept.Html{}</code> or <code>Accept.Json{}</code>) and returns <code>Api.&lt;Family&gt;Response&lt;format&gt;</code>. BWF automatically adds <code>Vary: Accept</code>.</li>\n" ++
+      "<li><strong>htmx fragments:</strong> if an operation sets <code>x-bwf-htmx: true</code>, the action receives <code>fragment: Bool</code> and can return either <code>Api.Feed200{page}</code> (wrapped in the layout) or <code>Api.Feed200Fragment{partial}</code>.</li>\n" ++
+      "</ul>"}},
+    Book.Section{"troubleshooting", "Troubleshooting", Html.Trusted{
+      "<h3>Handler argument order mismatch in <code>RouteBindings.bend</code></h3>\n" ++
+      "<p>Generated handler signatures always follow this fixed parameter order:</p>\n" ++
+      "<pre><code data-language=\"bend\">(access_context, [format], [fragment], path_captures..., [query], [request_body])</code></pre>\n" ++
+      "<h3><code>x-bwf-access: signed-in</code> does not check resource ownership</h3>\n" ++
+      "<p><code>Controller.SignedIn</code> proves who the caller is, not what they own. Enforce ownership explicitly in your action or SQL <code>WHERE</code> clause (see <a href=\"/chapitres/autorisation\">Authorization</a>).</p>"}}
+  ]}
+
+def controllers_fr() -> Book.Chapter:
+  Book.Chapter{Api.ChapterSlugSegment{"controleurs", Unit{}}, "Contrôleurs et actions",
+    "Écrire des actions typées reliées à OpenAPI, enchaîner les lectures SQL avec Action.Task et renvoyer pages, fragments, JSON ou redirections.", [
+    Book.Section{"introduction", "Introduction et philosophie", Html.Trusted{
+      "<p>Dans BWF, chaque opération OpenAPI est implémentée par une fonction Bend appelée <strong>action</strong>. Au lieu de passer un objet requête non typé identique partout, BWF génère un type dépendant <code>Api.Handler(op)</code> qui calcule la liste exacte d’arguments et le type de réponse attendus pour chaque opération.</p>\n" ++
+      "<p>Conséquences concrètes :</p>\n" ++
+      "<ul>\n" ++
+      "<li>Une sonde publique ne reçoit que <code>Controller.Config</code>, tandis qu’une écriture protégée reçoit un contexte <code>Controller.SignedIn</code> vérifié et le formulaire déjà décodé.</li>\n" ++
+      "<li>Une action ne peut renvoyer que les statuts et types de corps déclarés dans ses <code>responses</code> OpenAPI.</li>\n" ++
+      "<li>Ajouter une route sans brancher son contrôleur échoue dès la compilation grâce au <code>match</code> exhaustif.</li>\n" ++
+      "</ul>"}},
+    Book.Section{"writing", "Écrire une action", Html.Trusted{
+      "<p>Voici l’action complète la plus courte, pour <code>GET /healthz</code> (<code>x-bwf-access: public</code>, <code>x-bwf-response-type: Health</code>) :</p>\n" ++
+      "<pre><code data-language=\"bend\">import Base\n" ++
+      "import ../../openapi.yaml as Api\n" ++
+      "import Bwf.Controller as Controller\n" ++
+      "\n" ++
+      "def action(config: Controller.Config) -&gt; IO(Api.HealthResponse):\n" ++
+      "  do IO&lt;Api.HealthResponse&gt;:\n" ++
+      "    return Api.Health200{\"ok\"}</code></pre>"}},
+    Book.Section{"wiring", "Brancher les actions dans RouteBindings", Html.Trusted{
+      "<p>Reliez chaque constructeur d’opération généré à son action dans un <code>match</code> exhaustif, puis passez <code>Api.mount(~handler)</code> à <code>Router.dispatch</code> :</p>\n" ++
+      "<pre><code data-language=\"bend\">import Base\n" ++
+      "import ./openapi.yaml as Api\n" ++
+      "import Bwf.Controller as Controller\n" ++
+      "import Bwf.Http as Http\n" ++
+      "import Bwf.Router as Router\n" ++
+      "import ./Controller/Health/Check.bend as HealthCheck\n" ++
+      "import ./Controller/Articles/Show.bend as ArticleShow\n" ++
+      "import ./Controller/Articles/Create.bend as ArticleCreate\n" ++
+      "import ./View/Layout.bsx as Layout\n" ++
+      "\n" ++
+      "def handler(op: Api.Operation) -&gt; Api.Handler(op):\n" ++
+      "  match op:\n" ++
+      "    case Api.OnHealth{}:        HealthCheck.action\n" ++
+      "    case Api.OnArticle{}:       ArticleShow.action\n" ++
+      "    case Api.OnCreateArticle{}: ArticleCreate.action\n" ++
+      "\n" ++
+      "def app(config: Controller.Config, request: Http.Request) -&gt; IO(Http.Response):\n" ++
+      "  Router.dispatch(~Layout.default_layout, Api.mount(~handler), config, request)</code></pre>\n" ++
+      "<p>Pour brancher aussi des pages d’erreur personnalisées ou un rendu par défaut des erreurs de champ, utilisez <code>Router.dispatch_with_errors</code> ou <code>Router.dispatch_with_form_theme</code>.</p>"}},
+    Book.Section{"access", "Contextes d’accès (x-bwf-access)", Html.Trusted{
+      "<p>Le premier argument d’une action dépend de <code>x-bwf-access</code> dans <code>openapi.yaml</code> :</p>\n" ++
+      "<table><thead><tr><th scope=\"col\"><code>x-bwf-access</code></th><th scope=\"col\">Premier argument</th><th scope=\"col\">Comportement</th></tr></thead><tbody>\n" ++
+      "<tr><td><code>public</code></td><td><code>Controller.Config</code></td><td>Aucun accès session ni base ; reste joignable même si PostgreSQL est arrêté</td></tr>\n" ++
+      "<tr><td><code>visitor</code></td><td><code>Contract.Visitor</code></td><td>Fournit <code>user: Maybe&lt;&amp;2, String&gt;</code> si un cookie valide est présent, sans créer de session</td></tr>\n" ++
+      "<tr><td><code>session</code></td><td><code>Controller.Context</code></td><td>Garantit une session active et un jeton CSRF (formulaires connexion/inscription)</td></tr>\n" ++
+      "<tr><td><code>signed-in</code></td><td><code>Controller.SignedIn</code></td><td>Exige un utilisateur connecté ; redirige les anonymes vers <code>login_path</code></td></tr>\n" ++
+      "</tbody></table>\n" ++
+      "<p>Extraire l’identifiant utilisateur depuis <code>Controller.SignedIn</code> :</p>\n" ++
+      "<pre><code data-language=\"bend\">def action(context: Controller.SignedIn, input: Api.ArticleForm) -&gt; IO(Api.ArticleWriteResponse):\n" ++
+      "  Controller.SignedIn{_, raw_user, _} = context\n" ++
+      "  +author = {Sql.Id{raw_user} : Sql.Id&lt;\"users\"&gt;}\n" ++
+      "  # ...</code></pre>"}},
+    Book.Section{"task", "Enchaîner des lectures SQL avec Action.Task", Html.Trusted{
+      "<p>Pour enchaîner plusieurs requêtes sans imbriquer des <code>match</code>, utilisez <code>Action.run</code> avec les helpers générés <code>Api.require_&lt;Famille&gt;</code> et <code>Api.attempt_&lt;Famille&gt;</code> :</p>\n" ++
+      "<pre><code data-language=\"bend\">import Bwf.Action as Action\n" ++
+      "\n" ++
+      "def load_page(viewer: Maybe&lt;&amp;2, Sql.Id&lt;\"users\"&gt;&gt;, slug: String) -&gt; IO(Api.ArticlePageResponse):\n" ++
+      "  Action.run(Api.ArticlePageResponse, do Action.Task&lt;Api.ArticlePageResponse, Api.ArticlePageResponse&gt;:\n" ++
+      "    article  : Api.ArticleView       &lt;- Api.require_ArticlePage(Api.ArticleView, load_article(viewer, slug))\n" ++
+      "    comments : List&lt;&amp;2, Api.Comment&gt; &lt;- Api.attempt_ArticlePage(List&lt;&amp;2, Api.Comment&gt;, load_comments(slug, viewer))\n" ++
+      "    return Api.ArticlePage200{ArticleView.content(article, comments)})</code></pre>\n" ++
+      "<ul>\n" ++
+      "<li><code>require_*</code> attend <code>IO(Sql.Outcome(Maybe&lt;&amp;2, T&gt;))</code> : renvoie le <code>404</code> déclaré sur <code>Done{None{}}</code> et le <code>500</code> sur <code>Fail{_}</code>.</li>\n" ++
+      "<li><code>attempt_*</code> attend <code>IO(Sql.Outcome(T))</code> : conserve <code>None{}</code> et <code>[]</code> comme succès et renvoie le <code>500</code> sur <code>Fail{_}</code>.</li>\n" ++
+      "<li>Pour un schéma d’erreur spécifique, appelez directement <code>Action.require</code> ou <code>Action.attempt</code> avec vos propres réponses typées.</li>\n" ++
+      "</ul>"}},
+    Book.Section{"redirects", "Redirections et transitions de session", Html.Trusted{
+      "<p>Les réponses <code>303 See Other</code> utilisent des constructeurs typés <code>Api.target_&lt;operation&gt;</code> générés uniquement depuis les routes <code>GET</code> — impossible de rediriger vers un <code>POST</code> ou d’oublier une capture obligatoire :</p>\n" ++
+      "<pre><code data-language=\"bend\"># Post/Redirect/Get classique après création d’une ressource\n" ++
+      "Api.ArticleWrite303{Contract.To{Api.target_article(slug)}}\n" ++
+      "\n" ++
+      "# Rotation de session + cookie d’authentification, puis redirection\n" ++
+      "Api.Login303{Contract.SignIn{context, user_id, Api.target_home(None{}, None{}, None{})}}\n" ++
+      "\n" ++
+      "# Suppression de la session serveur + expiration du cookie, puis redirection\n" ++
+      "Api.Logout303{Contract.SignOut{context, Api.target_home(None{}, None{}, None{})}}</code></pre>"}},
+    Book.Section{"negotiation", "Négociation HTML / JSON et fragments htmx", Html.Trusted{
+      "<ul>\n" ++
+      "<li><strong>Négociation HTML + JSON :</strong> si une opération déclare à la fois <code>text/html</code> et <code>application/json</code>, l’action reçoit <code>format: Accept.Representation</code> (<code>Accept.Html{}</code> ou <code>Accept.Json{}</code>) et renvoie <code>Api.&lt;Famille&gt;Response&lt;format&gt;</code>. BWF ajoute automatiquement <code>Vary: Accept</code>.</li>\n" ++
+      "<li><strong>Fragments htmx :</strong> si l’opération porte <code>x-bwf-htmx: true</code>, l’action reçoit <code>fragment: Bool</code> et renvoie <code>Api.Feed200{page}</code> (avec layout) ou <code>Api.Feed200Fragment{partiel}</code>.</li>\n" ++
+      "</ul>"}},
+    Book.Section{"troubleshooting", "Dépannage", Html.Trusted{
+      "<h3>Erreur de signature dans <code>RouteBindings.bend</code></h3>\n" ++
+      "<p>Les signatures générées suivent toujours cet ordre fixe :</p>\n" ++
+      "<pre><code data-language=\"bend\">(contexte_acces, [format], [fragment], captures_de_chemin..., [query], [corps])</code></pre>\n" ++
+      "<h3><code>x-bwf-access: signed-in</code> ne vérifie pas la propriété</h3>\n" ++
+      "<p><code>Controller.SignedIn</code> garantit l’identité de l’appelant, pas ses droits sur la ressource. Vérifiez la propriété dans l’action ou dans la clause SQL <code>WHERE</code> (voir <a href=\"/fr/chapitres/autorisation\">Autorisation</a>).</p>"}}
+  ]}

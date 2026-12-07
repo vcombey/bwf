@@ -73,10 +73,14 @@ def frame(+french: Bool, active: String, content: Html.Html, aside: Html.Html) -
     </div>
   </div>
 
+def entry_item(french: Bool, ch: Book.Chapter) -> Html.Html:
+  Book.Chapter{slug, title, intro, _} = ch
+  <li><a href={localized(french, Api.url_chapter(slug))}>{title}</a><p>{intro}</p></li>
+
 def entries(chapters: List<&2, Book.Chapter>, +french: Bool) -> Html.Html:
   match chapters:
     case Nil{}: <></>
-    case ch <> rest: <><li>{chapter_link(french, ch)}</li>{entries(rest, french)}</>
+    case ch <> rest: <>{entry_item(french, ch)}{entries(rest, french)}</>
 
 def stages(parts: List<&2, Book.Part>, +french: Bool) -> Html.Html:
   match parts:
@@ -91,15 +95,18 @@ def stage_links(parts: List<&2, Book.Part>) -> Html.Html:
       <><li><a href={"#" ++ id}>{title}</a></li>{stage_links(rest)}</>
 
 def index(+french: Bool) -> Html.Html:
-  +title = Catalog.label(french, "Bwf developer guide", "Guide de développement Bwf")
+  +title = Catalog.label(french, "BWF Guide", "Guide BWF")
   +part_list = Catalog.parts(french)
   content = {<><h1>{title}</h1>
     <p class="lede">{Catalog.label(french,
-      "Run the Journal, publish an article, and follow a request through OpenAPI routing, a Bend controller, TypedSQL, and a BSX view.",
-      "Lancez le Journal, publiez un article et suivez le trajet d’une requête, du routage OpenAPI à la vue BSX en passant par un contrôleur Bend et TypedSQL.")}</p>
-    <a class="start" href={localized(french, "/chapitres/journal")}>{Catalog.label(french, "Explore the Journal", "Explorer le Journal")}</a>
+      "BWF is a full-stack web framework for Bend. Follow the learning path below to build your first app, then jump into any feature guide for design details and reference.",
+      "BWF est un framework web full-stack pour Bend. Suivez le parcours ci-dessous pour construire votre premier projet, puis consultez chaque guide thématique pour les détails techniques.")}</p>
+    <div class="guide-actions">
+      <a class="start" href={localized(french, "/chapitres/installation")}>{Catalog.label(french, "Installing BWF", "Installer BWF")}</a>
+      <a class="start-secondary" href={localized(french, "/chapitres/journal")}>{Catalog.label(french, "Your First Project", "Votre premier projet")}</a>
+    </div>
     <div class="stages">{stages(part_list, french)}</div></> : Html.Html}
-  +toc = Catalog.label(french, "On this page", "Sur cette page")
+  +toc = Catalog.label(french, "Learning Path", "Parcours")
   layout(french, "/guide", "", title, frame(french, "", content,
     <nav aria-label={toc}><h2>{toc}</h2><ul>{stage_links(part_list)}</ul></nav>))
 
@@ -158,8 +165,16 @@ def at_position(french: Bool, position: Maybe<&2, Position>) -> Maybe<&2, Html.H
     case None{}: None{}
     case Some{Position{ch, prev, next}}: Some{read_chapter(french, ch, prev, next)}
 
+def canonical_slug(slug: String) -> String:
+  match slug:
+    case "premiere-page": "installation"
+    case "philosophie": "architecture"
+    case "fragments-actifs": "auto-refresh"
+    case "flux-social": "relations-sql"
+    case other: other
+
 def chapter(+french: Bool, slug: String) -> Maybe<&2, Html.Html>:
-  at_position(french, find_chapter(all_chapters(Catalog.parts(french)), slug, None{}))
+  at_position(french, find_chapter(all_chapters(Catalog.parts(french)), canonical_slug(slug), None{}))
 
 def missing(+french: Bool) -> Html.Html:
   +title = Catalog.label(french, "Chapter not found", "Chapitre introuvable")
