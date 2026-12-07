@@ -1,0 +1,53 @@
+docs/controller.md
+  s_a3be709dbe1415::t_ceb2c977dfdb80 113-115
+examples/canonical/Controller/Articles/Aliases/Delete.bend
+  s_a3be709dbe1415::t_0063d4e9f8cfae 6-7
+examples/canonical/Controller/Articles/Comments/Remove.bend
+  s_a3be709dbe1415::t_96f5ae14bf6bb6 14,19,23
+examples/canonical/Controller/Articles/Delete.bend
+  s_a3be709dbe1415::t_09e77882f29348 13,23-25
+examples/canonical/View/Article.bsx
+  s_a3be709dbe1415::t_542fe6017ff38f 13,16-21,25
+examples/canonical/View/Feed.bsx
+  s_a3be709dbe1415::t_6ebe91dc45088f 18,34
+examples/canonical/openapi.yaml
+  s_a3be709dbe1415::t_df01899d87f60a 181-194,206-213,236,353,382,385-386,414
+scripts/Bsx/Forms.bend
+  s_a3be709dbe1415::t_d3d9cc6e423f0c 39-55,62,170-173,177,179
+scripts/Bsx/Render.bend
+  s_a3be709dbe1415::t_df2ad1f1fb1be1 163,182-200,208
+scripts/OpenApiCode/Bindings.bend
+  s_a3be709dbe1415::t_ba2a90dde2e8ef 89-99,115,128,130-131,135-136
+scripts/OpenApiCode/Module.bend
+  s_a3be709dbe1415::t_157562fb588999 82
+src/Bwf/Csrf.bend
+  s_a3be709dbe1415::t_8b8ca4236a6b31 69-72,77-79,81-82,88
+src/Bwf/bwf-auto-refresh.mjs
+  s_a3be709dbe1415::t_05f8236af22ded 216-222
+src/Bwf/bwf-htmx.mjs
+  s_a3be709dbe1415::t_dd3466af29a9f8 23-24,32,108-121,127,133-136
+tests/JournalSmoke/Client.bend
+  s_a3be709dbe1415::t_6aaba82b848232 117-121
+tests/JournalSmoke/Main.bend
+  s_a3be709dbe1415::t_5c522aeaa746d2 230,242,247,252-255,276,297-299
+tests/OpenApiTests/Urls.bend
+  s_a3be709dbe1415::t_f9d9a3295a1bf4 72-81
+tests/auto_refresh_browser.js
+  s_a3be709dbe1415::t_33026ad96cee67 55,58,81-96,169-177,201,218,221-227,229
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "bc172d6e4e1b927fb949c2ed59cfcc3493bff273",
+  "prompts": {},
+  "sessions": {
+    "s_a3be709dbe1415": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a251f6-a464-72e3-9040-d64d995b869c",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "vcombey <vincent.combey@gmail.com>"
+    }
+  }
+}
