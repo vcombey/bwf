@@ -1,4 +1,5 @@
 import Base
+import ./ServerLog.bend as Log
 import ../../libs/http/Http.bend as Http
 import ../../libs/http/Text.bend as Text
 
@@ -66,22 +67,25 @@ def path_to(-A: Data, route: Route<A>, value: A) -> Result<&2, &2, String, Strin
     parts : List<&2, String> <- segments(String.split(pattern, '/'), encode(value))
     return String.join(parts, "/")
 
+def pattern_of(-A: Data, route: Route<A>) -> String:
+  Route{method, pattern, decode, encode} = route
+  pattern
+
 # Closed templates can be called repeatedly without copying an affine closure.
 def handle(~A: Data, ~route: Route<A>, ~handler: A -> Http.Request -> IO(Http.Response), input: Result<&2, &2, String, A>, request: Http.Request) -> IO(Http.Response):
   match input:
     case Fail{message}:
       do IO<Http.Response>:
         return Http.text(404, message)
-    case Done{value}: handler(value, request)
+    case Done{value}:
+      do IO<Http.Response>:
+        Log.route(pattern_of(A, route))
+        handler(value, request)
 
 
 def method_of(-A: Data, route: Route<A>) -> String:
   Route{method, pattern, decode, encode} = route
   method
-
-def pattern_of(-A: Data, route: Route<A>) -> String:
-  Route{method, pattern, decode, encode} = route
-  pattern
 
 def dispatch(~A: Data, ~route: Route<A>, ~handler: A -> Http.Request -> IO(Http.Response), +request: Http.Request) -> IO(Http.Response):
   +expected = method_of(A, route)

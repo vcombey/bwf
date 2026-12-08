@@ -28,7 +28,7 @@ for mode in offline online; do
     fi
     server=$!
     tries=0
-    until grep -q '^Bwf listening$' "$scratch/server.log"; do
+    until grep -q '"event_name":"server.listening"' "$scratch/server.log"; do
         kill -0 "$server" && [ "$tries" -lt 500 ] || { echo "Journal failed to start" >&2; exit 1; }
         sleep .02
         tries=$((tries + 1))

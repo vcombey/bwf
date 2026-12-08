@@ -1,4 +1,5 @@
 import Base
+import ./ServerLog.bend as Log
 import ../../libs/sql/Sql.bend as Sql
 
 type Task<-R: Type, -A: Type> is Type:
@@ -40,7 +41,7 @@ def checked(-R: Type, -A: Data, result: Sql.Outcome(A), failed: R) -> IO(Result<
         return Done{value}
     case Fail{detail}:
       do IO<Result<&1, &1, R, A>>:
-        IO.print_err("Bwf SQL: " ++ detail)
+        Log.database_failure(detail, "db.operation_failed")
         return Fail{failed}
 
 def attempt(-R: Type, -A: Data, query: IO(Sql.Outcome(A)), failed: R) -> Task<R, A>:

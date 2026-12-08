@@ -218,6 +218,8 @@ static int io_sys_addr(const char* host, unsigned port, struct sockaddr_in* at) 
 #include "../../libs/postgres_runtime/effs/transaction.c"
 #include "../../src/Bwf/effs/crypto.c"
 #include "../../src/Bwf/effs/tracking.c"
+#define bwf_log_owner(w) ((w)->owner)
+#include "../../src/Bwf/effs/server_log.c"
 #define ar_owner(w) ((w)->owner)
 #include "../../src/Bwf/effs/exchange.c"
 
@@ -273,7 +275,7 @@ typedef Term (*Effect)(Env,Term*,IoWork*);
 static const struct {const char* name; unsigned arity; Effect run;} effects[] = {
   {"listen",2,listen_run}, {"receive",3,receive_run}, {"send_asset",3,send_asset_run},
   {"pool_native",5,pool_native_run}, {"crypto",3,crypto_run},
-  {"tracking",2,tracking_run}, {"exchange",6,exchange_run}
+  {"server_log",3,server_log_run}, {"tracking",2,tracking_run}, {"exchange",6,exchange_run}
 };
 static napi_value start(napi_env js,napi_callback_info info) {
   napi_value args[7];

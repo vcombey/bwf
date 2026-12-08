@@ -250,7 +250,7 @@ def ready(read: Bool, file: String) -> IO(Bool):
     case True{}:
       do IO<Bool>:
         log : String <- Host.read(file)
-        return String.contains(log, "Bwf listening")
+        return String.contains(log, "server.listening")
 
 def await_ready(attempt: Nat, +file: String) -> IO(Unit):
   match attempt:

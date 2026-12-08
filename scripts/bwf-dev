@@ -21,4 +21,4 @@ if [ "$package" = 1 ] || [ "$entry" -ef "$app/main.bend" ] || [ "$app" != "$root
     export BEND_LIB
 fi
 cd "$app"
-exec "$root/scripts/bend-tool" DevSession "$root" "$entry" "$output" "$target" "$fresh" "$package" "$stock" 3>&1
+exec "$root/scripts/bend-tool" DevSession "$root" "$entry" "$output" "$target" "$fresh" "$package" "$stock" 3>&1 >&2

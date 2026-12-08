@@ -38,6 +38,12 @@ def serve(root: String, +out: String, target: String) -> IO(Unit):
   xs : List<String> = Hash.argv(Text.choose(List<&2,String>,String.eq(target,"js"),["bun",out],[out]))
   Child.exec("sh" <> "-c" <> "cd \"$1\" && shift && exec \"$@\"" <> "bwf-serve" <> root <> xs)
 
+# Preparation produces compiler and asset diagnostics before the HTTP server starts.
+def prepare(serving: Bool, args: List<String>) -> IO(Unit):
+  match serving:
+    case True{}: Child.run("sh" <> "-c" <> "exec \"$@\" >&2" <> "bwf-serve" <> args)
+    case False{}: Child.run(args)
+
 def action(+cmd: String, +root: String, +entry: String, +output: String, +target: String, fresh: Bool, +pkg: Bool) -> IO(Unit):
   do IO<Unit>:
     +app : String <- Project.root(root)
@@ -45,6 +51,7 @@ def action(+cmd: String, +root: String, +entry: String, +output: String, +target
     Lex.select(IO(Unit),String.eq(cmd,"check"),_ => check(root,entry,pkg),_ =>
       Lex.select(IO(Unit),String.eq(cmd,"test"),_ => run_test(root,entry,out,target,pkg),_ =>
         do IO<Unit>:
-          assets(root)
-          compile(root,"compile",entry,out,target,fresh,pkg)
-          Lex.select(IO(Unit),String.eq(cmd,"serve"),_ => serve(app,out,target),_ => do IO<Unit>: return Unit{})))
+          +serving : Bool = String.eq(cmd,"serve")
+          prepare(serving, [root ++ "/scripts/bend-tool","Assets","build",root])
+          prepare(serving, [root ++ "/scripts/bwf-compile",root,"compile",entry,out,target,bit(fresh),bit(pkg)])
+          Lex.select(IO(Unit),serving,_ => serve(app,out,target),_ => do IO<Unit>: return Unit{})))

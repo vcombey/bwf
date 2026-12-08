@@ -211,7 +211,7 @@ def run(args: List<String>) -> IO(Unit):
           do IO<Unit>:
             Child.run([root ++ "/scripts/bend-tool","Assets","build",root])
             Child.run([root ++ "/scripts/bwf-compile",root,"compile",source,out,target,fresh,pkg])
-            Child.exec("env" <> ("DATABASE_URL=" ++ url) <> Hash.argv(Text.choose(List<&2,String>,String.eq(target,"js"),["bun",out],[out]))))
+            Child.exec("sh" <> "-c" <> "exec \"$@\" >&3 3>&-" <> "bwf-dev" <> "env" <> ("DATABASE_URL=" ++ url) <> Hash.argv(Text.choose(List<&2,String>,String.eq(target,"js"),["bun",out],[out]))))
     case _: IO.die(Unit,2,"Expected development configuration")
 
 def main() -> IO(Unit):

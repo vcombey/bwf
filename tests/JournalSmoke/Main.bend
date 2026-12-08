@@ -331,11 +331,40 @@ def online(+alice: C.Client, +bob: C.Client, +id: String) -> IO(Unit):
     social(alice, bob, article, name, "fan_" ++ id, email)
     settings(alice, name, email, article)
 
+def is_500(status: Json.Json) -> Bool:
+  match status:
+    case Json.Number{"500"}: True{}
+    case _: False{}
+
+# The offline test requests /login with PostgreSQL unavailable.
+def check_log(lines: List<&2, String>, +failed: List<&2, String>, linked: Bool) -> IO(Unit):
+  match lines:
+    case Nil{}: Probe.expect(linked, "Expected a correlated internal error and HTTP 500 for /login")
+    case line <> rest:
+      do IO<Unit>:
+        +row : Json.Json <- Probe.parse(Json.parse(line))
+        +event : String = Doc.text(Doc.get(row, "event_name"))
+        +id : String = Doc.text(Doc.get(row, "request_id"))
+        +login : Bool = String.eq(Doc.text(Doc.get(row, "http.route")), "/login")
+        internal : Bool = String.eq(event, "server.error") && login && Bool.not(String.is_empty(id))
+        complete : Bool = String.eq(event, "http.request.completed") && login &&
+          is_500(Doc.get(row, "http.response.status_code")) && List.contains(~String, ~String.eq, failed, id)
+        check_log(rest, Text.choose(List<&2, String>, internal, id <> failed, failed), linked || complete)
+
+def offline_logs(+guest: C.Client, scratch: String) -> IO(Unit):
+  do IO<Unit>:
+    _ : C.Reply <- C.get(guest, "/unknown-route-private-marker?secret=private-marker", "404")
+    offline(guest)
+    log : String <- Host.read(scratch ++ "/server.log")
+    +content : String = String.trim_end(log)
+    Probe.expect(Bool.not(String.contains(content, "private-marker")), "Request data leaked into the server log")
+    check_log(String.lines(content), [], False{})
+
 def verify(mode: String, +base: String, +scratch: String) -> IO(Unit):
   +alice : C.Client = C.Client{base, scratch ++ "/alice"}
   do IO<Unit>:
     C.initialize(alice)
-    Lex.select(IO(Unit), String.eq(mode, "offline"), _ => offline(alice), _ =>
+    Lex.select(IO(Unit), String.eq(mode, "offline"), _ => offline_logs(alice, scratch), _ =>
       do IO<Unit>:
         id : String <- Host.run("uuidgen", [])
         online(alice, C.Client{base, scratch ++ "/bob"}, String.to_lower(String.trim(id))))

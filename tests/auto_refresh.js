@@ -93,7 +93,7 @@ function insertArticle(key) {
 
 let savedUser = false;
 try {
-  await until(() => log.includes("Bwf listening"), "LiveViews fixture did not listen");
+  await until(() => log.includes("server.listening"), "LiveViews fixture did not listen");
   sql(`insert into users(id,email,password_hash) values ('${slug}', '${slug}@test.invalid', 'fixture')`);
   savedUser = true;
   insertArticle(anchor);

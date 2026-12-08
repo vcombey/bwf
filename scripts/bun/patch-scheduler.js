@@ -2,7 +2,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 
 const path = process.argv[2];
 let source = readFileSync(path, "utf8");
-if (!source.includes('bwf_effect("exchange")')) process.exit(0);
+if (!source.includes('bwf_effect("exchange")') && !source.includes('bwf_effect("server_log")')) process.exit(0);
 
 // Carry each render's owner across the pinned Bend scheduler's IO effects.
 const replacements = [

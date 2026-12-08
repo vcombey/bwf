@@ -1,4 +1,5 @@
 import Base
+import ./ServerLog.bend as Log
 import ./LiveView.bend as LiveView
 import ./ErrorPage.bend as ErrorPage
 import ../../libs/http/Accept.bend as Accept
@@ -226,8 +227,9 @@ def redirect_to(-A: Data, route: Route.Route<A>, value: A) -> Response:
 
 def session_created(result: Result<&2, &2, String, Session.Session>, +config: Config, next: Context -> IO(Response)) -> IO(Response):
   match result:
-    case Fail{_}:
+    case Fail{detail}:
       do IO<Response>:
+        Log.database_failure(detail, "session.create_failed")
         return server_error()
     case Done{+session}:
       do IO<Response>:
@@ -236,8 +238,9 @@ def session_created(result: Result<&2, &2, String, Session.Session>, +config: Co
 
 def session_loaded(result: Result<&2, &2, String, Maybe<&2, Session.Session>>, +config: Config, next: Context -> IO(Response)) -> IO(Response):
   match result:
-    case Fail{_}:
+    case Fail{detail}:
       do IO<Response>:
+        Log.database_failure(detail, "session.load_failed")
         return server_error()
     case Done{Some{session}}: in_session(config, session, next)
     case Done{None{}}:
@@ -252,8 +255,9 @@ def with_session(+config: Config, request: Http.Request, next: Context -> IO(Res
 
 def existing_loaded(result: Result<&2, &2, String, Maybe<&2, Session.Session>>, config: Config, missing: Response, next: Context -> IO(Response)) -> IO(Response):
   match result:
-    case Fail{_}:
+    case Fail{detail}:
       do IO<Response>:
+        Log.database_failure(detail, "session.load_failed")
         return server_error()
     case Done{None{}}:
       do IO<Response>:

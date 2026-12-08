@@ -5,6 +5,7 @@ import ../../libs/html/Html.bend as Html
 import ./Route.bend as Route
 import ./Controller.bend as Controller
 import ./ErrorPage.bend as ErrorPage
+import ./ServerLog.bend as Log
 import ./Form.bend as Form
 
 type Endpoint is Type:
@@ -158,7 +159,9 @@ def select(routes: List<&1, Candidate>, method: String) -> IO(Controller.Respons
       do IO<Controller.Response>:
         return not_found()
     case Candidate{verb, +pattern, run} <> rest:
-      respond(select_method(Candidate{verb, pattern, run} <> rest, pattern, method))
+      do IO<Controller.Response>:
+        Log.route(pattern)
+        respond(select_method(Candidate{verb, pattern, run} <> rest, pattern, method))
 
 def dispatch_with_form_theme(~render_message: String -> Html.Html, layout: Html.Html -> Html.Html, views: ErrorPage.Views, endpoints: List<&1, Endpoint>, config: Controller.Config, +request: Http.Request) -> IO(Http.Response):
   do IO<Http.Response>:

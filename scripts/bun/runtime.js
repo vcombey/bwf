@@ -6,7 +6,9 @@ function bwf_effect(name) {
   return (...args) => {
     const k = args.pop();
     bwf_binding ??= require(BWF_EFFECTS_MODULE);
-    if (name === "exchange" && (args[1] === 0 || args[1] === 3)) {
+    const opensRefresh = name === "exchange" && (args[1] === 0 || args[1] === 3);
+    const opensRequest = name === "server_log" && args[0] === 1 && !io_active.owner;
+    if (opensRefresh || opensRequest) {
       io_active.owner = ++bwf_last_owner;
     }
     function finish(value) {

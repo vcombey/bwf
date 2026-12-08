@@ -23,6 +23,40 @@ executable before staging when its local source tree and migration inputs
 match. Other entries compare their staged code. Use `--fresh` to run a full
 build. A source edit that changes the generated program invokes Bend again.
 
+## Diagnose a request with the server log
+
+Capture the server's JSON Lines output while you reproduce the problem. The
+terminal still shows compiler diagnostics. The same commands work with
+`bwf serve` and with either runtime target.
+
+```sh
+scripts/bwf dev > server.jsonl
+```
+
+In a second terminal, find failed requests and copy a request ID to see its
+related errors. These commands use `jq`.
+
+```sh
+jq -c 'select(.["http.response.status_code"] >= 500)' server.jsonl
+jq -c --arg id 'REQUEST_ID' 'select(.request_id == $id)' server.jsonl
+```
+
+Every framework event includes a UTC `timestamp`, a `severity_text` and an
+`event_name`. Applications that write their own text to stdout share this stream.
+
+| Event | When BWF emits it |
+| --- | --- |
+| `server.listening` | The HTTP listener is ready. `server.port` is the configured port. |
+| `http.request.completed` | The server sent the HTTP response. Includes the numeric status and elapsed `duration_ms`. Statuses of 500 or higher have severity `ERROR`. |
+| `http.request.interrupted` | Sending the response failed. Includes the duration and `error.type`. |
+| `server.error` | The framework detected an internal failure. During a request, `request_id` links the failure to its HTTP outcome. |
+
+For a routed request the duration runs from dispatch until the response write
+finishes. The method is recorded when available. `http.route` is the router's
+declared pattern and is omitted when no route matches. URLs, query strings,
+headers, bodies and raw SQL error messages are excluded. Static asset transfers
+and WebSocket refresh traffic are outside the HTTP request log.
+
 ## Edit the running Journal
 
 Run `scripts/bwf dev` from the repository root with Bun on PATH. Bwf installs

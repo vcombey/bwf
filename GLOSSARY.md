@@ -79,3 +79,9 @@ L’ensemble des messages d’interface disponibles dans les locales d’une app
 ### Locale de référence
 
 La locale qui définit les messages et les paramètres attendus dans le **catalogue de messages**.
+
+## Journalisation
+
+### Identifiant de requête
+
+Une valeur qui permet de retrouver les événements produits pendant le traitement d’une même requête HTTP, même si plusieurs requêtes sont en cours.
