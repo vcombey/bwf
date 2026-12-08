@@ -1,7 +1,7 @@
 import Base
 import ../src/Bwf/Server.bend as Server
 import ../src/Bwf/Controller.bend as Controller
-import ../src/Bwf/AutoRefresh.bsx as Live
+import ../src/Bwf/AutoRefresh.bend as Live
 import ../src/Bwf/Contract.bend as Contract
 import ../src/Bwf/RefreshPolicy.bend as Refresh
 import Bwf.Db as Db

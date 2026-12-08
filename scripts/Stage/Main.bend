@@ -10,10 +10,12 @@ import ../Tooling/Paths.bend as Paths
 import ../Tooling/Syntax.bend as Lex
 import ../Tooling/Channel.bend as Channel
 import ../Tooling/SourceText.bend as SourceText
-import ../Bsx/Forms.bend as Forms
-import ../Bsx/Imports.bend as BsxImports
-import ../Bsx/Urls.bend as Urls
+import ../HtmlSyntax/Forms.bend as Forms
+import ../HtmlSyntax/Imports.bend as HtmlImports
+import ../HtmlSyntax/Urls.bend as Urls
 import ../SqlMetadata/Client.bend as Db
+import ../SqlSyntax/Module.bend as SqlModule
+import ../SqlSyntax/Parser.bend as SqlParser
 import ../../libs/http/Text.bend as Text
 import ../../libs/json/Json.bend as Json
 
@@ -35,14 +37,29 @@ def add(row: Json.Json, path: String, state: Prepared) -> IO(Prepared):
         return Prepared{(path,source) <> files,union(locations,positions)}
     case _ _: IO.die(Prepared,1,"Invalid TypedSQL staging reply")
 
+def scan_text(scan: SqlModule.Scan) -> String:
+  match scan:
+    case SqlModule.Scan{text, _}: text
+
+def masked_queries(queries: SqlParser.Queries, source: String, fallback: String) -> String:
+  match queries:
+    case SqlParser.Queries{blocks}: scan_text(SqlModule.masked(blocks, source, 0n, [], []))
+    case _: fallback
+
+def masked_syntax(+source: String, fallback: String) -> String:
+  masked_queries(SqlParser.source_scan(source, Lex.Cursor{source, 0n}, []), source, fallback)
+
 def lower(files: List<&2,S.FileInfo>, +layout: Layout, +sources: Json.Json, +models: Json.Json, pending: Prepared) -> Db.Session<Prepared>:
   match files:
     case Nil{}: Db.Session.pure(Prepared,pending)
     case S.FileInfo{_,_,_,Nil{},_,_} <> rest: lower(rest,layout,sources,models,pending)
-    case S.FileInfo{+path,text,syntax,+blocks,+imports,names} <> rest:
-      Layout{project,dir,base,libs,_,_} = layout
+    case S.FileInfo{+path,text,+syntax,+blocks,+imports,names} <> rest:
+      Layout{project,dir,base,libs,+generated,_} = layout
       +parent = Host.parent(S.staged(dir,base,path))
-      request : Json.Json = Json.Obj{[("path",Json.Str{path}),("source",Json.Str{text}),("syntax",Json.Str{syntax}),("root",Json.Str{project}),
+      +found = Json.field(generated,path)
+      +body = Doc.text(Maybe.default(&2,Json.Json,found,Json.Str{text}))
+      +clean = Lex.select(String,Maybe.is_some(&2,Json.Json,found),_ => masked_syntax(body,syntax),_ => syntax)
+      request : Json.Json = Json.Obj{[("path",Json.Str{path}),("source",Json.Str{body}),("syntax",Json.Str{clean}),("root",Json.Str{project}),
         ("directory",Json.Str{parent}),("libs",Json.Str{libs}),("records",Json.Arr{blocks}),("modelAliases",Json.Arr{names}),("models",models),
         ("modules",S.declarations(blocks,imports,sources,[])),("aliases",imports)]}
       do Db.Session<Prepared>:
@@ -146,7 +163,7 @@ def rewritten_bend(result: Urls.ResultOf(String), +path: String, +code: String, 
     case Fail{Urls.At{pos, msg}}: url_error(path, code, pos, msg, sql_prefixed)
 
 def bend_urls(+path: String, +code: String, imports: Json.Json, forms: Json.Json, +sql_prefixed: Bool) -> IO(String):
-  +routes = BsxImports.routes(BsxImports.fields(imports), forms, Json.Null{})
+  +routes = HtmlImports.routes(HtmlImports.fields(imports), forms, Json.Null{})
   Lex.select(IO(String), String.ends_with(path, ".bend") && Bool.not(Forms.no_routes(routes)),
     _ => rewritten_bend(Urls.rewrite_module(code, routes), path, code, sql_prefixed),
     _ =>
@@ -195,7 +212,7 @@ def render(views: Json.Json, +root: String, +tmp: String, supplied: Bool) -> IO(
     case Json.Obj{_ <> _}:
       do IO<Json.Json>:
         Lex.select(IO(Unit),supplied,_ => do IO<Unit>: return Unit{},_ => JF.write(tmp ++ "/forms",Json.Obj{[]}))
-        data : String <- Host.run(root ++ "/scripts/bend-tool",["Bsx","--views",tmp ++ "/views",tmp ++ "/forms",root ++ "/scripts/Bsx/entities.json"])
+        data : String <- Host.run(root ++ "/scripts/bend-tool",["HtmlSyntax","--views",tmp ++ "/views",tmp ++ "/forms",root ++ "/scripts/HtmlSyntax/entities.json"])
         JF.parsed(Json.parse(data))
     case _:
       do IO<Json.Json>:

@@ -5,15 +5,15 @@ import ../../libs/http/Text.bend as Text
 import ../../libs/json/Json.bend as Json
 
 def help() -> String:
-  "Usage: bwf {dev,check,build,serve,migrate,test,install-compiler,guide,static} [options]\n" ++
+  "Usage: bwf {dev,check,build,serve,sync,migrate,test,install-compiler,guide,static} [options]\n" ++
   "       bwf new DIRECTORY\n\n" ++
-  "--entry PATH              Bend or BSX entry point\n--output PATH             Compiled artifact or static output directory\n" ++
+  "--entry PATH              Bend entry point\n--output PATH             Compiled artifact or static output directory\n" ++
   "--base-path PATH          Mount static URLs under a prefix, e.g. /bwf\n" ++
   "--target {js,native}      Compiler backend (dev and static default to js)\n--fresh                   Force native recompilation\n" ++
   "--framework-package       Compile against the private Bend framework package\n--no-typecheck-cache      Use the stock compiler for development"
 
 def names() -> List<&2, String>:
-  ["dev", "check", "build", "serve", "migrate", "test", "install-compiler", "guide", "static"]
+  ["dev", "check", "build", "serve", "sync", "migrate", "test", "install-compiler", "guide", "static"]
 
 def contains(values: List<&2, String>, key: String) -> Bool:
   List.contains(~String, ~String.eq, values, key)

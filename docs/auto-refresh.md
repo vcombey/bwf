@@ -57,7 +57,7 @@ Un filtre doit tenir compte des lignes qui entrent dans la sélection ou en sort
 
 Supposons qu’un commentaire passe de l’article A à l’article B. Le commentaire doit disparaître de la liste de A et apparaître dans celle de B. Tester seulement le nouvel `article_id` mettrait B à jour et laisserait le commentaire affiché sur A.
 
-Le contrôleur résout d’abord l’adresse de l’article. Dans la branche HTML, il entoure le chargement du détail avec ce bloc. [Contrôleur de l’article](../examples/canonical/Controller/Articles/Show.bend)
+Le contrôleur résout d’abord l’adresse de l’article. Dans la branche HTML, il entoure le chargement du détail avec ce bloc. [Contrôleur de l’article](../examples/canonical/routes/article/_slug/get.bend)
 
 ```bend
 Live.autoRefreshWith(Api.ArticlePageResponse<Accept.Html{}>,
@@ -96,7 +96,7 @@ Le flux et les profils partagent un filtre plus simple. Une écriture sur `follo
 ## Activation dans une application
 
 1. Exécutez `scripts/bwf migrate` pour installer les triggers dans les schémas de l’application.
-2. Démarrez le serveur avec `Server.serve_with_refresh` et chargez `AutoRefresh.assets()` dans le layout. Le montage des routes reste `Api.mount(~handler)`.
+2. Démarrez le serveur avec `Server.serve_with_refresh` et chargez `AutoRefresh.assets()` dans le layout.
 3. Dans le contrôleur, entourez le calcul que vous voulez pouvoir rejouer avec `autoRefreshWith`. Fournissez le type de réponse, la déclaration `Db.watch_lists(tables, prédicat)`, la réponse en cas de lot écarté et le calcul du rendu. Pour une action qui renvoie directement `Controller.Response`, utilisez `Controller.unchanged()` comme réponse de repli.
 
 ## Pages et fragments HTMX

@@ -152,7 +152,7 @@ def shadowed_bend_source() -> String:
   "def main() -> String:\n" ++
   "  url(\"/missing\")\n"
 
-def helper_bsx_source() -> String:
+def helper_html_source() -> String:
   "import Base\n" ++
   "import ../../../libs/html/Html.bend as Html\n" ++
   "import ../../../libs/http/Text.bend as Text\n" ++
@@ -173,9 +173,9 @@ def helper_bsx_source() -> String:
 
 def plain_urls(+driver: String, +tmp: String) -> IO(Unit):
   +bend_entry = tmp ++ "/PlainUrls.bend"
-  +bsx_entry = tmp ++ "/HelperView.bsx"
+  +html_entry = tmp ++ "/HelperView.bend"
   +bend_src = plain_bend_source()
-  +bsx_src = helper_bsx_source()
+  +html_src = helper_html_source()
   do IO<Unit>:
     Host.write(tmp ++ "/bend_urls.yaml", plain_contract())
     V.compile(driver, bend_entry, bend_src,
@@ -187,22 +187,22 @@ def plain_urls(+driver: String, +tmp: String) -> IO(Unit):
       V.Edit{"a = url(\"/articles/{id}\")", "a = url(\"/required\")", V.Error{"Missing required query parameter 'q'"}},
       V.Edit{"Api.ArticleId{\"mon-article\", Unit{}}", "\"mon-article\"", V.Error{"ArticleId"}}])
     V.compile(driver, bend_entry, shadowed_bend_source(), V.Output{"custom:/missing"})
-    +rendered : String <- page(driver, bsx_entry, bsx_src)
+    +rendered : String <- page(driver, html_entry, html_src)
     Probe.expect(
       String.contains(rendered, "href=\"/fr/articles/mon-article\"") &&
       String.contains(rendered, "href=\"/articles/mon-article#top\"") &&
       String.contains(rendered, "href=\"/articles/mon-article?page=2&amp;order=recent\"") &&
       String.contains(rendered, "action=\"/articles/mon-article/publish\""),
-      "Incorrect plain Bend URL rendering inside BSX: " ++ rendered)
-    V.edits(driver, bsx_entry, bsx_src, [
+      "Incorrect plain Bend URL rendering inside HTML: " ++ rendered)
+    V.edits(driver, html_entry, html_src, [
       V.Edit{"prefix(url(\"/articles/{id}\"))", "prefix(url(\"/articles/{id}/publish\"))", V.Error{"Unknown OpenAPI route GET /articles/{id}/publish"}},
       V.Edit{"?{page}&order={sort_order}", "?{bad}", V.Error{"Unknown query parameter 'bad'"}}])
 
 def check(+root: String, +tmp: String) -> IO(Unit):
   +driver = root ++ "/scripts/bwf"
-  +entry = tmp ++ "/View.bsx"
+  +entry = tmp ++ "/View.bend"
   do IO<Unit>:
-    original : String <- Host.read(root ++ "/examples/openapi/Article.bsx")
+    original : String <- Host.read(root ++ "/examples/openapi/Article.bend")
     +source : String = Probe.replace(original,"import ../../","import ../../../")
     view(driver,entry,source)
     contract : String <- Host.read(root ++ "/docs/examples/articles.openapi.yaml")
@@ -215,9 +215,8 @@ def check(+root: String, +tmp: String) -> IO(Unit):
       V.Edit{"page=2","page=0",V.Contains{"Invalid UpdateArticlePage"}},
       V.Edit{"title=A+B","titel=X",V.Contains{"Unknown form field"}}])
     plain_urls(driver,tmp)
-
     Host.command("cp",[root ++ "/tests/OpenApiTests/form-controls.yaml",tmp ++ "/form-controls.yaml"])
-    +controls : String <- Host.read(root ++ "/tests/OpenApiTests/form-controls.fixture.bsx")
+    +controls : String <- Host.read(root ++ "/tests/OpenApiTests/form-controls.fixture.bend")
     V.compile(driver,entry,controls,V.Contains{"accepted 2 missing [tags] invalid [][tags][flag][priority]"})
     V.edits(driver,entry,controls,[
       V.Edit{"name=\"priority\"","name=\"misspelled\"",V.Error{"Unknown form field"}},
@@ -227,4 +226,4 @@ def check(+root: String, +tmp: String) -> IO(Unit):
     V.compile(driver,entry,controls,V.Contains{"value=\"true\""})
     target : U32 & (String & String) <- Probe.command(driver,["test","--target","js","--entry",entry,"--output",tmp ++ "/form.js"],"")
     V.checked(V.Contains{"accepted 2 missing [tags] invalid [][tags][flag][priority]"},target)
-    IO.print("PASS OpenAPI BSX URL rendering, schema diagnostics and request round trip")
+    IO.print("PASS OpenAPI HTML URL rendering, schema diagnostics and request round trip")

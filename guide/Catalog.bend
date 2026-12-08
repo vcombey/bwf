@@ -1,14 +1,14 @@
 import Base
 import ./Book.bend as Book
-import ./Chapters/GettingStarted.bsx as Start
-import ./Chapters/JournalTutorial.bsx as Tutorial
-import ./Chapters/CoreConcepts.bsx as Core
-import ./Chapters/CoreViews.bsx as Views
-import ./Chapters/CommonFeatures.bsx as Common
-import ./Chapters/Frontend.bsx as Frontend
-import ./Chapters/GoingFurtherSql.bsx as FurtherSql
-import ./Chapters/GoingFurtherMore.bsx as FurtherMore
-import ./Chapters/Production.bsx as Production
+import ./Chapters/GettingStarted.bend as Start
+import ./Chapters/JournalTutorial.bend as Tutorial
+import ./Chapters/CoreConcepts.bend as Core
+import ./Chapters/CoreViews.bend as Views
+import ./Chapters/CommonFeatures.bend as Common
+import ./Chapters/Frontend.bend as Frontend
+import ./Chapters/GoingFurtherSql.bend as FurtherSql
+import ./Chapters/GoingFurtherMore.bend as FurtherMore
+import ./Chapters/Production.bend as Production
 
 def pick(french: Bool, en: Unit -> Book.Chapter, fr: Unit -> Book.Chapter) -> Book.Chapter:
   match french:

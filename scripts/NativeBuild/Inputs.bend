@@ -19,7 +19,7 @@ def extension(path: String, endings: List<&2, String>) -> Bool:
 
 def journal_input(+path: String) -> Bool:
   String.starts_with(path, "scripts/I18n/") ||
-    extension(path, [".bend", ".bsx", ".css", ".yaml", ".yml", ".json", ".sql", ".h", ".c", ".js", ".ts", ".patch"]) ||
+    extension(path, [".bend", ".css", ".yaml", ".yml", ".json", ".sql", ".h", ".c", ".js", ".ts", ".patch"]) ||
     List.contains(~String, ~String.eq, ["scripts/bwf", "scripts/bwf-compile", "scripts/dev-cc", "scripts/bend-tool", "scripts/bwf-migrate", "scripts/install-bend"], path)
 
 def relative_import(roots: List<&2, String>, directory: String, +name: String, journal: Bool) -> IO(Bool):
@@ -28,8 +28,14 @@ def relative_import(roots: List<&2, String>, directory: String, +name: String, j
       Bool.not(journal && String.ends_with(name, ".css")), _ =>
       do IO<Bool>:
         +resolved : String <- Host.canonical_path(directory ++ "/" ++ name)
-        present : Bool <- Host.is_file(resolved)
-        return present && inside(roots, Source.normalize(resolved)), _ => do IO<Bool>: return False{}))
+        +present : Bool <- Host.is_file(resolved)
+        route_dir : Bool <- Lex.select(IO(Bool), Bool.not(present) && (String.eq(name, "./routes") || String.ends_with(name, "/routes")),
+          _ =>
+            do IO<Bool>:
+              names : List<&2, String> <- Host.directory_names(resolved)
+              return Bool.not(List.is_empty(&2, String, names)),
+          _ => do IO<Bool>: return False{})
+        return (present || route_dir) && inside(roots, Source.normalize(resolved)), _ => do IO<Bool>: return False{}))
 
 def strip_quotes(text: String) -> String:
   match text:
@@ -74,7 +80,7 @@ def local_header(lines: List<&2, String>) -> Bool:
     case line <> tail: header(String.trim_start(line)) || local_header(tail)
 
 def safe(+file: String, roots: List<&2, String>, +journal: Bool) -> IO(Bool):
-  Lex.select(IO(Bool), extension(file, [".bend", ".bsx"]), _ =>
+  Lex.select(IO(Bool), extension(file, [".bend"]), _ =>
     do IO<Bool>:
       source : String <- Host.read(file)
       imports(String.lines(source), roots, Host.parent(file), journal), _ =>

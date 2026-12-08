@@ -5,9 +5,9 @@ import ../src/Bwf/StaticSite.bend as StaticSite
 import ./Book.bend as Book
 import ./Catalog.bend as Catalog
 import ./Guide.openapi.yaml as Api
-import ./Landing.bsx as Landing
+import ./Landing.bend as Landing
 import ./Main.bend as Server
-import ./View.bsx as View
+import ./View.bend as View
 
 def chapter_paths(+french: Bool, chapters: List<&2, Book.Chapter>) -> List<&2, String>:
   match chapters:

@@ -21,7 +21,7 @@ messages. The `default` locale defines the message contract.
 }
 ```
 
-Import the catalog in a Bend module or BSX view.
+Import the catalog in a Bend module.
 
 ```bend
 import Base
@@ -36,7 +36,7 @@ Run `scripts/bwf check` to verify the catalog and its callers. Every locale
 must define the same message keys and named inputs with the same types. Each
 message generates a function whose first argument is a `Locale`. Additional
 arguments appear in alphabetical order by MF2 input name. Interpolate the
-returned string in BSX to apply ordinary HTML escaping.
+returned string in inline HTML to apply ordinary HTML escaping.
 
 The supported MessageFormat 2 subset includes plain text, declared `:string`
 and `:integer` inputs, and a single cardinal match on an integer. BWF maps
@@ -52,7 +52,7 @@ resolver to `Bwf.I18n.preferred` to choose from an `Accept-Language` header by
 quality weight, including regional fallback. To render navigation in the
 selected locale, pass a layout that captures it to
 `Router.dispatch_with_layout`. See the
-[Journal route bindings](../examples/canonical/RouteBindings.bend).
+[Journal entry point](../examples/canonical/main.bend).
 
 The build compiles the catalog and plural rules into Bend. Deploy the
 generated application artifact as usual. Message rendering uses the same

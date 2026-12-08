@@ -6,7 +6,7 @@ Build full-stack web apps in Bend. BWF checks your routes, views, and PostgreSQL
 
 - **One OpenAPI contract.** Generate routes and Bend types from an OpenAPI file. Check path and query parameters, forms, and controller responses against that contract.
 - **TypedSQL.** Write arbitrary SQL queries directly in Bend. PostgreSQL checks them against your migrated schema, and BWF checks parameters and result columns against your Bend types.
-- **Server-rendered HTML.** Write typed BSX views and use HTMX to update parts of the page with links and forms.
+- **Server-rendered HTML.** Write typed inline HTML in `.bend` files and use HTMX to update parts of the page with links and forms.
 - **Real-time collaboration.** Keep shared state in PostgreSQL. When a change commits, BWF refreshes every open view watching that data, across users and tabs.
 - **Laws and proofs.** Write rules about your application in Bend and let the compiler check their proofs.
 - **Typed translations.** Import MessageFormat 2 catalogs and catch missing messages or mismatched arguments at build time.
@@ -26,7 +26,7 @@ cd ../my-site &&
 ../bwf/scripts/bwf dev
 ```
 
-The first launch downloads BWF’s pinned Bend compiler and builds its development tools. Wait for `server.listening`, then open [localhost:18088](http://127.0.0.1:18088/) and edit `View/Home.bsx`. The starter runs without a PostgreSQL server.
+The first launch downloads BWF’s pinned Bend compiler and builds its development tools. Wait for `server.listening`, then open [localhost:18088](http://127.0.0.1:18088/) and edit `routes/get.bend`. The starter runs without a PostgreSQL server.
 
 ## Explore the Journal
 

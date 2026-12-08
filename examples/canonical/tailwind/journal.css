@@ -1,3 +1,4 @@
 @import "@ui-sdk/core/web.css" layer(components);
 @plugin "@tailwindcss/typography";
-@source "../View";
+@source "../routes";
+@source "../main.bend";

@@ -87,17 +87,20 @@ def authenticated(policy: Access, wrapper: String, prefix: String, inner: String
     case SignedIn{}: wrapper ++ "(config, wire, session => " ++ prefix ++ "Controller.require_user(session, context => " ++ inner ++ "))"
     case _: wrapper ++ "(config, wire, context => " ++ prefix ++ inner ++ ")"
 
+def authorize_access(policy: Access, mutating: Bool, inner: String) -> String:
+  match policy mutating:
+    case SignedIn{} True{}: authenticated(SignedIn{}, "Contract.json_session", "", inner)
+    case Session{} True{}: authenticated(Session{}, "Contract.json_session", "", inner)
+    case Visitor{} _: "Contract.with_visitor(config, wire, context => " ++ inner ++ ")"
+    case Session{} _: "Controller.with_session(config, wire, context => " ++ inner ++ ")"
+    case SignedIn{} _: "Controller.with_user(config, wire, context => " ++ inner ++ ")"
+    case Public{} _: inner
+
 def authorize(entity: Body, policy: Access, mutating: Bool, inner: String) -> String:
-  match entity policy mutating:
-    case Form{_, _, _} mode _: authenticated(mode, "Controller.with_form", "fields => ", inner)
-    case Payload{_, _, _, _} SignedIn{} _: authenticated(SignedIn{}, "Contract.json_session", "", inner)
-    case Payload{_, _, _, _} Session{} _: authenticated(Session{}, "Contract.json_session", "", inner)
-    case NoBody{} SignedIn{} True{}: authenticated(SignedIn{}, "Contract.json_session", "", inner)
-    case NoBody{} Session{} True{}: authenticated(Session{}, "Contract.json_session", "", inner)
-    case _ Visitor{} _: "Contract.with_visitor(config, wire, context => " ++ inner ++ ")"
-    case _ Session{} _: "Controller.with_session(config, wire, context => " ++ inner ++ ")"
-    case _ SignedIn{} _: "Controller.with_user(config, wire, context => " ++ inner ++ ")"
-    case _ Public{} _: inner
+  match entity:
+    case Form{_, _, _}: authenticated(policy, "Controller.with_form", "fields => ", inner)
+    case Payload{_, _, _, _}: authorize_access(policy, True{}, inner)
+    case NoBody{}: authorize_access(policy, mutating, inner)
 
 def decode_part(enabled: Bool, +kind: String, source: String, label: String, +inner: String) -> String:
   Text.choose(String, enabled, decoded(kind, "decode_" ++ kind ++ "(" ++ source ++ ")", "400", label, inner), inner)

@@ -1,7 +1,7 @@
 import Base
 import ./openapi.yaml as Api
 import ./LAWS.bend as Laws
-import ./Controller/Articles/Create.bend as ArticleCreate
+import ./routes/articles/post.bend as ArticleCreate
 import Bwf.Http as Http
 import Bwf.Text as Text
 import Bwf.Url as Url

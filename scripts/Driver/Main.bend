@@ -35,11 +35,17 @@ def static_site(+root: String, options: O.Options) -> IO(Unit):
     app : String <- Project.root(root)
     Child.exec(["node", root ++ "/scripts/static-site.mjs", root, app, entry, output, base_path, C.bit(fresh), C.bit(pkg), target])
 
+def sync_routes(+root: String) -> IO(Unit):
+  do IO<Unit>:
+    app : String <- Project.root(root)
+    Child.run([root ++ "/scripts/bend-tool", "OpenApi", "--sync", root, app])
+
 def route(cmd: String, +root: String, options: O.Options) -> IO(Unit):
   match cmd:
     case "install-compiler": Child.exec([root ++ "/scripts/install-bend", root])
     case "guide": guide(root)
     case "static": static_site(root, options)
+    case "sync": sync_routes(root)
     case "test": test(root,options)
     case "migrate": Child.exec([root ++ "/scripts/bwf-migrate"])
     case _: backend(root, options)

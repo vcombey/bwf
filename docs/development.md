@@ -70,7 +70,7 @@ Rebuild this module on the destination platform. The JS toolchain uses a local
 copy of Bend’s Base library with a tail-recursive `List.length` for large
 result sets. The release compiler and its original Base stay available for native builds.
 
-Saving a change to a BSX view, including its literal text, triggers a checked
+Saving a change to an HTML view, including its literal text, triggers a checked
 application build and restarts the server. Bend, SQL and controller edits use
 the same path. The previous worker continues serving during compilation.
 If the build fails, the watcher prints the error and keeps serving the last
@@ -80,7 +80,7 @@ successful version until the edit is fixed.
 scripts/bwf dev --target native           # develop using the native executable
 scripts/bwf build --target js             # write build/app.js and its effects module
 bun build/app.js                          # with DATABASE_URL exported for a migrated database
-scripts/bwf check --entry examples/canonical/View/Account.bsx
+scripts/bwf check --entry examples/canonical/routes/login/get.bend
 tests/run-bend DevReload --target js --controller
 tests/run-bend DevBench --target both --samples 12 --csv build/recompile.csv
 ```
@@ -134,7 +134,7 @@ its package store, build output, assets, migrations and generated OpenAPI
 source belong to the application.
 
 Bwf hashes the package manifest in BendHub format. Framework edits produce a
-new hash, while Journal controllers, BSX views, generated OpenAPI routes,
+new hash, while Journal route handlers, HTML views, generated OpenAPI routes,
 database models and TypedSQL queries belong to the application. The installed
 framework package targets the compiler release pinned by Bwf.
 During development a persistent compiler process keeps the checked declarations
@@ -159,7 +159,7 @@ scripts/bwf build --target js --framework-package
 tests/run-bend DevReload --target js --controller --no-typecheck-cache
 ```
 
-## OpenAPI URL templates in BSX
+## OpenAPI URL templates in inline HTML
 
 Import a local OpenAPI 3.0.x, 3.1.x or 3.2.x YAML or JSON file with a Bend module alias. The Bwf build compiles it in the same staging directory as the views. YAML imports use the native Bend reader and require the libyaml library and development headers.
 
@@ -176,16 +176,18 @@ The path selects an operation together with the form method. A link selects GET.
 
 The imported module exposes `route_updateArticle()` for the Bwf router, `url_updateArticle(...)` for callers writing plain Bend, and typed path, query and URL-encoded form decoders. The same module supplies `document_json()` for Swagger UI or a JSON download route. The example uses a nominal `Api.ArticleId`, a checked `Api.UpdateArticlePage` and an enum `Api.ArticleSort`. For dynamic values use `Api.make_ArticleId(text)` and `Api.make_UpdateArticlePage(number)`, which return a Bend Result. Literal values satisfying a nominal type's constraints can use its constructor with `Unit{}` as proof.
 
-The compiler resolves local JSON Pointers and generates URL builders for whole-segment captures, scalar query parameters, repeated form-style query keys and flat URL-encoded forms. The supported refinements include integer bounds, string length, string enums, exclusions and the slug pattern in the example. URL templates target literal form methods and internal anchor hrefs. Closed-form field checks cover visible controls and directly called BSX field components. The body decoder also checks submitted fields at runtime.
+The compiler resolves local JSON Pointers and generates URL builders for whole-segment captures, scalar query parameters, repeated form-style query keys and flat URL-encoded forms. The supported refinements include integer bounds, string length, string enums, exclusions and the slug pattern in the example. URL templates target literal form methods and internal anchor hrefs. Closed-form field checks cover visible controls and directly called HTML field components. The body decoder also checks submitted fields at runtime.
 
 Responses are Bend variants keyed by HTTP status and media type. Supported outputs include HTML, text, empty replies, typed 303 redirects to GET operations and JSON. JSON inputs and outputs share component types. A contract can opt into a common reply type for operations with identical responses using `x-bwf-response-type`. For nullability, numbers, dictionaries, unions, format semantics and measured coverage, see [OpenAPI compatibility](openapi-compatibility.md).
 
-Provide an exhaustive Bend function `handler(op: Api.Operation) -> Api.Handler(op)` and mount it with `Api.mount(~handler)`. Each branch receives the access context, captures, query record and body specified by its operation. The Journal configures middleware with `x-bwf-access` in [its OpenAPI contract](../examples/canonical/openapi.yaml). See the [controller walkthrough](controller.md). When a static path such as `/articles/new` shares a prefix with `/articles/{id}`, reserve `new` in the ID schema. The router gives the static segment precedence in either binding order.
+Import `./routes` in your entry point to pass the internally generated `Routes.endpoints()` to `Router.dispatch`. Each OpenAPI path and HTTP verb maps to a `.bend` file under `routes/` (one verb per file, using `_param` for path captures, such as `routes/articles/post.bend` or `routes/article/_slug/get.bend`). Its `action` function receives the access context, captures, query record, and body specified by the operation, and any `.bend` file can embed inline HTML directly. `bwf check` rejects missing or orphan verb files under `routes/`. For manual assembly, pass an exhaustive `handler(op: Api.Operation) -> Api.Handler(op)` to `Api.mount(~handler)`. See the [controller walkthrough](controller.md).
+
+When a static path such as `/articles/new` shares a prefix with `/articles/{id}`, reserve `new` in the ID schema. The router gives the static segment precedence in either binding order.
 
 Run the example and the positive and negative checks from the project root.
 
 ```sh
-scripts/bwf build --entry examples/openapi/Article.bsx --output build/article-view
+scripts/bwf build --entry examples/openapi/Article.bend --output build/article-view
 build/article-view
 tests/run-bend OpenApiTests urls
 tests/run-bend OpenApiTests handlers
@@ -211,7 +213,7 @@ serve the raw JSON too, declare a separate GET operation that returns
 `Api.document_json()` as `application/json` and set its `x-bwf-access` policy.
 
 [Journal contract](../examples/canonical/openapi.yaml) ·
-[Journal route bindings](../examples/canonical/RouteBindings.bend)
+[Journal entry point](../examples/canonical/main.bend)
 
 ## Serve HTML and JSON from one action
 
@@ -223,7 +225,7 @@ The return type takes the format as a parameter, for example
 `IO(Api.ArticlePageResponse<format>)`.
 
 Return the status constructor with the body for the selected format. In the
-Journal, `Api.ArticlePage200` takes the BSX view in the HTML branch and an
+Journal, `Api.ArticlePage200` takes the HTML view in the HTML branch and an
 `Api.Article` in the JSON branch. Put the title and other page metadata in
 the view’s `<head>`. You can do work specific to a format inside its branch.
 The Journal loads comments for HTML.
@@ -244,7 +246,7 @@ curl -H 'Accept: application/json' http://127.0.0.1:18088/article/ARTICLE_SLUG
 ```
 
 [Journal contract](../examples/canonical/openapi.yaml) ·
-[Article controller](../examples/canonical/Controller/Articles/Show.bend)
+[Article controller](../examples/canonical/routes/article/_slug/get.bend)
 
 To generate Bend types for component schemas used only by application code,
 list their names in `x-bwf-models` at the top level of the OpenAPI document.
@@ -338,7 +340,7 @@ def find_article(slug: String) -> IO(Sql.Outcome(Maybe<&2, Db.Article>)):
     return article
 ```
 
-The same import works in BSX views and in Bend modules without queries.
+The same import works in HTML views and in Bend modules without queries.
 Bwf generates the module once per build that imports it. The generated source
 lives in the temporary build directory. Each table supplies a constructor in
 database column order, with TypedSQL's column types and nullability. PostgreSQL
@@ -381,7 +383,7 @@ use quoted SQL aliases with the full field path. For example,
 Use Bend field names and preserve their case. Column order is unrestricted and
 missing, extra, or duplicate paths are build errors. The query supplies the
 joins, filters, and expressions as ordinary SQL. See the
-[Journal article query](../examples/canonical/Controller/Articles/Show.bend).
+[Journal article query](../examples/canonical/routes/article/_slug/get.bend).
 
 A named projection can fill a `List<&2, A>` field from a one-dimensional
 PostgreSQL array. A SQL NULL element fails decoding for this field type.

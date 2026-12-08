@@ -5,6 +5,8 @@ import ../OpenApiCode/JsonDocument.bend as Strict
 import ./Session.bend as S
 import ./Types.bend as Types
 import ./Contract.bend as Contract
+import ./App.bend as App
+import ./Sync.bend as Sync
 import ./Imports.bend as Imports
 import ../Tooling/Binary.bend as Binary
 import ../Tooling/Channel.bend as C
@@ -45,19 +47,66 @@ def converted(result: U32 & (String & String), path: String) -> IO(Json.Json):
     case (0,(out,_)): parsed(path,Json.parse(out))
     case (code,(_,error)): IO.die(Json.Json,code,path ++ ": " ++ String.trim_end(error))
 
+def yaml(root: String, input: String, path: String) -> IO(Json.Json):
+  do IO<Json.Json>:
+    tool : String <- Binary.path(root,"OpenApiYaml")
+    reply : U32 & (String & String) <- IO.try(U32 & (String & String),Process.run(tool,["--json",input],"",67108864,120000))
+    converted(reply,path)
+
 def document(+root: String, +snapshot: String, +path: String, +text: String) -> IO(Json.Json):
   Lex.select(IO(Json.Json),String.ends_with(path,".json"),_ => parsed(path,Strict.parse(text)),_ =>
     do IO<Json.Json>:
       Host.write(snapshot,text)
-      tool : String <- Binary.path(root,"OpenApiYaml")
-      reply : U32 & (String & String) <- IO.try(U32 & (String & String),Process.run(tool,["--json",snapshot],"",67108864,120000))
-      converted(reply,path))
+      yaml(root,snapshot,path))
+
+def routes(root: String, +path: String) -> IO(Unit):
+  do IO<Unit>:
+    doc : Json.Json <- Lex.select(IO(Json.Json),String.ends_with(path,".json"),_ =>
+      do IO<Json.Json>:
+        text : String <- SourceText.read(path,"Invalid UTF-8 in " ++ path)
+        parsed(path,Strict.parse(text)),
+      _ => yaml(root,path,path))
+    code : String <- App.source(path,App.describe(doc))
+    IO.write(code)
 
 def compile_doc(+doc: Json.Json, imports: Json.Json) -> S.Job<Json.Json>:
   do S.Job<Json.Json>:
     _ : Json.Json <- S.graph("document",[doc])
     S.put("legacy",Json.Boolean{String.starts_with(S.string(doc,"openapi"),"3.0.")})
     Contract.compile(doc,imports,JsonIO.encode(doc))
+
+def find_contract(+dir: String, candidates: List<&2, String>) -> IO(String):
+  match candidates:
+    case Nil{}: IO.die(String, 1, "Expected openapi.yaml, openapi.yml, or openapi.json in " ++ dir)
+    case name <> rest:
+      +file = dir ++ "/" ++ name
+      do IO<String>:
+        found : Bool <- Host.is_file(file)
+        Lex.select(IO(String), found, _ => do IO<String>: return file, _ => find_contract(dir, rest))
+
+def sync_finished(result: S.ResultOf(Json.Json), path: String, doc: Json.Json) -> IO(Unit):
+  match result:
+    case Done{Json.Arr{Json.Str{code} <> _ <> Nil{}}}: Sync.run(path, code, App.describe(doc))
+    case Fail{error}: IO.die(Unit, 1, path ++ ": " ++ error)
+    case _: IO.die(Unit, 1, "Invalid OpenAPI compiler output")
+
+def sync_result(answer: S.State & S.ResultOf(Json.Json), +path: String, doc: Json.Json) -> IO(Unit):
+  (state, result) = answer
+  do IO<Unit>:
+    close(state)
+    sync_finished(result, path, doc)
+
+def sync(+root: String, +app: String) -> IO(Unit):
+  do IO<Unit>:
+    +path : String <- find_contract(app, ["openapi.yaml", "openapi.yml", "openapi.json"])
+    +doc : Json.Json <- Lex.select(IO(Json.Json), String.ends_with(path, ".json"), _ =>
+      do IO<Json.Json>:
+        text : String <- SourceText.read(path, "Invalid UTF-8 in " ++ path)
+        parsed(path, Strict.parse(text)),
+      _ => yaml(root, path, path))
+    state : S.State <- start(root)
+    answer : S.State & S.ResultOf(Json.Json) <- S.Job.run(Json.Json, compile_doc(doc, Json.Obj{[]}), state)
+    sync_result(answer, path, doc)
 
 @unsafe
 def stage(rows: Doc.Fields, state: S.State, +root: String, +tmp: String, sources: Doc.Fields, forms: Doc.Fields) -> IO(Unit):
@@ -171,6 +220,8 @@ def run(args: List<String>) -> IO(Unit):
         state : S.State <- start(root)
         stage(S.fields(rows),state,root,tmp,[],[])
     case _ <> "--source" <> root <> app <> path <> directory <> tmp <> Nil{}: editor_source(root,app,path,directory,tmp)
+    case _ <> "--routes" <> root <> path <> Nil{}: routes(root,path)
+    case _ <> "--sync" <> root <> app <> Nil{}: sync(root,app)
     case _: IO.die(Unit,1,"Expected project and OpenAPI document request")
 
 def main() -> IO(Unit):

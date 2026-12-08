@@ -21,8 +21,7 @@ const javascript = {
   operator: /=>|===|!==|\?\?|\?\.|&&|\|\|/,
 }
 const languages = {
-  bend,
-  bsx: {
+  bend: {
     tag: /<\/?[a-z][\w-]*(?=[\s/>])/,
     attribute: /\b[\w:-]+(?=\s*=)/,
     ...bend,
@@ -72,7 +71,7 @@ const languages = {
   },
 }
 
-// Keep code as text nodes, including markup examples displayed in BSX chapters.
+// Keep code as text nodes, including markup examples displayed in HTML chapters.
 function tokenize(source, language, fragment) {
   const rules = languages[language]
   if (!rules) {
@@ -97,10 +96,10 @@ function tokenize(source, language, fragment) {
 function exampleLanguage(code) {
   if (code.dataset.language) return code.dataset.language
   const source = code.textContent.trimStart()
-  if (/^(import Base|def |type )/.test(source)) return source.includes('</') ? 'bsx' : 'bend'
+  if (/^(import Base|def |type )/.test(source)) return 'bend'
   if (/^(SELECT|CREATE TABLE|ALTER TABLE|INSERT INTO)\b/.test(source)) return 'sql'
   if (/^(mkdir|git |curl |npm |python3? |scripts\/|\.\/|cd )/.test(source)) return 'shell'
-  if (/^<[a-z]/.test(source)) return 'bsx'
+  if (/^<[a-z]/.test(source)) return 'bend'
   if (/^(document\.|const |let )/.test(source)) return 'js'
 }
 

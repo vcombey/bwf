@@ -3,7 +3,7 @@ import ./Generator.bend as G
 import ../OpenApiTests/Client.bend as Client
 import ../OpenApiTests/Samples.bend as Samples
 import ../Probe.bend as Probe
-import ../../scripts/Bsx/Forms.bend as Forms
+import ../../scripts/HtmlSyntax/Forms.bend as Forms
 import ../../scripts/Tooling/Document.bend as Doc
 import ../../scripts/Tooling/Host.bend as Host
 import ../../scripts/Tooling/JsonEqual.bend as Eq

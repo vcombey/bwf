@@ -78,7 +78,7 @@ def repair(+s: O.Server, view: Source, +before: String, ctrl: Bool) -> IO(Unit):
 def schema(+s: O.Server, +app: String, action: Source) -> IO(Unit):
   O.Server{base, +log, _, _} = s
   Source{action_file, action_text, _, _} = action
-  +feed = app ++ "/Controller/Articles/Index.bend"
+  +feed = app ++ "/routes/get.bend"
   do IO<Unit>:
     offset : Nat <- log_offset(log)
     query : String <- Host.read(feed)
@@ -98,8 +98,8 @@ def schema(+s: O.Server, +app: String, action: Source) -> IO(Unit):
 def verify(+tmp: String, +server: O.Server, +ctrl: Bool, cache: Bool, start: Nat) -> IO(Unit):
   O.Server{_, log, _, +binary} = server
   +app = tmp ++ "/examples/canonical"
-  +view_file = app ++ "/View/Account.bsx"
-  +health_file = app ++ "/Controller/Health/Check.bend"
+  +view_file = app ++ "/routes/login/get.bend"
+  +health_file = app ++ "/routes/healthz/get.bend"
   do IO<Unit>:
     first : Nat <- O.wait_page(server, "/login", login(), start, 1800000n)
     IO.print("Cold dev to first HTTP 200: " ++ Nat.show(first) ++ " ms")

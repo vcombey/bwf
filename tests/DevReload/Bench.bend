@@ -36,7 +36,7 @@ def config(tmp: String, options: Options) -> IO(Unit):
 
 def seed(+tmp: String) -> IO(Unit):
   +app = tmp ++ "/examples/canonical"
-  +feed = app ++ "/Controller/Articles/Index.bend"
+  +feed = app ++ "/routes/get.bend"
   do IO<Unit>:
     +sql : String <- Host.read(feed)
     F.edit(feed, sql, "a.description AS \"article.description\"", "COALESCE(row_to_json(a)::text, '') AS \"article.description\"")
@@ -103,11 +103,11 @@ def change(+case_name: String, files: Files, +n: Nat) -> Edit:
   +app = root ++ "/examples/canonical"
   +i = Nat.show(n)
   Lex.select(Edit, String.eq(case_name, "controller"), _ =>
-    Edit{app ++ "/Controller/Health/Check.bend", Probe.replace(controller, "Health200{\"ok\"}", "Health200{\"revision-\" ++ U32.show(U32.add(" ++ i ++ ", 100))}"),
+    Edit{app ++ "/routes/healthz/get.bend", Probe.replace(controller, "Health200{\"ok\"}", "Health200{\"revision-\" ++ U32.show(U32.add(" ++ i ++ ", 100))}"),
       "/healthz", Page{"revision-" ++ Nat.show(Nat.add(n,100n))}, ""}, _ =>
     Lex.select(Edit, String.eq(case_name, "view"), _ =>
       +heading = "<h1 class=\"italic\">Sign in " ++ tag ++ "</h1>"
-      Edit{app ++ "/View/Account.bsx", Probe.replace(view, "<h1>Sign in</h1>", heading), "/login", Page{heading}, ""}, _ =>
+      Edit{app ++ "/routes/login/get.bend", Probe.replace(view, "<h1>Sign in</h1>", heading), "/login", Page{heading}, ""}, _ =>
       +name = pad(Nat.add(n,6n),3n) ++ "_" ++ tag ++ ".sql"
       Edit{app ++ "/Migrations/" ++ name, "ALTER TABLE articles ADD COLUMN " ++ tag ++ " text NOT NULL DEFAULT 'value_" ++ i ++ "';\n",
         "/", Column{tag, "value_" ++ i}, name}))
@@ -261,8 +261,8 @@ def run(+s: O.Server, +tmp: String, +target: String, options: Options) -> IO(Uni
     health : Maybe<&2, String> <- O.fetch(base, "/healthz")
     login : Maybe<&2, String> <- O.fetch(base, "/login")
     Probe.expect(O.page(health, "/healthz", "ok") && O.page(login,"/login","<h1>Sign in</h1>"), "Unexpected initial Journal pages")
-    +controller : String <- Host.read(app ++ "/Controller/Health/Check.bend")
-    +view : String <- Host.read(app ++ "/View/Account.bsx")
+    +controller : String <- Host.read(app ++ "/routes/healthz/get.bend")
+    +view : String <- Host.read(app ++ "/routes/login/get.bend")
     Probe.expect(F.unique(F.after_first(controller,"Health200{\"ok\"}"),"Health200{\"ok\"}") &&
       F.unique(F.after_first(view,"<h1>Sign in</h1>"),"<h1>Sign in</h1>"), "Missing benchmark fixture markers")
     +rows : List<&2, Row> <- rounds(n, 1n, s, Files{tmp,controller,view}, target, csv, [])

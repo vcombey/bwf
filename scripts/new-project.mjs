@@ -20,7 +20,7 @@ function createProject(directory) {
   }
   try {
     cpSync(template, destination, { recursive: true });
-    for (const relativePath of ['README.md', 'openapi.yaml', 'View/Home.bsx']) {
+    for (const relativePath of ['README.md', 'openapi.yaml', 'routes/get.bend', 'main.bend']) {
       const file = join(destination, relativePath);
       writeFileSync(file, readFileSync(file, 'utf8').replaceAll('__BWF_PROJECT_NAME__', name));
     }

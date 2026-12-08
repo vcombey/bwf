@@ -19,12 +19,16 @@ def imports(xs: Fields) -> List<&2, String>:
     case (_, Json.Str{path}) <> rest: path <> imports(rest)
     case _ <> rest: imports(rest)
 
+def has_html(+path: String, aliases: Fields) -> Bool:
+  String.ends_with(path, ".bend") && Bool.not(String.ends_with(path, "/libs/html/Html.bend")) &&
+    Doc.exists(Doc.get(Json.Obj{aliases}, "Html"))
+
 def visible(nodes: List<&2, Graph.Node>) -> List<&2, String>:
   match nodes:
     case Nil{}: []
-    case Graph.Node{+path, _, _, _, Graph.Imports{_, aliases}} <> rest:
+    case Graph.Node{+path, _, _, _, Graph.Imports{_, +aliases}} <> rest:
       +more = visible(rest)
-      Lex.select(List<&2, String>, String.ends_with(path, ".bsx"), _ => path <> List.append(&2, String, imports(aliases), more), _ => more)
+      Lex.select(List<&2, String>, has_html(path, aliases), _ => path <> List.append(&2, String, imports(aliases), more), _ => more)
 
 def declarations(nodes: List<&2, Graph.Node>, +used: List<&2, String>) -> List<&2, Signature>:
   match nodes:
@@ -98,10 +102,10 @@ def metadata(local: Signature, source: String, modules: List<&2, Signature>) -> 
     ("scopes", Json.Arr{scopes(functions, file, aliases, html)}), ("components", Json.Obj{components(functions, source, [])})]}
 
 def line(+node: Graph.Node, +modules: List<&2, Signature>, +views: Bool) -> IO(Unit):
-  Graph.Node{+path, _, source, _, _} = node
+  Graph.Node{+path, _, source, _, Graph.Imports{_, aliases}} = node
   +row = Graph.descriptor(node)
   fields = Lex.select(List<&2, Json.Json>, views, _ =>
-    extra = Lex.select(Json.Json, String.ends_with(path, ".bsx"), _ => metadata(find_module(modules, path), source, modules), _ => Json.Null{})
+    extra = Lex.select(Json.Json, has_html(path, aliases), _ => metadata(find_module(modules, path), source, modules), _ => Json.Null{})
     List.append(&2, Json.Json, row, [extra]), _ => row)
   JsonIO.write(Json.Arr{fields})
 

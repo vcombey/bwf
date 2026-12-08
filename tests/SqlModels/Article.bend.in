@@ -1,5 +1,5 @@
 import Bwf.Db as Db
-import ./Reader.bsx as Reader
+import ./Reader.bend as Reader
 
 def person(database: String) -> IO(Sql.Outcome(List<&2, Db.AuditPerson>)):
   do IO<Sql.Outcome(List<&2, Db.AuditPerson>)>:

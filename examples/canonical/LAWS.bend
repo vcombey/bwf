@@ -2,10 +2,10 @@ import Base
 import ./openapi.yaml as Api
 import ./Model/Account/Validation.bend as Account
 import ./Model/Article/Draft.bend as Draft
-import ./Controller/Articles/Create.bend as ArticleCreate
-import ./Controller/Articles/Comments/Remove.bend as CommentRemove
-import ./Controller/Articles/Update.bend as ArticleUpdate
-import ./View/Feed.bsx as Feed
+import ./routes/articles/post.bend as ArticleCreate
+import ./routes/article/_slug/comments/_comment/delete.bend as CommentRemove
+import ./routes/editor/_slug/post.bend as ArticleUpdate
+import ./routes/Feed.bend as Feed
 import Bwf.Accept as Accept
 import Bwf.Contract as Contract
 import Bwf.Controller as Controller

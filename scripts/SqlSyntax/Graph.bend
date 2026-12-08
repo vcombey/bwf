@@ -3,6 +3,7 @@ import ../Tooling/Document.bend as Doc
 import ../Tooling/SourceText.bend as SourceText
 import ./Module.bend as Module
 import ./Parser.bend as P
+import ../Stage/Sources.bend as Stage
 import ../Dialect/Source.bend as Source
 import ../Tooling/Host.bend as Host
 import ../Tooling/FrameworkImports.bend as Framework
@@ -19,7 +20,7 @@ def contract(+path: String) -> Bool:
   String.ends_with(path, ".yaml") || String.ends_with(path, ".yml") || String.ends_with(path, ".json")
 
 def supported(+path: String) -> Bool:
-  contract(path) || String.ends_with(path, ".bend") || String.ends_with(path, ".bsx") || String.ends_with(path, ".css")
+  contract(path) || Stage.routes(path) || String.ends_with(path, ".bend") || String.ends_with(path, ".css")
 
 type Imports is Data:
   Imports{paths: List<&2, String>, aliases: List<&2, Sigma<&2, &2, String, _ => Json.Json>>}
@@ -33,9 +34,10 @@ def dependency(+parent: String, +relative: String, +alias: String, +path: String
   do IO<Imports>:
     +resolved : String <- Host.canonical_path(Source.import_path(parent, relative))
     +present : Bool <- Host.is_file(resolved)
+    +routes : Bool = Stage.routes(resolved)
     Lex.select(IO(Imports), Bool.not(present) && contract(relative),
       _ => IO.die(Imports, 1, path ++ Text.choose(String,String.ends_with(relative,".mf2.json"),": message catalog not found: ",": OpenAPI import not found: ") ++ relative),
-      _ => do IO<Imports>: return add(imports, Source.normalize(resolved), alias, present))
+      _ => do IO<Imports>: return add(imports, Source.normalize(resolved), alias, present || routes))
 
 def named(+end: Lex.Cursor) -> String:
   +start = Source.scan(Lex.advance(Source.scan(end, Lex.Horizontal{}), 2n), Lex.Horizontal{})
@@ -92,6 +94,22 @@ def node(parsed: Module.Scan, +path: String, source: String) -> IO(Node):
     imports : Imports <- dependencies(String.lines(syntax), Host.parent(path), path, Imports{[], []})
     return Node{path, source, syntax, records, imports}
 
+def find_contract(+dir: String, candidates: List<&2, String>) -> IO(String):
+  match candidates:
+    case Nil{}: IO.die(String, 1, "Route directory " ++ dir ++ "/routes requires openapi.yaml, openapi.yml, or openapi.json in " ++ dir)
+    case name <> rest:
+      +file = dir ++ "/" ++ name
+      do IO<String>:
+        found : Bool <- Host.is_file(file)
+        Lex.select(IO(String), found, _ => do IO<String>: return file, _ => find_contract(dir, rest))
+
+def read_source(+path: String, +framework: String) -> IO(String):
+  Lex.select(IO(String), Stage.routes(path), _ =>
+    do IO<String>:
+      contract : String <- find_contract(Host.parent(path), ["openapi.yaml", "openapi.yml", "openapi.json"])
+      Host.run(framework ++ "/scripts/bend-tool", ["OpenApi", "--routes", framework, contract]),
+    _ => SourceText.read(path, "Invalid UTF-8 in " ++ path))
+
 @unsafe
 def walk_with(pending: List<&2, String>, +seen: List<&2, String>, +nodes: List<&2, Node>, +framework: String) -> IO(List<&2, Node>):
   match pending:
@@ -101,7 +119,7 @@ def walk_with(pending: List<&2, String>, +seen: List<&2, String>, +nodes: List<&
     case +path <> +rest:
       Lex.select(IO(List<&2, Node>), List.contains(~String, ~String.eq, seen, path), _ => walk_with(rest, seen, nodes, framework), _ =>
         do IO<List<&2, Node>>:
-          text : String <- SourceText.read(path, "Invalid UTF-8 in " ++ path)
+          text : String <- read_source(path,framework)
           +raw : String = Framework.source(text,framework,Host.parent(path))
           parsed : Module.Scan <- parse(path, raw)
           +current : Node <- node(parsed, path, raw)

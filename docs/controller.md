@@ -2,20 +2,17 @@
 
 Pour suivre une requête, ouvre le contrat et cherche son `operationId`. Par exemple, la soumission de l’éditeur correspond à `POST /editor/{slug}` et à l’opération `updateArticle`. Le contrat déclare le type du slug, le formulaire reçu, les réponses possibles et la politique de session. [Contrat du Journal](../examples/canonical/openapi.yaml)
 
-## Où brancher l’action
+## Relier une opération à son action
 
-Chaque opération du Journal a son propre fichier sous `Controller/`. Les sous-dossiers regroupent les actions d’une même fonctionnalité. Le module d’assemblage associe chaque opération à la fonction `action` de son contrôleur.
+Importe `./routes` dans le point d’entrée pour monter les routes. À la compilation, Bwf génère le câblage interne à partir de `openapi.yaml` et associe chaque chemin + verbe HTTP à la fonction `action` d’un fichier `.bend` sous `routes/` (un verbe par fichier, avec `_param` pour les segments dynamiques) :
 
-```bend
-def handler(op: Api.Operation) -> Api.Handler(op):
-  match op:
-    case Api.OnCreateArticle{}: ArticleCreate.action
-    case Api.OnUpdateArticle{}: ArticleUpdate.action
-    case Api.OnDeleteArticle{}: ArticleDelete.action
-    # ... les autres opérations du contrat
+```text
+GET  /                 → routes/get.bend
+POST /articles         → routes/articles/post.bend
+POST /editor/{slug}    → routes/editor/_slug/post.bend
 ```
 
-`Api.Handler(op)` est un type dépendant. Dans la branche `OnUpdateArticle`, Bend connaît la signature exacte de l’action.
+Dans le contrôleur, importe `openapi.yaml` pour accéder aux types de l’opération. Bend vérifie la signature de chaque action à partir de `Api.Handler(op)`. Voici celle de la modification d’un article.
 
 ```bend
 def action(context: Controller.SignedIn, fragment: Bool, slug: Api.ArticleSlug,
@@ -27,11 +24,11 @@ def action(context: Controller.SignedIn, fragment: Bool, slug: Api.ArticleSlug,
         return rejected(fragment, slug, values, errors)
 ```
 
-Si tu ajoutes une opération, Bend demande sa branche. Si son paramètre ou sa réponse change de type, Bend indique les appels à adapter. La vue et le contrôleur importent le même contrat. [Bindings](../examples/canonical/RouteBindings.bend) · [Action de mise à jour](../examples/canonical/Controller/Articles/Update.bend)
+`bwf sync` génère les squelettes typés manquants sous `routes/` à partir d’`openapi.yaml` sans jamais écraser les fichiers existants. `bwf check` signale un fichier manquant, un fichier verbe orphelin sous `routes/` ou une signature incompatible avec le contrat. Les vues et les contrôleurs importent le même contrat pour utiliser les URL et les types générés, et tout fichier `.bend` peut contenir directement du HTML en ligne. [Contrat du Journal](../examples/canonical/openapi.yaml) · [Action de mise à jour](../examples/canonical/routes/editor/_slug/post.bend)
 
 ## Déclarer une limite de saisie
 
-Dans le Journal, `ArticleForm.properties.title.maxLength` fixe la limite à 200 points de code Unicode. BSX applique cette règle aux contrôles de l’éditeur de création et de modification, y compris ceux rendus par un composant. Pour un champ texte, le HTML rendu contient un `pattern` qui compte les points de code et un `maxlength` de 400 unités UTF-16. Ainsi, 200 emojis restent valides. Le décodeur Bend applique la même limite aux requêtes HTTP directes. Le rejet d’un titre composé d’espaces appartient au modèle.
+Dans le Journal, `ArticleForm.properties.title.maxLength` fixe la limite à 200 points de code Unicode. Le compilateur HTML de Bwf applique cette règle aux contrôles de l’éditeur de création et de modification, y compris ceux rendus par un composant. Pour un champ texte, le HTML rendu contient un `pattern` qui compte les points de code et un `maxlength` de 400 unités UTF-16. Ainsi, 200 emojis restent valides. Le décodeur Bend applique la même limite aux requêtes HTTP directes. Le rejet d’un titre composé d’espaces appartient au modèle.
 
 Pour recevoir les erreurs dans le contrôleur, déclare `x-bwf-form-errors: true` sur l’opération URL-encodée. `Form.Rejected` fournit les valeurs soumises et les erreurs par champ. Réaffiche les champs éditables avec `Form.feedback` et garde le mot de passe vide. Une opération qui utilise le comportement par défaut conserve son argument décodé et la réponse 422 automatique du routeur.
 
@@ -46,23 +43,23 @@ Les tableaux de scalaires utilisent plusieurs occurrences de la même clé. Une 
 
 ## Exposer une opération en MCP
 
-Ajoute `x-bwf-mcp: true` à une opération OpenAPI qui déclare un succès JSON. Dans le montage du routeur, passe `Api.mount_mcp(~handler) <> Api.mount(~handler)` comme liste de points d’entrée. Le même `handler` relie les opérations HTTP et les outils MCP aux actions. Configure ensuite le client MCP avec l’URL de ton application suivie de `/mcp`. Le serveur utilise Streamable HTTP et la révision `2025-06-18`.
+Ajoute `x-bwf-mcp: true` à une opération OpenAPI qui déclare un succès JSON. Le module généré ajoute `/mcp` à `Routes.endpoints()` et utilise la même action pour HTTP et MCP. Configure le client MCP avec l’URL de ton application suivie de `/mcp`. Le serveur utilise Streamable HTTP et la révision `2025-06-18`.
 
 Le nom de l’outil reprend l’`operationId`. Sa description reprend `summary`, puis `description` si le résumé est vide. Les paramètres de chemin, de query et d’en-tête sont au premier niveau des arguments. Le corps JSON ou les champs du formulaire se placent dans `body`. `bwf check` indique si deux arguments ont le même nom ou si l’opération utilise un format que Bwf ne sait pas exposer.
 
 Le client fournit l’en-tête `Cookie` pour utiliser une session existante et `X-CSRF-Token` si l’opération vérifie le CSRF. Bwf applique les mêmes vérifications que pour une requête HTTP ordinaire. Utilise un client qui peut configurer ces en-têtes pour appeler une opération protégée. Le point d’entrée refuse les requêtes qui portent un en-tête `Origin`.
 
-Le Journal expose `searchArticles`, `article` et `createArticle`. Pour rechercher des articles, envoie par exemple `{"tags":["bend","postgres"]}` à `QUERY /articles` ou passe cet objet dans `arguments.body` à l’outil `searchArticles`. Pour lire un article, passe son `slug` à `article`. Pour publier depuis une session connectée, appelle `createArticle` avec `arguments.body` contenant `title`, `description`, `body` et, éventuellement, `tags`. L’outil renvoie le `slug` du nouvel article. La réponse MCP contient le JSON en texte et, pour un objet, dans `structuredContent`. [Contrat du Journal](../examples/canonical/openapi.yaml) · [Montage du Journal](../examples/canonical/RouteBindings.bend)
+Le Journal expose `searchArticles`, `article` et `createArticle`. Pour rechercher des articles, envoie par exemple `{"tags":["bend","postgres"]}` à `QUERY /articles` ou passe cet objet dans `arguments.body` à l’outil `searchArticles`. Pour lire un article, passe son `slug` à `article`. Pour publier depuis une session connectée, appelle `createArticle` avec `arguments.body` contenant `title`, `description`, `body` et, éventuellement, `tags`. L’outil renvoie le `slug` du nouvel article. La réponse MCP contient le JSON en texte et, pour un objet, dans `structuredContent`. [Contrat du Journal](../examples/canonical/openapi.yaml) · [Point d’entrée du Journal](../examples/canonical/main.bend)
 
 ## Répondre et rediriger
 
 `Api.ArticleWrite303{Contract.To{Api.ToArticle{slug}}}` construit une redirection 303 vers la page de l’article. `ToArticle` est généré depuis le GET du contrat et exige son type de slug. Les opérations POST ne fournissent aucun constructeur de destination de redirection.
 
-Une réponse HTML porte une vue BSX. Le Journal installe son layout une seule fois avec `Router.dispatch(~Layout.default_layout, Api.mount(~handler), config, request)`. Le layout reçoit le contenu à afficher et produit un document `<html>`. Le framework ajoute les champs CSRF aux formulaires locaux. Une réponse JSON porte la donnée Bend correspondant au schéma. [Layout](../examples/canonical/View/Layout.bsx) · [Routes](../examples/canonical/RouteBindings.bend)
+Une réponse HTML porte une valeur `Html.Html` écrite en HTML en ligne dans un fichier `.bend`. Dans le point d’entrée `main.bend`, passe ton layout et `Routes.endpoints()` à `Router.dispatch`. Sa fonction `layout` reçoit le contenu à afficher et produit un document `<html>`. Pour choisir le layout selon la langue de la requête, le Journal passe son layout localisé à son appel au routeur dans `main.bend`. Le framework ajoute les champs CSRF aux formulaires locaux. Une réponse JSON porte la donnée Bend correspondant au schéma. [Point d’entrée du projet de départ](../templates/application/main.bend) · [Point d’entrée du Journal](../examples/canonical/main.bend)
 
-Pour personnaliser l’en-tête du document, placez un `<head>` à la racine de la vue, à côté du contenu. Un groupe BSX `<>…</>` permet de retourner les deux ensemble.
+Pour personnaliser l’en-tête du document, placez un `<head>` à la racine de la vue, à côté du contenu. Un fragment `<>…</>` permet de retourner les deux ensemble.
 
-```jsx
+```bend
 <>
   <head>
     <title>{title}</title>
@@ -72,20 +69,20 @@ Pour personnaliser l’en-tête du document, placez un `<head>` à la racine de 
 </>
 ```
 
-Bwf ajoute les éléments du `<head>` de la vue après ceux du layout. Le dernier `<title>` de la vue remplace celui du layout. Si la vue omet le titre, le layout fournit le titre par défaut. Un fragment HTMX renvoie uniquement le contenu visible. [Vue d’article](../examples/canonical/View/Article.bsx)
+Bwf ajoute les éléments du `<head>` de la vue après ceux du layout. Le dernier `<title>` de la vue remplace celui du layout. Si la vue omet le titre, le layout fournit le titre par défaut. Un fragment HTMX renvoie uniquement le contenu visible. [Route d’article](../examples/canonical/routes/article/_slug/get.bend)
 
 ### Rendre une page autonome
 
 Donnez à la vue un unique élément racine `<html>` pour définir son propre document. Bwf rend alors ce document directement et ajoute le `<!doctype html>`. La règle examine l’arbre HTML de la vue, donc du texte échappé comme `"<html>"` dans un bloc de code suit le rendu habituel.
 
-```jsx
+```bend
 <html lang="fr">
   <head><title>État du service</title></head>
   <body><h1>État du service</h1></body>
 </html>
 ```
 
-Renvoyez cette vue dans le constructeur `text/html` du statut déclaré dans OpenAPI ou avec `Controller.render(view)`. Le choix du fragment HTMX reste explicite. [Vue Swagger](../src/Bwf/SwaggerUi.bsx)
+Renvoyez cette vue dans le constructeur `text/html` du statut déclaré dans OpenAPI ou avec `Controller.render(view)`. Le choix du fragment HTMX reste explicite. [Vue Swagger](../src/Bwf/SwaggerUi.bend)
 
 ### Personnaliser les pages d’erreur
 
@@ -94,12 +91,12 @@ Renvoyez cette vue dans le constructeur `text/html` du statut déclaré dans Ope
 ```bend
 Router.dispatch_with_errors(~Layout.default_layout,
   ErrorPage.Views{Some{Views.not_found()}, Some{Views.unavailable()}},
-  Api.mount(~handler), config, request)
+  Routes.endpoints(), config, request)
 ```
 
-Importez `Bwf.ErrorPage`. Utilisez `None{}` pour garder la vue intégrée d’un statut. Une vue personnalisée suit la règle ordinaire du layout. Le Journal utilise son layout pour le `404` et une page autonome pour le `500`. [Vues d’erreur du Journal](../examples/canonical/View/Errors.bsx) · [Montage des routes](../examples/canonical/RouteBindings.bend)
+Importez `Bwf.ErrorPage`. Utilisez `None{}` pour garder la vue intégrée d’un statut. Une vue personnalisée suit la règle ordinaire du layout. Le Journal utilise son layout pour le `404` et une page autonome pour le `500`. [Point d’entrée du Journal](../examples/canonical/main.bend)
 
-Si `Accept` préfère JSON, Bwf renvoie un objet avec `statusCode` et `message`. Si le client refuse HTML et JSON, Bwf renvoie le message en `text/plain` quand ce format est accepté, puis un corps vide dans les autres cas. Toutes les variantes conservent le statut et portent `Vary: Accept`. Les réponses produites par une action suivent les formats d’OpenAPI. Vous pouvez réutiliser les mêmes vues BSX dans les constructeurs déclarés avec `text/html`. [ADR sur les réponses d’erreur](adr/0007-reponses-erreur-du-framework.md)
+Si `Accept` préfère JSON, Bwf renvoie un objet avec `statusCode` et `message`. Si le client refuse HTML et JSON, Bwf renvoie le message en `text/plain` quand ce format est accepté, puis un corps vide dans les autres cas. Toutes les variantes conservent le statut et portent `Vary: Accept`. Les réponses produites par une action suivent les formats d’OpenAPI. Vous pouvez réutiliser les mêmes vues HTML dans les constructeurs déclarés avec `text/html`. [ADR sur les réponses d’erreur](adr/0007-reponses-erreur-du-framework.md)
 
 ### Traiter une lecture SQL dans une action
 
@@ -108,36 +105,38 @@ Utilisez `Action.run` et un bloc `do Action.Task` pour enchaîner des lectures e
 - `attempt` extrait la valeur d’une requête réussie. `None{}` et `[]` restent des valeurs valides. Un échec SQL produit la réponse `500` déclarée et journalise le détail.
 - `require` traite une lecture facultative dont l’action a besoin. `Some{value}` fournit la valeur à la suite de l’action. `None{}` produit le `404` déclaré et une erreur SQL produit le `500` déclaré.
 
-Pour un schéma d’erreur spécifique, importez `Bwf.Action` et passez vos propres réponses typées à `Action.attempt` ou à `Action.require`. [Lecture d’un article](../examples/canonical/Controller/Articles/Show.bend) · [Lecture d’un profil](../examples/canonical/Controller/Profiles/Show.bend)
+Pour un schéma d’erreur spécifique, importez `Bwf.Action` et passez vos propres réponses typées à `Action.attempt` ou à `Action.require`. [Lecture d’un article](../examples/canonical/routes/article/_slug/get.bend) · [Lecture d’un profil](../examples/canonical/routes/profile/_username/get.bend)
 
 ## Liens et formulaires dans une vue
 
-```jsx
+```bend
 <a href={url("/article/{slug}")}>Lire</a>
 <form method="post" action={url("/article/{slug}/favorite")}>
   <button type="submit">Ajouter aux favoris</button>
 </form>
 ```
 
-Le nom entre accolades désigne une variable Bend. Dans la query, `?{page}&{order}` prend les variables du même nom. `?order={sort_order}` associe la clé publique `order` à une variable locale différente. Une valeur facultative `None{}` omet la clé. Pour un formulaire GET, le navigateur construit la query à partir des contrôles nommés. [Exemple complet avec deux paramètres](../examples/openapi/Article.bsx)
+Le nom entre accolades désigne une variable Bend. Dans la query, `?{page}&{order}` prend les variables du même nom. `?order={sort_order}` associe la clé publique `order` à une variable locale différente. Une valeur facultative `None{}` omet la clé. Pour un formulaire GET, le navigateur construit la query à partir des contrôles nommés. [Exemple complet avec deux paramètres](../examples/openapi/Article.bend)
 
 ## Servir une page et un fragment avec HTMX
 
 Le layout de Journal charge le client local avec `{Htmx.assets()}` et place `hx-boost="true"` sur le `<body>`. Les liens internes et les formulaires héritent de cet attribut. HTMX utilise leur `href` ou leur `action`. Pour choisir directement une opération, les attributs `hx-get`, `hx-post`, `hx-put`, `hx-patch` et `hx-delete` acceptent `url("…")`. Bwf vérifie le verbe et les paramètres contre le contrat importé. Les mêmes attributs existent avec le préfixe `data-hx-`. Un formulaire avec une destination typée conserve son `action` et sa `method`.
 
+Pour une mutation `POST`, `PUT`, `PATCH` ou `DELETE` protégée par `session` ou `signed-in`, Bwf exige un jeton CSRF même si le contrat ne déclare aucun corps. Le client HTMX de Bwf lit le jeton du document et ajoute `X-CSRF-Token` aux mutations de même origine. Une réponse `303` à une mutation HTMX déclenche une navigation complète via `HX-Redirect`. Les mêmes attributs existent avec le préfixe `data-hx-`. Un formulaire avec une destination typée conserve son `action` et sa `method`.
+
 Pour une mutation `POST`, `PUT`, `PATCH` ou `DELETE` protégée par `session` ou `signed-in`, Bwf exige un jeton CSRF même si le contrat ne déclare aucun corps. Le client HTMX de Bwf lit le jeton du document et ajoute `X-CSRF-Token` aux mutations de même origine. Une réponse `303` à une mutation HTMX déclenche une navigation complète via `HX-Redirect`.
 
 Sur une opération avec `x-bwf-htmx: true`, Bwf ajoute le paramètre `fragment: Bool` après le contexte ou après le format si l’opération négocie le contenu. Chaque statut HTML possède un constructeur de page et un constructeur de fragment. Pour le flux du Journal, `Api.Feed200{view}` applique le layout et `Api.Feed200Fragment{body}` rend directement la liste. Les deux passent par le traitement CSRF. L’action renvoie une page complète pour une navigation directe, un lien boosté vers la cible par défaut (`body`) ou une restauration d’historique. La pagination cible `#article-feed` et reçoit le fragment. Bwf ajoute `Vary: HX-Request, HX-History-Restore-Request, HX-Boosted, HX-Target` aux réponses de l’opération.
 
-Le bouton Favori est un formulaire POST. Avec HTMX, le contrôleur renvoie 204 et Auto Refresh met à jour le rendu. L’attribut `hx-push-url="false"` conserve l’adresse du flux et sa position dans l’historique. En navigation classique, le même POST redirige vers l’article. Si une requête HTMX reçoit une redirection de connexion, Bwf envoie `HX-Redirect` afin d’ouvrir la page de connexion dans la fenêtre entière. [Vue du Journal](../examples/canonical/View/Feed.bsx) · [Contrôleur Favori](../examples/canonical/Controller/Articles/Favorites/Add.bend)
+Le bouton Favori est un formulaire POST (et un bouton `hx-delete` pour retirer le favori). Avec HTMX, le contrôleur renvoie 204 et Auto Refresh met à jour le rendu. L’attribut `hx-push-url="false"` conserve l’adresse du flux et sa position dans l’historique. En navigation classique, le même POST redirige vers l’article. Si une requête HTMX reçoit une redirection de connexion, Bwf envoie `HX-Redirect` afin d’ouvrir la page de connexion dans la fenêtre entière. [Flux du Journal](../examples/canonical/routes/Feed.bend) · [Route Favori](../examples/canonical/routes/article/_slug/favorite/post.bend)
 
-Sur un formulaire HTMX, `data-bwf-clear-on-204="body"` demande à Bwf de vider le champ texte nommé `body` après une réponse 204. Bwf compare sa valeur actuelle aux données envoyées par HTMX, ce qui préserve les changements saisis pendant la requête. [Formulaire de commentaire](../examples/canonical/View/Article.bsx)
+Sur un formulaire HTMX, `data-bwf-clear-on-204="body"` demande à Bwf de vider le champ texte nommé `body` après une réponse 204. Bwf compare sa valeur actuelle aux données envoyées par HTMX, ce qui préserve les changements saisis pendant la requête. [Route d’article](../examples/canonical/routes/article/_slug/get.bend)
 
 ## Afficher une erreur dans un formulaire HTMX
 
 `Bwf.Alert` sépare le message (`Alert.Success{texte}` ou `Alert.Error{texte}`) de son rendu. `Alert.render` reçoit le message et les attributs de présentation de l’application. Le Journal applique le style `field-error` fourni par UI SDK.
 
-Dans le layout, placez votre alerte de repli dans un `<template>` doté d’un `id`. Sur le formulaire HTMX, indiquez cet identifiant avec `data-bwf-form-error`. Après une réponse d’erreur générale ou une erreur réseau, Bwf affiche l’alerte dans le formulaire qui a envoyé la requête et conserve la saisie. Si la réponse fournit un message `text/plain`, Bwf l’affiche comme texte. À la prochaine tentative, Bwf retire l’alerte précédente. [Layout du Journal](../examples/canonical/View/Layout.bsx) · [Formulaire de commentaire](../examples/canonical/View/Article.bsx)
+Dans le layout, placez votre alerte de repli dans un `<template>` doté d’un `id`. Sur le formulaire HTMX, indiquez cet identifiant avec `data-bwf-form-error`. Après une réponse d’erreur générale ou une erreur réseau, Bwf affiche l’alerte dans le formulaire qui a envoyé la requête et conserve la saisie. Si la réponse fournit un message `text/plain`, Bwf l’affiche comme texte. À la prochaine tentative, Bwf retire l’alerte précédente. [Point d’entrée du Journal](../examples/canonical/main.bend) · [Route d’article](../examples/canonical/routes/article/_slug/get.bend)
 
 ### Associer une erreur à un champ OpenAPI
 
@@ -152,6 +151,6 @@ form = AccountView.registration_form(state)
 
 Déclarez une réponse `422` HTML dans OpenAPI. Avec `x-bwf-htmx: true`, renvoyez le constructeur de fragment pour HTMX et le constructeur de page pour un POST classique. Bwf associe les erreurs aux attributs `name` des champs et renseigne `aria-invalid` et `aria-describedby`. HTMX conserve la saisie et écarte le message si la valeur a changé après l’envoi.
 
-Dans la vue, `Form.render` applique les erreurs de l’état au formulaire BSX. Pour déplacer un message, entourez le champ d’un élément `data-bwf-field` et choisissez le tag et les classes de l’élément `data-bwf-field-error`. Bwf remplit cet emplacement avec le texte du message. [Vue d’inscription](../examples/canonical/View/Account.bsx)
+Dans la vue, `Form.render` applique les erreurs de l’état au formulaire HTML. Pour déplacer un message, entourez le champ d’un élément `data-bwf-field` et choisissez le tag et les classes de l’élément `data-bwf-field-error`. Bwf remplit cet emplacement avec le texte du message. [Route d’inscription](../examples/canonical/routes/register/get.bend)
 
-Définissez le rendu commun des messages dans le fichier de configuration de l’application et passez la fonction à `Router.dispatch_with_form_theme`. Bwf l’applique aux réponses `422` HTML de page et de fragment. Les champs qui déclarent un emplacement local utilisent leur propre balisage. [Configuration de Journal](../examples/canonical/Config.bsx)
+Définissez le rendu commun des messages dans le fichier de configuration de l’application et passez la fonction à `Router.dispatch_with_form_theme`. Bwf l’applique aux réponses `422` HTML de page et de fragment. Les champs qui déclarent un emplacement local utilisent leur propre balisage. [Configuration de Journal](../examples/canonical/Config.bend)

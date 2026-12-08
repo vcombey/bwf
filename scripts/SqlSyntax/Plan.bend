@@ -17,10 +17,11 @@ type Uses is Data:
 def uses(xs: List<&2,G.Node>, db: Bool, api: Bool, generated: Bool) -> Uses:
   match xs:
     case Nil{}: Uses{db,api,generated}
-    case G.Node{+path,_,+masked,records,_} <> rest:
+    case G.Node{+path,_,+masked,records,G.Imports{_,aliases}} <> rest:
       model = Lex.select(Bool,String.contains(masked,"Bwf.Db"),_ =>
         Bool.not(List.is_empty(&2,Json.Json,S.aliases(String.lines(masked),[]))),_ => False{})
-      uses(rest, db || model || Bool.not(List.is_empty(&2,Json.Json,records)), api || S.contract(path), generated || S.generated(path))
+      uses(rest, db || model || Bool.not(List.is_empty(&2,Json.Json,records)), api || S.contract(path),
+        generated || S.generated(path) || Views.has_html(path,aliases))
 
 def names(xs: List<&2,G.Node>) -> List<&2,String>:
   match xs:
@@ -47,9 +48,9 @@ def contracts(xs: List<&2,G.Node>, +libs: Doc.Fields) -> Doc.Fields:
 def views(xs: List<&2,G.Node>, +signatures: List<&2,Views.Signature>) -> Doc.Fields:
   match xs:
     case Nil{}: []
-    case G.Node{+path,+source,syntax,_,G.Imports{_,aliases}} <> rest:
+    case G.Node{+path,+source,syntax,_,G.Imports{_,+aliases}} <> rest:
       +tail = views(rest,signatures)
-      Lex.select(Doc.Fields,String.ends_with(path,".bsx"),_ =>
+      Lex.select(Doc.Fields,Views.has_html(path,aliases),_ =>
         (path,Json.Arr{[Views.metadata(Views.find_module(signatures,path),syntax,signatures),Json.Obj{aliases},Json.Str{source}]}) <> tail,_ => tail)
 
 def row(node: G.Node) -> Json.Json:

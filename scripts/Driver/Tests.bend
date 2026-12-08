@@ -81,7 +81,7 @@ def native(+root: String) -> IO(Unit):
     journal_laws(root)
     Child.run(["bend",test ++ "Core.bend"])
     Child.run(["bend",test ++ "Json.bend"])
-    C.compile(root,"interpret",test ++ "Bsx.bsx","","native",False{},False{})
+    C.compile(root,"interpret",test ++ "Html.bend","","native",False{},False{})
     Child.run([test ++ "run-bend","OpenApiTests","urls"])
     Child.run([test ++ "run-bend","OpenApiTests","handlers"])
     Child.run([test ++ "run-bend","OpenApiFuzz"])

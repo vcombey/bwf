@@ -27,7 +27,7 @@ def read(+root: String, +entry: String) -> IO(List<&2, Stamp>):
   do IO<List<&2, Stamp>>:
     names : List<&2, String> <- Host.directory_names(root)
     files : List<&2, Stamp> <- read_paths(List.append(&1, String,
-      [entry, root ++ "/Controller", root ++ "/View", root ++ "/Model", root ++ "/Migrations",
+      [entry, root ++ "/routes", root ++ "/Controller", root ++ "/View", root ++ "/Model", root ++ "/Migrations",
        root ++ "/Application", root ++ "/Web", root ++ "/examples/canonical", root ++ "/libs",
        root ++ "/src", root ++ "/tailwind", root ++ "/scripts/bun", root ++ "/scripts/I18n",
        root ++ "/locales"], root_sources(names, root, entry)))

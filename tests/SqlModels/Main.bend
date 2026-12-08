@@ -91,8 +91,8 @@ def check(+root: String, +scratch: String) -> IO(Unit):
     execute(tool, schema)
     initial : Json.Json <- catalog(tool)
     verify(initial, False{})
-    +view : String = scratch ++ "/Reader.bsx"
-    Host.command("cp", [fixture ++ "/Reader.bsx", view])
+    +view : String = scratch ++ "/Reader.bend"
+    Host.command("cp", [fixture ++ "/Reader.bend", view])
     Host.command(cli, ["check", "--entry", view])
     watch : String <- Host.read(fixture ++ "/Watch.bend.in")
     check_watch(cli, entry, watch)
@@ -113,7 +113,7 @@ def check(+root: String, +scratch: String) -> IO(Unit):
     rejected(error)
     execute(tool, "create table article (id text)")
     collision(tool)
-    IO.print("PASS generated table models, BSX imports, typed stars, schema evolution and diagnostics")
+    IO.print("PASS generated table models, view imports, typed stars, schema evolution and diagnostics")
 
 def run(args: List<String>) -> IO(Unit):
   match args:

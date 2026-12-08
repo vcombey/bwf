@@ -19,7 +19,7 @@ The BWF Guide follows the exact 6-stage Learning Path of the IHP Guide:
    - `migrations` — Database & Migrations
    - `routage` — Routing
    - `controleurs` — Controller & Actions
-   - `vues-bsx` — Views & BSX
+   - `vues-html` — Views & inline HTML
    - `formulaires` — Forms
    - `validation` — Validation
 3. **Common Features** (`common-features`)
@@ -72,15 +72,15 @@ Never write any of the following:
 ## 4. EN / FR Parity & Technical Constraints
 
 - Every chapter has both an English (`en`) and a French (`fr`) definition with **identical slugs and identical section IDs** (`id` attributes), because `static/guide.mjs` preserves `#section-id` when switching language.
-- Use `Html.Trusted{"..."}` for chapter section bodies so Bend typechecking stays fast and code examples do not require BSX brace escaping.
+- Use `Html.Trusted{"..."}` for chapter section bodies so Bend typechecking stays fast and code examples do not require inline HTML brace escaping.
 - Escape `<`, `>`, and `&` as `&lt;`, `&gt;`, `&amp;` inside `<pre><code>` blocks.
-- Use `data-language="bend"`, `"bsx"`, `"yaml"`, `"sql"`, `"typedsql"`, `"shell"`, `"json"`, `"css"`, `"html"` on `<code>` tags so `static/guide-syntax.mjs` highlights them.
+- Use `data-language="bend"`, `"yaml"`, `"sql"`, `"typedsql"`, `"shell"`, `"json"`, `"css"`, `"html"` on `<code>` tags so `static/guide-syntax.mjs` highlights them.
 - Always run `scripts/bwf check --entry guide/Main.bend` after editing chapters to verify Bend syntax and types.
 
 ## 5. Golden Example (Section Style)
 
 ```html
-<p>In BWF, every HTTP route is declared in <code>openapi.yaml</code>. At build time, BWF generates the router, parameter decoders, typed URL builders for BSX views, and the exact function signature each controller must implement.</p>
+<p>In BWF, every HTTP route is declared in <code>openapi.yaml</code>. At build time, BWF generates the router, parameter decoders, typed URL builders for inline HTML views, and the exact function signature each route file must implement.</p>
 <h3>Minimal route declaration</h3>
 <pre><code data-language="yaml">paths:
   /healthz:

@@ -5,10 +5,10 @@ import ../src/Bwf/Server.bend as Server
 import ../src/Bwf/Controller.bend as Controller
 import ../src/Bwf/Router.bend as Router
 import ./Guide.openapi.yaml as Api
-import ./View.bsx as View
-import ./HtmxDemo.bsx as HtmxDemo
-import ./Landing.bsx as Landing
-import ./OpenApiDemo.bsx as OpenApiDemo
+import ./View.bend as View
+import ./HtmxDemo.bend as HtmxDemo
+import ./Landing.bend as Landing
+import ./OpenApiDemo.bend as OpenApiDemo
 
 def index(config: Controller.Config) -> IO(Api.IndexResponse):
   do IO<Api.IndexResponse>:

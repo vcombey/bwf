@@ -16,8 +16,11 @@ def catalog(path: String) -> Bool:
 def contract(+path: String) -> Bool:
   (String.ends_with(path,".json") && Bool.not(catalog(path))) || String.ends_with(path,".yaml") || String.ends_with(path,".yml")
 
+def routes(+path: String) -> Bool:
+  String.eq(path, "routes") || String.ends_with(path, "/routes")
+
 def generated(+path: String) -> Bool:
-  contract(path) || catalog(path) || String.ends_with(path,".bsx") || String.ends_with(path,".css")
+  contract(path) || routes(path) || catalog(path) || String.ends_with(path,".css")
 
 def stem(parts: String & String, contract: Bool) -> String:
   (_,reversed) = parts
@@ -26,8 +29,10 @@ def stem(parts: String & String, contract: Bool) -> String:
 
 def output(+path: String) -> String:
   +name = Paths.basename(path)
-  Lex.select(String,generated(path), _ =>
-    String.take(path,Nat.sub(String.length(path),String.length(name))) ++ stem(Text.split_first(String.reverse(name),'.'),contract(path) || catalog(path)), _ => path)
+  Lex.select(String,routes(path),_ => path ++ "_bwf.bend",_ =>
+    Lex.select(String,generated(path), _ =>
+      String.take(path,Nat.sub(String.length(path),String.length(name))) ++
+        stem(Text.split_first(String.reverse(name),'.'),contract(path) || catalog(path)), _ => path))
 
 def staged(+stage: String, +base: String, file: String) -> String:
   stage ++ "/" ++ String.drop(file,Nat.add(String.length(base),Text.choose(Nat,String.eq(base,"/"),0n,1n)))
@@ -61,7 +66,7 @@ def aliases(lines: List<&2,String>, found: List<&2,Json.Json>) -> List<&2,Json.J
 
 def source_file(+path: String, +raw: String, +masked: Json.Json, blocks: List<&2,Json.Json>, imports: Json.Json) -> FileInfo:
   +syntax = Text.choose(String,Doc.exists(masked),Doc.text(masked),raw)
-  names = Lex.select(List<&2,Json.Json>, String.contains(syntax,"Bwf.Db") && (String.ends_with(path,".bend") || String.ends_with(path,".bsx")),
+  names = Lex.select(List<&2,Json.Json>, String.contains(syntax,"Bwf.Db") && String.ends_with(path,".bend"),
     _ => aliases(String.lines(syntax),[]),_ => [])
   FileInfo{path,raw,syntax,blocks,imports,names}
 
