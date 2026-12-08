@@ -1,0 +1,43 @@
+docs/development.md
+  s_dcd1998aa5a9b2::t_83ca28cc3dcb96 73,83,137,162,179,183-185,190,216,228,249,343,386
+guide/Chapters/CommonFeatures.bend
+  s_ae4829d3194ece::t_9d07c321bd88cd 113,136-138,155,178-180,230,232-233,235,288,290-291,293
+guide/Chapters/CoreViews.bend
+  s_ae4829d3194ece::t_065620161c4144 7-8,10-11,18-19,31,36,47-48,59,70,74-76,79,81-82,86-87,89-90,97-98,110,115,126-127,138,149,153-155,158,160-161,197,199,211,214,216-217,261,263,275,278,280-281,317-318,322,325-326,332,336-337,341,386-387,391,394-395,401,405-406,410
+guide/Chapters/Frontend.bend
+  s_ae4829d3194ece::t_85dd850c646eab 168,187,194,196,202,212,217-222,240,259,266,268,274,284,289-294,310,317-318,326,328-329,344,351-352,360,362-363
+guide/Chapters/GoingFurtherMore.bend
+  s_ae4829d3194ece::t_7cba0a7e3de252 28,32,60,64,96,98,105,107,146,148,155,157,176,184,207,215
+guide/Chapters/JournalTutorial.bend
+  s_dcd1998aa5a9b2::t_7274624895c063 25-26,30,103,152-168,177-178,203-204,228,232,265,274,276,283,290-292,306-307,311-312,324-325,327,335,339,372-373,381-385,388-389,411,419,422-424,449-450,454,527,576-592,601-602,627-628,652,656,689,698,700,707,714-716,730-731,735-736,748-749,751,759,763,796-797,805-809,812-813,835,843,846-848
+scripts/NativeBuild/Inputs.bend
+  s_dcd1998aa5a9b2::t_ba9ff04ffde4d5 22,31-38,83
+scripts/OpenApi/Sync.bend
+  s_ae4829d3194ece::t_ec7ecb952fbb18 1-149
+scripts/DevWatch/Snapshot.bend
+  s_dcd1998aa5a9b2::t_29020f67bd6d03 30
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "8959289b3efb061088168fa8fe3574b96dd4bf7f",
+  "prompts": {},
+  "sessions": {
+    "s_ae4829d3194ece": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "019fa728-da8a-74b0-a77e-3f2c0f877f26",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "vcombey <vincent.combey@gmail.com>"
+    },
+    "s_dcd1998aa5a9b2": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a25136-cd06-7e93-ba68-06273e390291",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "vcombey <vincent.combey@gmail.com>"
+    }
+  }
+}
