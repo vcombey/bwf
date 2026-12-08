@@ -1,0 +1,83 @@
+docs/controller.md
+  s_dcd1998aa5a9b2::t_6617ba3a012609 21-27,32-39
+docs/openapi-compatibility.md
+  s_dcd1998aa5a9b2::t_92e5c2dd57bb90 24
+examples/canonical/Controller/Account/Register/Submit.bend
+  s_dcd1998aa5a9b2::t_8aa7b1bf2c9c27 56,63-69
+examples/canonical/Controller/Articles/Comments/Add.bend
+  s_dcd1998aa5a9b2::t_eca14166ad1102 7,51,57-66
+examples/canonical/Controller/Articles/Create.bend
+  s_dcd1998aa5a9b2::t_67a37238757d02 5-6,23-35,39-40,43,53-58
+examples/canonical/Controller/Articles/Update.bend
+  s_dcd1998aa5a9b2::t_2c77c0acddeca8 4-5,11,13-14,16,19-20,22-26,29-31,34-35,37,46-51
+examples/canonical/LAWS.bend
+  s_dcd1998aa5a9b2::t_f29744b70ec5c8 13,26,28,30,35,38-39,116,121
+examples/canonical/Model/Article/Draft.bend
+  s_dcd1998aa5a9b2::t_900d011eb8d696 4,9-21,23-25
+examples/canonical/PROOF.bend
+  s_dcd1998aa5a9b2::t_64fbd13e4754f9 25-26,95-99,101-107
+examples/canonical/View/Editor.bsx
+  s_dcd1998aa5a9b2::t_d690844dfca38a 4,11,36,41,44-51
+examples/canonical/openapi.yaml
+  s_dcd1998aa5a9b2::t_16755974306c46 137,210-211,216-217,221,299-300,319-323,336-342,394,619-625,694
+guide/Chapters/English.bsx
+  s_dcd1998aa5a9b2::t_2ef6ebc90af161 207,213,522
+guide/JournalProof.bsx
+  s_dcd1998aa5a9b2::t_eeaa73b089cc87 19,21
+guide/OpenApiDemo.bsx
+  s_dcd1998aa5a9b2::t_92a0e1ad9eed88 48,56,72,92
+libs/html/Html.bend
+  s_dcd1998aa5a9b2::t_e861c23c3f0375 11-63
+scripts/Bsx/Forms.bend
+  s_dcd1998aa5a9b2::t_b7943c44b43ff9 2,40-84,91,93,186-212,233,246-275,277-297
+scripts/Bsx/Project.bend
+  s_dcd1998aa5a9b2::t_48280184616746 24,98
+scripts/Bsx/Render.bend
+  s_dcd1998aa5a9b2::t_2de15ecad1d068 12,32,63,98-101,111-127,129-140,142,147,153-154,156-158,179,194-285,288-292,302,305-306
+scripts/Bsx/Scope.bend
+  s_dcd1998aa5a9b2::t_b5c73d0308fed8 44,55-63,69
+scripts/Compiler/Main.bend
+  s_dcd1998aa5a9b2::t_899a5b53bb710e 52,61
+scripts/OpenApi/Parameters.bend
+  s_dcd1998aa5a9b2::t_b13417442981fc 56-69,86,91-94,115,120-129,154
+scripts/OpenApi/Paths.bend
+  s_dcd1998aa5a9b2::t_51264e8aa7b99d 92,96,120-121
+scripts/OpenApi/Responses.bend
+  s_dcd1998aa5a9b2::t_0ad6b535fddf83 46,53,165-167
+scripts/OpenApiCode/Bindings.bend
+  s_dcd1998aa5a9b2::t_887a26aecadec6 9,29,52,78-79,92
+scripts/OpenApiCode/Routes.bend
+  s_dcd1998aa5a9b2::t_618009a936e188 131-143
+scripts/OpenApiCode/Scalar.bend
+  s_dcd1998aa5a9b2::t_603e7f235660e6 107-114,116,130
+scripts/bwf-compile
+  s_dcd1998aa5a9b2::t_2b160b42ccfb5b 20-22
+src/Bwf/Form.bend
+  s_dcd1998aa5a9b2::t_82ae4059efaae6 12-34,147-148,202-205
+src/Bwf/bwf-htmx.mjs
+  s_dcd1998aa5a9b2::t_b1720dfced953f 6-66
+tests/OpenApiTests/Urls.bend
+  s_dcd1998aa5a9b2::t_b3864c30912751 37-46,53-56,105-115
+tests/OpenApiTests/form-controls.fixture.bsx
+  s_dcd1998aa5a9b2::t_9e956444a598cc 1-31
+tests/OpenApiTests/form-controls.yaml
+  s_dcd1998aa5a9b2::t_1488da9c91692c 1-23
+tests/form_contract_browser.js
+  s_dcd1998aa5a9b2::t_1deedf790d33b4 1-99
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "06291bb5288562c442c36cd27586c15396ebead2",
+  "prompts": {},
+  "sessions": {
+    "s_dcd1998aa5a9b2": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a25136-cd06-7e93-ba68-06273e390291",
+        "model": "unknown"
+      },
+      "human_author": "vcombey <vincent.combey@gmail.com>"
+    }
+  }
+}
