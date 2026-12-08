@@ -53,10 +53,17 @@ def register_valid(state: Form.State<Api.Registration>, fragment: Bool, context:
 def error_when(valid: Bool, field: Api.RegistrationField, message: String) -> List<&2, Form.FieldError<Api.Registration>>:
   Form.when_invalid(~Api.Registration, valid, Api.error_Registration(field, message))
 
-def action(context: Controller.Context, fragment: Bool, input: Api.Registration) -> IO(Api.RegisterResponse):
+def validate(context: Controller.Context, fragment: Bool, input: Api.Registration) -> IO(Api.RegisterResponse):
   Api.Registration{+name, +address, +password} = input
   errors = List.concat(&2, Form.FieldError<Api.Registration>, [
     error_when(Validation.valid_username(String.trim(name)), Api.RegistrationFieldUsername{}, "Enter a valid username"),
     error_when(Validation.valid_email(Validation.normalize_email(address)), Api.RegistrationFieldEmail{}, "Enter a valid email address"),
     error_when(Validation.valid_password(password), Api.RegistrationFieldPassword{}, "Use a password of 8 to 256 characters")])
   register_valid(Form.State{Api.Registration{name, address, password}, errors}, fragment, context)
+
+def action(context: Controller.Context, fragment: Bool, submission: Form.Submission<Api.Registration>) -> IO(Api.RegisterResponse):
+  match submission:
+    case Form.Accepted{input}: validate(context,fragment,input)
+    case Form.Rejected{+values,errors}:
+      do IO<Api.RegisterResponse>:
+        return rejected(fragment,AccountView.registration_form(Form.State{Api.Registration{Form.submitted(values,"username"),Form.submitted(values,"email"),""},errors}))

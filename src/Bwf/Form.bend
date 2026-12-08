@@ -9,6 +9,29 @@ type Error is Data:
 type FieldError<-A: Data> is Data:
   FieldError{field: String, message: String}
 
+type Submission<-A: Data> is Data:
+  Accepted{value: A}
+  Rejected{fields: List<&2, Text.Field>, errors: List<&2, FieldError<A>>}
+
+def check_field(~A: Data, ~V: Data, key: String, result: Result<&2, &2, String, V>) -> List<&2, FieldError<A>>:
+  match result:
+    case Done{_}: []
+    case Fail{reason}: [FieldError{key, reason}]
+
+def decoded_submission(~A: Data, result: Result<&2, &2, String, A>, +fields: List<&2, Text.Field>, inspect: List<&2, Text.Field> -> List<&2, FieldError<A>>) -> Submission<A>:
+  match result:
+    case Done{value}: Accepted{value}
+    case Fail{reason}:
+      +errors = inspect(fields)
+      Rejected{fields, Text.choose(List<&2, FieldError<A>>, List.is_empty(&2,FieldError<A>,errors), [FieldError{"",reason}], errors)}
+
+def submission(~A: Data, decode: List<&2, Text.Field> -> Result<&2, &2, String, A>,
+               inspect: List<&2, Text.Field> -> List<&2, FieldError<A>>, +fields: List<&2, Text.Field>) -> Submission<A>:
+  decoded_submission(~A, decode(fields), fields, inspect)
+
+def submitted(fields: List<&2,Text.Field>, key: String) -> String:
+  Text.value_or(Text.lookup(fields,key),"")
+
 type State<-A: Data> is Data:
   State{value: A, errors: List<&2, FieldError<A>>}
 
@@ -121,6 +144,8 @@ def feedback_nodes(~A: Data, errors: List<&2, FieldError<A>>, +form_id: String,
                    +nodes: List<&2, Html.Html>, +seen: List<&2, String>) -> List<&2, Html.Html>:
   match errors:
     case Nil{}: nodes
+    case FieldError{"", message} <> rest:
+      Html.Element{"p",[Text.Field{"role","alert"}],[Html.Text{message}]} <> feedback_nodes(~A,rest,form_id,nodes,seen)
     case FieldError{+name, message} <> rest:
       result = Text.choose(Decoration, List.contains(~String, ~String.eq, seen, name), Decoration{False{}, nodes},
         decorate(nodes, Feedback{name, "bwf-error-" ++ Text.encode(form_id) ++ "-" ++ Text.encode(name), message}, False{}, False{}))
@@ -174,4 +199,7 @@ def unsigned(name: String, value: String) -> Result<&2, &2, Error, U32>:
   unsigned_result(name, U32.read(value))
 
 def parse(+request: Http.Request) -> Result<&2, &2, String, List<&2, Text.Field>>:
-  Text.choose(Result<&2, &2, String, List<&2, Text.Field>>, String.starts_with(Text.value_or(Http.header(request, "content-type"), ""), "application/x-www-form-urlencoded"), Text.form(Http.request_body(request)), Fail{"Expected form content type"})
+  header = Text.value_or(Http.header(request,"content-type"),"")
+  media = Text.value_or(List.head(&2,String,String.split(header,';')),"")
+  Text.choose(Result<&2, &2, String, List<&2, Text.Field>>, String.eq(String.to_lower(String.trim(media)), "application/x-www-form-urlencoded"),
+    Text.form(Http.request_body(request)), Fail{"Expected form content type"})

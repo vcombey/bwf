@@ -128,8 +128,19 @@ def field_cases(params: List<&2, Params.Parameter>, +name: String, +branches: Bo
       Text.choose(String, branches, "    case " ++ tag ++ ": Form.FieldError{" ++ String.quote(label) ++ ", message}", "  " ++ tag) <>
         field_cases(rest, name, branches)
 
-def form_record(+name: String, +params: List<&2, Params.Parameter>, closed: Bool) -> String:
-  +base = record(name, params, closed, False{})
+def field_checks(params: List<&2, Params.Parameter>, +form: String) -> List<&2,String>:
+  match params:
+    case Nil{}: []
+    case Params.Parameter{+label,_,+kind,_,+decoder,+required,+repeated} <> rest:
+      +item = Params.type_for(kind,required,repeated)
+      +key = String.quote(label)
+      +result = result(item)
+      +reader = read_field(repeated,required,kind,decoder,key,"field_value","raw")
+      ("Form.check_field(~" ++ form ++ ",~" ++ item ++ "," ++ key ++ ",do " ++ result ++ ":\n" ++ reader ++ "    return field_value)") <> field_checks(rest,form)
+
+def form_record(+name: String, +params: List<&2, Params.Parameter>, +closed: Bool) -> String:
+  +unknown = Text.choose(List<&2,String>,closed,["Form.check_field(~" ++ name ++ ",~Unit,\"\",Url.known(fields, [" ++ String.join("\"_csrf\"" <> Params.labels(params), ", ") ++ "]))"],[])
+  +base = record(name, params, closed, False{}) ++ "\n\ndef inspect_" ++ name ++ "(input: List<&2,Text.Field>) -> List<&2,Form.FieldError<" ++ name ++ ">>:\n  +fields = input\n  List.concat(&2,Form.FieldError<" ++ name ++ ">,[" ++ String.join(List.append(&2,String,unknown,field_checks(params,name)),", ") ++ "])"
   +kind = name ++ "Field"
   Text.choose(String, List.is_empty(&2, Params.Parameter, params), base, base ++ "\n\ntype " ++ kind ++ " is Data:\n" ++
     String.join(field_cases(params, kind, False{}), "\n") ++

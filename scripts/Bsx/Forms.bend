@@ -1,4 +1,5 @@
 import Base
+import ../../libs/openapi/Url.bend as Url
 import ../../libs/http/Text.bend as Text
 import ../../libs/json/Json.bend as Json
 import ../Tooling/Syntax.bend as Lex
@@ -53,14 +54,56 @@ def destination_override(attrs: List<&2, Text.Field>) -> Bool:
     case Nil{}: False{}
     case Text.Field{key, _} <> rest: Bool.not(String.is_empty(hx_verb(key))) || destination_override(rest)
 
+def literal_attr(attrs: List<&2,Text.Field>, key: String) -> String:
+  string(Json.parse(field(attrs,key,"")))
+
+def bound(+attrs: List<&2,Text.Field>, +html: String, rule: Json.Json) -> Bool:
+  match rule:
+    case Json.Number{n}: Bool.not(present(attrs,html)) || String.eq(literal_attr(attrs,html),n)
+    case _: True{}
+
+def enum_value(values: List<&2,Json.Json>, +wire: String) -> Bool:
+  match values:
+    case Nil{}: False{}
+    case Json.Str{value} <> rest: String.eq(value,wire) || enum_value(rest,wire)
+    case value <> rest: String.eq(Result.default(&2,&2,String,String,Json.render(value),""),wire) || enum_value(rest,wire)
+
+def scalar_schema(+schema: Json.Json) -> Json.Json:
+  Text.choose(Json.Json,String.eq(Doc.text(Doc.get(schema,"type")),"array"),Doc.get(schema,"items"),schema)
+
+def possible_bounds(+attrs: List<&2,Text.Field>, low: String, high: String) -> Bool:
+  +a = literal_attr(attrs,low)
+  +b = literal_attr(attrs,high)
+  Bool.not(Url.integer(a) && Url.integer(b)) || Url.integer_le(a,b)
+
+def compatible_control(+tag: String, +attrs: List<&2,Text.Field>, +schema: Json.Json, +name: String) -> Checked(Unit):
+  +kind = Doc.text(Doc.get(schema,"type"))
+  +input = String.to_lower(literal_attr(attrs,"type"))
+  +choice = String.eq(input,"checkbox") || String.eq(input,"radio")
+  +options = Doc.get(scalar_schema(schema),"enum")
+  +value = literal_attr(attrs,"value")
+  do Result<&2,&2,String,Unit>:
+    _ : Unit <- require(unique(attrs),"Duplicate attribute on form control " ++ name)
+    _ : Unit <- require(Bool.not(String.eq(tag,"input") && String.eq(input,"file")),"File inputs require a multipart operation")
+    _ : Unit <- require(Bool.not(String.eq(tag,"select") && present(attrs,"multiple") && Doc.exists(schema)) || String.eq(kind,"array"),name ++ ": multiple selections require an array")
+    _ : Unit <- require(Bool.not(String.eq(input,"checkbox") && String.eq(kind,"boolean") && present(attrs,"value") && String.starts_with(field(attrs,"value",""),"\"")) || String.eq(value,"true") || String.eq(value,"false"),name ++ ": checkbox value must be true or false")
+    _ : Unit <- require(Bool.not((choice || String.eq(tag,"option")) && Doc.exists(options) && String.starts_with(field(attrs,"value",""),"\"")) || enum_value(Doc.items(options),value),name ++ ": value is outside the enum")
+    _ : Unit <- require(possible_bounds(attrs,"min","max") && possible_bounds(attrs,"minlength","maxlength"),name ++ ": inverted HTML bounds")
+    require(bound(attrs,"maxlength",Doc.get(schema,"maxLength")) && bound(attrs,"minlength",Doc.get(schema,"minLength")) &&
+      bound(attrs,"min",Doc.get(schema,"minimum")) && bound(attrs,"max",Doc.get(schema,"maximum")),name ++ ": HTML constraint disagrees with OpenAPI")
+
+def changes_destination(+attrs: List<&2,Text.Field>) -> Bool:
+  present(attrs,"formmethod") || present(attrs,"formaction") || present(attrs,"formenctype") || destination_override(attrs)
+
 def control(+tag: String, +attrs: List<&2, Text.Field>, +form: Json.Json) -> Checked(Unit):
   +allowed = Doc.get(form, "allowed")
   +named = present(attrs, "name")
   +value = field(attrs, "name", "")
   do Result<&2, &2, String, Unit>:
     _ : Unit <- require(Bool.not(String.eq(tag, "form")), "A typed form cannot contain another form")
-    _ : Unit <- require(Bool.not(present(attrs, "formmethod") || present(attrs, "formaction") || present(attrs, "formenctype") || destination_override(attrs)),
+    _ : Unit <- require(Bool.not(changes_destination(attrs)),
       "A typed form cannot override its destination on a submit button")
+    _ : Unit <- compatible_control(tag,attrs,Text.choose(Json.Json,String.eq(tag,"option"),Doc.get(form,"selection"),Doc.get(Doc.get(form,"controls"),string(Json.parse(value)))),string(Json.parse(value)))
     require(Bool.not(Doc.exists(allowed) && named && List.contains(~String, ~String.eq, ["input","select","textarea","button"], tag))
       || (String.starts_with(value, "\"") && Doc.contains(Doc.items(allowed), string(Json.parse(value)))),
       "Unknown form field " ++ value ++ " for " ++ label(form))
@@ -153,6 +196,33 @@ def one(candidates: List<&2, Json.Json>, route: String) -> Checked(Json.Json):
 type Link is Data:
   Link{attribute: String, expression: String, form: Json.Json}
 
+def count(fields: List<&2, Text.Field>, +key: String, +kind: String) -> Nat:
+  match fields:
+    case Nil{}: 0n
+    case Text.Field{name,tag} <> rest:
+      Nat.add(Text.choose(Nat,String.eq(key,name) && String.eq(kind,tag),1n,0n),count(rest,key,kind))
+
+def cardinality_rules(rules: Doc.Fields, +fields: List<&2,Text.Field>, +opaque: Bool, +op: String) -> Checked(Unit):
+  match rules:
+    case Nil{}: Done{Unit{}}
+    case (+name,+schema) <> rest:
+      +plain = count(fields,name,"field")
+      +radio = count(fields,name,"radio")
+      +button = count(fields,name,"submit")
+      +total = Nat.add(plain,Nat.add(Text.choose(Nat,Nat.is_gt(radio,0n),1n,0n),Text.choose(Nat,Nat.is_gt(button,0n),1n,0n)))
+      do Result<&2,&2,String,Unit>:
+        _ : Unit <- require(opaque || Bool.not(Doc.truth(Doc.get(schema,"present"))) || Nat.is_gt(total,0n),"Missing required form field " ++ name ++ " for " ++ op)
+        _ : Unit <- require(String.eq(Doc.text(Doc.get(schema,"type")),"array") || Nat.is_le(total,1n),"Duplicate scalar form field " ++ name ++ " for " ++ op)
+        cardinality_rules(rest,fields,opaque,op)
+
+def cardinality(rules: Json.Json, +form: Json.Json, +fields: List<&2,Text.Field>, external: Bool) -> Checked(Link):
+  match rules:
+    case Json.Obj{props}:
+      do Result<&2,&2,String,Link>:
+        _ : Unit <- cardinality_rules(props,fields,external || present(fields,""),label(form))
+        return Link{"","",form}
+    case _: Done{Link{"","",form}}
+
 def resolve(parts: String & String, +routes: Json.Json, +spec: String, +form: Bool, +get: Bool,
             verb: String, name: String, attrs: List<&2, Text.Field>) -> Checked(Link):
   (path, query) = parts
@@ -187,9 +257,58 @@ def attribute(tag: String) -> String:
     case "a": "href"
     case _: ""
 
-def typed(arg: Maybe<&2, String>, tag: String, attrs: List<&2, Text.Field>, routes: Json.Json, name: String) -> Checked(Link):
-  match arg:
+def route_fields(value: Json.Json) -> Doc.Fields:
+  match value:
+    case Json.Obj{fields}: fields
+    case _: []
+
+def helper(ops: List<&2,Json.Json>, +fn: String) -> Bool:
+  match ops:
+    case Nil{}: False{}
+    case +op <> others:
+      +alias = Doc.text(Doc.get(op,"alias")) ++ "."
+      +suffix = label(op)
+      String.eq(fn,alias ++ "path_" ++ suffix) || String.eq(fn,alias ++ "url_" ++ suffix) || helper(others,fn)
+
+def left(pair: String & String) -> String:
+  (a,_) = pair
+  a
+
+def right(pair: String & String) -> String:
+  (_,b) = pair
+  b
+
+def target(rows: Doc.Fields, +literal: String, +fn: String) -> Maybe<&2,String>:
+  match rows:
+    case Nil{}: None{}
+    case (key,ops) <> rest:
+      +path = right(Text.split_first(key,' '))
+      Lex.select(Maybe<&2,String>,String.eq(path,literal) || helper(Doc.items(ops),fn),_ => Some{path},_ => target(rest,literal,fn))
+
+def connected(path: Maybe<&2,String>, +attrs: List<&2,Text.Field>, +routes: Json.Json, +value: String) -> Checked(Link):
+  match path:
     case None{}: Done{Link{"","",Json.Null{}}}
+    case Some{spec}:
+      +method = String.to_upper(literal_attr(attrs,"method"))
+      +verb = Text.choose(String,present(attrs,"method"),method,"GET")
+      +key = verb ++ " " ++ spec
+      do Result<&2,&2,String,Link>:
+        _ : Unit <- require(unique(attrs),"Duplicate attribute on a typed link or form")
+        _ : Unit <- require(Bool.not(changes_destination(attrs)),"A typed form cannot override its destination")
+        +op : Json.Json <- one(Doc.items(Doc.get(routes,key)),key)
+        _ : Unit <- require(Bool.not(String.eq(verb,"POST") && Doc.truth(Doc.get(op,"jsonBody"))),label(op) ++ " does not accept URL-encoded forms")
+        _ : Unit <- require(Bool.not(String.eq(verb,"POST") && present(attrs,"enctype")) || String.eq(String.to_lower(literal_attr(attrs,"enctype")),"application/x-www-form-urlencoded"),"A typed POST form requires application/x-www-form-urlencoded")
+        return Link{"action",value,op}
+
+def implicit(+attrs: List<&2,Text.Field>, +routes: Json.Json) -> Checked(Link):
+  +value = field(attrs,"action","")
+  fn = left(Text.split_first(String.trim_start(String.drop(value,1n)),'('))
+  path = left(Text.split_first(literal_attr(attrs,"action"),'?'))
+  connected(target(route_fields(routes),path,String.trim(fn)),attrs,routes,value)
+
+def typed(arg: Maybe<&2, String>, +tag: String, attrs: List<&2, Text.Field>, routes: Json.Json, name: String) -> Checked(Link):
+  match arg:
+    case None{}: Lex.select(Checked(Link),String.eq(tag,"form"),_ => implicit(attrs,routes),_ => Done{Link{"","",Json.Null{}}})
     case Some{args}: link(tag, attrs, routes, name, args)
 
 def no_routes(routes: Json.Json) -> Bool:

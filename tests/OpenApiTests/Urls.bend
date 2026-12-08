@@ -34,12 +34,26 @@ def view(+driver: String, +entry: String, +source: String) -> IO(Unit):
       V.Edit{"/articles/{id}?", "/article/{id}?", V.Error{"Unknown OpenAPI route"}},
       V.Edit{"method=\"post\"", "method=\"get\"", V.Error{"named form controls"}},
       V.Edit{"name=\"title\"", "name=\"titel\"", V.Error{"Unknown form field"}},
+      V.Edit{"<input name=\"title\" required />", "<input />", V.Error{"Missing required form field"}},
+      V.Edit{"<input name=\"title\" required />", "<input name=\"title\" disabled />", V.Error{"Missing required form field"}},
+      V.Edit{"<input name=\"title\" required />", "<fieldset disabled><input name=\"title\" /></fieldset>", V.Error{"Missing required form field"}},
+      V.Edit{"<input name=\"title\" required />", "<input name=\"title\" /><input name=\"title\" />", V.Error{"Duplicate scalar"}},
+      V.Edit{"<input name=\"title\" required />", "<select name=\"title\" multiple></select>", V.Error{"require an array"}},
+      V.Edit{"<input name=\"title\" required />", "<input name=\"title\" maxlength=\"24\" />", V.Error{"disagrees"}},
+      V.Edit{"<input name=\"title\" required />", "<input type=\"file\" name=\"title\" />", V.Error{"multipart"}},
+      V.Edit{"<input name=\"title\" required />", "<input name=\"title\" name=\"other\" />", V.Error{"Duplicate attribute"}},
+      V.Edit{"<button type=\"submit\">", "<button type=\"submit\" hx-post=\"/other\">", V.Error{"destination"}},
+      V.Edit{"<input name=\"title\" required />", "<fieldset disabled><legend><input name=\"title\" /></legend></fieldset>", V.Contains{"<legend>"}},
       V.Edit{"method=\"post\"", "method=\"post\" enctype=\"multipart/form-data\"", V.Error{"requires application/x-www-form-urlencoded"}},
       V.Edit{"?{page}&{order}", "?page={order}", V.Error{"UpdateArticlePage"}},
       V.Edit{"?{page}&{order}", "?order={missing}", V.Error{"missing"}},
       V.Edit{"UpdateArticlePage{2,", "UpdateArticlePage{0,", V.Error{"Empty"}},
       V.Edit{"ArticleId{\"mon-article\",", "ArticleId{\"new\",", V.Error{"Empty"}}])
     V.compile(driver,entry,nested,V.Error{"Unknown form field"})
+    V.compile(driver,entry,Probe.replace(Probe.replace(nested,"  <>","  field = title_field()\n  <>"),"{title_field()}","{field}"),V.Error{"Unknown form field"})
+    V.compile(driver,entry,Probe.replace(Probe.replace(source,"action={url(\"" ++ template ++ "\")}","action={Api.path_updateArticle(id)}"),"name=\"title\"","name=\"typo\""),V.Error{"Unknown form field"})
+    V.compile(driver,entry,Probe.replace(Probe.replace(source,"<form method","<input form=\"editor\" name=\"typo\" /><form id=\"editor\" method"),"name=\"title\" required","name=\"title\" readonly"),V.Error{"Unknown form field"})
+    Probe.expect(String.contains(original,"maxlength=\"400\"") && String.contains(original,"{1,200}"),"Expected Unicode length constraints from the contract")
 
 def route(path: String, name: String) -> String:
   "  " ++ path ++ ":\n    get: {operationId: " ++ name ++ ", responses: {'200': {description: OK}}}\n"
@@ -201,4 +215,16 @@ def check(+root: String, +tmp: String) -> IO(Unit):
       V.Edit{"page=2","page=0",V.Contains{"Invalid UpdateArticlePage"}},
       V.Edit{"title=A+B","titel=X",V.Contains{"Unknown form field"}}])
     plain_urls(driver,tmp)
+
+    Host.command("cp",[root ++ "/tests/OpenApiTests/form-controls.yaml",tmp ++ "/form-controls.yaml"])
+    +controls : String <- Host.read(root ++ "/tests/OpenApiTests/form-controls.fixture.bsx")
+    V.compile(driver,entry,controls,V.Contains{"accepted 2 missing [tags] invalid [][tags][flag][priority]"})
+    V.edits(driver,entry,controls,[
+      V.Edit{"name=\"priority\"","name=\"misspelled\"",V.Error{"Unknown form field"}},
+      V.Edit{"value=\"b\"","value=\"z\"",V.Error{"outside the enum"}},
+      V.Edit{"type=\"checkbox\"","type=\"checkbox\" value=\"on\"",V.Error{"checkbox value"}},
+      V.Edit{"type=\"number\"","type=\"number\" min=\"3\" max=\"1\"",V.Error{"inverted HTML bounds"}}])
+    V.compile(driver,entry,controls,V.Contains{"value=\"true\""})
+    target : U32 & (String & String) <- Probe.command(driver,["test","--target","js","--entry",entry,"--output",tmp ++ "/form.js"],"")
+    V.checked(V.Contains{"accepted 2 missing [tags] invalid [][tags][flag][priority]"},target)
     IO.print("PASS OpenAPI BSX URL rendering, schema diagnostics and request round trip")

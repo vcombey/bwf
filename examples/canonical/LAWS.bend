@@ -10,6 +10,7 @@ import Bwf.Accept as Accept
 import Bwf.Contract as Contract
 import Bwf.Controller as Controller
 import Bwf.Html as Html
+import Bwf.Form as Form
 import Bwf.Http as Http
 import Bwf.Route as Route
 import Bwf.Sql as Sql
@@ -22,19 +23,20 @@ law whitespace_title_is_rejected:
   for description: String
   for body: String
   for tags: Maybe<&2, String>
-  {Draft.prepare(Api.ArticleForm{" \t\n", description, body, tags}) == None{} : Maybe<&2, Api.ArticleForm>}
+  {Draft.prepare(Api.ArticleForm{Api.ArticleFormTitle{" \t\n",Unit{}}, description, body, tags}) == None{} : Maybe<&2, Api.ArticleForm>}
 
-def rejected_publication(format: Accept.Representation) -> IO(Api.ArticlePublicationResponse<format>):
+def rejected_publication(format: Accept.Representation, fragment: Bool, +input: Api.ArticleForm) -> IO(Api.ArticlePublicationResponse<format>):
   do IO<Api.ArticlePublicationResponse<format>>:
-    return Api.ArticlePublication422{"Title, description and body are required and must fit their length limits"}
+    return ArticleCreate.rejected(format,fragment,Draft.fields(input),Draft.errors(input))
 
 law invalid_draft_cannot_publish:
   for context: Controller.SignedIn
   for format: Accept.Representation
+  for fragment: Bool
   for input: Api.ArticleForm
   for invalid: {None{} == Draft.prepare(input) : Maybe<&2, Api.ArticleForm>}
-  {ArticleCreate.action(context, format, input)
-    == rejected_publication(format) : IO(Api.ArticlePublicationResponse<format>)}
+  {ArticleCreate.action(context, format, fragment, Form.Accepted{input})
+    == rejected_publication(format, fragment, input) : IO(Api.ArticlePublicationResponse<format>)}
 
 law blank_draft_field_is_rejected:
   for value: String
@@ -111,12 +113,12 @@ law last_allowed_feed_page_has_no_next_link:
 # Response decisions, given the result reported by the database
 
 law absent_article_update_yields_not_found:
-  {ArticleUpdate.article_saved(Done{None{}}) == Api.ArticleWrite404{"Article not found or not owned by you"} : Api.ArticleWriteResponse}
+  {ArticleUpdate.article_saved(Done{None{}}) == Api.ArticleEdit404{"Article not found or not owned by you"} : Api.ArticleEditResponse}
 
 law article_update_redirects_to_saved_slug:
   for slug: Api.ArticleSlug
   {ArticleUpdate.redirect_article(Done{slug})
-    == Api.ArticleWrite303{Contract.To{Api.ToArticle{slug}}} : Api.ArticleWriteResponse}
+    == Api.ArticleEdit303{Contract.To{Api.ToArticle{slug}}} : Api.ArticleEditResponse}
 
 law zero_deleted_comments_yields_not_found:
   for fragment: Bool

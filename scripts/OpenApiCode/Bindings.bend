@@ -6,7 +6,7 @@ import ../../libs/json/Json.bend as Json
 
 type Body is Data:
   NoBody{}
-  Form{name: String, argument: Bool}
+  Form{name: String, argument: Bool, detailed: Bool}
   Payload{item: String, reader: String, media: String, required: Bool}
 
 type Access is Data:
@@ -26,7 +26,7 @@ def access(name: String) -> Result<&2, &2, String, Access>:
 def body(input: Json.Json) -> Result<&2, &2, String, Body>:
   match input:
     case Json.Null{}: Done{NoBody{}}
-    case Json.Arr{Json.Str{name} <> Json.Boolean{arg} <> Nil{}}: Done{Form{name, arg}}
+    case Json.Arr{Json.Str{name} <> Json.Boolean{arg} <> Json.Boolean{detailed} <> Nil{}}: Done{Form{name, arg, detailed}}
     case Json.Arr{Json.Str{item} <> Json.Str{reader} <> Json.Str{media} <> Json.Boolean{required} <> Nil{}}:
       Done{Payload{item, reader, media, required}}
     case _: Fail{"Invalid request body"}
@@ -49,7 +49,7 @@ def argument(include: Bool, name: String) -> List<&2, String>:
 def body_arg(entity: Body, signature: Bool) -> String:
   match entity:
     case NoBody{}: ""
-    case Form{name, argument}: Text.choose(String, argument, Text.choose(String, signature, name, "body"), "")
+    case Form{+name, argument, detailed}: Text.choose(String, argument, Text.choose(String, signature, Text.choose(String,detailed,"Form.Submission<" ++ name ++ ">",name), "body"), "")
     case Payload{kind, _, _, required}: Text.choose(String, signature, Params.type_for(kind, required, False{}), "body")
 
 def captures(parameters: List<&2, Params.Parameter>, +index: Nat, +signature: Bool) -> List<&2, String>:
@@ -75,7 +75,8 @@ def decoded(kind: String, expression: String, error: String, label: String, inne
 def decode_body(entity: Body, inner: String) -> String:
   match entity:
     case NoBody{}: inner
-    case Form{+name, _}: decoded(name, "decode_" ++ name ++ "(fields)", "422", "body", inner)
+    case Form{+name, _, True{}}: "(body => " ++ inner ++ ")(Form.submission(~" ++ name ++ ", decode_" ++ name ++ ",inspect_" ++ name ++ ",fields))"
+    case Form{+name, _, False{}}: decoded(name, "decode_" ++ name ++ "(fields)", "422", "body", inner)
     case Payload{+kind, reader, media, +required}:
       read = Text.choose(String, required, "read_body_as", "read_optional_body_as")
       decoded(Params.type_for(kind, required, False{}), "Contract." ++ read ++ "(~" ++ kind ++ ", ~" ++ reader
@@ -88,7 +89,7 @@ def authenticated(policy: Access, wrapper: String, prefix: String, inner: String
 
 def authorize(entity: Body, policy: Access, mutating: Bool, inner: String) -> String:
   match entity policy mutating:
-    case Form{_, _} mode _: authenticated(mode, "Controller.with_form", "fields => ", inner)
+    case Form{_, _, _} mode _: authenticated(mode, "Controller.with_form", "fields => ", inner)
     case Payload{_, _, _, _} SignedIn{} _: authenticated(SignedIn{}, "Contract.json_session", "", inner)
     case Payload{_, _, _, _} Session{} _: authenticated(Session{}, "Contract.json_session", "", inner)
     case NoBody{} SignedIn{} True{}: authenticated(SignedIn{}, "Contract.json_session", "", inner)

@@ -8,6 +8,59 @@ type Html is Data:
   Fragment{children: List<&2, Html>}
   Trusted{value: String}
 
+type ControlRule is Data:
+  ControlRule{name: String, boolean: Bool, min_chars: String, max_chars: String, minimum: String, maximum: String}
+
+def control_attribute(fields: List<&2,Text.Field>, +key: String) -> Maybe<&2,String>:
+  match fields:
+    case Nil{}: None{}
+    case Text.Field{name,value} <> rest:
+      Text.choose(Maybe<&2,String>,String.eq(String.to_lower(name),key),Some{value},control_attribute(rest,key))
+
+def default_attr(+fields: List<&2,Text.Field>, +key: String, +value: String) -> List<&2,Text.Field>:
+  Text.choose(List<&2,Text.Field>,String.is_empty(value) || Maybe.is_some(&2,String,control_attribute(fields,key)),
+    fields,Text.Field{key,value} <> fields)
+
+def without_length(fields: List<&2,Text.Field>) -> List<&2,Text.Field>:
+  match fields:
+    case Nil{}: []
+    case Text.Field{+name,value} <> rest:
+      +tail = without_length(rest)
+      Text.choose(List<&2,Text.Field>,String.eq(String.to_lower(name),"maxlength"),tail,Text.Field{name,value} <> tail)
+
+def apply_rule(+tag: String, +fields: List<&2,Text.Field>, +kind: String, boolean: Bool, +lo: String, +hi: String, minimum: String, maximum: String) -> List<&2,Text.Field>:
+  +text = String.eq(tag,"textarea") || (String.eq(tag,"input") && List.contains(~String,~String.eq,["text","search","email","url","tel","password"],kind))
+  +numeric = String.eq(tag,"input") && (String.eq(kind,"number") || String.eq(kind,"range"))
+  +base = Text.choose(List<&2,Text.Field>,numeric,default_attr(default_attr(fields,"min",minimum),"max",maximum),fields)
+  +attrs = Text.choose(List<&2,Text.Field>,boolean && String.eq(tag,"input") && String.eq(kind,"checkbox"),default_attr(base,"value","true"),base)
+  # HTML counts UTF-16 units. The pattern counts code points, even without JavaScript.
+  +bounded = text && Bool.not(String.is_empty(hi))
+  +lengths = Text.choose(List<&2,Text.Field>,bounded,default_attr(without_length(attrs),"maxlength",
+    Nat.show(Nat.mul(2n,Maybe.default(&2,Nat,Nat.read(hi),0n)))),attrs)
+  +pattern = "[\\s\\S]{" ++ Text.choose(String,String.is_empty(lo),"0",lo) ++ "," ++ hi ++ "}"
+  Text.choose(List<&2,Text.Field>,text && String.eq(tag,"input") && (bounded || Bool.not(String.is_empty(lo))),
+    default_attr(lengths,"pattern",pattern),lengths)
+
+def control_rules(rules: List<&2,ControlRule>, +name: String, +tag: String, +fields: List<&2,Text.Field>) -> List<&2,Text.Field>:
+  match rules:
+    case Nil{}: fields
+    case ControlRule{key,boolean,lo,hi,minimum,maximum} <> rest:
+      Text.choose(List<&2,Text.Field>,String.eq(key,name),apply_rule(tag,fields,String.to_lower(Text.value_or(control_attribute(fields,"type"),"text")),boolean,lo,hi,minimum,maximum),control_rules(rest,name,tag,fields))
+
+def form_attrs(+rules: List<&2,ControlRule>, +owner: String, +tag: String, +fields: List<&2,Text.Field>) -> List<&2,Text.Field>:
+  +name = Text.value_or(control_attribute(fields,"name"),"")
+  Text.choose(List<&2,Text.Field>,String.eq(Text.value_or(control_attribute(fields,"form"),owner),owner) && Bool.not(String.is_empty(name)),
+    control_rules(rules,name,String.to_lower(tag),fields),fields)
+
+def form_controls(nodes: List<&2,Html>, +rules: List<&2,ControlRule>, +owner: String) -> List<&2,Html>:
+  match nodes:
+    case Nil{}: []
+    case Void{+tag,fields} <> rest: Void{tag,form_attrs(rules,owner,tag,fields)} <> form_controls(rest,rules,owner)
+    case Element{+tag,fields,children} <> rest:
+      Element{tag,form_attrs(rules,owner,tag,fields),form_controls(children,rules,owner)} <> form_controls(rest,rules,owner)
+    case Fragment{children} <> rest: Fragment{form_controls(children,rules,owner)} <> form_controls(rest,rules,owner)
+    case node <> rest: node <> form_controls(rest,rules,owner)
+
 def escape_char(+c: Char) -> String:
   Text.choose(String, Char.is_eq(c, '&'), "&amp;",
     Text.choose(String, Char.is_eq(c, '<'), "&lt;",

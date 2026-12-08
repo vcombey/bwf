@@ -25,7 +25,7 @@ def parsed(result: P.Parsed, +path: String, +source: String, +meta: Json.Json, e
     case P.Parsed{nodes,_}:
       +routes = Doc.get(meta,"routes")
       +rewrite_urls = Bool.not(Forms.no_routes(routes)) && Bool.not(Urls.shadowed(source))
-      view : R.View = R.View{source,Doc.items(Doc.get(meta,"functions")),Doc.items(Doc.get(meta,"scopes")),routes,entities,rewrite_urls}
+      view : R.View = R.View{source,Doc.items(Doc.get(meta,"functions")),Doc.items(Doc.get(meta,"scopes")),routes,entities,[],rewrite_urls}
       do IO<Module>:
         return Module{path,nodes,view,Doc.get(meta,"components"),Doc.get(meta,"imports")}
 
@@ -99,7 +99,7 @@ def check(todo: List<&2,Call>, +all: List<&2,Module>, +seen: List<&2,String>) ->
       do IO<List<&2,String>>:
         return seen
     case Call{+path,+name,+form} <> +rest:
-      key : Json.Json = Json.Arr{[Json.Str{path},Json.Str{name},Doc.get(form,"name"),Doc.get(form,"allowed")]}
+      key : Json.Json = Json.Arr{[Json.Str{path},Json.Str{name},form]}
       +id = Result.default(&2,&2,String,String,Json.render(key),"")
       Lex.select(IO(List<&2,String>), List.contains(~String,~String.eq,seen,id), _ => check(rest,all,seen), _ =>
         do IO<List<&2,String>>:

@@ -304,14 +304,15 @@ def journal() -> Book.Chapter:
       "  <figcaption>The article editor at <code>/editor</code> with a Markdown draft and comma-separated tags ready to publish.</figcaption>\n" ++
       "</figure>\n" ++
       "<h3>Inserting and returning a typed redirect (<code>Controller/Articles/Create.bend</code>)</h3>\n" ++
-      "<pre><code data-language=\"typedsql\">def publish(prepared: Maybe&lt;&amp;2, Api.ArticleForm&gt;, context: Controller.SignedIn, format: Accept.Representation) -&gt; IO(Api.ArticlePublicationResponse&lt;format&gt;):\n" ++
+      "<pre><code data-language=\"typedsql\">def publish(prepared: Maybe&lt;&amp;2,Api.ArticleForm&gt;, +input: Api.ArticleForm, context: Controller.SignedIn, format: Accept.Representation, fragment: Bool) -&gt; IO(Api.ArticlePublicationResponse&lt;format&gt;):\n" ++
       "  match prepared:\n" ++
       "    case None{}:\n" ++
       "      do IO&lt;Api.ArticlePublicationResponse&lt;format&gt;&gt;:\n" ++
-      "        return Api.ArticlePublication422{\"Title, description and body are required and must fit their length limits\"}\n" ++
-      "    case Some{Api.ArticleForm{+title, description, body, topics}}:\n" ++
+      "        return rejected(format,fragment,Draft.fields(input),Draft.errors(input))\n" ++
+      "    case Some{Api.ArticleForm{raw_title, description, body, topics}}:\n" ++
       "      Controller.SignedIn{_, raw_user, _} = context\n" ++
       "      +author = {Sql.Id{raw_user} : Sql.Id&lt;\"users\"&gt;}\n" ++
+      "      +title = String.trim(Api.encode_ArticleFormTitle(raw_title))\n" ++
       "      tags = Text.value_or(topics, \"\")\n" ++
       "      do IO&lt;Api.ArticlePublicationResponse&lt;format&gt;&gt;:\n" ++
       "        article &lt;- sql \"\"\"\n" ++
@@ -321,8 +322,12 @@ def journal() -> Book.Chapter:
       "        \"\"\"\n" ++
       "        return article_saved(format, article)\n" ++
       "\n" ++
-      "def action(context: Controller.SignedIn, format: Accept.Representation, input: Api.ArticleForm) -&gt; IO(Api.ArticlePublicationResponse&lt;format&gt;):\n" ++
-      "  publish(Draft.prepare(input), context, format)</code></pre>\n" ++
+      "def action(context: Controller.SignedIn, format: Accept.Representation, fragment: Bool, submission: Form.Submission&lt;Api.ArticleForm&gt;) -&gt; IO(Api.ArticlePublicationResponse&lt;format&gt;):\n" ++
+      "  match submission:\n" ++
+      "    case Form.Accepted{+input}: publish(Draft.prepare(input),input,context,format,fragment)\n" ++
+      "    case Form.Rejected{values,errors}:\n" ++
+      "      do IO&lt;Api.ArticlePublicationResponse&lt;format&gt;&gt;:\n" ++
+      "        return rejected(format,fragment,values,errors)</code></pre>\n" ++
       "<p>For browsers (<code>Accept.Html{}</code>), <code>article_saved</code> returns <code>Api.ArticlePublication303{Contract.To{Api.target_article(slug)}}</code>. For JSON clients (<code>Accept.Json{}</code>), the exact same controller returns <code>201 Created</code> with <code>{\"slug\": \"...\"}</code>.</p>\n" ++
       "<h3>Enforcing ownership in SQL (<code>Controller/Articles/Update.bend</code>)</h3>\n" ++
       "<p>Editing an article never regenerates its slug, and enforces authorship directly in the <code>WHERE</code> clause so no separate read-then-check race is possible:</p>\n" ++
@@ -332,7 +337,7 @@ def journal() -> Book.Chapter:
       "  WHERE slug = ${slug} AND author_id = ${author}\n" ++
       "  RETURNING slug\n" ++
       "\"\"\"</code></pre>\n" ++
-      "<p>If another signed-in user posts to <code>/editor/{slug}</code>, zero rows match and <code>article_saved</code> returns <code>Api.ArticleWrite404</code>. See <a href=\"/chapitres/autorisation#sql-write\">Authorization</a> and <a href=\"/chapitres/formulaires\">Forms</a>.</p>"}},
+      "<p>If another signed-in user posts to <code>/editor/{slug}</code>, zero rows match and <code>article_saved</code> returns <code>Api.ArticleEdit404</code>. See <a href=\"/chapitres/autorisation#sql-write\">Authorization</a> and <a href=\"/chapitres/formulaires\">Forms</a>.</p>"}},
 
     Book.Section{"live", "7. Comments, Markdown &amp; Live Auto Refresh", Html.Trusted{
       "<p>The article page (<code>GET /article/{slug}</code>) combines three BWF features: <code>Action.run</code> for short-circuiting <code>404</code>/<code>500</code> outcomes, client-side Markdown rendering, and PostgreSQL-backed <strong>Auto Refresh</strong> so comments, edits, and favorite counts stream to open tabs without losing unsent form input.</p>\n" ++
@@ -723,14 +728,15 @@ def journal_fr() -> Book.Chapter:
       "  <figcaption>L’éditeur d’article sur <code>/editor</code> rempli avec un brouillon Markdown et des tags séparés par des virgules.</figcaption>\n" ++
       "</figure>\n" ++
       "<h3>Insérer et rediriger avec un type vérifié (<code>Controller/Articles/Create.bend</code>)</h3>\n" ++
-      "<pre><code data-language=\"typedsql\">def publish(prepared: Maybe&lt;&amp;2, Api.ArticleForm&gt;, context: Controller.SignedIn, format: Accept.Representation) -&gt; IO(Api.ArticlePublicationResponse&lt;format&gt;):\n" ++
+      "<pre><code data-language=\"typedsql\">def publish(prepared: Maybe&lt;&amp;2,Api.ArticleForm&gt;, +input: Api.ArticleForm, context: Controller.SignedIn, format: Accept.Representation, fragment: Bool) -&gt; IO(Api.ArticlePublicationResponse&lt;format&gt;):\n" ++
       "  match prepared:\n" ++
       "    case None{}:\n" ++
       "      do IO&lt;Api.ArticlePublicationResponse&lt;format&gt;&gt;:\n" ++
-      "        return Api.ArticlePublication422{\"Title, description and body are required and must fit their length limits\"}\n" ++
-      "    case Some{Api.ArticleForm{+title, description, body, topics}}:\n" ++
+      "        return rejected(format,fragment,Draft.fields(input),Draft.errors(input))\n" ++
+      "    case Some{Api.ArticleForm{raw_title, description, body, topics}}:\n" ++
       "      Controller.SignedIn{_, raw_user, _} = context\n" ++
       "      +author = {Sql.Id{raw_user} : Sql.Id&lt;\"users\"&gt;}\n" ++
+      "      +title = String.trim(Api.encode_ArticleFormTitle(raw_title))\n" ++
       "      tags = Text.value_or(topics, \"\")\n" ++
       "      do IO&lt;Api.ArticlePublicationResponse&lt;format&gt;&gt;:\n" ++
       "        article &lt;- sql \"\"\"\n" ++
@@ -740,8 +746,12 @@ def journal_fr() -> Book.Chapter:
       "        \"\"\"\n" ++
       "        return article_saved(format, article)\n" ++
       "\n" ++
-      "def action(context: Controller.SignedIn, format: Accept.Representation, input: Api.ArticleForm) -&gt; IO(Api.ArticlePublicationResponse&lt;format&gt;):\n" ++
-      "  publish(Draft.prepare(input), context, format)</code></pre>\n" ++
+      "def action(context: Controller.SignedIn, format: Accept.Representation, fragment: Bool, submission: Form.Submission&lt;Api.ArticleForm&gt;) -&gt; IO(Api.ArticlePublicationResponse&lt;format&gt;):\n" ++
+      "  match submission:\n" ++
+      "    case Form.Accepted{+input}: publish(Draft.prepare(input),input,context,format,fragment)\n" ++
+      "    case Form.Rejected{values,errors}:\n" ++
+      "      do IO&lt;Api.ArticlePublicationResponse&lt;format&gt;&gt;:\n" ++
+      "        return rejected(format,fragment,values,errors)</code></pre>\n" ++
       "<p>Pour les navigateurs (<code>Accept.Html{}</code>), <code>article_saved</code> renvoie <code>Api.ArticlePublication303{Contract.To{Api.target_article(slug)}}</code>. Pour les clients JSON (<code>Accept.Json{}</code>), le même contrôleur renvoie <code>201 Created</code> avec <code>{\"slug\": \"...\"}</code>.</p>\n" ++
       "<h3>Contrôler la propriété directement en SQL (<code>Controller/Articles/Update.bend</code>)</h3>\n" ++
       "<p>Modifier un article ne change jamais son slug et vérifie l’auteur directement dans la clause <code>WHERE</code>, sans lecture préalable séparée :</p>\n" ++
@@ -751,7 +761,7 @@ def journal_fr() -> Book.Chapter:
       "  WHERE slug = ${slug} AND author_id = ${author}\n" ++
       "  RETURNING slug\n" ++
       "\"\"\"</code></pre>\n" ++
-      "<p>Si un autre utilisateur connecté soumet <code>/editor/{slug}</code>, aucune ligne n’est mise à jour et <code>article_saved</code> renvoie <code>Api.ArticleWrite404</code>. Voir <a href=\"/fr/chapitres/autorisation#sql-write\">Autorisation</a> et <a href=\"/fr/chapitres/formulaires\">Formulaires</a>.</p>"}},
+      "<p>Si un autre utilisateur connecté soumet <code>/editor/{slug}</code>, aucune ligne n’est mise à jour et <code>article_saved</code> renvoie <code>Api.ArticleEdit404</code>. Voir <a href=\"/fr/chapitres/autorisation#sql-write\">Autorisation</a> et <a href=\"/fr/chapitres/formulaires\">Formulaires</a>.</p>"}},
 
     Book.Section{"live", "7. Commentaires, Markdown et Auto Refresh en direct", Html.Trusted{
       "<p>La page article (<code>GET /article/{slug}</code>) combine trois mécanismes BWF : <code>Action.run</code> pour court-circuiter les erreurs <code>404</code>/<code>500</code>, le rendu Markdown dans le navigateur et <strong>Auto Refresh</strong> piloté par PostgreSQL pour synchroniser commentaires, éditions et favoris sans effacer un brouillon en cours de saisie.</p>\n" ++

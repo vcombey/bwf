@@ -21,6 +21,7 @@ OpenAPI 3.2 also supports `additionalOperations` for custom HTTP methods. BWF pr
 | A record with named properties | Required fields and optional fields become Bend fields. With `additionalProperties: false`, decoding rejects unknown keys. Open records with unrestricted extra fields project onto the declared fields. A typed catch-all instead keeps the declared fields and checked extra pairs. |
 | Alternatives with distinct JSON kinds | Generated variants for supported `oneOf`, `anyOf` and type lists. A union of string and integer distinguishes `"42"` from `42`. A nullable pair uses `Maybe`. |
 | String enums with repeated names across types | The generator disambiguates conflicting constructors inside the Bend module. Each encoder emits the original enum value. |
+| URL-encoded form bodies | Scalar properties and repeated keys for scalar arrays. Hosts can opt in to per-field errors with `x-bwf-form-errors: true`. |
 | Repeated query keys | Form-style exploded arrays of scalars preserve order. Absence and a present empty string are distinct. |
 | Request and response headers | Scalar values use typed records. Required headers have required fields. Response header names are case-insensitive and text values exclude invalid control characters. |
 | Response status classes | Exact codes, classes and default responses have distinct constructors. Dynamic statuses carry a proof that no more specific response matched. |

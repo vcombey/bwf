@@ -43,14 +43,14 @@ def json_request(media: Doc.Fields, +op: String, access: String, required: Bool)
         return Json.Arr{[S.at(codec,0n),S.at(codec,2n),Json.Str{String.to_lower(key)},Json.Boolean{required}]}
     case _: S.fail(Json.Json,op ++ ": supply one request media type")
 
-def request_body(form: P.Form, +body: Json.Json, +op: String, +access: String) -> S.Job<Json.Json>:
+def request_body(form: P.Form, +body: Json.Json, +op: String, +access: String, detailed: Bool) -> S.Job<Json.Json>:
   P.Form{+params,_,+component} = form
   +content = S.fields(Doc.get(body,"content"))
   Lex.select(S.Job<Json.Json>,Doc.exists(body),_ =>
     do S.Job<Json.Json>:
       S.require(Nat.is_eq(List.length(&2,Sigma<&2,&2,String,_ => Json.Json>,content),1n),op ++ ": supply one request media type")
       Lex.select(S.Job<Json.Json>,Doc.exists(params),_ => S.Job.pure(Json.Json,Json.Arr{[Json.Str{Text.choose(String,String.is_empty(component),Names.first_upper(op) ++ "Body",component)},
-        Json.Boolean{Bool.not(List.is_empty(&2,Json.Json,Doc.items(params)))}]}),_ => json_request(content,op,access,Doc.truth(Doc.get(body,"required")))),
+        Json.Boolean{Bool.not(List.is_empty(&2,Json.Json,Doc.items(params)))}, Json.Boolean{detailed}]}),_ => json_request(content,op,access,Doc.truth(Doc.get(body,"required")))),
     _ => S.Job.pure(Json.Json,Json.Null{}))
 
 def header(+tag: String, +name: String, raw: Json.Json) -> S.Job<Json.Json>:
@@ -162,7 +162,9 @@ def add(+op: String, +spec: Json.Json, +form: P.Form, request: Json.Json) -> S.J
     S.require(String.eq(Names.identifier(family),family),"Invalid response type " ++ family)
     S.require(S.contains(["public","session","signed-in","visitor"],access) && (Bool.not(is_form) || S.contains(["session","signed-in"],access)),op ++ ": unsupported x-bwf-access " ++ access)
     S.require(Equal.equal(htmx,Json.Boolean{Doc.truth(htmx)}),op ++ ": x-bwf-htmx must be a boolean")
-    body : Json.Json <- request_body(form,request,op,access)
+    +detailed : Json.Json = Maybe.default(&2,Json.Json,Json.field(spec,"x-bwf-form-errors"),Json.Boolean{False{}})
+    S.require(Equal.equal(detailed,Json.Boolean{Doc.truth(detailed)}) && (Bool.not(Doc.truth(detailed)) || is_form && Bool.not(List.is_empty(&2,Json.Json,Doc.items(params)))),op ++ ": x-bwf-form-errors requires a form with fields")
+    body : Json.Json <- request_body(form,request,op,access,Doc.truth(detailed))
     S.require(statuses(codes),op ++ ": unsupported HTTP response keys")
     S.require(Bool.not(List.is_empty(&2,String,codes)),op ++ ": responses cannot be empty")
     +choices : List<&2,Json.Json> <- variants(codes,responses,Json.Arr{Doc.map2(~String,~Json.Json,~P.str,codes)},family,op,Doc.truth(htmx))

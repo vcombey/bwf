@@ -134,6 +134,7 @@ paths:
       responses: *AccountPageResponses
     post:
       operationId: register
+      x-bwf-form-errors: true
       tags: [Account]
       summary: Create an account
       description: Register a username, email and password. A successful registration signs the user in and redirects to the home feed.
@@ -228,12 +229,20 @@ paths:
         '303': {$ref: '#/components/responses/Redirect'}
     post:
       operationId: updateArticle
+      x-bwf-form-errors: true
+      x-bwf-htmx: true
       tags: [Articles]
       summary: Update an article
       description: Save the author's changes and redirect to the article. The original slug stays the same.
       x-bwf-access: signed-in
-      x-bwf-response-type: ArticleWrite
-      responses: *ArticleWriteResponses
+      x-bwf-response-type: ArticleEdit
+      responses:
+        '303': {$ref: '#/components/responses/Redirect'}
+        '400': {$ref: '#/components/responses/400'}
+        '403': {$ref: '#/components/responses/403'}
+        '422': *InvalidForm
+        '500': {$ref: '#/components/responses/500'}
+        '404': {$ref: '#/components/responses/404'}
       requestBody: {$ref: '#/components/requestBodies/ArticleForm'}
   /profile/{username}:
     parameters:
@@ -309,6 +318,8 @@ paths:
         '500': {$ref: '#/components/responses/500'}
     post:
       operationId: createArticle
+      x-bwf-form-errors: true
+      x-bwf-htmx: true
       tags: [Articles]
       summary: Publish an article
       description: Publish a signed-in author's article. Browsers redirect to the article. JSON clients receive its slug.
@@ -327,7 +338,11 @@ paths:
         '400': {$ref: '#/components/responses/400'}
         '403': {$ref: '#/components/responses/403'}
         '406': {description: No acceptable representation.}
-        '422': {$ref: '#/components/responses/422'}
+        '422':
+          description: The editor with field errors, or validation errors keyed by field.
+          content:
+            text/html: {schema: {type: string}}
+            application/json: {schema: {type: array, items: {$ref: '#/components/schemas/FieldIssue'}}}
         '500': {$ref: '#/components/responses/500'}
       requestBody: {$ref: '#/components/requestBodies/ArticleForm'}
   /article/{slug}/favorite:
@@ -364,6 +379,7 @@ paths:
       - {$ref: '#/components/parameters/slug'}
     post:
       operationId: comment
+      x-bwf-form-errors: true
       tags: [Comments]
       summary: Post a comment
       description: Add a comment to the article as the signed-in user. HTMX requests get a 204 response.
@@ -579,6 +595,13 @@ components:
         author: {type: string}
       required: [slug, title, author]
       additionalProperties: false
+    FieldIssue:
+      type: object
+      required: [field, message]
+      additionalProperties: false
+      properties:
+        field: {type: string}
+        message: {type: string}
     PublishedArticle:
       type: object
       properties:
@@ -647,7 +670,7 @@ components:
       description: Article title, short description, Markdown content and optional comma-separated tags.
       type: object
       properties:
-        title: {type: string}
+        title: {type: string, maxLength: 200}
         description: {type: string}
         body: {type: string}
         tags: {type: string}

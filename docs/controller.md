@@ -18,11 +18,24 @@ def handler(op: Api.Operation) -> Api.Handler(op):
 `Api.Handler(op)` est un type dépendant. Dans la branche `OnUpdateArticle`, Bend connaît la signature exacte de l’action.
 
 ```bend
-def action(context: Controller.SignedIn, slug: Api.ArticleSlug, input: Api.ArticleForm) -> IO(Api.ArticleWriteResponse):
-  update(Draft.prepare(input), context, Api.encode_ArticleSlug(slug))
+def action(context: Controller.SignedIn, fragment: Bool, slug: Api.ArticleSlug,
+           submission: Form.Submission<Api.ArticleForm>) -> IO(Api.ArticleEditResponse):
+  match submission:
+    case Form.Accepted{+input}: update(Draft.prepare(input), input, context, fragment, slug)
+    case Form.Rejected{values, errors}:
+      do IO<Api.ArticleEditResponse>:
+        return rejected(fragment, slug, values, errors)
 ```
 
 Si tu ajoutes une opération, Bend demande sa branche. Si son paramètre ou sa réponse change de type, Bend indique les appels à adapter. La vue et le contrôleur importent le même contrat. [Bindings](../examples/canonical/RouteBindings.bend) · [Action de mise à jour](../examples/canonical/Controller/Articles/Update.bend)
+
+## Déclarer une limite de saisie
+
+Dans le Journal, `ArticleForm.properties.title.maxLength` fixe la limite à 200 points de code Unicode. BSX applique cette règle aux contrôles de l’éditeur de création et de modification, y compris ceux rendus par un composant. Pour un champ texte, le HTML rendu contient un `pattern` qui compte les points de code et un `maxlength` de 400 unités UTF-16. Ainsi, 200 emojis restent valides. Le décodeur Bend applique la même limite aux requêtes HTTP directes. Le rejet d’un titre composé d’espaces appartient au modèle.
+
+Pour recevoir les erreurs dans le contrôleur, déclare `x-bwf-form-errors: true` sur l’opération URL-encodée. `Form.Rejected` fournit les valeurs soumises et les erreurs par champ. Réaffiche les champs éditables avec `Form.feedback` et garde le mot de passe vide. Une opération qui utilise le comportement par défaut conserve son argument décodé et la réponse 422 automatique du routeur.
+
+Les tableaux de scalaires utilisent plusieurs occurrences de la même clé. Une case booléenne cochée envoie `true` par défaut. Une case décochée omet la clé. Pour permettre un choix explicite entre vrai et faux sur un champ obligatoire, utilise deux radios ou un sélecteur. Les propriétés objet, les valeurs nulles et les fichiers demandent une autre représentation que celle acceptée par le décodeur URL-encodé.
 
 ## Ce que fait Bwf avant d’appeler l’action
 

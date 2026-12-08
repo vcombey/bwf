@@ -49,7 +49,7 @@ def compile(source: Source, +cfg: Build.Config, cache: Build.Cache, +artifacts: 
   Lex.select(IO(Unit),Build.compiling(mode),_ =>
     Lex.select(IO(Unit),String.eq(target,"js"),_ => Build.js(root,mode,path,output,artifacts,loc),_ =>
       Build.native(cfg,cache,path,dir,artifacts,artifacts ++ "/" ++ Paths.basename(output),loc)),
-    _ => Lex.select(IO(Unit),String.eq(mode,"check"),_ => Build.check(root,path,loc),_ => Build.emit("bend",mode,path,output,loc)))
+    _ => Lex.select(IO(Unit),String.eq(mode,"check"),_ => Build.check(root,path,loc),_ => Build.emit(root ++ "/.bwf/toolchains/2.0.40/bin/bend",mode,path,output,loc)))
 
 def execute(+cfg: Build.Config, +cache: Build.Cache, +tmp: String, artifacts: String) -> IO(Unit):
   Build.Config{+root,entry,+out,+mode,_,fresh,store} = cfg
@@ -58,7 +58,7 @@ def execute(+cfg: Build.Config, +cache: Build.Cache, +tmp: String, artifacts: St
     hit : String <- Lex.select(IO(String),fresh || String.is_empty(prior),_ => do IO<String>: return "",_ => Build.reuse(bin,out,"",prior))
     Lex.select(IO(Unit),String.is_empty(hit),_ =>
       do IO<Unit>:
-        plan : Stage.Plan <- Stage.inspect(root,entry,tmp,Build.compiling(mode) || String.eq(mode,"check"),store)
+        plan : Stage.Plan <- Stage.inspect(root,entry,tmp,True{},store)
         src : Source <- sources(plan,root,tmp,Build.managed(mode))
         compile(src,cfg,cache,artifacts),_ => do IO<Unit>: return Unit{})
 

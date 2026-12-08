@@ -41,7 +41,7 @@ def called(+value: String, +vars: List<&2, Text.Field>, funcs: List<&2, Json.Jso
 
 def expression(text: String, +vars: List<&2, Text.Field>, funcs: List<&2, Json.Json>) -> Bool:
   +value = unwrap(String.trim(text))
-  String.eq(Text.value_or(Text.lookup(vars,value),""),"html") || called(value,vars,funcs)
+  String.starts_with(Text.value_or(Text.lookup(vars,value),""),"html") || called(value,vars,funcs)
 
 def flag(html: Bool) -> String:
   Text.choose(String, html,"html","text")
@@ -52,12 +52,21 @@ def params(items: List<&2, Json.Json>) -> List<&2, Text.Field>:
     case Json.Arr{Json.Str{name} <> Json.Boolean{is_html} <> Nil{}} <> rest: Text.Field{name, flag(is_html)} <> params(rest)
     case _ <> rest: params(rest)
 
+def component(+value: String, +vars: List<&2,Text.Field>, +funcs: List<&2,Json.Json>) -> String:
+  +text = unwrap(String.trim(value))
+  +fn = callee(text)
+  Text.choose(String, Doc.contains(funcs,fn),fn,String.drop(Text.value_or(Text.lookup(vars,text),""),5n))
+
+def bound_type(+rhs: String, +vars: List<&2,Text.Field>, +funcs: List<&2,Json.Json>) -> String:
+  +fn = component(rhs,vars,funcs)
+  Text.choose(String,String.is_empty(fn),flag(expression(rhs,vars,funcs)),"html:" ++ fn)
+
 def binding(parts: String & Lex.Cursor, +vars: List<&2, Text.Field>, funcs: List<&2, Json.Json>) -> Maybe<&2, Text.Field>:
   (+name, tail) = parts
   +after = Lex.text(Lex.rest(Lex.token(tail, Lex.Horizontal{})))
   +ok = Bool.not(String.is_empty(name)) && String.starts_with(after,"=") && Bool.not(String.starts_with(after,"==")) &&
     Bool.not(String.is_empty(String.trim(String.drop(after,1n))))
-  Lex.select(Maybe<&2, Text.Field>, ok, _ => Some{Text.Field{name, flag(expression(String.drop(after,1n),vars,funcs))}}, _ => None{})
+  Lex.select(Maybe<&2, Text.Field>, ok, _ => Some{Text.Field{name, bound_type(String.drop(after,1n),vars,funcs)}}, _ => None{})
 
 def bound(value: Maybe<&2, Text.Field>, +vars: List<&2, Text.Field>, next: List<&2, Text.Field> -> List<&2, Text.Field>) -> List<&2, Text.Field>:
   match value:

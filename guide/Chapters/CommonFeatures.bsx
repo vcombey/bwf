@@ -133,9 +133,9 @@ def authorization_en() -> Book.Chapter:
       "\"\"\"</code></pre>\n" ++
       "<p>Because <code>RETURNING slug</code> yields <code>Maybe&lt;&amp;2, String&gt;</code>, you handle both “not found” and “not owned” in one atomic step:</p>\n" ++
       "<pre><code data-language=\"bend\">match updated:\n" ++
-      "  case Done{Some{saved}}: Api.ArticleWrite303{Contract.To{Api.target_article(saved)}}\n" ++
-      "  case Done{None{}}:      Api.ArticleWrite404{\"Article not found or not owned by you\"}\n" ++
-      "  case Fail{_}:           Api.ArticleWrite500{\"Request failed\"}</code></pre>"}},
+      "  case Done{Some{saved}}: Api.ArticleEdit303{Contract.To{Api.target_article(saved)}}\n" ++
+      "  case Done{None{}}:      Api.ArticleEdit404{\"Article not found or not owned by you\"}\n" ++
+      "  case Fail{_}:           Api.ArticleEdit500{\"Request failed\"}</code></pre>"}},
     Book.Section{"disclosure", "Choosing Between 403 and 404", Html.Trusted{
       "<table><thead><tr><th scope=\"col\">Policy</th><th scope=\"col\">Status</th><th scope=\"col\">When to use</th></tr></thead><tbody>\n" ++
       "<tr><td><strong>Non-disclosure</strong></td><td><code>404 Not Found</code></td><td>Private resources where confirming existence to unauthorized callers leaks information</td></tr>\n" ++
@@ -175,9 +175,9 @@ def authorization_fr() -> Book.Chapter:
       "\"\"\"</code></pre>\n" ++
       "<p>Comme <code>RETURNING slug</code> renvoie <code>Maybe&lt;&amp;2, String&gt;</code>, les cas « introuvable » et « non autorisé » sont traités en une seule opération atomique :</p>\n" ++
       "<pre><code data-language=\"bend\">match updated:\n" ++
-      "  case Done{Some{saved}}: Api.ArticleWrite303{Contract.To{Api.target_article(saved)}}\n" ++
-      "  case Done{None{}}:      Api.ArticleWrite404{\"Article introuvable ou non autorisé\"}\n" ++
-      "  case Fail{_}:           Api.ArticleWrite500{\"Request failed\"}</code></pre>"}},
+      "  case Done{Some{saved}}: Api.ArticleEdit303{Contract.To{Api.target_article(saved)}}\n" ++
+      "  case Done{None{}}:      Api.ArticleEdit404{\"Article introuvable ou non autorisé\"}\n" ++
+      "  case Fail{_}:           Api.ArticleEdit500{\"Request failed\"}</code></pre>"}},
     Book.Section{"disclosure", "Choisir entre 403 et 404", Html.Trusted{
       "<table><thead><tr><th scope=\"col\">Politique</th><th scope=\"col\">Statut</th><th scope=\"col\">Cas d’usage</th></tr></thead><tbody>\n" ++
       "<tr><td><strong>Non-divulgation</strong></td><td><code>404 Not Found</code></td><td>Ressources privées dont confirmer l’existence à un tiers constitue déjà une fuite d’information</td></tr>\n" ++

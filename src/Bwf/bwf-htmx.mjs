@@ -3,6 +3,67 @@ import morphdom from './morphdom.mjs';
 const textInputTypes = new Set(['text', 'search', 'email', 'tel', 'url', 'password']);
 const validityAttributes = ['aria-invalid', 'aria-describedby', 'data-bwf-invalid', 'data-bwf-original-invalid'];
 
+// Inspect the browser's successful controls, including external owners and the submitter.
+function contractIssue(form, submitter) {
+  const rules = JSON.parse(form.dataset.bwfFields);
+  const fields = new FormData(form, submitter);
+  for (const [name, rule] of Object.entries(rules)) {
+    const values = fields.getAll(name);
+    if (rule.present && !values.length) return [name, `Missing ${name}.`];
+    if (rule.type !== 'array' && values.length > 1) return [name, `Supply one value for ${name}.`];
+    const spec = rule.type === 'array' ? rule.items : rule;
+    for (const value of values) {
+      if (typeof value !== 'string') return [name, 'This form accepts text values.'];
+      if (spec?.type === 'string') {
+        const length = Array.from(value).length;
+        if (length > spec.maxLength) return [name, `Use at most ${spec.maxLength} characters.`];
+        if (length < spec.minLength) return [name, `Use at least ${spec.minLength} characters.`];
+      }
+      if (spec?.type === 'boolean' && value !== 'true' && value !== 'false') return [name, 'Choose true or false.'];
+      if (['boolean', 'string'].includes(spec?.type) && spec.enum && !spec.enum.some(option => String(option) === value)) return [name, 'Choose a listed value.'];
+    }
+  }
+  if (form.hasAttribute('data-bwf-closed')) {
+    for (const name of fields.keys()) {
+      if (name !== '_csrf' && !Object.hasOwn(rules, name)) return [name, `Unknown form field ${name}.`];
+    }
+  }
+}
+
+function reportContractIssue(form, [name, message]) {
+  const control = Array.from(form.elements).find(field => field.name === name && field.willValidate);
+  if (control && !control.validity.customError) {
+    control.setCustomValidity(message);
+    control.reportValidity();
+    control.setCustomValidity('');
+  } else {
+    const alert = document.createElement('p');
+    alert.setAttribute('role', 'alert');
+    alert.setAttribute('data-bwf-contract-error', '');
+    alert.textContent = message;
+    form.append(alert);
+  }
+}
+
+document.addEventListener('submit', event => {
+  const form = event.target;
+  if (!(form instanceof HTMLFormElement) || !form.hasAttribute('data-bwf-fields')) return;
+  form.querySelector(':scope > [data-bwf-contract-error]')?.remove();
+  if (['formaction', 'formmethod', 'formenctype'].some(attr => event.submitter?.hasAttribute(attr))) {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    reportContractIssue(form, ['', 'This button changes the destination of a contract form.']);
+    return;
+  }
+  if (form.noValidate || event.submitter?.formNoValidate) return;
+  const issue = contractIssue(form, event.submitter ?? undefined);
+  if (issue) {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    reportContractIssue(form, issue);
+  }
+}, true);
+
 function responseMediaType(xhr) {
   return xhr.getResponseHeader('Content-Type')?.split(';', 1)[0].trim().toLowerCase();
 }

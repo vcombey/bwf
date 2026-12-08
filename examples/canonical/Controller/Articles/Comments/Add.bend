@@ -4,6 +4,7 @@ import Bwf.Contract as Contract
 import Bwf.Controller as Controller
 import Bwf.Sql as Sql
 import Bwf.Form as Form
+import Bwf.Text as Text
 import Bwf.Html as Html
 import Bwf.Accept as Accept
 import ../Show.bend as Show
@@ -47,9 +48,19 @@ def add_valid(valid: Bool, user: Sql.Id<"users">, live: Bool, +slug: Api.Article
         """
         return comment_response(result, live, slug)
 
-def action(context: Controller.SignedIn, live: Bool, slug: Api.ArticleSlug, input: Api.CommentForm) -> IO(Api.CommentResponse):
+def validate(context: Controller.SignedIn, live: Bool, slug: Api.ArticleSlug, input: Api.CommentForm) -> IO(Api.CommentResponse):
   Controller.SignedIn{_, raw_user, _} = context
   Api.CommentForm{+body} = input
   +user = {Sql.Id{raw_user} : Sql.Id<"users">}
   +content = String.trim(body)
   add_valid(Nat.is_gt(String.length(content), 0n) && Nat.is_le(String.length(content), 20000n), user, live, slug, content, body)
+
+def schema_error(context: Controller.SignedIn, fragment: Bool, +slug: Api.ArticleSlug, values: List<&2,Text.Field>, errors: List<&2,Form.FieldError<Api.CommentForm>>) -> IO(Api.CommentResponse):
+  Controller.SignedIn{_,user,_} = context
+  state : Form.State<Api.CommentForm> = Form.State{Api.CommentForm{Form.submitted(values,"body")},errors}
+  rejected(fragment,Sql.Id{user},slug,Form.render(~Api.CommentForm,state,input => View.comment_submission(slug,input)))
+
+def action(context: Controller.SignedIn, fragment: Bool, slug: Api.ArticleSlug, submission: Form.Submission<Api.CommentForm>) -> IO(Api.CommentResponse):
+  match submission:
+    case Form.Accepted{input}: validate(context,fragment,slug,input)
+    case Form.Rejected{values,errors}: schema_error(context,fragment,slug,values,errors)

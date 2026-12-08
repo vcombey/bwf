@@ -53,6 +53,20 @@ def add(location: String, +name: String, value: Json.Json, shape: Json.Json, par
 def default_string(+obj: Json.Json, key: String, fallback: String) -> String:
   Doc.text(Maybe.default(&2,Json.Json,Json.field(obj,key),Json.Str{fallback}))
 
+def control_keys(fields: Doc.Fields) -> Doc.Fields:
+  match fields:
+    case Nil{}: []
+    case (+key,value) <> rest:
+      +tail = control_keys(rest)
+      Text.choose(Doc.Fields,S.contains(["type","enum","minimum","maximum","minLength","maxLength","pattern"],key),(key,value) <> tail,tail)
+
+def control_schema(+shape: Json.Json, required: Bool) -> S.Job<Json.Json>:
+  +base = Doc.put(control_keys(S.fields(shape)),"present",Json.Boolean{required})
+  Lex.select(S.Job<Json.Json>,String.eq(S.string(shape,"type"),"array"),_ =>
+    do S.Job<Json.Json>:
+      item : Json.Json <- S.resolve("schema",Doc.get(shape,"items"))
+      return Json.Obj{Doc.put(base,"items",Json.Obj{control_keys(S.fields(S.at(item,1n)))})},_ => S.Job.pure(Json.Json,Json.Obj{base}))
+
 def one(+param: Json.Json, +op: String, +location: String, +name: String, params: Params) -> S.Job<Params>:
   +path = String.eq(location,"path")
   +hdr = String.eq(location,"header")
@@ -69,11 +83,15 @@ def one(+param: Json.Json, +op: String, +location: String, +name: String, params
     +node : Json.Json <- S.resolve("schema",raw)
     +shape : Json.Json = S.at(node,1n)
     +repeated : Bool = String.eq(location,"query") && String.eq(S.string(shape,"type"),"array")
-    S.require(Bool.not(repeated) || Doc.truth(Maybe.default(&2,Json.Json,Json.field(param,"explode"),Json.Boolean{True{}})) && Types.keys_supported(S.fields(shape),["type","items"]) && Doc.exists(Doc.get(shape,"items")),
+    S.require(Bool.not(repeated) || Doc.truth(Maybe.default(&2,Json.Json,Json.field(param,"explode"),Json.Boolean{True{}})) && Types.keys_supported(S.fields(shape),List.append(&2,String,Types.annotation_keys(),["items"])) && Doc.exists(Doc.get(shape,"items")),
       op ++ ": unsupported query array constraints or serialization of " ++ name)
     +title : String = Names.first_upper(op) ++ Text.choose(String,hdr,"Header","") ++ Names.type_name(name)
     codec : Json.Json <- Lex.select(S.Job<Json.Json>,repeated,_ => Types.scalar(Doc.get(shape,"items"),title,False{},False{}),_ => Types.scalar_node(node,title,path,False{}))
     S.require(Bool.not(path) || required,op ++ ": path parameter " ++ name ++ " must be required")
+    Lex.select(S.Job<Unit>,String.eq(location,"query"),_ =>
+      do S.Job<Unit>:
+        controls : Json.Json <- control_schema(shape,required)
+        S.save("query-controls " ++ op,name,controls),_ => S.Job.pure(Unit,Unit{}))
     return add(location,name,description(name,codec,required,repeated),shape,params)
 
 def parameter(+p: Json.Json, op: String, +other: Params) -> S.Job<Params>:
@@ -94,14 +112,21 @@ def read(xs: Doc.Fields, +op: String, current: Params) -> S.Job<Params>:
         next : Params <- parameter(p,op,current)
         read(rest,op,next)
 
-def form_fields(xs: Doc.Fields, +required: List<&2,Json.Json>, +name: String) -> S.Job<List<&2,Json.Json>>:
+def form_fields(xs: Doc.Fields, +required: List<&2,Json.Json>, +name: String, +op: String) -> S.Job<List<&2,Json.Json>>:
   match xs:
     case Nil{}: S.Job.pure(List<&2,Json.Json>,[])
     case (+key,raw) <> rest:
       do S.Job<List<&2,Json.Json>>:
-        codec : Json.Json <- Types.scalar(raw,name ++ Names.type_name(key),False{},False{})
-        tail : List<&2,Json.Json> <- form_fields(rest,required,name)
-        return description(key,codec,Doc.contains(required,key),False{}) <> tail
+        +node : Json.Json <- S.resolve("schema",raw)
+        +shape : Json.Json = S.at(node,1n)
+        +many : Bool = String.eq(S.string(shape,"type"),"array")
+        S.require(Bool.not(many) || Types.keys_supported(S.fields(shape),List.append(&2,String,Types.annotation_keys(),["items"])),op ++ ": unsupported form array constraints")
+        codec : Json.Json <- Lex.select(S.Job<Json.Json>,many,_ => Types.scalar(Doc.get(shape,"items"),name ++ Names.type_name(key),False{},False{}),
+          _ => Types.scalar_node(node,name ++ Names.type_name(key),False{},False{}))
+        rule : Json.Json <- control_schema(shape,Doc.contains(required,key))
+        S.save("form-controls " ++ op,key,rule)
+        tail : List<&2,Json.Json> <- form_fields(rest,required,name,op)
+        return description(key,codec,Doc.contains(required,key),many) <> tail
 
 type Form is Data:
   Form{params: Json.Json, allowed: Json.Json, component: String}
@@ -126,7 +151,7 @@ def form(+body: Json.Json, +op: String) -> S.Job<Form>:
       S.require(Types.required(req,S.keys(props)) && (Equal.equal(extra,Json.Boolean{True{}}) || Equal.equal(extra,Json.Boolean{False{}})),op ++ ": unsupported additional or required form properties")
       +closed : Bool = Equal.equal(extra,Json.Boolean{False{}})
       +fields : Json.Json = Text.choose(Json.Json,closed,fields_list(props),Json.Null{})
-      +params : List<&2,Json.Json> <- form_fields(props,req,Types.named(node,Names.first_upper(op) ++ "Body"))
+      +params : List<&2,Json.Json> <- form_fields(props,req,Types.named(node,Names.first_upper(op) ++ "Body"),op)
       component : Json.Json <- S.resolve("reference",Doc.get(media,"schema"))
       +label : String = Types.named(component,"")
       Lex.select(S.Job<Unit>,String.is_empty(label),_ => S.Job.pure(Unit,Unit{}),_ =>

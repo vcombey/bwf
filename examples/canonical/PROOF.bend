@@ -22,8 +22,8 @@ def witness_agrees(valid: Bool, proof: Url.Proof(valid)) -> {Some{proof} == Url.
 def Laws.whitespace_title_is_rejected(description, body, tags):
   {==}
 
-def Laws.invalid_draft_cannot_publish(context, format, input, invalid):
-  %invalid : {ArticleCreate.publish(_, context, format) == Laws.rejected_publication(format) : IO(Api.ArticlePublicationResponse<format>)}
+def Laws.invalid_draft_cannot_publish(context, format, fragment, input, invalid):
+  %invalid : {ArticleCreate.publish(_, input, context, format, fragment) == Laws.rejected_publication(format,fragment,input) : IO(Api.ArticlePublicationResponse<format>)}
   {==}
 
 def Laws.blank_draft_field_is_rejected(value, maximum, blank):
@@ -92,7 +92,16 @@ def Laws.htmx_comment_delete_returns_no_content(slug):
 def Laws.json_is_never_an_htmx_fragment(request):
   {==}
 
+def history_is_page(hx: Bool, boosted: Bool) -> {(hx && Bool.not(boosted || True{})) == False{} : Bool}:
+  match boosted:
+    case True{}: and_false(hx)
+    case False{}: and_false(hx)
+
 def Laws.htmx_history_restore_requests_a_page(request, history):
-  %history : {(String.eq(Text.value_or(Http.header(request, "hx-request"), ""), "true") &&
-    Bool.not(String.eq(Text.value_or(_, ""), "true"))) == False{} : Bool}
-  and_false(String.eq(Text.value_or(Http.header(request, "hx-request"), ""), "true"))
+  +wire = request
+  %history : {(String.eq(Text.value_or(Http.header(wire, "hx-request"), ""), "true") &&
+    Bool.not((String.eq(Http.request_method(wire), "GET") && String.eq(Text.value_or(Http.header(wire, "hx-boosted"), ""), "true") &&
+      String.is_empty(Text.value_or(Http.header(wire, "hx-target"), ""))) || String.eq(Text.value_or(_, ""), "true"))) == False{} : Bool}
+  history_is_page(String.eq(Text.value_or(Http.header(wire, "hx-request"), ""), "true"),
+    String.eq(Http.request_method(wire), "GET") && String.eq(Text.value_or(Http.header(wire, "hx-boosted"), ""), "true") &&
+    String.is_empty(Text.value_or(Http.header(wire, "hx-target"), "")))

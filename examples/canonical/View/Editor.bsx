@@ -1,13 +1,14 @@
 import Base
 import ../openapi.yaml as Api
 import Bwf.Text as Text
+import Bwf.Form as Form
 import Bwf.Html as Html
 
 def fields(title: String, description: String, body: String, tags: String) -> Html.Html:
   <section class="grid gap-4">
     <ui-field data-slot="field">
       <ui-field-label id="editor-title-label" data-slot="field-label"><label for="editor-title">Title</label></ui-field-label>
-      <ui-input><input data-slot="input" id="editor-title" name="title" type="text" value={title} maxlength="200" required /></ui-input>
+      <ui-input><input data-slot="input" id="editor-title" name="title" type="text" value={title} required /></ui-input>
     </ui-field>
     <ui-field data-slot="field">
       <ui-field-label id="editor-description-label" data-slot="field-label"><label for="editor-description">Description</label></ui-field-label>
@@ -32,11 +33,19 @@ def form(article: Maybe<&2, Api.ArticleSlug>, title: String, description: String
     case Some{slug}:
       <form data-bwf-form-error="journal-form-error" method="post" action={url("/editor/{slug}")}>{fields(title, description, body, tags)}</form>
 
-def page(+heading: String, article: Maybe<&2, Api.ArticleSlug>, title: String, description: String, body: String, tags: String) -> Html.Html:
+def document(+heading: String, editor: Html.Html) -> Html.Html:
   <>
     <head><title>{heading}</title></head>
     <section class="mx-auto grid w-full max-w-xl gap-4">
       <h1 class="text-3xl font-semibold">{heading}</h1>
-      {form(article, title, description, body, tags)}
+      {editor}
     </section>
   </>
+
+def page(heading: String, article: Maybe<&2, Api.ArticleSlug>, title: String, description: String, body: String, tags: String) -> Html.Html:
+  document(heading, form(article,title,description,body,tags))
+
+def invalid(fragment: Bool, +article: Maybe<&2,Api.ArticleSlug>, +values: List<&2,Text.Field>, errors: List<&2,Form.FieldError<Api.ArticleForm>>) -> Html.Html:
+  +editor = Form.feedback(~Api.ArticleForm,errors,form(article,Form.submitted(values,"title"),Form.submitted(values,"description"),
+    Form.submitted(values,"body"),Form.submitted(values,"tags")))
+  Text.choose(Html.Html,fragment,editor,document(Text.choose(String,Maybe.is_some(&2,Api.ArticleSlug,article),"Edit article","Write an article"),editor))

@@ -104,9 +104,16 @@ def json_strings(items: List<&2, String>) -> List<&2, Json.Json>:
 def codec(name: String, encode: String, decode: String) -> Json.Json:
   Json.Arr{[Json.Str{name}, Json.Str{encode}, Json.Str{decode}]}
 
-def definition(+name: String, +base: String, encode: String, decode: String, +checks: List<&2, String>, sql_integer: Bool) -> String:
+def length_hint(rules: List<&2,D.Rule>) -> String:
+  match rules:
+    case Nil{}: ""
+    case D.MinLength{n} <> rest: ", at least " ++ n ++ " characters" ++ length_hint(rest)
+    case D.MaxLength{n} <> rest: ", at most " ++ n ++ " characters" ++ length_hint(rest)
+    case _ <> rest: length_hint(rest)
+
+def definition(+name: String, +base: String, encode: String, decode: String, +checks: List<&2, String>, hint: String, sql_integer: Bool) -> String:
   condition = Text.choose(String, List.is_empty(&2, String, checks), "True{}", String.join(checks, " && "))
-  Schema.refinement(name, base, "value", condition, "Invalid " ++ name, "value") ++
+  Schema.refinement(name, base, "value", condition, "Invalid " ++ name ++ hint, "value") ++
     "\n\ndef encode_" ++ name ++ "(v: " ++ name ++ ") -> String:\n  " ++ name ++ "{value, _} = v\n  " ++ encode ++ "(value)" ++
     "\n\ndef decode_" ++ name ++ "(s: String) -> " ++ Routes.result(name) ++ ":\n  do " ++ Routes.result(name) ++
     ":\n    value : " ++ base ++ " <- " ++ decode ++ "(s)\n    make_" ++ name ++ "(value)" ++
@@ -120,7 +127,7 @@ def generate(+name: String, named: Bool, +kind: String, +base: String, +encoder:
   +checks = D.checks(rules)
   +allowed = filter(enum, kind, base, rules)
   item = Lex.select(Json.Json, List.is_empty(&2, String, enum),
-    _ => Json.Str{definition(name, base, encoder, decoder, checks, String.eq(kind, "integer") && String.eq(base, "String"))},
+    _ => Json.Str{definition(name, base, encoder, decoder, checks, length_hint(rules), String.eq(kind, "integer") && String.eq(base, "String"))},
     _ => Json.Arr{json_strings(allowed)})
   Lex.select(Result<&2, &2, String, Json.Json>, custom,
     _ => D.result(Json.Json, List.is_empty(&2, String, enum) || Bool.not(List.is_empty(&2, String, allowed)),
