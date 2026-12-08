@@ -1,0 +1,33 @@
+GLOSSARY.md
+  s_dcd1998aa5a9b2::t_870faff51f9212 82-87
+docs/adr/0015-journal-structure-du-serveur.md
+  s_dcd1998aa5a9b2::t_c123e1605ad2e1 1-7
+scripts/DevSession/Main.bend
+  s_dcd1998aa5a9b2::t_c460cdcdd93255 214
+scripts/bwf-dev
+  s_dcd1998aa5a9b2::t_effae7ad84f199 24
+tests/JournalSmoke/Main.bend
+  s_dcd1998aa5a9b2::t_5c28951d67c838 334-362,367
+scripts/Driver/Commands.bend
+  s_dcd1998aa5a9b2::t_010936d2c17e2a 41-46,54-57
+src/Bwf/Route.bend
+  s_dcd1998aa5a9b2::t_01c3d10e10f8ae 2,70-73,80-83
+src/Bwf/Server.bend
+  s_dcd1998aa5a9b2::t_b2f83edc308283 3,10-19,21-22,25,32,46,74-78,81,87,97,113-121,123-125,134-137
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "f3a179773c856ae68f9ec28992329c6a5c35da48",
+  "prompts": {},
+  "sessions": {
+    "s_dcd1998aa5a9b2": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a25136-cd06-7e93-ba68-06273e390291",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "vcombey <vincent.combey@gmail.com>"
+    }
+  }
+}
