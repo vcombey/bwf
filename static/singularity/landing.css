@@ -944,6 +944,7 @@ code { font: inherit; }
   .footer-inner p { order: 1; width: 100%; }
 }
 @media (max-width: 22.5rem) {
+  .site-nav { flex-wrap: wrap; column-gap: .75rem; }
   .contract-flow .contract-pair { grid-template-columns: .85rem minmax(0, 1fr); }
   .contract-flow :is(.contract-origin, .contract-destination) { grid-column: 2; }
 }

@@ -262,6 +262,7 @@ def document(demo: Html.Html) -> Html.Html:
             <a href="#framework">Framework</a>
             <a href="#journal">Journal</a>
             <a href={url("/guide")}>Docs</a>
+            <a href="https://github.com/vcombey/bwf">GitHub</a>
           </nav>
         </div>
       </header>
