@@ -103,7 +103,7 @@ def deliver(socket: Socket, response: Http.Response) -> IO(Socket & String):
   +hash = Text.value_or(Text.lookup(fields, "X-Bwf-Snapshot"), "")
   session_changed = Bool.not(Maybe.is_none(&2, String, Text.lookup(fields, "Set-Cookie"))) ||
     U32.is_eq(status, 401) || U32.is_eq(status, 403) || U32.is_eq(status, 303) ||
-    Bool.not(Maybe.is_none(&2, String, Text.lookup(fields, "HX-Redirect")))
+    Bool.not(Maybe.is_none(&2, String, Text.lookup(fields, "HX-Location")))
   ok = U32.is_eq(status, 200) && Bool.not(String.is_empty(hash))
   skip = U32.is_eq(status, 204) && String.eq(Text.value_or(Text.lookup(fields, "X-Bwf-Refresh"), ""), "skip")
   code = Text.choose(U32, session_changed, 4401, Text.choose(U32, skip, 2, Text.choose(U32, ok, 1, Text.choose(U32, U32.is_ge(status, 500), 1011, 4404))))

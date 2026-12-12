@@ -239,8 +239,8 @@ def journal() -> Html.Html:
     </div>
   </section>
 
-def document(demo: Html.Html, +static: Bool) -> Html.Html:
-  <html lang="en">
+def document(demo: Html.Html) -> Html.Html:
+  <html lang="en" hx-boost="true">
     <head>
       <meta charset="utf-8" />
       <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -248,11 +248,12 @@ def document(demo: Html.Html, +static: Bool) -> Html.Html:
       <meta name="theme-color" content="#090809" />
       <title>BWF — The Singularity Framework</title>
       <link rel="icon" href={Static.asset_path("singularity/mark.png")} />
+      <link rel="preload" as="style" href={Static.asset_path("guide.css")} />
       <link rel="stylesheet" href={Static.asset_path("singularity/landing.css")} />
-      {@Text.choose(Html.Html, static, Html.script_module(Static.asset_path("guide-static-search.mjs")), Htmx.assets())}
-      {Html.script_module(Static.asset_path("singularity/landing.mjs"))}
+      {Htmx.assets()}
+      {Html.script_module(Static.asset_path("guide.mjs"))}
     </head>
-    <body>
+    <body hx-history="false">
       <a class="skip-link" href="#main">Skip to content</a>
       <header class="site-header">
         <div class="wrap site-nav">
@@ -280,7 +281,7 @@ def document(demo: Html.Html, +static: Bool) -> Html.Html:
   </html>
 
 def page(results: HtmxDemo.Results) -> Html.Html:
-  document(HtmxDemo.demo(results), False{})
+  document(HtmxDemo.demo(results))
 
 def static_page() -> Html.Html:
-  document(HtmxDemo.static_demo(), True{})
+  document(HtmxDemo.static_demo())

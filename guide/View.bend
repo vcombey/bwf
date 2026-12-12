@@ -15,17 +15,18 @@ def layout(+french: Bool, path: String, +query: String, title: String, body: Htm
   +alternate_lang = Catalog.label(french, "fr", "en")
   +alternate_label = Catalog.label(french, "Français", "English")
   +search_label = Catalog.label(french, "Search the guide", "Rechercher dans le guide")
-  <html lang={lang}>
+  <html lang={lang} hx-boost="true">
     <head>
       <meta charset="utf-8" />
       <meta name="viewport" content="width=device-width, initial-scale=1" />
       <link rel="icon" href={Static.asset_path("singularity/mark.png")} />
       <title>{title ++ " · Bwf"}</title>
+      <link rel="preload" as="style" href={Static.asset_path("singularity/landing.css")} />
       <link rel="stylesheet" href={Static.asset_path("guide.css")} />
       {Htmx.assets()}
       {Html.script_module(Static.asset_path("guide.mjs"))}
     </head>
-    <body>
+    <body hx-history="false">
       <a class="skip" href="#contenu">{Catalog.label(french, "Skip to content", "Aller au contenu")}</a>
       <header class="mast"><div class="bar">
         <a class="brand" href="/">Bwf<span>/ Guide</span></a>
@@ -60,14 +61,14 @@ def groups(parts: List<&2, Book.Part>, +active: String, +french: Bool) -> Html.H
 def frame(+french: Bool, active: String, content: Html.Html, aside: Html.Html) -> Html.Html:
   <div class="spread">
     <nav class="library" aria-label={Catalog.label(french, "Guide chapters", "Chapitres du guide")}
-      hx-boost="true" hx-target="#guide-page" hx-select="#guide-page > *"
+      hx-target="#guide-page" hx-select="#guide-page > *"
       hx-swap="innerHTML show:#contenu:top" hx-sync="#guide-page:replace">
       <details open><summary>{Catalog.label(french, "Guide chapters", "Sommaire du guide")}</summary>
         <a class="overview" href={localized(french, "/guide")}>{Catalog.label(french, "Guide home", "Accueil du guide")}</a>
         {groups(Catalog.parts(french), active, french)}
       </details>
     </nav>
-    <div id="guide-page" hx-history-elt>
+    <div id="guide-page">
       <main id="contenu">{content}</main>
       <aside class="outline">{aside}</aside>
     </div>

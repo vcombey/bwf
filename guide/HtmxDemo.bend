@@ -73,7 +73,7 @@ def region(+results: Results) -> Html.Html:
 def demo(+results: Results) -> Html.Html:
   Results{+term, _, _, total, _} = results
   query = Text.choose(Maybe<&2, String>, String.is_empty(term), None{}, Some{term})
-  <div class="example htmx-demo" id="htmx-demo" data-feature-animation data-animation-duration="4400" hx-history-elt hx-sync="this:replace">
+  <div class="example htmx-demo" id="htmx-demo" data-feature-animation data-animation-duration="4400" hx-sync="this:replace">
     {Browser.header(<>BWF Guide</>, Api.url_browse(query, None{}), "#htmx", "Open the guide search in a new tab")}
     {search_form(term)}
     {region(results)}

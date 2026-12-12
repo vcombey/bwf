@@ -27,5 +27,3 @@ export function initializeStaticSearch(root) {
     input?.addEventListener('input', () => filter(input.value));
   }
 }
-
-initializeStaticSearch(document);

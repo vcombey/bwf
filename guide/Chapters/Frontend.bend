@@ -164,13 +164,13 @@ def htmx_en() -> Book.Chapter:
       "<p>BWF integrates htmx around progressive enhancement: every URL remains a valid full HTML page for direct visits, reloads, and bookmarks, while htmx interactions ask the same controller to return only the updated HTML fragment.</p>\n" ++
       "<p>Because BWF compiles <code>url(\"...\")</code> inside <code>hx-get</code>, <code>hx-post</code>, <code>hx-put</code>, <code>hx-patch</code>, and <code>hx-delete</code>, htmx attributes get the exact same compile-time route and parameter checking as ordinary links and forms.</p>"}},
     Book.Section{"setup", "Loading htmx & Enabling x-bwf-htmx", Html.Trusted{
-      "<p>1. Load the bundled local htmx client in your layout’s <code>&lt;head&gt;</code> (and optionally add <code>hx-boost=\"true\"</code> on <code>&lt;body&gt;</code>):</p>\n" ++
+      "<p>1. Load the bundled local htmx client in your layout’s <code>&lt;head&gt;</code> and set <code>hx-boost=\"true\"</code> on the layout root <code>&lt;html&gt;</code>:</p>\n" ++
       "<pre><code data-language=\"bend\">import Bwf.Htmx as Htmx\n" ++
       "\n" ++
-      "&lt;head&gt;\n" ++
+      "&lt;html hx-boost=\"true\"&gt;\n&lt;head&gt;\n" ++
       "  {Htmx.assets()}\n" ++
       "&lt;/head&gt;\n" ++
-      "&lt;body hx-boost=\"true\"&gt;{body}&lt;/body&gt;</code></pre>\n" ++
+      "&lt;body&gt;{body}&lt;/body&gt;\n&lt;/html&gt;</code></pre>\n" ++
       "<p>2. Mark operations that serve partial fragments with <code>x-bwf-htmx: true</code> in <code>openapi.yaml</code>:</p>\n" ++
       "<pre><code data-language=\"yaml\">paths:\n" ++
       "  /:\n" ++
@@ -221,7 +221,7 @@ def htmx_en() -> Book.Chapter:
       "        hx-delete={url(\"/article/{slug}/favorite\")}\n" ++
       "        hx-swap=\"none\" hx-push-url=\"false\"&gt;Remove favorite&lt;/button&gt;</code></pre>"}},
     Book.Section{"redirects", "Redirects Over htmx", Html.Trusted{
-      "<p>When a <code>303</code> redirect (such as a <code>signed-in</code> login redirect or post-create redirect) is returned to a fragment request, BWF automatically converts it into HTTP <code>200</code> with <code>HX-Redirect: &lt;url&gt;</code> so the browser navigates the full window instead of embedding the target page inside a small target container.</p>"}},
+      "<p>When a <code>303</code> redirect (such as a <code>signed-in</code> login redirect or post-create redirect) is returned to a fragment request, BWF automatically converts it into HTTP <code>200</code> with <code>HX-Location: &lt;url&gt;</code> so HTMX loads the destination into the page body.</p>"}},
     Book.Section{"troubleshooting", "Troubleshooting", Html.Trusted{
       "<h3>Inspecting both representations with curl</h3>\n" ++
       "<pre><code data-language=\"shell\">curl -i 'http://127.0.0.1:18088/?page=1'\n" ++
@@ -236,13 +236,13 @@ def htmx_fr() -> Book.Chapter:
       "<p>BWF intègre htmx selon le principe d’amélioration progressive : chaque URL reste une page HTML complète valide en accès direct, rechargement ou favori, tandis que les clics htmx demandent au même contrôleur de renvoyer uniquement le fragment mis à jour.</p>\n" ++
       "<p>Comme BWF vérifie <code>url(\"...\")</code> dans <code>hx-get</code>, <code>hx-post</code>, <code>hx-put</code>, <code>hx-patch</code> et <code>hx-delete</code>, vos attributs htmx bénéficient du même typage à la compilation que les liens et formulaires classiques.</p>"}},
     Book.Section{"setup", "Charger htmx et activer x-bwf-htmx", Html.Trusted{
-      "<p>1. Chargez le client htmx local dans le <code>&lt;head&gt;</code> de votre layout (avec optionnellement <code>hx-boost=\"true\"</code> sur <code>&lt;body&gt;</code>) :</p>\n" ++
+      "<p>1. Chargez le client htmx local dans le <code>&lt;head&gt;</code> de votre layout et placez <code>hx-boost=\"true\"</code> sur sa racine <code>&lt;html&gt;</code> :</p>\n" ++
       "<pre><code data-language=\"bend\">import Bwf.Htmx as Htmx\n" ++
       "\n" ++
-      "&lt;head&gt;\n" ++
+      "&lt;html hx-boost=\"true\"&gt;\n&lt;head&gt;\n" ++
       "  {Htmx.assets()}\n" ++
       "&lt;/head&gt;\n" ++
-      "&lt;body hx-boost=\"true\"&gt;{body}&lt;/body&gt;</code></pre>\n" ++
+      "&lt;body&gt;{body}&lt;/body&gt;\n&lt;/html&gt;</code></pre>\n" ++
       "<p>2. Marquez les opérations capables de servir des fragments avec <code>x-bwf-htmx: true</code> dans <code>openapi.yaml</code> :</p>\n" ++
       "<pre><code data-language=\"yaml\">paths:\n" ++
       "  /:\n" ++
@@ -293,7 +293,7 @@ def htmx_fr() -> Book.Chapter:
       "        hx-delete={url(\"/article/{slug}/favorite\")}\n" ++
       "        hx-swap=\"none\" hx-push-url=\"false\"&gt;Retirer des favoris&lt;/button&gt;</code></pre>"}},
     Book.Section{"redirects", "Redirections sous htmx", Html.Trusted{
-      "<p>Lorsqu’une redirection <code>303</code> (ex. redirection vers <code>/login</code> sur une route <code>signed-in</code>) répond à une requête de fragment, BWF la transforme automatiquement en <code>200</code> avec l’en-tête <code>HX-Redirect: &lt;url&gt;</code> afin de naviguer la fenêtre entière plutôt que d’injecter la page cible dans un petit conteneur.</p>"}},
+      "<p>Lorsqu’une redirection <code>303</code> (ex. redirection vers <code>/login</code> sur une route <code>signed-in</code>) répond à une requête de fragment, BWF la transforme automatiquement en <code>200</code> avec l’en-tête <code>HX-Location: &lt;url&gt;</code> afin que HTMX affiche la destination dans le corps de la page.</p>"}},
     Book.Section{"troubleshooting", "Dépannage", Html.Trusted{
       "<h3>Comparer les deux représentations avec curl</h3>\n" ++
       "<pre><code data-language=\"shell\">curl -i 'http://127.0.0.1:18088/?page=1'\n" ++

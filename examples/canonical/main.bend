@@ -18,7 +18,7 @@ import ./messages.mf2.json as Messages
 import ./Config.bend as Config
 
 def default_layout(+locale: Messages.Locale, body: Html.Html) -> Html.Html:
-  <html lang="en">
+  <html lang="en" hx-boost="true">
     <head>
       <meta charset="utf-8" />
       <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -29,7 +29,7 @@ def default_layout(+locale: Messages.Locale, body: Html.Html) -> Html.Html:
       {Html.script_module(Static.asset_path("ui-sdk/web.js"))}
       {Html.script_module(Static.asset_path("journal.mjs"))}
     </head>
-    <body class="mx-auto max-w-5xl bg-(--ui-background) px-4 pb-12 text-(--ui-foreground)" hx-boost="true" hx-history="false">
+    <body class="mx-auto max-w-5xl bg-(--ui-background) px-4 pb-12 text-(--ui-foreground)" hx-history="false">
       <template id="journal-form-error">
         {Alert.render(Alert.Error{"Request failed. Try again."}, [Text.Field{"data-slot", "field-error"}, Text.Field{"class", "mt-2"}])}
       </template>
@@ -57,10 +57,11 @@ def not_found() -> Html.Html:
   </>
 
 def unavailable() -> Html.Html:
-  <html lang="en">
+  <html lang="en" hx-boost="true">
     <head>
       <meta charset="utf-8" />
       <meta name="viewport" content="width=device-width, initial-scale=1" />
+      {Htmx.assets()}
       <title>Journal unavailable</title>
     </head>
     <body>

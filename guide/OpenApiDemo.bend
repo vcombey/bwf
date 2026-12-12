@@ -1,4 +1,5 @@
 import Base
+import ../src/Bwf/Htmx.bend as Htmx
 import ../libs/html/Html.bend as Html
 import ../libs/http/Static.bend as Static
 import ../libs/http/Text.bend as Text
@@ -8,18 +9,18 @@ import ./Browser.bend as Browser
 import ./Guide.openapi.yaml as GuideApi
 
 def swagger() -> Html.Html:
-  <html lang="en">
+  <html lang="en" hx-boost="true">
     <head>
       <meta charset="utf-8" />
       <meta name="viewport" content="width=device-width, initial-scale=1" />
+      {Htmx.assets()}
+      {Html.script_module(Static.asset_path("guide.mjs"))}
       <title>Publish an article · Swagger UI</title>
       <link rel="stylesheet" href={Static.asset_path("swagger-ui/swagger-ui.css")} />
       <link rel="stylesheet" href={Static.asset_path("singularity/swagger-preview.css")} />
     </head>
-    <body>
+    <body hx-history="false">
       <div id="swagger-ui" data-openapi={JournalApi.document_json()}></div>
-      {Html.script_defer(Static.asset_path("swagger-ui/swagger-ui-bundle.js"))}
-      {Html.script_defer(Static.asset_path("singularity/swagger-preview.js"))}
     </body>
   </html>
 

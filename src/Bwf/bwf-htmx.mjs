@@ -153,6 +153,57 @@ function swapValidationForm(detail) {
   window.htmx.process(form);
 }
 
+const layoutHead = 'link[rel="stylesheet"], meta[name="description"], meta[name="theme-color"]';
+const csrfMeta = 'meta[name="bwf-csrf"]';
+const rootAttributes = ['lang', 'dir', 'hx-boost'];
+const bodyAttributes = ['class', 'hx-history'];
+
+function copyAttributes(current, incoming, attributes) {
+  for (const name of attributes) {
+    if (incoming.hasAttribute(name)) current.setAttribute(name, incoming.getAttribute(name));
+    else current.removeAttribute(name);
+  }
+}
+
+// HTMX swaps the contents of body. Carry the destination layout and its passive
+// head assets across that boundary without executing scripts from responses.
+function applyPageLayout(html, fromHistory = false) {
+  if (!/^\s*(?:<!doctype html[^>]*>\s*)?<html[\s>]/i.test(html)) return;
+  const page = new DOMParser().parseFromString(html, 'text/html');
+  copyAttributes(document.documentElement, page.documentElement, rootAttributes);
+  copyAttributes(document.body, page.body, bodyAttributes);
+  const selector = fromHistory ? layoutHead : layoutHead + ', ' + csrfMeta;
+  const previous = new Set(document.head.querySelectorAll(selector));
+  for (const el of page.head.querySelectorAll(selector)) {
+    const next = document.createElement(el.localName);
+    const attributes = el.localName === 'link' ? ['rel', 'href', 'media', 'integrity', 'crossorigin', 'referrerpolicy'] : ['name', 'content'];
+    for (const key of attributes) {
+      if (el.hasAttribute(key)) next.setAttribute(key, el.getAttribute(key));
+    }
+    const match = Array.from(previous).find(node => node.isEqualNode(next));
+    if (match) previous.delete(match);
+    else document.head.append(next);
+  }
+  for (const el of previous) el.remove();
+}
+
+// HTMX caches body contents and title. Keep the public layout alongside them.
+// Session tokens stay in the live document and never enter this snapshot.
+document.addEventListener('htmx:historyItemCreated', ({detail}) => {
+  const snapshot = document.implementation.createHTMLDocument('');
+  copyAttributes(snapshot.documentElement, document.documentElement, rootAttributes);
+  copyAttributes(snapshot.body, document.body, bodyAttributes);
+  snapshot.head.replaceChildren(...Array.from(document.head.querySelectorAll(layoutHead), el => el.cloneNode()));
+  detail.item.bwfLayout = snapshot.documentElement.outerHTML;
+});
+document.addEventListener('htmx:historyCacheHit', ({detail}) => {
+  if (detail.historyElt === document.body && detail.item.bwfLayout) applyPageLayout(detail.item.bwfLayout, true);
+});
+
+document.addEventListener('htmx:historyCacheMissLoad', ({detail}) => {
+  if (detail.historyElt === document.body) applyPageLayout(detail.response);
+});
+
 document.addEventListener('htmx:beforeSwap', ({ detail }) => {
   swapValidationForm(detail);
   const { boosted, requestConfig, target, xhr } = detail;
@@ -166,7 +217,25 @@ document.addEventListener('htmx:beforeSwap', ({ detail }) => {
   if (mediaType === 'text/html' || mediaType === 'text/plain') detail.shouldSwap = true;
 });
 
+// HTMX saves the outgoing page to history before swapping. Apply the new
+// layout afterwards so its history policy never affects the outgoing page.
+document.addEventListener('htmx:afterSwap', ({detail}) => {
+  if (detail.target === document.body && detail.xhr) applyPageLayout(detail.xhr.responseText);
+}, true);
+
+function mountSwagger() {
+  const root = document.querySelector('body > #swagger-ui[data-submit-methods]');
+  if (root) import('./swagger-ui/swagger-ui-init.js').then(module => module.mountSwagger(root));
+}
+mountSwagger();
+document.addEventListener('htmx:afterSwap', mountSwagger);
+document.addEventListener('htmx:historyRestore', mountSwagger);
+
 document.addEventListener('htmx:configRequest', ({ detail }) => {
+  // HX-Location and live page refreshes issue a GET from body via htmx.ajax.
+  if (detail.verb === 'get' && detail.elt === document.body && detail.target === document.body) {
+    detail.headers['HX-Boosted'] = 'true';
+  }
   if (!['post', 'put', 'patch', 'delete'].includes(detail.verb.toLowerCase())) return;
   let url;
   try {

@@ -107,9 +107,12 @@ function receive(data) {
   const scope = subscriptions.get(data.slice(0, first));
   if (!scope || !scope.target.isConnected || (scope.kind === 'page' && localUrl(location.href) !== scope.url)) return;
   const status = data.slice(first + 1, second);
-  if (status === 'auth' || status === 'expired') { location.reload(); return; }
+  if (status === 'auth' || status === 'expired' || (status === 'gone' && scope.kind === 'page')) {
+    unsubscribe(scope);
+    window.htmx.ajax('GET', location.href, {target: document.body, swap: 'innerHTML', replace: 'true'});
+    return;
+  }
   if (status === 'gone') {
-    if (scope.kind === 'page') { location.reload(); return; }
     scope.target.removeAttribute('data-bwf-refresh');
     scope.target.removeAttribute('data-bwf-subscription');
     scope.target.replaceChildren();
@@ -211,13 +214,6 @@ document.addEventListener('htmx:beforeSend', ({detail: {xhr, target, elt}}) => {
   }
   requests.set(xhr, affected);
   xhr.addEventListener('loadend', () => { requests.delete(xhr); scan(); }, {once: true});
-});
-
-// A live "gone" frame can reload the old URL while HTMX is redirecting.
-document.addEventListener('htmx:beforeOnLoad', ({detail: {xhr}}) => {
-  if (!xhr.getResponseHeader('HX-Redirect')) return;
-  suspended = true;
-  disconnect();
 });
 
 new MutationObserver(records => {

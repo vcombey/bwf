@@ -187,7 +187,7 @@ function createRenderer(canvas) {
   }
 }
 
-export function mountHorizon(scene) {
+export function mountHorizon(scene, signal) {
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
   const finePointer = matchMedia('(pointer: fine)')
   const canvas = scene.querySelector('canvas')
@@ -282,14 +282,21 @@ export function mountHorizon(scene) {
   reducedMotion.addEventListener('change', () => {
     if (!draw) init()
     sync()
-  })
-  document.addEventListener('visibilitychange', sync)
-  window.addEventListener('pageshow', sync)
-  new ResizeObserver(resize).observe(scene)
-  new IntersectionObserver(([entry]) => {
+  }, {signal})
+  document.addEventListener('visibilitychange', sync, {signal})
+  window.addEventListener('pageshow', sync, {signal})
+  const size = new ResizeObserver(resize)
+  size.observe(scene)
+  const visibility = new IntersectionObserver(([entry]) => {
     visible = entry.isIntersecting
     sync()
-  }).observe(hero)
+  })
+  visibility.observe(hero)
+  signal.addEventListener('abort', () => {
+    visibility.disconnect()
+    size.disconnect()
+    cancelAnimationFrame(frame)
+  }, {once: true})
   init()
   sync()
 }

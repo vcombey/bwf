@@ -37,18 +37,21 @@ async page => {
     check(await password.getAttribute('type') === 'text', 'UI SDK did not reveal the password');
     await showPassword.press('Space');
     check(await password.getAttribute('type') === 'password', 'UI SDK did not hide the password');
+    const original = await p.evaluateHandle(() => document);
     const pending = p.waitForRequest(req => req.method() === 'POST' && req.url() === base + '/register');
     await p.getByRole('button', {name: 'Create account'}).click();
     check((await pending).headers()['hx-boosted'] === 'true', 'Registration did not inherit hx-boost');
     await p.waitForURL(base + '/');
     await p.getByRole('link', {name: 'Write', exact: true}).click();
     await p.waitForURL(base + '/editor');
+    check(await original.evaluate(doc => doc === document), 'Registration or editor navigation reloaded the document');
     await p.locator('input[name="_csrf"]').waitFor({state: 'attached'});
     await p.getByRole('link', {name: 'Journal', exact: true}).click();
     await p.waitForURL(base + '/');
     await p.locator('#article-feed').waitFor();
     await p.getByRole('link', {name: 'Write', exact: true}).click();
     await p.waitForURL(base + '/editor');
+    check(await original.evaluate(doc => doc === document), 'Registration or editor navigation reloaded the document');
     return [p, await p.locator('input[name="_csrf"]').inputValue()];
   }
 
@@ -60,7 +63,7 @@ async page => {
     const response = await pending;
     check(response.status() === status, route + ' returned ' + response.status());
     if (status === 204) {
-      check((await response.text()) === '' && !response.headers().location && !response.headers()['hx-redirect'],
+      check((await response.text()) === '' && !response.headers().location && !response.headers()['hx-location'],
         route + ' returned content or a redirect');
     }
     check(page.url() === url, route + ' changed the URL');
@@ -222,7 +225,7 @@ async page => {
       response.request().method() === 'DELETE' && response.url() === base + first);
     await article.getByRole('button', {name: 'Delete article'}).click();
     const deleted = await pendingDelete;
-    check(deleted.status() === 200 && deleted.headers()['hx-redirect'] === '/', 'Delete did not return HX-Redirect');
+    check(deleted.status() === 200 && deleted.headers()['hx-location'] === '/', 'Delete did not return HX-Location');
     await article.waitForURL(base + '/');
     return 'PASS article deletion and seven HTTP 204 writes, scoped form alerts, comment validation and drafts, pagination and reconnect without GET';
   } finally {

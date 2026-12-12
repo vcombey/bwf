@@ -64,7 +64,7 @@ def fragment_requested(+request: Http.Request) -> Bool:
 
 def redirect_location(redirect: Bool, location: Maybe<&2, String>, status: U32, headers: List<&2, Text.Field>, body: String) -> Controller.Response:
   match redirect location:
-    case True{} Some{url}: Controller.raw(Http.Response{200, Text.Field{"HX-Redirect", url} <> headers, ""})
+    case True{} Some{url}: Controller.raw(Http.Response{200, Text.Field{"HX-Location", url} <> headers, ""})
     case _ _: Controller.raw(Http.Response{status, headers, body})
 
 def htmx_redirect(fragment: Bool, response: Controller.Response) -> Controller.Response:

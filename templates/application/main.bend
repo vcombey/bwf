@@ -1,6 +1,7 @@
 import Base
 import Bwf.Controller as Controller
 import Bwf.Html as Html
+import Bwf.Htmx as Htmx
 import Bwf.Http as Http
 import Bwf.Router as Router
 import Bwf.Server as Server
@@ -10,10 +11,11 @@ import Bwf.Url as Url
 import ./routes as Routes
 
 def layout(body: Html.Html) -> Html.Html:
-  <html lang="en">
+  <html lang="en" hx-boost="true">
     <head>
       <meta charset="utf-8" />
       <meta name="viewport" content="width=device-width, initial-scale=1" />
+      {Htmx.assets()}
       <title>__BWF_PROJECT_NAME__</title>
       <link rel="stylesheet" href={Static.asset_path("site.css")} />
     </head>

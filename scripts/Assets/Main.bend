@@ -122,20 +122,17 @@ def emit(path: String) -> IO(Unit):
     css : String <- stylesheet(path)
     IO.write(css)
 
-def publish_htmx(+root: String, framework: String) -> IO(Unit):
-  +source = root ++ "/node_modules/htmx.org/dist/htmx.min.js"
+def publish_htmx(+root: String, +framework: String) -> IO(Unit):
+  +dependencies = framework ++ "/node_modules"
   +output = root ++ "/static"
   do IO<Unit>:
-    installed : Bool <- Host.is_file(source)
-    Lex.select(IO(Unit), installed, _ =>
-      do IO<Unit>:
-        Host.command("mkdir", ["-p", "--", output])
-        +temporary : String <- IO.try(String, Host.temporary_directory(output ++ "/.htmx-"))
-        Host.command("cp", ["--", source, framework ++ "/src/Bwf/bwf-htmx.mjs", temporary])
-        Host.command("cp", ["--", root ++ "/node_modules/morphdom/dist/morphdom-esm.js", temporary ++ "/morphdom.mjs"])
-        Host.command("mv", ["-f", "--", temporary ++ "/htmx.min.js", temporary ++ "/bwf-htmx.mjs", temporary ++ "/morphdom.mjs", output])
-        Host.command("rmdir", ["--", temporary]),
-      _ => do IO<Unit>: return Unit{})
+    Host.command("mkdir", ["-p", "--", output])
+    +temporary : String <- IO.try(String, Host.temporary_directory(output ++ "/.htmx-"))
+    Host.command("cp", ["--", dependencies ++ "/htmx.org/dist/htmx.min.js", framework ++ "/src/Bwf/bwf-htmx.mjs", temporary])
+    Host.command("cp", ["--", dependencies ++ "/morphdom/dist/morphdom-esm.js", temporary ++ "/morphdom.mjs"])
+    Host.command("mv", ["-f", "--", temporary ++ "/htmx.min.js", temporary ++ "/bwf-htmx.mjs", temporary ++ "/morphdom.mjs", output])
+    Host.command("rmdir", ["--", temporary])
+
 
 def assets(+framework: String) -> IO(Unit):
   do IO<Unit>:

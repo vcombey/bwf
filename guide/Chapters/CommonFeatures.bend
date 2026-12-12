@@ -337,7 +337,7 @@ def sessions_en() -> Book.Chapter:
       "  \"/login\",       # login_path for signed-in redirects\n" ++
       "  True{}          # secure_cookies: True{} behind HTTPS, False{} on local HTTP\n" ++
       "}</code></pre>\n" ++
-      "<p>When an htmx request hits a <code>signed-in</code> route without a valid session, BWF responds with <code>HX-Redirect</code> to <code>login_path</code> so the browser opens the login page as a full document instead of swapping it into a partial container.</p>"}}
+      "<p>When an htmx request hits a <code>signed-in</code> route without a valid session, BWF responds with <code>HX-Location</code> to <code>login_path</code> so the browser opens the login page in the page body via HTMX.</p>"}}
   ]}
 
 def sessions_fr() -> Book.Chapter:
@@ -374,5 +374,5 @@ def sessions_fr() -> Book.Chapter:
       "  \"/login\",       # login_path pour les redirections signed-in\n" ++
       "  True{}          # secure_cookies : True{} derrière HTTPS, False{} en HTTP local\n" ++
       "}</code></pre>\n" ++
-      "<p>Si une requête htmx appelle une route <code>signed-in</code> sans session valide, BWF renvoie <code>HX-Redirect</code> vers <code>login_path</code> afin d’ouvrir la page de connexion en plein écran plutôt que dans un fragment.</p>"}}
+      "<p>Si une requête htmx appelle une route <code>signed-in</code> sans session valide, BWF renvoie <code>HX-Location</code> vers <code>login_path</code> afin d’ouvrir la page de connexion dans le corps de la page via HTMX.</p>"}}
   ]}
