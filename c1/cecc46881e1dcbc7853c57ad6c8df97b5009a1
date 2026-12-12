@@ -1,0 +1,16 @@
+guide/Landing.bend
+  h_39ce90a04346de 265
+static/singularity/landing.css
+  h_39ce90a04346de 947
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "c1cecc46881e1dcbc7853c57ad6c8df97b5009a1",
+  "prompts": {},
+  "humans": {
+    "h_39ce90a04346de": {
+      "author": "vcombey <vincent.combey@gmail.com>"
+    }
+  }
+}
