@@ -68,13 +68,46 @@ def render_headers(xs: List<&2, Text.Field>) -> String:
     case Text.Field{+name, +value} <> rest:
       Text.choose(String, header_name(name) && safe_value(value) && Bool.not(String.eq(String.to_lower(name), "content-length") || String.eq(String.to_lower(name), "connection") || String.eq(String.to_lower(name), "transfer-encoding")), name ++ ": " ++ value ++ "\r\n", "") ++ render_headers(rest)
 
-def render(response: Response, +head: Bool) -> String:
+def end_field(boundary: Bool, acc: String, fields: List<&2, String>) -> List<&2, String>:
+  match boundary:
+    case True{}: String.reverse(acc) <> fields
+    case False{}: fields
+
+# Header lines can reach 16 KiB. Base.String.split recurses once per
+# character on the Bun stack, so scan the wire text in tail position.
+def split_fields(raw: String, +separator: Char, +acc: String, fields: List<&2, String>) -> List<&2, String>:
+  match raw:
+    case SNil{}: List.reverse(&2, String, String.reverse(acc) <> fields)
+    case SCon{+c, rest}:
+      +boundary = Char.is_eq(c, separator)
+      split_fields(rest, separator, Text.choose(String, boundary, "", SCon{c, acc}),
+        end_field(boundary, acc, fields))
+
+def close_token(token: String) -> Bool:
+  String.eq(String.to_lower(String.take(String.trim(token), 6n)), "close")
+
+def connection_close(connection: Bool, value: String) -> Bool:
+  match connection:
+    case False{}: False{}
+    case True{}: List.any(~&2, ~String, ~close_token, split_fields(value, ',', "", []))
+
+def close_field(field: Text.Field) -> Bool:
+  Text.Field{name, value} = field
+  connection_close(String.eq(String.to_lower(name), "connection"), value)
+
+def wants_close(fields: List<&2, Text.Field>) -> Bool:
+  List.any(~&2, ~Text.Field, ~close_field, fields)
+
+def render_connection(response: Response, +head: Bool, keep: Bool) -> String:
   Response{+status, headers, +body} = response
   +no_content = U32.is_eq(status, 204)
   +empty = no_content || U32.is_eq(status, 304) || U32.is_lt(status, 200)
   "HTTP/1.1 " ++ U32.show(status) ++ " Response\r\n" ++ render_headers(headers) ++
     Text.choose(String, no_content, "", "Content-Length: " ++ U32.show(Text.choose(U32, empty, 0, Text.byte_length(body))) ++ "\r\n") ++
-    "Connection: close\r\n\r\n" ++ Text.choose(String, head || empty, "", body)
+    Text.choose(String, keep, "\r\n", "Connection: close\r\n\r\n") ++ Text.choose(String, head || empty, "", body)
+
+def render(response: Response, head: Bool) -> String:
+  render_connection(response, head, False{})
 
 # Match the boundary with word comparisons. Nested character patterns expand
 # each character into a 32-bit constructor tree in Bend's native backend.
@@ -124,7 +157,7 @@ def parse_lines(lines: List<&2, String>, body: String) -> Result<&2, &2, String,
 
 def parse_parts(parts: String & String) -> Result<&2, &2, String, Request>:
   (headers, body) = parts
-  parse_lines(String.lines(headers), body)
+  parse_lines(split_fields(headers, '\n', "", []), body)
 
 def parse(raw: String) -> Result<&2, &2, String, Request>:
   parse_parts(split_wire(raw))

@@ -2,7 +2,6 @@
 // Only the Bun thread touches JS values. Workers see the same owned C buffers
 // as in native Bend and wake its select loop through a pipe.
 #include <node_api.h>
-#include <arpa/inet.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <limits.h>
@@ -199,20 +198,10 @@ static Term io_wait_on(IoWork* w,int fd,short events,uint64_t deadline,Resume re
   w->resume = resume;
   return PENDING;
 }
-static int io_sys_addr(const char* host, unsigned port, struct sockaddr_in* at) {
-  memset(at,0,sizeof(*at));
-  at->sin_family = AF_INET;
-  at->sin_port = htons(port);
-  // Some inet_pton implementations accept zero-padded octets.
-  for (const char* p=host; *p; p++)
-    if ((p==host || p[-1]=='.') && *p=='0' && p[1]>='0' && p[1]<='9') return -1;
-  return port <= 65535 && inet_pton(AF_INET,host,&at->sin_addr) == 1 ? 0 : -1;
-}
 
 // In the JS host, each foreign .js file registers its own effect with Bend.
 #define CID_UNIT 1
 #define io_eff(...) ((void)0)
-#include "../../libs/http/effs/listen.c"
 #include "../../libs/http/effs/receive.c"
 #include "../../libs/http/effs/send_asset.c"
 #include "../../libs/postgres_runtime/effs/transaction.c"
@@ -273,7 +262,7 @@ static napi_value resume(napi_env js,napi_callback_info info) {
 }
 typedef Term (*Effect)(Env,Term*,IoWork*);
 static const struct {const char* name; unsigned arity; Effect run;} effects[] = {
-  {"listen",2,listen_run}, {"receive",3,receive_run}, {"send_asset",3,send_asset_run},
+  {"receive",3,receive_run}, {"send_asset",3,send_asset_run},
   {"pool_native",5,pool_native_run}, {"crypto",3,crypto_run},
   {"server_log",3,server_log_run}, {"tracking",2,tracking_run}, {"exchange",6,exchange_run}
 };

@@ -107,8 +107,11 @@ def exchange(parts: List<&2, Bytes>) -> IO(Bytes):
     ready : Socket <- send(parts, socket)
     receive(ready, [])
 
-def packet(method: String, path: String, headers: String) -> Bytes:
+def persistent(method: String, path: String, headers: String) -> Bytes:
   bytes(method ++ " " ++ path ++ " HTTP/1.1\r\nHost: localhost\r\n" ++ headers ++ "\r\n")
+
+def packet(method: String, path: String, headers: String) -> Bytes:
+  persistent(method, path, headers ++ "Connection: close\r\n")
 
 type Response is Data:
   Response{headers: String, body: Bytes}
@@ -183,10 +186,62 @@ def basic_response(response: Response) -> IO(Unit):
       assert(status(headers, 200) && equal(body,
         List.append(&2, U32, bytes("Bonjour "), [195, 169, 240, 159, 152, 128])), "Unexpected UTF-8 response")
 
+def check_pair(pair: Response) -> IO(Unit):
+  Response{+first, rest} = pair
+  do IO<Unit>:
+    assert(status(first, 200) && String.contains(first, "Content-Length: 14") &&
+      Bool.not(String.contains(first, "Connection: close")), "HEAD closed a persistent connection")
+    second : Response <- IO.pass(Response, split_response(rest, ""))
+    basic_response(second)
+
+def check_body_boundary(pair: Response) -> IO(Unit):
+  Response{headers, +rest} = pair
+  do IO<Unit>:
+    basic_response(Response{headers, List.take(&2, U32, rest, 14n)})
+    second : Response <- IO.pass(Response, split_response(List.drop(&2, U32, rest, 14n), ""))
+    head_response(second, "14")
+
+def check_persistence() -> IO(Unit):
+  +first = persistent("HEAD", "/", "")
+  +last = persistent("GET", "/", "Connection: keep-alive\r\nConnection: other, ClOsE\r\n")
+  do IO<Unit>:
+    pipelined : Response <- request([List.append(&2, U32, first, last)])
+    check_pair(pipelined)
+    delayed : Response <- request([first, last])
+    check_pair(delayed)
+    post : Bytes = persistent("POST", "/", "Content-Length: 4\r\n")
+    pair : Response <- request([post, [240, 159], 152 <> 128 <> packet("HEAD", "/", "")])
+    check_body_boundary(pair)
+    IO.print("PASS HTTP: persistent connections, pipelined requests, body boundary and close tokens")
+
 def reject(headers: String, expected: U32) -> IO(Unit):
   do IO<Unit>:
     response : Response <- request([packet("POST", "/", headers)])
     assert_status(response, expected)
+
+def check_echo(response: Response, +method: String) -> IO(Unit):
+  Response{headers, body} = response
+  assert(status(headers, 201) && equal(body, bytes(method ++ "|a b|yes|data")),
+    "HTTP request fields changed for " ++ method)
+
+def check_method(+method: String) -> IO(Unit):
+  do IO<Unit>:
+    response : Response <- request([packet(method, "/echo?q=a%20b", "x-TeSt:  yes \t\r\nContent-Length: 4\r\n"), bytes("data")])
+    check_echo(response, method)
+
+def check_methods() -> IO(Unit):
+  do IO<Unit>:
+    check_method("QUERY")
+    check_method("REPORT")
+    check_method("BWFTEST")
+    check_method("Find-Item")
+    check_method("X")
+    check_method("DESCRIBE")
+    invalid : Response <- request([packet("bad(", "/", "")])
+    assert_status(invalid, 400)
+    malformed : Response <- request([packet("Find-Item", "/", "Content-Length: nope\r\n")])
+    assert_status(malformed, 400)
+    IO.print("PASS HTTP: extension methods, case, query, header and body")
 
 def check_framing() -> IO(Unit):
   do IO<Unit>:
@@ -195,7 +250,9 @@ def check_framing() -> IO(Unit):
     head : Response <- request([packet("HEAD", "/", "")])
     head_response(head, "14")
     reject("Content-Length: 1\r\nContent-Length: 1\r\n", 400)
+    reject("Host: second\r\n", 400)
     reject("Transfer-Encoding: chunked\r\n", 400)
+    reject("X-Test: value\nContent-Length: 1\r\n", 400)
     reject("Content-Length: -1\r\n", 400)
     reject("Content-Length: 99999999999999999999999\r\n", 413)
     fragmented : Response <- request([
@@ -204,6 +261,15 @@ def check_framing() -> IO(Unit):
     invalid : Response <- request([
       List.append(&2, U32, packet("POST", "/", "Content-Length: 2\r\n"), [192, 175])])
     assert_status(invalid, 400)
+
+def check_header_limit() -> IO(Unit):
+  +prefix : String = "GET / HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\nX-Test: "
+  +value = String.repeat("x", Nat.sub(16384n, String.length(prefix ++ "\r\n\r\n")))
+  do IO<Unit>:
+    allowed : Response <- request([bytes(prefix ++ value ++ "\r\n\r\n")])
+    basic_response(allowed)
+    large : Response <- request([bytes(prefix ++ value ++ "x\r\n\r\n")])
+    assert_status(large, 431)
 
 def healthy(response: Response) -> Bool:
   match response:
@@ -237,9 +303,12 @@ def verify() -> IO(Unit):
   do IO<Unit>:
     check_static()
     check_framing()
+    check_methods()
+    check_persistence()
     parallel_clients(8n, [])
     parallel_clients(8n, [])
     parallel_clients(8n, [])
+    check_header_limit()
     IO.print("PASS HTTP: GET, HEAD, framing, limits, fragmented UTF-8, 24 concurrent clients")
 
 def ready(read: Bool, file: String) -> IO(Bool):

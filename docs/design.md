@@ -34,16 +34,59 @@ order. Applications must not construct `Number` with unvalidated raw text.
 
 ## HTTP runtime
 
-The native receive effect accumulates bytes before decoding UTF-8. It enforces a
-16 KiB header limit, configurable body limit (1 MiB in the server), an absolute
-10-second receive deadline, one Host header, one Content-Length, and no
-Transfer-Encoding. The server handles one request per connection, emits
-Connection: close, and runs requests concurrently. HEAD emits the representation
-length without its body. Controller bodies are UTF-8 text. The native server
-streams files under `/static/` as bytes before routing or loading a session.
-TLS, HTTP/2, chunked bodies,
-keep-alive and binary multipart uploads are not supported by this transport.
-It is a development/application backend, not an Internet edge server.
+Bend's `TCP.listen` and `TCP.accept` serve both targets. Each connection runs
+in its own task. HTTP/1.1 application responses keep the connection open for
+up to 256 requests unless either side asks to close it. Pipelined requests
+are processed in order. A failed read or write ends the connection. Each
+request gets a fresh log ID. HEAD reports the representation length without
+sending its body.
+
+The shared C receive effect waits for socket readiness on Bend's event loop.
+It reads exactly one request, leaving any subsequent bytes in the socket.
+Both native and Bun builds bundle [llhttp 9.5.0](https://github.com/nodejs/llhttp/tree/ef74aca5c673d6f682214a63ec9f5d23aff977f4).
+It parses the request line and headers once. Bend receives the original method,
+the request target, ordered header pairs and the body. `Http.request_target`
+validates the path and decodes the query. `Http.parse` remains available for
+requests already held in memory, including Auto Refresh replays.
+
+For a [custom method](openapi-compatibility.md#http-query) outside llhttp's HTTP
+method list, the adapter validates the method token and supplies a known verb
+to the parser. The router and logs retain the original spelling. The same
+target, header and body checks apply to every method.
+
+Bend embeds one C file per effect in the generated program. The prefix of
+[`receive.c`](../libs/http/effs/receive.c) contains the parser and its MIT
+license. To refresh it, point [`scripts/vendor-llhttp`](../scripts/vendor-llhttp)
+at a local llhttp checkout containing the pinned revision. The script keeps
+the BWF adapter after the `End of vendored llhttp` marker intact. Application
+builds use the bundled code directly.
+
+The 10-second deadline covers the entire read, including the idle wait.
+An idle connection closes silently. An incomplete request times out with
+408. Headers are limited to 16 KiB and the server allows a 1 MiB body.
+Requests require one Host and allow at most one Content-Length. The reader
+rejects Transfer-Encoding and validates UTF-8 after assembling the bytes.
+
+Static files under `/static/` bypass routing and session loading. Their
+binary responses close the connection. WebSocket upgrades hand the socket
+to Auto Refresh. TLS, HTTP/2, HTTP/3, chunked bodies and binary multipart
+uploads remain outside this application server's transport.
+
+### Reverse proxy
+
+BWF starts on its own. For public deployments we recommend a reverse proxy
+such as Nginx or Caddy. Let the proxy handle TLS and the public HTTP protocols,
+and forward HTTP/1.1 to BWF. Preserve the Host header and enable WebSocket
+upgrades for Auto Refresh. Configure upstream idle timeouts below 10 seconds.
+
+The optional [Caddyfile](../examples/Caddyfile) serves HTTPS, HTTP/2 and
+HTTP/3 in front of BWF. Set `BWF_PUBLIC_ORIGIN` to the public HTTPS origin
+in both processes and `BWF_PORT` to the loopback port (default 18088).
+Run `caddy run --config examples/Caddyfile` on the application host.
+HTTP/3 requires UDP on the public HTTPS port in addition to TCP. The
+[upstream keepalive](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy#the-http-transport)
+is five seconds to retire idle sockets before BWF closes them. Clients
+still need to send a known body length for uploads.
 
 ## PostgreSQL and generated contracts
 

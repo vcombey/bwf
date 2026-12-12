@@ -1,0 +1,9 @@
+{$BWF_PUBLIC_ORIGIN} {
+	encode zstd gzip
+	reverse_proxy 127.0.0.1:{$BWF_PORT:18088} {
+		transport http {
+			# Retire idle upstream connections before BWF's 10-second deadline.
+			keepalive 5s
+		}
+	}
+}

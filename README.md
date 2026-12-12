@@ -28,6 +28,10 @@ cd ../my-site &&
 
 The first launch downloads BWF’s pinned Bend compiler and builds its development tools. Wait for `server.listening`, then open [localhost:18088](http://127.0.0.1:18088/) and edit `routes/get.bend`. The starter runs without a PostgreSQL server.
 
+## HTTP and deployment
+
+BWF serves HTTP/1.1 directly. Both native and Bun builds include llhttp, so there is no separate parser to install. For public deployments, put a reverse proxy such as Nginx or Caddy in front of BWF to handle HTTPS and negotiate HTTP/2 or HTTP/3. BWF does not install or start a proxy. See the [deployment notes](docs/design.md#reverse-proxy) for an optional Caddy configuration.
+
 ## Explore the Journal
 
 Journal is BWF’s implementation of the RealWorld example app. Follow accounts, article publishing, and live comments from their OpenAPI routes through PostgreSQL to server-rendered HTML. [RealWorld](https://github.com/realworld-apps/realworld) · [Journal source](examples/canonical/) · [Explore the Journal](https://vcombey.github.io/bwf/chapitres/journal/)
