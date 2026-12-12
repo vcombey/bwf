@@ -45,7 +45,7 @@ form button { background: var(--accent-surface); color: var(--accent); border: 0
 .library summary { cursor: pointer; margin-bottom: .75rem; }
 .library a, .outline a { display: block; color: var(--muted); text-decoration: none; padding: .2rem .55rem; border-radius: .2rem; line-height: 1.45; }
 .library a:hover, .outline a:hover { color: var(--accent); text-decoration: none; background: rgba(255, 209, 179, .06); }
-.library .overview { color: var(--accent); padding-left: 0; font-weight: 600; margin-bottom: .25rem; }
+.library .overview { color: var(--accent); font-weight: 600; margin-bottom: .25rem; }
 .nav-group { margin-block: 1rem; }
 .nav-group h3 { margin: 0 0 .35rem; font-size: .78rem; font-weight: 650; color: var(--ink); letter-spacing: .01em; }
 .library ul, .outline ul, .stage ul, .results { padding: 0; margin: 0; list-style: none; }
