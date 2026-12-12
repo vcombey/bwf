@@ -1,0 +1,62 @@
+docs/adr/0002-htmx-par-defaut.md
+  h_39ce90a04346de 3,7
+docs/controller.md
+  h_39ce90a04346de 125,127,131
+examples/canonical/main.bend
+  h_39ce90a04346de 21,32,60,64
+guide/Chapters/CommonFeatures.bend
+  h_39ce90a04346de 340,377
+guide/Chapters/Frontend.bend
+  h_39ce90a04346de 167,170,173,224,239,242,245,296
+guide/HtmxDemo.bend
+  h_39ce90a04346de 76
+guide/Landing.bend
+  h_39ce90a04346de 242-243,251,253-254,256,284,287
+guide/OpenApiDemo.bend
+  h_39ce90a04346de 2,12,16-17,22
+guide/View.bend
+  h_39ce90a04346de 18,24,29,64,71
+scripts/Assets/Main.bend
+  h_39ce90a04346de 125-126,129-135
+src/Bwf/Contract.bend
+  h_39ce90a04346de 67
+src/Bwf/Htmx.bend
+  h_39ce90a04346de 8
+src/Bwf/RefreshStream.bend
+  h_39ce90a04346de 106
+src/Bwf/SwaggerUi.bend
+  h_39ce90a04346de 2,8,10,17
+src/Bwf/bwf-auto-refresh.mjs
+  h_39ce90a04346de 110-114
+src/Bwf/bwf-htmx.mjs
+  h_39ce90a04346de 156-206,220-233,235-238
+src/Bwf/swagger-ui-init.js
+  h_39ce90a04346de 1-8,10-13
+static/guide.mjs
+  h_39ce90a04346de 3,5-14,16-22,24-30,33-46,48-62,64-68,71-83,87-89,91
+static/singularity/horizon.mjs
+  h_39ce90a04346de 190,285-290,293-299
+static/singularity/landing.mjs
+  h_39ce90a04346de 4-23,26-43,46-61,64-84,86-96,98-104,106-149,151,154-167,169-202,205-208,210-216,219-234,237-243,245-247,249-251,253-256,259-282,284-289,292-325,327-365,367-376,379-380,382-390,392-394,396-397,399-420,422-431,433-440,442-447
+static/singularity/swagger-preview.js
+  h_39ce90a04346de 1,3-20
+templates/application/main.bend
+  h_39ce90a04346de 4,14,18
+tests/JournalSmoke/Main.bend
+  h_39ce90a04346de 17,70
+tests/auto_refresh_browser.js
+  h_39ce90a04346de 40,47,54,66,228
+tests/guide_navigation_browser.js
+  h_39ce90a04346de 1-44
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "b92c70af70f3fcdfb486100213f1bb4065732d9b",
+  "prompts": {},
+  "humans": {
+    "h_39ce90a04346de": {
+      "author": "vcombey <vincent.combey@gmail.com>"
+    }
+  }
+}
