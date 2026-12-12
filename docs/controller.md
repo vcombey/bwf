@@ -98,14 +98,16 @@ Importez `Bwf.ErrorPage`. Utilisez `None{}` pour garder la vue intégrée d’un
 
 Si `Accept` préfère JSON, Bwf renvoie un objet avec `statusCode` et `message`. Si le client refuse HTML et JSON, Bwf renvoie le message en `text/plain` quand ce format est accepté, puis un corps vide dans les autres cas. Toutes les variantes conservent le statut et portent `Vary: Accept`. Les réponses produites par une action suivent les formats d’OpenAPI. Vous pouvez réutiliser les mêmes vues HTML dans les constructeurs déclarés avec `text/html`. [ADR sur les réponses d’erreur](adr/0007-reponses-erreur-du-framework.md)
 
-### Traiter une lecture SQL dans une action
+### Exécuter une requête SQL dans une action
 
 Utilisez `Action.run` et un bloc `do Action.Task` pour enchaîner des lectures et arrêter l’action sur une réponse typée. OpenAPI génère `attempt_<famille>` à partir d’une réponse `500` compatible et `require_<famille>` lorsque le `404` est également déclaré. Les raccourcis générés prennent en charge les réponses exactes sans en-têtes déclarés, avec un corps `text/plain`, `text/html` ou vide.
 
-- `attempt` extrait la valeur d’une requête réussie. `None{}` et `[]` restent des valeurs valides. Un échec SQL produit la réponse `500` déclarée et journalise le détail.
+- `attempt` extrait la valeur d’une requête réussie. `None{}` et `[]` restent des valeurs valides. Un échec SQL produit la réponse `500` déclarée. Bwf journalise la catégorie de l’erreur sans le message brut du pilote.
 - `require` traite une lecture facultative dont l’action a besoin. `Some{value}` fournit la valeur à la suite de l’action. `None{}` produit le `404` déclaré et une erreur SQL produit le `500` déclaré.
 
-Pour un schéma d’erreur spécifique, importez `Bwf.Action` et passez vos propres réponses typées à `Action.attempt` ou à `Action.require`. [Lecture d’un article](../examples/canonical/routes/article/_slug/get.bend) · [Lecture d’un profil](../examples/canonical/routes/profile/_username/get.bend)
+Hors session SQL, l’expression `sql """…"""` décrit une opération de type `IO(Sql.Outcome(A))`. Vous pouvez la nommer avec `query = sql """…"""` ou la passer directement à `attempt`. Dans les deux cas, Bwf exécute la requête lorsque l’action atteint cette étape. Si une étape précédente interrompt l’action, la requête ne part pas. [Enregistrement d’un article](../examples/canonical/routes/editor/_slug/post.bend)
+
+Pour un schéma d’erreur spécifique, importez `Bwf.Action` et passez vos propres réponses typées à `Action.attempt` ou à `Action.require`. [Ouverture de l’éditeur](../examples/canonical/routes/editor/_slug/get.bend) · [Lecture d’un profil](../examples/canonical/routes/profile/_username/get.bend)
 
 ## Liens et formulaires dans une vue
 

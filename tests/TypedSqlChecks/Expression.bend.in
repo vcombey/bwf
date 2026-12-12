@@ -1,0 +1,7 @@
+import Base
+import Bwf.Sql as Sql
+
+def check(db: String, id: Bool) -> IO(Sql.Outcome(Maybe<&2, String>)):
+  sql(db) """
+    QUERY
+  """

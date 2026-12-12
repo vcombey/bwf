@@ -79,9 +79,9 @@ def prepend_record(+before: String, +name: String, suffix: String, +record: Stri
     before_arrow(before) ++ " : " ++ name ++ ".result_" ++ suffix ++
       Text.choose(String,String.is_empty(record),"","(~" ++ record ++ ")") ++ " <- ", _ => before)
 
-def exec_mode(bind: String, db: String, scope: String) -> Emit.Execution:
-  match bind db scope:
-    case SNil{} _ _: Emit.Statement{}
+def exec_mode(form: P.Form, db: String, scope: String) -> Emit.Execution:
+  match form db scope:
+    case P.Statement{} _ _: Emit.Statement{}
     case _ SNil{} SCon{_,_}: Emit.Session{}
     case _ SNil{} _: Emit.Application{}
     case _ _ _: Emit.Database{}
@@ -123,10 +123,11 @@ def context_vars(definition: Scope.Def, syntax: String, start: Nat, known: List<
 def query(context: Context, state: State, block: P.Query, rest: List<&2,P.Query>) -> Step:
   Context{+path,+module,+source,+syntax,defs,sessions,records} = context
   State{_,previous,+index,pieces,code,sites,+known} = state
-  P.Query{+start,+end,P.Body{+tokens,+args,_},+db,+bind,+record_name} = block
+  P.Query{+start,+end,P.Body{+tokens,+args,_},+db,+form,+record_name} = block
+  +bind = P.bound_name(form)
   +place = SourceText.at(path,source,start)
   +scope = Scope.session(syntax,start,sessions)
-  +mode = exec_mode(bind,db,scope)
+  +mode = exec_mode(form,db,scope)
   +parameters = context_vars(Scope.definition(defs,start),syntax,start,fields(known,scope))
   +suffix = Nat.show(index)
   +label = module ++ ".query_" ++ suffix
@@ -167,10 +168,10 @@ def substitute(kind: String, +record: String) -> String:
       Lex.select(String,String.starts_with(SCon{c,tail},"Record"), _ => record ++ substitute(String.drop(tail,5n),record),
         _ => SCon{c,substitute(tail,record)})
 
-def insert(state: State, +scope: String, name: String, +record: String, generated: Emit.Code) -> State:
+def insert(state: State, +scope: String, +name: String, +record: String, generated: Emit.Code) -> State:
   State{blocks,offset,index,pieces,code,sites,+known} = state
   Emit.Code{source,+kind} = generated
-  inferred = Text.choose(List<&2,Binding>,String.is_empty(scope),known,
+  inferred = Text.choose(List<&2,Binding>,String.is_empty(scope) || String.is_empty(name),known,
     Binding{scope,name,Text.choose(String,String.is_empty(record),kind,substitute(kind,record))} <> known)
   State{blocks,offset,index,pieces,source <> code,sites,inferred}
 

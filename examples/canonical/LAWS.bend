@@ -113,11 +113,12 @@ law last_allowed_feed_page_has_no_next_link:
 # Response decisions, given the result reported by the database
 
 law absent_article_update_yields_not_found:
-  {ArticleUpdate.article_saved(Done{None{}}) == Api.ArticleEdit404{"Article not found or not owned by you"} : Api.ArticleEditResponse}
+  for slug: Api.ArticleSlug
+  {ArticleUpdate.article_saved(slug, None{}) == Api.ArticleEdit404{"Article not found or not owned by you"} : Api.ArticleEditResponse}
 
 law article_update_redirects_to_saved_slug:
   for slug: Api.ArticleSlug
-  {ArticleUpdate.redirect_article(Done{slug})
+  {ArticleUpdate.article_saved(slug, Some{Api.encode_ArticleSlug(slug)})
     == Api.ArticleEdit303{Contract.To{Api.ToArticle{slug}}} : Api.ArticleEditResponse}
 
 law zero_deleted_comments_yields_not_found:

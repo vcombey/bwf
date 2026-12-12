@@ -43,12 +43,10 @@ def verify_quotes(result: Result<&2, &2, String, Sql.Pair(String, Maybe<&2, Sql.
     case _: IO.die(Unit, 1, "Unexpected TypedSQL values")
 
 def named_settings(db: String) -> IO(Sql.Outcome(Api.AccountSettings)):
-  do IO<Sql.Outcome(Api.AccountSettings)>:
-    settings <- sql(db) as Api.AccountSettings """
-      SELECT 'image'::text AS image, 'email'::text AS email,
-             'bio'::text AS bio, 'username'::text AS username
-    """
-    return settings
+  sql(db) as Api.AccountSettings """
+    SELECT 'image'::text AS image, 'email'::text AS email,
+           'bio'::text AS bio, 'username'::text AS username
+  """
 
 def verify_named_settings(result: Sql.Outcome(Api.AccountSettings)) -> IO(Unit):
   match result:
@@ -89,6 +87,22 @@ def verify_rollback(write: Result<&2, &2, String, Sql.Rows>, read: Sql.Outcome(M
     case Fail{_} Done{Some{_}}: IO.die(Unit, 1, "TypedSQL write did not roll back")
     case Fail{_} Fail{error}: IO.die(Unit, 1, "Cannot verify TypedSQL rollback: " ++ error)
 
+def verify_order(before: Sql.Outcome(Bool), inserted: Sql.Outcome(Sql.Integer), removed: Sql.Outcome(Sql.Integer)) -> IO(Unit):
+  match before inserted removed:
+    case Done{False{}} Done{Sql.Integer{"1"}} Done{Sql.Integer{"1"}}:
+      IO.print("PASS TypedSQL expressions defer the write until the IO step")
+    case _ _ _: IO.die(Unit, 1, "Unexpected SQL expression execution order")
+
+def deferred_write(+db: String, +email: String) -> IO(Unit):
+  insert = sql(db) """
+    INSERT INTO users (email, password_hash) VALUES (${email}, 'unused')
+  """
+  do IO<Unit>:
+    before <- sql(db) """SELECT EXISTS (SELECT FROM users WHERE email = ${email})"""
+    inserted : Sql.Outcome(Sql.Integer) <- insert
+    removed <- sql(db) """DELETE FROM users WHERE email = ${email} AND password_hash = 'unused'"""
+    verify_order(before, inserted, removed)
+
 def main() -> IO(Unit):
   do IO<Unit>:
     +db : String <- IO.try(String, IO.get_env("DATABASE_URL"))
@@ -100,6 +114,7 @@ def main() -> IO(Unit):
     bad : Sql.Outcome(ProjectedArticle) <- projected_article(db, [None{}])
     verify_projection(good, bad)
     +id : String <- Session.random_token(8n)
+    deferred_write(db, "deferred-" ++ id ++ "@example.test")
     write : Result<&2, &2, String, Sql.Rows> <- Sql.checked_query(db,
       "insert into users (email, password_hash) values ($1, 'unused') returning id",
       [Some{id}], [25], [Pg.Column{"id", 16, False{}}], Pg.Optional{})

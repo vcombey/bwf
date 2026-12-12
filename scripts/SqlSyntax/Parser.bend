@@ -9,8 +9,18 @@ type Parameter is Data:
 type Body is Data:
   Body{tokens: List<&2, String>, args: List<&2, Parameter>, next: Lex.Cursor}
 
+type Form is Data:
+  Bound{name: String}
+  Expression{}
+  Statement{}
+
+def bound_name(form: Form) -> String:
+  match form:
+    case Bound{name}: name
+    case _: ""
+
 type Query is Data:
-  Query{start: Nat, end: Nat, body: Body, database: String, binding: String, record: String}
+  Query{start: Nat, end: Nat, body: Body, database: String, form: Form, record: String}
 
 type Diagnostic is Data:
   Diagnostic{at: Nat, message: String}
@@ -128,11 +138,11 @@ def read_body(+cursor: Lex.Cursor, +tokens: List<&2, String>, +parameters: List<
           read_body(next, source_part(cursor, next) <> tokens, parameters, index)))))
 
 def make_query(result: BodyResult, start: Nat,
-               database: String, binding: String, record: String) -> Scan:
+               database: String, form: Form, record: String) -> Scan:
   match result:
     case Fail{Diagnostic{offset, error}}: Invalid{offset, error}
     case Done{Body{tokens, values, +next}}:
-      Found{Query{start, Lex.at(next), Body{tokens, values, next}, database, binding, record}}
+      Found{Query{start, Lex.at(next), Body{tokens, values, next}, database, form, record}}
 
 def line_prefix(start_and_tail: String & String) -> String:
   (start, _) = start_and_tail
@@ -149,62 +159,60 @@ def binding_name(+prefix: String) -> String:
   Text.choose(String, Lex.horizontal(first_char(prefix)) && String.ends_with(trimmed, "<-"),
     identifier_entry(identifier), "")
 
-def binding(source: String, start: Nat) -> String:
-  binding_name(line_prefix(Text.split_first(String.reverse(String.take(source, start)), '\n')))
+def sql_form(source: String, start: Nat) -> Form:
+  +name = binding_name(line_prefix(Text.split_first(String.reverse(String.take(source, start)), '\n')))
+  Text.choose(Form, String.is_empty(name), Expression{}, Bound{name})
 
 def missing_record(start: Nat) -> Scan:
   Invalid{start, "Expected as RecordName followed by a triple-quoted SQL block"}
 
-def begin_sql(+mark: Nat, +block: Lex.Cursor, +db: String, +bind: String, +record: String,
-              statement: Bool, explicit: Bool) -> Scan:
+def begin_sql(+mark: Nat, +block: Lex.Cursor, +db: String, +form: Form, +record: String,
+              explicit: Bool) -> Scan:
   +quote = whitespace(block)
   Lex.select(Scan, after_space(block, quote) && Lex.begins(quote, "\"\"\""),
     _ => Lex.select(Scan, explicit && String.is_empty(db),
       _ => Invalid{mark, "Expected a database expression in sql(…)"},
-      _ => Lex.select(Scan, Bool.not(statement) && String.is_empty(bind),
-        _ => Invalid{mark, "Use an SQL block as a do binding: result <- sql \"\"\"…\"\"\""},
-        _ => make_query(read_body(Lex.advance(quote, 3n), [], [], 1n), mark, db, bind, record))),
+      _ => make_query(read_body(Lex.advance(quote, 3n), [], [], 1n), mark, db, form, record)),
     _ => Text.choose(Scan, String.is_empty(record), Skip{block}, missing_record(mark)))
 
-def with_record(record_and_end: String & Lex.Cursor, +mark: Nat, database: String, bind: String,
-                statement: Bool, explicit: Bool) -> Scan:
+def with_record(record_and_end: String & Lex.Cursor, +mark: Nat, database: String, form: Form,
+                explicit: Bool) -> Scan:
   (+record, end) = record_and_end
   Lex.select(Scan, Lex.identifier_start(first_char(record)),
-    _ => begin_sql(mark, end, database, bind, record, statement, explicit),
+    _ => begin_sql(mark, end, database, form, record, explicit),
     _ => missing_record(mark))
 
 def as_word(+source: Lex.Cursor) -> Bool:
   Lex.begins(source, "as") && Bool.not(Lex.in_class(Lex.Identifier{}, cursor_char(Lex.advance(source, 2n))))
 
-def declaration(+at: Nat, +tail: Lex.Cursor, +db: String, +bind: String, +statement: Bool, +explicit: Bool) -> Scan:
+def declaration(+at: Nat, +tail: Lex.Cursor, +db: String, +form: Form, +explicit: Bool) -> Scan:
   +space = whitespace(tail)
   Lex.select(Scan, after_space(tail, space) && as_word(space), _ =>
     +after_as = Lex.advance(space, 2n)
     +name = whitespace(after_as)
     Lex.select(Scan, after_space(after_as, name),
-      _ => with_record(Lex.token(name, Lex.Qualified{}), at, db, bind, statement, explicit),
+      _ => with_record(Lex.token(name, Lex.Qualified{}), at, db, form, explicit),
       _ => missing_record(at)),
-    _ => begin_sql(at, tail, db, bind, "", statement, explicit))
+    _ => begin_sql(at, tail, db, form, "", explicit))
 
-def database_end(result: Maybe<&2, Lex.Cursor>, +code: Lex.Cursor, at: Nat, bind: String) -> Scan:
+def database_end(result: Maybe<&2, Lex.Cursor>, +code: Lex.Cursor, at: Nat, form: Form) -> Scan:
   match result:
     case None{}: Invalid{Lex.at(code), "Expected ) to close the Bend expression in SQL"}
-    case Some{+end}: declaration(at, Lex.advance(end, 1n), String.trim(source_part(code, end)), bind, False{}, True{})
+    case Some{+end}: declaration(at, Lex.advance(end, 1n), String.trim(source_part(code, end)), form, True{})
 
-def sql_binding(+start: Nat, +tail: Lex.Cursor, +bind: String) -> Scan:
+def sql_block(+start: Nat, +tail: Lex.Cursor, +form: Form) -> Scan:
   +possible = whitespace(tail)
   Lex.select(Scan, Lex.begins(possible, "("), _ =>
     +expression = Lex.advance(possible, 1n)
-    Lex.select(Scan, String.is_empty(bind), _ => Skip{expression},
-      _ => database_end(Lex.balanced("(", ")", 1n, expression), expression, start, bind)),
-    _ => declaration(start, tail, "", bind, False{}, False{}))
+    database_end(Lex.balanced("(", ")", 1n, expression), expression, start, form),
+    _ => declaration(start, tail, "", form, False{}))
 
 def name_token(parts: String & Lex.Cursor, +source: String, +initial: Nat) -> Scan:
   (+word, +end) = parts
   Lex.select(Scan, String.eq(word, "sql"),
-    _ => sql_binding(initial, end, binding(source, initial)),
+    _ => sql_block(initial, end, sql_form(source, initial)),
     _ => Lex.select(Scan, String.eq(word, "statement"),
-      _ => declaration(initial, end, "", "", True{}, False{}), _ => Skip{end}))
+      _ => declaration(initial, end, "", Statement{}, False{}), _ => Skip{end}))
 
 def advance_nonword(+cursor: Lex.Cursor) -> Lex.Cursor:
   Lex.select(Lex.Cursor, Lex.begins(cursor, "#{"), _ => Lex.comment(cursor, "#{", "#}"),
@@ -250,9 +258,9 @@ def json_args(items: List<&2, Parameter>) -> List<&2, Json.Json>:
 def json_queries(items: List<&2, Query>) -> List<&2, Json.Json>:
   match items:
     case Nil{}: []
-    case Query{start, end, Body{tokens, values, _}, database, bind, record} <> rest:
+    case Query{start, end, Body{tokens, values, _}, database, form, record} <> rest:
       Json.Arr{[Json.Number{Nat.show(start)}, Json.Number{Nat.show(end)}, Json.Arr{json_strings(tokens)},
-        Json.Arr{json_args(values)}, optional(database), optional(bind), optional(record)]} <> json_queries(rest)
+        Json.Arr{json_args(values)}, optional(database), optional(bound_name(form)), optional(record)]} <> json_queries(rest)
 
 def json_scan(result: Queries) -> Json.Json:
   match result:

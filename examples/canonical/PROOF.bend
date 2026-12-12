@@ -75,7 +75,7 @@ def Laws.first_feed_page_has_no_previous_link(destination):
 def Laws.last_allowed_feed_page_has_no_next_link(destination):
   {==}
 
-def Laws.absent_article_update_yields_not_found():
+def Laws.absent_article_update_yields_not_found(slug):
   {==}
 
 def Laws.article_update_redirects_to_saved_slug(slug):

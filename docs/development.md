@@ -278,7 +278,12 @@ cluster with `pg_ctl -D .bwf/postgres stop`; do not stop other project services.
 
 ## SQL contracts
 
-Use `value <- sql """ … """` in a `do IO<…>` block in a `.bend` module.
+Outside a SQL session, `sql """ … """` produces an `IO(Sql.Outcome(A))`.
+You can return it from a function, assign it to a local name, or pass it
+directly to a helper such as `Action.attempt`. The query runs when the IO
+step executes. In a `do IO<…>` block, `value <- sql """ … """` runs the
+query at that step and Bwf supplies the type of `value`.
+
 The Journal server opens an application pool with up to 20 PostgreSQL connections.
 Controllers and helpers can use `sql` directly. Each ordinary query borrows a
 connection for one transaction and returns it to the pool. When several helpers
@@ -333,11 +338,9 @@ database. For example, in a Journal controller that already imports `Sql`:
 import Bwf.Db as Db
 
 def find_article(slug: String) -> IO(Sql.Outcome(Maybe<&2, Db.Article>)):
-  do IO<Sql.Outcome(Maybe<&2, Db.Article>)>:
-    article <- sql as Db.Article """
-      SELECT a.* FROM articles a WHERE a.slug = ${slug}
-    """
-    return article
+  sql as Db.Article """
+    SELECT a.* FROM articles a WHERE a.slug = ${slug}
+  """
 ```
 
 The same import works in HTML views and in Bend modules without queries.

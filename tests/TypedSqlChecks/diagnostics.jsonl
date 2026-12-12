@@ -1,5 +1,7 @@
 ["Scalar", "SELECT title FROM articles WHERE slug = ${id}", ["expected : String", "observed : Bool", "ENTRY:6:47"]]
 ["Scalar", "SELECT missing FROM articles", ["column \"missing\" does not exist", "ENTRY:5:16"]]
+["Expression", "SELECT title FROM articles WHERE slug = ${id}", ["expected : String", "observed : Bool", "ENTRY:6:45"]]
+["Expression", "SELECT missing FROM articles", ["column \"missing\" does not exist", "ENTRY:5:3"]]
 ["Key", "INSERT INTO article_comments (article_id, author_id, body) SELECT id, ${id}, 'comment' FROM articles", ["expected :", "Id<\"users\">", "observed :", "Id<\"articles\">"]]
 ["Record", "SELECT id, body FROM articles", ["missing columns: title", "unexpected columns: body", "ENTRY:9:16"]]
 ["Record", "SELECT id, title AS id FROM articles", ["duplicate result labels: id", "ENTRY:9:16"]]

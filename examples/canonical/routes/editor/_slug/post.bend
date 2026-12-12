@@ -1,5 +1,6 @@
 import Base
 import ../../../openapi.yaml as Api
+import Bwf.Action as Action
 import Bwf.Text as Text
 import Bwf.Form as Form
 import ../get.bend as Editor
@@ -8,22 +9,16 @@ import Bwf.Controller as Controller
 import Bwf.Sql as Sql
 import ../../../Model/Article/Draft.bend as Draft
 
-def redirect_article(result: Sql.Outcome(Api.ArticleSlug)) -> Api.ArticleEditResponse:
-  match result:
-    case Done{slug}: Api.ArticleEdit303{Contract.To{Api.target_article(slug)}}
-    case Fail{_}: Api.ArticleEdit500{"Request failed"}
-
-def article_saved(result: Sql.Outcome(Maybe<&2, String>)) -> Api.ArticleEditResponse:
-  match result:
-    case Done{Some{slug}}: redirect_article(Api.make_ArticleSlug(slug))
-    case Done{None{}}: Api.ArticleEdit404{"Article not found or not owned by you"}
-    case Fail{_}: Api.ArticleEdit500{"Request failed"}
+def article_saved(slug: Api.ArticleSlug, saved: Maybe<&2, String>) -> Api.ArticleEditResponse:
+  match saved:
+    case None{}: Api.ArticleEdit404{"Article not found or not owned by you"}
+    case Some{_}: Api.ArticleEdit303{Contract.To{Api.target_article(slug)}}
 
 def rejected(+fragment: Bool, slug: Api.ArticleSlug, values: List<&2,Text.Field>, errors: List<&2,Form.FieldError<Api.ArticleForm>>) -> Api.ArticleEditResponse:
   +view = Editor.invalid(fragment,Some{slug},values,errors)
   Text.choose(Api.ArticleEditResponse,fragment,Api.ArticleEdit422Fragment{view},Api.ArticleEdit422{view})
 
-def update(prepared: Maybe<&2, Api.ArticleForm>, +input: Api.ArticleForm, context: Controller.SignedIn, fragment: Bool, address: Api.ArticleSlug) -> IO(Api.ArticleEditResponse):
+def update(prepared: Maybe<&2, Api.ArticleForm>, +input: Api.ArticleForm, context: Controller.SignedIn, fragment: Bool, +address: Api.ArticleSlug) -> IO(Api.ArticleEditResponse):
   match prepared:
     case None{}:
       do IO<Api.ArticleEditResponse>:
@@ -34,14 +29,17 @@ def update(prepared: Maybe<&2, Api.ArticleForm>, +input: Api.ArticleForm, contex
       title = String.trim(Api.encode_ArticleFormTitle(raw_title))
       slug = Api.encode_ArticleSlug(address)
       tags = Text.value_or(topics, "")
-      do IO<Api.ArticleEditResponse>:
-        article <- sql """
+      -R = Api.ArticleEditResponse
+      -Saved = Maybe<&2, String>
+      attempt = Api.attempt_ArticleEdit(Saved)
+      Action.run(R, do Action.Task<R, R>:
+        saved : Saved <- attempt(sql """
           UPDATE articles SET title = ${title}, description = ${description}, body = ${body},
             tags = journal_tags(${tags}), updated_at = now()
           WHERE slug = ${slug} AND author_id = ${author}
           RETURNING slug
-        """
-        return article_saved(article)
+        """)
+        return article_saved(address, saved))
 
 def action(context: Controller.SignedIn, fragment: Bool, slug: Api.ArticleSlug, submission: Form.Submission<Api.ArticleForm>) -> IO(Api.ArticleEditResponse):
   match submission:
