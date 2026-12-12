@@ -1,0 +1,39 @@
+README.md
+  s_35f87115463b90::t_1ddf66d5597e38 31-34
+docs/design.md
+  s_35f87115463b90::t_41ff73b7964b05 37-89
+examples/Caddyfile
+  s_35f87115463b90::t_d6ac7796520ba9 1-9
+libs/http/Http.bend
+  s_35f87115463b90::t_df3393b5d35aa0 71-101,107-110,160
+libs/http/Transport.bend
+  s_35f87115463b90::t_26ae3466005f9f 7,9-14
+libs/http/effs/receive.c
+  s_35f87115463b90::t_a3652b58755dee 1-12255,12277-12334,12336,12338-12343
+scripts/bun/effects.c
+  s_35f87115463b90::t_0c2340832874ea 265
+scripts/vendor-llhttp
+  s_35f87115463b90::t_c4327b185decce 1-33
+src/Bwf/Server.bend
+  s_35f87115463b90::t_c1b56831f63146 10-13,15-18,20-31,34-45,52,54-55,57,59,61,67,69,72,74,76-77,79,81,83,86,88,90,95,97,100-101,103-108,112-115,117,119-125,127,130,132,139,153,161,175
+tests/HttpSmoke/Main.bend
+  s_35f87115463b90::t_8e580edd01e2d2 110,113-115,189-216,222-245,253,255,265-273,306-307,311
+tests/Server.bend
+  s_35f87115463b90::t_4a641aaf8a43a7 3,7-15
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "095bc57539df105707b018653b8a4a6bcd2013a8",
+  "prompts": {},
+  "sessions": {
+    "s_35f87115463b90": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a269fa-8dbb-7711-8785-f6de86648161",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "vcombey <vincent.combey@gmail.com>"
+    }
+  }
+}
