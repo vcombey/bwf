@@ -9,7 +9,7 @@ def Row() -> Data:
 def Rows() -> Data:
   List<&2, Row>
 
-def Pair(-A: Data, -B: Data) -> Data:
+def BwfRowPair(-A: Data, -B: Data) -> Data:
   Sigma<&2, &2, A, _ => B>
 
 type Query<-P: Data, -R: Data> is Type:
@@ -170,7 +170,7 @@ type Statement<-R: Data> is Type:
   Statement{request: Pg.Request, decode: Rows -> Outcome(R)}
 
 type Pipeline<-R: Data> is Type:
-  Pipeline{requests: List<&2, Pg.Request>, decode: Pg.Tables -> Outcome(Pair(R, Pg.Tables))}
+  Pipeline{requests: List<&2, Pg.Request>, decode: Pg.Tables -> Outcome(BwfRowPair(R, Pg.Tables))}
 
 def Session.run(-R: Data, action: Session<R>, connection: Connection) -> IO(Outcome(R)):
   Session{invoke} = action
@@ -343,11 +343,11 @@ def cancel(connection: Connection) -> IO(Outcome(Unit)):
     reply : Pg.Reply <- Pg.pool_native(6, handle, 0, "", [])
     return unit_reply(reply)
 
-def pipeline_decode(-R: Data, decode: Rows -> Outcome(R), tables: Pg.Tables) -> Outcome(Pair(R, Pg.Tables)):
+def pipeline_decode(-R: Data, decode: Rows -> Outcome(R), tables: Pg.Tables) -> Outcome(BwfRowPair(R, Pg.Tables)):
   match tables:
     case Nil{}: Fail{"Missing SQL pipeline result"}
     case rows <> rest:
-      do Result<&2, &2, String, Pair(R, Pg.Tables)>:
+      do Result<&2, &2, String, BwfRowPair(R, Pg.Tables)>:
         value : R <- decode(rows)
         return (value, rest)
 
@@ -355,38 +355,38 @@ def pipeline_statement(-R: Data, statement: Statement<R>) -> Pipeline<R>:
   Statement{request, decode} = statement
   Pipeline{[request], pipeline_decode(R, decode)}
 
-def pipeline_pair_result(-A: Data, -B: Data, a: A, right_result: Pair(B, Pg.Tables)) -> Pair(Pair(A, B), Pg.Tables):
+def pipeline_pair_result(-A: Data, -B: Data, a: A, right_result: BwfRowPair(B, Pg.Tables)) -> BwfRowPair(BwfRowPair(A, B), Pg.Tables):
   (b, rest) = right_result
   ((a, b), rest)
 
-def pipeline_pair_right(-A: Data, -B: Data, left_result: Pair(A, Pg.Tables), right: Pg.Tables -> Outcome(Pair(B, Pg.Tables))) -> Outcome(Pair(Pair(A, B), Pg.Tables)):
+def pipeline_pair_right(-A: Data, -B: Data, left_result: BwfRowPair(A, Pg.Tables), right: Pg.Tables -> Outcome(BwfRowPair(B, Pg.Tables))) -> Outcome(BwfRowPair(BwfRowPair(A, B), Pg.Tables)):
   (a, remaining) = left_result
-  do Result<&2, &2, String, Pair(Pair(A, B), Pg.Tables)>:
-    right_result : Pair(B, Pg.Tables) <- right(remaining)
+  do Result<&2, &2, String, BwfRowPair(BwfRowPair(A, B), Pg.Tables)>:
+    right_result : BwfRowPair(B, Pg.Tables) <- right(remaining)
     return pipeline_pair_result(A, B, a, right_result)
 
-def pipeline_pair_decode(-A: Data, -B: Data, left: Pg.Tables -> Outcome(Pair(A, Pg.Tables)), right: Pg.Tables -> Outcome(Pair(B, Pg.Tables)), tables: Pg.Tables) -> Outcome(Pair(Pair(A, B), Pg.Tables)):
-  do Result<&2, &2, String, Pair(Pair(A, B), Pg.Tables)>:
-    left_result : Pair(A, Pg.Tables) <- left(tables)
+def pipeline_pair_decode(-A: Data, -B: Data, left: Pg.Tables -> Outcome(BwfRowPair(A, Pg.Tables)), right: Pg.Tables -> Outcome(BwfRowPair(B, Pg.Tables)), tables: Pg.Tables) -> Outcome(BwfRowPair(BwfRowPair(A, B), Pg.Tables)):
+  do Result<&2, &2, String, BwfRowPair(BwfRowPair(A, B), Pg.Tables)>:
+    left_result : BwfRowPair(A, Pg.Tables) <- left(tables)
     pipeline_pair_right(A, B, left_result, right)
 
-def pipeline_pair(-A: Data, -B: Data, left: Pipeline<A>, right: Pipeline<B>) -> Pipeline<Pair(A, B)>:
+def pipeline_pair(-A: Data, -B: Data, left: Pipeline<A>, right: Pipeline<B>) -> Pipeline<BwfRowPair(A, B)>:
   Pipeline{first_requests, first_decode} = left
   Pipeline{next_requests, next_decode} = right
   Pipeline{List.append(&2, Pg.Request, first_requests, next_requests), pipeline_pair_decode(A, B, first_decode, next_decode)}
 
-def pipeline_end(-R: Data, result: Outcome(Pair(R, Pg.Tables))) -> Outcome(R):
+def pipeline_end(-R: Data, result: Outcome(BwfRowPair(R, Pg.Tables))) -> Outcome(R):
   match result:
     case Fail{error}: Fail{error}
     case Done{(value, Nil{})}: Done{value}
     case Done{_}: Fail{"Unexpected extra SQL pipeline result"}
 
-def pipeline_outcome(-R: Data, decode: Pg.Tables -> Outcome(Pair(R, Pg.Tables)), reply: Pg.Reply) -> Outcome(R):
+def pipeline_outcome(-R: Data, decode: Pg.Tables -> Outcome(BwfRowPair(R, Pg.Tables)), reply: Pg.Reply) -> Outcome(R):
   match reply:
     case Fail{(_, error)}: Fail{error}
     case Done{(_, tables)}: pipeline_end(R, decode(tables))
 
-def pipeline_on(-R: Data, requests: List<&2, Pg.Request>, decode: Pg.Tables -> Outcome(Pair(R, Pg.Tables)), connection: Connection) -> IO(Outcome(R)):
+def pipeline_on(-R: Data, requests: List<&2, Pg.Request>, decode: Pg.Tables -> Outcome(BwfRowPair(R, Pg.Tables)), connection: Connection) -> IO(Outcome(R)):
   Connection{handle} = connection
   do IO<Outcome(R)>:
     reply : Pg.Reply <- Pg.pool_native(5, handle, 0, "", Pg.native_requests(requests))

@@ -3,3 +3,4 @@
 /generated/openapi/
 /node_modules/
 .env
+/Gen/

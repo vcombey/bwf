@@ -30,7 +30,8 @@ def cc(+root: String, native: Bool) -> IO(List<&2,String>):
 def checker(root: String, native: Bool, env: List<&2,String>) -> IO(Maybe<C.Channel>):
   do IO<Maybe<C.Channel>>:
     args : List<&2,String> <- Checker.arguments(root,native)
-    worker : C.Channel <- C.spawn("env" <> Hash.argv(List.append(&2,String,env,"bun" <> args)))
+    limit : String <- Host.environment("BUN_CONFIG_MAX_HTTP_REQUESTS","8")
+    worker : C.Channel <- C.spawn("env" <> ("BUN_CONFIG_MAX_HTTP_REQUESTS=" ++ limit) <> Hash.argv(List.append(&2,String,env,"bun" <> args)))
     return Some{worker}
 
 def start(+root: String, +native: Bool, cache: Bool, env: List<&2,String>, database: Bool) -> IO(Services):

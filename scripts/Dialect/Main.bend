@@ -1,7 +1,6 @@
 import Base
 import ./Source.bend as Source
 import ./Package.bend as Package
-import ./Link.bend as Link
 import ./Overlay.bend as Overlay
 import ./Checker.bend as Checker
 import ../Tooling/Host.bend as Host
@@ -43,10 +42,9 @@ def run(args: List<String>) -> IO(Unit):
       stage(root, Source.Modules{html, sql, transport})
     case _ <> "package" <> root <> store <> "modern" <> Nil{}: Package.project(root, store, True{})
     case _ <> "package" <> root <> store <> "legacy" <> Nil{}: Package.project(root, store, False{})
-    case _ <> "link" <> stage <> targets <> Nil{}: Link.imports(stage, targets)
     case _ <> "bun-base" <> compiler <> version <> Nil{}: Overlay.build(compiler, version)
     case _ <> "checker" <> compiler <> patch <> version <> Nil{}: Checker.setup(compiler, patch, version)
-    case _: IO.die(Unit, 1, "Expected source, stage, package, link, bun-base or checker")
+    case _: IO.die(Unit, 1, "Expected source, stage, package, bun-base or checker")
 
 def main() -> IO(Unit):
   do IO<Unit>:

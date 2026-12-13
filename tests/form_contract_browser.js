@@ -11,10 +11,193 @@ async page => {
     headers: {'Content-Type': 'application/x-www-form-urlencoded', Accept: 'text/html', ...headers},
     maxRedirects: 0,
   });
+  const account = {_csrf: csrf, username: 'formreader', email: 'forms@example.test', password: 'a-valid-test-password'};
+  const preview = (selection, fields, headers = {}) =>
+    post('/register', {_csrf: csrf, ...fields}, {'BWF-Validate': selection, ...headers});
+  const username = page.locator('#registration-username');
+  const password = page.locator('#registration-password');
+  const feedback = page.locator('#username-feedback');
+  check(await feedback.locator('ui-field-error').count() === 0,
+    'BSX inserted an error before the view rendered one');
+  check(await password.evaluate(e => e.required && e.pattern === '[\\s\\S]{8,256}'), 'OpenAPI password constraints');
+  await password.fill(account.password);
+  const pending = page.waitForRequest(req => req.headers()['bwf-validate'] === 'username');
+  await username.fill('.');
+  const params = new URLSearchParams((await pending).postData());
+  check([...params.keys()].join() === 'username' && params.get('username') === '.', 'Preview leaked unrelated fields');
+  await feedback.getByText('Enter a valid username').waitFor();
+  check(await username.evaluate(el => document.activeElement === el && el.getAttribute('aria-invalid') === 'true' &&
+    el.getAttribute('aria-describedby').split(' ').some(id => document.getElementById(id)?.dataset.bwfErrorFor === 'username')),
+    'Live error must be associated with the focused input');
+  check(await feedback.locator('ui-field-error[match="true"][data-bwf-error-for="username"] strong').isVisible(),
+    'Expected a server error in the UI SDK field');
+  await username.fill(account.username);
+  await feedback.getByText('Username available').waitFor();
+  check(await username.evaluate(el => el.getAttribute('aria-invalid') !== 'true' && !el.dataset.bwfInvalid),
+    'Correction must clear the stale error');
+  check(await feedback.count() === 1 && await page.locator('form[action="/register"]').count() === 1, 'hx-select nested a second form');
+  await page.getByLabel('Email').fill('bad');
+  await page.keyboard.press('Tab');
+  await page.locator('#email-feedback').getByText('Enter a valid email address').waitFor();
+  check(await password.inputValue() === account.password, 'Preview lost the password');
+
+  // Change the input while the response is delayed, before the next debounced request.
+  let resume;
+  const gate = new Promise(resolve => { resume = resolve; });
+  await page.route(base + '/register', async route => {
+    await gate;
+    await route.continue();
+  }, {times: 1});
+  const delayed = page.waitForRequest(req => req.headers()['bwf-validate'] === 'username');
+  await username.fill('..');
+  await delayed;
+  await username.evaluate(el => { el.value = 'newer'; });
+  const finished = page.waitForResponse(res => res.request().headers()['bwf-validate'] === 'username');
+  resume();
+  await (await finished).finished();
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  check(!(await feedback.innerText()).includes('Enter a valid username'), 'Stale preview overwrote newer input');
+
+  // Exercise the same view with a group selector, leaving all controls intact.
+  await page.evaluate(() => {
+    const form = document.querySelector('form[action="/register"]');
+    const target = document.createElement('div');
+    target.id = 'identity-feedback';
+    target.append(document.querySelector('#username-feedback'), document.querySelector('#email-feedback'));
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = 'Check both';
+    button.setAttribute('hx-post', '/register');
+    button.setAttribute('hx-headers', JSON.stringify({'BWF-Validate': 'username,email'}));
+    button.setAttribute('hx-params', 'username,email');
+    button.setAttribute('hx-target', '#identity-feedback');
+    button.setAttribute('hx-select', '#username-feedback, #email-feedback');
+    form.append(target, button);
+    form.elements.username.value = '.';
+    window.htmx.process(button);
+  });
+  const groupedRequest = page.waitForRequest(req => req.headers()['bwf-validate'] === 'username,email');
+  await page.getByRole('button', {name: 'Check both'}).click();
+  check(!new URLSearchParams((await groupedRequest).postData()).has('password'), 'Group sent the password');
+  await page.locator('#identity-feedback #username-feedback').getByText('Enter a valid username').waitFor();
+  await page.locator('#identity-feedback #email-feedback').getByText('Enter a valid email address').waitFor();
+  check(await password.inputValue() === account.password, 'Group replaced the password input');
+  await page.goto(base + '/register');
+  const registration = page.locator('form[action="/register"]');
+  await registration.evaluate(form => {
+    form.noValidate = true;
+    form.elements.username.value = '.';
+    form.elements.email.value = 'forms@example.test';
+    form.elements.password.value = 'short';
+  });
+  const rejected = page.waitForResponse(res => res.url() === base + '/register' && res.status() === 422);
+  await page.getByRole('button', {name: 'Create account'}).click();
+  await rejected;
+  await feedback.getByText('Enter a valid username').waitFor();
+  await registration.getByText('Use at least 8 characters').waitFor();
+  check(await password.inputValue() === 'short', 'Final rejection cleared the live password');
+  await username.fill(account.username);
+  await feedback.getByText('Username available').waitFor();
+  check(await registration.getByText('Use at least 8 characters').isVisible(), 'A correction removed an unrelated error');
+
+  const group = await preview('username,email', {username: '.', email: 'bad'}, {'Accept-Language': 'fr'});
+  const html = await group.text();
+  check(group.status() === 200 && html.includes('nom valide') && html.includes('adresse électronique') &&
+    html.trim().startsWith('<form') && html.includes('id="username-feedback"') &&
+    !html.includes('data-bwf-error-for="password"'), 'Partial translated errors');
+  for (const selection of ['', '* ,username', 'username,username', 'absent', 'username,']) {
+    check((await preview(selection, {})).status() === 400, 'Invalid selection accepted ' + selection);
+  }
+  check((await preview('username', account)).status() === 400, 'Unexpected password was accepted');
+  check((await post('/register', {username: 'a'}, {'BWF-Validate': 'username'})).status() === 403, 'Preview skipped CSRF');
+  const invalid = await post('/register', {...account, username: '.', password: 'short'}, {'HX-Request': 'true'});
+  const fragment = await invalid.text();
+  check(invalid.status() === 422 && fragment.trim().startsWith('<form') && fragment.includes('Enter a valid username') &&
+    fragment.includes('Use at least 8 characters') && !fragment.includes('short'), 'Rejected fragment');
+  const duplicate = await post('/register', [...Object.entries(account), ['username', 'other']]);
+  check(duplicate.status() === 422 && !(await duplicate.text()).includes(account.password), 'Repeated scalar or secret leak');
+  const json = (data, headers = {}) => page.request.post(base + '/register', {
+    data, headers: {Accept:'application/json', 'X-CSRF-Token':csrf, 'Accept-Language':'fr', ...headers}, maxRedirects:0
+  });
+  const short = await json({password:'abc'}, {'BWF-Validate':'password'});
+  const report = await short.json();
+  check(short.status() === 200 && report.valid === false && report.errors.length === 1 &&
+    report.errors[0].field === 'password' && report.errors[0].code === 'too_short' &&
+    report.errors[0].message.includes('8 caractères') && !JSON.stringify(report).includes('abc'), 'Localized JSON preview');
+  const asHtml = await json({password:'abc'}, {'BWF-Validate':'password', Accept:'text/html'});
+  check(asHtml.status() === 200 && (await asHtml.text()).includes(report.errors[0].message), 'JSON body with HTML response');
+  const asJson = await preview('password', {password:'abc'}, {Accept:'application/json'});
+  const issue = (await asJson.json()).errors[0];
+  check(issue.code === report.errors[0].code && issue.message.includes('8 characters'), 'Stable key across locales and encodings');
+  check((await json({username:'abc'}, {Accept:'image/png'})).status() === 406, 'Unacceptable response type');
+  check((await json({username:'abc'}, {'Content-Type':'text/plain'})).status() === 415, 'Unsupported media type');
+  const rejectedJson = await json({username:1, email:'bad', password:false});
+  check(rejectedJson.status() === 422 && (await rejectedJson.json()).errors.length === 3, 'JSON rejection');
+  check((await json({username:'a'}, {'X-CSRF-Token':'', 'BWF-Validate':'username'})).status() === 403, 'JSON CSRF');
+  const { _csrf, ...data } = account;
+  const verified = await json(data, {'BWF-Validate':'*'});
+  check(verified.status() === 200 && (await verified.json()).valid === true, 'JSON preview');
+  const all = await preview('*', account);
+  check(all.status() === 200 && !(await all.text()).includes(account.password), 'Full preview ran the action');
   const register = await post('/register', {_csrf: csrf, username: 'formreader', email: 'forms@example.test'});
   check(register.status() === 422 && (await register.text()).includes('data-bwf-error-for="password"'), 'Missing password error');
+  const fullPage = await register.text();
+  check(fullPage.startsWith('<!doctype html>') && fullPage.includes('value="formreader"') &&
+    fullPage.includes('aria-describedby="error-password"'), 'Classic rejection must reuse the page and connect the password error');
   const valid = await post('/register', {_csrf: csrf, username: 'formreader', email: 'forms@example.test', password: 'a-valid-test-password'});
   check(valid.status() === 303, 'Registration');
+  // Sign-in rotates the session and its CSRF token.
+  await page.goto(base + '/register');
+  const fresh = await page.locator('input[name="_csrf"]').first().inputValue();
+  const taken = await preview('username', {username: account.username, _csrf: fresh});
+  check(taken.status() === 200 && (await taken.text()).includes('Username already taken'), 'Preview ignored database');
+  const denial = await json({username: account.username}, {'BWF-Validate':'username','X-CSRF-Token':fresh});
+  const business = (await denial.json()).errors[0];
+  check(denial.status() === 200 && business.code === 'username_taken' && business.message === 'Ce nom est déjà utilisé',
+    'JSON preview skipped translated business validation');
+  const resubmit = await post('/register', {...account, _csrf: fresh, email: 'another@example.test'});
+  check(resubmit.status() === 422 && (await resubmit.text()).includes('Username already taken'), 'Final action bypassed validate');
+  const normalized = await preview('username', {_csrf: fresh, username: '  formreader  '});
+  check((await normalized.text()).includes('Username already taken'), 'Preview ignored normalized username');
+  const conflict = await post('/register', {...account, _csrf: fresh, username: 'another-reader', email: '  FORMS@EXAMPLE.TEST  '},
+    {'HX-Request': 'true', 'Accept-Language': 'fr'});
+  const conflictHtml = await conflict.text();
+  check(conflict.status() === 422 && conflictHtml.includes('data-bwf-error-for="email"') &&
+    conflictHtml.includes('déjà utilisée') && conflictHtml.includes('  FORMS@EXAMPLE.TEST  ') &&
+    !conflictHtml.includes(account.password), 'Conflict must render the original safe values and translated error');
+  await page.goto(base + '/settings');
+  const settings = page.locator('form[action="/settings"]');
+  const replacement = settings.locator('[name=password]');
+  check(await settings.evaluate(form => {
+    const {username, email, bio, image, password} = form.elements;
+    return username.required && username.pattern === '[\\s\\S]{1,64}' &&
+      email.required && email.pattern === '[\\s\\S]{1,254}' &&
+      !bio.required && bio.maxLength === 8000 && !image.required && image.pattern === '[\\s\\S]{0,2048}' &&
+      !password.required && password.pattern === '[\\s\\S]{8,256}' && password.value === '' && password.validity.valid;
+  }), 'OpenAPI settings controls');
+  for (const [count, ok] of [[7,false],[8,true],[256,true],[257,false]]) {
+    await replacement.fill('a'.repeat(count));
+    check(await replacement.evaluate(el => el.validity.valid) === ok, 'Optional password length ' + count);
+  }
+  const settingsBody = {_csrf:fresh, username:account.username, email:account.email};
+  for (const extra of [{username:'a'.repeat(65)}, {email:'a@' + 'b'.repeat(253)}, {bio:'a'.repeat(4001)},
+    {image:'https://' + 'a'.repeat(2041)}, {password:'a'.repeat(257)}]) {
+    const bad = await post('/settings', {...settingsBody,...extra});
+    check(bad.status() === 422, 'Settings accepted oversized ' + Object.keys(extra)[0]);
+  }
+  await replacement.fill('');
+  await settings.locator('[name=bio]').fill('  testing  ');
+  await settings.locator('[name=image]').fill('https://example.test/me');
+  const saving = page.waitForResponse(r => r.url() === base + '/settings' && r.request().method() === 'POST');
+  await settings.getByRole('button', {name:'Save settings'}).click();
+  const settingsResponse = await saving;
+  check(settingsResponse.request().headers()['hx-boosted'] === 'true' && settingsResponse.status() === 200 &&
+    settingsResponse.headers()['hx-location'] === '/profile/' + account.username,
+    'Unexpected settings response ' + settingsResponse.status());
+  await page.waitForURL(base + '/profile/' + account.username);
+  await page.goto(base + '/settings');
+  check(await settings.locator('[name=bio]').inputValue() === 'testing' &&
+    await settings.locator('[name=image]').inputValue() === 'https://example.test/me', 'Settings normalization');
   await page.goto(base + '/articles/new');
   const token = await editor.locator('input[name="_csrf"]').inputValue();
   const fields = {_csrf: token, title: 'a', description: 'Kept description', body: 'Kept body'};

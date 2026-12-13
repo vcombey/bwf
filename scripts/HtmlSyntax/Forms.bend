@@ -94,15 +94,44 @@ def destination_attr(field: Text.Field) -> Bool:
 def changes_destination(attrs: List<&2,Text.Field>) -> Bool:
   List.any(~&2,~Text.Field,~destination_attr,attrs)
 
+def preview_names(attrs: List<&2,Text.Field>) -> String:
+  Doc.text(Doc.get(Result.default(&2,&2,String,Json.Json,Json.parse(literal_attr(attrs,"hx-headers")),Json.Null{}),"BWF-Validate"))
+
+def known_selection(xs: List<&2,String>, +controls: Json.Json, +seen: List<&2,String>) -> Bool:
+  match xs:
+    case Nil{}: True{}
+    case item <> rest:
+      +key = String.trim(item)
+      Doc.exists(Doc.get(controls,key)) && Bool.not(List.contains(~String,~String.eq,seen,key)) && known_selection(rest,controls,key <> seen)
+
+def other_destination(value: Text.Field) -> Bool:
+  Text.Field{+key,v} = value
+  Bool.not(String.eq(key,"hx-post")) && destination_attr(Text.Field{key,v})
+
+def preview(+attrs: List<&2,Text.Field>, +form: Json.Json) -> Checked(Unit):
+  +scope = preview_names(attrs)
+  +dest = Doc.text(Doc.get(form,"destination"))
+  do Result<&2,&2,String,Unit>:
+    _ : Unit <- require(Doc.truth(Doc.get(form,"live")) && Bool.not(String.is_empty(dest)) &&
+      String.eq(field(attrs,"hx-post",""),dest) && Bool.not(List.any(~&2,~Text.Field,~other_destination,attrs)),
+      "A typed form cannot override its destination")
+    _ : Unit <- require(Bool.not(String.is_empty(scope)) && (String.eq(scope,"*") || known_selection(String.split(scope,','),Doc.get(form,"controls"),[])),
+      "Invalid BWF-Validate selection for " ++ label(form))
+    require(Bool.not(present(attrs,"hx-params")) || String.eq(literal_attr(attrs,"hx-params"),scope),"hx-params disagrees with BWF-Validate")
+
 def control(+tag: String, +attrs: List<&2, Text.Field>, +form: Json.Json) -> Checked(Unit):
   +allowed = Doc.get(form, "allowed")
   +named = present(attrs, "name")
   +value = field(attrs, "name", "")
   do Result<&2, &2, String, Unit>:
     _ : Unit <- require(Bool.not(String.eq(tag, "form")), "A typed form cannot contain another form")
-    _ : Unit <- require(Bool.not(changes_destination(attrs)),
-      "A typed form cannot override its destination on a submit button")
-    _ : Unit <- compatible_control(tag,attrs,Text.choose(Json.Json,String.eq(tag,"option"),Doc.get(form,"selection"),Doc.get(Doc.get(form,"controls"),string(Json.parse(value)))),string(Json.parse(value)))
+    _ : Unit <- Lex.select(Checked(Unit),changes_destination(attrs),_ => preview(attrs,form),_ => Done{Unit{}})
+    +rule : Json.Json = Doc.get(Doc.get(form,"controls"),string(Json.parse(value)))
+    _ : Unit <- require(Bool.not(Doc.truth(Doc.get(form,"live")) && named && String.eq(String.to_lower(literal_attr(attrs,"type")),"password")) ||
+      Doc.truth(Doc.get(rule,"secret")),"Password controls require format: password or writeOnly: true")
+    _ : Unit <- require(Bool.not(Doc.truth(Doc.get(form,"live")) && Doc.truth(Doc.get(rule,"secret")) && present(attrs,"value")),
+      "A secret form control cannot have a value attribute")
+    _ : Unit <- compatible_control(tag,attrs,Text.choose(Json.Json,String.eq(tag,"option"),Doc.get(form,"selection"),rule),string(Json.parse(value)))
     require(Bool.not(Doc.exists(allowed) && named && List.contains(~String, ~String.eq, ["input","select","textarea","button"], tag))
       || (String.starts_with(value, "\"") && Doc.contains(Doc.items(allowed), string(Json.parse(value)))),
       "Unknown form field " ++ value ++ " for " ++ label(form))

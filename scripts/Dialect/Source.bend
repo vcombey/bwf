@@ -50,8 +50,8 @@ def import_line(line: String) -> Maybe<&2, Text.Field>:
 
 def base_rule(+path: String, modules: Modules) -> Maybe<&2, Text.Field>:
   Modules{html, sql, _} = modules
-  Text.choose(Maybe<&2, Text.Field>, String.eq(path, html), Some{Text.Field{"Text", "BwfTextNode"}},
-    Text.choose(Maybe<&2, Text.Field>, String.eq(path, sql), Some{Text.Field{"Pair", "BwfRowPair"}}, None{}))
+  Text.choose(Maybe<&2, Text.Field>, String.eq(path, html) || String.ends_with(path,"/bend-web-framework@0.1.0.0/Html.bend"), Some{Text.Field{"Text", "BwfTextNode"}},
+    Text.choose(Maybe<&2, Text.Field>, String.eq(path, sql) || String.ends_with(path,"/bend-web-framework@0.1.0.0/Sql.bend"), Some{Text.Field{"Pair", "BwfRowPair"}}, None{}))
 
 def named_rule(rule: Maybe<&2, Text.Field>, +alias: String, tail: List<&2, Text.Field>) -> List<&2, Text.Field>:
   match rule:

@@ -1,23 +1,29 @@
 import Base
+import ../Tooling/Host.bend as Host
+import ../Tooling/Syntax.bend as Lex
 import ../Tooling/Document.bend as Doc
-import ../Tooling/Paths.bend as Paths
 import ../../libs/json/Json.bend as Json
 
-def libraries(+root: String) -> Doc.Fields:
-  [("Text",Json.Str{root ++ "/libs/http/Text.bend"}),("Url",Json.Str{root ++ "/libs/openapi/Url.bend"}),
-   ("Route",Json.Str{root ++ "/src/Bwf/Route.bend"}),("Contract",Json.Str{root ++ "/src/Bwf/Contract.bend"}),
-   ("Controller",Json.Str{root ++ "/src/Bwf/Controller.bend"}),("Router",Json.Str{root ++ "/src/Bwf/Router.bend"}),
-   ("Mcp",Json.Str{root ++ "/src/Bwf/Mcp.bend"}),
-   ("Form",Json.Str{root ++ "/src/Bwf/Form.bend"}),
-   ("Action",Json.Str{root ++ "/src/Bwf/Action.bend"}),("ErrorPage",Json.Str{root ++ "/src/Bwf/ErrorPage.bend"}),("Sql",Json.Str{root ++ "/libs/sql/Sql.bend"}),
-   ("Http",Json.Str{root ++ "/libs/http/Http.bend"}),("Html",Json.Str{root ++ "/libs/html/Html.bend"}),("Json",Json.Str{root ++ "/libs/json/Json.bend"})]
-
-def relative(xs: Doc.Fields, +dir: String) -> Doc.Fields:
-  match xs:
-    case (alias,Json.Str{path}) <> rest: (alias,Json.Str{Paths.relative(dir,path)}) <> relative(rest,dir)
-    case _: []
-
-def named(xs: Doc.Fields) -> Doc.Fields:
+def named(xs: List<&2,String>) -> Doc.Fields:
   match xs:
     case Nil{}: []
-    case (+alias,_) <> rest: (alias,Json.Str{"Bwf." ++ alias}) <> named(rest)
+    case +alias <> rest: (alias,Json.Str{"bend-web-framework@0.1.0.0/" ++ alias ++ ".bend"}) <> named(rest)
+
+def libraries() -> Doc.Fields:
+  named(["Text","Url","Route","Contract","Controller","Router","Mcp","Form","Action","ErrorPage","Sql","Http","Html","Json"])
+
+def find_contract(+dir: String, candidates: List<&2, String>) -> IO(String):
+  match candidates:
+    case Nil{}: IO.die(String, 1, "Project " ++ dir ++ " requires openapi.yaml, openapi.yml, or openapi.json")
+    case name <> rest:
+      +file = dir ++ "/" ++ name
+      do IO<String>:
+        found : Bool <- Host.is_file(file)
+        Lex.select(IO(String), found, _ => do IO<String>: return file, _ => find_contract(dir, rest))
+
+def contract(dir: String) -> IO(String):
+  find_contract(dir, ["openapi.yaml", "openapi.yml", "openapi.json"])
+
+def input(+path: String) -> IO(String):
+  Lex.select(IO(String), String.ends_with(path,"/Gen/Api.bend"),
+    _ => contract(Host.parent(Host.parent(path))), _ => do IO<String>: return path)

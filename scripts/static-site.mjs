@@ -36,7 +36,7 @@ function segments(path) {
 
 function pagePaths(rendered) {
   const manifest = join(rendered, 'routes');
-  if (!existsSync(manifest)) throw new Error('The entry point must call Bwf.StaticSite.export');
+  if (!existsSync(manifest)) throw new Error('The entry point must call StaticSite.export');
   const paths = readFileSync(manifest, 'utf8').split('\n');
   if (paths.at(-1) === '') paths.pop();
   if (paths.length === 0 || (paths.length === 1 && paths[0] === '')) {

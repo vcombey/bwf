@@ -1,5 +1,5 @@
 import Base
-import ../../libs/html/Html.bend as Html
+import bend-web-framework@0.1.0.0/Html.bend as Html
 import ../Book.bend as Book
 import ../Guide.openapi.yaml as Api
 
@@ -31,13 +31,13 @@ def installation_en() -> Book.Chapter:
       "BWF_PORT=8080 ../bwf/scripts/bwf dev</code></pre>\n" ++
       "<p>Open <code>http://127.0.0.1:8080/</code> after the server logs <code>server.listening</code>. Replace the contents of <code>routes/get.bend</code> with this action:</p>\n" ++
       "<pre><code data-language=\"bend\">import Base\n" ++
-      "import Bwf.Controller as Controller\n" ++
-      "import Bwf.Html as Html\n" ++
-      "import ../openapi.yaml as Api\n\n" ++
-      "def action(context: Controller.Config) -&gt; IO(Api.HomeResponse):\n" ++
-      "  do IO&lt;Api.HomeResponse&gt;:\n" ++
-      "    return Api.Home200{&lt;h1&gt;Hello, Bend!&lt;/h1&gt;}</code></pre>\n" ++
-      "<p>Save and reload to see the new heading. The <code>GET /</code> operation in <code>openapi.yaml</code> points BWF to <code>routes/get.bend</code>. <code>Api.Home200</code> returns the page content, and <code>main.bend</code> supplies the shared layout.</p>"}},
+      "import bend-web-framework@0.1.0.0/Controller.bend as Controller\n" ++
+      "import bend-web-framework@0.1.0.0/Html.bend as Html\n" ++
+      "import ../Gen/Api.bend as GenApi\n\n" ++
+      "def action(context: Controller.Config) -&gt; IO(GenApi.HomeResponse):\n" ++
+      "  do IO&lt;GenApi.HomeResponse&gt;:\n" ++
+      "    return GenApi.Home200{&lt;h1&gt;Hello, Bend!&lt;/h1&gt;}</code></pre>\n" ++
+      "<p>Save and reload to see the new heading. The <code>GET /</code> operation in <code>openapi.yaml</code> points BWF to <code>routes/get.bend</code>. <code>GenApi.Home200</code> returns the page content, and <code>main.bend</code> supplies the shared layout.</p>"}},
     Book.Section{"dev-server", "Start the Journal reference app", Html.Trusted{
       "<p>From the BWF repository root, start the Journal reference app under <code>examples/canonical/</code>.</p>\n" ++
       "<pre><code data-language=\"shell\">scripts/bwf dev</code></pre>\n" ++
@@ -80,13 +80,13 @@ def installation_fr() -> Book.Chapter:
       "BWF_PORT=8080 ../bwf/scripts/bwf dev</code></pre>\n" ++
       "<p>Après le message <code>server.listening</code>, ouvrez <code>http://127.0.0.1:8080/</code>. Remplacez le contenu de <code>routes/get.bend</code> par cette action :</p>\n" ++
       "<pre><code data-language=\"bend\">import Base\n" ++
-      "import Bwf.Controller as Controller\n" ++
-      "import Bwf.Html as Html\n" ++
-      "import ../openapi.yaml as Api\n\n" ++
-      "def action(context: Controller.Config) -&gt; IO(Api.HomeResponse):\n" ++
-      "  do IO&lt;Api.HomeResponse&gt;:\n" ++
-      "    return Api.Home200{&lt;h1&gt;Bonjour Bend !&lt;/h1&gt;}</code></pre>\n" ++
-      "<p>Enregistrez et rechargez la page pour voir le nouveau titre. L’opération <code>GET /</code> dans <code>openapi.yaml</code> indique à BWF d’utiliser <code>routes/get.bend</code>. <code>Api.Home200</code> renvoie le contenu de la page, et <code>main.bend</code> fournit le layout commun.</p>"}},
+      "import bend-web-framework@0.1.0.0/Controller.bend as Controller\n" ++
+      "import bend-web-framework@0.1.0.0/Html.bend as Html\n" ++
+      "import ../Gen/Api.bend as GenApi\n\n" ++
+      "def action(context: Controller.Config) -&gt; IO(GenApi.HomeResponse):\n" ++
+      "  do IO&lt;GenApi.HomeResponse&gt;:\n" ++
+      "    return GenApi.Home200{&lt;h1&gt;Bonjour Bend !&lt;/h1&gt;}</code></pre>\n" ++
+      "<p>Enregistrez et rechargez la page pour voir le nouveau titre. L’opération <code>GET /</code> dans <code>openapi.yaml</code> indique à BWF d’utiliser <code>routes/get.bend</code>. <code>GenApi.Home200</code> renvoie le contenu de la page, et <code>main.bend</code> fournit le layout commun.</p>"}},
     Book.Section{"dev-server", "Démarrer l’application de référence Journal", Html.Trusted{
       "<p>Depuis la racine du dépôt BWF, démarrez l’application de référence Journal qui se trouve dans <code>examples/canonical/</code>.</p>\n" ++
       "<pre><code data-language=\"shell\">scripts/bwf dev</code></pre>\n" ++
@@ -116,9 +116,9 @@ def architecture_en() -> Book.Chapter:
       "<p>Every incoming HTTP request moves through six explicit stages:</p>\n" ++
       "<ol>\n" ++
       "<li><strong>Static files (<code>/static/</code>)</strong> — Served directly from disk before routing, with no session or database lookup.</li>\n" ++
-      "<li><strong>Route &amp; method matching</strong> — Generated internally from <code>openapi.yaml</code> and mounted via <code>Routes.endpoints()</code> in <code>main.bend</code>. Unknown path returns <code>404</code>; wrong method returns <code>405</code> with <code>Allow</code>.</li>\n" ++
-      "<li><strong>Boundary decoding &amp; access check</strong> — Path captures, query parameters, form/JSON bodies, session cookies (<code>x-bwf-access</code>), and CSRF tokens are validated before your action runs. Invalid input returns <code>400</code>, <code>403</code>, or <code>422</code>; unauthenticated access to a <code>signed-in</code> route redirects to login.</li>\n" ++
-      "<li><strong>Route action</strong> — <code>def action</code> in <code>routes/.../&lt;verb&gt;.bend</code> receives typed arguments and runs queries (Typed SQL), domain logic, and inline HTML rendering.</li>\n" ++
+      "<li><strong>Route &amp; method matching</strong> — Generated internally from <code>openapi.yaml</code> and mounted via <code>GenRoutes.endpoints()</code> in <code>main.bend</code>. Unknown path returns <code>404</code>; wrong method returns <code>405</code> with <code>Allow</code>.</li>\n" ++
+      "<li><strong>Boundary decoding &amp; access check</strong> — Path captures, query parameters, form/JSON bodies, session cookies (<code>x-bwf-access</code>), and CSRF tokens are validated before your action runs. An invalid submission can return <code>400</code>, <code>403</code> or <code>422</code>. Anonymous access to a <code>signed-in</code> route redirects to login.</li>\n" ++
+      "<li><strong>Route handler</strong> — A route normally exposes <code>action</code>. For <a href=\"/chapitres/validation\">live validation</a>, BWF calls <code>validate</code> when present. Preview requests return HTML or JSON with status 200, even for an invalid field.</li>\n" ++
       "<li><strong>Layout &amp; CSRF injection</strong> — HTML responses wrap content in the layout passed to <code>Router.dispatch</code> in <code>main.bend</code> (merging any root <code>&lt;head&gt;</code> tags), inject CSRF tokens for local POST forms and htmx mutations, or send raw fragments for htmx.</li>\n" ++
       "<li><strong>Live sync (optional)</strong> — Pages wrapped in <code>Live.autoRefreshWith</code> register their subscription; future PostgreSQL commits replay the GET and patch the DOM over <code>/_bwf/live</code>.</li>\n" ++
       "</ol>"}},
@@ -143,12 +143,13 @@ def architecture_en() -> Book.Chapter:
       "├── tailwind/             # Editable Tailwind CSS entry point\n" ++
       "└── static/               # Public assets served under /static/</code></pre>"}},
     Book.Section{"boundaries", "What Is Checked When", Html.Trusted{
+      "<p>BWF builds <code>Gen/Api.bend</code> from the OpenAPI contract, <code>Gen/Routes.bend</code> from the contract and controllers, <code>Gen/Db.bend</code> from the migrated database and <code>Gen/Messages.bend</code> from <code>messages.mf2.json</code>. After <code>bwf check</code>, inspect the imported modules in <code>Gen/</code>.</p>\n" ++
       "<table><thead><tr><th scope=\"col\">Check</th><th scope=\"col\">When</th><th scope=\"col\">Mechanism</th></tr></thead><tbody>\n" ++
-      "<tr><td>Missing or orphan route file in <code>routes/</code></td><td>Build time</td><td>Internal filesystem route binding (<code>import ./routes as Routes</code>)</td></tr>\n" ++
+      "<tr><td>Missing or orphan route file in <code>routes/</code></td><td>Build time</td><td>Internal filesystem route binding (<code>import ./Gen/Routes.bend as GenRoutes</code>)</td></tr>\n" ++
       "<tr><td>Broken link / htmx URL or wrong parameter type</td><td>Build time</td><td><code>url(\"...\")</code> in HTML attributes &amp; plain Bend expressions</td></tr>\n" ++
       "<tr><td>Missing required or unknown HTML form field</td><td>Build time</td><td>Form control check on <code>&lt;form method=\"post\" action={url(...)}&gt;</code></td></tr>\n" ++
       "<tr><td>Invalid SQL column, type mismatch, missing alias</td><td>Build time</td><td>PostgreSQL <code>PREPARE</code> against migrated schema</td></tr>\n" ++
-      "<tr><td>Wrong HTTP status or JSON/HTML response body type</td><td>Build time</td><td>Dependent <code>Api.Handler(op)</code> signature on each <code>def action</code></td></tr>\n" ++
+      "<tr><td>Wrong HTTP status or JSON/HTML response body type</td><td>Build time</td><td>Dependent <code>GenApi.Handler(op)</code> signature for <code>action</code></td></tr>\n" ++
       "<tr><td>Missing translation key or wrong placeholder type</td><td>Build time</td><td><code>.mf2.json</code> compiler</td></tr>\n" ++
       "<tr><td>Malformed HTTP input, expired session, CSRF token</td><td>Runtime (router)</td><td>Generated decoders &amp; session middleware</td></tr>\n" ++
       "<tr><td>Resource ownership, DB outages, unique conflicts</td><td>Runtime (action)</td><td>SQL predicates &amp; <code>Sql.Outcome</code> handling</td></tr>\n" ++
@@ -156,7 +157,7 @@ def architecture_en() -> Book.Chapter:
     Book.Section{"cli", "Essential CLI Commands", Html.Trusted{
       "<table><thead><tr><th scope=\"col\">Command</th><th scope=\"col\">Description</th></tr></thead><tbody>\n" ++
       "<tr><td><code>scripts/bwf dev</code></td><td>Start local PostgreSQL, apply migrations, build assets, and run dev server with reload</td></tr>\n" ++
-      "<tr><td><code>scripts/bwf sync</code></td><td>Scaffold missing <code>routes/.../&lt;verb&gt;.bend</code> files from <code>openapi.yaml</code> with typed <code>action</code> signatures and warn on orphan verb files</td></tr>\n" ++
+      "<tr><td><code>scripts/bwf sync</code></td><td>Scaffold missing <code>routes/.../&lt;verb&gt;.bend</code> files from <code>openapi.yaml</code> with typed <code>action</code> bindings and warn on orphan verb files</td></tr>\n" ++
       "<tr><td><code>scripts/bwf check</code></td><td>Stage OpenAPI, routes, inline HTML, i18n, and Typed SQL, then typecheck without writing a binary</td></tr>\n" ++
       "<tr><td><code>scripts/bwf build</code></td><td>Compile production binary (default <code>build/app</code>) and prepare <code>static/</code> assets</td></tr>\n" ++
       "<tr><td><code>scripts/bwf migrate</code></td><td>Apply pending SQL migrations and install Auto Refresh triggers on <code>DATABASE_URL</code></td></tr>\n" ++
@@ -179,9 +180,9 @@ def architecture_fr() -> Book.Chapter:
       "<p>Chaque requête HTTP entrante traverse six étapes explicites :</p>\n" ++
       "<ol>\n" ++
       "<li><strong>Fichiers statiques (<code>/static/</code>)</strong> — Servis directement depuis le disque avant le routage, sans session ni requête SQL.</li>\n" ++
-      "<li><strong>Routage et méthode</strong> — Généré en interne depuis <code>openapi.yaml</code> et monté via <code>Routes.endpoints()</code> dans <code>main.bend</code>. Chemin inconnu → <code>404</code> ; mauvaise méthode → <code>405</code> avec <code>Allow</code>.</li>\n" ++
-      "<li><strong>Décodage et contrôle d’accès</strong> — Captures, query, formulaires/JSON, cookies de session (<code>x-bwf-access</code>) et jetons CSRF sont vérifiés avant d’appeler l’action. Entrée invalide → <code>400</code>, <code>403</code> ou <code>422</code> ; accès anonyme à une route <code>signed-in</code> → redirection vers la connexion.</li>\n" ++
-      "<li><strong>Action de route</strong> — <code>def action</code> dans <code>routes/.../&lt;verbe&gt;.bend</code> reçoit des arguments typés et exécute requêtes (Typed SQL), logique métier et rendu HTML en ligne.</li>\n" ++
+      "<li><strong>Routage et méthode</strong> — Généré en interne depuis <code>openapi.yaml</code> et monté via <code>GenRoutes.endpoints()</code> dans <code>main.bend</code>. Chemin inconnu → <code>404</code> ; mauvaise méthode → <code>405</code> avec <code>Allow</code>.</li>\n" ++
+      "<li><strong>Décodage et contrôle d’accès</strong> — Captures, query, formulaires/JSON, cookies de session (<code>x-bwf-access</code>) et jetons CSRF sont vérifiés avant d’appeler l’action. Une soumission invalide peut renvoyer <code>400</code>, <code>403</code> ou <code>422</code>. Un accès anonyme à une route <code>signed-in</code> redirige vers la connexion.</li>\n" ++
+      "<li><strong>Contrôleur</strong> — Une route expose habituellement <code>action</code>. Pour la <a href=\"/fr/chapitres/validation\">validation en cours de saisie</a>, BWF appelle <code>validate</code> si elle existe. Une vérification renvoie du HTML ou du JSON en 200, même si un champ est invalide.</li>\n" ++
       "<li><strong>Layout et injection CSRF</strong> — Une réponse HTML applique le layout passé à <code>Router.dispatch</code> dans <code>main.bend</code> (en fusionnant les balises <code>&lt;head&gt;</code> de la vue), injecte les jetons CSRF sur les formulaires POST locaux et les mutations htmx, ou renvoie directement un fragment htmx.</li>\n" ++
       "<li><strong>Synchronisation en direct (optionnel)</strong> — Les pages enveloppées dans <code>Live.autoRefreshWith</code> enregistrent leur abonnement ; les commits PostgreSQL suivants rejouent le GET et mettent à jour le DOM via <code>/_bwf/live</code>.</li>\n" ++
       "</ol>"}},
@@ -206,12 +207,13 @@ def architecture_fr() -> Book.Chapter:
       "├── tailwind/             # Point d’entrée Tailwind CSS éditable\n" ++
       "└── static/               # Assets publics servis sous /static/</code></pre>"}},
     Book.Section{"boundaries", "Ce qui est vérifié et à quel moment", Html.Trusted{
+      "<p>BWF génère <code>Gen/Api.bend</code> à partir du contrat OpenAPI, <code>Gen/Routes.bend</code> à partir du contrat et des contrôleurs, <code>Gen/Db.bend</code> à partir de la base migrée et <code>Gen/Messages.bend</code> à partir de <code>messages.mf2.json</code>. Après <code>bwf check</code>, consultez les modules importés dans <code>Gen/</code>.</p>\n" ++
       "<table><thead><tr><th scope=\"col\">Vérification</th><th scope=\"col\">Moment</th><th scope=\"col\">Mécanisme</th></tr></thead><tbody>\n" ++
-      "<tr><td>Fichier de route manquant ou orphelin dans <code>routes/</code></td><td>Compilation</td><td>Liaison interne par système de fichiers (<code>import ./routes as Routes</code>)</td></tr>\n" ++
+      "<tr><td>Fichier de route manquant ou orphelin dans <code>routes/</code></td><td>Compilation</td><td>Liaison interne par système de fichiers (<code>import ./Gen/Routes.bend as GenRoutes</code>)</td></tr>\n" ++
       "<tr><td>URL de lien / htmx invalide ou paramètre de mauvais type</td><td>Compilation</td><td><code>url(\"...\")</code> en attributs HTML et expressions Bend</td></tr>\n" ++
       "<tr><td>Champ de formulaire requis manquant ou inconnu</td><td>Compilation</td><td>Vérification des contrôles sur <code>&lt;form method=\"post\" action={url(...)}&gt;</code></td></tr>\n" ++
       "<tr><td>Colonne SQL inconnue, type incompatible, alias manquant</td><td>Compilation</td><td><code>PREPARE</code> PostgreSQL sur le schéma migré</td></tr>\n" ++
-      "<tr><td>Statut HTTP non déclaré ou corps HTML/JSON invalide</td><td>Compilation</td><td>Signature dépendante <code>Api.Handler(op)</code> sur chaque <code>def action</code></td></tr>\n" ++
+      "<tr><td>Statut HTTP non déclaré ou corps HTML/JSON invalide</td><td>Compilation</td><td>Signature dépendante <code>GenApi.Handler(op)</code> pour <code>action</code></td></tr>\n" ++
       "<tr><td>Clé de traduction manquante ou mauvais type de variable</td><td>Compilation</td><td>Compilateur <code>.mf2.json</code></td></tr>\n" ++
       "<tr><td>Entrée HTTP mal formée, session expirée, jeton CSRF</td><td>Exécution (routeur)</td><td>Décodeurs générés et gestion de session</td></tr>\n" ++
       "<tr><td>Propriété d’une ressource, panne base, conflit d’unicité</td><td>Exécution (action)</td><td>Clauses SQL et traitement de <code>Sql.Outcome</code></td></tr>\n" ++
@@ -219,7 +221,7 @@ def architecture_fr() -> Book.Chapter:
     Book.Section{"cli", "Commandes CLI essentielles", Html.Trusted{
       "<table><thead><tr><th scope=\"col\">Commande</th><th scope=\"col\">Rôle</th></tr></thead><tbody>\n" ++
       "<tr><td><code>scripts/bwf dev</code></td><td>Démarre PostgreSQL en local, applique les migrations, compile les assets et lance le serveur de dev</td></tr>\n" ++
-      "<tr><td><code>scripts/bwf sync</code></td><td>Crée les squelettes manquants dans <code>routes/.../&lt;verbe&gt;.bend</code> depuis <code>openapi.yaml</code> avec la signature typée de chaque <code>action</code> et signale les fichiers verbe orphelins</td></tr>\n" ++
+      "<tr><td><code>scripts/bwf sync</code></td><td>Crée les squelettes manquants dans <code>routes/.../&lt;verbe&gt;.bend</code> depuis <code>openapi.yaml</code> avec la signature typée de <code>action</code> et signale les fichiers verbe orphelins</td></tr>\n" ++
       "<tr><td><code>scripts/bwf check</code></td><td>Prépare OpenAPI, routes, HTML en ligne, i18n et Typed SQL puis vérifie les types sans produire de binaire</td></tr>\n" ++
       "<tr><td><code>scripts/bwf build</code></td><td>Compile le binaire de production (par défaut <code>build/app</code>) et prépare <code>static/</code></td></tr>\n" ++
       "<tr><td><code>scripts/bwf migrate</code></td><td>Applique les migrations SQL en attente et installe les triggers Auto Refresh sur <code>DATABASE_URL</code></td></tr>\n" ++

@@ -1,0 +1,29 @@
+import Base
+import ./Gen/Routes.bend as GenRoutes
+import ./Gen/Messages.bend as GenMessages
+import bend-web-framework@0.1.0.0/Router.bend as Router
+import bend-web-framework@0.1.0.0/Controller.bend as Controller
+import bend-web-framework@0.1.0.0/Http.bend as Http
+import bend-web-framework@0.1.0.0/Text.bend as Text
+
+def check(response: Http.Response, expected: U32, part: String) -> IO(Unit):
+  Http.Response{+status,_,+text} = response
+  Text.choose(IO(Unit),U32.is_eq(status,expected) && String.contains(text,part),IO.pure(Unit,Unit{}),
+    IO.die(Unit,1,"Unexpected validation response " ++ U32.show(status) ++ " " ++ text))
+
+def send(body: String, extra: List<&2,Text.Field>, expected: U32, part: String) -> IO(Unit):
+  headers : List<&2,Text.Field> = Text.Field{"content-type","application/json"} <> Text.Field{"accept","application/json"} <> extra
+  do IO<Unit>:
+    response : Http.Response <- Router.dispatch(~(x => x),GenRoutes.endpoints(GenMessages.Fr{}),
+      Controller.Config{"","/",False{}},Http.Request{"POST","/save",[],headers,body})
+    check(response,expected,part)
+
+def main() -> IO(Unit):
+  do IO<Unit>:
+    send("{\"title\":\"a\"}",[Text.Field{"bwf-validate","title"}],200,"\"code\":\"invalid_title\"")
+    send("{\"title\":34}",[],422,"Titre invalide")
+    send("{\"title\":\"valid\"}",[Text.Field{"bwf-validate","*"}],200,"\"valid\":true")
+    send("{\"title\":\"valid\",\"replacement\":\"\"}",[],422,"Titre invalide")
+    send("{\"title\":\"valid\",\"replacement\":\"abcd\"}",[],204,"")
+    send("{\"title\":\"valid\"}",[],204,"")
+    IO.print("PASS JSON validation without a GET page")

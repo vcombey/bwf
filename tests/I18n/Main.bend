@@ -110,6 +110,9 @@ def check(+root: String, +scratch: String, +valid: String) -> IO(Unit):
     bad_calls(root, scratch, [
       ("M.count_items(M.Fr{}, \"3\")", "Nat"),
       ("M.count_items(M.Fr{})", "String"),
+      ("M.translate(M.Fr{}, M.MissingKey{})", "MissingKey"),
+      ("M.translate(M.Fr{}, M.CountItems{\"3\"})", "Nat"),
+      ("M.translate(\"fr\", M.CountItems{3n})", "Locale"),
       ("M.absent_message(M.Fr{})", "absent_message")
     ])
     IO.print("PASS MF2 catalog and Bend call diagnostics")

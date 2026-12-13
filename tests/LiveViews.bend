@@ -1,23 +1,23 @@
 import Base
-import ../src/Bwf/Server.bend as Server
-import ../src/Bwf/Controller.bend as Controller
-import ../src/Bwf/AutoRefresh.bend as Live
-import ../src/Bwf/Contract.bend as Contract
-import ../src/Bwf/RefreshPolicy.bend as Refresh
-import Bwf.Db as Db
-import ../libs/html/Html.bend as Html
-import ../libs/http/Text.bend as Text
-import ../libs/http/Http.bend as Http
-import ../libs/openapi/Url.bend as Url
-import ../libs/sql/Sql.bend as Sql
+import bend-web-framework@0.1.0.0/Server.bend as Server
+import bend-web-framework@0.1.0.0/Controller.bend as Controller
+import bend-web-framework@0.1.0.0/AutoRefresh.bend as Live
+import bend-web-framework@0.1.0.0/Contract.bend as Contract
+import bend-web-framework@0.1.0.0/RefreshPolicy.bend as Refresh
+import ../examples/canonical/Gen/Db.bend as Db
+import bend-web-framework@0.1.0.0/Html.bend as Html
+import bend-web-framework@0.1.0.0/Text.bend as Text
+import bend-web-framework@0.1.0.0/Http.bend as Http
+import bend-web-framework@0.1.0.0/Url.bend as Url
+import bend-web-framework@0.1.0.0/Sql.bend as Sql
 
 def layout(body: Html.Html) -> Html.Html:
   Html.Element{"html", [], [Html.Element{"head", [], [Live.assets()]}, Html.Element{"body", [], [body]}]}
 
 def show_count(outcome: Sql.Outcome(Sql.Integer)) -> Html.Html:
   match outcome:
-    case Done{Sql.Integer{n}}: Html.Text{n}
-    case Fail{error}: Html.Text{error}
+    case Done{Sql.Integer{n}}: Html.BwfTextNode{n}
+    case Fail{error}: Html.BwfTextNode{error}
 
 def comments(db: String) -> IO(Html.Html):
   do IO<Html.Html>:
@@ -35,7 +35,7 @@ def conditional(db: String, enabled: Bool) -> IO(Html.Html):
   match enabled:
     case False{}:
       do IO<Html.Html>:
-        return Html.Text{"off"}
+        return Html.BwfTextNode{"off"}
     case True{}:
       do IO<Html.Html>:
         value <- sql(db) """SELECT count(*) FROM article_comments"""

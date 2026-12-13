@@ -1,4 +1,5 @@
 import Base
+import ../../libs/http/Text.bend as Text
 import ./ViewProbe.bend as V
 import ../Probe.bend as Probe
 import ../../scripts/Tooling/Host.bend as Host
@@ -46,6 +47,46 @@ def query_methods(+root: String) -> IO(Unit):
     method_case(root, "3.2.1", "\"additionalOperations\":{\"QUERY\":" ++ op ++ "}", "Use the fixed OpenAPI field")
     method_case(root, "3.3.0", direct, "Expected OpenAPI")
 
+def sync_form(+root: String, +dir: String, folder: String, source: String, +live: Bool) -> IO(Unit):
+  +file = dir ++ "/routes/" ++ folder ++ "/post.bend"
+  do IO<Unit>:
+    Host.command("mkdir",["-p",dir])
+    Host.write(dir ++ "/openapi.yaml",source)
+    Host.command(root ++ "/scripts/bend-tool",["OpenApi","--sync",root,dir])
+    +generated : String <- Host.read(file)
+    Probe.expect(String.contains(generated,"/Gen/Api.bend as GenApi\n") && Bool.not(String.contains(generated,"def form()")) && Text.choose(Bool,String.contains(generated,"def form_html(form: GenApi.EditView<GenApi.no_Edit_errors>)"),live,Bool.not(live)), "Unexpected form mode for " ++ dir)
+    Host.write(dir ++ "/Main.bend","import Base\nimport ./Gen/Routes.bend as GenRoutes\n\ndef main() -> String:\n  \"ok\"\n")
+    Host.command(root ++ "/scripts/bwf",["check","--entry",dir ++ "/Main.bend"])
+
+def generated_imports(+root: String, +dir: String, service: String, second: String) -> IO(Unit):
+  +nested = dir ++ "/sub"
+  +entry = nested ++ "/Page.bend"
+  +code = "import Base\nimport ../Gen/Api.bend as Current\nimport ../edit.yaml as Secondary\nimport ../Gen/Messages.bend as Words\n" ++
+    "def main() -> String:\n  Current.path_view() ++ Secondary.path_edit() ++ Words.ok(Words.default_locale())\n"
+  do IO<Unit>:
+    Host.command("mkdir",["-p",nested])
+    Host.write(dir ++ "/openapi.json",service)
+    Host.write(dir ++ "/edit.yaml",second)
+    Host.write(dir ++ "/messages.mf2.json","{\"default\":\"en\",\"locales\":{\"en\":{\"ok\":\"OK\"}}}")
+    V.compile(root ++ "/scripts/bwf",entry,code,V.Output{"//editOK"})
+    api : String <- Host.read(dir ++ "/Gen/Api.bend")
+    Probe.expect(String.contains(api,"def path_view("),"Missing generated Api.bend")
+    Host.write(entry,"import Base\nimport ../Gen/Api.bend as Current\nimport ../Gen/Messages.bend as Words\n\ndef main() -> String:\n  Current.path_view() ++ Words.ok(Words.default_locale())\n")
+    # Call Bend directly, without the Bwf driver or any import rewriting.
+    direct : U32 & (String & String) <- Probe.command(root ++ "/.bwf/toolchains/2.0.41/bin/bend",[entry],"")
+    V.checked(V.Output{"/OK"},direct)
+
+def json_validation(+root: String, +fixtures: String, +dir: String) -> IO(Unit):
+  +entry = dir ++ "/main.bend"
+  do IO<Unit>:
+    Host.command("mkdir",["-p",dir ++ "/routes/save"])
+    Host.command("cp",[fixtures ++ "/validate-json.yaml",dir ++ "/openapi.yaml"])
+    Host.command("cp",[fixtures ++ "/validate-json.main.bend.in",entry])
+    Host.command("cp",[fixtures ++ "/validate-json.post.bend.in",dir ++ "/routes/save/post.bend"])
+    Host.write(dir ++ "/messages.mf2.json","{\"default\":\"fr\",\"locales\":{\"fr\":{\"invalid_title\":\"Titre invalide\"}}}")
+    result : U32 & (String & String) <- Probe.command(root ++ "/scripts/bwf",["test","--entry",entry,"--target","js","--output",dir ++ "/validation.js"],"")
+    V.checked(V.Contains{"PASS JSON validation without a GET page"},result)
+
 def handlers(+root: String, +tmp: String) -> IO(Unit):
   +driver = root ++ "/scripts/bwf"
   +entry = tmp ++ "/Test.bend"
@@ -53,6 +94,14 @@ def handlers(+root: String, +tmp: String) -> IO(Unit):
   +payload : String = "{\"text\":\"a & b\",\"labels\":[\"x\",\"y\"],\"urgent\":true}"
   +empty : String = "{\"text\":\"\",\"labels\":[]}"
   do IO<Unit>:
+    +form : String <- Host.read(fixtures ++ "/live-form.yaml")
+    service : String <- Host.read(fixtures ++ "/service.json")
+    json_validation(root,fixtures,tmp ++ "/json-only")
+    generated_imports(root,tmp ++ "/generated",service,form)
+    sync_form(root,tmp ++ "/inferred","edit",form,True{})
+    sync_form(root,tmp ++ "/captures","edit/_id",Probe.replace(Probe.replace(form,"/edit:","/edit/{id}:"),"operationId: edit",
+      "operationId: edit\n      parameters: [{name: id, in: path, required: true, schema: {type: string}}, {name: q, in: query, schema: {type: string}}]"),True{})
+    sync_form(root,tmp ++ "/ordinary","edit",Probe.replace(form,"operationId: edit","operationId: edit\n      x-bwf-live-validation: false"),False{})
     query_methods(root)
     schema_comments(root, fixtures ++ "/service.json")
     Host.command("cp", [fixtures ++ "/service.json", tmp ++ "/service.json"])

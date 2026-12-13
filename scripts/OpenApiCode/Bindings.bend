@@ -1,6 +1,8 @@
 import Base
 import ./Parameters.bend as Params
 import ./Routes.bend as Routes
+import ./Live.bend as Live
+import ../Tooling/Document.bend as Doc
 import ../../libs/http/Text.bend as Text
 import ../../libs/json/Json.bend as Json
 
@@ -55,7 +57,7 @@ def body_arg(entity: Body, signature: Bool) -> String:
 def captures(parameters: List<&2, Params.Parameter>, +index: Nat, +signature: Bool) -> List<&2, String>:
   match parameters:
     case Nil{}: []
-    case Params.Parameter{_, _, kind, _, _, required, repeated} <> rest:
+    case Params.Parameter{_, _, kind, _, _, required, repeated, _} <> rest:
       Text.choose(String, signature, Params.type_for(kind, required, repeated), "v" ++ Nat.show(index)) <>
         captures(rest, Nat.add(index, 1n), signature)
 
@@ -116,8 +118,14 @@ def wrap_response(htmx: Bool, negotiated: Bool, response: String) -> String:
 type Adapter is Data:
   Adapter{handler: String, tag: String, branch: String, endpoint: String}
 
+def live_name(entity: Body) -> String:
+  match entity:
+    case Form{name,_,_}: name
+    case _: ""
+
 def adapter(+method: String, +symbol: String, +reply: String, +policy: Access, +entity: Body, +path: List<&2, Params.Parameter>,
-            +htmx: Bool, +negotiated: Bool, +query: Bool, +headers: Bool) -> Adapter:
+            +htmx: Bool, +negotiated: Bool, +query: Bool, +headers: Bool, +options: Json.Json, +fields: List<&2,Params.Parameter>, closed: Bool) -> Adapter:
+  +live = Doc.exists(Doc.get(options,"live"))
   +name = Routes.uppercase_first(symbol)
   +has_path = Bool.not(List.is_empty(&2, Params.Parameter, path))
   +path_type = Text.choose(String, has_path, name ++ "Path", "Unit")
@@ -126,18 +134,24 @@ def adapter(+method: String, +symbol: String, +reply: String, +policy: Access, +
   +vars = args(False{}, policy, path, htmx, negotiated, query, headers, entity, name)
   +parameters = String.join(kinds, " -> ")
   +arguments = String.join(vars, ", ")
-  +signature = parameters ++ " -> IO(" ++ response_type ++ ")"
+  +model = live_name(entity)
+  +extra = List.drop(&2,String,args(True{},policy,path,False{},False{},query,headers,NoBody{},name),1n)
+  +pass = String.join(List.drop(&2,String,args(False{},policy,path,False{},False{},query,headers,NoBody{},name),1n),", ")
+  +signature = Text.choose(String,live,name ++ "Form",parameters ++ " -> IO(" ++ response_type ++ ")")
+  +live_type = String.join(List.append(&2,String,extra,[Live.signature(name,model,context(policy),reply)])," -> ")
+  +decl = Text.choose(String,live,"def " ++ name ++ "Form() -> Type:\n  " ++ live_type ++ "\n\n" ++ Live.controller(name,model,context(policy),reply,extra),"")
   encode = Text.choose(String, negotiated, "result => render_" ++ reply ++ "(representation, result)", "render_" ++ reply)
   call = "Contract.finish(" ++ response_type ++ ", handler(" ++ arguments ++ "), " ++ encode ++ ")"
   +mutating = List.contains(~String, ~String.eq, ["POST", "PUT", "PATCH", "DELETE"], method)
   with_headers = decode_part(headers, name ++ "RequestHeaders", "Http.request_headers(wire)", "headers",
-    authorize(entity, policy, mutating, decode_body(entity, call)))
+    Text.choose(String, live, Live.invoke(name,model,context(policy),reply,fields,closed,pass,options),
+      authorize(entity, policy, mutating, decode_body(entity, call))))
   +response = decode_part(query, name ++ "Query", "Http.request_query(wire)", "query", with_headers)
   +run_args = "handler: " ++ signature ++ ", config: Controller.Config, path: " ++ path_type ++ ", request: Http.Request) -> IO(Controller.Response):\n"
-  code = "def run_" ++ symbol ++ "(" ++ run_args ++ Text.choose(String, has_path,
+  code = decl ++ "def run_" ++ symbol ++ "(" ++ run_args ++ Text.choose(String, has_path,
       "  " ++ path_type ++ "{" ++ String.join(captures(path, 0n, False{}), ", ") ++ "} = path\n", "") ++ "  +wire = request\n  "
-    ++ wrap_response(htmx, negotiated, Text.choose(String, mutating && Bool.not(htmx),
-      "Contract.htmx_response(Contract.fragment_requested(wire), " ++ response ++ ")", response))
+    ++ Text.choose(String,live,response,wrap_response(htmx, negotiated, Text.choose(String, mutating && Bool.not(htmx),
+      "Contract.htmx_response(Contract.fragment_requested(wire), " ++ response ++ ")", response)))
   +tag = "On" ++ name ++ "{}"
   bind = "Router.bind_runtime(~" ++ path_type ++ ", route_" ++ symbol ++ "(), "
-  Adapter{code, "  " ++ tag, "    case " ++ tag ++ ": " ++ signature, bind ++ "run_" ++ symbol ++ "(handler(" ++ tag ++ ")))"}
+  Adapter{code, "  " ++ tag, "    case " ++ tag ++ ": " ++ Text.choose(String,live,live_type,signature), bind ++ "run_" ++ symbol ++ "(handler(locale," ++ tag ++ ")))"}

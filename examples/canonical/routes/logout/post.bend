@@ -1,8 +1,9 @@
 import Base
-import ../../openapi.yaml as Api
-import Bwf.Contract as Contract
-import Bwf.Controller as Controller
+import ../../Gen/Api.bend as GenApi
 
-def action(context: Controller.Context) -> IO(Api.LogoutResponse):
-  do IO<Api.LogoutResponse>:
-    return Api.Logout303{Contract.SignOut{context, Api.target_home(None{}, None{}, None{})}}
+import bend-web-framework@0.1.0.0/Contract.bend as Contract
+import bend-web-framework@0.1.0.0/Controller.bend as Controller
+
+def action(context: Controller.Context) -> IO(GenApi.LogoutResponse):
+  do IO<GenApi.LogoutResponse>:
+    return GenApi.Logout303{Contract.SignOut{context, GenApi.target_home(None{}, None{}, None{})}}

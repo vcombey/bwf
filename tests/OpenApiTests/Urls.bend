@@ -154,8 +154,8 @@ def shadowed_bend_source() -> String:
 
 def helper_html_source() -> String:
   "import Base\n" ++
-  "import ../../../libs/html/Html.bend as Html\n" ++
-  "import ../../../libs/http/Text.bend as Text\n" ++
+  "import bend-web-framework@0.1.0.0/Html.bend as Html\n" ++
+  "import bend-web-framework@0.1.0.0/Text.bend as Text\n" ++
   "import ./bend_urls.yaml as Api\n\n" ++
   "def prefix(path: String) -> String:\n" ++
   "  \"/fr\" ++ path\n\n" ++
@@ -217,7 +217,7 @@ def check(+root: String, +tmp: String) -> IO(Unit):
     plain_urls(driver,tmp)
     Host.command("cp",[root ++ "/tests/OpenApiTests/form-controls.yaml",tmp ++ "/form-controls.yaml"])
     +controls : String <- Host.read(root ++ "/tests/OpenApiTests/form-controls.fixture.bend")
-    V.compile(driver,entry,controls,V.Contains{"accepted 2 missing [tags] invalid [][tags][flag][priority]"})
+    V.compile(driver,entry,controls,V.Contains{"accepted 2 missing [tags] invalid [][tags][flag][priority] duplicate [replacement] short [replacement][note]"})
     V.edits(driver,entry,controls,[
       V.Edit{"name=\"priority\"","name=\"misspelled\"",V.Error{"Unknown form field"}},
       V.Edit{"value=\"b\"","value=\"z\"",V.Error{"outside the enum"}},
@@ -225,5 +225,18 @@ def check(+root: String, +tmp: String) -> IO(Unit):
       V.Edit{"type=\"number\"","type=\"number\" min=\"3\" max=\"1\"",V.Error{"inverted HTML bounds"}}])
     V.compile(driver,entry,controls,V.Contains{"value=\"true\""})
     target : U32 & (String & String) <- Probe.command(driver,["test","--target","js","--entry",entry,"--output",tmp ++ "/form.js"],"")
-    V.checked(V.Contains{"accepted 2 missing [tags] invalid [][tags][flag][priority]"},target)
+    V.checked(V.Contains{"accepted 2 missing [tags] invalid [][tags][flag][priority] duplicate [replacement] short [replacement][note]"},target)
+    Host.command("cp",[root ++ "/tests/OpenApiTests/live-form.yaml",tmp ++ "/live-form.yaml"])
+    +live : String <- Host.read(root ++ "/tests/OpenApiTests/live-form.fixture.bend")
+    V.compile(driver,entry,live,V.Contains{"hx-params=\"tags,count\"></form> one,two oops typed secret"})
+    rendered : U32 & (String & String) <- Probe.command(driver,["test","--target","js","--entry",entry,"--output",tmp ++ "/live-form.js"],"")
+    V.checked(V.Contains{"typed secret"},rendered)
+    V.edits(driver,entry,live,[
+      V.Edit{"def main() -> String:", "def expose(view: Api.EditView<Api.no_Edit_errors>) -> String:\n  Api.EditView{_,_,pin} = view\n  Form.value(~Api.EditBodyPinError,~Empty,pin)\n\ndef main() -> String:", V.Error{"Secret"}},
+      V.Edit{"tags,count","tags,absent",V.Error{"Invalid BWF-Validate selection"}},
+      V.Edit{"tags,count","count,count",V.Error{"Invalid BWF-Validate selection"}},
+      V.Edit{"hx-post=\"/edit\"","hx-post=\"/other\"",V.Error{"cannot override its destination"}},
+      V.Edit{"hx-post=","hx-params=\"*\" hx-post=",V.Error{"hx-params disagrees"}},
+      V.Edit{"name=\"pin\"","name=\"pin\" value=\"bad\"",V.Error{"secret form control"}},
+      V.Edit{"tags,count","*",V.Contains{"hx-params=\"*\""}}])
     IO.print("PASS OpenAPI HTML URL rendering, schema diagnostics and request round trip")

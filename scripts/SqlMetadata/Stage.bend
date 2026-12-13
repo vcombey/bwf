@@ -5,7 +5,6 @@ import ../SqlSyntax/Declarations.bend as D
 import ../Tooling/Document.bend as Doc
 import ../Tooling/Hash.bend as Hash
 import ../Tooling/Host.bend as Host
-import ../Tooling/Paths.bend as Paths
 import ../Tooling/Syntax.bend as Lex
 import ../../libs/json/Json.bend as Json
 
@@ -21,9 +20,9 @@ def get(+input: Json.Json, name: String) -> String:
 def sessions(xs: Fields, +sql: String) -> List<&2, Json.Json>:
   match xs:
     case Nil{}: []
-    case (alias, Json.Str{path}) <> rest:
+    case (alias, Json.Str{+path}) <> rest:
       +tail = sessions(rest, sql)
-      Text.choose(List<&2, Json.Json>, String.eq(sql, path), Json.Str{alias ++ ".Session"} <> tail, tail)
+      Text.choose(List<&2, Json.Json>, String.eq(sql, path) || String.eq(path,"bend-web-framework@0.1.0.0/Sql.bend"), Json.Str{alias ++ ".Session"} <> tail, tail)
     case _ <> rest: sessions(rest, sql)
 
 def session_types(aliases: Json.Json, root: String) -> List<&2, Json.Json>:
@@ -31,12 +30,9 @@ def session_types(aliases: Json.Json, root: String) -> List<&2, Json.Json>:
     case Json.Obj{xs}: sessions(xs, root ++ "/libs/sql/Sql.bend")
     case _: []
 
-def header(+directory: String, path: String, alias: String) -> String:
-  "\nimport " ++ Paths.relative(directory, path) ++ " as " ++ alias
-
-def headers(+directory: String, +libs: String) -> String:
-  "import Base" ++ header(directory, libs ++ "/sql/Sql.bend", "Sql") ++ header(directory, libs ++ "/http/Text.bend", "Text") ++
-    header(directory, libs ++ "/postgres_runtime/Postgres.bend", "Pg") ++ header(directory, libs ++ "/json/Json.bend", "Json")
+def headers() -> String:
+  "import Base\nimport bend-web-framework@0.1.0.0/Sql.bend as Sql\nimport bend-web-framework@0.1.0.0/Text.bend as Text\n" ++
+    "import bend-web-framework@0.1.0.0/Postgres.bend as Pg\nimport bend-web-framework@0.1.0.0/Json.bend as Json"
 
 def context(+data: Json.Json, name: String) -> Lower.Context:
   +syntax = get(data, "syntax")
@@ -67,5 +63,5 @@ def stage(+input: Json.Json, compile: Lower.Context -> Lower.Step -> IO(Reply)) 
     Lex.select(IO(Reply), exists, _ => do IO<Reply>: return Fail{(2, path ++ ": internal SQL module conflicts with " ++ module ++ ".bend")}, _ =>
       do IO<Reply>:
         +ctx : Lower.Context = context(input, module)
-        output : Reply <- compile(ctx, Lower.start(ctx, Json.Obj{[("imports", Json.Str{headers(directory, get(input, "libs"))})]}))
+        output : Reply <- compile(ctx, Lower.start(ctx, Json.Obj{[("imports", Json.Str{headers()})]}))
         write(output, file))

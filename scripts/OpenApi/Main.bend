@@ -59,14 +59,14 @@ def document(+root: String, +snapshot: String, +path: String, +text: String) -> 
       Host.write(snapshot,text)
       yaml(root,snapshot,path))
 
-def routes(root: String, +path: String) -> IO(Unit):
+def routes(root: String, +path: String, module: Bool) -> IO(Unit):
   do IO<Unit>:
     doc : Json.Json <- Lex.select(IO(Json.Json),String.ends_with(path,".json"),_ =>
       do IO<Json.Json>:
         text : String <- SourceText.read(path,"Invalid UTF-8 in " ++ path)
         parsed(path,Strict.parse(text)),
       _ => yaml(root,path,path))
-    code : String <- App.source(path,App.describe(doc))
+    code : String <- App.source(path,module,App.describe(doc))
     IO.write(code)
 
 def compile_doc(+doc: Json.Json, imports: Json.Json) -> S.Job<Json.Json>:
@@ -74,15 +74,6 @@ def compile_doc(+doc: Json.Json, imports: Json.Json) -> S.Job<Json.Json>:
     _ : Json.Json <- S.graph("document",[doc])
     S.put("legacy",Json.Boolean{String.starts_with(S.string(doc,"openapi"),"3.0.")})
     Contract.compile(doc,imports,JsonIO.encode(doc))
-
-def find_contract(+dir: String, candidates: List<&2, String>) -> IO(String):
-  match candidates:
-    case Nil{}: IO.die(String, 1, "Expected openapi.yaml, openapi.yml, or openapi.json in " ++ dir)
-    case name <> rest:
-      +file = dir ++ "/" ++ name
-      do IO<String>:
-        found : Bool <- Host.is_file(file)
-        Lex.select(IO(String), found, _ => do IO<String>: return file, _ => find_contract(dir, rest))
 
 def sync_finished(result: S.ResultOf(Json.Json), path: String, doc: Json.Json) -> IO(Unit):
   match result:
@@ -98,7 +89,7 @@ def sync_result(answer: S.State & S.ResultOf(Json.Json), +path: String, doc: Jso
 
 def sync(+root: String, +app: String) -> IO(Unit):
   do IO<Unit>:
-    +path : String <- find_contract(app, ["openapi.yaml", "openapi.yml", "openapi.json"])
+    +path : String <- Imports.contract(app)
     +doc : Json.Json <- Lex.select(IO(Json.Json), String.ends_with(path, ".json"), _ =>
       do IO<Json.Json>:
         text : String <- SourceText.read(path, "Invalid UTF-8 in " ++ path)
@@ -118,19 +109,20 @@ def stage(rows: Doc.Fields, state: S.State, +root: String, +tmp: String, sources
         JF.write(tmp ++ "/forms",Json.Obj{forms})
     case (+path,Json.Arr{Json.Str{text} <> imports <> Nil{}}) <> rest:
       do IO<Unit>:
-        doc : Json.Json <- document(root,tmp ++ "/openapi-input",path,text)
+        +input : String <- Imports.input(path)
+        doc : Json.Json <- document(root,tmp ++ "/openapi-input",input,text)
         split : Bool <- Host.is_file(tmp ++ "/split-document")
         answer : S.State & S.ResultOf(Json.Json) <- S.Job.run(Json.Json,compile_doc(doc,imports),clean(state,split))
-        staged(answer,path,rest,root,tmp,sources,forms)
+        staged(answer,path,input,rest,root,tmp,sources,forms)
     case _: IO.die(Unit,1,"Invalid OpenAPI source manifest")
 
-def staged(answer: S.State & S.ResultOf(Json.Json), +path: String, rest: Doc.Fields, root: String, tmp: String, sources: Doc.Fields, forms: Doc.Fields) -> IO(Unit):
+def staged(answer: S.State & S.ResultOf(Json.Json), +path: String, input: String, rest: Doc.Fields, root: String, tmp: String, sources: Doc.Fields, forms: Doc.Fields) -> IO(Unit):
   match answer:
     case (state,Done{Json.Arr{src <> operations <> Nil{}}}): stage(rest,state,root,tmp,(path,src) <> sources,(path,operations) <> forms)
     case (state,Fail{error}):
       do IO<Unit>:
         close(state)
-        IO.die(Unit,1,path ++ ": " ++ error)
+        IO.die(Unit,1,input ++ ": " ++ error)
     case _: IO.die(Unit,1,"Invalid OpenAPI compiler output")
 
 def publish_result(answer: S.ResultOf(Json.Json), +path: String, +target: String, +tmp: String) -> IO(Unit):
@@ -158,8 +150,7 @@ def editor_source(+root: String, +app: String, +path: String, +directory: String
       (String.ends_with(file,".yaml") || String.ends_with(file,".yml") || String.ends_with(file,".json")),_ =>
       do IO<Unit>:
         +target : String = directory ++ "/" ++ String.drop(file,Nat.add(String.length(app),1n)) ++ ".bend"
-        +imports : Doc.Fields = Lex.select(Doc.Fields,String.eq(app,root),_ => Imports.relative(Imports.libraries(root),Host.parent(target)),
-          _ => Imports.named(Imports.libraries(root)))
+        +imports : Doc.Fields = Imports.libraries()
         text : String <- SourceText.read(file,"Invalid UTF-8 in " ++ file)
         doc : Json.Json <- document(root,tmp ++ "/openapi-input",file,text)
         state : S.State <- start(root)
@@ -221,7 +212,8 @@ def run(args: List<String>) -> IO(Unit):
         state : S.State <- start(root)
         stage(S.fields(rows),state,root,tmp,[],[])
     case _ <> "--source" <> root <> app <> path <> directory <> tmp <> Nil{}: editor_source(root,app,path,directory,tmp)
-    case _ <> "--routes" <> root <> path <> Nil{}: routes(root,path)
+    case _ <> "--routes" <> root <> path <> Nil{}: routes(root,path,False{})
+    case _ <> "--routes-module" <> root <> path <> Nil{}: routes(root,path,True{})
     case _ <> "--sync" <> root <> app <> Nil{}: sync(root,app)
     case _: IO.die(Unit,1,"Expected project and OpenAPI document request")
 

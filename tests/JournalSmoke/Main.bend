@@ -111,7 +111,7 @@ def check_token(+page: String, +token: String, unique: Bool) -> IO(Unit):
   Probe.expect(Bool.not(String.is_empty(token) || List.is_empty(&2, String, xs)) && tokens(xs, token) &&
     (Bool.not(unique) || Nat.is_eq(List.length(&2, String, xs), 1n)), "Unexpected CSRF token in form")
 
-def register(+alice: C.Client, name: String, +email: String) -> IO(Unit):
+def register(+alice: C.Client, +name: String, +email: String) -> IO(Unit):
   do IO<Unit>:
     +home : String <- C.page(alice, "/")
     layout(home, "Bwf / Journal")
@@ -133,6 +133,15 @@ def register(+alice: C.Client, name: String, +email: String) -> IO(Unit):
     unchanged : String <- C.saved(alice, "cookie")
     Probe.expect(String.eq(C.header(redirect, "location"), "/login") && String.eq(unchanged, anonymous), "Expected anonymous redirect")
     _ : C.Reply <- C.request(alice, "POST", "/register", ["email=" ++ email, password()], "403")
+    +account : List<&2,String> = ["_csrf=" ++ csrf, "username=" ++ name, "email=" ++ email, password()]
+    _ : C.Reply <- C.request_with_headers(alice, "POST", "/register", account, ["BWF-Validate: *", "BWF-Validate: username"], "400")
+    +preview : C.Reply <- C.request_with_headers(alice, "POST", "/register", account, ["BWF-Validate: *"], "200")
+    Probe.expect(String.starts_with(C.body(preview),"<form") && String.is_empty(C.header(preview, "location")), "Expected the registration form without a redirect")
+    +localized : C.Reply <- C.request_with_headers(alice, "POST", "/register", ["_csrf=" ++ csrf, "password=abc"],
+      ["Accept: application/json", "Accept-Language: fr-CA", "BWF-Validate: password"], "200")
+    C.contains(C.body(localized), "\"code\":\"too_short\"", True{})
+    C.contains(C.body(localized), "8 caractères", True{})
+    C.contains(C.body(localized), "abc", False{})
     success : C.Reply <- C.post(alice, "/register", ["username=" ++ name, "email=" ++ email, password()], "303")
     changed : String <- C.saved(alice, "cookie")
     Probe.expect(String.is_empty(C.body(success)) && Bool.not(String.eq(changed, anonymous)), "Registration must rotate the session")
@@ -222,7 +231,7 @@ def social(+alice: C.Client, +bob: C.Client, +article: String, +username: String
   +favorites = "/profile/" ++ fan ++ "/favorites"
   do IO<Unit>:
     _ : C.Reply <- C.get(bob, "/login", "200")
-    _ : C.Reply <- C.post(bob, "/register", ["username=duplicate_" ++ username, "email=" ++ email, password()], "409")
+    _ : C.Reply <- C.post(bob, "/register", ["username=duplicate_" ++ username, "email=" ++ email, password()], "422")
     _ : C.Reply <- C.post(bob, "/login", ["email=missing_" ++ email, password()], "401")
     _ : C.Reply <- C.post(bob, "/register", ["username=" ++ fan, "email=" ++ fan ++ "@example.test", password()], "303")
     _ : C.Reply <- C.get(bob, "/articles/new", "200")
@@ -298,7 +307,16 @@ def settings(+alice: C.Client, +username: String, +email: String, +article: Stri
   +tag = "page-" ++ username
   do IO<Unit>:
     _ : C.Reply <- C.get(alice, "/settings", "200")
-    _ : C.Reply <- C.post(alice, "/settings", ["username=" ++ new, "email=" ++ email, "bio=Writes about Bend", "image=", "password=new password 123"], "303")
+    +identity : List<&2, String> = ["username=" ++ new, "email=" ++ email]
+    _ : C.Reply <- C.post(alice, "/settings", ["username= .. ", "email=" ++ email], "422")
+    _ : C.Reply <- C.post(alice, "/settings", ["username=  ", "email=" ++ email], "422")
+    _ : C.Reply <- C.post(alice, "/settings", ["username=" ++ new, "email=invalid"], "422")
+    _ : C.Reply <- C.post(alice, "/settings", "image=ftp://example.test/photo" <> identity, "422")
+    _ : C.Reply <- C.post(alice, "/settings", "password=1234567" <> identity, "422")
+    _ : C.Reply <- C.post(alice, "/settings", "password=" <> "password=new password 123" <> identity, "422")
+    _ : C.Reply <- C.post(alice, "/settings", "password=new password 123" <> identity, "303")
+    _ : C.Reply <- C.post(alice, "/settings", identity, "303")
+    _ : C.Reply <- C.post(alice, "/settings", ["username=  " ++ new ++ "  ", "email=  " ++ String.to_upper(email) ++ "  ", "bio=  Writes about Bend  ", "image=", "password="], "303")
     +profile : String <- C.page(alice, "/profile/" ++ new)
     C.contains(profile, "Writes about Bend", True{})
     C.contains(profile, article, True{})
@@ -346,6 +364,7 @@ def online(+alice: C.Client, +bob: C.Client, +id: String) -> IO(Unit):
     +article : String <- publish(alice)
     search_articles(alice, name, String.drop(article, String.length("/article/")))
     social(alice, bob, article, name, "fan_" ++ id, email)
+    _ : C.Reply <- C.post(alice, "/settings", ["username=fan_" ++ id, "email=" ++ email], "409")
     settings(alice, name, email, article)
 
 def is_500(status: Json.Json) -> Bool:

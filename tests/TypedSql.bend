@@ -1,11 +1,11 @@
 import Base
-import ../libs/postgres_runtime/Postgres.bend as Pg
-import ../libs/sql/Sql.bend as Sql
-import ../src/Bwf/Session.bend as Session
+import bend-web-framework@0.1.0.0/Postgres.bend as Pg
+import bend-web-framework@0.1.0.0/Sql.bend as Sql
+import bend-web-framework@0.1.0.0/Session.bend as Session
 import ../examples/canonical/openapi.yaml as Api
 
-def joined() -> IO(Result<&2, &2, String, List<&2, Sql.Pair(String, Maybe<&2, String>)>>):
-  do IO<Result<&2, &2, String, List<&2, Sql.Pair(String, Maybe<&2, String>)>>>:
+def joined() -> IO(Result<&2, &2, String, List<&2, Sql.BwfRowPair(String, Maybe<&2, String>)>>):
+  do IO<Result<&2, &2, String, List<&2, Sql.BwfRowPair(String, Maybe<&2, String>)>>>:
     rows <- sql """
       SELECT u.email, a.title
       FROM users AS u
@@ -20,8 +20,8 @@ def count(db: String) -> IO(Result<&2, &2, String, Sql.Integer>):
     """
     return total
 
-def quoted(db: String, value: Sql.Integer) -> IO(Result<&2, &2, String, Sql.Pair(String, Maybe<&2, Sql.Integer>)>):
-  do IO<Result<&2, &2, String, Sql.Pair(String, Maybe<&2, Sql.Integer>)>>:
+def quoted(db: String, value: Sql.Integer) -> IO(Result<&2, &2, String, Sql.BwfRowPair(String, Maybe<&2, Sql.Integer>)>):
+  do IO<Result<&2, &2, String, Sql.BwfRowPair(String, Maybe<&2, Sql.Integer>)>>:
     rows <- sql(db) """
       WITH literal AS (
         SELECT $quoted$${literal}"""$quoted$ AS label, ${value}::bigint AS value
@@ -36,7 +36,7 @@ def verify_quoted_values(ok: Bool) -> IO(Unit):
     case True{}: IO.print("PASS TypedSQL binds an int8, preserves SQL quotes and ignores comments")
     case False{}: IO.die(Unit, 1, "Unexpected TypedSQL values")
 
-def verify_quotes(result: Result<&2, &2, String, Sql.Pair(String, Maybe<&2, Sql.Integer>)>) -> IO(Unit):
+def verify_quotes(result: Result<&2, &2, String, Sql.BwfRowPair(String, Maybe<&2, Sql.Integer>)>) -> IO(Unit):
   match result:
     case Done{(label, Some{Sql.Integer{number}})}:
       verify_quoted_values(String.eq(label, "${literal}\"\"\"") && String.eq(number, "42"))
@@ -106,7 +106,7 @@ def deferred_write(+db: String, +email: String) -> IO(Unit):
 def main() -> IO(Unit):
   do IO<Unit>:
     +db : String <- IO.try(String, IO.get_env("DATABASE_URL"))
-    quotes : Result<&2, &2, String, Sql.Pair(String, Maybe<&2, Sql.Integer>)> <- quoted(db, Sql.Integer{"42"})
+    quotes : Result<&2, &2, String, Sql.BwfRowPair(String, Maybe<&2, Sql.Integer>)> <- quoted(db, Sql.Integer{"42"})
     verify_quotes(quotes)
     settings : Sql.Outcome(Api.AccountSettings) <- named_settings(db)
     verify_named_settings(settings)

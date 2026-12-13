@@ -1,5 +1,5 @@
 import Base
-import ../../libs/html/Html.bend as Html
+import bend-web-framework@0.1.0.0/Html.bend as Html
 import ../Book.bend as Book
 import ../Guide.openapi.yaml as Api
 
@@ -16,8 +16,8 @@ def typed_sql_en() -> Book.Chapter:
       "</ul>"}},
     Book.Section{"queries", "Basic Queries & Bound Parameters", Html.Trusted{
       "<p>Write a query inside <code>do IO&lt;...&gt;</code> with <code>sql \"\"\"...\"\"\"</code> and interpolate Bend variables using <code>${var}</code>:</p>\n" ++
-      "<pre><code data-language=\"typedsql\">def find_credentials(email: String) -&gt; IO(Sql.Outcome(Maybe&lt;&amp;2, Sql.Pair(Sql.Id&lt;\"users\"&gt;, String)&gt;)):\n" ++
-      "  do IO&lt;Sql.Outcome(Maybe&lt;&amp;2, Sql.Pair(Sql.Id&lt;\"users\"&gt;, String)&gt;)&gt;:\n" ++
+      "<pre><code data-language=\"typedsql\">def find_credentials(email: String) -&gt; IO(Sql.Outcome(Maybe&lt;&amp;2, Sql.BwfRowPair(Sql.Id&lt;\"users\"&gt;, String)&gt;)):\n" ++
+      "  do IO&lt;Sql.Outcome(Maybe&lt;&amp;2, Sql.BwfRowPair(Sql.Id&lt;\"users\"&gt;, String)&gt;)&gt;:\n" ++
       "    user &lt;- sql \"\"\"\n" ++
       "      SELECT id, password_hash\n" ++
       "      FROM users\n" ++
@@ -68,7 +68,7 @@ def typed_sql_en() -> Book.Chapter:
       "  RETURNING slug\n" ++
       "\"\"\"</code></pre>"}},
     Book.Section{"types", "PostgreSQL → Bend Type Mapping", Html.Trusted{
-      "<p><code>Bwf.Sql</code> provides distinct wrapper types so incompatible scalars (like two table IDs or an integer and a decimal) cannot be mixed accidentally:</p>\n" ++
+      "<p><code>Sql</code> provides distinct wrapper types so incompatible scalars (like two table IDs or an integer and a decimal) cannot be mixed accidentally:</p>\n" ++
       "<table><thead><tr><th scope=\"col\">PostgreSQL</th><th scope=\"col\">Bend</th></tr></thead><tbody>\n" ++
       "<tr><td><code>text</code>, <code>varchar</code></td><td><code>String</code></td></tr>\n" ++
       "<tr><td><code>boolean</code></td><td><code>Bool</code></td></tr>\n" ++
@@ -102,8 +102,8 @@ def typed_sql_fr() -> Book.Chapter:
       "</ul>"}},
     Book.Section{"queries", "Requêtes de base et paramètres liés", Html.Trusted{
       "<p>Dans un bloc <code>do IO&lt;...&gt;</code>, écrivez votre requête avec <code>sql \"\"\"...\"\"\"</code> et interpolez les variables Bend avec <code>${var}</code> :</p>\n" ++
-      "<pre><code data-language=\"typedsql\">def find_credentials(email: String) -&gt; IO(Sql.Outcome(Maybe&lt;&amp;2, Sql.Pair(Sql.Id&lt;\"users\"&gt;, String)&gt;)):\n" ++
-      "  do IO&lt;Sql.Outcome(Maybe&lt;&amp;2, Sql.Pair(Sql.Id&lt;\"users\"&gt;, String)&gt;)&gt;:\n" ++
+      "<pre><code data-language=\"typedsql\">def find_credentials(email: String) -&gt; IO(Sql.Outcome(Maybe&lt;&amp;2, Sql.BwfRowPair(Sql.Id&lt;\"users\"&gt;, String)&gt;)):\n" ++
+      "  do IO&lt;Sql.Outcome(Maybe&lt;&amp;2, Sql.BwfRowPair(Sql.Id&lt;\"users\"&gt;, String)&gt;)&gt;:\n" ++
       "    user &lt;- sql \"\"\"\n" ++
       "      SELECT id, password_hash\n" ++
       "      FROM users\n" ++
@@ -154,7 +154,7 @@ def typed_sql_fr() -> Book.Chapter:
       "  RETURNING slug\n" ++
       "\"\"\"</code></pre>"}},
     Book.Section{"types", "Correspondance PostgreSQL → Bend", Html.Trusted{
-      "<p><code>Bwf.Sql</code> fournit des wrappers distincts afin d’empêcher le mélange de scalaires incompatibles (comme deux identifiants de tables différentes) :</p>\n" ++
+      "<p><code>Sql</code> fournit des wrappers distincts afin d’empêcher le mélange de scalaires incompatibles (comme deux identifiants de tables différentes) :</p>\n" ++
       "<table><thead><tr><th scope=\"col\">PostgreSQL</th><th scope=\"col\">Bend</th></tr></thead><tbody>\n" ++
       "<tr><td><code>text</code>, <code>varchar</code></td><td><code>String</code></td></tr>\n" ++
       "<tr><td><code>boolean</code></td><td><code>Bool</code></td></tr>\n" ++
@@ -211,7 +211,7 @@ def relationships_en() -> Book.Chapter:
       ");</code></pre>"}},
     Book.Section{"viewer-state", "Per-Viewer Flags & Personalized Feeds", Html.Trusted{
       "<p>To render a shared list with viewer-specific state (favorite count + whether the current viewer favorited each item, or filtering by followed authors) without multiplying rows, combine scalar subqueries and <code>EXISTS</code> inside one Typed SQL projection:</p>\n" ++
-      "<pre><code data-language=\"typedsql\">rows &lt;- sql as Api.ArticleView \"\"\"\n" ++
+      "<pre><code data-language=\"typedsql\">rows &lt;- sql as GenApi.ArticleView \"\"\"\n" ++
       "  SELECT\n" ++
       "    a.slug  AS \"article.slug\",\n" ++
       "    a.title AS \"article.title\",\n" ++
@@ -273,7 +273,7 @@ def relationships_fr() -> Book.Chapter:
       ");</code></pre>"}},
     Book.Section{"viewer-state", "État par lecteur et flux personnalisés", Html.Trusted{
       "<p>Pour afficher une liste partagée enrichie par l’état du lecteur courant (compteur global de favoris + indicateur « déjà en favori », ou filtre par auteurs suivis) sans dupliquer de lignes, combinez sous-requêtes scalaires et <code>EXISTS</code> dans une seule projection Typed SQL :</p>\n" ++
-      "<pre><code data-language=\"typedsql\">rows &lt;- sql as Api.ArticleView \"\"\"\n" ++
+      "<pre><code data-language=\"typedsql\">rows &lt;- sql as GenApi.ArticleView \"\"\"\n" ++
       "  SELECT\n" ++
       "    a.slug  AS \"article.slug\",\n" ++
       "    a.title AS \"article.title\",\n" ++
@@ -307,7 +307,7 @@ def transactions_en() -> Book.Chapter:
       "<p>Because <code>Sql.Session&lt;A&gt;</code> is an explicit type rather than ambient thread-local state, helper functions declare in their signature that they run inside a transaction, and Auto Refresh only fires notifications when the outer transaction commits.</p>"}},
     Book.Section{"session", "Building & Running a Sql.Session", Html.Trusted{
       "<p>Inside <code>do Sql.Session&lt;A&gt;</code>, each <code>sql</code> binding yields its unwrapped typed value directly and short-circuits on failure:</p>\n" ++
-      "<pre><code data-language=\"typedsql\">import Bwf.Sql as Sql\n" ++
+      "<pre><code data-language=\"typedsql\">import bend-web-framework@0.1.0.0/Sql.bend as Sql\n" ++
       "\n" ++
       "def author_article_count(email: String) -&gt; Sql.Session&lt;Sql.Integer&gt;:\n" ++
       "  do Sql.Session&lt;Sql.Integer&gt;:\n" ++
@@ -343,7 +343,7 @@ def transactions_fr() -> Book.Chapter:
       "<p>Comme <code>Sql.Session&lt;A&gt;</code> est explicite dans la signature, vos fonctions utilitaires indiquent clairement qu’elles participent à une transaction, et Auto Refresh ne déclenche les notifications qu’au commit de la transaction englobante.</p>"}},
     Book.Section{"session", "Écrire et exécuter une Sql.Session", Html.Trusted{
       "<p>Dans <code>do Sql.Session&lt;A&gt;</code>, chaque liaison <code>sql</code> renvoie directement la valeur typée et interrompt la session au premier échec :</p>\n" ++
-      "<pre><code data-language=\"typedsql\">import Bwf.Sql as Sql\n" ++
+      "<pre><code data-language=\"typedsql\">import bend-web-framework@0.1.0.0/Sql.bend as Sql\n" ++
       "\n" ++
       "def author_article_count(email: String) -&gt; Sql.Session&lt;Sql.Integer&gt;:\n" ++
       "  do Sql.Session&lt;Sql.Integer&gt;:\n" ++

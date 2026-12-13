@@ -42,9 +42,41 @@ Une réponse HTML qui contient la partie d’une page qu’une interaction met �
 
 Un message d’erreur affiché dans le formulaire dont l’envoi a échoué.
 
+### Contrainte de champ
+
+Une condition du **contrat OpenAPI** que doit respecter la valeur d’un champ, par exemple la longueur minimale d’un mot de passe. Elle s’applique aussi bien aux données d’un formulaire qu’à un corps JSON décrits par le même schéma.
+
+### Valeur validée
+
+Une valeur dont le type garantit qu’elle respecte les **contraintes de champ** qui lui sont associées. Cette garantie porte sur la valeur exacte qui a été vérifiée.
+
 ### Erreur de champ
 
-Une erreur de validation rattachée à un champ précis d’un formulaire décrit par le **contrat OpenAPI**.
+Une erreur de validation rattachée à un champ précis du **contrat OpenAPI**. Elle indique une **contrainte de champ** non satisfaite ou une **erreur métier**.
+
+### Erreur métier
+
+Un refus lié à une règle de l’application qui complète les **contraintes de champ**, par exemple un nom d’utilisateur déjà pris.
+
+### Code d’erreur de champ
+
+L’identifiant stable d’une **erreur de champ**. Un client peut reconnaître la même erreur quelle que soit la langue du message qui l’accompagne.
+
+### Demande de validation
+
+Une demande de vérification des données sans exécution de l’action, même si tous les champs sont valides. Une **validation en cours de saisie** et une vérification demandée par un client JSON en sont deux exemples.
+
+### Validation en cours de saisie
+
+La vérification d’un champ, d’un groupe de champs ou du formulaire complet pendant que l’utilisateur le remplit. L’application choisit les champs à vérifier sans déclencher l’action prévue à l’envoi du formulaire.
+
+### Validation partielle
+
+La vérification d’une sélection de champs. Un champ obligatoire hors de cette sélection peut être absent sans provoquer d’**erreur de champ**.
+
+### Soumission finale
+
+L’envoi de données par lequel le client demande à l’application d’exécuter l’action prévue après validation complète. Une **demande de validation** peut porter sur tous les champs sans constituer une soumission finale.
 
 ### Région autonome
 
@@ -76,6 +108,10 @@ Une navigation vers une autre **route** qui reconstruit le **layout persistant**
 
 L’ensemble des messages d’interface disponibles dans les locales d’une application.
 
+### Locale de requête
+
+La langue et, le cas échéant, la variante régionale choisies pour une requête parmi celles du **catalogue de messages**. Les vues et les réponses JSON partagent cette locale.
+
 ### Locale de référence
 
 La locale qui définit les messages et les paramètres attendus dans le **catalogue de messages**.
@@ -87,6 +123,10 @@ La locale qui définit les messages et les paramètres attendus dans le **catalo
 Une valeur qui permet de retrouver les événements produits pendant le traitement d’une même requête HTTP, même si plusieurs requêtes sont en cours.
 
 ## Développement
+
+### Module généré
+
+Un module Bend que Bwf construit à la compilation à partir des sources de l’application. Les imports `Gen/Api.bend`, `Gen/Routes.bend`, `Gen/Messages.bend` et `Gen/Db.bend` donnent accès aux déclarations issues du **contrat OpenAPI**, des **liaisons de route**, du **catalogue de messages** et du schéma de la base migrée.
 
 ### Version servie
 

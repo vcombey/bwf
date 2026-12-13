@@ -1,0 +1,23 @@
+openapi: 3.1.0
+info: {title: Validation, version: '1'}
+paths:
+  /edit:
+    post:
+      operationId: edit
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [tags, pin]
+              properties:
+                tags:
+                  type: array
+                  items: {type: string}
+                count: {type: integer, minimum: 1}
+                pin: {type: string, writeOnly: true, minLength: 4, maxLength: 6}
+      responses:
+        '200': {description: Feedback, content: {text/html: {schema: {type: string}}}}
+        '422': {description: Invalid, content: {text/html: {schema: {type: string}}}}

@@ -1,69 +1,54 @@
 import Base
-import ../../openapi.yaml as Api
-import Bwf.Contract as Contract
-import Bwf.Sql as Sql
-import Bwf.Controller as Controller
-import Bwf.Auth as Auth
-import Bwf.Form as Form
-import Bwf.Html as Html
-import ../../Model/Account/Validation.bend as Validation
-import ./get.bend as AccountView
+import ../../Gen/Api.bend as GenApi
 
-def registered(result: Sql.Outcome(Maybe<&2, Sql.Id<"users">>), context: Controller.Context) -> IO(Api.RegisterResponse):
+import bend-web-framework@0.1.0.0/Contract.bend as Contract
+import bend-web-framework@0.1.0.0/Sql.bend as Sql
+import bend-web-framework@0.1.0.0/Controller.bend as Controller
+import bend-web-framework@0.1.0.0/Auth.bend as Auth
+import bend-web-framework@0.1.0.0/Form.bend as Form
+
+import ../../Model/Account/Registration.bend as Account
+
+def validate(context: Controller.Context, input: GenApi.RegisterInput) -> IO(GenApi.RegisterValidation(Account.BusinessError)):
+  GenApi.fields_Register(~Account.BusinessError,input,Account.username,Account.email,Form.keep(~GenApi.NewPassword,~Empty))
+
+def conflict(row: Sql.Outcome(Maybe<&2,Sql.Id<"users">>)) -> GenApi.RegisterResult(Account.BusinessError):
+  match row:
+    case Done{Some{_}}: Fail{Form.Business{GenApi.RegistrationFieldUsername{},Account.Taken{}}}
+    case Done{None{}}: Fail{Form.Business{GenApi.RegistrationFieldEmail{},Account.EmailTaken{}}}
+    case Fail{_}: Done{GenApi.Register500{"Request failed"}}
+
+def registered(result: Sql.Outcome(Maybe<&2,Sql.Id<"users">>), context: Controller.Context, username: String) -> IO(GenApi.RegisterResult(Account.BusinessError)):
   match result:
     case Fail{_}:
-      do IO<Api.RegisterResponse>:
-        return Api.Register500{"Request failed"}
+      do IO<GenApi.RegisterResult(Account.BusinessError)>:
+        return Done{GenApi.Register500{"Request failed"}}
     case Done{Some{Sql.Id{id}}}:
-      do IO<Api.RegisterResponse>:
-        return Api.Register303{Contract.SignIn{context, id, Api.target_home(None{}, None{}, None{})}}
+      do IO<GenApi.RegisterResult(Account.BusinessError)>:
+        return Done{GenApi.Register303{Contract.SignIn{context, id, GenApi.target_home(None{}, None{}, None{})}}}
     case Done{None{}}:
-      do IO<Api.RegisterResponse>:
-        return Api.Register409{"Username or email is already in use"}
+      do IO<GenApi.RegisterResult(Account.BusinessError)>:
+        row <- sql """
+          SELECT id FROM users WHERE username = ${username} LIMIT 1
+        """
+        return conflict(row)
 
-def store_account(result: Result<&1, &1, U32 & String, String>, context: Controller.Context, username: String, email: String) -> IO(Api.RegisterResponse):
+def store_account(result: Result<&1,&1,U32 & String,String>, context: Controller.Context, +username: String, email: String) -> IO(GenApi.RegisterResult(Account.BusinessError)):
   match result:
     case Fail{_}:
-      do IO<Api.RegisterResponse>:
-        return Api.Register500{"Request failed"}
+      do IO<GenApi.RegisterResult(Account.BusinessError)>:
+        return Done{GenApi.Register500{"Request failed"}}
     case Done{hash}:
-      do IO<Api.RegisterResponse>:
+      do IO<GenApi.RegisterResult(Account.BusinessError)>:
         row <- sql """
           INSERT INTO users (username, email, password_hash)
           VALUES (${username}, ${email}, ${hash})
           ON CONFLICT DO NOTHING RETURNING id
         """
-        registered(row, context)
+        registered(row,context,username)
 
-def rejected(fragment: Bool, form: Html.Html) -> Api.RegisterResponse:
-  match fragment:
-    case True{}: Api.Register422Fragment{form}
-    case False{}: Api.Register422{AccountView.registration_page(form)}
-
-def register_valid(state: Form.State<Api.Registration>, fragment: Bool, context: Controller.Context) -> IO(Api.RegisterResponse):
-  match state:
-    case Form.State{Api.Registration{username, email, password}, Nil{}}:
-      do IO<Api.RegisterResponse>:
-        hash : Result<&1, &1, U32 & String, String> <- Auth.hash(password)
-        store_account(hash, context, String.trim(username), Validation.normalize_email(email))
-    case invalid:
-      do IO<Api.RegisterResponse>:
-        return rejected(fragment, AccountView.registration_form(invalid))
-
-def error_when(valid: Bool, field: Api.RegistrationField, message: String) -> List<&2, Form.FieldError<Api.Registration>>:
-  Form.when_invalid(~Api.Registration, valid, Api.error_Registration(field, message))
-
-def validate(context: Controller.Context, fragment: Bool, input: Api.Registration) -> IO(Api.RegisterResponse):
-  Api.Registration{+name, +address, +password} = input
-  errors = List.concat(&2, Form.FieldError<Api.Registration>, [
-    error_when(Validation.valid_username(String.trim(name)), Api.RegistrationFieldUsername{}, "Enter a valid username"),
-    error_when(Validation.valid_email(Validation.normalize_email(address)), Api.RegistrationFieldEmail{}, "Enter a valid email address"),
-    error_when(Validation.valid_password(password), Api.RegistrationFieldPassword{}, "Use a password of 8 to 256 characters")])
-  register_valid(Form.State{Api.Registration{name, address, password}, errors}, fragment, context)
-
-def action(context: Controller.Context, fragment: Bool, submission: Form.Submission<Api.Registration>) -> IO(Api.RegisterResponse):
-  match submission:
-    case Form.Accepted{input}: validate(context,fragment,input)
-    case Form.Rejected{+values,errors}:
-      do IO<Api.RegisterResponse>:
-        return rejected(fragment,AccountView.registration_form(Form.State{Api.Registration{Form.submitted(values,"username"),Form.submitted(values,"email"),""},errors}))
+def action(context: Controller.Context, account: GenApi.Registration) -> IO(GenApi.RegisterResult(Account.BusinessError)):
+  GenApi.Registration{name,email,password} = account
+  do IO<GenApi.RegisterResult(Account.BusinessError)>:
+    hash : Result<&1,&1,U32 & String,String> <- Auth.hash(GenApi.encode_NewPassword(password))
+    store_account(hash,context,GenApi.encode_AccountUsername(name),GenApi.encode_Email(email))

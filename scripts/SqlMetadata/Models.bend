@@ -51,7 +51,7 @@ def field_result(answer: Codecs.Outcome, +label: String, nullable: String, quali
       +decode = json_decoder(item)
       Done{Field{label, Names.identifier(label), Encode.field(kind(item), optional),
         Text.choose(String, optional, "Refresh.nullable(" ++ kind(item) ++ ", v => " ++ decode ++ ", " ++ json_null_flag(kind(item)) ++ ", v)", decode)}}
-    case Fail{(code, error)}: Fail{(code, "Bwf.Db: " ++ qualified ++ "." ++ Codecs.identifier(label) ++ ": " ++ error)}
+    case Fail{(code, error)}: Fail{(code, "Gen/Db.bend: " ++ qualified ++ "." ++ Codecs.identifier(label) ++ ": " ++ error)}
 
 def invalid_catalog(-A: Type) -> IO(Outcome(A)):
   do IO<Outcome(A)>:
@@ -198,7 +198,7 @@ def mapping(+models: List<&2, Model>) -> String:
   "\ndef watch_lists(tables: List<&2, table_type>, should_refresh: Refresh.list_predicate(~table_type, ~change_list, tables)) -> Refresh.Filter:\n  Refresh.watch_lists(~table_type, ~change_list, ~changes, ~table_name, tables, should_refresh)\n"
 
 def render(+models: List<&2, Model>) -> Json.Json:
-  +header : String = "import Base\nimport ./Sql.bend as Sql\nimport ../json/Json.bend as Json\nimport ../../src/Bwf/RefreshPolicy.bend as Refresh\n"
+  +header : String = "import Base\nimport bend-web-framework@0.1.0.0/Sql.bend as Sql\nimport bend-web-framework@0.1.0.0/Json.bend as Json\nimport bend-web-framework@0.1.0.0/RefreshPolicy.bend as Refresh\n"
   source = Text.choose(String, List.is_empty(&2, Model, models), header, header ++ "\n" ++ render_source(models) ++ "\n" ++ mapping(models))
   Json.Arr{[Json.Str{source}, Json.Obj{render_labels(models)}]}
 
@@ -219,7 +219,7 @@ def add(collision: Maybe<&2, String>, +name: String, +qualified: String, table: 
   match collision:
     case Some{other}:
       do IO<Outcome(Json.Json)>:
-        return Fail{(2, "Bwf.Db model name collision: " ++ qualified ++
+        return Fail{(2, "Gen/Db.bend model name collision: " ++ qualified ++
       " and " ++ other ++ " both map to " ++ name)}
     case None{}:
       do IO<Outcome(Json.Json)>:

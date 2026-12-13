@@ -1,10 +1,10 @@
 import Base
 import ./messages.mf2.json as M
-import Bwf.I18n as I18n
+import bend-web-framework@0.1.0.0/I18n.bend as I18n
 
 def main() -> IO(Unit):
   do IO<Unit>:
-    IO.print(M.count_items(M.Fr{}, 0n))
+    IO.print(M.translate(M.Fr{}, M.CountItems{0n}))
     IO.print(M.count_items(M.Fr{}, 1n))
     IO.print(M.count_items(M.Pl{}, 22n))
     IO.print(M.count_items(M.Pl{}, 25n))

@@ -1,8 +1,9 @@
 import Base
-import ../../openapi.yaml as Api
-import Bwf.Controller as Controller
-import Bwf.Html as Html
-import Bwf.Text as Text
+import ../../Gen/Api.bend as GenApi
+
+import bend-web-framework@0.1.0.0/Controller.bend as Controller
+import bend-web-framework@0.1.0.0/Html.bend as Html
+import bend-web-framework@0.1.0.0/Text.bend as Text
 
 def login() -> Html.Html:
   <>
@@ -29,6 +30,6 @@ def login() -> Html.Html:
     </section>
   </>
 
-def action(context: Controller.Context) -> IO(Api.AccountPageResponse):
-  do IO<Api.AccountPageResponse>:
-    return Api.AccountPage200{login()}
+def action(context: Controller.Context) -> IO(GenApi.AccountPageResponse):
+  do IO<GenApi.AccountPageResponse>:
+    return GenApi.AccountPage200{login()}

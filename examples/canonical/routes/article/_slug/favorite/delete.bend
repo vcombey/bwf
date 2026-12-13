@@ -1,14 +1,16 @@
 import Base
-import ../../../../openapi.yaml as Api
-import ./post.bend as Favorite
-import Bwf.Controller as Controller
-import Bwf.Sql as Sql
+import ../../../../Gen/Api.bend as GenApi
 
-def action(context: Controller.SignedIn, live: Bool, address: Api.ArticleSlug) -> IO(Api.FavoriteResponse):
+import bend-web-framework@0.1.0.0/Controller.bend as Controller
+import bend-web-framework@0.1.0.0/Sql.bend as Sql
+
+import ./post.bend as Favorite
+
+def action(context: Controller.SignedIn, live: Bool, address: GenApi.ArticleSlug) -> IO(GenApi.FavoriteResponse):
   Controller.SignedIn{_, raw_user, _} = context
   +slug = address
   +user = {Sql.Id{raw_user} : Sql.Id<"users">}
-  target = Api.encode_ArticleSlug(slug)
+  target = GenApi.encode_ArticleSlug(slug)
   Favorite.respond(live, slug, sql """
     WITH article AS (SELECT id FROM articles WHERE slug = ${target}),
     changed AS (

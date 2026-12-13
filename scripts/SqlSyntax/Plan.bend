@@ -18,10 +18,8 @@ def uses(xs: List<&2,G.Node>, db: Bool, api: Bool, generated: Bool) -> Uses:
   match xs:
     case Nil{}: Uses{db,api,generated}
     case G.Node{+path,_,+masked,records,G.Imports{_,aliases}} <> rest:
-      model = Lex.select(Bool,String.contains(masked,"Bwf.Db"),_ =>
-        Bool.not(List.is_empty(&2,Json.Json,S.aliases(String.lines(masked),[]))),_ => False{})
-      uses(rest, db || model || Bool.not(List.is_empty(&2,Json.Json,records)), api || S.contract(path),
-        generated || S.generated(path) || Views.has_html(path,aliases))
+      uses(rest, db || String.ends_with(path,"/Gen/Db.bend") || Bool.not(List.is_empty(&2,Json.Json,records)), api || S.contract(path),
+        generated || S.module_path(path) || S.generated(path) || Views.has_html(path,aliases))
 
 def names(xs: List<&2,G.Node>) -> List<&2,String>:
   match xs:
@@ -43,7 +41,7 @@ def contracts(xs: List<&2,G.Node>, +libs: Doc.Fields) -> Doc.Fields:
     case Nil{}: []
     case G.Node{+path,source,_,_,_} <> rest:
       +tail = contracts(rest,libs)
-      Lex.select(Doc.Fields,S.contract(path),_ => (path,Json.Arr{[Json.Str{source},Json.Obj{ApiImports.relative(libs,Host.parent(path))}]}) <> tail,_ => tail)
+      Lex.select(Doc.Fields,S.contract(path),_ => (path,Json.Arr{[Json.Str{source},Json.Obj{libs}]}) <> tail,_ => tail)
 
 def views(xs: List<&2,G.Node>, +signatures: List<&2,Views.Signature>) -> Doc.Fields:
   match xs:
@@ -58,13 +56,10 @@ def row(node: G.Node) -> Json.Json:
 
 def plan(+root: String, +entry: String, +dir: String, +scratch: String, +modern: Bool, +store: String, +original: List<&2,G.Node>, features: Uses) -> IO(Unit):
   Uses{+db,+api,+generated} = features
-  +libs = ApiImports.libraries(root)
-  +more = List.append(&2,String,Text.choose(List<&2,String>,db,[root ++ "/libs/sql/Sql.bend",root ++ "/libs/http/Text.bend",root ++ "/src/Bwf/RefreshPolicy.bend"],[]),
-    Text.choose(List<&2,String>,api,Views.imports(libs),[]))
+  +libs = ApiImports.libraries()
   Lex.select(IO(Unit),Bool.not(db || generated || modern) && String.is_empty(store), _ => IO.print(Json.quote(entry)), _ =>
     do IO<Unit>:
-      extra : List<&2,G.Node> <- G.walk_with(more,names(original),[],root)
-      +all : List<&2,G.Node> = List.append(&2,G.Node,original,extra)
+      +all : List<&2,G.Node> = original
       +base : String = ancestor(names(all),Paths.parts(Host.parent(entry)))
       +modules : List<&2,Views.Signature> = Views.declarations(original,Views.visible(original))
       JF.write(scratch ++ "/plan",Json.Obj{[("project",Json.Str{root}),("stage",Json.Str{dir}),("base",Json.Str{base}),("entry",Json.Str{entry}),

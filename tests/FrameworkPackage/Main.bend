@@ -20,7 +20,6 @@ def check(+root: String, +tmp: String, +tool: String) -> IO(Unit):
   +entry = tmp ++ "/main.bend"
   +module : String = "src/Bwf/Server.bend"
   +source = project ++ "/" ++ module
-  +local : String = "import ./libs/sql/BwfGeneratedModels.bend as Db\n"
   do IO<Unit>:
     Host.command("mkdir", ["-p", project ++ "/src"])
     Host.command("cp", ["-R", root ++ "/libs", project ++ "/libs"])
@@ -38,18 +37,12 @@ def check(+root: String, +tmp: String, +tool: String) -> IO(Unit):
     Host.write(source, content ++ "\n# Changed framework source\n")
     new : String <- installed(tool, project, store, "modern", module)
     Probe.expect(Bool.not(String.eq(address, new)), "Changed framework retained the same address")
-    Host.command("mkdir", [tmp ++ "/app"])
-    Host.write(tmp ++ "/app/Main.bend", "import ./src/Bwf/Server.bend as S\n" ++ local)
-    Host.write(tmp ++ "/links.json", "{" ++ Json.quote(tmp ++ "/app/" ++ module) ++ ":" ++ Json.quote(address) ++ "}")
-    Host.command(tool, ["link", tmp ++ "/app", tmp ++ "/links.json"])
-    linked : String <- Host.read(tmp ++ "/app/Main.bend")
-    Probe.expect(String.eq(linked, "import " ++ address ++ " as S\n" ++ local), "Staged imports differ")
     +html : String <- installed(tool, project, store, "legacy", "libs/html/Html.bend")
     Probe.expect(Bool.not(String.eq(prefix(Text.split_first(html, '/')), key)), "Dialect did not change the package address")
     Host.write(entry, "import Base\nimport " ++ html ++ " as Html\ndef main() -> IO(Unit):\n  IO.print(Html.escape(\"<Bwf>\"))\n")
     actual : String <- Host.run("env", ["BEND_LIB=" ++ store, "BEND_HUB=http://127.0.0.1:1", "bend", entry])
     Probe.expect(String.eq(String.trim(actual), "&lt;Bwf&gt;"), "Offline consumer returned unexpected HTML")
-    IO.print("PASS Bend package manifest, immutable revisions, application imports and offline consumer")
+    IO.print("PASS Bend package manifest, immutable revisions and offline consumer")
 
 def run(args: List<String>) -> IO(Unit):
   match args:

@@ -8,5 +8,5 @@ type Message is Data:
 
 def render(message: Message, attributes: List<&2, Text.Field>) -> Html.Html:
   match message:
-    case Success{text}: Html.Element{"section", Text.Field{"role", "status"} <> attributes, [Html.Text{text}]}
-    case Error{text}: Html.Element{"section", Text.Field{"role", "alert"} <> attributes, [Html.Text{text}]}
+    case Success{text}: Html.Element{"section", Text.Field{"role", "status"} <> attributes, [Html.BwfTextNode{text}]}
+    case Error{text}: Html.Element{"section", Text.Field{"role", "alert"} <> attributes, [Html.BwfTextNode{text}]}

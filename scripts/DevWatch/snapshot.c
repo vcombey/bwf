@@ -91,7 +91,7 @@ static Term bwf_walk(Env e, const char *path, Term stamps, bool recursive) {
   bool descend = length < 12 || strcmp(path + length - 12, "/scripts/bun") != 0;
   struct dirent *entry;
   while ((entry = readdir(directory))) {
-    if (!strcmp(entry->d_name, ".") || !strcmp(entry->d_name, "..")) continue;
+    if (!strcmp(entry->d_name, ".") || !strcmp(entry->d_name, "..") || !strcmp(entry->d_name, ".bwf") || !strcmp(entry->d_name, "Gen")) continue;
     char *child = NULL;
     if (asprintf(&child, "%s/%s", path, entry->d_name) < 0) continue;
     stamps = bwf_walk(e, child, stamps, descend);

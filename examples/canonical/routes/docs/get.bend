@@ -1,9 +1,10 @@
 import Base
-import ../../openapi.yaml as Api
-import Bwf.Controller as Controller
-import Bwf.SwaggerUi as SwaggerUi
+import ../../Gen/Api.bend as GenApi
 
-def action(config: Controller.Config) -> IO(Api.SwaggerResponse):
-  view = SwaggerUi.view_with_methods(Api.document_json(), ["GET"])
-  do IO<Api.SwaggerResponse>:
-    return Api.Swagger200{view}
+import bend-web-framework@0.1.0.0/Controller.bend as Controller
+import bend-web-framework@0.1.0.0/SwaggerUi.bend as SwaggerUi
+
+def action(config: Controller.Config) -> IO(GenApi.SwaggerResponse):
+  view = SwaggerUi.view_with_methods(GenApi.document_json(), ["GET"])
+  do IO<GenApi.SwaggerResponse>:
+    return GenApi.Swagger200{view}

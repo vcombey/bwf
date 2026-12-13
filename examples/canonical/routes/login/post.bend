@@ -1,41 +1,43 @@
 import Base
+import ../../Gen/Api.bend as GenApi
+
+import bend-web-framework@0.1.0.0/Contract.bend as Contract
+import bend-web-framework@0.1.0.0/Controller.bend as Controller
+import bend-web-framework@0.1.0.0/Auth.bend as Auth
+import bend-web-framework@0.1.0.0/Sql.bend as Sql
+
 import ../../Model/Account/Validation.bend as Validation
-import ../../openapi.yaml as Api
-import Bwf.Contract as Contract
-import Bwf.Controller as Controller
-import Bwf.Auth as Auth
-import Bwf.Sql as Sql
 
-def invalid_credentials() -> Api.LoginResponse:
-  Api.Login401{"Invalid credentials"}
+def invalid_credentials() -> GenApi.LoginResponse:
+  GenApi.Login401{"Invalid credentials"}
 
-def authenticated(ok: Bool, context: Controller.Context, user: Sql.Id<"users">) -> IO(Api.LoginResponse):
+def authenticated(ok: Bool, context: Controller.Context, user: Sql.Id<"users">) -> IO(GenApi.LoginResponse):
   match ok:
     case False{}:
-      do IO<Api.LoginResponse>:
+      do IO<GenApi.LoginResponse>:
         return invalid_credentials()
     case True{}:
       Sql.Id{id} = user
-      do IO<Api.LoginResponse>:
-        return Api.Login303{Contract.SignIn{context, id, Api.target_home(None{}, None{}, None{})}}
+      do IO<GenApi.LoginResponse>:
+        return GenApi.Login303{Contract.SignIn{context, id, GenApi.target_home(None{}, None{}, None{})}}
 
-def found(result: Result<&2, &2, String, Maybe<&2, Sql.Pair(Sql.Id<"users">, String)>>, context: Controller.Context, password: String) -> IO(Api.LoginResponse):
+def found(result: Result<&2, &2, String, Maybe<&2, Sql.BwfRowPair(Sql.Id<"users">, String)>>, context: Controller.Context, password: String) -> IO(GenApi.LoginResponse):
   match result:
     case Fail{_}:
-      do IO<Api.LoginResponse>:
-        return Api.Login500{"Request failed"}
+      do IO<GenApi.LoginResponse>:
+        return GenApi.Login500{"Request failed"}
     case Done{Some{(id, hash)}}:
-      do IO<Api.LoginResponse>:
+      do IO<GenApi.LoginResponse>:
         ok : Bool <- Auth.verify(password, hash)
         authenticated(ok, context, id)
     case Done{None{}}:
-      do IO<Api.LoginResponse>:
+      do IO<GenApi.LoginResponse>:
         return invalid_credentials()
 
-def action(context: Controller.Context, input: Api.Credentials) -> IO(Api.LoginResponse):
-  Api.Credentials{raw, password} = input
+def action(context: Controller.Context, input: GenApi.Credentials) -> IO(GenApi.LoginResponse):
+  GenApi.Credentials{raw, password} = input
   email = Validation.normalize_email(raw)
-  do IO<Api.LoginResponse>:
+  do IO<GenApi.LoginResponse>:
     user <- sql """
       SELECT id, password_hash
       FROM users

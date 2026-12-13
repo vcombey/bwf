@@ -29,7 +29,7 @@ export function resolveTools(root: string, tmp: string) {
   } catch { /* Untrackable input. Discard previous results. */ }
   if (!identity || tools !== identity) {
     tools = identity;
-    contracts = pkg = views = lowered = undefined;
+    contracts = views = lowered = undefined;
     queries.clear();
     resolved.clear();
   }
@@ -60,7 +60,6 @@ export function run(root: string, args: string[], env = {}) {
 let contracts: { manifest: Buffer, generated: Buffer, forms: Buffer, documents: Map<string,string> } | undefined;
 let schema = "";
 let queries = new Map<string, Buffer>();
-let pkg: { key: string, data: Buffer, manifest: string } | undefined;
 let views: { input: Buffer, forms: Buffer, output: Buffer } | undefined;
 let tools = "";
 type SqlKey = { common: string, files: Map<string,string>, base: string };
@@ -74,18 +73,18 @@ const digest = (text: string) => createHash("sha256").update(text).digest("hex")
 // another file. Keep the resolved aliases, rendered source and local syntax.
 function sqlInputs(tmp: string): SqlKey | undefined {
   const {stage, files: rows, ...layout} = JSON.parse(readFileSync(join(tmp,"plan"),"utf8"));
-  if (stage !== join(tmp,"source") || !existsSync(join(tmp,"package"))) return;
+  if (stage !== join(tmp,"source")) return;
   const rendered = join(tmp,"rendered");
   const views = existsSync(rendered) ? JSON.parse(readFileSync(rendered,"utf8")) : {};
   const generated = contracts ? JSON.parse(contracts.generated.toString()) : {};
-  const common = createHash("sha256").update(JSON.stringify(layout)).update(readFileSync(join(tmp,"package")));
+  const common = createHash("sha256").update(JSON.stringify(layout));
   const providers = new Map<string,string>();
   const files = new Map<string,string>();
   let models = false;
   for (const [path,raw,syntax] of rows as Row[]) {
-    const model = path.endsWith(".bend") && (syntax ?? raw).includes("Bwf.Db");
+    const model = path.endsWith("/Gen/Db.bend");
     models ||= model;
-    common.update(JSON.stringify([path,model, path.endsWith(".mf2.json") ? raw : null]));
+    common.update(JSON.stringify([path,model, path.endsWith(".mf2.json") || path.endsWith("/Gen/Messages.bend") ? raw : null]));
     providers.set(path,digest(views[path] ?? generated[path] ?? syntax ?? raw));
   }
   for (const row of rows as Row[]) {
@@ -139,35 +138,6 @@ function restoreSql(tmp: string, key: SqlKey, old: Snapshot) {
   return all;
 }
 
-// Package.project hashes adapted sources. Reuse its result only while its
-// original inputs and the installed content-addressed package still exist.
-function packageKey(root: string, store: string, modern: boolean) {
-  try {
-    const hash = createHash("sha256").update(JSON.stringify([root,store,modern]));
-    for (const dir of ["libs","src/Bwf"]) {
-      for (const name of files(join(root,dir)).sort()) {
-        if (/\.(bend|c|js)$/.test(name))
-          hash.update(JSON.stringify(name)).update(createHash("sha256").update(readFileSync(name)).digest());
-      }
-    }
-    return hash.digest("hex");
-  } catch { return; }
-}
-
-function preparePackage(root: string, tmp: string) {
-  const {store,modern} = JSON.parse(readFileSync(join(tmp,"plan"),"utf8"));
-  if (!store) return;
-  const key = packageKey(root,store,modern);
-  if (!key) return;
-  if (!pkg || pkg.key !== key || !existsSync(pkg.manifest)) {
-    const data = run(root, ["Dialect","package",root,store,modern ? "modern" : "legacy"]);
-    const [first] = Object.values(JSON.parse(data.toString()));
-    if (typeof first !== "string" || key !== packageKey(root,store,modern)) return;
-    pkg = {key,data,manifest:join(store,first.split("/")[0],"manifest")};
-  }
-  writeFileSync(join(tmp,"package"),pkg.data);
-}
-
 // View components can check nested forms in other files. Reuse the group
 // only as a whole, with its resolved aliases, signatures and OpenAPI forms.
 function prepareViews(root: string, tmp: string, api: boolean) {
@@ -188,7 +158,7 @@ export function reusedInputs() {
     if (contracts) console.error("BWF-CACHE openapi reused");
     console.error("BWF-CACHE sql", queries.size, "of", queries.size);
   }
-  for (const step of ["openapi","dev_package","dev_views","stage_plan","package","views","typed_sql","write_sources","adapt"])
+  for (const step of ["openapi","dev_views","stage_plan","directories","views","typed_sql","write_sources","adapt"])
     phase(step,0);
 }
 
@@ -210,7 +180,12 @@ export function stage({ root, tmp, api, url }: { root: string, tmp: string, api:
       const typed: Record<string,string> = {};
       for (const [path,[code,document]] of Object.entries(output)) {
         const name = "BwfDocument_" + digest(path).slice(0,12) + ".bend";
-        documents.set(join(dirname(path),name),document);
+        const module = join(dirname(path),name);
+        documents.set(module,document);
+        if (path.endsWith("/Gen/Api.bend")) {
+          mkdirSync(dirname(path),{recursive:true});
+          writeFileSync(module,document);
+        }
         if (!code.startsWith("import Base\n")) throw Error("Invalid OpenAPI module for " + path);
         typed[path] = "import Base\nimport ./" + name + " as BwfDocument\n" + code.slice("import Base\n".length);
       }
@@ -222,9 +197,6 @@ export function stage({ root, tmp, api, url }: { root: string, tmp: string, api:
   } else contracts = undefined;
   phase("openapi", performance.now() - start);
 
-  const pack = performance.now();
-  preparePackage(root,tmp);
-  phase("dev_package",performance.now() - pack);
   const render = performance.now();
   prepareViews(root,tmp,api);
   phase("dev_views",performance.now() - render);
@@ -288,6 +260,7 @@ export function stamp(path: string) {
 
 export function files(path: string): string[] {
   return readdirSync(path, { withFileTypes: true }).flatMap(ent => {
+    if (ent.name === ".bwf") return [];
     const file = join(path, ent.name);
     if (ent.isSymbolicLink()) throw Error("Nonstandard asset source");
     return ent.isDirectory() ? files(file) : [file];

@@ -1,5 +1,5 @@
 import Base
-import ../../libs/html/Html.bend as Html
+import bend-web-framework@0.1.0.0/Html.bend as Html
 import ../Book.bend as Book
 import ../Guide.openapi.yaml as Api
 
@@ -21,42 +21,42 @@ def auto_refresh_en() -> Book.Chapter:
       "<p>Three pieces wire Auto Refresh into an application:</p>\n" ++
       "<ol>\n" ++
       "<li>Start your server with <code>Server.serve_with_refresh</code> instead of <code>Server.serve</code>.</li>\n" ++
-      "<li>Include <code>{AutoRefresh.assets()}</code> in your shared layout’s <code>&lt;head&gt;</code>.</li>\n" ++
+      "<li>Include <code>{@AutoRefresh.assets()}</code> in your shared layout’s <code>&lt;head&gt;</code>.</li>\n" ++
       "<li>Wrap the HTML branch of a GET controller in <code>Live.autoRefreshWith</code>:</li>\n" ++
       "</ol>\n" ++
-      "<pre><code data-language=\"bend\">import Bwf.AutoRefresh as Live\n" ++
-      "import Bwf.Db as Db\n" ++
+      "<pre><code data-language=\"bend\">import bend-web-framework@0.1.0.0/AutoRefresh.bend as Live\n" ++
+      "import ../../../Gen/Db.bend as GenDb\n" ++
       "\n" ++
       "Live.autoRefreshWith(\n" ++
-      "  Api.ArticlePageResponse&lt;Accept.Html{}&gt;,\n" ++
+      "  GenApi.ArticlePageResponse&lt;Accept.Html{}&gt;,\n" ++
       "  article_filter(address, id),\n" ++
-      "  Api.ArticlePageUnchanged{},\n" ++
+      "  GenApi.ArticlePageUnchanged{},\n" ++
       "  load(context, Accept.Html{}, address))</code></pre>\n" ++
       "<p>Because Auto Refresh wraps only the HTML branch, your JSON API branch on the same route stays completely unaffected.</p>"}},
-    Book.Section{"filters", "Typed Table Filters (Db.watch_lists)", Html.Trusted{
+    Book.Section{"filters", "Typed Table Filters (GenDb.watch_lists)", Html.Trusted{
       "<p>Start by watching the relevant tables and returning <code>True{}</code> for every batch:</p>\n" ++
-      "<pre><code data-language=\"bend\">Db.watch_lists(\n" ++
-      "  [Db.table.Article{}, Db.table.ArticleComment{}],\n" ++
+      "<pre><code data-language=\"bend\">GenDb.watch_lists(\n" ++
+      "  [GenDb.table.Article{}, GenDb.table.ArticleComment{}],\n" ++
       "  _ =&gt; _ =&gt; True{})</code></pre>\n" ++
-      "<p>When a table changes frequently and each viewer only sees a narrow slice, narrow the predicate. <code>Db.watch_lists</code> passes one typed change list per declared table, in declaration order:</p>\n" ++
-      "<pre><code data-language=\"bend\">def has_insert(comments: Db.change_list(Db.table.ArticleComment{})) -&gt; Bool:\n" ++
+      "<p>When a table changes frequently and each viewer only sees a narrow slice, narrow the predicate. <code>GenDb.watch_lists</code> passes one typed change list per declared table, in declaration order:</p>\n" ++
+      "<pre><code data-language=\"bend\">def has_insert(comments: GenDb.change_list(GenDb.table.ArticleComment{})) -&gt; Bool:\n" ++
       "  match comments:\n" ++
       "    case Nil{}: False{}\n" ++
       "    case Refresh.Insert{_} &lt;&gt; _: True{}\n" ++
       "    case _ &lt;&gt; rest: has_insert(rest)\n" ++
       "\n" ++
-      "def should_refresh(articles: Db.change_list(Db.table.Article{}),\n" ++
-      "                   comments: Db.change_list(Db.table.ArticleComment{})) -&gt; Bool:\n" ++
+      "def should_refresh(articles: GenDb.change_list(GenDb.table.Article{}),\n" ++
+      "                   comments: GenDb.change_list(GenDb.table.ArticleComment{})) -&gt; Bool:\n" ++
       "  match articles:\n" ++
       "    case Nil{}: has_insert(comments)\n" ++
       "    case _:     True{}\n" ++
       "\n" ++
       "def filter() -&gt; Refresh.Filter:\n" ++
-      "  Db.watch_lists([Db.table.Article{}, Db.table.ArticleComment{}], should_refresh)</code></pre>\n" ++
+      "  GenDb.watch_lists([GenDb.table.Article{}, GenDb.table.ArticleComment{}], should_refresh)</code></pre>\n" ++
       "<h3>Checking both old and new rows on UPDATE</h3>\n" ++
-      "<p>PostgreSQL captures the new row on <code>INSERT</code>, the old row on <code>DELETE</code>, and both versions (<code>Refresh.Update{old, new}</code>) on <code>UPDATE</code>. Use <code>Db.any_change</code> so a row that moves <em>out</em> of a view (e.g. a comment moved from article A to article B) refreshes both A and B while leaving C untouched:</p>\n" ++
-      "<pre><code data-language=\"bend\">Db.any_change(~Db.table.ArticleComment{}, ~Sql.Id&lt;\"articles\"&gt;, ~comment_matches, article_id, comments)</code></pre>\n" ++
-      "<div class=\"note\"><p>A false negative leaves a reader with stale HTML. When writing custom predicates, always consider rows entering the filter, rows leaving it, and changes affecting totals or sort order. Use <code>Db.watch</code> when cross-table ordering within a batch matters.</p></div>"}},
+      "<p>PostgreSQL captures the new row on <code>INSERT</code>, the old row on <code>DELETE</code>, and both versions (<code>Refresh.Update{old, new}</code>) on <code>UPDATE</code>. Use <code>GenDb.any_change</code> so a row that moves <em>out</em> of a view (e.g. a comment moved from article A to article B) refreshes both A and B while leaving C untouched:</p>\n" ++
+      "<pre><code data-language=\"bend\">GenDb.any_change(~GenDb.table.ArticleComment{}, ~Sql.Id&lt;\"articles\"&gt;, ~comment_matches, article_id, comments)</code></pre>\n" ++
+      "<div class=\"note\"><p>A false negative leaves a reader with stale HTML. When writing custom predicates, always consider rows entering the filter, rows leaving it, and changes affecting totals or sort order. Use <code>GenDb.watch</code> when cross-table ordering within a batch matters.</p></div>"}},
     Book.Section{"fragments", "Live htmx Fragments", Html.Trusted{
       "<p>A page and its htmx fragments share the single <code>/_bwf/live</code> WebSocket connection per tab, each with its own independent subscription:</p>\n" ++
       "<ul>\n" ++
@@ -98,42 +98,42 @@ def auto_refresh_fr() -> Book.Chapter:
       "<p>Trois éléments activent Auto Refresh dans une application :</p>\n" ++
       "<ol>\n" ++
       "<li>Démarrer le serveur avec <code>Server.serve_with_refresh</code> au lieu de <code>Server.serve</code>.</li>\n" ++
-      "<li>Inclure <code>{AutoRefresh.assets()}</code> dans le <code>&lt;head&gt;</code> du layout commun.</li>\n" ++
+      "<li>Inclure <code>{@AutoRefresh.assets()}</code> dans le <code>&lt;head&gt;</code> du layout commun.</li>\n" ++
       "<li>Envelopper la branche HTML du contrôleur GET avec <code>Live.autoRefreshWith</code> :</li>\n" ++
       "</ol>\n" ++
-      "<pre><code data-language=\"bend\">import Bwf.AutoRefresh as Live\n" ++
-      "import Bwf.Db as Db\n" ++
+      "<pre><code data-language=\"bend\">import bend-web-framework@0.1.0.0/AutoRefresh.bend as Live\n" ++
+      "import ../../../Gen/Db.bend as GenDb\n" ++
       "\n" ++
       "Live.autoRefreshWith(\n" ++
-      "  Api.ArticlePageResponse&lt;Accept.Html{}&gt;,\n" ++
+      "  GenApi.ArticlePageResponse&lt;Accept.Html{}&gt;,\n" ++
       "  article_filter(address, id),\n" ++
-      "  Api.ArticlePageUnchanged{},\n" ++
+      "  GenApi.ArticlePageUnchanged{},\n" ++
       "  load(context, Accept.Html{}, address))</code></pre>\n" ++
       "<p>Comme seule la branche HTML est enveloppée, la branche JSON d’une même route reste totalement indépendante.</p>"}},
-    Book.Section{"filters", "Filtres typés sur les tables (Db.watch_lists)", Html.Trusted{
+    Book.Section{"filters", "Filtres typés sur les tables (GenDb.watch_lists)", Html.Trusted{
       "<p>Commencez par déclarer les tables concernées en acceptant chaque lot :</p>\n" ++
-      "<pre><code data-language=\"bend\">Db.watch_lists(\n" ++
-      "  [Db.table.Article{}, Db.table.ArticleComment{}],\n" ++
+      "<pre><code data-language=\"bend\">GenDb.watch_lists(\n" ++
+      "  [GenDb.table.Article{}, GenDb.table.ArticleComment{}],\n" ++
       "  _ =&gt; _ =&gt; True{})</code></pre>\n" ++
-      "<p>Quand une table change souvent et que chaque lecteur n’en voit qu’une fraction, affinez le prédicat. <code>Db.watch_lists</code> transmet une liste typée de changements par table, dans l’ordre de déclaration :</p>\n" ++
-      "<pre><code data-language=\"bend\">def has_insert(comments: Db.change_list(Db.table.ArticleComment{})) -&gt; Bool:\n" ++
+      "<p>Quand une table change souvent et que chaque lecteur n’en voit qu’une fraction, affinez le prédicat. <code>GenDb.watch_lists</code> transmet une liste typée de changements par table, dans l’ordre de déclaration :</p>\n" ++
+      "<pre><code data-language=\"bend\">def has_insert(comments: GenDb.change_list(GenDb.table.ArticleComment{})) -&gt; Bool:\n" ++
       "  match comments:\n" ++
       "    case Nil{}: False{}\n" ++
       "    case Refresh.Insert{_} &lt;&gt; _: True{}\n" ++
       "    case _ &lt;&gt; rest: has_insert(rest)\n" ++
       "\n" ++
-      "def should_refresh(articles: Db.change_list(Db.table.Article{}),\n" ++
-      "                   comments: Db.change_list(Db.table.ArticleComment{})) -&gt; Bool:\n" ++
+      "def should_refresh(articles: GenDb.change_list(GenDb.table.Article{}),\n" ++
+      "                   comments: GenDb.change_list(GenDb.table.ArticleComment{})) -&gt; Bool:\n" ++
       "  match articles:\n" ++
       "    case Nil{}: has_insert(comments)\n" ++
       "    case _:     True{}\n" ++
       "\n" ++
       "def filter() -&gt; Refresh.Filter:\n" ++
-      "  Db.watch_lists([Db.table.Article{}, Db.table.ArticleComment{}], should_refresh)</code></pre>\n" ++
+      "  GenDb.watch_lists([GenDb.table.Article{}, GenDb.table.ArticleComment{}], should_refresh)</code></pre>\n" ++
       "<h3>Inspecter l’ancienne et la nouvelle ligne sur UPDATE</h3>\n" ++
-      "<p>PostgreSQL fournit la nouvelle ligne sur <code>INSERT</code>, l’ancienne sur <code>DELETE</code> et les deux versions (<code>Refresh.Update{old, new}</code>) sur <code>UPDATE</code>. Utilisez <code>Db.any_change</code> afin qu’une ligne qui <em>quitte</em> une vue (ex. un commentaire déplacé de l’article A vers B) rafraîchisse A et B sans toucher C :</p>\n" ++
-      "<pre><code data-language=\"bend\">Db.any_change(~Db.table.ArticleComment{}, ~Sql.Id&lt;\"articles\"&gt;, ~comment_matches, article_id, comments)</code></pre>\n" ++
-      "<div class=\"note\"><p>Un faux négatif laisse un lecteur avec un HTML périmé. Pensez toujours aux lignes qui entrent dans la sélection, celles qui en sortent et celles qui changent un compteur ou un ordre de tri. Utilisez <code>Db.watch</code> si l’ordre inter-tables au sein du lot importe.</p></div>"}},
+      "<p>PostgreSQL fournit la nouvelle ligne sur <code>INSERT</code>, l’ancienne sur <code>DELETE</code> et les deux versions (<code>Refresh.Update{old, new}</code>) sur <code>UPDATE</code>. Utilisez <code>GenDb.any_change</code> afin qu’une ligne qui <em>quitte</em> une vue (ex. un commentaire déplacé de l’article A vers B) rafraîchisse A et B sans toucher C :</p>\n" ++
+      "<pre><code data-language=\"bend\">GenDb.any_change(~GenDb.table.ArticleComment{}, ~Sql.Id&lt;\"articles\"&gt;, ~comment_matches, article_id, comments)</code></pre>\n" ++
+      "<div class=\"note\"><p>Un faux négatif laisse un lecteur avec un HTML périmé. Pensez toujours aux lignes qui entrent dans la sélection, celles qui en sortent et celles qui changent un compteur ou un ordre de tri. Utilisez <code>GenDb.watch</code> si l’ordre inter-tables au sein du lot importe.</p></div>"}},
     Book.Section{"fragments", "Fragments htmx en direct", Html.Trusted{
       "<p>Une page et ses fragments htmx partagent l’unique connexion WebSocket <code>/_bwf/live</code> de l’onglet, chacun avec son propre abonnement :</p>\n" ++
       "<ul>\n" ++
@@ -165,10 +165,10 @@ def htmx_en() -> Book.Chapter:
       "<p>Because BWF compiles <code>url(\"...\")</code> inside <code>hx-get</code>, <code>hx-post</code>, <code>hx-put</code>, <code>hx-patch</code>, and <code>hx-delete</code>, htmx attributes get the exact same compile-time route and parameter checking as ordinary links and forms.</p>"}},
     Book.Section{"setup", "Loading htmx & Enabling x-bwf-htmx", Html.Trusted{
       "<p>1. Load the bundled local htmx client in your layout’s <code>&lt;head&gt;</code> and set <code>hx-boost=\"true\"</code> on the layout root <code>&lt;html&gt;</code>:</p>\n" ++
-      "<pre><code data-language=\"bend\">import Bwf.Htmx as Htmx\n" ++
+      "<pre><code data-language=\"bend\">import bend-web-framework@0.1.0.0/Htmx.bend as Htmx\n" ++
       "\n" ++
       "&lt;html hx-boost=\"true\"&gt;\n&lt;head&gt;\n" ++
-      "  {Htmx.assets()}\n" ++
+      "  {@Htmx.assets()}\n" ++
       "&lt;/head&gt;\n" ++
       "&lt;body&gt;{body}&lt;/body&gt;\n&lt;/html&gt;</code></pre>\n" ++
       "<p>2. Mark operations that serve partial fragments with <code>x-bwf-htmx: true</code> in <code>openapi.yaml</code>:</p>\n" ++
@@ -180,11 +180,11 @@ def htmx_en() -> Book.Chapter:
       "      x-bwf-access: visitor\n" ++
       "      x-bwf-response-type: Feed</code></pre>"}},
     Book.Section{"fragments", "Returning Pages vs Fragments", Html.Trusted{
-      "<p>With <code>x-bwf-htmx: true</code>, BWF passes <code>fragment: Bool</code> to your action and generates both a full-page constructor (<code>Api.Feed200</code>) and a fragment constructor (<code>Api.Feed200Fragment</code>):</p>\n" ++
-      "<pre><code data-language=\"bend\">def feed_response(fragment: Bool, items: List&lt;&amp;2, Api.ArticleView&gt;) -&gt; Api.FeedResponse:\n" ++
+      "<p>For an ordinary route with <code>x-bwf-htmx: true</code>, BWF passes <code>fragment: Bool</code> to your action and generates both a full-page constructor (<code>GenApi.Feed200</code>) and a fragment constructor (<code>GenApi.Feed200Fragment</code>):</p>\n" ++
+      "<pre><code data-language=\"bend\">def feed_response(fragment: Bool, items: List&lt;&amp;2, GenApi.ArticleView&gt;) -&gt; GenApi.FeedResponse:\n" ++
       "  match fragment:\n" ++
-      "    case True{}:  Api.Feed200Fragment{Feed.list(items)}\n" ++
-      "    case False{}: Api.Feed200{home_page(items)}</code></pre>\n" ++
+      "    case True{}:  GenApi.Feed200Fragment{Feed.list(items)}\n" ++
+      "    case False{}: GenApi.Feed200{home_page(items)}</code></pre>\n" ++
       "<p>BWF computes <code>fragment</code> automatically from htmx request headers:</p>\n" ++
       "<ul>\n" ++
       "<li>Direct visit, browser reload, history restore (<code>HX-History-Restore-Request: true</code>), or a boosted link targeting default <code>body</code> → <code>False{}</code> (full page with layout).</li>\n" ++
@@ -220,6 +220,20 @@ def htmx_en() -> Book.Chapter:
       "<pre><code data-language=\"bend\">&lt;button type=\"button\"\n" ++
       "        hx-delete={url(\"/article/{slug}/favorite\")}\n" ++
       "        hx-swap=\"none\" hx-push-url=\"false\"&gt;Remove favorite&lt;/button&gt;</code></pre>"}},
+    Book.Section{"validation", "Check a group of fields", Html.Trusted{
+      "<pre><code data-language=\"html\">&lt;button type=\"button\" hx-post={url(\"/register\")}\n" ++
+      "        hx-headers='{\"BWF-Validate\":\"username,email\"}'\n" ++
+      "        hx-select=\"#username-feedback, #email-feedback\"\n" ++
+      "        hx-target=\"#identity-feedback\" hx-sync=\"this:replace\"&gt;\n" ++
+      "  Check username and email\n" ++
+      "&lt;/button&gt;\n" ++
+      "&lt;div id=\"identity-feedback\" aria-live=\"polite\"&gt;\n" ++
+      "  &lt;div id=\"username-feedback\"&gt;{username_message}&lt;/div&gt;\n" ++
+      "  &lt;div id=\"email-feedback\"&gt;{email_message}&lt;/div&gt;\n" ++
+      "&lt;/div&gt;</code></pre>\n" ++
+      "<p>Place this button inside the <a href=\"/chapitres/formulaires#introduction\">registration form</a> and enable <a href=\"/chapitres/validation#contract\">live validation</a>.</p>\n" ++
+      "<p>BSX checks that the POST destination matches the form and adds <code>hx-params=\"username,email\"</code>. The password stays in the browser. BWF sends the CSRF token in <code>X-CSRF-Token</code>.</p>\n" ++
+      "<p>In this variant, group the two messages in a single target. Use each ID once. <code>hx-select</code> extracts both messages from the returned form. BWF ignores the response if either value has changed. Keep the header on the button so normal submission can run the action.</p>"}},
     Book.Section{"redirects", "Redirects Over htmx", Html.Trusted{
       "<p>When a <code>303</code> redirect (such as a <code>signed-in</code> login redirect or post-create redirect) is returned to a fragment request, BWF automatically converts it into HTTP <code>200</code> with <code>HX-Location: &lt;url&gt;</code> so HTMX loads the destination into the page body.</p>"}},
     Book.Section{"troubleshooting", "Troubleshooting", Html.Trusted{
@@ -237,10 +251,10 @@ def htmx_fr() -> Book.Chapter:
       "<p>Comme BWF vérifie <code>url(\"...\")</code> dans <code>hx-get</code>, <code>hx-post</code>, <code>hx-put</code>, <code>hx-patch</code> et <code>hx-delete</code>, vos attributs htmx bénéficient du même typage à la compilation que les liens et formulaires classiques.</p>"}},
     Book.Section{"setup", "Charger htmx et activer x-bwf-htmx", Html.Trusted{
       "<p>1. Chargez le client htmx local dans le <code>&lt;head&gt;</code> de votre layout et placez <code>hx-boost=\"true\"</code> sur sa racine <code>&lt;html&gt;</code> :</p>\n" ++
-      "<pre><code data-language=\"bend\">import Bwf.Htmx as Htmx\n" ++
+      "<pre><code data-language=\"bend\">import bend-web-framework@0.1.0.0/Htmx.bend as Htmx\n" ++
       "\n" ++
       "&lt;html hx-boost=\"true\"&gt;\n&lt;head&gt;\n" ++
-      "  {Htmx.assets()}\n" ++
+      "  {@Htmx.assets()}\n" ++
       "&lt;/head&gt;\n" ++
       "&lt;body&gt;{body}&lt;/body&gt;\n&lt;/html&gt;</code></pre>\n" ++
       "<p>2. Marquez les opérations capables de servir des fragments avec <code>x-bwf-htmx: true</code> dans <code>openapi.yaml</code> :</p>\n" ++
@@ -252,11 +266,11 @@ def htmx_fr() -> Book.Chapter:
       "      x-bwf-access: visitor\n" ++
       "      x-bwf-response-type: Feed</code></pre>"}},
     Book.Section{"fragments", "Renvoyer une page complète ou un fragment", Html.Trusted{
-      "<p>Avec <code>x-bwf-htmx: true</code>, BWF transmet <code>fragment: Bool</code> à votre action et génère à la fois le constructeur de page (<code>Api.Feed200</code>) et le constructeur de fragment (<code>Api.Feed200Fragment</code>) :</p>\n" ++
-      "<pre><code data-language=\"bend\">def feed_response(fragment: Bool, items: List&lt;&amp;2, Api.ArticleView&gt;) -&gt; Api.FeedResponse:\n" ++
+      "<p>Sur une route ordinaire avec <code>x-bwf-htmx: true</code>, BWF transmet <code>fragment: Bool</code> à votre action et génère à la fois le constructeur de page (<code>GenApi.Feed200</code>) et le constructeur de fragment (<code>GenApi.Feed200Fragment</code>) :</p>\n" ++
+      "<pre><code data-language=\"bend\">def feed_response(fragment: Bool, items: List&lt;&amp;2, GenApi.ArticleView&gt;) -&gt; GenApi.FeedResponse:\n" ++
       "  match fragment:\n" ++
-      "    case True{}:  Api.Feed200Fragment{Feed.list(items)}\n" ++
-      "    case False{}: Api.Feed200{home_page(items)}</code></pre>\n" ++
+      "    case True{}:  GenApi.Feed200Fragment{Feed.list(items)}\n" ++
+      "    case False{}: GenApi.Feed200{home_page(items)}</code></pre>\n" ++
       "<p>BWF calcule <code>fragment</code> automatiquement à partir des en-têtes htmx :</p>\n" ++
       "<ul>\n" ++
       "<li>Visite directe, rechargement, restauration d’historique (<code>HX-History-Restore-Request: true</code>) ou lien boosté ciblant <code>body</code> par défaut → <code>False{}</code> (page complète avec layout).</li>\n" ++
@@ -292,6 +306,20 @@ def htmx_fr() -> Book.Chapter:
       "<pre><code data-language=\"bend\">&lt;button type=\"button\"\n" ++
       "        hx-delete={url(\"/article/{slug}/favorite\")}\n" ++
       "        hx-swap=\"none\" hx-push-url=\"false\"&gt;Retirer des favoris&lt;/button&gt;</code></pre>"}},
+    Book.Section{"validation", "Vérifier un groupe de champs", Html.Trusted{
+      "<pre><code data-language=\"html\">&lt;button type=\"button\" hx-post={url(\"/register\")}\n" ++
+      "        hx-headers='{\"BWF-Validate\":\"username,email\"}'\n" ++
+      "        hx-select=\"#username-feedback, #email-feedback\"\n" ++
+      "        hx-target=\"#identity-feedback\" hx-sync=\"this:replace\"&gt;\n" ++
+      "  Vérifier le nom et l’adresse\n" ++
+      "&lt;/button&gt;\n" ++
+      "&lt;div id=\"identity-feedback\" aria-live=\"polite\"&gt;\n" ++
+      "  &lt;div id=\"username-feedback\"&gt;{username_message}&lt;/div&gt;\n" ++
+      "  &lt;div id=\"email-feedback\"&gt;{email_message}&lt;/div&gt;\n" ++
+      "&lt;/div&gt;</code></pre>\n" ++
+      "<p>Placez ce bouton dans le <a href=\"/fr/chapitres/formulaires#introduction\">formulaire d’inscription</a> et activez la <a href=\"/fr/chapitres/validation#contract\">validation en cours de saisie</a>.</p>\n" ++
+      "<p>BSX vérifie la destination du POST et ajoute <code>hx-params=\"username,email\"</code>. Le mot de passe reste dans le navigateur. BWF transmet le jeton CSRF dans <code>X-CSRF-Token</code>.</p>\n" ++
+      "<p>Dans cette variante, regroupez les deux messages sous une seule cible. Chaque identifiant apparaît une fois. <code>hx-select</code> extrait les deux messages du formulaire renvoyé. BWF ignore la réponse si une valeur a changé. Gardez l’en-tête sur le bouton pour permettre la soumission finale.</p>"}},
     Book.Section{"redirects", "Redirections sous htmx", Html.Trusted{
       "<p>Lorsqu’une redirection <code>303</code> (ex. redirection vers <code>/login</code> sur une route <code>signed-in</code>) répond à une requête de fragment, BWF la transforme automatiquement en <code>200</code> avec l’en-tête <code>HX-Location: &lt;url&gt;</code> afin que HTMX affiche la destination dans le corps de la page.</p>"}},
     Book.Section{"troubleshooting", "Dépannage", Html.Trusted{
@@ -315,11 +343,11 @@ def assets_en() -> Book.Chapter:
       "<tr><td><code>static/fonts/inter.woff2</code></td><td><code>/static/fonts/inter.woff2</code></td></tr>\n" ++
       "</tbody></table>\n" ++
       "<p>Reference public files in HTML via <code>Static.asset_path</code>, which prefixes <code>/static/</code> and percent-encodes special characters while preserving directory slashes:</p>\n" ++
-      "<pre><code data-language=\"bend\">import Bwf.Static as Static\n" ++
-      "import Bwf.Html as Html\n" ++
+      "<pre><code data-language=\"bend\">import bend-web-framework@0.1.0.0/Static.bend as Static\n" ++
+      "import bend-web-framework@0.1.0.0/Html.bend as Html\n" ++
       "\n" ++
       "&lt;link rel=\"stylesheet\" href={Static.asset_path(\"app.css\")} /&gt;\n" ++
-      "{Html.script_module(Static.asset_path(\"app.mjs\"))}\n" ++
+      "{@Html.script_module(Static.asset_path(\"app.mjs\"))}\n" ++
       "&lt;img src={Static.asset_path(\"images/logo.svg\")} alt=\"Logo\" /&gt;</code></pre>\n" ++
       "<p>The static handler supports <code>GET</code> and <code>HEAD</code>, sets <code>Content-Type</code> from the file extension (falling back to <code>application/octet-stream</code>), and returns <code>404</code> for missing files.</p>"}},
     Book.Section{"tailwind", "Tailwind CSS Setup", Html.Trusted{
@@ -349,11 +377,11 @@ def assets_fr() -> Book.Chapter:
       "<tr><td><code>static/fonts/inter.woff2</code></td><td><code>/static/fonts/inter.woff2</code></td></tr>\n" ++
       "</tbody></table>\n" ++
       "<p>Référencez les fichiers publics dans HTML avec <code>Static.asset_path</code>, qui préfixe <code>/static/</code> et encode les caractères spéciaux tout en conservant les séparateurs de dossier :</p>\n" ++
-      "<pre><code data-language=\"bend\">import Bwf.Static as Static\n" ++
-      "import Bwf.Html as Html\n" ++
+      "<pre><code data-language=\"bend\">import bend-web-framework@0.1.0.0/Static.bend as Static\n" ++
+      "import bend-web-framework@0.1.0.0/Html.bend as Html\n" ++
       "\n" ++
       "&lt;link rel=\"stylesheet\" href={Static.asset_path(\"app.css\")} /&gt;\n" ++
-      "{Html.script_module(Static.asset_path(\"app.mjs\"))}\n" ++
+      "{@Html.script_module(Static.asset_path(\"app.mjs\"))}\n" ++
       "&lt;img src={Static.asset_path(\"images/logo.svg\")} alt=\"Logo\" /&gt;</code></pre>\n" ++
       "<p>Le serveur statique répond aux méthodes <code>GET</code> et <code>HEAD</code>, déduit <code>Content-Type</code> de l’extension (sinon <code>application/octet-stream</code>) et renvoie <code>404</code> si le fichier manque.</p>"}},
     Book.Section{"tailwind", "Configuration Tailwind CSS", Html.Trusted{

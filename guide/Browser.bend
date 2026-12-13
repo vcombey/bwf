@@ -1,7 +1,7 @@
 import Base
-import ../libs/html/Html.bend as Html
-import ../libs/http/Static.bend as Static
-import ../libs/http/Text.bend as Text
+import bend-web-framework@0.1.0.0/Html.bend as Html
+import bend-web-framework@0.1.0.0/Static.bend as Static
+import bend-web-framework@0.1.0.0/Text.bend as Text
 
 def header(tab: Html.Html, +path: String, fragment: String, label: String) -> Html.Html:
   <>

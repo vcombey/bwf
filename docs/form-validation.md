@@ -1,0 +1,133 @@
+# Validation des formulaires en cours de saisie
+
+## Contrat
+
+BWF reconnaît un POST dont les réponses 200 et 422 déclarent les mêmes formats de validation, sans en-têtes de réponse personnalisés. Le corps peut être URL-encodé ou JSON. Si les deux sont proposés, ils partagent le schéma. Aucune extension supplémentaire n’est nécessaire. Un POST ordinaire présentant ces mêmes caractéristiques peut conserver son action avec `x-bwf-live-validation: false`.
+
+`Content-Type` décrit les données envoyées. `Accept` choisit le rendu parmi les formats déclarés. Journal offre `text/html` et `application/json`. Dans une opération avec session, un client JSON transmet aussi le cookie et `X-CSRF-Token`.
+
+Réserver l’en-tête de requête `BWF-Validate` à BWF. Conserver un seul schéma complet pour l’action, avec ses propriétés obligatoires. BWF interprète cet en-tête pour limiter la validation aux champs sélectionnés. Un validateur OpenAPI générique qui applique le schéma complet aux requêtes intermédiaires refusera les champs manquants.
+
+| BWF-Validate | Champs vérifiés | Réponse |
+|---|---|---|
+| `username` | Nom seul | HTML ou JSON 200, même en cas d’erreur de champ |
+| `username,email` | Nom et adresse | HTML ou JSON 200 |
+| `*` | Tous | HTML ou JSON 200, sans action |
+| Absent | Tous | Action si tout est valide, sinon HTML ou JSON 422 |
+| Vide, répété, inconnu ou mélange de `*` et de noms | Aucun | 400, sans action |
+
+Une valeur absente dans la sélection déclenche la contrainte de présence si elle est obligatoire. Hors sélection, le champ reste non vérifié. Une chaîne vide est présente, sauf pour le mot de passe facultatif d’un formulaire URL-encodé. Un scalaire répété est invalide. Les tableaux conservent l’ordre. Les valeurs d’un champ secret restent disponibles pour le traitement métier et sont exclues des données générées pour la vue.
+
+### Réglages du compte
+
+L’inscription et les réglages partagent les schémas `AccountUsername`, `Email` et `NewPassword`. Seule l’inscription exige le mot de passe. Sur `POST /settings`, le décodeur fournit un `Maybe<&2, GenApi.NewPassword>` à l’action. Un champ absent ou une seule valeur vide donne `None{}` et conserve le mot de passe. Une valeur non vide doit satisfaire les bornes du schéma avant de produire `Some{secret}`. Le décodeur rejette les doublons avant l’écriture.
+
+Cette convention concerne les champs scalaires facultatifs de format `password` envoyés en `application/x-www-form-urlencoded`. En JSON, une chaîne vide reste une valeur soumise aux contraintes du schéma. Le contrôleur vérifie les valeurs transformées après normalisation et réserve les URL d’image aux protocoles HTTP et HTTPS.
+
+## Ordre des appels
+
+1. Appliquer la session, les droits et la protection CSRF de l’opération.
+2. Identifier la sélection. Construire indépendamment chaque valeur sélectionnée avec le décodeur du contrat. Conserver les erreurs de chaque champ.
+3. Exécuter une fois la validation métier sur les champs typés. Une règle de groupe attend que ses arguments soient tous valides. Une erreur sur un autre champ ne doit pas la masquer. Quand le module ne déclare pas `validate`, BWF ne vérifie que le contrat OpenAPI. Les règles ne doivent jamais effectuer l’écriture finale.
+4. Pour une vérification, appeler uniquement le rendu du résultat. Pour une soumission, reconstruire le résultat complet et rappeler toutes les règles même après une vérification réussie. Seule une soumission sans erreur atteint `action`. La base continue de garantir l’unicité lors de l’insertion.
+
+## Ce que BWF génère
+
+Dans les exemples, `import ../../Gen/Api.bend as GenApi` donne accès au module généré. `Form` fournit les fonctions partagées. `Account` désigne le modèle métier de Journal.
+
+Dans [le contrat de Journal](../examples/canonical/openapi.yaml), `NewPassword` porte `minLength: 8`, `maxLength: 256`, `format: password` et `writeOnly: true`. À partir de ces propriétés, le compilateur produit les éléments suivants.
+
+- `GenApi.refine_NewPassword(s)` renvoie une valeur vérifiée ou une erreur typée `NewPasswordTooShort{8n}` ou `NewPasswordTooLong{256n}`. Les prédicats qui produisent la preuve déterminent aussi le motif du rejet. `GenApi.make_NewPassword` conserve sa signature à erreur texte pour les appels existants. En cas de succès, `GenApi.NewPassword` associe la chaîne à une preuve `Url.Proof(valid_NewPassword(value))`. La preuve concerne la chaîne d’origine. Pour vérifier une chaîne transformée, repasser par le constructeur.
+- `GenApi.RegisterInput` donne un `Form.Checked` par champ. Pour le mot de passe, les trois cas possibles sont `Unchecked{}`, `Invalid{reason}` et `Valid{password}` avec `password: GenApi.NewPassword`.
+- `GenApi.RegisterValues` conserve les listes brutes du nom et de l’adresse. Une liste distingue une absence, une chaîne vide, des doublons et les éléments successifs d’un tableau. Une propriété marquée `writeOnly: true` ou `format: password` est absente des valeurs brutes. Seul son état figure dans la vue. Une erreur de contrainte contient un motif et éventuellement une limite, sans la valeur rejetée.
+- `GenApi.RegistrationField` identifie le champ d’une erreur. Dans la vue, `Form.Broken{problème}` indique un rejet au décodage et `Form.Denied{erreur}` un refus métier. `Account.BusinessError(champ)` donne les refus possibles pour chaque champ. Pour le mot de passe, ce type vaut `Empty`.
+- `GenApi.assemble_Register` construit `GenApi.Registration` à partir des champs déjà vérifiés si tous sont valides. Une vérification partielle ne peut pas déclencher l’action, même si toutes les données sont présentes.
+
+BSX déduit `required` pour une chaîne obligatoire de longueur minimale positive. Pour les entrées texte, il rend les bornes en points de code avec `pattern` et laisse assez d’unités UTF-16 dans `maxlength` pour les caractères supplémentaires. Journal garde `type="email"` pour le navigateur. Côté serveur, son contrôle historique de présence du caractère `@` est déclaré par `pattern: '@'`. Le format OpenAPI `email` seul reste une annotation.
+
+## Ce que l’application écrit
+
+La [route POST de Journal](../examples/canonical/routes/register/post.bend) expose les fonctions suivantes.
+
+```bend
+def validate(context: Controller.Context, input: GenApi.RegisterInput) -> IO(GenApi.RegisterValidation(Account.BusinessError)):
+  GenApi.fields_Register(~Account.BusinessError,input,Account.username,Account.email,Form.keep(~GenApi.NewPassword,~Empty))
+
+def action(context: Controller.Context, account: GenApi.Registration) -> IO(GenApi.RegisterResult(Account.BusinessError)):
+  GenApi.Registration{name,email,password} = account
+  do IO<GenApi.RegisterResult(Account.BusinessError)>:
+    hash : Result<&1,&1,U32 & String,String> <- Auth.hash(GenApi.encode_NewPassword(password))
+    store_account(hash,context,GenApi.encode_AccountUsername(name),GenApi.encode_Email(email))
+```
+
+- `validate` est facultative. `GenApi.fields_Register` appelle une règle par champ sélectionné et valide, dans l’ordre du schéma. Les règles indépendantes s’exécutent même si une autre échoue. Pour une règle de groupe, `Form.transform2` attend deux entrées valides et reçoit le champ auquel associer une erreur.
+- `Account.username` et `Account.email` reconstruisent des valeurs vérifiées après normalisation. `Form.keep` conserve le mot de passe déjà vérifié. Le résultat complet reste un `GenApi.Registration`.
+- `action` reçoit `GenApi.Registration` uniquement après une soumission valide. Elle peut renvoyer directement `IO(GenApi.RegisterResponse)`. La signature `IO(GenApi.RegisterResult(Account.BusinessError))` accepte aussi `Fail{Form.Business{field,error}}` pour signaler un conflit d’unicité à l’insertion. Le même rendu affiche alors le rejet 422.
+
+## Langue et messages
+
+Journal transforme `Accept-Language` à l’entrée de la requête avec `I18n.for_request`. `GenRoutes.endpoints(locale)` transmet une valeur de type `GenMessages.Locale`. Le catalogue de référence détermine les constructeurs de `GenMessages.Message` et leurs paramètres. Une clé absente dans une traduction, un mauvais type de paramètre ou un cas oublié font échouer la compilation.
+
+```bend
+def username_message(error: Form.Reason<GenApi.AccountUsernameError, Account.UsernameError>) -> GenMessages.Message:
+  match error:
+    case Form.Broken{Form.Missing{}}: GenMessages.RequiredField{}
+    case Form.Broken{Form.Duplicate{}}: GenMessages.DuplicateField{}
+    case Form.Broken{Form.Malformed{}}: GenMessages.UsernameInvalid{}
+    case Form.Broken{Form.Constraint{GenApi.AccountUsernameMalformed{}}}: GenMessages.UsernameInvalid{}
+    case Form.Broken{Form.Constraint{GenApi.AccountUsernameTooShort{n}}}: GenMessages.TooShort{n}
+    case Form.Broken{Form.Constraint{GenApi.AccountUsernameTooLong{n}}}: GenMessages.TooLong{n}
+    case Form.Denied{Account.InvalidName{}}: GenMessages.UsernameInvalid{}
+    case Form.Denied{Account.Taken{}}: GenMessages.UsernameTaken{}
+    case Form.Denied{Account.CannotCheck{}}: GenMessages.CheckFailed{}
+```
+
+La fonction `message` de la [vue d’inscription](../examples/canonical/routes/register/get.bend) associe chaque `GenApi.RegisterIssue<Account.BusinessError>` à un message. Une opération exclusivement JSON peut déclarer cette fonction dans le POST. Une demande avec `BWF-Validate: username`, `Accept: application/json` et `Accept-Language: fr` peut recevoir en 200 le résultat suivant.
+
+```json
+{"valid":false,"errors":[{"field":"username","code":"username_taken","message":"Ce nom est déjà utilisé"}]}
+```
+
+Le code est la clé du catalogue et reste identique dans toutes les langues. Une soumission invalide reçoit la même structure en 422. Une création réussie dans Journal ouvre la session et renvoie la redirection 303 déclarée dans le contrat.
+
+## Choix de la vue HTML
+
+Le générateur identifie les fonctions HTML pures des modules GET qui acceptent le type `GenApi.RegisterView<Account.BusinessError>` et éventuellement une `GenMessages.Locale` en premier argument. Il lit l’action des formulaires BSX. Une requête HTMX peut désigner sa page avec `HX-Current-URL` parmi les pages locales connues. BWF choisit ensuite l’unique formulaire qui cible le POST, puis le GET du même chemin parmi les candidats. En cas d’ambiguïté persistante, fournissez une fonction HTML explicite dans le POST. Le rendu ne réexécute pas l’action GET.
+
+La vue du GET utilise `GenApi.empty_Register(~Account.BusinessError)` à l’ouverture. Elle reçoit les états `Unseen`, `Passed` ou `Failed{raison}` après validation. Une valeur explicite du champ a priorité sur la valeur brute. Écrivez le HTML du message dans la vue.
+
+```bend
+def username_feedback(locale: GenMessages.Locale, status: Form.Status<GenApi.AccountUsernameError, Account.UsernameError>) -> Html.Html:
+  match status:
+    case Form.Unseen{}: <></>
+    case Form.Passed{}: <span class="text-sm text-muted-foreground">{GenMessages.username_available(locale)}</span>
+    case Form.Failed{reason}:
+      <ui-field-error id="error-username" data-slot="field-error" data-bwf-error-for="username" match="true" role="alert">
+        <strong>{GenMessages.translate(locale, username_message(reason))}</strong>
+      </ui-field-error>
+```
+
+Le serveur renvoie le formulaire à chaque vérification. HTMX extrait les messages et laisse les contrôles en place. Conservez les cibles dans le DOM pour effacer une ancienne erreur.
+
+Pour vérifier deux champs ensemble, regroupez leurs messages dans une zone commune. Dans cette variante, chaque identifiant apparaît une fois dans le formulaire.
+
+```html
+<button type="button" hx-post={url("/register")}
+        hx-headers='{"BWF-Validate":"username,email"}'
+        hx-select="#username-feedback, #email-feedback"
+        hx-target="#identity-feedback" hx-sync="this:replace">
+  Vérifier mes coordonnées
+</button>
+<div id="identity-feedback" aria-live="polite">
+  <div id="username-feedback">{username_message}</div>
+  <div id="email-feedback">{email_message}</div>
+</div>
+```
+
+BSX ajoute `hx-params="username,email"`. La protection CSRF utilise l’en-tête habituel de BWF. Le serveur refuse les champs extérieurs à la sélection, sauf `_csrf`. Utiliser `*` envoie aussi les secrets. Sans HTMX, le formulaire HTML reste utilisable pour la soumission finale. Un proxy qui retire `BWF-Validate` peut transformer une vérification complète en soumission, comme le précise [l’ADR 0018](adr/0018-validation-des-formulaires.md).
+
+## Vue et vérification
+
+La vue choisit le déclencheur et la cible HTMX. BSX vérifie la destination et les noms fournis dans l’en-tête et déduit la liste des données à transmettre. Les erreurs sont traduites au rendu. Une réponse arrivée après une nouvelle saisie ne doit pas remplacer l’état récent du champ ou de son groupe. Une correction doit pouvoir effacer l’erreur précédente. Un rejet final conserve les modifications locales et ne renvoie jamais le mot de passe dans le HTML.
+
+Vérifier sur Journal les requêtes directes avec et sans en-tête, le refus CSRF, la validation partielle suivie d’une soumission, les erreurs simultanées, l’absence d’écriture lors de `*`, les pages et fragments 422 et la redirection de succès. Vérifier aussi que les formulaires hors de ce cas et les opérations avec `x-bwf-live-validation: false` gardent leur signature habituelle.

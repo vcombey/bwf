@@ -1,5 +1,5 @@
 import Base
-import ../../libs/html/Html.bend as Html
+import bend-web-framework@0.1.0.0/Html.bend as Html
 import ../Guide.openapi.yaml as Api
 import ../Book.bend as Book
 
@@ -34,7 +34,7 @@ def journal() -> Book.Chapter:
       "</figure>"}},
 
     Book.Section{"schema", "2. Designing the Database Schema", Html.Trusted{
-      "<p>BWF treats PostgreSQL migrations as the single source of truth for your data model. At compile time, BWF boots a scratch PostgreSQL instance, applies every file in <code>Migrations/</code>, verifies every <code>sql</code> block against the live catalog, and generates typed table modules in <code>Bwf.Db</code>.</p>\n" ++
+      "<p>BWF treats PostgreSQL migrations as the single source of truth for your data model. At compile time, BWF boots a scratch PostgreSQL instance, applies every file in <code>Migrations/</code>, verifies every <code>sql</code> block against the live catalog, and generates typed table modules in <code>Gen/Db.bend</code>.</p>\n" ++
       "<h3>Core tables and constraints</h3>\n" ++
       "<p>In <code>Migrations/007_journal_schema.sql</code>, integrity rules—uniqueness, foreign keys, length checks, and self-follow guards—live directly in SQL:</p>\n" ++
       "<pre><code data-language=\"sql\">CREATE TABLE users (\n" ++
@@ -100,7 +100,7 @@ def journal() -> Book.Chapter:
       "</ul>"}},
 
     Book.Section{"routing", "3. Defining the OpenAPI Contract &amp; Routes", Html.Trusted{
-      "<p>Every route in the Journal is declared in <code>openapi.yaml</code>. Importing <code>./openapi.yaml as Api</code> in Bend generates the router, request/form decoders, typed <code>url(...)</code> builders for HTML views, and exact response unions for every controller.</p>\n" ++
+      "<p>Every route in the Journal is declared in <code>openapi.yaml</code>. During <code>bwf check</code>, BWF writes the router to <code>Gen/Routes.bend</code> and the decoders, URL builders and response types to <code>Gen/Api.bend</code>. In <code>main.bend</code>, use a relative Bend import like <code>import ./Gen/Api.bend as GenApi</code>.</p>\n" ++
       "<h3>Declaring operations in <code>openapi.yaml</code></h3>\n" ++
       "<pre><code data-language=\"yaml\">paths:\n" ++
       "  /:\n" ++
@@ -150,20 +150,20 @@ def journal() -> Book.Chapter:
       "        '303': {$ref: '#/components/responses/Redirect'}\n" ++
       "        '422': {$ref: '#/components/responses/422'}</code></pre>\n" ++
       "<h3>Filesystem routes and entry point (<code>routes/</code> + <code>main.bend</code>)</h3>\n" ++
-      "<p>Each path and HTTP verb in <code>openapi.yaml</code> maps deterministically to one file under <code>routes/</code> exporting <code>def action(...)</code>, using <code>_param</code> for path captures:</p>\n" ++
+      "<p>Each path and HTTP verb in <code>openapi.yaml</code> maps deterministically to one file under <code>routes/</code> exporting <code>action</code> and optionally <code>validate</code> for forms, using <code>_param</code> for path captures:</p>\n" ++
       "<pre><code data-language=\"text\">GET    /                                    → routes/get.bend\n" ++
       "GET    /article/{slug}                      → routes/article/_slug/get.bend\n" ++
       "DELETE /article/{slug}                      → routes/article/_slug/delete.bend\n" ++
       "POST   /articles                            → routes/articles/post.bend\n" ++
       "DELETE /article/{slug}/comments/{comment}   → routes/article/_slug/comments/_comment/delete.bend</code></pre>\n" ++
-      "<p>After adding routes to <code>openapi.yaml</code>, run <code>../../scripts/bwf sync</code> from <code>examples/canonical/</code> to generate missing files with their typed <code>action</code> signatures. In <code>main.bend</code>, import <code>./routes as Routes</code> and mount <code>Routes.endpoints()</code> — BWF generates the exhaustive router internally at build time and fails if any route file is missing, orphaned, or mistyped:</p>\n" ++
-      "<pre><code data-language=\"bend\">import ./routes as Routes\n" ++
+      "<p>After adding routes to <code>openapi.yaml</code>, run <code>../../scripts/bwf sync</code> from <code>examples/canonical/</code> to generate missing files with their typed <code>action</code> signatures. In <code>main.bend</code>, import <code>./Gen/Routes.bend as GenRoutes</code> and mount <code>GenRoutes.endpoints(locale)</code> — BWF generates the exhaustive router internally at build time and fails if any route file is missing, orphaned, or mistyped:</p>\n" ++
+      "<pre><code data-language=\"bend\">import ./Gen/Routes.bend as GenRoutes\n" ++
       "\n" ++
       "Router.dispatch_with_form_theme(\n" ++
       "  ~Config.field_error,\n" ++
       "  body =&gt; default_layout(locale, body),\n" ++
       "  error_views(),\n" ++
-      "  Routes.endpoints(),\n" ++
+      "  GenRoutes.endpoints(locale),\n" ++
       "  config,\n" ++
       "  request)</code></pre>\n" ++
       "<p>Because <code>GET /docs</code> serves the exact OpenAPI document compiled into the router, interactive documentation at <code>http://127.0.0.1:18088/docs</code> can never drift from the implementation:</p>\n" ++
@@ -174,9 +174,9 @@ def journal() -> Book.Chapter:
       "<p>See <a href=\"/chapitres/routage\">Routing</a> and <a href=\"/chapitres/controleurs\">Controller &amp; Actions</a> for the full list of <code>x-bwf-*</code> extensions.</p>"}},
 
     Book.Section{"feed", "4. Building the Article Feed", Html.Trusted{
-      "<p><code>GET /</code> dispatches to <code>routes/get.bend</code>. One Typed SQL query projects directly into the generated <code>Api.ArticleView</code> record—computing per-viewer <code>following</code> and <code>favorited</code> flags with <code>EXISTS</code> subqueries—and fetches <code>LIMIT 11</code> rows so the view knows whether a next page exists without a second <code>COUNT(*)</code> query.</p>\n" ++
+      "<p><code>GET /</code> dispatches to <code>routes/get.bend</code>. One Typed SQL query projects directly into the generated <code>GenApi.ArticleView</code> record—computing per-viewer <code>following</code> and <code>favorited</code> flags with <code>EXISTS</code> subqueries—and fetches <code>LIMIT 11</code> rows so the view knows whether a next page exists without a second <code>COUNT(*)</code> query.</p>\n" ++
       "<h3>Typed SQL projection in <code>routes/get.bend</code></h3>\n" ++
-      "<pre><code data-language=\"typedsql\">rows &lt;- sql as Api.ArticleView \"\"\"\n" ++
+      "<pre><code data-language=\"typedsql\">rows &lt;- sql as GenApi.ArticleView \"\"\"\n" ++
       "  SELECT a.slug AS \"article.slug\", a.title AS \"article.title\",\n" ++
       "    a.description AS \"article.description\", ''::text AS \"article.body\",\n" ++
       "    u.username AS \"article.author.username\",\n" ++
@@ -196,100 +196,62 @@ def journal() -> Book.Chapter:
       "  ORDER BY a.created_at DESC, a.id DESC LIMIT 11 OFFSET ${offset}::bigint\n" ++
       "\"\"\"</code></pre>\n" ++
       "<ul>\n" ++
-      "<li>Dotted column aliases like <code>\"article.author.username\"</code> populate nested fields of <code>Api.ArticleView</code> and are checked against PostgreSQL types at compile time.</li>\n" ++
+      "<li>Dotted column aliases like <code>\"article.author.username\"</code> populate nested fields of <code>GenApi.ArticleView</code> and are checked against PostgreSQL types at compile time.</li>\n" ++
       "<li>When <code>${viewer}</code> is <code>None{}</code> (signed-out visitor), PostgreSQL receives <code>NULL</code> and both <code>EXISTS</code> expressions cleanly evaluate to <code>false</code>.</li>\n" ++
-      "<li>For htmx pagination clicks (<code>fragment = True{}</code>), the action returns <code>Api.Feed200Fragment{Feed.list(...)}</code> and skips the popular-tags query.</li>\n" ++
+      "<li>For htmx pagination clicks (<code>fragment = True{}</code>), the action returns <code>GenApi.Feed200Fragment{Feed.list(...)}</code> and skips the popular-tags query.</li>\n" ++
       "</ul>\n" ++
       "<h3>Rendering cards and checked URLs in <code>routes/Feed.bend</code></h3>\n" ++
-      "<pre><code data-language=\"bend\">def article_link(result: Result&lt;&amp;2, &amp;2, String, Api.ArticleSlug&gt;, title: String) -&gt; Html.Html:\n" ++
+      "<pre><code data-language=\"bend\">def article_link(result: Result&lt;&amp;2, &amp;2, String, GenApi.ArticleSlug&gt;, title: String) -&gt; Html.Html:\n" ++
       "  match result:\n" ++
       "    case Done{slug}: &lt;a href={url(\"/article/{slug}\")}&gt;{title}&lt;/a&gt;\n" ++
       "    case Fail{_}: &lt;span&gt;{title}&lt;/span&gt;\n" ++
       "\n" ++
-      "def card(article: Api.ArticleView, signed_in: Bool) -&gt; Html.Html:\n" ++
-      "  Api.ArticleView{Api.Article{+slug, title, description, _,\n" ++
-      "    Api.ArticleAuthor{username, _}, tags, favorites_count, favorited}, published, _} = article\n" ++
+      "def card(article: GenApi.ArticleView, signed_in: Bool) -&gt; Html.Html:\n" ++
+      "  GenApi.ArticleView{GenApi.Article{+slug, title, description, _,\n" ++
+      "    GenApi.ArticleAuthor{username, _}, tags, favorites_count, favorited}, published, _} = article\n" ++
       "  &lt;article class=\"grid gap-2 py-4 wrap-anywhere\"&gt;\n" ++
       "    &lt;header class=\"flex flex-wrap items-center justify-between gap-2 text-sm text-(--ui-muted-foreground)\"&gt;\n" ++
       "      &lt;div&gt;{author(username)}&lt;small class=\"ms-2\"&gt;{published}&lt;/small&gt;&lt;/div&gt;\n" ++
-      "      {favorite_article(Api.make_ArticleSlug(slug),\n" ++
-      "        Api.encode_ArticleFavoritesCount(favorites_count), favorited, signed_in)}\n" ++
+      "      {favorite_article(GenApi.make_ArticleSlug(slug),\n" ++
+      "        GenApi.encode_ArticleFavoritesCount(favorites_count), favorited, signed_in)}\n" ++
       "    &lt;/header&gt;\n" ++
       "    &lt;section&gt;\n" ++
-      "      &lt;h2 class=\"text-lg font-semibold\"&gt;{article_link(Api.make_ArticleSlug(slug), title)}&lt;/h2&gt;\n" ++
+      "      &lt;h2 class=\"text-lg font-semibold\"&gt;{article_link(GenApi.make_ArticleSlug(slug), title)}&lt;/h2&gt;\n" ++
       "      &lt;p&gt;{description}&lt;/p&gt;\n" ++
       "    &lt;/section&gt;\n" ++
       "    &lt;footer class=\"flex flex-wrap gap-2 empty:hidden\"&gt;{tag_links(tags)}&lt;/footer&gt;\n" ++
       "  &lt;/article&gt;\n" ++
       "\n" ++
-      "def list(destination: Api.Destination, +rows: List&lt;&amp;2, Api.ArticleView&gt;, signed_in: Bool, page: U32) -&gt; Html.Html:\n" ++
-      "  +more = Nat.is_gt(List.length(&amp;2, Api.ArticleView, rows), 10n)\n" ++
+      "def list(destination: GenApi.Destination, +rows: List&lt;&amp;2, GenApi.ArticleView&gt;, signed_in: Bool, page: U32) -&gt; Html.Html:\n" ++
+      "  +more = Nat.is_gt(List.length(&amp;2, GenApi.ArticleView, rows), 10n)\n" ++
       "  &lt;div id=\"article-feed\"&gt;{entries(rows, signed_in)}{pagination(destination, page, more)}&lt;/div&gt;</code></pre>\n" ++
       "<p><code>url(\"/article/{slug}\")</code> is checked at compile time against <code>openapi.yaml</code>: renaming the path or passing the wrong parameter type is a compiler error. See <a href=\"/chapitres/sql-type\">Typed SQL</a>, <a href=\"/chapitres/vues-html\">Views &amp; HTML</a>, and <a href=\"/chapitres/pagination\">Pagination</a>.</p>"}},
 
     Book.Section{"accounts", "5. Accounts &amp; Inline Form Validation", Html.Trusted{
       "<p>To test the app interactively, register two accounts in separate browser windows (or a normal window and a private window): <code>camille</code> (<code>camille@example.test</code>) and <code>lou</code> (<code>lou@example.test</code>), each with a password of at least 8 characters. Every <code>POST</code> form automatically includes a session-bound CSRF token injected by BWF.</p>\n" ++
+      "<p>After creating <code>camille</code>, type that name in a private window. Wait 400 ms. Only the username is checked. Change it to <code>lou</code> to see the availability message.</p>\n" ++
+      "<figure class=\"guide-shot\"><img src=\"/static/guide-journal/register-preview.png\" alt=\"Journal shows Username already taken under camille while email and password are empty\" loading=\"lazy\" /><figcaption>The 200 HTML fragment updates the username message before submission.</figcaption></figure>\n" ++
       "<h3>Validating, hashing, and signing in (<code>routes/register/post.bend</code>)</h3>\n" ++
-      "<pre><code data-language=\"bend\">def registered(result: Sql.Outcome(Maybe&lt;&amp;2, Sql.Id&lt;\"users\"&gt;&gt;), context: Controller.Context) -&gt; IO(Api.RegisterResponse):\n" ++
-      "  match result:\n" ++
-      "    case Fail{_}:\n" ++
-      "      do IO&lt;Api.RegisterResponse&gt;: return Api.Register500{\"Request failed\"}\n" ++
-      "    case Done{Some{Sql.Id{id}}}:\n" ++
-      "      do IO&lt;Api.RegisterResponse&gt;:\n" ++
-      "        return Api.Register303{Contract.SignIn{context, id, Api.target_home(None{}, None{}, None{})}}\n" ++
-      "    case Done{None{}}:\n" ++
-      "      do IO&lt;Api.RegisterResponse&gt;:\n" ++
-      "        return Api.Register409{\"Username or email is already in use\"}\n" ++
-      "\n" ++
-      "def store_account(result: Result&lt;&amp;1, &amp;1, U32 &amp; String, String&gt;, context: Controller.Context, username: String, email: String) -&gt; IO(Api.RegisterResponse):\n" ++
-      "  match result:\n" ++
-      "    case Fail{_}:\n" ++
-      "      do IO&lt;Api.RegisterResponse&gt;: return Api.Register500{\"Request failed\"}\n" ++
-      "    case Done{hash}:\n" ++
-      "      do IO&lt;Api.RegisterResponse&gt;:\n" ++
-      "        row &lt;- sql \"\"\"\n" ++
-      "          INSERT INTO users (username, email, password_hash)\n" ++
-      "          VALUES (${username}, ${email}, ${hash})\n" ++
-      "          ON CONFLICT DO NOTHING RETURNING id\n" ++
-      "        \"\"\"\n" ++
-      "        registered(row, context)\n" ++
-      "\n" ++
-      "def register_valid(state: Form.State&lt;Api.Registration&gt;, fragment: Bool, context: Controller.Context) -&gt; IO(Api.RegisterResponse):\n" ++
-      "  match state:\n" ++
-      "    case Form.State{Api.Registration{username, email, password}, Nil{}}:\n" ++
-      "      do IO&lt;Api.RegisterResponse&gt;:\n" ++
-      "        hash : Result&lt;&amp;1, &amp;1, U32 &amp; String, String&gt; &lt;- Auth.hash(password)\n" ++
-      "        store_account(hash, context, String.trim(username), Validation.normalize_email(email))\n" ++
-      "    case invalid:\n" ++
-      "      do IO&lt;Api.RegisterResponse&gt;:\n" ++
-      "        return rejected(fragment, Register.registration_form(invalid))\n" ++
-      "\n" ++
-      "def action(context: Controller.Context, fragment: Bool, input: Api.Registration) -&gt; IO(Api.RegisterResponse):\n" ++
-      "  Api.Registration{+name, +address, +password} = input\n" ++
-      "  errors = List.concat(&amp;2, Form.FieldError&lt;Api.Registration&gt;, [\n" ++
-      "    error_when(Validation.valid_username(String.trim(name)), Api.RegistrationFieldUsername{}, \"Enter a valid username\"),\n" ++
-      "    error_when(Validation.valid_email(Validation.normalize_email(address)), Api.RegistrationFieldEmail{}, \"Enter a valid email address\"),\n" ++
-      "    error_when(Validation.valid_password(password), Api.RegistrationFieldPassword{}, \"Use a password of 8 to 256 characters\")])\n" ++
-      "  register_valid(Form.State{Api.Registration{name, address, password}, errors}, fragment, context)</code></pre>\n" ++
-      "<h3>Binding field errors in <code>routes/register/get.bend</code></h3>\n" ++
-      "<p><code>Form.render</code> rewrites the rendered HTML tree, attaching <code>aria-invalid</code> and each field error message to the matching <code>name=\"...\"</code> input while preserving the reader's submitted username and email:</p>\n" ++
-      "<pre><code data-language=\"bend\">def registration_form(state: Form.State&lt;Api.Registration&gt;) -&gt; Html.Html:\n" ++
-      "  Form.render(~Api.Registration, state, registration_fields)</code></pre>\n" ++
+      "<pre><code data-language=\"bend\">def validate(context: Controller.Context, input: GenApi.RegisterInput) -&gt; IO(GenApi.RegisterValidation(Account.BusinessError)):\n  GenApi.fields_Register(~Account.BusinessError,input,Account.username,Account.email,Form.keep(~GenApi.NewPassword,~Empty))\n\ndef action(context: Controller.Context, account: GenApi.Registration) -&gt; IO(GenApi.RegisterResult(Account.BusinessError)):\n  GenApi.Registration{name,email,password} = account\n  do IO&lt;GenApi.RegisterResult(Account.BusinessError)&gt;:\n    hash : Result&lt;&amp;1,&amp;1,U32 &amp; String,String&gt; &lt;- Auth.hash(GenApi.encode_NewPassword(password))\n    store_account(hash,context,GenApi.encode_AccountUsername(name),GenApi.encode_Email(email))</code></pre>\n" ++
+
+      "<p>Type a username. The browser sends <code>BWF-Validate: username</code> to <code>POST /register</code>. The view returns the form and <code>hx-select</code> extracts the message. BWF runs <code>validate</code> again before <code>action</code> on submission.</p>\n" ++
+      "<pre><code data-language=\"bend\">def username_feedback(locale: GenMessages.Locale, status: Form.Status&lt;GenApi.AccountUsernameError, Account.UsernameError&gt;) -&gt; Html.Html:\n  match status:\n    case Form.Unseen{}: &lt;&gt;&lt;/&gt;\n    case Form.Passed{}: &lt;span class=\"text-sm text-muted-foreground\"&gt;{GenMessages.username_available(locale)}&lt;/span&gt;\n    case Form.Failed{reason}:\n      &lt;ui-field-error id=\"error-username\" data-slot=\"field-error\" data-bwf-error-for=\"username\" match=\"true\" role=\"alert\"&gt;\n        &lt;strong&gt;{GenMessages.translate(locale, username_message(reason))}&lt;/strong&gt;\n      &lt;/ui-field-error&gt;</code></pre>\n" ++
+
       "<figure class=\"guide-shot\">\n" ++
       "  <img src=\"/static/guide-journal/register-error.png\" alt=\"Registration form returning HTTP 422 with inline error message under the Password field\" loading=\"lazy\" />\n" ++
-      "  <figcaption>A <code>422 Unprocessable Content</code> response from <code>POST /register</code>: username and email stay populated while <code>Form.render</code> highlights the invalid password field.</figcaption>\n" ++
+      "<figcaption>With browser checks disabled for this test, a short password reaches the server. The 422 response keeps the name and email. The browser retains the password locally.</figcaption>\n" ++
       "</figure>\n" ++
       "<ul>\n" ++
-      "<li><code>Auth.hash(password)</code> hashes passwords with salted <code>scrypt</code> before touching PostgreSQL.</li>\n" ++
-      "<li><code>ON CONFLICT DO NOTHING RETURNING id</code> turns duplicate emails or usernames into <code>Done{None{}}</code> and HTTP <code>409</code> without race conditions.</li>\n" ++
+      "<li><code>Auth.hash(GenApi.encode_NewPassword(password))</code> hashes passwords with salted <code>scrypt</code> before insertion.</li>\n" ++
+      "<li><code>ON CONFLICT DO NOTHING RETURNING id</code> turns duplicate emails or usernames into <code>Done{None{}}</code> and lets the action return a translated field error with HTTP <code>422</code>.</li>\n" ++
       "<li><code>Contract.SignIn</code> rotates the session cookie in <code>bwf_sessions</code> and redirects with <code>303 See Other</code>. See <a href=\"/chapitres/authentification\">Authentication</a>, <a href=\"/chapitres/validation\">Validation</a>, and <a href=\"/chapitres/sessions\">Session</a>.</li>\n" ++
       "</ul>"}},
 
     Book.Section{"articles", "6. Creating &amp; Editing Articles", Html.Trusted{
       "<p>Both publishing a new article (<code>POST /articles</code>) and editing an existing one (<code>POST /editor/{slug}</code>) declare <code>x-bwf-access: signed-in</code> in <code>openapi.yaml</code>. BWF verifies the session before calling the controller and passes a typed <code>Controller.SignedIn</code> value containing the authenticated user ID.</p>\n" ++
       "<h3>Shared editor form in <code>routes/editor/get.bend</code></h3>\n" ++
-      "<p>One HTML form handles both creation and editing by switching its typed <code>action</code> URL on <code>Maybe&lt;&amp;2, Api.ArticleSlug&gt;</code>:</p>\n" ++
-      "<pre><code data-language=\"bend\">def form(article: Maybe&lt;&amp;2, Api.ArticleSlug&gt;, title: String, description: String, body: String, tags: String) -&gt; Html.Html:\n" ++
+      "<p>One HTML form handles both creation and editing by switching its typed <code>action</code> URL on <code>Maybe&lt;&amp;2, GenApi.ArticleSlug&gt;</code>:</p>\n" ++
+      "<pre><code data-language=\"bend\">def form(article: Maybe&lt;&amp;2, GenApi.ArticleSlug&gt;, title: String, description: String, body: String, tags: String) -&gt; Html.Html:\n" ++
       "  match article:\n" ++
       "    case None{}:\n" ++
       "      &lt;form data-bwf-form-error=\"journal-form-error\" method=\"post\" action={url(\"/articles\")}&gt;\n" ++
@@ -304,16 +266,16 @@ def journal() -> Book.Chapter:
       "  <figcaption>The article editor at <code>/editor</code> with a Markdown draft and comma-separated tags ready to publish.</figcaption>\n" ++
       "</figure>\n" ++
       "<h3>Inserting and returning a typed redirect (<code>routes/articles/post.bend</code>)</h3>\n" ++
-      "<pre><code data-language=\"typedsql\">def publish(prepared: Maybe&lt;&amp;2, Api.ArticleForm&gt;, context: Controller.SignedIn, format: Accept.Representation) -&gt; IO(Api.ArticlePublicationResponse&lt;format&gt;):\n" ++
+      "<pre><code data-language=\"typedsql\">def publish(prepared: Maybe&lt;&amp;2, GenApi.ArticleForm&gt;, context: Controller.SignedIn, format: Accept.Representation) -&gt; IO(GenApi.ArticlePublicationResponse&lt;format&gt;):\n" ++
       "  match prepared:\n" ++
       "    case None{}:\n" ++
-      "      do IO&lt;Api.ArticlePublicationResponse&lt;format&gt;&gt;:\n" ++
-      "        return Api.ArticlePublication422{\"Title, description and body are required and must fit their length limits\"}\n" ++
-      "    case Some{Api.ArticleForm{+title, description, body, topics}}:\n" ++
+      "      do IO&lt;GenApi.ArticlePublicationResponse&lt;format&gt;&gt;:\n" ++
+      "        return GenApi.ArticlePublication422{\"Title, description and body are required and must fit their length limits\"}\n" ++
+      "    case Some{GenApi.ArticleForm{+title, description, body, topics}}:\n" ++
       "      Controller.SignedIn{_, raw_user, _} = context\n" ++
       "      +author = {Sql.Id{raw_user} : Sql.Id&lt;\"users\"&gt;}\n" ++
       "      tags = Text.value_or(topics, \"\")\n" ++
-      "      do IO&lt;Api.ArticlePublicationResponse&lt;format&gt;&gt;:\n" ++
+      "      do IO&lt;GenApi.ArticlePublicationResponse&lt;format&gt;&gt;:\n" ++
       "        article &lt;- sql \"\"\"\n" ++
       "          INSERT INTO articles (slug, author_id, title, description, body, tags)\n" ++
       "          VALUES (journal_slug(${title}), ${author}, ${title}, ${description}, ${body}, journal_tags(${tags}))\n" ++
@@ -321,9 +283,9 @@ def journal() -> Book.Chapter:
       "        \"\"\"\n" ++
       "        return article_saved(format, article)\n" ++
       "\n" ++
-      "def action(context: Controller.SignedIn, format: Accept.Representation, input: Api.ArticleForm) -&gt; IO(Api.ArticlePublicationResponse&lt;format&gt;):\n" ++
+      "def action(context: Controller.SignedIn, format: Accept.Representation, input: GenApi.ArticleForm) -&gt; IO(GenApi.ArticlePublicationResponse&lt;format&gt;):\n" ++
       "  publish(Draft.prepare(input), context, format)</code></pre>\n" ++
-      "<p>For browsers (<code>Accept.Html{}</code>), <code>article_saved</code> returns <code>Api.ArticlePublication303{Contract.To{Api.target_article(slug)}}</code>. For JSON clients (<code>Accept.Json{}</code>), the exact same controller returns <code>201 Created</code> with <code>{\"slug\": \"...\"}</code>.</p>\n" ++
+      "<p>For browsers (<code>Accept.Html{}</code>), <code>article_saved</code> returns <code>GenApi.ArticlePublication303{Contract.To{GenApi.target_article(slug)}}</code>. For JSON clients (<code>Accept.Json{}</code>), the exact same controller returns <code>201 Created</code> with <code>{\"slug\": \"...\"}</code>.</p>\n" ++
       "<h3>Enforcing ownership in SQL (<code>routes/editor/_slug/post.bend</code>)</h3>\n" ++
       "<p>Editing an article never regenerates its slug, and enforces authorship directly in the <code>WHERE</code> clause so no separate read-then-check race is possible:</p>\n" ++
       "<pre><code data-language=\"typedsql\">article &lt;- sql \"\"\"\n" ++
@@ -332,42 +294,42 @@ def journal() -> Book.Chapter:
       "  WHERE slug = ${slug} AND author_id = ${author}\n" ++
       "  RETURNING slug\n" ++
       "\"\"\"</code></pre>\n" ++
-      "<p>If another signed-in user posts to <code>/editor/{slug}</code>, zero rows match and <code>article_saved</code> returns <code>Api.ArticleWrite404</code>. See <a href=\"/chapitres/autorisation#sql-write\">Authorization</a> and <a href=\"/chapitres/formulaires\">Forms</a>.</p>"}},
+      "<p>If another signed-in user posts to <code>/editor/{slug}</code>, zero rows match and <code>article_saved</code> returns <code>GenApi.ArticleWrite404</code>. See <a href=\"/chapitres/autorisation#sql-write\">Authorization</a> and <a href=\"/chapitres/formulaires\">Forms</a>.</p>"}},
 
     Book.Section{"live", "7. Comments, Markdown &amp; Live Auto Refresh", Html.Trusted{
       "<p>The article page (<code>GET /article/{slug}</code>) combines three BWF features: <code>Action.run</code> for short-circuiting <code>404</code>/<code>500</code> outcomes, client-side Markdown rendering, and PostgreSQL-backed <strong>Auto Refresh</strong> so comments, edits, and favorite counts stream to open tabs without losing unsent form input.</p>\n" ++
       "<h3>Typed refresh filter in <code>routes/article/_slug/get.bend</code></h3>\n" ++
       "<pre><code data-language=\"bend\">def should_refresh(address: String, article: Sql.Id&lt;\"articles\"&gt;,\n" ++
-      "                   articles: Db.change_list(Db.table.Article{}),\n" ++
-      "                   comments: Db.change_list(Db.table.ArticleComment{}),\n" ++
-      "                   favorites: Db.change_list(Db.table.ArticleFavorite{}),\n" ++
-      "                   users: Db.change_list(Db.table.User{}),\n" ++
-      "                   follows: Db.change_list(Db.table.Follow{})) -&gt; Bool:\n" ++
+      "                   articles: GenDb.change_list(GenDb.table.Article{}),\n" ++
+      "                   comments: GenDb.change_list(GenDb.table.ArticleComment{}),\n" ++
+      "                   favorites: GenDb.change_list(GenDb.table.ArticleFavorite{}),\n" ++
+      "                   users: GenDb.change_list(GenDb.table.User{}),\n" ++
+      "                   follows: GenDb.change_list(GenDb.table.Follow{})) -&gt; Bool:\n" ++
       "  match favorites users follows:\n" ++
       "    case Nil{} Nil{} Nil{}:\n" ++
-      "      Db.any_change(~Db.table.Article{}, ~String, ~matches_address, address, articles) ||\n" ++
-      "        Db.any_change(~Db.table.ArticleComment{}, ~Sql.Id&lt;\"articles\"&gt;, ~comment_matches, article, comments)\n" ++
+      "      GenDb.any_change(~GenDb.table.Article{}, ~String, ~matches_address, address, articles) ||\n" ++
+      "        GenDb.any_change(~GenDb.table.ArticleComment{}, ~Sql.Id&lt;\"articles\"&gt;, ~comment_matches, article, comments)\n" ++
       "    case _ _ _: True{}\n" ++
       "\n" ++
       "def article_filter(address: String, article: Sql.Id&lt;\"articles\"&gt;) -&gt; Refresh.Filter:\n" ++
-      "  Db.watch_lists([Db.table.Article{}, Db.table.ArticleComment{},\n" ++
-      "    Db.table.ArticleFavorite{}, Db.table.User{}, Db.table.Follow{}],\n" ++
+      "  GenDb.watch_lists([GenDb.table.Article{}, GenDb.table.ArticleComment{},\n" ++
+      "    GenDb.table.ArticleFavorite{}, GenDb.table.User{}, GenDb.table.Follow{}],\n" ++
       "    should_refresh(address, article))\n" ++
       "\n" ++
-      "def html(context: Controller.Context, +address: String) -&gt; IO(Api.ArticlePageResponse&lt;Accept.Html{}&gt;):\n" ++
-      "  Action.run(Api.ArticlePageResponse&lt;Accept.Html{}&gt;,\n" ++
-      "    do Action.Task&lt;Api.ArticlePageResponse&lt;Accept.Html{}&gt;, Api.ArticlePageResponse&lt;Accept.Html{}&gt;&gt;:\n" ++
-      "      id : Sql.Id&lt;\"articles\"&gt; &lt;- Api.require_ArticlePage(Accept.Html{}, Sql.Id&lt;\"articles\"&gt;,\n" ++
+      "def html(context: Controller.Context, +address: String) -&gt; IO(GenApi.ArticlePageResponse&lt;Accept.Html{}&gt;):\n" ++
+      "  Action.run(GenApi.ArticlePageResponse&lt;Accept.Html{}&gt;,\n" ++
+      "    do Action.Task&lt;GenApi.ArticlePageResponse&lt;Accept.Html{}&gt;, GenApi.ArticlePageResponse&lt;Accept.Html{}&gt;&gt;:\n" ++
+      "      id : Sql.Id&lt;\"articles\"&gt; &lt;- GenApi.require_ArticlePage(Accept.Html{}, Sql.Id&lt;\"articles\"&gt;,\n" ++
       "        do IO&lt;Sql.Outcome(Maybe&lt;&amp;2, Sql.Id&lt;\"articles\"&gt;&gt;)&gt;:\n" ++
       "          result &lt;- sql \"\"\"\n" ++
       "            SELECT id FROM articles WHERE slug = ${address} OR legacy_id = ${address} OR id::text = ${address}\n" ++
       "            ORDER BY (slug = ${address}) DESC LIMIT 1\n" ++
       "          \"\"\"\n" ++
       "          return result)\n" ++
-      "      Action.Task{do IO&lt;Result&lt;&amp;1, &amp;1, Api.ArticlePageResponse&lt;Accept.Html{}&gt;, Api.ArticlePageResponse&lt;Accept.Html{}&gt;&gt;&gt;:\n" ++
-      "        reply : Api.ArticlePageResponse&lt;Accept.Html{}&gt; &lt;- Live.autoRefreshWith(\n" ++
-      "          Api.ArticlePageResponse&lt;Accept.Html{}&gt;, article_filter(address, id),\n" ++
-      "          Api.ArticlePageUnchanged{}, load(context, Accept.Html{}, address))\n" ++
+      "      Action.Task{do IO&lt;Result&lt;&amp;1, &amp;1, GenApi.ArticlePageResponse&lt;Accept.Html{}&gt;, GenApi.ArticlePageResponse&lt;Accept.Html{}&gt;&gt;&gt;:\n" ++
+      "        reply : GenApi.ArticlePageResponse&lt;Accept.Html{}&gt; &lt;- Live.autoRefreshWith(\n" ++
+      "          GenApi.ArticlePageResponse&lt;Accept.Html{}&gt;, article_filter(address, id),\n" ++
+      "          GenApi.ArticlePageUnchanged{}, load(context, Accept.Html{}, address))\n" ++
       "        return Done{reply}})</code></pre>\n" ++
       "<h3>Markdown body and htmx comment form in <code>routes/article/_slug/get.bend</code></h3>\n" ++
       "<pre><code data-language=\"bend\">&lt;div class=\"prose prose-neutral dark:prose-invert whitespace-pre-wrap wrap-anywhere\"\n" ++
@@ -416,12 +378,12 @@ def journal() -> Book.Chapter:
       "  \"favorited\": false\n" ++
       "}</code></pre>\n" ++
       "<h3>Exposing operations as MCP tools</h3>\n" ++
-      "<p>Operations marked <code>x-bwf-mcp: true</code> in <code>openapi.yaml</code> (<code>GET /article/{slug}</code>, <code>QUERY /articles</code>, and <code>POST /articles</code>) are automatically compiled into Model Context Protocol tools and mounted by <code>Routes.endpoints()</code> in <code>main.bend</code>:</p>\n" ++
+      "<p>Operations marked <code>x-bwf-mcp: true</code> in <code>openapi.yaml</code> (<code>GET /article/{slug}</code>, <code>QUERY /articles</code>, and <code>POST /articles</code>) are automatically compiled into Model Context Protocol tools and mounted by <code>GenRoutes.endpoints(locale)</code> in <code>main.bend</code>:</p>\n" ++
       "<pre><code data-language=\"bend\">Router.dispatch_with_form_theme(\n" ++
       "  ~Config.field_error,\n" ++
       "  body =&gt; default_layout(locale, body),\n" ++
       "  error_views(),\n" ++
-      "  Routes.endpoints(),\n" ++
+      "  GenRoutes.endpoints(locale),\n" ++
       "  config,\n" ++
       "  request)</code></pre>\n" ++
       "<p>Any MCP client can discover the Journal's tool schemas and call the exact same typed controllers—with the same schema validation and session rules as HTTP callers. Next: read <a href=\"/chapitres/architecture\">Architecture</a> for the full layer map, <a href=\"/chapitres/json\">JSON API &amp; MCP</a> for MCP transport details, or <a href=\"/chapitres/deploiement\">Deployment</a> to ship a standalone binary.</p>"}}
@@ -458,7 +420,7 @@ def journal_fr() -> Book.Chapter:
       "</figure>"}},
 
     Book.Section{"schema", "2. Concevoir le schéma PostgreSQL", Html.Trusted{
-      "<p>BWF fait des migrations PostgreSQL la source de vérité unique du modèle de données. À la compilation, BWF démarre un PostgreSQL éphémère, applique les fichiers de <code>Migrations/</code>, vérifie chaque bloc <code>sql</code> contre le catalogue réel et génère les modules de tables typés dans <code>Bwf.Db</code>.</p>\n" ++
+      "<p>BWF fait des migrations PostgreSQL la source de vérité unique du modèle de données. À la compilation, BWF démarre un PostgreSQL éphémère, applique les fichiers de <code>Migrations/</code>, vérifie chaque bloc <code>sql</code> contre le catalogue réel et génère les modules de tables typés dans <code>Gen/Db.bend</code>.</p>\n" ++
       "<h3>Tables et contraintes principales</h3>\n" ++
       "<p>Dans <code>Migrations/007_journal_schema.sql</code>, les invariants — unicité, clés étrangères, limites de taille et interdiction de se suivre soi-même — sont exprimés directement en SQL :</p>\n" ++
       "<pre><code data-language=\"sql\">CREATE TABLE users (\n" ++
@@ -524,7 +486,7 @@ def journal_fr() -> Book.Chapter:
       "</ul>"}},
 
     Book.Section{"routing", "3. Définir le contrat OpenAPI et les routes", Html.Trusted{
-      "<p>Chaque route du Journal est déclarée dans <code>openapi.yaml</code>. Importer <code>./openapi.yaml as Api</code> en Bend génère le routeur, les décodeurs de paramètres et de formulaires, les constructeurs <code>url(...)</code> typés pour HTML et les types de réponse attendus par chaque contrôleur.</p>\n" ++
+      "<p>Chaque route du Journal est déclarée dans <code>openapi.yaml</code>. Lors du <code>bwf check</code>, BWF écrit le routeur dans <code>Gen/Routes.bend</code> et les décodeurs, les constructeurs d’URL et les types de réponse dans <code>Gen/Api.bend</code>. Dans <code>main.bend</code>, utilisez un import relatif Bend comme <code>import ./Gen/Api.bend as GenApi</code>.</p>\n" ++
       "<h3>Déclarer les opérations dans <code>openapi.yaml</code></h3>\n" ++
       "<pre><code data-language=\"yaml\">paths:\n" ++
       "  /:\n" ++
@@ -574,20 +536,20 @@ def journal_fr() -> Book.Chapter:
       "        '303': {$ref: '#/components/responses/Redirect'}\n" ++
       "        '422': {$ref: '#/components/responses/422'}</code></pre>\n" ++
       "<h3>Routes sur le système de fichiers et point d’entrée (<code>routes/</code> + <code>main.bend</code>)</h3>\n" ++
-      "<p>Chaque chemin et verbe HTTP d’<code>openapi.yaml</code> correspond de façon déterministe à un fichier sous <code>routes/</code> exportant <code>def action(...)</code>, avec <code>_param</code> pour les captures de chemin :</p>\n" ++
+      "<p>Chaque chemin et verbe HTTP d’<code>openapi.yaml</code> correspond de façon déterministe à un fichier sous <code>routes/</code> exportant <code>action</code> et éventuellement <code>validate</code> pour les formulaires, avec <code>_param</code> pour les captures de chemin :</p>\n" ++
       "<pre><code data-language=\"text\">GET    /                                    → routes/get.bend\n" ++
       "GET    /article/{slug}                      → routes/article/_slug/get.bend\n" ++
       "DELETE /article/{slug}                      → routes/article/_slug/delete.bend\n" ++
       "POST   /articles                            → routes/articles/post.bend\n" ++
       "DELETE /article/{slug}/comments/{comment}   → routes/article/_slug/comments/_comment/delete.bend</code></pre>\n" ++
-      "<p>Après avoir ajouté des routes dans <code>openapi.yaml</code>, lancez <code>../../scripts/bwf sync</code> depuis <code>examples/canonical/</code> pour générer les fichiers manquants avec leur signature <code>action</code> typée. Dans <code>main.bend</code>, importez <code>./routes as Routes</code> et passez <code>Routes.endpoints()</code> — BWF génère le routeur exhaustif en interne à la compilation et échoue si un fichier manque, est orphelin ou ne correspond pas à la signature :</p>\n" ++
-      "<pre><code data-language=\"bend\">import ./routes as Routes\n" ++
+      "<p>Après avoir ajouté des routes dans <code>openapi.yaml</code>, lancez <code>../../scripts/bwf sync</code> depuis <code>examples/canonical/</code> pour générer les fichiers manquants avec leur signature <code>action</code> typée. Dans <code>main.bend</code>, importez <code>./Gen/Routes.bend as GenRoutes</code> et passez <code>GenRoutes.endpoints(locale)</code> — BWF génère le routeur exhaustif en interne à la compilation et échoue si un fichier manque, est orphelin ou ne correspond pas à la signature :</p>\n" ++
+      "<pre><code data-language=\"bend\">import ./Gen/Routes.bend as GenRoutes\n" ++
       "\n" ++
       "Router.dispatch_with_form_theme(\n" ++
       "  ~Config.field_error,\n" ++
       "  body =&gt; default_layout(locale, body),\n" ++
       "  error_views(),\n" ++
-      "  Routes.endpoints(),\n" ++
+      "  GenRoutes.endpoints(locale),\n" ++
       "  config,\n" ++
       "  request)</code></pre>\n" ++
       "<p>Comme <code>GET /docs</code> expose le document OpenAPI compilé dans le routeur, la documentation interactive sur <code>http://127.0.0.1:18088/docs</code> reste toujours synchronisée avec le code :</p>\n" ++
@@ -598,9 +560,9 @@ def journal_fr() -> Book.Chapter:
       "<p>Voir <a href=\"/fr/chapitres/routage\">Routage</a> et <a href=\"/fr/chapitres/controleurs\">Contrôleurs et actions</a> pour la liste complète des extensions <code>x-bwf-*</code>.</p>"}},
 
     Book.Section{"feed", "4. Construire le flux d’articles", Html.Trusted{
-      "<p><code>GET /</code> appelle <code>routes/get.bend</code>. Une seule requête Typed SQL projette les colonnes dans le record généré <code>Api.ArticleView</code> — en calculant les drapeaux <code>following</code> et <code>favorited</code> du lecteur via <code>EXISTS</code> — et lit <code>LIMIT 11</code> lignes pour savoir s’il existe une page suivante sans requête <code>COUNT(*)</code> supplémentaire.</p>\n" ++
+      "<p><code>GET /</code> appelle <code>routes/get.bend</code>. Une seule requête Typed SQL projette les colonnes dans le record généré <code>GenApi.ArticleView</code> — en calculant les drapeaux <code>following</code> et <code>favorited</code> du lecteur via <code>EXISTS</code> — et lit <code>LIMIT 11</code> lignes pour savoir s’il existe une page suivante sans requête <code>COUNT(*)</code> supplémentaire.</p>\n" ++
       "<h3>Projection Typed SQL dans <code>routes/get.bend</code></h3>\n" ++
-      "<pre><code data-language=\"typedsql\">rows &lt;- sql as Api.ArticleView \"\"\"\n" ++
+      "<pre><code data-language=\"typedsql\">rows &lt;- sql as GenApi.ArticleView \"\"\"\n" ++
       "  SELECT a.slug AS \"article.slug\", a.title AS \"article.title\",\n" ++
       "    a.description AS \"article.description\", ''::text AS \"article.body\",\n" ++
       "    u.username AS \"article.author.username\",\n" ++
@@ -620,100 +582,62 @@ def journal_fr() -> Book.Chapter:
       "  ORDER BY a.created_at DESC, a.id DESC LIMIT 11 OFFSET ${offset}::bigint\n" ++
       "\"\"\"</code></pre>\n" ++
       "<ul>\n" ++
-      "<li>Les alias pointés comme <code>\"article.author.username\"</code> remplissent les champs imbriqués d’<code>Api.ArticleView</code> et sont vérifiés contre PostgreSQL à la compilation.</li>\n" ++
+      "<li>Les alias pointés comme <code>\"article.author.username\"</code> remplissent les champs imbriqués d’<code>GenApi.ArticleView</code> et sont vérifiés contre PostgreSQL à la compilation.</li>\n" ++
       "<li>Quand <code>${viewer}</code> vaut <code>None{}</code> (visiteur non connecté), PostgreSQL reçoit <code>NULL</code> et les deux expressions <code>EXISTS</code> renvoient <code>false</code>.</li>\n" ++
-      "<li>Lors d’une pagination htmx (<code>fragment = True{}</code>), l’action renvoie <code>Api.Feed200Fragment{Feed.list(...)}</code> et évite la requête des tags populaires.</li>\n" ++
+      "<li>Lors d’une pagination htmx (<code>fragment = True{}</code>), l’action renvoie <code>GenApi.Feed200Fragment{Feed.list(...)}</code> et évite la requête des tags populaires.</li>\n" ++
       "</ul>\n" ++
       "<h3>Cartes et URLs vérifiées dans <code>routes/Feed.bend</code></h3>\n" ++
-      "<pre><code data-language=\"bend\">def article_link(result: Result&lt;&amp;2, &amp;2, String, Api.ArticleSlug&gt;, title: String) -&gt; Html.Html:\n" ++
+      "<pre><code data-language=\"bend\">def article_link(result: Result&lt;&amp;2, &amp;2, String, GenApi.ArticleSlug&gt;, title: String) -&gt; Html.Html:\n" ++
       "  match result:\n" ++
       "    case Done{slug}: &lt;a href={url(\"/article/{slug}\")}&gt;{title}&lt;/a&gt;\n" ++
       "    case Fail{_}: &lt;span&gt;{title}&lt;/span&gt;\n" ++
       "\n" ++
-      "def card(article: Api.ArticleView, signed_in: Bool) -&gt; Html.Html:\n" ++
-      "  Api.ArticleView{Api.Article{+slug, title, description, _,\n" ++
-      "    Api.ArticleAuthor{username, _}, tags, favorites_count, favorited}, published, _} = article\n" ++
+      "def card(article: GenApi.ArticleView, signed_in: Bool) -&gt; Html.Html:\n" ++
+      "  GenApi.ArticleView{GenApi.Article{+slug, title, description, _,\n" ++
+      "    GenApi.ArticleAuthor{username, _}, tags, favorites_count, favorited}, published, _} = article\n" ++
       "  &lt;article class=\"grid gap-2 py-4 wrap-anywhere\"&gt;\n" ++
       "    &lt;header class=\"flex flex-wrap items-center justify-between gap-2 text-sm text-(--ui-muted-foreground)\"&gt;\n" ++
       "      &lt;div&gt;{author(username)}&lt;small class=\"ms-2\"&gt;{published}&lt;/small&gt;&lt;/div&gt;\n" ++
-      "      {favorite_article(Api.make_ArticleSlug(slug),\n" ++
-      "        Api.encode_ArticleFavoritesCount(favorites_count), favorited, signed_in)}\n" ++
+      "      {favorite_article(GenApi.make_ArticleSlug(slug),\n" ++
+      "        GenApi.encode_ArticleFavoritesCount(favorites_count), favorited, signed_in)}\n" ++
       "    &lt;/header&gt;\n" ++
       "    &lt;section&gt;\n" ++
-      "      &lt;h2 class=\"text-lg font-semibold\"&gt;{article_link(Api.make_ArticleSlug(slug), title)}&lt;/h2&gt;\n" ++
+      "      &lt;h2 class=\"text-lg font-semibold\"&gt;{article_link(GenApi.make_ArticleSlug(slug), title)}&lt;/h2&gt;\n" ++
       "      &lt;p&gt;{description}&lt;/p&gt;\n" ++
       "    &lt;/section&gt;\n" ++
       "    &lt;footer class=\"flex flex-wrap gap-2 empty:hidden\"&gt;{tag_links(tags)}&lt;/footer&gt;\n" ++
       "  &lt;/article&gt;\n" ++
       "\n" ++
-      "def list(destination: Api.Destination, +rows: List&lt;&amp;2, Api.ArticleView&gt;, signed_in: Bool, page: U32) -&gt; Html.Html:\n" ++
-      "  +more = Nat.is_gt(List.length(&amp;2, Api.ArticleView, rows), 10n)\n" ++
+      "def list(destination: GenApi.Destination, +rows: List&lt;&amp;2, GenApi.ArticleView&gt;, signed_in: Bool, page: U32) -&gt; Html.Html:\n" ++
+      "  +more = Nat.is_gt(List.length(&amp;2, GenApi.ArticleView, rows), 10n)\n" ++
       "  &lt;div id=\"article-feed\"&gt;{entries(rows, signed_in)}{pagination(destination, page, more)}&lt;/div&gt;</code></pre>\n" ++
       "<p><code>url(\"/article/{slug}\")</code> est vérifié à la compilation contre <code>openapi.yaml</code> : renommer le chemin ou passer un mauvais type de paramètre déclenche une erreur du compilateur. Voir <a href=\"/fr/chapitres/sql-type\">Typed SQL</a>, <a href=\"/fr/chapitres/vues-html\">Vues et HTML</a> et <a href=\"/fr/chapitres/pagination\">Pagination</a>.</p>"}},
 
     Book.Section{"accounts", "5. Comptes et validation en ligne", Html.Trusted{
       "<p>Pour tester l’application en direct, créez deux comptes dans deux fenêtres séparées (ou une fenêtre normale et une fenêtre privée) : <code>camille</code> (<code>camille@example.test</code>) et <code>lou</code> (<code>lou@example.test</code>), avec un mot de passe d’au moins 8 caractères. Chaque formulaire <code>POST</code> reçoit automatiquement un jeton CSRF lié à la session.</p>\n" ++
+      "<p>Après avoir créé le compte <code>camille</code>, saisissez ce nom dans une fenêtre privée. Attendez 400 ms. Seul le nom est vérifié. Remplacez-le par <code>lou</code> pour voir le message de disponibilité.</p>\n" ++
+      "<figure class=\"guide-shot\"><img src=\"/static/guide-journal/register-preview.png\" alt=\"Journal affiche Username already taken sous camille alors que les autres champs sont vides\" loading=\"lazy\" /><figcaption>Le fragment HTML 200 met à jour le message du nom avant la soumission.</figcaption></figure>\n" ++
       "<h3>Valider, hacher et connecter (<code>routes/register/post.bend</code>)</h3>\n" ++
-      "<pre><code data-language=\"bend\">def registered(result: Sql.Outcome(Maybe&lt;&amp;2, Sql.Id&lt;\"users\"&gt;&gt;), context: Controller.Context) -&gt; IO(Api.RegisterResponse):\n" ++
-      "  match result:\n" ++
-      "    case Fail{_}:\n" ++
-      "      do IO&lt;Api.RegisterResponse&gt;: return Api.Register500{\"Request failed\"}\n" ++
-      "    case Done{Some{Sql.Id{id}}}:\n" ++
-      "      do IO&lt;Api.RegisterResponse&gt;:\n" ++
-      "        return Api.Register303{Contract.SignIn{context, id, Api.target_home(None{}, None{}, None{})}}\n" ++
-      "    case Done{None{}}:\n" ++
-      "      do IO&lt;Api.RegisterResponse&gt;:\n" ++
-      "        return Api.Register409{\"Username or email is already in use\"}\n" ++
-      "\n" ++
-      "def store_account(result: Result&lt;&amp;1, &amp;1, U32 &amp; String, String&gt;, context: Controller.Context, username: String, email: String) -&gt; IO(Api.RegisterResponse):\n" ++
-      "  match result:\n" ++
-      "    case Fail{_}:\n" ++
-      "      do IO&lt;Api.RegisterResponse&gt;: return Api.Register500{\"Request failed\"}\n" ++
-      "    case Done{hash}:\n" ++
-      "      do IO&lt;Api.RegisterResponse&gt;:\n" ++
-      "        row &lt;- sql \"\"\"\n" ++
-      "          INSERT INTO users (username, email, password_hash)\n" ++
-      "          VALUES (${username}, ${email}, ${hash})\n" ++
-      "          ON CONFLICT DO NOTHING RETURNING id\n" ++
-      "        \"\"\"\n" ++
-      "        registered(row, context)\n" ++
-      "\n" ++
-      "def register_valid(state: Form.State&lt;Api.Registration&gt;, fragment: Bool, context: Controller.Context) -&gt; IO(Api.RegisterResponse):\n" ++
-      "  match state:\n" ++
-      "    case Form.State{Api.Registration{username, email, password}, Nil{}}:\n" ++
-      "      do IO&lt;Api.RegisterResponse&gt;:\n" ++
-      "        hash : Result&lt;&amp;1, &amp;1, U32 &amp; String, String&gt; &lt;- Auth.hash(password)\n" ++
-      "        store_account(hash, context, String.trim(username), Validation.normalize_email(email))\n" ++
-      "    case invalid:\n" ++
-      "      do IO&lt;Api.RegisterResponse&gt;:\n" ++
-      "        return rejected(fragment, Register.registration_form(invalid))\n" ++
-      "\n" ++
-      "def action(context: Controller.Context, fragment: Bool, input: Api.Registration) -&gt; IO(Api.RegisterResponse):\n" ++
-      "  Api.Registration{+name, +address, +password} = input\n" ++
-      "  errors = List.concat(&amp;2, Form.FieldError&lt;Api.Registration&gt;, [\n" ++
-      "    error_when(Validation.valid_username(String.trim(name)), Api.RegistrationFieldUsername{}, \"Enter a valid username\"),\n" ++
-      "    error_when(Validation.valid_email(Validation.normalize_email(address)), Api.RegistrationFieldEmail{}, \"Enter a valid email address\"),\n" ++
-      "    error_when(Validation.valid_password(password), Api.RegistrationFieldPassword{}, \"Use a password of 8 to 256 characters\")])\n" ++
-      "  register_valid(Form.State{Api.Registration{name, address, password}, errors}, fragment, context)</code></pre>\n" ++
-      "<h3>Afficher les erreurs de champ dans <code>routes/register/get.bend</code></h3>\n" ++
-      "<p><code>Form.render</code> réécrit l’arbre HTML pour attacher <code>aria-invalid</code> et le message d’erreur au champ <code>name=\"...\"</code> correspondant tout en conservant le nom d’utilisateur et l’adresse e-mail saisis :</p>\n" ++
-      "<pre><code data-language=\"bend\">def registration_form(state: Form.State&lt;Api.Registration&gt;) -&gt; Html.Html:\n" ++
-      "  Form.render(~Api.Registration, state, registration_fields)</code></pre>\n" ++
+      "<pre><code data-language=\"bend\">def validate(context: Controller.Context, input: GenApi.RegisterInput) -&gt; IO(GenApi.RegisterValidation(Account.BusinessError)):\n  GenApi.fields_Register(~Account.BusinessError,input,Account.username,Account.email,Form.keep(~GenApi.NewPassword,~Empty))\n\ndef action(context: Controller.Context, account: GenApi.Registration) -&gt; IO(GenApi.RegisterResult(Account.BusinessError)):\n  GenApi.Registration{name,email,password} = account\n  do IO&lt;GenApi.RegisterResult(Account.BusinessError)&gt;:\n    hash : Result&lt;&amp;1,&amp;1,U32 &amp; String,String&gt; &lt;- Auth.hash(GenApi.encode_NewPassword(password))\n    store_account(hash,context,GenApi.encode_AccountUsername(name),GenApi.encode_Email(email))</code></pre>\n" ++
+
+      "<p>Saisissez un nom. Le navigateur envoie <code>BWF-Validate: username</code> sur <code>POST /register</code>. La vue renvoie le formulaire et <code>hx-select</code> en extrait le message. À la soumission, BWF rappelle <code>validate</code> avant <code>action</code>.</p>\n" ++
+      "<pre><code data-language=\"bend\">def username_feedback(locale: GenMessages.Locale, status: Form.Status&lt;GenApi.AccountUsernameError, Account.UsernameError&gt;) -&gt; Html.Html:\n  match status:\n    case Form.Unseen{}: &lt;&gt;&lt;/&gt;\n    case Form.Passed{}: &lt;span class=\"text-sm text-muted-foreground\"&gt;{GenMessages.username_available(locale)}&lt;/span&gt;\n    case Form.Failed{reason}:\n      &lt;ui-field-error id=\"error-username\" data-slot=\"field-error\" data-bwf-error-for=\"username\" match=\"true\" role=\"alert\"&gt;\n        &lt;strong&gt;{GenMessages.translate(locale, username_message(reason))}&lt;/strong&gt;\n      &lt;/ui-field-error&gt;</code></pre>\n" ++
+
       "<figure class=\"guide-shot\">\n" ++
       "  <img src=\"/static/guide-journal/register-error.png\" alt=\"Formulaire d’inscription renvoyant un code 422 avec message d’erreur en ligne sous le champ Password\" loading=\"lazy\" />\n" ++
-      "  <figcaption>Réponse <code>422 Unprocessable Content</code> sur <code>POST /register</code> : le nom et l’e-mail restent remplis pendant que <code>Form.render</code> signale l’erreur sous le mot de passe.</figcaption>\n" ++
+      "<figcaption>Pour ce test, les contrôles du navigateur sont désactivés afin que le serveur reçoive un mot de passe trop court. La réponse 422 conserve le nom et l’adresse. Le mot de passe reste dans le navigateur.</figcaption>\n" ++
       "</figure>\n" ++
       "<ul>\n" ++
-      "<li><code>Auth.hash(password)</code> hache le mot de passe en <code>scrypt</code> salé avant toute écriture PostgreSQL.</li>\n" ++
-      "<li><code>ON CONFLICT DO NOTHING RETURNING id</code> transforme un doublon de nom ou d’e-mail en <code>Done{None{}}</code> et HTTP <code>409</code> sans condition de course.</li>\n" ++
+      "<li><code>Auth.hash(GenApi.encode_NewPassword(password))</code> hache le mot de passe en <code>scrypt</code> salé avant toute écriture PostgreSQL.</li>\n" ++
+      "<li><code>ON CONFLICT DO NOTHING RETURNING id</code> transforme un doublon de nom ou d’e-mail en <code>Done{None{}}</code> et permet de renvoyer une erreur traduite sur le champ en HTTP <code>422</code>.</li>\n" ++
       "<li><code>Contract.SignIn</code> fait tourner le cookie de session dans <code>bwf_sessions</code> et redirige en <code>303 See Other</code>. Voir <a href=\"/fr/chapitres/authentification\">Authentification</a>, <a href=\"/fr/chapitres/validation\">Validation</a> et <a href=\"/fr/chapitres/sessions\">Sessions</a>.</li>\n" ++
       "</ul>"}},
 
     Book.Section{"articles", "6. Publier et modifier des articles", Html.Trusted{
       "<p>La publication d’un article (<code>POST /articles</code>) et son édition (<code>POST /editor/{slug}</code>) déclarent toutes deux <code>x-bwf-access: signed-in</code> dans <code>openapi.yaml</code>. BWF vérifie la session avant d’appeler le contrôleur et transmet un <code>Controller.SignedIn</code> typé contenant l’identifiant de l’utilisateur connecté.</p>\n" ++
       "<h3>Formulaire d’édition partagé dans <code>routes/editor/get.bend</code></h3>\n" ++
-      "<p>Un seul formulaire HTML gère la création et la modification en choisissant l’URL typée d’<code>action</code> selon <code>Maybe&lt;&amp;2, Api.ArticleSlug&gt;</code> :</p>\n" ++
-      "<pre><code data-language=\"bend\">def form(article: Maybe&lt;&amp;2, Api.ArticleSlug&gt;, title: String, description: String, body: String, tags: String) -&gt; Html.Html:\n" ++
+      "<p>Un seul formulaire HTML gère la création et la modification en choisissant l’URL typée d’<code>action</code> selon <code>Maybe&lt;&amp;2, GenApi.ArticleSlug&gt;</code> :</p>\n" ++
+      "<pre><code data-language=\"bend\">def form(article: Maybe&lt;&amp;2, GenApi.ArticleSlug&gt;, title: String, description: String, body: String, tags: String) -&gt; Html.Html:\n" ++
       "  match article:\n" ++
       "    case None{}:\n" ++
       "      &lt;form data-bwf-form-error=\"journal-form-error\" method=\"post\" action={url(\"/articles\")}&gt;\n" ++
@@ -728,16 +652,16 @@ def journal_fr() -> Book.Chapter:
       "  <figcaption>L’éditeur d’article sur <code>/editor</code> rempli avec un brouillon Markdown et des tags séparés par des virgules.</figcaption>\n" ++
       "</figure>\n" ++
       "<h3>Insérer et rediriger avec un type vérifié (<code>routes/articles/post.bend</code>)</h3>\n" ++
-      "<pre><code data-language=\"typedsql\">def publish(prepared: Maybe&lt;&amp;2, Api.ArticleForm&gt;, context: Controller.SignedIn, format: Accept.Representation) -&gt; IO(Api.ArticlePublicationResponse&lt;format&gt;):\n" ++
+      "<pre><code data-language=\"typedsql\">def publish(prepared: Maybe&lt;&amp;2, GenApi.ArticleForm&gt;, context: Controller.SignedIn, format: Accept.Representation) -&gt; IO(GenApi.ArticlePublicationResponse&lt;format&gt;):\n" ++
       "  match prepared:\n" ++
       "    case None{}:\n" ++
-      "      do IO&lt;Api.ArticlePublicationResponse&lt;format&gt;&gt;:\n" ++
-      "        return Api.ArticlePublication422{\"Title, description and body are required and must fit their length limits\"}\n" ++
-      "    case Some{Api.ArticleForm{+title, description, body, topics}}:\n" ++
+      "      do IO&lt;GenApi.ArticlePublicationResponse&lt;format&gt;&gt;:\n" ++
+      "        return GenApi.ArticlePublication422{\"Title, description and body are required and must fit their length limits\"}\n" ++
+      "    case Some{GenApi.ArticleForm{+title, description, body, topics}}:\n" ++
       "      Controller.SignedIn{_, raw_user, _} = context\n" ++
       "      +author = {Sql.Id{raw_user} : Sql.Id&lt;\"users\"&gt;}\n" ++
       "      tags = Text.value_or(topics, \"\")\n" ++
-      "      do IO&lt;Api.ArticlePublicationResponse&lt;format&gt;&gt;:\n" ++
+      "      do IO&lt;GenApi.ArticlePublicationResponse&lt;format&gt;&gt;:\n" ++
       "        article &lt;- sql \"\"\"\n" ++
       "          INSERT INTO articles (slug, author_id, title, description, body, tags)\n" ++
       "          VALUES (journal_slug(${title}), ${author}, ${title}, ${description}, ${body}, journal_tags(${tags}))\n" ++
@@ -745,9 +669,9 @@ def journal_fr() -> Book.Chapter:
       "        \"\"\"\n" ++
       "        return article_saved(format, article)\n" ++
       "\n" ++
-      "def action(context: Controller.SignedIn, format: Accept.Representation, input: Api.ArticleForm) -&gt; IO(Api.ArticlePublicationResponse&lt;format&gt;):\n" ++
+      "def action(context: Controller.SignedIn, format: Accept.Representation, input: GenApi.ArticleForm) -&gt; IO(GenApi.ArticlePublicationResponse&lt;format&gt;):\n" ++
       "  publish(Draft.prepare(input), context, format)</code></pre>\n" ++
-      "<p>Pour les navigateurs (<code>Accept.Html{}</code>), <code>article_saved</code> renvoie <code>Api.ArticlePublication303{Contract.To{Api.target_article(slug)}}</code>. Pour les clients JSON (<code>Accept.Json{}</code>), le même contrôleur renvoie <code>201 Created</code> avec <code>{\"slug\": \"...\"}</code>.</p>\n" ++
+      "<p>Pour les navigateurs (<code>Accept.Html{}</code>), <code>article_saved</code> renvoie <code>GenApi.ArticlePublication303{Contract.To{GenApi.target_article(slug)}}</code>. Pour les clients JSON (<code>Accept.Json{}</code>), le même contrôleur renvoie <code>201 Created</code> avec <code>{\"slug\": \"...\"}</code>.</p>\n" ++
       "<h3>Contrôler la propriété directement en SQL (<code>routes/editor/_slug/post.bend</code>)</h3>\n" ++
       "<p>Modifier un article ne change jamais son slug et vérifie l’auteur directement dans la clause <code>WHERE</code>, sans lecture préalable séparée :</p>\n" ++
       "<pre><code data-language=\"typedsql\">article &lt;- sql \"\"\"\n" ++
@@ -756,42 +680,42 @@ def journal_fr() -> Book.Chapter:
       "  WHERE slug = ${slug} AND author_id = ${author}\n" ++
       "  RETURNING slug\n" ++
       "\"\"\"</code></pre>\n" ++
-      "<p>Si un autre utilisateur connecté soumet <code>/editor/{slug}</code>, aucune ligne n’est mise à jour et <code>article_saved</code> renvoie <code>Api.ArticleWrite404</code>. Voir <a href=\"/fr/chapitres/autorisation#sql-write\">Autorisation</a> et <a href=\"/fr/chapitres/formulaires\">Formulaires</a>.</p>"}},
+      "<p>Si un autre utilisateur connecté soumet <code>/editor/{slug}</code>, aucune ligne n’est mise à jour et <code>article_saved</code> renvoie <code>GenApi.ArticleWrite404</code>. Voir <a href=\"/fr/chapitres/autorisation#sql-write\">Autorisation</a> et <a href=\"/fr/chapitres/formulaires\">Formulaires</a>.</p>"}},
 
     Book.Section{"live", "7. Commentaires, Markdown et Auto Refresh en direct", Html.Trusted{
       "<p>La page article (<code>GET /article/{slug}</code>) combine trois mécanismes BWF : <code>Action.run</code> pour court-circuiter les erreurs <code>404</code>/<code>500</code>, le rendu Markdown dans le navigateur et <strong>Auto Refresh</strong> piloté par PostgreSQL pour synchroniser commentaires, éditions et favoris sans effacer un brouillon en cours de saisie.</p>\n" ++
       "<h3>Filtre de rafraîchissement typé dans <code>routes/article/_slug/get.bend</code></h3>\n" ++
       "<pre><code data-language=\"bend\">def should_refresh(address: String, article: Sql.Id&lt;\"articles\"&gt;,\n" ++
-      "                   articles: Db.change_list(Db.table.Article{}),\n" ++
-      "                   comments: Db.change_list(Db.table.ArticleComment{}),\n" ++
-      "                   favorites: Db.change_list(Db.table.ArticleFavorite{}),\n" ++
-      "                   users: Db.change_list(Db.table.User{}),\n" ++
-      "                   follows: Db.change_list(Db.table.Follow{})) -&gt; Bool:\n" ++
+      "                   articles: GenDb.change_list(GenDb.table.Article{}),\n" ++
+      "                   comments: GenDb.change_list(GenDb.table.ArticleComment{}),\n" ++
+      "                   favorites: GenDb.change_list(GenDb.table.ArticleFavorite{}),\n" ++
+      "                   users: GenDb.change_list(GenDb.table.User{}),\n" ++
+      "                   follows: GenDb.change_list(GenDb.table.Follow{})) -&gt; Bool:\n" ++
       "  match favorites users follows:\n" ++
       "    case Nil{} Nil{} Nil{}:\n" ++
-      "      Db.any_change(~Db.table.Article{}, ~String, ~matches_address, address, articles) ||\n" ++
-      "        Db.any_change(~Db.table.ArticleComment{}, ~Sql.Id&lt;\"articles\"&gt;, ~comment_matches, article, comments)\n" ++
+      "      GenDb.any_change(~GenDb.table.Article{}, ~String, ~matches_address, address, articles) ||\n" ++
+      "        GenDb.any_change(~GenDb.table.ArticleComment{}, ~Sql.Id&lt;\"articles\"&gt;, ~comment_matches, article, comments)\n" ++
       "    case _ _ _: True{}\n" ++
       "\n" ++
       "def article_filter(address: String, article: Sql.Id&lt;\"articles\"&gt;) -&gt; Refresh.Filter:\n" ++
-      "  Db.watch_lists([Db.table.Article{}, Db.table.ArticleComment{},\n" ++
-      "    Db.table.ArticleFavorite{}, Db.table.User{}, Db.table.Follow{}],\n" ++
+      "  GenDb.watch_lists([GenDb.table.Article{}, GenDb.table.ArticleComment{},\n" ++
+      "    GenDb.table.ArticleFavorite{}, GenDb.table.User{}, GenDb.table.Follow{}],\n" ++
       "    should_refresh(address, article))\n" ++
       "\n" ++
-      "def html(context: Controller.Context, +address: String) -&gt; IO(Api.ArticlePageResponse&lt;Accept.Html{}&gt;):\n" ++
-      "  Action.run(Api.ArticlePageResponse&lt;Accept.Html{}&gt;,\n" ++
-      "    do Action.Task&lt;Api.ArticlePageResponse&lt;Accept.Html{}&gt;, Api.ArticlePageResponse&lt;Accept.Html{}&gt;&gt;:\n" ++
-      "      id : Sql.Id&lt;\"articles\"&gt; &lt;- Api.require_ArticlePage(Accept.Html{}, Sql.Id&lt;\"articles\"&gt;,\n" ++
+      "def html(context: Controller.Context, +address: String) -&gt; IO(GenApi.ArticlePageResponse&lt;Accept.Html{}&gt;):\n" ++
+      "  Action.run(GenApi.ArticlePageResponse&lt;Accept.Html{}&gt;,\n" ++
+      "    do Action.Task&lt;GenApi.ArticlePageResponse&lt;Accept.Html{}&gt;, GenApi.ArticlePageResponse&lt;Accept.Html{}&gt;&gt;:\n" ++
+      "      id : Sql.Id&lt;\"articles\"&gt; &lt;- GenApi.require_ArticlePage(Accept.Html{}, Sql.Id&lt;\"articles\"&gt;,\n" ++
       "        do IO&lt;Sql.Outcome(Maybe&lt;&amp;2, Sql.Id&lt;\"articles\"&gt;&gt;)&gt;:\n" ++
       "          result &lt;- sql \"\"\"\n" ++
       "            SELECT id FROM articles WHERE slug = ${address} OR legacy_id = ${address} OR id::text = ${address}\n" ++
       "            ORDER BY (slug = ${address}) DESC LIMIT 1\n" ++
       "          \"\"\"\n" ++
       "          return result)\n" ++
-      "      Action.Task{do IO&lt;Result&lt;&amp;1, &amp;1, Api.ArticlePageResponse&lt;Accept.Html{}&gt;, Api.ArticlePageResponse&lt;Accept.Html{}&gt;&gt;&gt;:\n" ++
-      "        reply : Api.ArticlePageResponse&lt;Accept.Html{}&gt; &lt;- Live.autoRefreshWith(\n" ++
-      "          Api.ArticlePageResponse&lt;Accept.Html{}&gt;, article_filter(address, id),\n" ++
-      "          Api.ArticlePageUnchanged{}, load(context, Accept.Html{}, address))\n" ++
+      "      Action.Task{do IO&lt;Result&lt;&amp;1, &amp;1, GenApi.ArticlePageResponse&lt;Accept.Html{}&gt;, GenApi.ArticlePageResponse&lt;Accept.Html{}&gt;&gt;&gt;:\n" ++
+      "        reply : GenApi.ArticlePageResponse&lt;Accept.Html{}&gt; &lt;- Live.autoRefreshWith(\n" ++
+      "          GenApi.ArticlePageResponse&lt;Accept.Html{}&gt;, article_filter(address, id),\n" ++
+      "          GenApi.ArticlePageUnchanged{}, load(context, Accept.Html{}, address))\n" ++
       "        return Done{reply}})</code></pre>\n" ++
       "<h3>Corps Markdown et formulaire htmx dans <code>routes/article/_slug/get.bend</code></h3>\n" ++
       "<pre><code data-language=\"bend\">&lt;div class=\"prose prose-neutral dark:prose-invert whitespace-pre-wrap wrap-anywhere\"\n" ++
@@ -840,12 +764,12 @@ def journal_fr() -> Book.Chapter:
       "  \"favorited\": false\n" ++
       "}</code></pre>\n" ++
       "<h3>Exposer des opérations en outils MCP</h3>\n" ++
-      "<p>Les opérations marquées <code>x-bwf-mcp: true</code> dans <code>openapi.yaml</code> (<code>GET /article/{slug}</code>, <code>QUERY /articles</code> et <code>POST /articles</code>) sont compilées automatiquement en outils Model Context Protocol et montées par <code>Routes.endpoints()</code> dans <code>main.bend</code> :</p>\n" ++
+      "<p>Les opérations marquées <code>x-bwf-mcp: true</code> dans <code>openapi.yaml</code> (<code>GET /article/{slug}</code>, <code>QUERY /articles</code> et <code>POST /articles</code>) sont compilées automatiquement en outils Model Context Protocol et montées par <code>GenRoutes.endpoints(locale)</code> dans <code>main.bend</code> :</p>\n" ++
       "<pre><code data-language=\"bend\">Router.dispatch_with_form_theme(\n" ++
       "  ~Config.field_error,\n" ++
       "  body =&gt; default_layout(locale, body),\n" ++
       "  error_views(),\n" ++
-      "  Routes.endpoints(),\n" ++
+      "  GenRoutes.endpoints(locale),\n" ++
       "  config,\n" ++
       "  request)</code></pre>\n" ++
       "<p>Tout client MCP découvre les schémas d’outils du Journal et exécute exactement les mêmes contrôleurs typés, avec les mêmes règles de validation et de session qu’en HTTP. Suite : lisez <a href=\"/fr/chapitres/architecture\">Architecture</a> pour la vue d’ensemble, <a href=\"/fr/chapitres/json\">API JSON et MCP</a> pour le transport MCP, ou <a href=\"/fr/chapitres/deploiement\">Déploiement</a> pour livrer un binaire autonome.</p>"}}

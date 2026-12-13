@@ -2,14 +2,14 @@ import Base
 import ../http/Text.bend as Text
 
 type Html is Data:
-  Text{value: String}
+  BwfTextNode{value: String}
   Element{tag: String, attrs: List<&2, Text.Field>, children: List<&2, Html>}
   Void{tag: String, attrs: List<&2, Text.Field>}
   Fragment{children: List<&2, Html>}
   Trusted{value: String}
 
 type ControlRule is Data:
-  ControlRule{name: String, boolean: Bool, min_chars: String, max_chars: String, minimum: String, maximum: String}
+  ControlRule{name: String, present: Bool, boolean: Bool, min_chars: String, max_chars: String, minimum: String, maximum: String}
 
 def control_attribute(fields: List<&2,Text.Field>, +key: String) -> Maybe<&2,String>:
   match fields:
@@ -44,8 +44,10 @@ def apply_rule(+tag: String, +fields: List<&2,Text.Field>, +kind: String, boolea
 def control_rules(rules: List<&2,ControlRule>, +name: String, +tag: String, +fields: List<&2,Text.Field>) -> List<&2,Text.Field>:
   match rules:
     case Nil{}: fields
-    case ControlRule{key,boolean,lo,hi,minimum,maximum} <> rest:
-      Text.choose(List<&2,Text.Field>,String.eq(key,name),apply_rule(tag,fields,String.to_lower(Text.value_or(control_attribute(fields,"type"),"text")),boolean,lo,hi,minimum,maximum),control_rules(rest,name,tag,fields))
+    case ControlRule{key,present,boolean,+lo,hi,minimum,maximum} <> rest:
+      required = present && Bool.not(String.is_empty(lo) || String.eq(lo,"0")) && (String.eq(tag,"textarea") || String.eq(tag,"input"))
+      attrs = Text.choose(List<&2,Text.Field>,required,default_attr(fields,"required","required"),fields)
+      Text.choose(List<&2,Text.Field>,String.eq(key,name),apply_rule(tag,attrs,String.to_lower(Text.value_or(control_attribute(fields,"type"),"text")),boolean,lo,hi,minimum,maximum),control_rules(rest,name,tag,fields))
 
 def form_attrs(+rules: List<&2,ControlRule>, +owner: String, +tag: String, +fields: List<&2,Text.Field>) -> List<&2,Text.Field>:
   +name = Text.value_or(control_attribute(fields,"name"),"")
@@ -97,7 +99,7 @@ def attrs(xs: List<&2, Text.Field>) -> String:
 def render_all(xs: List<&2, Html>) -> String:
   match xs:
     case Nil{}: ""
-    case Text{value} <> rest: escape(value) ++ render_all(rest)
+    case BwfTextNode{value} <> rest: escape(value) ++ render_all(rest)
     case Trusted{value} <> rest: value ++ render_all(rest)
     case Fragment{children} <> rest: render_all(children) ++ render_all(rest)
     case Void{+tag, attributes} <> rest:
@@ -123,9 +125,9 @@ def document_nodes(nodes: List<&2, Html>) -> List<&2, Html>:
     case Trusted{+text} <> rest:
       +tail = document_nodes(rest)
       Text.choose(List<&2, Html>, String.eq(String.to_lower(String.trim(text)), doctype()), tail, Trusted{text} <> tail)
-    case Text{+text} <> rest:
+    case BwfTextNode{+text} <> rest:
       +tail = document_nodes(rest)
-      Text.choose(List<&2, Html>, String.is_empty(String.trim(text)), tail, Text{text} <> tail)
+      Text.choose(List<&2, Html>, String.is_empty(String.trim(text)), tail, BwfTextNode{text} <> tail)
     case node <> rest: node <> document_nodes(rest)
 
 def document(html: Html) -> Html:
@@ -201,5 +203,5 @@ def script_module(url: String) -> Html:
 
 def page(title: String, body: List<&2, Html>) -> Html:
   Fragment{[Trusted{doctype()}, Element{"html", [Text.Field{"lang", "en"}], [
-    Element{"head", [], [Void{"meta", [Text.Field{"charset", "utf-8"}]}, Void{"meta", [Text.Field{"name", "viewport"}, Text.Field{"content", "width=device-width, initial-scale=1"}]}, Element{"title", [], [Text{title}]}]},
+    Element{"head", [], [Void{"meta", [Text.Field{"charset", "utf-8"}]}, Void{"meta", [Text.Field{"name", "viewport"}, Text.Field{"content", "width=device-width, initial-scale=1"}]}, Element{"title", [], [BwfTextNode{title}]}]},
     Element{"body", [], body}]}]}

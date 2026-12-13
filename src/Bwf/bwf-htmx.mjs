@@ -11,6 +11,7 @@ function contractIssue(form, submitter) {
     const values = fields.getAll(name);
     if (rule.present && !values.length) return [name, `Missing ${name}.`];
     if (rule.type !== 'array' && values.length > 1) return [name, `Supply one value for ${name}.`];
+    if (rule.blankIsAbsent && values[0] === '') continue;
     const spec = rule.type === 'array' ? rule.items : rule;
     for (const value of values) {
       if (typeof value !== 'string') return [name, 'This form accepts text values.'];
@@ -101,6 +102,7 @@ function syncValidity(from, to) {
 }
 
 function clearFieldError(form, error) {
+  error.closest('ui-field[data-bwf-field]')?.removeAttribute('invalid');
   for (const control of form.querySelectorAll('[data-bwf-invalid]')) {
     if (control.dataset.bwfInvalid !== error.id) continue;
     const help = (control.getAttribute('aria-describedby') || '').split(/\s+/).filter(id => id && id !== error.id);
@@ -111,7 +113,8 @@ function clearFieldError(form, error) {
     delete control.dataset.bwfInvalid;
     delete control.dataset.bwfOriginalInvalid;
   }
-  if (error.hasAttribute('data-bwf-field-error')) {
+  if (error.matches('ui-field-error')) error.remove();
+  else if (error.hasAttribute('data-bwf-field-error')) {
     error.replaceChildren();
     error.hidden = true;
     error.removeAttribute('role');
@@ -204,7 +207,32 @@ document.addEventListener('htmx:historyCacheMissLoad', ({detail}) => {
   if (detail.historyElt === document.body) applyPageLayout(detail.response);
 });
 
+// A preview only owns its target until another request or a final submit takes over.
+const previews = new WeakMap();
+
+function previewIsCurrent({requestConfig, target, xhr, shouldSwap}) {
+  const {form, names, targets} = requestConfig.bwfPreview;
+  if (!form.isConnected || previews.get(form) !== targets || targets.get(target) !== xhr) return false;
+  const current = new FormData(form);
+  const submitted = requestConfig.formData;
+  const fields = names ?? new Set([...submitted.keys(), ...current.keys()]);
+  for (const name of fields) {
+    const previous = submitted.getAll(name);
+    const now = current.getAll(name);
+    if (previous.length !== now.length || previous.some((value, i) => value !== now[i])) return false;
+  }
+  if (!shouldSwap || xhr.status !== 200) return true;
+  for (const error of form.querySelectorAll('[data-bwf-error-for]')) {
+    if (fields.has(error.dataset.bwfErrorFor)) clearFieldError(form, error);
+  }
+  return true;
+}
+
 document.addEventListener('htmx:beforeSwap', ({ detail }) => {
+  if (detail.requestConfig?.bwfPreview && !previewIsCurrent(detail)) {
+    detail.shouldSwap = false;
+    return;
+  }
   swapValidationForm(detail);
   const { boosted, requestConfig, target, xhr } = detail;
   if (!boosted || requestConfig.verb !== 'get' || target !== document.body || !detail.isError) return;
@@ -215,6 +243,27 @@ document.addEventListener('htmx:beforeSwap', ({ detail }) => {
     detail.serverResponse = message.outerHTML;
   }
   if (mediaType === 'text/html' || mediaType === 'text/plain') detail.shouldSwap = true;
+});
+
+// hx-select can replace just the message, leaving the original input in place.
+document.addEventListener('htmx:afterSwap', ({ detail: { requestConfig } }) => {
+  const preview = requestConfig?.bwfPreview;
+  if (!preview) return;
+  const {form, names} = preview;
+  for (const error of form.querySelectorAll('[data-bwf-error-for]')) {
+    const name = error.dataset.bwfErrorFor;
+    if (!error.id || (names && !names.has(name))) continue;
+    for (const control of form.elements) {
+      if (control.name !== name || control.type === 'hidden' || control.dataset.bwfInvalid === error.id) continue;
+      const ids = new Set((control.getAttribute('aria-describedby') || '').split(/\s+/).filter(Boolean));
+      ids.add(error.id);
+      control.dataset.bwfOriginalInvalid = control.getAttribute('aria-invalid') || '';
+      control.dataset.bwfInvalid = error.id;
+      control.setAttribute('aria-invalid', 'true');
+      control.setAttribute('aria-describedby', [...ids].join(' '));
+    }
+    error.closest('ui-field[data-bwf-field]')?.setAttribute('invalid', '');
+  }
 });
 
 // HTMX saves the outgoing page to history before swapping. Apply the new
@@ -249,7 +298,18 @@ document.addEventListener('htmx:configRequest', ({ detail }) => {
   if (token) detail.headers['X-CSRF-Token'] = token;
 });
 
-document.addEventListener('htmx:beforeRequest', ({ detail: { elt } }) => {
+document.addEventListener('htmx:beforeRequest', ({ detail: { elt, requestConfig, target, xhr } }) => {
+  const selection = requestConfig.headers['BWF-Validate'];
+  const form = elt.form || elt.closest('form');
+  if (selection && form) {
+    const targets = previews.get(form) ?? new WeakMap();
+    targets.set(target, xhr);
+    previews.set(form, targets);
+    const names = selection === '*' ? null : new Set(selection.split(',').map(name => name.trim()));
+    requestConfig.bwfPreview = {form, names, targets};
+    return;
+  }
+  if (elt instanceof HTMLFormElement) previews.delete(elt);
   if (elt.matches('form[data-bwf-invalid-form]')) {
     for (const error of elt.querySelectorAll('[data-bwf-error-for]')) clearFieldError(elt, error);
     elt.removeAttribute('data-bwf-invalid-form');

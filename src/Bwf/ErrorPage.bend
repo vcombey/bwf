@@ -28,7 +28,7 @@ def message(error: Error) -> String:
 def view_or_default(custom: Maybe<&2, Html.Html>, +title: String) -> Html.Html:
   match custom:
     case Some{custom_html}: custom_html
-    case None{}: Html.page(title, [Html.Element{"h1", [], [Html.Text{title}]}])
+    case None{}: Html.page(title, [Html.Element{"h1", [], [Html.BwfTextNode{title}]}])
 
 def view(views: Views, error: Error) -> Html.Html:
   Views{not_found, internal} = views

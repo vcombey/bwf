@@ -10,7 +10,7 @@ def help() -> String:
   "--entry PATH              Bend entry point\n--output PATH             Compiled artifact or static output directory\n" ++
   "--base-path PATH          Mount static URLs under a prefix, e.g. /bwf\n" ++
   "--target {js,native}      Compiler backend (dev and static default to js)\n--fresh                   Force native recompilation\n" ++
-  "--framework-package       Compile against the private Bend framework package\n--no-typecheck-cache      Use the stock compiler for development"
+  "--framework-package       Use the project-local Bend package cache\n--no-typecheck-cache      Use the stock compiler for development"
 
 def names() -> List<&2, String>:
   ["dev", "check", "build", "serve", "sync", "migrate", "test", "install-compiler", "guide", "static"]

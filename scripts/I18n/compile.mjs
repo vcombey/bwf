@@ -5,7 +5,7 @@ import { cardinalRules, categories, integerFormat } from './cldr.mjs';
 
 const types = new Map([['string', 'String'], ['integer', 'Nat']]);
 const identifier = /^[a-z][a-z0-9_]*$/;
-const reserved = new Set(['locale_code', 'locale_from_code', 'default_locale']);
+const reserved = new Set(['locale_code', 'locale_from_code', 'default_locale', 'translate', 'message_code']);
 const utf8 = new TextDecoder('utf-8', { fatal: true });
 
 function literal(value) {
@@ -195,9 +195,19 @@ function localeHelpers(locale) {
 
 function emitCatalog({ reference, locales }) {
   const functions = [];
+  const variants = [], render = [], codes = [];
+  const names = new Set(locales.map(locale => locale.id));
   for (const [key, { inputs }] of reference.messages) {
     const args = [...inputs].sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)
       .map(([name, type]) => '+arg_' + name + ': ' + types.get(type));
+    let name = key.replace(/(^|_)([a-z])/g, (_, prefix, letter) => letter.toUpperCase());
+    // A catalog key can have the same spelling as a locale, e.g. en.
+    while (names.has(name)) name = 'Message_' + name;
+    names.add(name);
+    const params = args.map(arg => arg.split(':')[0].slice(1));
+    variants.push('  ' + name + '{' + args.map(arg => arg.slice(1)).join(', ') + '}');
+    render.push('    case ' + name + '{' + params.join(', ') + '}: ' + key + '(' + ['locale', ...params].join(', ') + ')');
+    codes.push('    case ' + name + '{' + params.map(() => '_').join(', ') + '}: ' + literal(key));
     functions.push('def ' + key + '(' + ['locale: Locale', ...args].join(', ') + ') -> String:', '  match locale:');
     for (const locale of locales) {
       try {
@@ -230,6 +240,9 @@ function emitCatalog({ reference, locales }) {
     '    case False{}: no(Unit{})', '',
     ...(locales.some(locale => locale.format) ? [formatting] : []),
     ...locales.flatMap(localeHelpers), ...functions,
+    'type Message is Data:', ...variants, '',
+    'def translate(locale: Locale, message: Message) -> String:', '  match message:', ...render, '',
+    'def message_code(message: Message) -> String:', '  match message:', ...codes, '',
   ].join('\n');
 }
 

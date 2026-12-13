@@ -1,21 +1,22 @@
 import Base
-import ../../../../openapi.yaml as Api
-import Bwf.Contract as Contract
-import Bwf.Controller as Controller
-import Bwf.Sql as Sql
+import ../../../../Gen/Api.bend as GenApi
 
-def follow_response(result: Sql.Outcome(Sql.Integer), live: Bool, username: Api.Username) -> Api.SocialResponse:
+import bend-web-framework@0.1.0.0/Contract.bend as Contract
+import bend-web-framework@0.1.0.0/Controller.bend as Controller
+import bend-web-framework@0.1.0.0/Sql.bend as Sql
+
+def follow_response(result: Sql.Outcome(Sql.Integer), live: Bool, username: GenApi.Username) -> GenApi.SocialResponse:
   match result live:
-    case Fail{_} _: Api.Social500{"Request failed"}
-    case Done{_} True{}: Api.Social204{}
-    case Done{_} False{}: Api.Social303{Contract.To{Api.target_profile(username, None{})}}
+    case Fail{_} _: GenApi.Social500{"Request failed"}
+    case Done{_} True{}: GenApi.Social204{}
+    case Done{_} False{}: GenApi.Social303{Contract.To{GenApi.target_profile(username, None{})}}
 
-def action(context: Controller.SignedIn, live: Bool, username: Api.Username) -> IO(Api.SocialResponse):
+def action(context: Controller.SignedIn, live: Bool, username: GenApi.Username) -> IO(GenApi.SocialResponse):
   Controller.SignedIn{_, raw_user, _} = context
   +user = {Sql.Id{raw_user} : Sql.Id<"users">}
   +address = username
-  target = Api.encode_Username(address)
-  do IO<Api.SocialResponse>:
+  target = GenApi.encode_Username(address)
+  do IO<GenApi.SocialResponse>:
     result <- sql """
       DELETE FROM follows WHERE follower = ${user} AND followed = (SELECT id FROM users WHERE username = ${target})
     """

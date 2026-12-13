@@ -1,10 +1,10 @@
 import Base
 import ./service.json as Api
-import ../../../libs/http/Http.bend as Http
-import ../../../libs/http/Text.bend as Text
-import ../../../libs/json/Json.bend as Json
-import ../../../src/Bwf/Controller.bend as Controller
-import ../../../src/Bwf/Router.bend as Router
+import bend-web-framework@0.1.0.0/Http.bend as Http
+import bend-web-framework@0.1.0.0/Text.bend as Text
+import bend-web-framework@0.1.0.0/Json.bend as Json
+import bend-web-framework@0.1.0.0/Controller.bend as Controller
+import bend-web-framework@0.1.0.0/Router.bend as Router
 
 def view(config: Controller.Config) -> IO(Api.ViewResponse):
   IO.pure(Api.ViewResponse, Api.View200{"ready"})

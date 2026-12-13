@@ -23,7 +23,7 @@ def journal_input(+path: String) -> Bool:
     List.contains(~String, ~String.eq, ["scripts/bwf", "scripts/bwf-compile", "scripts/dev-cc", "scripts/bend-tool", "scripts/bwf-migrate", "scripts/install-bend"], path)
 
 def relative_import(roots: List<&2, String>, directory: String, +name: String, journal: Bool) -> IO(Bool):
-  Lex.select(IO(Bool), String.eq(name, "Base") || String.eq(name, "Bwf.Db"), _ => do IO<Bool>: return True{}, _ =>
+  Lex.select(IO(Bool), String.eq(name, "Base"), _ => do IO<Bool>: return True{}, _ =>
     Lex.select(IO(Bool), (String.starts_with(name, "./") || String.starts_with(name, "../")) &&
       Bool.not(journal && String.ends_with(name, ".css")), _ =>
       do IO<Bool>:

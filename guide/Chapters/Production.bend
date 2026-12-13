@@ -1,5 +1,5 @@
 import Base
-import ../../libs/html/Html.bend as Html
+import bend-web-framework@0.1.0.0/Html.bend as Html
 import ../Book.bend as Book
 import ../Guide.openapi.yaml as Api
 
@@ -104,7 +104,7 @@ def troubleshooting_en() -> Book.Chapter:
       "<h3>Page renders, but live updates do not appear</h3>\n" ++
       "<ol>\n" ++
       "<li>Check DevTools → Network → WS for <code>/_bwf/live</code> with status <code>101</code>.</li>\n" ++
-      "<li>Confirm the server runs <code>Server.serve_with_refresh</code> and the layout renders <code>{AutoRefresh.assets()}</code>.</li>\n" ++
+      "<li>Confirm the server runs <code>Server.serve_with_refresh</code> and the layout renders <code>{@AutoRefresh.assets()}</code>.</li>\n" ++
       "<li>Verify PostgreSQL triggers exist on the watched tables:</li>\n" ++
       "</ol>\n" ++
       "<pre><code data-language=\"sql\">SELECT tgrelid::regclass FROM pg_trigger WHERE tgname = 'bwf_table_changed';</code></pre>\n" ++
@@ -137,7 +137,7 @@ def troubleshooting_fr() -> Book.Chapter:
       "<h3>La page s’affiche mais les mises à jour en direct n’arrivent pas</h3>\n" ++
       "<ol>\n" ++
       "<li>Vérifiez dans DevTools → Réseau → WS que <code>/_bwf/live</code> répond <code>101</code>.</li>\n" ++
-      "<li>Vérifiez que le serveur utilise <code>Server.serve_with_refresh</code> et que le layout inclut <code>{AutoRefresh.assets()}</code>.</li>\n" ++
+      "<li>Vérifiez que le serveur utilise <code>Server.serve_with_refresh</code> et que le layout inclut <code>{@AutoRefresh.assets()}</code>.</li>\n" ++
       "<li>Vérifiez que les triggers PostgreSQL sont installés sur les tables surveillées :</li>\n" ++
       "</ol>\n" ++
       "<pre><code data-language=\"sql\">SELECT tgrelid::regclass FROM pg_trigger WHERE tgname = 'bwf_table_changed';</code></pre>\n" ++

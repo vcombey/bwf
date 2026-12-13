@@ -30,7 +30,7 @@ def flags(args: List<String>, target: String, samples: Nat, csv: String) -> IO(O
 # Nested measurements overlap the top-level BENCH totals. Empty cells mean
 # the step did not run, or the selected backend does not expose this counter.
 def columns() -> List<&2,String>:
-  ["plan","sources","openapi","dev_package","dev_views","stage","stage_plan","package","views","typed_sql",
+  ["plan","sources","openapi","dev_views","stage","stage_plan","directories","views","typed_sql",
    "write_sources","adapt","bun_base","worker","load","check","valid","emit","bundle","restart"]
 
 def config(tmp: String, options: Options) -> IO(Unit):

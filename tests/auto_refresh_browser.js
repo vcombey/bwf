@@ -15,10 +15,16 @@ async page => {
     await p.getByLabel('Email').fill(name + '@example.test');
     await username.fill('.');
     await password.fill('x'.repeat(257));
+    // Exercise the server rejection even though the generated pattern rejects this locally.
+    await p.locator('form[action="/register"]').evaluate(form => form.noValidate = true);
+    let firstSubmit = true;
     await p.route(base + '/register', async route => {
-      await username.fill(name);
+      if (firstSubmit && !route.request().headers()['bwf-validate']) {
+        firstSubmit = false;
+        await username.fill(name);
+      }
       await route.continue();
-    }, {times: 1});
+    });
     const invalid = p.waitForResponse(res => res.status() === 422 && res.request().method() === 'POST' && res.url() === base + '/register');
     await p.getByRole('button', {name: 'Create account'}).click();
     const passwordError = p.locator('[data-bwf-field-error][role="alert"]');
@@ -26,7 +32,7 @@ async page => {
     const invalidHtml = await (await invalid).text();
     check(invalidHtml.includes('data-bwf-error-for="username"'), 'Controller did not send the username error');
     check(!invalidHtml.includes('x'.repeat(257)), 'Server echoed the password');
-    check(await passwordError.textContent() === 'Use a password of 8 to 256 characters', 'Missing password error in the view slot');
+    check(await passwordError.textContent() === 'Use at most 256 characters', 'Missing password error in the view slot');
     check(await passwordError.locator('[data-slot="field-error"]').count() === 0, 'App theme replaced the view’s custom error slot');
     check(await password.getAttribute('aria-describedby') === await passwordError.getAttribute('id'), 'Password error is not described by its control');
     check(await username.inputValue() === name && await username.getAttribute('aria-invalid') === null, 'A stale username error overwrote a newer draft');
@@ -38,7 +44,7 @@ async page => {
     await showPassword.press('Space');
     check(await password.getAttribute('type') === 'password', 'UI SDK did not hide the password');
     const original = await p.evaluateHandle(() => document);
-    const pending = p.waitForRequest(req => req.method() === 'POST' && req.url() === base + '/register');
+    const pending = p.waitForRequest(req => req.method() === 'POST' && !req.headers()['bwf-validate'] && req.url() === base + '/register');
     await p.getByRole('button', {name: 'Create account'}).click();
     check((await pending).headers()['hx-boosted'] === 'true', 'Registration did not inherit hx-boost');
     await p.waitForURL(base + '/');

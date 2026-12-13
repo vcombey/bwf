@@ -41,7 +41,7 @@ def nested_kind(kinds: List<&2, String>) -> String:
   match kinds:
     case Nil{}: "Unit"
     case kind <> Nil{}: kind
-    case kind <> tail: "Sql.Pair(" ++ kind ++ ", " ++ nested_kind(tail) ++ ")"
+    case kind <> tail: "Sql.BwfRowPair(" ++ kind ++ ", " ++ nested_kind(tail) ++ ")"
 
 def pick(order: List<&2, U32>, +items: List<&2, String>) -> List<&2, String>:
   match order:

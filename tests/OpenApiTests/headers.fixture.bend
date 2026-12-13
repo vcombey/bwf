@@ -1,9 +1,9 @@
 import Base
 import ./api.json as Api
-import ../../../libs/http/Text.bend as Text
-import ../../../libs/http/Http.bend as Http
-import ../../../src/Bwf/Controller.bend as Controller
-import ../../../src/Bwf/Contract.bend as Contract
+import bend-web-framework@0.1.0.0/Text.bend as Text
+import bend-web-framework@0.1.0.0/Http.bend as Http
+import bend-web-framework@0.1.0.0/Controller.bend as Controller
+import bend-web-framework@0.1.0.0/Contract.bend as Contract
 
 def render_query(q: Api.FindQuery) -> String:
   Api.FindQuery{tags, ids} = q

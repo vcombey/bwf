@@ -134,24 +134,30 @@ paths:
       responses: *AccountPageResponses
     post:
       operationId: register
-      x-bwf-form-errors: true
       tags: [Account]
       summary: Create an account
       description: Register a username, email and password. A successful registration signs the user in and redirects to the home feed.
-      x-bwf-htmx: true
-      x-bwf-access: session
-      x-bwf-response-type: Register
       responses:
+        '200':
+          description: Feedback for the fields selected by BWF-Validate.
+          content:
+            text/html:
+              schema: {type: string}
+            application/json:
+              schema: {$ref: '#/components/schemas/ValidationResult'}
+        '406': {description: No acceptable representation.}
+        '415': {description: Unsupported request body.}
         '303': {$ref: '#/components/responses/Redirect'}
         '400': {$ref: '#/components/responses/400'}
         '403': {$ref: '#/components/responses/403'}
-        '422': &InvalidForm
+        '422':
           description: The submitted form and its field errors.
           content:
             text/html:
               schema: {type: string}
+            application/json:
+              schema: {$ref: '#/components/schemas/ValidationResult'}
         '500': {$ref: '#/components/responses/500'}
-        '409': {$ref: '#/components/responses/409'}
       requestBody: {$ref: '#/components/requestBodies/Registration'}
   /article/{slug}:
     parameters:
@@ -240,7 +246,10 @@ paths:
         '303': {$ref: '#/components/responses/Redirect'}
         '400': {$ref: '#/components/responses/400'}
         '403': {$ref: '#/components/responses/403'}
-        '422': *InvalidForm
+        '422':
+          description: The submitted form and its field errors.
+          content:
+            text/html: {schema: {type: string}}
         '500': {$ref: '#/components/responses/500'}
         '404': {$ref: '#/components/responses/404'}
       requestBody: {$ref: '#/components/requestBodies/ArticleForm'}
@@ -391,7 +400,10 @@ paths:
         '303': {$ref: '#/components/responses/Redirect'}
         '400': {$ref: '#/components/responses/400'}
         '403': {$ref: '#/components/responses/403'}
-        '422': *InvalidForm
+        '422':
+          description: The submitted form and its field errors.
+          content:
+            text/html: {schema: {type: string}}
         '500': {$ref: '#/components/responses/500'}
         '404': {$ref: '#/components/responses/404'}
       requestBody: {$ref: '#/components/requestBodies/CommentForm'}
@@ -480,6 +492,8 @@ components:
     Registration:
       required: true
       content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Registration'}
         application/x-www-form-urlencoded:
           schema: {$ref: '#/components/schemas/Registration'}
     SettingsForm:
@@ -595,6 +609,23 @@ components:
         author: {type: string}
       required: [slug, title, author]
       additionalProperties: false
+    ValidationResult:
+      type: object
+      required: [valid, errors]
+      additionalProperties: false
+      properties:
+        valid: {type: boolean}
+        errors:
+          type: array
+          items: {$ref: '#/components/schemas/ValidationIssue'}
+    ValidationIssue:
+      type: object
+      required: [field, code, message]
+      additionalProperties: false
+      properties:
+        field: {type: string}
+        code: {type: string}
+        message: {type: string}
     FieldIssue:
       type: object
       required: [field, message]
@@ -646,24 +677,49 @@ components:
         password: {type: string}
       additionalProperties: false
       required: [email, password]
+    AccountUsername:
+      type: string
+      minLength: 1
+      maxLength: 64
+      not:
+        type: string
+        enum: [., ..]
+    Email:
+      type: string
+      format: email
+      pattern: '@'
+      minLength: 1
+      maxLength: 254
+    Bio:
+      type: string
+      maxLength: 4000
+    ProfileImage:
+      type: string
+      maxLength: 2048
+    NewPassword:
+      type: string
+      format: password
+      writeOnly: true
+      minLength: 8
+      maxLength: 256
     Registration:
       description: Username, email and password for a new account.
       type: object
       properties:
-        username: {type: string}
-        email: {type: string}
-        password: {type: string}
+        username: {$ref: '#/components/schemas/AccountUsername'}
+        email: {$ref: '#/components/schemas/Email'}
+        password: {$ref: '#/components/schemas/NewPassword'}
       additionalProperties: false
       required: [username, email, password]
     SettingsForm:
       description: Profile settings and an optional replacement password.
       type: object
       properties:
-        username: {type: string}
-        email: {type: string}
-        bio: {type: string}
-        image: {type: string}
-        password: {type: string}
+        username: {$ref: '#/components/schemas/AccountUsername'}
+        email: {$ref: '#/components/schemas/Email'}
+        bio: {$ref: '#/components/schemas/Bio'}
+        image: {$ref: '#/components/schemas/ProfileImage'}
+        password: {$ref: '#/components/schemas/NewPassword'}
       additionalProperties: false
       required: [username, email]
     ArticleForm:

@@ -1,5 +1,5 @@
 import Base
-import ../../libs/html/Html.bend as Html
+import bend-web-framework@0.1.0.0/Html.bend as Html
 import ../Book.bend as Book
 import ../Guide.openapi.yaml as Api
 
@@ -8,17 +8,17 @@ def views_en() -> Book.Chapter:
     "Write type-checked inline HTML directly inside .bend route files and helpers, compose components, customize document heads, and configure layouts and error pages.", [
     Book.Section{"introduction", "Introduction & Design", Html.Trusted{
       "<p>BWF supports inline HTML syntax directly inside ordinary <code>.bend</code> modules — including inside <code>routes/.../&lt;verb&gt;.bend</code> right alongside Typed SQL queries and <code>def action</code>, with no separate template extension.</p>\n" ++
-      "<p>During staging, any <code>.bend</code> file importing <code>Bwf.Html as Html</code> has its markup lowered into ordinary <code>Html.Html</code> constructors before Bend typechecks the file. Because views are plain Bend functions:</p>\n" ++
+      "<p>During staging, any <code>.bend</code> file importing <code>bend-web-framework@0.1.0.0/Html.bend as Html</code> has its markup lowered into ordinary <code>Html.Html</code> constructors before Bend typechecks the file. Because views are plain Bend functions:</p>\n" ++
       "<ul>\n" ++
       "<li>Component props are normal typed function parameters — forgetting a field or passing the wrong type fails compilation.</li>\n" ++
       "<li>All interpolated <code>{text}</code> expressions are automatically HTML-escaped by <code>Html.render</code>, preventing XSS by default.</li>\n" ++
       "<li>Typed <code>url(\"...\")</code> expressions inside <code>href</code>, <code>action</code>, and <code>hx-*</code> are checked against <code>openapi.yaml</code> at build time.</li>\n" ++
       "</ul>"}},
     Book.Section{"components", "Components & Composition", Html.Trusted{
-      "<p>Import <code>Bwf.Html as Html</code> and <code>Bwf.Text as Text</code> in any <code>.bend</code> file that renders markup. Any function returning <code>Html.Html</code> can be interpolated as a child inside another tag:</p>\n" ++
+      "<p>Import <code>bend-web-framework@0.1.0.0/Html.bend as Html</code> and <code>bend-web-framework@0.1.0.0/Text.bend as Text</code> in any <code>.bend</code> file that renders markup. Any function returning <code>Html.Html</code> can be interpolated as a child inside another tag:</p>\n" ++
       "<pre><code data-language=\"bend\">import Base\n" ++
-      "import Bwf.Html as Html\n" ++
-      "import Bwf.Text as Text\n" ++
+      "import bend-web-framework@0.1.0.0/Html.bend as Html\n" ++
+      "import bend-web-framework@0.1.0.0/Text.bend as Text\n" ++
       "\n" ++
       "def badge(label: String) -&gt; Html.Html:\n" ++
       "  &lt;span class=\"tag\"&gt;{label}&lt;/span&gt;\n" ++
@@ -28,7 +28,7 @@ def views_en() -> Book.Chapter:
       "    &lt;h1&gt;{title}&lt;/h1&gt;\n" ++
       "    {badge(category)}\n" ++
       "  &lt;/header&gt;</code></pre>\n" ++
-      "<p>When two routes share markup, either import one route from the other (for example <code>routes/register/post.bend</code> importing <code>./get.bend</code> to re-render the form on validation errors) or place shared UI helpers in a non-verb companion module like <code>routes/Feed.bend</code>.</p>\n" ++
+      "<p>Share ordinary markup in a helper module. For registration the GET module owns the form and BWF connects it to the POST using its typed action.</p>\n" ++
       "<h3>Escaping and trusted HTML</h3>\n" ++
       "<p>Interpolating a <code>String</code> like <code>\"&lt;script&gt;\"</code> emits <code>&amp;lt;script&amp;gt;</code>. Only wrap pre-sanitized HTML in <code>Html.Trusted{...}</code> when you deliberately need raw markup.</p>"}},
     Book.Section{"fragments", "Fragments & Lists", Html.Trusted{
@@ -38,13 +38,13 @@ def views_en() -> Book.Chapter:
       "    case Nil{}: &lt;&gt;&lt;/&gt;\n" ++
       "    case tag &lt;&gt; rest: &lt;&gt;{badge(tag)}{tag_list(rest)}&lt;/&gt;\n" ++
       "\n" ++
-      "def discussion(rows: List&lt;&amp;2, Api.Comment&gt;) -&gt; Html.Html:\n" ++
+      "def discussion(rows: List&lt;&amp;2, GenApi.Comment&gt;) -&gt; Html.Html:\n" ++
       "  match rows:\n" ++
       "    case Nil{}: &lt;p&gt;No comments yet.&lt;/p&gt;\n" ++
       "    case first &lt;&gt; rest: render_comments(first &lt;&gt; rest)</code></pre>\n" ++
       "<div class=\"note\"><p>Check for an empty list <strong>before</strong> entering recursion so the empty-state message does not also render after the last item.</p></div>"}},
     Book.Section{"layouts", "Layouts, &lt;head&gt; Merging & Standalone Pages", Html.Trusted{
-      "<p>Define your shared layout in <code>main.bend</code> and pass it to <code>Router.dispatch(~layout, Routes.endpoints(), config, request)</code>. Every page response passes its body to this layout:</p>\n" ++
+      "<p>Define your shared layout in <code>main.bend</code> and pass it to <code>Router.dispatch(~layout, GenRoutes.endpoints(), config, request)</code>. Every page response passes its body to this layout:</p>\n" ++
       "<pre><code data-language=\"bend\">def layout(body: Html.Html) -&gt; Html.Html:\n" ++
       "  &lt;html lang=\"en\"&gt;\n" ++
       "    &lt;head&gt;\n" ++
@@ -68,18 +68,18 @@ def views_en() -> Book.Chapter:
       "<p>If a view returns a single root <code>&lt;html&gt;</code> element, BWF skips the shared layout, renders the document directly, and prepends <code>&lt;!doctype html&gt;</code>.</p>"}},
     Book.Section{"errors", "Custom Error Pages", Html.Trusted{
       "<p>By default, BWF renders built-in HTML pages for framework-level <code>404</code> and <code>500</code> errors (and JSON <code>{\"statusCode\", \"message\"}</code> when <code>Accept</code> prefers JSON). Supply your own error views in <code>main.bend</code> with <code>Router.dispatch_with_errors</code>:</p>\n" ++
-      "<pre><code data-language=\"bend\">import Bwf.ErrorPage as ErrorPage\n" ++
+      "<pre><code data-language=\"bend\">import bend-web-framework@0.1.0.0/ErrorPage.bend as ErrorPage\n" ++
       "\n" ++
       "Router.dispatch_with_errors(\n" ++
       "  ~layout,\n" ++
       "  ErrorPage.Views{Some{not_found()}, Some{unavailable()}},\n" ++
-      "  Routes.endpoints(), config, request)</code></pre>\n" ++
+      "  GenRoutes.endpoints(), config, request)</code></pre>\n" ++
       "<p>Pass <code>None{}</code> for any status you want BWF to keep rendering with its default view. A custom <code>500</code> page can return a standalone <code>&lt;html&gt;</code> document so it stays independent of layout dependencies.</p>"}},
     Book.Section{"troubleshooting", "Troubleshooting", Html.Trusted{
       "<h3>Braces in literal text inside HTML</h3>\n" ++
       "<p>Because <code>{...}</code> starts a Bend expression, wrap literal text containing braces or special characters in a Bend string expression: <code>{\"{\" ++ \"id\" ++ \"}\"}</code>.</p>\n" ++
       "<h3>Missing <code>Text</code> import in a <code>.bend</code> file</h3>\n" ++
-      "<p>HTML lowering references <code>Text</code> helpers when interpolating attributes and strings. Keep <code>import Bwf.Text as Text</code> at the top of each <code>.bend</code> module.</p>"}}
+      "<p>HTML lowering references <code>Text</code> helpers when interpolating attributes and strings. Keep <code>import bend-web-framework@0.1.0.0/Text.bend as Text</code> at the top of each <code>.bend</code> module.</p>"}}
   ]}
 
 def views_fr() -> Book.Chapter:
@@ -87,17 +87,17 @@ def views_fr() -> Book.Chapter:
     "Écrire du HTML en ligne vérifié par le compilateur directement dans vos fichiers de route .bend, composer des composants, personnaliser le head et configurer layouts et pages d’erreur.", [
     Book.Section{"introduction", "Introduction et philosophie", Html.Trusted{
       "<p>BWF prend en charge la syntaxe HTML en ligne directement dans les modules <code>.bend</code> ordinaires — y compris dans <code>routes/.../&lt;verbe&gt;.bend</code> aux côtés des requêtes Typed SQL et de <code>def action</code>, sans extension de gabarit séparée.</p>\n" ++
-      "<p>Avant la vérification de types, tout fichier <code>.bend</code> important <code>Bwf.Html as Html</code> voit son balisage transformé en constructeurs <code>Html.Html</code> ordinaires. Comme une vue est une simple fonction Bend :</p>\n" ++
+      "<p>Avant la vérification de types, tout fichier <code>.bend</code> important <code>bend-web-framework@0.1.0.0/Html.bend as Html</code> voit son balisage transformé en constructeurs <code>Html.Html</code> ordinaires. Comme une vue est une simple fonction Bend :</p>\n" ++
       "<ul>\n" ++
       "<li>Les propriétés d’un composant sont des paramètres Bend typés : oublier une donnée ou passer le mauvais type échoue à la compilation.</li>\n" ++
       "<li>Toute expression <code>{texte}</code> interpolée est automatiquement échappée par <code>Html.render</code>, protégeant contre les injections XSS par défaut.</li>\n" ++
       "<li>Les expressions <code>url(\"...\")</code> dans <code>href</code>, <code>action</code> et <code>hx-*</code> sont vérifiées contre <code>openapi.yaml</code> dès le build.</li>\n" ++
       "</ul>"}},
     Book.Section{"components", "Composants et composition", Html.Trusted{
-      "<p>Importez <code>Bwf.Html as Html</code> et <code>Bwf.Text as Text</code> dans tout fichier <code>.bend</code> contenant du HTML en ligne. Toute fonction renvoyant <code>Html.Html</code> s’insère directement comme enfant d’une balise :</p>\n" ++
+      "<p>Importez <code>bend-web-framework@0.1.0.0/Html.bend as Html</code> et <code>bend-web-framework@0.1.0.0/Text.bend as Text</code> dans tout fichier <code>.bend</code> contenant du HTML en ligne. Toute fonction renvoyant <code>Html.Html</code> s’insère directement comme enfant d’une balise :</p>\n" ++
       "<pre><code data-language=\"bend\">import Base\n" ++
-      "import Bwf.Html as Html\n" ++
-      "import Bwf.Text as Text\n" ++
+      "import bend-web-framework@0.1.0.0/Html.bend as Html\n" ++
+      "import bend-web-framework@0.1.0.0/Text.bend as Text\n" ++
       "\n" ++
       "def badge(label: String) -&gt; Html.Html:\n" ++
       "  &lt;span class=\"tag\"&gt;{label}&lt;/span&gt;\n" ++
@@ -107,7 +107,7 @@ def views_fr() -> Book.Chapter:
       "    &lt;h1&gt;{title}&lt;/h1&gt;\n" ++
       "    {badge(category)}\n" ++
       "  &lt;/header&gt;</code></pre>\n" ++
-      "<p>Lorsque deux routes partagent du balisage, importez simplement une route depuis l’autre (par ex. <code>routes/register/post.bend</code> qui importe <code>./get.bend</code> pour réafficher le formulaire en cas d’erreur) ou placez les helpers communs dans un fichier compagnon non-verbe comme <code>routes/Feed.bend</code>.</p>\n" ++
+      "<p>Partagez le balisage commun dans un module. Pour l’inscription, le GET contient le formulaire et BWF le relie au POST par son action typée.</p>\n" ++
       "<h3>Échappement et HTML brut</h3>\n" ++
       "<p>Interpoler un <code>String</code> contenant <code>\"&lt;script&gt;\"</code> produit <code>&amp;lt;script&amp;gt;</code>. N’utilisez <code>Html.Trusted{...}</code> que pour du HTML déjà assaini.</p>"}},
     Book.Section{"fragments", "Fragments et listes", Html.Trusted{
@@ -117,13 +117,13 @@ def views_fr() -> Book.Chapter:
       "    case Nil{}: &lt;&gt;&lt;/&gt;\n" ++
       "    case tag &lt;&gt; rest: &lt;&gt;{badge(tag)}{tag_list(rest)}&lt;/&gt;\n" ++
       "\n" ++
-      "def discussion(rows: List&lt;&amp;2, Api.Comment&gt;) -&gt; Html.Html:\n" ++
+      "def discussion(rows: List&lt;&amp;2, GenApi.Comment&gt;) -&gt; Html.Html:\n" ++
       "  match rows:\n" ++
       "    case Nil{}: &lt;p&gt;Aucun commentaire pour le moment.&lt;/p&gt;\n" ++
       "    case first &lt;&gt; rest: render_comments(first &lt;&gt; rest)</code></pre>\n" ++
       "<div class=\"note\"><p>Testez la liste vide <strong>avant</strong> d’entrer dans la récursion, sinon le message d’état vide apparaîtra aussi sous le dernier élément.</p></div>"}},
     Book.Section{"layouts", "Layouts, fusion du &lt;head&gt; et pages autonomes", Html.Trusted{
-      "<p>Définissez votre layout commun dans <code>main.bend</code> et passez-le à <code>Router.dispatch(~layout, Routes.endpoints(), config, request)</code>. Chaque réponse de page lui transmet son contenu :</p>\n" ++
+      "<p>Définissez votre layout commun dans <code>main.bend</code> et passez-le à <code>Router.dispatch(~layout, GenRoutes.endpoints(), config, request)</code>. Chaque réponse de page lui transmet son contenu :</p>\n" ++
       "<pre><code data-language=\"bend\">def layout(body: Html.Html) -&gt; Html.Html:\n" ++
       "  &lt;html lang=\"fr\"&gt;\n" ++
       "    &lt;head&gt;\n" ++
@@ -147,69 +147,75 @@ def views_fr() -> Book.Chapter:
       "<p>Si une vue renvoie un unique élément racine <code>&lt;html&gt;</code>, BWF n’applique pas le layout commun, rend le document tel quel et ajoute <code>&lt;!doctype html&gt;</code>.</p>"}},
     Book.Section{"errors", "Pages d’erreur personnalisées", Html.Trusted{
       "<p>Par défaut, BWF fournit des pages HTML intégrées pour les erreurs <code>404</code> et <code>500</code> du framework (et du JSON <code>{\"statusCode\", \"message\"}</code> si <code>Accept</code> préfère JSON). Remplacez-les dans <code>main.bend</code> avec <code>Router.dispatch_with_errors</code> :</p>\n" ++
-      "<pre><code data-language=\"bend\">import Bwf.ErrorPage as ErrorPage\n" ++
+      "<pre><code data-language=\"bend\">import bend-web-framework@0.1.0.0/ErrorPage.bend as ErrorPage\n" ++
       "\n" ++
       "Router.dispatch_with_errors(\n" ++
       "  ~layout,\n" ++
       "  ErrorPage.Views{Some{not_found()}, Some{unavailable()}},\n" ++
-      "  Routes.endpoints(), config, request)</code></pre>\n" ++
+      "  GenRoutes.endpoints(), config, request)</code></pre>\n" ++
       "<p>Passez <code>None{}</code> pour conserver la page intégrée d’un statut. Une page <code>500</code> personnalisée peut renvoyer un document <code>&lt;html&gt;</code> autonome pour rester indépendante du layout.</p>"}},
     Book.Section{"troubleshooting", "Dépannage", Html.Trusted{
       "<h3>Accolades littérales dans du texte HTML</h3>\n" ++
       "<p>Comme <code>{...}</code> ouvre une expression Bend, placez le texte contenant des accolades dans une chaîne Bend : <code>{\"{\" ++ \"id\" ++ \"}\"}</code>.</p>\n" ++
       "<h3>Import <code>Text</code> manquant dans un fichier <code>.bend</code></h3>\n" ++
-      "<p>La transformation HTML utilise des helpers du module <code>Text</code>. Conservez <code>import Bwf.Text as Text</code> en tête de chaque module <code>.bend</code>.</p>"}}
+      "<p>La transformation HTML utilise des helpers du module <code>Text</code>. Conservez <code>import bend-web-framework@0.1.0.0/Text.bend as Text</code> en tête de chaque module <code>.bend</code>.</p>"}}
   ]}
 
 def forms_en() -> Book.Chapter:
   Book.Chapter{Api.ChapterSlugSegment{"formulaires", Unit{}}, "Forms",
     "Declare HTML form payloads in OpenAPI, receive typed Bend records in controllers, and rely on automatic CSRF token injection and verification.", [
-    Book.Section{"introduction", "Introduction & Design", Html.Trusted{
-      "<p>HTML forms in BWF follow standard browser semantics: plain <code>&lt;form method=\"post\"&gt;</code> elements with named inputs that work without JavaScript and upgrade smoothly with htmx.</p>\n" ++
-      "<p>Rather than reading untyped string fields one by one inside your controller, you declare the form schema once in <code>openapi.yaml</code> under <code>application/x-www-form-urlencoded</code>. BWF generates the Bend record, decodes incoming form bodies at the HTTP boundary, and handles CSRF protection automatically on every local POST form.</p>"}},
-    Book.Section{"schema", "Declaring a Form Contract", Html.Trusted{
-      "<p>Define the form fields in <code>components/schemas</code> and attach them to a <code>POST</code> operation:</p>\n" ++
-      "<pre><code data-language=\"yaml\">paths:\n" ++
-      "  /editor/{slug}:\n" ++
-      "    post:\n" ++
-      "      operationId: updateArticle\n" ++
-      "      x-bwf-access: signed-in\n" ++
-      "      x-bwf-response-type: ArticleWrite\n" ++
-      "      requestBody:\n" ++
-      "        required: true\n" ++
-      "        content:\n" ++
-      "          application/x-www-form-urlencoded:\n" ++
-      "            schema: { $ref: '#/components/schemas/ArticleForm' }\n" ++
-      "      responses:\n" ++
-      "        '303': { $ref: '#/components/responses/Redirect' }\n" ++
-      "        '422': { $ref: '#/components/responses/422' }\n" ++
-      "components:\n" ++
+    Book.Section{"introduction", "From OpenAPI to HTML", Html.Trusted{
+      "<p>Journal declares the password length once. BWF uses it to render the input and to check direct HTTP requests. The browser can submit the form even when htmx is unavailable.</p>\n" ++
+      "<pre><code data-language=\"bend\">&lt;form method=\"post\" action={url(\"/register\")}&gt;\n" ++
+      "  &lt;label&gt;Username &lt;input name=\"username\" autocomplete=\"username\" /&gt;&lt;/label&gt;\n" ++
+      "  &lt;label&gt;Email &lt;input name=\"email\" type=\"email\" autocomplete=\"email\" /&gt;&lt;/label&gt;\n" ++
+      "  &lt;label&gt;Password\n" ++
+      "    &lt;input name=\"password\" type=\"password\" autocomplete=\"new-password\" /&gt;\n" ++
+      "  &lt;/label&gt;\n" ++
+      "  &lt;button type=\"submit\"&gt;Create account&lt;/button&gt;\n" ++
+      "&lt;/form&gt;</code></pre>"}},
+    Book.Section{"schema", "Describe the submitted fields", Html.Trusted{
+      "<pre><code data-language=\"yaml\">components:\n" ++
       "  schemas:\n" ++
-      "    ArticleForm:\n" ++
+      "    AccountUsername:\n" ++
+      "      type: string\n" ++
+      "      minLength: 1\n" ++
+      "      maxLength: 64\n" ++
+      "      not: {type: string, enum: [., ..]}\n" ++
+      "    Email: {type: string, format: email, pattern: '@', minLength: 1, maxLength: 254}\n" ++
+      "    NewPassword:\n" ++
+      "      type: string\n" ++
+      "      format: password\n" ++
+      "      writeOnly: true\n" ++
+      "      minLength: 8\n" ++
+      "      maxLength: 256\n" ++
+      "    Registration:\n" ++
+      "      description: Username, email and password for a new account.\n" ++
       "      type: object\n" ++
-      "      required: [title, description, body]\n" ++
       "      properties:\n" ++
-      "        title:       { type: string, minLength: 1, maxLength: 200 }\n" ++
-      "        description: { type: string, minLength: 1, maxLength: 500 }\n" ++
-      "        body:        { type: string, minLength: 1 }\n" ++
-      "        topics:      { type: string }</code></pre>\n" ++
-      "<p>The generated action signature receives <code>input: Api.ArticleForm</code> directly, with optional fields like <code>topics</code> typed as <code>Maybe&lt;&amp;2, String&gt;</code>.</p>"}},
-    Book.Section{"markup", "Writing the Form in HTML", Html.Trusted{
-      "<p>Match each control’s <code>name</code> attribute to a property of the schema and point <code>action</code> at a typed <code>url(...)</code>:</p>\n" ++
-      "<pre><code data-language=\"bend\">&lt;form method=\"post\" action={url(\"/editor/{slug}\")}&gt;\n" ++
-      "  &lt;label&gt;Title\n" ++
-      "    &lt;input name=\"title\" value={title} maxlength=\"200\" required /&gt;\n" ++
-      "  &lt;/label&gt;\n" ++
-      "  &lt;label&gt;Description\n" ++
-      "    &lt;input name=\"description\" value={description} maxlength=\"500\" required /&gt;\n" ++
-      "  &lt;/label&gt;\n" ++
-      "  &lt;label&gt;Body\n" ++
-      "    &lt;textarea name=\"body\" required&gt;{body}&lt;/textarea&gt;\n" ++
-      "  &lt;/label&gt;\n" ++
-      "  &lt;button type=\"submit\"&gt;Save article&lt;/button&gt;\n" ++
-      "&lt;/form&gt;</code></pre>\n" ++
-      "<p>At build time, BWF validates the form’s controls (<code>&lt;input&gt;</code>, <code>&lt;textarea&gt;</code>, <code>&lt;select&gt;</code>, and named <code>&lt;button&gt;</code> elements) against the OpenAPI <code>requestBody</code> schema — rejecting typos, missing required fields, and scalar-vs-array mismatches during <code>scripts/bwf check</code>.</p>\n" ++
-      "<p>For <code>GET</code> search or filter forms (e.g. <code>&lt;form method=\"get\" action={url(\"/\")}&gt;</code>), the browser encodes named inputs into the query string and BWF decodes them into the operation’s generated query record.</p>"}},
+      "        username: {$ref: '#/components/schemas/AccountUsername'}\n" ++
+      "        email: {$ref: '#/components/schemas/Email'}\n" ++
+      "        password: {$ref: '#/components/schemas/NewPassword'}\n" ++
+      "      additionalProperties: false\n" ++
+      "      required: [username, email, password]</code></pre>\n" ++
+      "<p>Reference this schema from the POST request body. Every required key must be present. An empty string still counts as present, so set <code>minLength: 1</code> to reject it.</p>\n" ++
+      "<pre><code data-language=\"yaml\">requestBody:\n" ++
+      "  required: true\n" ++
+      "  content:\n" ++
+      "    application/x-www-form-urlencoded:\n" ++
+      "      schema: {$ref: '#/components/schemas/Registration'}</code></pre>\n" ++
+      "<p>Journal reuses <code>AccountUsername</code>, <code>Email</code> and <code>NewPassword</code> in <code>SettingsForm</code>. Only registration requires a password. In a URL-encoded form, omitting an optional <code>format: password</code> field or sending it once with an empty value gives <code>None{}</code>. Journal keeps the current password. A valid replacement gives <code>Some{secret}</code>. JSON checks an empty string against the schema.</p>\n" ++
+      "<p>A scalar accepts one value. An array uses repeated names and preserves order. With <code>additionalProperties: false</code>, BWF checks unknown names too.</p>"}},
+    Book.Section{"markup", "Inspect generated controls", Html.Trusted{
+      "<pre><code data-language=\"html\">&lt;input name=\"password\" type=\"password\" autocomplete=\"new-password\" required pattern=\"[\\s\\S]{8,256}\" maxlength=\"512\"&gt;</code></pre>\n" ++
+      "<p>The pattern counts Unicode code points. HTML <code>maxlength</code> counts UTF-16 units, so BWF allows room for 256 characters that each take two units. The server still rejects 257 code points.</p>\n" ++
+      "<p>BSX adds <code>required</code> for a required string with a positive minimum length. Run <code>scripts/bwf check</code> to catch misspelled field names, missing controls and conflicting bounds.</p>\n" ++
+      "<p>For a GET form, named controls become query parameters. For POST, BWF uses the request body and responses to select the controller signature.</p>\n" ++
+      "<table><thead><tr><th scope=\"col\">POST options</th><th scope=\"col\">Controller input</th></tr></thead><tbody>\n" ++
+      "<tr><td>Form or JSON with HTML or validation JSON for 200 and 422 responses and no custom headers on either response</td><td><a href=\"/chapitres/validation#contract\">Live validation with validate and action</a></td></tr>\n" ++
+      "<tr><td>Other forms by default</td><td>Decoded record or automatic 422</td></tr>\n" ++
+      "<tr><td><code>x-bwf-form-errors: true</code></td><td><code>Form.Submission&lt;GenApi.Registration&gt;</code></td></tr>\n" ++
+      "</tbody></table>"}},
     Book.Section{"csrf", "Automatic CSRF Protection", Html.Trusted{
       "<p>You never manually render hidden CSRF inputs in HTML views:</p>\n" ++
       "<ol>\n" ++
@@ -228,52 +234,58 @@ def forms_en() -> Book.Chapter:
 def forms_fr() -> Book.Chapter:
   Book.Chapter{Api.ChapterSlugSegment{"formulaires", Unit{}}, "Formulaires",
     "Déclarer les formulaires HTML dans OpenAPI, recevoir des records Bend typés dans les contrôleurs et bénéficier de la protection CSRF automatique.", [
-    Book.Section{"introduction", "Introduction et philosophie", Html.Trusted{
-      "<p>Les formulaires BWF s’appuient sur le fonctionnement natif du navigateur : des balises <code>&lt;form method=\"post\"&gt;</code> ordinaires qui marchent sans JavaScript et s’enrichissent progressivement avec htmx.</p>\n" ++
-      "<p>Au lieu d’extraire des chaînes une par une dans votre contrôleur, vous déclarez le schéma du formulaire une seule fois dans <code>openapi.yaml</code> sous <code>application/x-www-form-urlencoded</code>. BWF génère le record Bend, décode la soumission à la frontière HTTP et injecte/vérifie automatiquement le jeton CSRF sur chaque formulaire POST local.</p>"}},
-    Book.Section{"schema", "Déclarer le contrat d’un formulaire", Html.Trusted{
-      "<p>Définissez les champs dans <code>components/schemas</code> et associez-les à une opération <code>POST</code> :</p>\n" ++
-      "<pre><code data-language=\"yaml\">paths:\n" ++
-      "  /editor/{slug}:\n" ++
-      "    post:\n" ++
-      "      operationId: updateArticle\n" ++
-      "      x-bwf-access: signed-in\n" ++
-      "      x-bwf-response-type: ArticleWrite\n" ++
-      "      requestBody:\n" ++
-      "        required: true\n" ++
-      "        content:\n" ++
-      "          application/x-www-form-urlencoded:\n" ++
-      "            schema: { $ref: '#/components/schemas/ArticleForm' }\n" ++
-      "      responses:\n" ++
-      "        '303': { $ref: '#/components/responses/Redirect' }\n" ++
-      "        '422': { $ref: '#/components/responses/422' }\n" ++
-      "components:\n" ++
+    Book.Section{"introduction", "Du contrat OpenAPI au HTML", Html.Trusted{
+      "<p>Journal déclare une seule fois la longueur du mot de passe. BWF en déduit les attributs du champ et vérifie aussi les requêtes HTTP directes. Le navigateur peut envoyer le formulaire même sans htmx.</p>\n" ++
+      "<pre><code data-language=\"bend\">&lt;form method=\"post\" action={url(\"/register\")}&gt;\n" ++
+      "  &lt;label&gt;Username &lt;input name=\"username\" autocomplete=\"username\" /&gt;&lt;/label&gt;\n" ++
+      "  &lt;label&gt;Email &lt;input name=\"email\" type=\"email\" autocomplete=\"email\" /&gt;&lt;/label&gt;\n" ++
+      "  &lt;label&gt;Password\n" ++
+      "    &lt;input name=\"password\" type=\"password\" autocomplete=\"new-password\" /&gt;\n" ++
+      "  &lt;/label&gt;\n" ++
+      "  &lt;button type=\"submit\"&gt;Create account&lt;/button&gt;\n" ++
+      "&lt;/form&gt;</code></pre>"}},
+    Book.Section{"schema", "Décrire les champs envoyés", Html.Trusted{
+      "<pre><code data-language=\"yaml\">components:\n" ++
       "  schemas:\n" ++
-      "    ArticleForm:\n" ++
+      "    AccountUsername:\n" ++
+      "      type: string\n" ++
+      "      minLength: 1\n" ++
+      "      maxLength: 64\n" ++
+      "      not: {type: string, enum: [., ..]}\n" ++
+      "    Email: {type: string, format: email, pattern: '@', minLength: 1, maxLength: 254}\n" ++
+      "    NewPassword:\n" ++
+      "      type: string\n" ++
+      "      format: password\n" ++
+      "      writeOnly: true\n" ++
+      "      minLength: 8\n" ++
+      "      maxLength: 256\n" ++
+      "    Registration:\n" ++
+      "      description: Username, email and password for a new account.\n" ++
       "      type: object\n" ++
-      "      required: [title, description, body]\n" ++
       "      properties:\n" ++
-      "        title:       { type: string, minLength: 1, maxLength: 200 }\n" ++
-      "        description: { type: string, minLength: 1, maxLength: 500 }\n" ++
-      "        body:        { type: string, minLength: 1 }\n" ++
-      "        topics:      { type: string }</code></pre>\n" ++
-      "<p>L’action reçoit directement <code>input: Api.ArticleForm</code>, avec les champs facultatifs (comme <code>topics</code>) typés en <code>Maybe&lt;&amp;2, String&gt;</code>.</p>"}},
-    Book.Section{"markup", "Écrire le formulaire en HTML", Html.Trusted{
-      "<p>Faites correspondre l’attribut <code>name</code> de chaque champ au schéma et pointez <code>action</code> vers un <code>url(...)</code> typé :</p>\n" ++
-      "<pre><code data-language=\"bend\">&lt;form method=\"post\" action={url(\"/editor/{slug}\")}&gt;\n" ++
-      "  &lt;label&gt;Titre\n" ++
-      "    &lt;input name=\"title\" value={title} maxlength=\"200\" required /&gt;\n" ++
-      "  &lt;/label&gt;\n" ++
-      "  &lt;label&gt;Description\n" ++
-      "    &lt;input name=\"description\" value={description} maxlength=\"500\" required /&gt;\n" ++
-      "  &lt;/label&gt;\n" ++
-      "  &lt;label&gt;Contenu\n" ++
-      "    &lt;textarea name=\"body\" required&gt;{body}&lt;/textarea&gt;\n" ++
-      "  &lt;/label&gt;\n" ++
-      "  &lt;button type=\"submit\"&gt;Enregistrer&lt;/button&gt;\n" ++
-      "&lt;/form&gt;</code></pre>\n" ++
-      "<p>À la compilation, BWF vérifie les contrôles du formulaire (<code>&lt;input&gt;</code>, <code>&lt;textarea&gt;</code>, <code>&lt;select&gt;</code> et <code>&lt;button&gt;</code> nommés) par rapport au schéma <code>requestBody</code> d’OpenAPI — rejetant dès <code>scripts/bwf check</code> les fautes de frappe, champs requis manquants et incompatibilités scalaire/tableau.</p>\n" ++
-      "<p>Pour un formulaire de recherche ou de filtre en <code>GET</code> (ex. <code>&lt;form method=\"get\" action={url(\"/\")}&gt;</code>), le navigateur encode les champs nommés en query string et BWF les décode dans le record de query généré.</p>"}},
+      "        username: {$ref: '#/components/schemas/AccountUsername'}\n" ++
+      "        email: {$ref: '#/components/schemas/Email'}\n" ++
+      "        password: {$ref: '#/components/schemas/NewPassword'}\n" ++
+      "      additionalProperties: false\n" ++
+      "      required: [username, email, password]</code></pre>\n" ++
+      "<p>Référencez ce schéma dans le corps du POST. Chaque clé obligatoire doit être présente. Une chaîne vide compte comme présente. Déclarez <code>minLength: 1</code> pour la refuser.</p>\n" ++
+      "<pre><code data-language=\"yaml\">requestBody:\n" ++
+      "  required: true\n" ++
+      "  content:\n" ++
+      "    application/x-www-form-urlencoded:\n" ++
+      "      schema: {$ref: '#/components/schemas/Registration'}</code></pre>\n" ++
+      "<p>Journal réutilise <code>AccountUsername</code>, <code>Email</code> et <code>NewPassword</code> dans <code>SettingsForm</code>. Seule l’inscription exige le mot de passe. Dans un formulaire URL-encodé, un champ facultatif de format <code>password</code> absent ou envoyé une seule fois à vide donne <code>None{}</code>. Journal conserve alors le mot de passe actuel. Une nouvelle valeur valide donne <code>Some{secret}</code>. En JSON, le schéma s’applique aussi à la chaîne vide.</p>\n" ++
+      "<p>Un scalaire accepte une seule valeur. Un tableau accepte plusieurs occurrences du même nom et conserve leur ordre. Avec <code>additionalProperties: false</code>, BWF vérifie aussi les noms inconnus.</p>"}},
+    Book.Section{"markup", "Inspecter les contrôles générés", Html.Trusted{
+      "<pre><code data-language=\"html\">&lt;input name=\"password\" type=\"password\" autocomplete=\"new-password\" required pattern=\"[\\s\\S]{8,256}\" maxlength=\"512\"&gt;</code></pre>\n" ++
+      "<p>Le motif compte les points de code Unicode. L’attribut HTML <code>maxlength</code> compte les unités UTF-16. BWF laisse donc la place à 256 caractères de deux unités chacun. Le serveur refuse toujours 257 points de code.</p>\n" ++
+      "<p>BSX ajoute <code>required</code> à une chaîne obligatoire de longueur minimale positive. Lancez <code>scripts/bwf check</code> pour repérer les noms incorrects, les contrôles manquants et les bornes contradictoires.</p>\n" ++
+      "<p>Pour un formulaire GET, les contrôles nommés deviennent des paramètres de requête. Pour un POST, BWF déduit la signature du contrôleur à partir du corps de la requête et des réponses.</p>\n" ++
+      "<table><thead><tr><th scope=\"col\">Options du POST</th><th scope=\"col\">Entrée du contrôleur</th></tr></thead><tbody>\n" ++
+      "<tr><td>Formulaire ou JSON avec réponses 200 et 422 en HTML ou JSON de validation, sans en-tête personnalisé sur ces réponses</td><td><a href=\"/fr/chapitres/validation#contract\">Validation en cours de saisie avec validate et action</a></td></tr>\n" ++
+      "<tr><td>Autres formulaires par défaut</td><td>Enregistrement décodé ou réponse 422 automatique</td></tr>\n" ++
+      "<tr><td><code>x-bwf-form-errors: true</code></td><td><code>Form.Submission&lt;GenApi.Registration&gt;</code></td></tr>\n" ++
+      "</tbody></table>"}},
     Book.Section{"csrf", "Protection CSRF automatique", Html.Trusted{
       "<p>Vous n’avez jamais à écrire le champ caché CSRF à la main dans vos vues HTML :</p>\n" ++
       "<ol>\n" ++
@@ -291,60 +303,106 @@ def forms_fr() -> Book.Chapter:
 
 def validation_en() -> Book.Chapter:
   Book.Chapter{Api.ChapterSlugSegment{"validation", Unit{}}, "Validation",
-    "Validate domain rules in Bend, attach typed field errors to Form.State, render accessible 422 HTML/htmx responses, and handle database uniqueness conflicts.", [
-    Book.Section{"introduction", "Introduction & Design", Html.Trusted{
-      "<p>BWF separates validation into three explicit layers so each rule lives where it can actually be enforced:</p>\n" ++
-      "<table><thead><tr><th scope=\"col\">Layer</th><th scope=\"col\">What it validates</th><th scope=\"col\">Failure response</th></tr></thead><tbody>\n" ++
-      "<tr><td><strong>OpenAPI schema</strong> (router)</td><td>Required keys, basic types, lengths, enum values</td><td>Automatic <code>422</code> text/plain</td></tr>\n" ++
-      "<tr><td><strong>Domain logic</strong> (Bend model/controller)</td><td>Whitespace-only text, reserved slugs/usernames, password rules, cross-field checks</td><td><code>422</code> HTML page or htmx fragment with field errors</td></tr>\n" ++
-      "<tr><td><strong>PostgreSQL constraints</strong> (write)</td><td>Uniqueness under concurrency (email, username, slug)</td><td><code>409 Conflict</code> via <code>ON CONFLICT DO NOTHING</code></td></tr>\n" ++
+    "Check a field, a group or the entire form on the same POST route. Return translated HTML while the user types and run the same checks before saving.", [
+    Book.Section{"introduction", "How Journal checks a registration", Html.Trusted{
+      "<p>When you type a username, htmx sends that field to <code>POST /register</code>. Journal checks its length, then queries the database. The same POST handles JSON and the final submission.</p>\n" ++
+      "<pre><code data-language=\"bend\">def validate(context: Controller.Context, input: GenApi.RegisterInput) -&gt; IO(GenApi.RegisterValidation(Account.BusinessError)):\n  GenApi.fields_Register(~Account.BusinessError,input,Account.username,Account.email,Form.keep(~GenApi.NewPassword,~Empty))</code></pre>\n" ++
+      "<table class=\"validation-lifecycle\"><thead><tr><th scope=\"col\">Function</th><th scope=\"col\">When BWF calls it</th><th scope=\"col\">Result</th></tr></thead><tbody>\n" ++
+      "<tr><td><code>validate</code></td><td>After decoding the selected fields</td><td>Checked values or typed errors</td></tr>\n" ++
+      "<tr><td>Response</td><td>Every preview, including errors</td><td>200 · HTML / JSON</td></tr>\n" ++
+      "<tr><td>Response</td><td>Invalid submission</td><td>422 · HTML / JSON</td></tr>\n" ++
+      "<tr><td><code>action</code></td><td>Valid submission</td><td>303 on creation, 422 on conflict</td></tr>\n" ++
       "</tbody></table>"}},
-    Book.Section{"contract", "Declaring an HTML 422 Response", Html.Trusted{
-      "<p>To re-render a form with inline field errors, declare a <code>422</code> response with <code>text/html</code>. Adding <code>x-bwf-htmx: true</code> also generates a fragment variant so htmx can swap only the form:</p>\n" ++
-      "<pre><code data-language=\"yaml\">x-bwf-htmx: true\n" ++
-      "responses:\n" ++
-      "  '303': { $ref: '#/components/responses/Redirect' }\n" ++
-      "  '422':\n" ++
-      "    description: Submitted form with field validation errors\n" ++
-      "    content:\n" ++
-      "      text/html:\n" ++
-      "        schema: { type: string }\n" ++
-      "  '409': { $ref: '#/components/responses/409' }</code></pre>"}},
-    Book.Section{"attaching", "Attaching Typed Field Errors", Html.Trusted{
-      "<p>BWF generates field constructors for every OpenAPI form record (e.g. <code>Api.RegistrationFieldUsername{}</code>) and a helper <code>Api.error_&lt;Form&gt;</code>. Collect failures into a <code>Form.State&lt;Api.Registration&gt;</code> so the submitted input and all field messages travel together to the view:</p>\n" ++
-      "<pre><code data-language=\"bend\">import Bwf.Form as Form\n" ++
+    Book.Section{"contract", "Live validation on POST /register", Html.Trusted{
+      "<p>Declare the same schema for both request bodies. For 200 and 422, declare HTML, JSON or both. The JSON object contains <code>valid</code> and an <code>errors</code> array. Each item has <code>field</code>, <code>code</code> and <code>message</code>.</p>\n" ++
+      "<pre><code data-language=\"yaml\">requestBody:\n  required: true\n  content:\n    application/x-www-form-urlencoded:\n      schema: {$ref: '#/components/schemas/Registration'}\n    application/json:\n      schema: {$ref: '#/components/schemas/Registration'}</code></pre>\n" ++
+      "<p>Place this group inside the form. BSX derives <code>hx-params=\"username\"</code>. Keep the target in the HTML even when the message is empty.</p>\n" ++
+      "<pre><code data-language=\"html\">&lt;ui-field&gt;\n" ++
+      "  &lt;ui-field-label&gt;Username&lt;/ui-field-label&gt;\n" ++
+      "  &lt;ui-input&gt;\n" ++
+      "    &lt;input name=\"username\"\n" ++
+      "      aria-describedby=\"username-feedback\" hx-post={url(\"/register\")}\n" ++
+      "      hx-trigger=\"input changed delay:400ms\" hx-sync=\"this:replace\"\n" ++
+      "      hx-headers='{\"BWF-Validate\":\"username\"}'\n" ++
+      "      hx-select=\"#username-feedback\" hx-target=\"#username-feedback\"\n" ++
+      "      hx-swap=\"outerHTML\" /&gt;\n" ++
+      "  &lt;/ui-input&gt;\n" ++
+      "  &lt;div id=\"username-feedback\" aria-live=\"polite\"&gt;\n" ++
+      "    {username_feedback(locale,username)}\n" ++
+      "  &lt;/div&gt;\n" ++
+      "&lt;/ui-field&gt;</code></pre>\n" ++
+      "<p>Use <code>username,email</code> for a group or <code>*</code> for the whole form, including secrets. Keep the header intact. An absent header requests final submission.</p>"}},
+    Book.Section{"requests", "Choose which fields to send", Html.Trusted{
+      "<table><thead><tr><th scope=\"col\"><code>BWF-Validate</code></th><th scope=\"col\">Fields</th><th scope=\"col\">Response</th></tr></thead><tbody>\n" ++
+      "<tr><td><code>username</code></td><td>Username only</td><td>200 · HTML / JSON</td></tr>\n" ++
+      "<tr><td><code>username,email</code></td><td>Both, without password</td><td>200 · HTML / JSON</td></tr>\n" ++
+      "<tr><td><code>*</code></td><td>All, including secrets</td><td>200 · HTML / JSON</td></tr>\n" ++
+      "<tr><td>Absent</td><td>All</td><td>422 · HTML / JSON or <code>action</code> on success</td></tr>\n" ++
+      "</tbody></table>\n" ++
+      "<p>Preserve the header through any proxy. Removing it turns a full preview into a submission. See <a href=\"/chapitres/htmx#validation\">Group validation with htmx</a>.</p>"}},
+    Book.Section{"generated", "Generated types and proofs", Html.Trusted{
+      "<p>The <code>NewPassword</code> schema in <a href=\"/chapitres/formulaires#schema\">Forms</a> sets the length to 8–256 code points. BWF generates a constructor that returns a result and a type carrying the proof.</p>\n" ++
+      "<pre><code data-language=\"bend\">def valid_NewPassword(+value: String) -&gt; Bool:\n" ++
+      "  Nat.is_ge(String.length(value), 8n) &amp;&amp; Nat.is_le(String.length(value), 256n)\n" ++
       "\n" ++
-      "import ./get.bend as Register\n" ++
+      "type NewPassword is Data:\n" ++
+      "  NewPassword{value: String, -proof: Url.Proof(valid_NewPassword(value))}\n" ++
       "\n" ++
-      "error = Api.error_Registration(\n" ++
-      "  Api.RegistrationFieldUsername{}, \"Enter a valid username\")\n" ++
-      "state = Form.attach_failure(~Api.Registration, error, Form.State{input, []})\n" ++
-      "form  = Register.registration_form(state)</code></pre>\n" ++
-      "<p>Because field names are generated Bend constructors, renaming a form field in <code>openapi.yaml</code> immediately flags every validator that references it.</p>"}},
-    Book.Section{"rendering", "Rendering Field Errors & Returning 422", Html.Trusted{
-      "<p>Wrap your form HTML function with <code>Form.render</code>. BWF automatically matches each error to the control carrying the matching <code>name</code>, sets <code>aria-invalid=\"true\"</code>, links the message with <code>aria-describedby</code>, and preserves user input:</p>\n" ++
-      "<pre><code data-language=\"bend\">def registration_form(state: Form.State&lt;Api.Registration&gt;) -&gt; Html.Html:\n" ++
-      "  Form.render(~Api.Registration, state, registration_fields)</code></pre>\n" ++
-      "<p>In the controller, return the fragment for htmx requests or the full page for classic POST requests:</p>\n" ++
-      "<pre><code data-language=\"bend\">def rejected(fragment: Bool, form: Html.Html) -&gt; Api.RegisterResponse:\n" ++
-      "  match fragment:\n" ++
-      "    case True{}:  Api.Register422Fragment{form}\n" ++
-      "    case False{}: Api.Register422{Register.registration_page(form)}</code></pre>\n" ++
-      "<p>On an htmx <code>422</code> swap, BWF’s client script keeps any edits the user typed while the request was in flight and clears stale messages on fields that changed.</p>"}},
+      "type NewPasswordError is Data:\n" ++
+      "  NewPasswordTooShort{minimum: Nat}\n" ++
+      "  NewPasswordTooLong{maximum: Nat}\n" ++
+      "\n" ++
+      "def refine_NewPassword(+value: String) -&gt; Result&lt;&amp;2,&amp;2,NewPasswordError,NewPassword&gt;:\n" ++
+      "  do Result&lt;&amp;2,&amp;2,NewPasswordError,NewPassword&gt;:\n" ++
+      "    proof : Url.Proof(valid_NewPassword(value)) &lt;- prove_NewPassword(Nat.is_ge(String.length(value), 8n), Nat.is_le(String.length(value), 256n))\n" ++
+      "    return NewPassword{value,proof}</code></pre>\n" ++
+      "<p><code>GenApi.refine_NewPassword(raw)</code> returns the typed failure or the value with its proof. <code>GenApi.make_NewPassword</code> keeps the string error for existing callers. Validate a transformed value again.</p>\n" ++
+      "<pre><code data-language=\"bend\">type RegisterInput is Data:\n" ++
+      "  RegisterInput{username: Form.Checked&lt;AccountUsername, AccountUsernameError&gt;,\n" ++
+      "    email: Form.Checked&lt;Email, EmailError&gt;,\n" ++
+      "    password: Form.Checked&lt;NewPassword, NewPasswordError&gt;}\n" ++
+      "\n" ++
+      "type RegisterValues is Data:\n" ++
+      "  RegisterValues{username: List&lt;&amp;2,String&gt;,\n" ++
+      "    email: List&lt;&amp;2,String&gt;}</code></pre>\n" ++
+      "<p>Each input is <code>Form.Unchecked{}</code>, <code>Form.Invalid{reason}</code> or <code>Form.Valid{value}</code>. A required field outside the requested selection remains unchecked. Only a complete, valid input can produce <code>GenApi.Registration</code>.</p>\n" ++
+      "<p>Raw lists distinguish missing, empty and repeated values. A field marked <code>writeOnly: true</code> or <code>format: password</code> becomes a <code>Form.Secret</code>. Only its validation status reaches the view.</p>"}},
+    Book.Section{"attaching", "Run the same rule before every write", Html.Trusted{
+      "<p>Define <code>validate</code> in the POST module to add business rules. BWF runs it for every preview and submission. Omit it to use the OpenAPI checks alone.</p>\n" ++
+      "<pre><code data-language=\"bend\">def validate(context: Controller.Context, input: GenApi.RegisterInput) -&gt; IO(GenApi.RegisterValidation(Account.BusinessError)):\n  GenApi.fields_Register(~Account.BusinessError,input,Account.username,Account.email,Form.keep(~GenApi.NewPassword,~Empty))\n\ndef action(context: Controller.Context, account: GenApi.Registration) -&gt; IO(GenApi.RegisterResult(Account.BusinessError)):\n  GenApi.Registration{name,email,password} = account\n  do IO&lt;GenApi.RegisterResult(Account.BusinessError)&gt;:\n    hash : Result&lt;&amp;1,&amp;1,U32 &amp; String,String&gt; &lt;- Auth.hash(GenApi.encode_NewPassword(password))\n    store_account(hash,context,GenApi.encode_AccountUsername(name),GenApi.encode_Email(email))</code></pre>\n" ++
+      "<p>Journal trims the username, checks the length and reserved names again with <code>GenApi.make_AccountUsername</code> and queries PostgreSQL. Only a valid submission passes the normalized <code>GenApi.Registration</code> to <code>action</code>.</p>"}},
+    Book.Section{"messages", "Translate typed errors", Html.Trusted{
+      "<p>Resolve <code>Accept-Language</code> once in <code>main.bend</code>. The generated locale and message types come from <code>messages.mf2.json</code>. Add each key in every locale with the same typed arguments.</p>\n" ++
+      "<pre><code data-language=\"bend\">+locale = I18n.for_request(~GenMessages.Locale, ~GenMessages.locale_from_code, GenMessages.default_locale(), request)\n" ++
+      "routes = GenRoutes.endpoints(locale)</code></pre>\n" ++
+      "<pre><code data-language=\"bend\">def username_message(error: Form.Reason&lt;GenApi.AccountUsernameError, Account.UsernameError&gt;) -&gt; GenMessages.Message:\n  match error:\n    case Form.Broken{Form.Missing{}}: GenMessages.RequiredField{}\n    case Form.Broken{Form.Duplicate{}}: GenMessages.DuplicateField{}\n    case Form.Broken{Form.Malformed{}}: GenMessages.UsernameInvalid{}\n    case Form.Broken{Form.Constraint{GenApi.AccountUsernameMalformed{}}}: GenMessages.UsernameInvalid{}\n    case Form.Broken{Form.Constraint{GenApi.AccountUsernameTooShort{n}}}: GenMessages.TooShort{n}\n    case Form.Broken{Form.Constraint{GenApi.AccountUsernameTooLong{n}}}: GenMessages.TooLong{n}\n    case Form.Denied{Account.InvalidName{}}: GenMessages.UsernameInvalid{}\n    case Form.Denied{Account.Taken{}}: GenMessages.UsernameTaken{}\n    case Form.Denied{Account.CannotCheck{}}: GenMessages.CheckFailed{}</code></pre>\n" ++
+      "<p>The HTML view and JSON response use the same mapping. An unknown constructor, a missing translation or an incomplete match fails the build. The JSON code is the catalog key and stays the same across languages.</p>\n" ++
+      "<pre><code data-language=\"bend\">def message(issue: GenApi.RegisterIssue&lt;Account.BusinessError&gt;) -&gt; GenMessages.Message:\n  match issue:\n    case GenApi.RegisterUsernameIssue{reason}: username_message(reason)\n    case GenApi.RegisterEmailIssue{reason}: email_message(reason)\n    case GenApi.RegisterPasswordIssue{reason}: password_message(reason)</code></pre>\n" ++
+      "<pre><code data-language=\"json\">{\"valid\":false,\"errors\":[{\"field\":\"username\",\"code\":\"username_taken\",\"message\":\"Username already taken\"}]}</code></pre>"}},
+    Book.Section{"rendering", "One view for previews and rejected submissions", Html.Trusted{
+      "<p>The GET starts with <code>GenApi.empty_Register(~Account.BusinessError)</code>. BWF reuses its pure HTML functions with the checked form. It never calls the GET action during validation.</p>\n" ++
+      "<pre><code data-language=\"bend\">def action(locale: GenMessages.Locale, context: Controller.Context) -&gt; IO(GenApi.AccountPageResponse):\n  do IO&lt;GenApi.AccountPageResponse&gt;:\n    return GenApi.AccountPage200{registration_page(locale,GenApi.empty_Register(~Account.BusinessError))}</code></pre>\n" ++
+      "<p>BWF checks the local page indicated by <code>HX-Current-URL</code>, then the unique form targeting this POST, then the matching GET at the same path. If pages are still ambiguous the build asks for an explicit renderer. A preview returns the form. A rejected browser submission returns the page or the htmx fragment.</p>"}},
     Book.Section{"theme", "Customizing Error Markup & Placement", Html.Trusted{
-      "<h3>Global default error renderer</h3>\n" ++
-      "<p>Define an HTML renderer in <code>Config.bend</code> and register it with <code>Router.dispatch_with_form_theme</code> in <code>main.bend</code>:</p>\n" ++
-      "<pre><code data-language=\"bend\">def field_error(message: String) -&gt; Html.Html:\n" ++
-      "  &lt;span class=\"field-error\"&gt;{message}&lt;/span&gt;</code></pre>\n" ++
-      "<h3>Explicit error slot per field</h3>\n" ++
-      "<p>To control exact DOM placement for a specific field, mark its container with <code>data-bwf-field=\"true\"</code> and add a hidden placeholder carrying <code>data-bwf-field-error=\"true\"</code>:</p>\n" ++
-      "<pre><code data-language=\"bend\">&lt;div class=\"field\" data-bwf-field=\"true\"&gt;\n" ++
-      "  &lt;label for=\"registration-password\"&gt;Password&lt;/label&gt;\n" ++
-      "  &lt;input id=\"registration-password\" name=\"password\" type=\"password\" /&gt;\n" ++
-      "  &lt;span data-bwf-field-error=\"true\" class=\"password-error\" hidden&gt;&lt;/span&gt;\n" ++
-      "&lt;/div&gt;</code></pre>\n" ++
-      "<p>When an error targets <code>password</code>, BWF populates that element and removes the <code>hidden</code> attribute.</p>"}},
-    Book.Section{"conflicts", "Handling Concurrency Conflicts (409)", Html.Trusted{
+      "<p>Write the markup in the GET module. Keep the target in the DOM when there is no error. BWF restores safe values unless you supply an explicit value. A secret exposes its status only.</p>\n" ++
+      "<pre><code data-language=\"bend\">def username_feedback(locale: GenMessages.Locale, status: Form.Status&lt;GenApi.AccountUsernameError, Account.UsernameError&gt;) -&gt; Html.Html:\n  match status:\n    case Form.Unseen{}: &lt;&gt;&lt;/&gt;\n    case Form.Passed{}: &lt;span class=\"text-sm text-muted-foreground\"&gt;{GenMessages.username_available(locale)}&lt;/span&gt;\n    case Form.Failed{reason}:\n      &lt;ui-field-error id=\"error-username\" data-slot=\"field-error\" data-bwf-error-for=\"username\" match=\"true\" role=\"alert\"&gt;\n        &lt;strong&gt;{GenMessages.translate(locale, username_message(reason))}&lt;/strong&gt;\n      &lt;/ui-field-error&gt;</code></pre>"}},
+    Book.Section{"proofs", "Prove which inputs cannot become registrations", Html.Trusted{
+      "<p>These two Journal laws cover a password outside the selection and a rejected password. Even when the username and email are valid, <code>GenApi.assemble_Register</code> returns <code>None{}</code> in both cases.</p>\n" ++
+      "<pre><code data-language=\"bend\">law unchecked_password_cannot_register:\n" ++
+      "  for name: GenApi.AccountUsername\n" ++
+      "  for email: GenApi.Email\n" ++
+      "  {GenApi.assemble_Register(GenApi.RegisterInput{Form.Valid{name}, Form.Valid{email}, Form.Unchecked{}})\n" ++
+      "    == None{} : Maybe&lt;&amp;2, GenApi.Registration&gt;}\n" ++
+      "\n" ++
+      "law rejected_password_cannot_register:\n" ++
+      "  for name: GenApi.AccountUsername\n" ++
+      "  for email: GenApi.Email\n" ++
+      "  for reason: Form.Problem&lt;GenApi.NewPasswordError&gt;\n" ++
+      "  {GenApi.assemble_Register(GenApi.RegisterInput{Form.Valid{name}, Form.Valid{email}, Form.Invalid{reason}})\n" ++
+      "    == None{} : Maybe&lt;&amp;2, GenApi.Registration&gt;}</code></pre>\n" ++
+      "<p>Check the proofs from the BWF repository root. Availability is a separate SQL check. Two requests can still race to claim the same username.</p>\n" ++
+      "<pre><code data-language=\"shell\">scripts/bwf check --entry examples/canonical/PROOF.bend</code></pre>"}},
+    Book.Section{"conflicts", "Database conflicts", Html.Trusted{
       "<p>Never rely on a preflight <code>SELECT</code> alone to enforce uniqueness: two concurrent signups can both pass the check. Let PostgreSQL’s <code>UNIQUE</code> constraint decide atomically with <code>ON CONFLICT DO NOTHING RETURNING id</code>:</p>\n" ++
       "<pre><code data-language=\"typedsql\">inserted &lt;- sql \"\"\"\n" ++
       "  INSERT INTO users (username, email, password_hash)\n" ++
@@ -352,68 +410,116 @@ def validation_en() -> Book.Chapter:
       "  ON CONFLICT DO NOTHING\n" ++
       "  RETURNING id\n" ++
       "\"\"\"</code></pre>\n" ++
-      "<p>Match <code>Done{None{}}</code> to return <code>409 Conflict</code> (or re-render the form with a conflict message) without triggering a database error.</p>"}},
+      "<p>After <code>Done{None{}}</code>, Journal checks the conflicting field. The action can return <code>Fail{Form.Business{GenApi.RegistrationFieldEmail{},Account.EmailTaken{}}}</code> to reuse the translated 422 response.</p>"}},
     Book.Section{"troubleshooting", "Troubleshooting", Html.Trusted{
+      "<h3>400 during a preview</h3>\n" ++
+      "<p>Send one nonempty header. Remove unknown or duplicate names and fields outside the selection. Let BSX derive <code>hx-params</code>.</p>\n" ++
       "<h3>Error message does not appear next to the input</h3>\n" ++
-      "<p>Check that the input’s <code>name</code> attribute matches the OpenAPI field name exactly, and that the view wraps the form in <code>Form.render</code>. If using a custom slot, both <code>data-bwf-field=\"true\"</code> on the wrapper and <code>data-bwf-field-error=\"true\"</code> on the slot are required.</p>"}}
+      "<p>Check the input name, the target of <code>hx-select</code> and the HTML returned by <code>Form.Failed</code>.</p>"}}
   ]}
 
 def validation_fr() -> Book.Chapter:
   Book.Chapter{Api.ChapterSlugSegment{"validation", Unit{}}, "Validation",
-    "Valider les règles métier en Bend, attacher des erreurs typées dans Form.State, renvoyer des réponses 422 accessibles (HTML/htmx) et gérer les conflits d’unicité SQL.", [
-    Book.Section{"introduction", "Introduction et philosophie", Html.Trusted{
-      "<p>BWF découpe la validation en trois couches explicites, chacune placée là où la règle peut réellement être garantie :</p>\n" ++
-      "<table><thead><tr><th scope=\"col\">Couche</th><th scope=\"col\">Ce qu’elle vérifie</th><th scope=\"col\">Réponse en cas d’échec</th></tr></thead><tbody>\n" ++
-      "<tr><td><strong>Schéma OpenAPI</strong> (routeur)</td><td>Champs requis, types de base, longueurs, enums</td><td><code>422</code> <code>text/plain</code> automatique</td></tr>\n" ++
-      "<tr><td><strong>Logique métier</strong> (modèle/contrôleur Bend)</td><td>Chaînes blanches, slugs/pseudos réservés, règles mot de passe, cohérence entre champs</td><td><code>422</code> page HTML ou fragment htmx avec messages par champ</td></tr>\n" ++
-      "<tr><td><strong>Contraintes PostgreSQL</strong> (écriture)</td><td>Unicité sous concurrence (email, pseudo, slug)</td><td><code>409 Conflict</code> via <code>ON CONFLICT DO NOTHING</code></td></tr>\n" ++
+    "Vérifiez un champ, un groupe ou le formulaire entier sur la même route POST. Renvoyez du HTML traduit pendant la saisie et appliquez les mêmes règles avant l’écriture.", [
+    Book.Section{"introduction", "Comment Journal vérifie une inscription", Html.Trusted{
+      "<p>Quand vous saisissez un nom, htmx envoie ce seul champ à <code>POST /register</code>. Journal vérifie sa longueur puis interroge la base. Le même POST traite le JSON et la soumission finale.</p>\n" ++
+      "<pre><code data-language=\"bend\">def validate(context: Controller.Context, input: GenApi.RegisterInput) -&gt; IO(GenApi.RegisterValidation(Account.BusinessError)):\n  GenApi.fields_Register(~Account.BusinessError,input,Account.username,Account.email,Form.keep(~GenApi.NewPassword,~Empty))</code></pre>\n" ++
+      "<table class=\"validation-lifecycle\"><thead><tr><th scope=\"col\">Fonction</th><th scope=\"col\">Quand BWF l’appelle</th><th scope=\"col\">Résultat</th></tr></thead><tbody>\n" ++
+      "<tr><td><code>validate</code></td><td>Après décodage des champs sélectionnés</td><td>Valeurs vérifiées ou erreurs typées</td></tr>\n" ++
+      "<tr><td>Réponse</td><td>Toute vérification pendant la saisie, même en cas d’erreur</td><td>200 · HTML / JSON</td></tr>\n" ++
+      "<tr><td>Réponse</td><td>Soumission invalide</td><td>422 · HTML / JSON</td></tr>\n" ++
+      "<tr><td><code>action</code></td><td>Soumission valide</td><td>303 à la création, 422 en cas de conflit</td></tr>\n" ++
       "</tbody></table>"}},
-    Book.Section{"contract", "Déclarer une réponse 422 HTML", Html.Trusted{
-      "<p>Pour réafficher un formulaire avec ses erreurs de champ, déclarez une réponse <code>422</code> en <code>text/html</code>. Ajouter <code>x-bwf-htmx: true</code> génère aussi un constructeur de fragment pour ne remplacer que le formulaire :</p>\n" ++
-      "<pre><code data-language=\"yaml\">x-bwf-htmx: true\n" ++
-      "responses:\n" ++
-      "  '303': { $ref: '#/components/responses/Redirect' }\n" ++
-      "  '422':\n" ++
-      "    description: Formulaire soumis avec ses erreurs de validation\n" ++
-      "    content:\n" ++
-      "      text/html:\n" ++
-      "        schema: { type: string }\n" ++
-      "  '409': { $ref: '#/components/responses/409' }</code></pre>"}},
-    Book.Section{"attaching", "Attacher des erreurs de champ typées", Html.Trusted{
-      "<p>BWF génère des constructeurs de champ pour chaque formulaire OpenAPI (ex. <code>Api.RegistrationFieldUsername{}</code>) ainsi que <code>Api.error_&lt;Form&gt;</code>. Regroupez les erreurs dans <code>Form.State&lt;Api.Registration&gt;</code> pour transmettre ensemble la saisie et les messages à la vue :</p>\n" ++
-      "<pre><code data-language=\"bend\">import Bwf.Form as Form\n" ++
+    Book.Section{"contract", "Validation en cours de saisie sur POST /register", Html.Trusted{
+      "<p>Déclarez le même schéma pour les deux corps de requête. Pour 200 et 422, déclarez HTML, JSON ou les deux. L’objet JSON contient <code>valid</code> et un tableau <code>errors</code>. Chaque élément contient <code>field</code>, <code>code</code> et <code>message</code>.</p>\n" ++
+      "<pre><code data-language=\"yaml\">requestBody:\n  required: true\n  content:\n    application/x-www-form-urlencoded:\n      schema: {$ref: '#/components/schemas/Registration'}\n    application/json:\n      schema: {$ref: '#/components/schemas/Registration'}</code></pre>\n" ++
+      "<p>Placez ce groupe dans le formulaire. BSX déduit <code>hx-params=\"username\"</code>. Gardez la cible dans le HTML même lorsque le message est vide.</p>\n" ++
+      "<pre><code data-language=\"html\">&lt;ui-field&gt;\n" ++
+      "  &lt;ui-field-label&gt;Username&lt;/ui-field-label&gt;\n" ++
+      "  &lt;ui-input&gt;\n" ++
+      "    &lt;input name=\"username\"\n" ++
+      "      aria-describedby=\"username-feedback\" hx-post={url(\"/register\")}\n" ++
+      "      hx-trigger=\"input changed delay:400ms\" hx-sync=\"this:replace\"\n" ++
+      "      hx-headers='{\"BWF-Validate\":\"username\"}'\n" ++
+      "      hx-select=\"#username-feedback\" hx-target=\"#username-feedback\"\n" ++
+      "      hx-swap=\"outerHTML\" /&gt;\n" ++
+      "  &lt;/ui-input&gt;\n" ++
+      "  &lt;div id=\"username-feedback\" aria-live=\"polite\"&gt;\n" ++
+      "    {username_feedback(locale,username)}\n" ++
+      "  &lt;/div&gt;\n" ++
+      "&lt;/ui-field&gt;</code></pre>\n" ++
+      "<p>Utilisez <code>username,email</code> pour un groupe ou <code>*</code> pour tout le formulaire, secrets compris. Préservez cet en-tête. Son absence déclenche la soumission finale.</p>"}},
+    Book.Section{"requests", "Choisir les champs à envoyer", Html.Trusted{
+      "<table><thead><tr><th scope=\"col\"><code>BWF-Validate</code></th><th scope=\"col\">Champs</th><th scope=\"col\">Réponse</th></tr></thead><tbody>\n" ++
+      "<tr><td><code>username</code></td><td>Nom seul</td><td>200 · HTML / JSON</td></tr>\n" ++
+      "<tr><td><code>username,email</code></td><td>Les deux, sans mot de passe</td><td>200 · HTML / JSON</td></tr>\n" ++
+      "<tr><td><code>*</code></td><td>Tous, secrets compris</td><td>200 · HTML / JSON</td></tr>\n" ++
+      "<tr><td>Absent</td><td>Tous</td><td>422 · HTML / JSON ou <code>action</code> en cas de succès</td></tr>\n" ++
+      "</tbody></table>\n" ++
+      "<p>Préservez cet en-tête dans les proxys. Sa suppression transforme une vérification complète en soumission. Voir <a href=\"/fr/chapitres/htmx#validation\">Vérifier un groupe avec htmx</a>.</p>"}},
+    Book.Section{"generated", "Types et preuves générés", Html.Trusted{
+      "<p>Le schéma <code>NewPassword</code> du chapitre <a href=\"/fr/chapitres/formulaires#schema\">Formulaires</a> fixe la longueur entre 8 et 256 points de code. BWF génère un constructeur qui renvoie un résultat et un type qui porte la preuve.</p>\n" ++
+      "<pre><code data-language=\"bend\">def valid_NewPassword(+value: String) -&gt; Bool:\n" ++
+      "  Nat.is_ge(String.length(value), 8n) &amp;&amp; Nat.is_le(String.length(value), 256n)\n" ++
       "\n" ++
-      "import ./get.bend as Register\n" ++
+      "type NewPassword is Data:\n" ++
+      "  NewPassword{value: String, -proof: Url.Proof(valid_NewPassword(value))}\n" ++
       "\n" ++
-      "error = Api.error_Registration(\n" ++
-      "  Api.RegistrationFieldUsername{}, \"Saisissez un nom d’utilisateur valide\")\n" ++
-      "state = Form.attach_failure(~Api.Registration, error, Form.State{input, []})\n" ++
-      "form  = Register.registration_form(state)</code></pre>\n" ++
-      "<p>Comme les champs sont des constructeurs Bend générés, renommer un champ dans <code>openapi.yaml</code> signale immédiatement tous les validateurs à mettre à jour.</p>"}},
-    Book.Section{"rendering", "Rendre les erreurs et renvoyer 422", Html.Trusted{
-      "<p>Enveloppez la fonction HTML du formulaire avec <code>Form.render</code>. BWF associe automatiquement chaque erreur au champ portant le même <code>name</code>, ajoute <code>aria-invalid=\"true\"</code>, relie le message via <code>aria-describedby</code> et conserve les valeurs saisies :</p>\n" ++
-      "<pre><code data-language=\"bend\">def registration_form(state: Form.State&lt;Api.Registration&gt;) -&gt; Html.Html:\n" ++
-      "  Form.render(~Api.Registration, state, registration_fields)</code></pre>\n" ++
-      "<p>Dans le contrôleur, renvoyez le fragment pour htmx ou la page complète pour un POST classique :</p>\n" ++
-      "<pre><code data-language=\"bend\">def rejected(fragment: Bool, form: Html.Html) -&gt; Api.RegisterResponse:\n" ++
-      "  match fragment:\n" ++
-      "    case True{}:  Api.Register422Fragment{form}\n" ++
-      "    case False{}: Api.Register422{Register.registration_page(form)}</code></pre>\n" ++
-      "<p>Sur une réponse htmx <code>422</code>, le script client BWF préserve les modifications saisies pendant l’envoi et efface les messages obsolètes sur les champs modifiés.</p>"}},
+      "type NewPasswordError is Data:\n" ++
+      "  NewPasswordTooShort{minimum: Nat}\n" ++
+      "  NewPasswordTooLong{maximum: Nat}\n" ++
+      "\n" ++
+      "def refine_NewPassword(+value: String) -&gt; Result&lt;&amp;2,&amp;2,NewPasswordError,NewPassword&gt;:\n" ++
+      "  do Result&lt;&amp;2,&amp;2,NewPasswordError,NewPassword&gt;:\n" ++
+      "    proof : Url.Proof(valid_NewPassword(value)) &lt;- prove_NewPassword(Nat.is_ge(String.length(value), 8n), Nat.is_le(String.length(value), 256n))\n" ++
+      "    return NewPassword{value,proof}</code></pre>\n" ++
+      "<p><code>GenApi.refine_NewPassword(raw)</code> renvoie l’erreur typée ou la valeur avec sa preuve. <code>GenApi.make_NewPassword</code> conserve une erreur texte pour les appels existants. Vérifiez à nouveau toute valeur transformée.</p>\n" ++
+      "<pre><code data-language=\"bend\">type RegisterInput is Data:\n" ++
+      "  RegisterInput{username: Form.Checked&lt;AccountUsername, AccountUsernameError&gt;,\n" ++
+      "    email: Form.Checked&lt;Email, EmailError&gt;,\n" ++
+      "    password: Form.Checked&lt;NewPassword, NewPasswordError&gt;}\n" ++
+      "\n" ++
+      "type RegisterValues is Data:\n" ++
+      "  RegisterValues{username: List&lt;&amp;2,String&gt;,\n" ++
+      "    email: List&lt;&amp;2,String&gt;}</code></pre>\n" ++
+      "<p>Chaque champ vaut <code>Form.Unchecked{}</code>, <code>Form.Invalid{reason}</code> ou <code>Form.Valid{value}</code>. Un champ obligatoire hors sélection reste non vérifié. Seule une saisie complète et valide permet de construire <code>GenApi.Registration</code>.</p>\n" ++
+      "<p>Les listes brutes distinguent une valeur absente, vide ou répétée. Un champ marqué <code>writeOnly: true</code> ou <code>format: password</code> devient un <code>Form.Secret</code>. Seul son état de validation atteint la vue.</p>"}},
+    Book.Section{"attaching", "Vérifier la même règle avant chaque écriture", Html.Trusted{
+      "<p>Définissez <code>validate</code> dans le module POST pour ajouter des règles métier. BWF l’appelle à chaque vérification et soumission. Omettez cette fonction pour utiliser les seuls contrôles OpenAPI.</p>\n" ++
+      "<pre><code data-language=\"bend\">def validate(context: Controller.Context, input: GenApi.RegisterInput) -&gt; IO(GenApi.RegisterValidation(Account.BusinessError)):\n  GenApi.fields_Register(~Account.BusinessError,input,Account.username,Account.email,Form.keep(~GenApi.NewPassword,~Empty))\n\ndef action(context: Controller.Context, account: GenApi.Registration) -&gt; IO(GenApi.RegisterResult(Account.BusinessError)):\n  GenApi.Registration{name,email,password} = account\n  do IO&lt;GenApi.RegisterResult(Account.BusinessError)&gt;:\n    hash : Result&lt;&amp;1,&amp;1,U32 &amp; String,String&gt; &lt;- Auth.hash(GenApi.encode_NewPassword(password))\n    store_account(hash,context,GenApi.encode_AccountUsername(name),GenApi.encode_Email(email))</code></pre>\n" ++
+      "<p>Journal retire les espaces autour du nom, vérifie à nouveau la longueur et les noms réservés avec <code>GenApi.make_AccountUsername</code> et interroge PostgreSQL. Seule une soumission valide transmet à <code>action</code> la valeur normalisée de type <code>GenApi.Registration</code>.</p>"}},
+    Book.Section{"messages", "Traduire les erreurs typées", Html.Trusted{
+      "<p>Résolvez <code>Accept-Language</code> une fois dans <code>main.bend</code>. Le catalogue <code>messages.mf2.json</code> fournit les types de langue et de message. Ajoutez chaque clé dans toutes les langues avec les mêmes arguments typés.</p>\n" ++
+      "<pre><code data-language=\"bend\">+locale = I18n.for_request(~GenMessages.Locale, ~GenMessages.locale_from_code, GenMessages.default_locale(), request)\n" ++
+      "routes = GenRoutes.endpoints(locale)</code></pre>\n" ++
+      "<pre><code data-language=\"bend\">def username_message(error: Form.Reason&lt;GenApi.AccountUsernameError, Account.UsernameError&gt;) -&gt; GenMessages.Message:\n  match error:\n    case Form.Broken{Form.Missing{}}: GenMessages.RequiredField{}\n    case Form.Broken{Form.Duplicate{}}: GenMessages.DuplicateField{}\n    case Form.Broken{Form.Malformed{}}: GenMessages.UsernameInvalid{}\n    case Form.Broken{Form.Constraint{GenApi.AccountUsernameMalformed{}}}: GenMessages.UsernameInvalid{}\n    case Form.Broken{Form.Constraint{GenApi.AccountUsernameTooShort{n}}}: GenMessages.TooShort{n}\n    case Form.Broken{Form.Constraint{GenApi.AccountUsernameTooLong{n}}}: GenMessages.TooLong{n}\n    case Form.Denied{Account.InvalidName{}}: GenMessages.UsernameInvalid{}\n    case Form.Denied{Account.Taken{}}: GenMessages.UsernameTaken{}\n    case Form.Denied{Account.CannotCheck{}}: GenMessages.CheckFailed{}</code></pre>\n" ++
+      "<p>Le HTML et le JSON partagent la même correspondance. Un constructeur inconnu, une traduction absente ou un motif oublié font échouer la compilation. Le code JSON reprend la clé du catalogue et reste identique dans toutes les langues.</p>\n" ++
+      "<pre><code data-language=\"bend\">def message(issue: GenApi.RegisterIssue&lt;Account.BusinessError&gt;) -&gt; GenMessages.Message:\n  match issue:\n    case GenApi.RegisterUsernameIssue{reason}: username_message(reason)\n    case GenApi.RegisterEmailIssue{reason}: email_message(reason)\n    case GenApi.RegisterPasswordIssue{reason}: password_message(reason)</code></pre>\n" ++
+      "<pre><code data-language=\"json\">{\"valid\":false,\"errors\":[{\"field\":\"username\",\"code\":\"username_taken\",\"message\":\"Ce nom est déjà utilisé\"}]}</code></pre>"}},
+    Book.Section{"rendering", "Une vue pour la saisie et les rejets", Html.Trusted{
+      "<p>Le GET démarre avec <code>GenApi.empty_Register(~Account.BusinessError)</code>. BWF réutilise ses fonctions HTML pures avec le formulaire vérifié. La validation ne relance jamais l’action GET.</p>\n" ++
+      "<pre><code data-language=\"bend\">def action(locale: GenMessages.Locale, context: Controller.Context) -&gt; IO(GenApi.AccountPageResponse):\n  do IO&lt;GenApi.AccountPageResponse&gt;:\n    return GenApi.AccountPage200{registration_page(locale,GenApi.empty_Register(~Account.BusinessError))}</code></pre>\n" ++
+      "<p>BWF cherche la page locale indiquée par <code>HX-Current-URL</code>, puis le formulaire unique qui cible ce POST, puis le GET du même chemin contenant ce formulaire. Si plusieurs pages restent possibles, la compilation demande un rendu explicite. Une vérification renvoie le formulaire. Une soumission rejetée renvoie la page ou le fragment htmx.</p>"}},
     Book.Section{"theme", "Personnaliser le rendu et l’emplacement", Html.Trusted{
-      "<h3>Rendu global par défaut</h3>\n" ++
-      "<p>Définissez une fonction de rendu HTML dans <code>Config.bend</code> et passez-la à <code>Router.dispatch_with_form_theme</code> dans <code>main.bend</code> :</p>\n" ++
-      "<pre><code data-language=\"bend\">def field_error(message: String) -&gt; Html.Html:\n" ++
-      "  &lt;span class=\"field-error\"&gt;{message}&lt;/span&gt;</code></pre>\n" ++
-      "<h3>Emplacement explicite pour un champ</h3>\n" ++
-      "<p>Pour choisir l’emplacement exact d’un message dans le DOM, marquez le groupe avec <code>data-bwf-field=\"true\"</code> et ajoutez un emplacement caché portant <code>data-bwf-field-error=\"true\"</code> :</p>\n" ++
-      "<pre><code data-language=\"bend\">&lt;div class=\"field\" data-bwf-field=\"true\"&gt;\n" ++
-      "  &lt;label for=\"registration-password\"&gt;Mot de passe&lt;/label&gt;\n" ++
-      "  &lt;input id=\"registration-password\" name=\"password\" type=\"password\" /&gt;\n" ++
-      "  &lt;span data-bwf-field-error=\"true\" class=\"password-error\" hidden&gt;&lt;/span&gt;\n" ++
-      "&lt;/div&gt;</code></pre>\n" ++
-      "<p>Lorsqu’une erreur vise <code>password</code>, BWF remplit cet élément et retire l’attribut <code>hidden</code>.</p>"}},
-    Book.Section{"conflicts", "Gérer les conflits d’unicité (409)", Html.Trusted{
+      "<p>Écrivez le HTML dans le module GET. Gardez la cible dans le DOM même sans erreur. BWF restaure les valeurs non sensibles sauf si vous fournissez une valeur explicite. Un champ secret expose uniquement son état.</p>\n" ++
+      "<pre><code data-language=\"bend\">def username_feedback(locale: GenMessages.Locale, status: Form.Status&lt;GenApi.AccountUsernameError, Account.UsernameError&gt;) -&gt; Html.Html:\n  match status:\n    case Form.Unseen{}: &lt;&gt;&lt;/&gt;\n    case Form.Passed{}: &lt;span class=\"text-sm text-muted-foreground\"&gt;{GenMessages.username_available(locale)}&lt;/span&gt;\n    case Form.Failed{reason}:\n      &lt;ui-field-error id=\"error-username\" data-slot=\"field-error\" data-bwf-error-for=\"username\" match=\"true\" role=\"alert\"&gt;\n        &lt;strong&gt;{GenMessages.translate(locale, username_message(reason))}&lt;/strong&gt;\n      &lt;/ui-field-error&gt;</code></pre>"}},
+    Book.Section{"proofs", "Prouver les conditions de construction d’une inscription", Html.Trusted{
+      "<p>Ces deux lois de Journal couvrent le mot de passe hors sélection et le mot de passe rejeté. Même si le nom et l’adresse sont valides, <code>GenApi.assemble_Register</code> renvoie <code>None{}</code> dans les deux cas.</p>\n" ++
+      "<pre><code data-language=\"bend\">law unchecked_password_cannot_register:\n" ++
+      "  for name: GenApi.AccountUsername\n" ++
+      "  for email: GenApi.Email\n" ++
+      "  {GenApi.assemble_Register(GenApi.RegisterInput{Form.Valid{name}, Form.Valid{email}, Form.Unchecked{}})\n" ++
+      "    == None{} : Maybe&lt;&amp;2, GenApi.Registration&gt;}\n" ++
+      "\n" ++
+      "law rejected_password_cannot_register:\n" ++
+      "  for name: GenApi.AccountUsername\n" ++
+      "  for email: GenApi.Email\n" ++
+      "  for reason: Form.Problem&lt;GenApi.NewPasswordError&gt;\n" ++
+      "  {GenApi.assemble_Register(GenApi.RegisterInput{Form.Valid{name}, Form.Valid{email}, Form.Invalid{reason}})\n" ++
+      "    == None{} : Maybe&lt;&amp;2, GenApi.Registration&gt;}</code></pre>\n" ++
+      "<p>Vérifiez les preuves depuis la racine du dépôt BWF. La disponibilité du nom relève d’une vérification SQL distincte. Deux requêtes concurrentes peuvent encore demander le même nom.</p>\n" ++
+      "<pre><code data-language=\"shell\">scripts/bwf check --entry examples/canonical/PROOF.bend</code></pre>"}},
+    Book.Section{"conflicts", "Conflits d’unicité", Html.Trusted{
       "<p>Ne vous fiez jamais à un simple <code>SELECT</code> préalable pour vérifier l’unicité : deux inscriptions simultanées peuvent passer toutes les deux. Laissez la contrainte <code>UNIQUE</code> PostgreSQL trancher de façon atomique avec <code>ON CONFLICT DO NOTHING RETURNING id</code> :</p>\n" ++
       "<pre><code data-language=\"typedsql\">inserted &lt;- sql \"\"\"\n" ++
       "  INSERT INTO users (username, email, password_hash)\n" ++
@@ -421,8 +527,10 @@ def validation_fr() -> Book.Chapter:
       "  ON CONFLICT DO NOTHING\n" ++
       "  RETURNING id\n" ++
       "\"\"\"</code></pre>\n" ++
-      "<p>Associez <code>Done{None{}}</code> à une réponse <code>409 Conflict</code> (ou réaffichez le formulaire avec un message de conflit) sans déclencher d’erreur SQL.</p>"}},
+      "<p>Après <code>Done{None{}}</code>, Journal identifie le champ en conflit. L’action peut renvoyer <code>Fail{Form.Business{GenApi.RegistrationFieldEmail{},Account.EmailTaken{}}}</code> pour réutiliser le rendu traduit en 422.</p>"}},
     Book.Section{"troubleshooting", "Dépannage", Html.Trusted{
+      "<h3>Erreur 400 pendant la saisie</h3>\n" ++
+      "<p>Envoyez un seul en-tête non vide. Retirez les noms inconnus ou répétés et les champs hors sélection. Laissez BSX déduire <code>hx-params</code>.</p>\n" ++
       "<h3>Le message d’erreur n’apparaît pas près du champ</h3>\n" ++
-      "<p>Vérifiez que l’attribut <code>name</code> de l’input correspond exactement au nom de propriété dans OpenAPI et que la vue utilise <code>Form.render</code>. Avec un emplacement personnalisé, les deux attributs <code>data-bwf-field=\"true\"</code> et <code>data-bwf-field-error=\"true\"</code> sont requis.</p>"}}
+      "<p>Vérifiez le nom du champ, la cible de <code>hx-select</code> et le HTML renvoyé dans le cas <code>Form.Failed</code>.</p>"}}
   ]}

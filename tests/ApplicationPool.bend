@@ -1,8 +1,8 @@
 import Base
-import ../libs/postgres_runtime/Postgres.bend as Pg
-import ../src/Bwf/Session.bend as Session
-import ../libs/sql/Sql.bend as Sql
-import ../libs/http/Text.bend as Text
+import bend-web-framework@0.1.0.0/Postgres.bend as Pg
+import bend-web-framework@0.1.0.0/Session.bend as Session
+import bend-web-framework@0.1.0.0/Sql.bend as Sql
+import bend-web-framework@0.1.0.0/Text.bend as Text
 
 def backend_id() -> IO(Sql.Outcome(Sql.Integer)):
   do IO<Sql.Outcome(Sql.Integer)>:

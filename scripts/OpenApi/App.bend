@@ -1,4 +1,6 @@
 import Base
+import ./Controller.bend as Controller
+import ./FormMode.bend as FormMode
 import ../OpenApiGraph/Methods.bend as Methods
 import ../OpenApiCode/SchemaGraph.bend as Graph
 import ../Tooling/Document.bend as Doc
@@ -10,7 +12,7 @@ import ../../libs/http/Text.bend as Text
 import ../../libs/json/Json.bend as Json
 
 type Action is Data:
-  Action{id: String, name: String, verb: String, route: String, file: String, mcp: Bool}
+  Action{id: String, name: String, verb: String, route: String, file: String, mcp: Bool, live: Bool, content: Json.Json}
 
 def plain_char(+c: Char) -> Bool:
   Char.is_alpha(c) || Char.is_digit(c) || Char.is_eq(c, '_') || Char.is_eq(c, '-')
@@ -52,21 +54,23 @@ def route_file(+raw_path: String, +verb: String) -> Result<&2, &2, String, Strin
       "routes/" ++ method ++ ".bend",
       "routes/" ++ String.join(segs, "/") ++ "/" ++ method ++ ".bend")
 
-def action(+raw_path: String, +verb: String, +spec: Json.Json) -> Result<&2, &2, String, Action>:
+def action(+raw_path: String, +verb: String, +spec: Json.Json, +doc: Json.Json) -> Result<&2, &2, String, Action>:
   +id = Doc.text(Doc.get(spec, "operationId"))
   +name = Names.first_upper(Names.identifier(id))
   Lex.select(Result<&2, &2, String, Action>, String.is_empty(id), _ => Fail{"Expected a nonempty operationId"}, _ =>
     do Result<&2, &2, String, Action>:
       file : String <- route_file(raw_path, verb)
-      return Action{id, name, verb, raw_path, file, Doc.truth(Doc.get(spec, "x-bwf-mcp"))})
+      +live : Bool = FormMode.enabled(verb,spec,doc)
+      content : Json.Json = Lex.select(Json.Json,live,_ => Doc.get(FormMode.resolved(Doc.get(Doc.get(spec,"responses"),"200"),doc),"content"),_ => Json.Null{})
+      return Action{id, name, verb, raw_path, file, Doc.truth(Doc.get(spec, "x-bwf-mcp")),live,content})
 
-def operations(+raw_path: String, items: Doc.Fields) -> Result<&2, &2, String, List<&2, Action>>:
+def operations(+raw_path: String, items: Doc.Fields, +doc: Json.Json) -> Result<&2, &2, String, List<&2, Action>>:
   match items:
     case Nil{}: Done{[]}
     case (verb, spec) <> rest:
       do Result<&2, &2, String, List<&2, Action>>:
-        item : Action <- action(raw_path, verb, spec)
-        tail : List<&2, Action> <- operations(raw_path, rest)
+        item : Action <- action(raw_path, verb, spec, doc)
+        tail : List<&2, Action> <- operations(raw_path, rest, doc)
         return item <> tail
 
 def path_item(node: Graph.Node) -> Doc.Fields:
@@ -80,14 +84,14 @@ def actions(items: Doc.Fields, +doc: Json.Json, +legacy: Bool, +oas32: Bool) -> 
       do Result<&2, &2, String, List<&2, Action>>:
         node : Graph.Node <- Graph.resolve(raw, doc, legacy, [], Json.Null{})
         here : Doc.Fields <- Methods.operations(path_item(node), oas32)
-        head : List<&2, Action> <- operations(raw_path, here)
+        head : List<&2, Action> <- operations(raw_path, here, doc)
         tail : List<&2, Action> <- actions(rest, doc, legacy, oas32)
         return List.append(&2, Action, head, tail)
 
 def check_unique(items: List<&2, Action>, +seen: List<&2, String>) -> Result<&2, &2, String, Unit>:
   match items:
     case Nil{}: Done{Unit{}}
-    case Action{_, _, _, _, +file, _} <> rest:
+    case Action{_, _, _, _, +file, _, _, _} <> rest:
       Lex.select(Result<&2, &2, String, Unit>, List.contains(~String, ~String.eq, seen, file),
         _ => Fail{"Multiple OpenAPI operations map to the same route file " ++ file},
         _ => check_unique(rest, file <> seen))
@@ -124,7 +128,7 @@ def walk_dir(+dir: String, +rel: String) -> IO(List<&2, String>):
 def expected_files(items: List<&2, Action>) -> List<&2, String>:
   match items:
     case Nil{}: []
-    case Action{_, _, _, _, file, _} <> rest: file <> expected_files(rest)
+    case Action{_, _, _, _, file, _, _, _} <> rest: file <> expected_files(rest)
 
 def check_orphans(found: List<&2, String>, +expected: List<&2, String>, +contract: String) -> IO(Unit):
   match found:
@@ -136,39 +140,64 @@ def check_orphans(found: List<&2, String>, +expected: List<&2, String>, +contrac
         _ => check_orphans(rest, expected, contract),
         _ => IO.die(Unit, 1, "Unexpected route file " ++ file ++ " (not declared in " ++ contract ++ ")"))
 
-def controller_imports(items: List<&2, Action>, +dir: String) -> IO(String):
+def controller_imports(items: List<&2, Action>, +dir: String, +prefix: String) -> IO(String):
   match items:
     case Nil{}:
       do IO<String>:
         return ""
-    case Action{id, +name, verb, route, +path, _} <> rest:
+    case Action{id, +name, verb, route, +path, _, _, _} <> rest:
       do IO<String>:
         found : Bool <- Host.is_file(dir ++ "/" ++ path)
         Lex.select(IO(String), found, _ =>
           do IO<String>:
-            tail : String <- controller_imports(rest, dir)
-            return "import ./" ++ path ++ " as Action" ++ name ++ "\n" ++ tail,
+            tail : String <- controller_imports(rest, dir, prefix)
+            return "import " ++ prefix ++ path ++ " as Action" ++ name ++ "\n" ++ tail,
           _ => IO.die(String, 1, "Operation " ++ id ++ " (" ++ verb ++ " " ++ route ++ "): route file not found at " ++ path))
 
-def handler_cases(items: List<&2, Action>) -> List<&2, String>:
+def pages(items: List<&2,Action>, +dir: String) -> IO(List<&2,Controller.Page>):
   match items:
-    case Nil{}: []
-    case Action{_, +name, _, _, _, _} <> rest:
-      ("    case Api.On" ++ name ++ "{}: Action" ++ name ++ ".action") <> handler_cases(rest)
+    case Nil{}:
+      do IO<List<&2,Controller.Page>>:
+        return []
+    case Action{_,name,verb,route,+file,_,_,_} <> rest:
+      do IO<List<&2,Controller.Page>>:
+        +tail : List<&2,Controller.Page> <- pages(rest,dir)
+        exists : Bool <- Lex.select(IO(Bool),String.eq(String.to_upper(verb),"GET"),_ => Host.is_file(dir ++ "/" ++ file),_ => do IO<Bool>: return False{})
+        Lex.select(IO(List<&2,Controller.Page>),exists,_ =>
+          do IO<List<&2,Controller.Page>>:
+            +text : String <- Host.read(dir ++ "/" ++ file)
+            return Controller.Page{route,"Action" ++ name,text,Controller.declarations(text)} <> tail,_ =>
+          do IO<List<&2,Controller.Page>>: return tail)
+
+def handler_cases(items: List<&2, Action>, +dir: String, +out: String, +views: List<&2,Controller.Page>) -> IO(Controller.Link):
+  match items:
+    case Nil{}:
+      do IO<Controller.Link>:
+        return Controller.Link{"",""}
+    case Action{_, +name, _, route, path, _, live, +content} <> rest:
+      do IO<Controller.Link>:
+        +item : Controller.Link <- Lex.select(IO(Controller.Link),live,_ => Controller.binding(dir ++ "/" ++ path,name,views,route,out,Doc.exists(Doc.get(content,"text/html")),Doc.exists(Doc.get(content,"application/json"))),
+          _ => do IO<Controller.Link>: return Controller.Link{"",Controller.action(views,"Action" ++ name)})
+        +tail : Controller.Link <- handler_cases(rest,dir,out,views)
+        return Controller.Link{Controller.import_text(item) ++ Controller.import_text(tail),"    case Api.On" ++ name ++ "{}: " ++ Controller.expression(item) ++ "\n" ++ Controller.expression(tail)}
 
 def exposed(item: Action) -> Bool:
-  Action{_, _, _, _, _, mcp} = item
+  Action{_, _, _, _, _, mcp, _, _} = item
   mcp
 
-def endpoints(items: List<&2, Action>) -> String:
+def live_form(item: Action) -> Bool:
+  Action{_, _, _, _, _, _, live, _} = item
+  live
+
+def endpoints(items: List<&2, Action>, +cases: String, +localized: Bool) -> String:
   match items:
     case Nil{}: "def endpoints() -> List<&1, Router.Endpoint>:\n  []\n"
     case +routes:
-      "def handler(op: Api.Operation) -> Api.Handler(op):\n  match op:\n" ++
-      String.join(handler_cases(routes), "\n") ++ "\n\n" ++
-      "def endpoints() -> List<&1, Router.Endpoint>:\n  " ++
-      Lex.select(String, List.any(~&2, ~Action, ~exposed, routes), _ => "Api.mount_mcp(~handler) <> ", _ => "") ++
-      "Api.mount(~handler)\n"
+      +handler = Text.choose(String,localized,"_with(~Messages.Locale,~handler,locale)","(~handler)")
+      "def handler(" ++ Text.choose(String,localized,"+locale: Messages.Locale, ","") ++ "op: Api.Operation) -> Api.Handler(op):\n  match op:\n" ++
+      cases ++ "\ndef endpoints(" ++ Text.choose(String,localized,"+locale: Messages.Locale","") ++ ") -> List<&1, Router.Endpoint>:\n  " ++
+      Lex.select(String,List.any(~&2,~Action,~exposed,routes),_ => "Api.mount_mcp" ++ handler ++ " <> ",_ => "") ++
+      "Api.mount" ++ handler ++ "\n"
 
 def describe(+doc: Json.Json) -> Result<&2, &2, String, List<&2, Action>>:
   +version = Doc.text(Doc.get(doc, "openapi"))
@@ -178,15 +207,24 @@ def describe(+doc: Json.Json) -> Result<&2, &2, String, List<&2, Action>>:
     _ : Unit <- check_unique(items, [])
     return items
 
-def source(+path: String, result: Result<&2, &2, String, List<&2, Action>>) -> IO(String):
+def source(+path: String, +module: Bool, result: Result<&2, &2, String, List<&2, Action>>) -> IO(String):
   match result:
     case Fail{error}: IO.die(String, 1, path ++ ": " ++ error)
     case Done{+items}:
       +dir = Host.parent(path)
       +contract = Paths.basename(path)
       do IO<String>:
-        imports : String <- controller_imports(items, dir)
+        imports : String <- controller_imports(items, dir, Text.choose(String,module,"../","./"))
         found : List<&2, String> <- walk_dir(dir ++ "/routes", "routes")
         check_orphans(found, expected_files(items), contract)
-        return "import Base\nimport Bwf.Router as Router\n" ++
-          "import ./" ++ contract ++ " as Api\n" ++ imports ++ "\n" ++ endpoints(items)
+        +live : Bool = List.any(~&2,~Action,~live_form,items)
+        catalog : Bool <- Host.is_file(dir ++ "/messages.mf2.json")
+        views : List<&2,Controller.Page> <- Lex.select(IO(List<&2,Controller.Page>),live || catalog,_ => pages(items,dir),_ => do IO<List<&2,Controller.Page>>: return [])
+        +linked : Controller.Link <- handler_cases(items,dir,Text.choose(String,module,dir ++ "/Gen",dir),views)
+        more : String = Controller.import_text(linked)
+        +cases : String = Controller.expression(linked)
+        +localized : Bool = String.contains(cases,"(locale") || String.contains(cases,",locale,")
+        return "import Base\nimport bend-web-framework@0.1.0.0/Router.bend as Router\n" ++
+          Text.choose(String,live,"import bend-web-framework@0.1.0.0/Form.bend as Form\n","") ++
+          Text.choose(String,localized,"import ./" ++ Text.choose(String,module,"","Gen/") ++ "Messages.bend as Messages\n","") ++
+          "import ./" ++ Text.choose(String,module,"Api.bend",contract) ++ " as Api\n" ++ imports ++ more ++ "\n" ++ endpoints(items,cases,localized)

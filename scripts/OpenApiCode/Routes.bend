@@ -22,7 +22,7 @@ def path_segments(path: String) -> List<&2, Segment>:
 def lookup(+name: String, captures: List<&2, Params.Parameter>, +index: U32) -> String:
   match captures:
     case Nil{}: ""
-    case Params.Parameter{label, _, _, encode, _, _, _} <> rest:
+    case Params.Parameter{label, _, _, encode, _, _, _, _} <> rest:
       Lex.select(String, String.eq(label, name), _ => "Text.encode(" ++ encode ++ "(" ++ Params.variable(index) ++ "))",
         _ => lookup(name, rest, U32.add(index, 1)))
 
@@ -53,7 +53,7 @@ def append_parameter(repeated: Bool, required: Bool, kind: String, encoder: Stri
 def query_body(parameters: List<&2, Params.Parameter>, +index: U32, current: String, call: String) -> String:
   match parameters:
     case Nil{}: "  " ++ call ++ " ++ " ++ current
-    case Params.Parameter{label, _, kind, encoder, _, required, repeated} <> rest:
+    case Params.Parameter{label, _, kind, encoder, _, required, repeated, _} <> rest:
       +next = "q" ++ U32.show(index)
       "  " ++ next ++ " = " ++ append_parameter(repeated, required, kind, encoder, current,
         String.quote(label), Params.variable(index)) ++ "\n" ++ query_body(rest, U32.add(index, 1), next, call)
@@ -109,21 +109,40 @@ def read_field(repeated: Bool, +required: Bool, +kind: String, +decoder: String,
 def readers(parameters: List<&2, Params.Parameter>, +index: U32, +headers: Bool) -> String:
   match parameters:
     case Nil{}: ""
-    case Params.Parameter{+label, _, kind, _, decoder, required, repeated} <> rest:
+    case Params.Parameter{+label, _, kind, _, decoder, required, repeated, _} <> rest:
       read_field(repeated, required, kind, decoder, String.quote(Text.choose(String, headers, String.to_lower(label), label)),
         Params.variable(index), "v" ++ U32.show(index)) ++ readers(rest, U32.add(index, 1), headers)
 
+# Only a single empty optional password means "unchanged". Keep duplicate
+# values intact so the normal single-value decoder can reject them.
+def posted(params: List<&2, Params.Parameter>, +name: String, input: String) -> String:
+  match params:
+    case Nil{}: input
+    case Params.Parameter{key, _, _, _, _, _, _, True{}} <> rest:
+      posted(rest, name, "omit_blank_" ++ name ++ "(" ++ input ++ ", " ++ String.quote(key) ++ ")")
+    case _ <> rest: posted(rest, name, input)
+
+def blank_helper(input: String, name: String) -> String:
+  match input:
+    case "input": ""
+    case _:
+      "def omit_blank_" ++ name ++ "(+fields: List<&2,Text.Field>, +key: String) -> List<&2,Text.Field>:\n" ++
+      "  +values = Form.raw(fields,key)\n" ++
+      "  blank = Nat.is_eq(List.length(&2,String,values),1n) && String.is_empty(String.join(values,\"\"))\n" ++
+      "  Text.choose(List<&2,Text.Field>,blank,Form.without_fields(fields,[key]),fields)\n\n"
+
 def record(+name: String, +parameters: List<&2, Params.Parameter>, closed: Bool, headers: Bool) -> String:
   +kind = result(name)
-  "type " ++ name ++ " is Data:\n  " ++ name ++ "{" ++ String.join(Params.fields(parameters), ", ") ++ "}\n\n" ++
-  "def decode_" ++ name ++ "(input: List<&2, Text.Field>) -> " ++ kind ++ ":\n  +fields = input\n  do " ++ kind ++ ":\n" ++
+  +input = posted(parameters, name, "input")
+  blank_helper(input, name) ++ "type " ++ name ++ " is Data:\n  " ++ name ++ "{" ++ String.join(Params.fields(parameters), ", ") ++ "}\n\n" ++
+  "def decode_" ++ name ++ "(input: List<&2, Text.Field>) -> " ++ kind ++ ":\n  +fields = " ++ input ++ "\n  do " ++ kind ++ ":\n" ++
   known(closed, parameters) ++ readers(parameters, 0, headers) ++
   "    return " ++ name ++ "{" ++ String.join(Params.arguments(List.length(&2, Params.Parameter, parameters), 0), ", ") ++ "}"
 
 def field_cases(params: List<&2, Params.Parameter>, +name: String, +branches: Bool) -> List<&2, String>:
   match params:
     case Nil{}: []
-    case Params.Parameter{label, member, _, _, _, _, _} <> rest:
+    case Params.Parameter{label, member, _, _, _, _, _, _} <> rest:
       +tag = name ++ uppercase_first(member) ++ "{}"
       Text.choose(String, branches, "    case " ++ tag ++ ": Form.FieldError{" ++ String.quote(label) ++ ", message}", "  " ++ tag) <>
         field_cases(rest, name, branches)
@@ -131,7 +150,7 @@ def field_cases(params: List<&2, Params.Parameter>, +name: String, +branches: Bo
 def field_checks(params: List<&2, Params.Parameter>, +form: String) -> List<&2,String>:
   match params:
     case Nil{}: []
-    case Params.Parameter{+label,_,+kind,_,+decoder,+required,+repeated} <> rest:
+    case Params.Parameter{+label,_,+kind,_,+decoder,+required,+repeated, _} <> rest:
       +item = Params.type_for(kind,required,repeated)
       +key = String.quote(label)
       +result = result(item)
@@ -140,7 +159,7 @@ def field_checks(params: List<&2, Params.Parameter>, +form: String) -> List<&2,S
 
 def form_record(+name: String, +params: List<&2, Params.Parameter>, +closed: Bool) -> String:
   +unknown = Text.choose(List<&2,String>,closed,["Form.check_field(~" ++ name ++ ",~Unit,\"\",Url.known(fields, [" ++ String.join("\"_csrf\"" <> Params.labels(params), ", ") ++ "]))"],[])
-  +base = record(name, params, closed, False{}) ++ "\n\ndef inspect_" ++ name ++ "(input: List<&2,Text.Field>) -> List<&2,Form.FieldError<" ++ name ++ ">>:\n  +fields = input\n  List.concat(&2,Form.FieldError<" ++ name ++ ">,[" ++ String.join(List.append(&2,String,unknown,field_checks(params,name)),", ") ++ "])"
+  +base = record(name, params, closed, False{}) ++ "\n\ndef inspect_" ++ name ++ "(input: List<&2,Text.Field>) -> List<&2,Form.FieldError<" ++ name ++ ">>:\n  +fields = " ++ posted(params,name,"input") ++ "\n  List.concat(&2,Form.FieldError<" ++ name ++ ">,[" ++ String.join(List.append(&2,String,unknown,field_checks(params,name)),", ") ++ "])"
   +kind = name ++ "Field"
   Text.choose(String, List.is_empty(&2, Params.Parameter, params), base, base ++ "\n\ntype " ++ kind ++ " is Data:\n" ++
     String.join(field_cases(params, kind, False{}), "\n") ++
@@ -150,7 +169,7 @@ def form_record(+name: String, +params: List<&2, Params.Parameter>, +closed: Boo
 def encode_fields(parameters: List<&2, Params.Parameter>, +index: U32) -> List<&2, String>:
   match parameters:
     case Nil{}: []
-    case Params.Parameter{label, _, _, encoder, _, _, _} <> tail:
+    case Params.Parameter{label, _, _, encoder, _, _, _, _} <> tail:
       ("Text.Field{" ++ String.quote(label) ++ ", " ++ encoder ++ "(" ++ Params.variable(index) ++ ")}") <>
       encode_fields(tail, U32.add(index, 1))
 

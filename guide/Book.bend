@@ -1,6 +1,6 @@
 import Base
 import ./Guide.openapi.yaml as Api
-import ../libs/html/Html.bend as Html
+import bend-web-framework@0.1.0.0/Html.bend as Html
 
 type Section is Data:
   Section{id: String, title: String, body: Html.Html}

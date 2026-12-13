@@ -16,12 +16,12 @@ def Resolved() -> Data:
   Sigma<&2,&2,Cache,_ => Json.Json>
 
 type Input is Data:
-  Input{syntax: String, imports: Json.Json, sources: Json.Json, models: Json.Json, aliases: List<&2,Json.Json>}
+  Input{syntax: String, imports: Json.Json, sources: Json.Json, models: Json.Json}
 
 def model(maybe: Maybe<&2, Json.Json>, +name: String) -> Json.Json:
   match maybe:
     case Some{fields}: Json.Arr{[Json.Str{name}, fields]}
-    case None{}: Json.Str{"Unknown Bwf.Db model " ++ name ++ " in the migrated database"}
+    case None{}: Json.Str{"Unknown Gen/Db.bend model " ++ name ++ " in the migrated database"}
 
 def definition(+record: Json.Json, name: String) -> Json.Json:
   match record:
@@ -44,11 +44,11 @@ def imported(+path: String, text: String, +name: String, alias: String, member: 
 
 def resolve(parts: String & String, +name: String, input: Input, +cache: Cache) -> Resolved:
   (+alias,+member) = parts
-  Input{syntax,imports,sources,models,aliases} = input
+  Input{syntax,imports,sources,models} = input
   +qualified = Bool.not(String.is_empty(member))
   +path = Doc.text(Doc.get(imports,alias))
   +source = Doc.get(sources,path)
-  Lex.select(Resolved,qualified && Doc.contains(aliases,alias),
+  Lex.select(Resolved,qualified && String.ends_with(path,"/Gen/Db.bend"),
     _ => (cache,model(Json.field(models,member),name)),_ =>
     Lex.select(Resolved,qualified && Doc.exists(source),
       _ => imported(path,Doc.text(source),name,alias,member,cache),

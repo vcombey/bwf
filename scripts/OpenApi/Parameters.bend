@@ -16,8 +16,8 @@ def token(text: String) -> Bool:
 def header(+key: String) -> Bool:
   Bool.not(String.is_empty(key)) && token(key)
 
-def description(+name: String, codec: Json.Json, required: Bool, repeated: Bool) -> Json.Json:
-  Json.Arr{Json.Str{name} <> Json.Str{Names.identifier(name)} <> List.append(&2,Json.Json,Doc.items(codec),[Json.Boolean{required},Json.Boolean{repeated}])}
+def description(+name: String, codec: Json.Json, required: Bool, repeated: Bool, blank_is_absent: Bool) -> Json.Json:
+  Json.Arr{Json.Str{name} <> Json.Str{Names.identifier(name)} <> List.append(&2,Json.Json,Doc.items(codec),[Json.Boolean{required},Json.Boolean{repeated},Json.Boolean{blank_is_absent}])}
 
 def resolved(raw: Json.Json) -> S.Job<Json.Json>:
   do S.Job<Json.Json>:
@@ -92,7 +92,7 @@ def one(+param: Json.Json, +op: String, +location: String, +name: String, params
       do S.Job<Unit>:
         controls : Json.Json <- control_schema(shape,required)
         S.save("query-controls " ++ op,name,controls),_ => S.Job.pure(Unit,Unit{}))
-    return add(location,name,description(name,codec,required,repeated),shape,params)
+    return add(location,name,description(name,codec,required,repeated,False{}),shape,params)
 
 def parameter(+p: Json.Json, op: String, +other: Params) -> S.Job<Params>:
   +name = S.string(p,"name")
@@ -112,6 +112,14 @@ def read(xs: Doc.Fields, +op: String, current: Params) -> S.Job<Params>:
         next : Params <- parameter(p,op,current)
         read(rest,op,next)
 
+# writeOnly is a projection rule for forms. It has no effect on the scalar proof.
+def valid_write(shape: Json.Json) -> Bool:
+  +flag = Maybe.default(&2,Json.Json,Json.field(shape,"writeOnly"),Json.Boolean{False{}})
+  Equal.equal(flag,Json.Boolean{Doc.truth(flag)})
+
+def sensitive(+shape: Json.Json) -> Bool:
+  Doc.truth(Doc.get(shape,"writeOnly")) || String.eq(S.string(shape,"format"),"password")
+
 def form_fields(xs: Doc.Fields, +required: List<&2,Json.Json>, +name: String, +op: String) -> S.Job<List<&2,Json.Json>>:
   match xs:
     case Nil{}: S.Job.pure(List<&2,Json.Json>,[])
@@ -120,13 +128,20 @@ def form_fields(xs: Doc.Fields, +required: List<&2,Json.Json>, +name: String, +o
         +node : Json.Json <- S.resolve("schema",raw)
         +shape : Json.Json = S.at(node,1n)
         +many : Bool = String.eq(S.string(shape,"type"),"array")
-        S.require(Bool.not(many) || Types.keys_supported(S.fields(shape),List.append(&2,String,Types.annotation_keys(),["items"])),op ++ ": unsupported form array constraints")
-        codec : Json.Json <- Lex.select(S.Job<Json.Json>,many,_ => Types.scalar(Doc.get(shape,"items"),name ++ Names.type_name(key),False{},False{}),
-          _ => Types.scalar_node(node,name ++ Names.type_name(key),False{},False{}))
-        rule : Json.Json <- control_schema(shape,Doc.contains(required,key))
-        S.save("form-controls " ++ op,key,rule)
+        S.require(Bool.not(many) || Types.keys_supported(S.fields(shape),List.append(&2,String,Types.annotation_keys(),["items","writeOnly"])),op ++ ": unsupported form array constraints")
+        +item : Json.Json <- Lex.select(S.Job<Json.Json>,many,_ => S.resolve("schema",Doc.get(shape,"items")),_ => S.Job.pure(Json.Json,node))
+        +scalar : Json.Json = S.at(item,1n)
+        S.require(valid_write(shape) && valid_write(scalar),op ++ ": writeOnly must be a boolean")
+        clean : Json.Json = Json.Obj{Doc.without(S.fields(scalar),"writeOnly")}
+        codec : Json.Json <- Types.scalar_node(Json.Arr{[S.at(item,0n),clean]},name ++ Names.type_name(key),False{},False{})
+        +present : Bool = Doc.contains(required,key)
+        +blank_is_absent : Bool = Bool.not(present || many) && String.eq(S.string(shape,"format"),"password")
+        +control : Json.Json <- control_schema(shape,present)
+        +rule : Json.Json = Text.choose(Json.Json,sensitive(shape) || sensitive(scalar),Json.Obj{Doc.put(S.fields(control),"secret",Json.Boolean{True{}})},control)
+        S.save("form-controls " ++ op,key,Text.choose(Json.Json,blank_is_absent,
+          Json.Obj{Doc.put(S.fields(rule),"blankIsAbsent",Json.Boolean{True{}})},rule))
         tail : List<&2,Json.Json> <- form_fields(rest,required,name,op)
-        return description(key,codec,Doc.contains(required,key),many) <> tail
+        return description(key,codec,present,many,blank_is_absent) <> tail
 
 type Form is Data:
   Form{params: Json.Json, allowed: Json.Json, component: String}
@@ -137,10 +152,15 @@ def str(s: String) -> Json.Json:
 def fields_list(xs: Doc.Fields) -> Json.Json:
   Json.Arr{Doc.map2(~String,~Json.Json,~str,List.sort(~String,~String.is_le,S.keys(xs)))}
 
-def form(+body: Json.Json, +op: String) -> S.Job<Form>:
-  +media = Doc.get(Doc.get(body,"content"),"application/x-www-form-urlencoded")
+def form(+body: Json.Json, +op: String, +live: Bool) -> S.Job<Form>:
+  +content = Doc.get(body,"content")
+  +url = Doc.get(content,"application/x-www-form-urlencoded")
+  +json = Doc.get(content,"application/json")
+  +media = Text.choose(Json.Json,live && Bool.not(Doc.exists(url)),json,url)
   Lex.select(S.Job<Form>,Doc.exists(media),_ =>
     do S.Job<Form>:
+      S.require(Bool.not(live && Doc.exists(url) && Doc.exists(json)) || Equal.equal(Doc.get(url,"schema"),Doc.get(json,"schema")),
+        op ++ ": JSON and URL-encoded validation must use the same schema")
       +node : Json.Json <- S.resolve("schema",Doc.get(media,"schema"))
       +obj : Json.Json = S.at(node,1n)
       +props : Doc.Fields = S.fields(Doc.get(obj,"properties"))

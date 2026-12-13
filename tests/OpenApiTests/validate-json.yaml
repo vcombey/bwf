@@ -1,0 +1,41 @@
+openapi: 3.1.0
+info: {title: Validation, version: '1'}
+paths:
+  /save:
+    post:
+      operationId: save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [title]
+              properties:
+                title: {type: string, minLength: 2}
+                replacement: {type: string, format: password, minLength: 4}
+      responses:
+        '200': {$ref: '#/components/responses/Validation'}
+        '422': {$ref: '#/components/responses/Validation'}
+        '204': {description: Saved}
+components:
+  responses:
+    Validation:
+      description: Validation result
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [valid, errors]
+            properties:
+              valid: {type: boolean}
+              errors:
+                type: array
+                items:
+                  type: object
+                  required: [field, code, message]
+                  properties:
+                    field: {type: string}
+                    code: {type: string}
+                    message: {type: string}

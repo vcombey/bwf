@@ -1,5 +1,5 @@
 import Base
-import Bwf.Sql as Sql
+import bend-web-framework@0.1.0.0/Sql.bend as Sql
 
 def viewer(user: Maybe<&2, String>) -> Maybe<&2, Sql.Id<"users">>:
   match user:

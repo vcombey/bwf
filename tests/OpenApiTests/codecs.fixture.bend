@@ -1,6 +1,6 @@
 import Base
 import ./api.json as Api
-import ../../../libs/json/Json.bend as Json
+import bend-web-framework@0.1.0.0/Json.bend as Json
 
 def read(raw: String) -> Result<&2, &2, String, String>:
   do Result<&2, &2, String, String>:

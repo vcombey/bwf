@@ -1,8 +1,8 @@
 import Base
-import ../libs/html/Html.bend as Html
-import ../libs/http/Static.bend as Static
-import ../libs/http/Text.bend as Text
-import ../src/Bwf/Htmx.bend as Htmx
+import bend-web-framework@0.1.0.0/Html.bend as Html
+import bend-web-framework@0.1.0.0/Static.bend as Static
+import bend-web-framework@0.1.0.0/Text.bend as Text
+import bend-web-framework@0.1.0.0/Htmx.bend as Htmx
 import ./Guide.openapi.yaml as Api
 import ./HtmxDemo.bend as HtmxDemo
 import ./JournalProof.bend as JournalProof
@@ -126,7 +126,7 @@ def route_section() -> Html.Html:
           <h2 id="route-title">One contract to rule them all.</h2>
         </div>
         <div class="point-copy">
-          <p>Let your agent define the contract in <code>openapi.yaml</code>. BWF derives the API routes and types, then checks path and query parameters, forms, and controller responses against that same contract at build time. Mark an operation with <code>x-bwf-mcp: true</code> to generate an MCP tool that calls the same controller.</p>
+          <p>BWF generates routes and Bend types from <code>openapi.yaml</code>. Each <code>NewPassword</code> carries a proof that its value satisfies both length limits. BWF also checks forms and controller responses against the contract at build time. Mark an operation with <code>x-bwf-mcp: true</code> to generate an MCP tool that calls the same controller.</p>
           <a class="point-link" href={Api.url_chapter(Api.ChapterSlugSegment{"routage", Unit{}})}>Read the OpenAPI guide</a>
         </div>
       </div>
@@ -226,7 +226,7 @@ def journal() -> Html.Html:
           <caption>Selected RealWorld apps</caption>
           <thead><tr><th scope="col">Implementation</th><th scope="col">Client + server lines</th></tr></thead>
           <tbody>
-            <tr><th scope="row">Ours !</th><td>2,317</td></tr>
+            <tr><th scope="row"><a href="https://github.com/vcombey/bwf/tree/6cc4f53c476400bf612a8912e4ba804af18b14ec/examples/canonical">Journal · 6cc4f53</a></th><td>2,317</td></tr>
             <tr><th scope="row">Next.js + tRPC</th><td>2,824</td></tr>
             <tr><th scope="row">Vue + FastAPI</th><td>4,021</td></tr>
             <tr><th scope="row">React + Django Ninja</th><td>4,139</td></tr>
@@ -250,8 +250,8 @@ def document(demo: Html.Html) -> Html.Html:
       <link rel="icon" href={Static.asset_path("singularity/mark.png")} />
       <link rel="preload" as="style" href={Static.asset_path("guide.css")} />
       <link rel="stylesheet" href={Static.asset_path("singularity/landing.css")} />
-      {Htmx.assets()}
-      {Html.script_module(Static.asset_path("guide.mjs"))}
+      {@Htmx.assets()}
+      {@Html.script_module(Static.asset_path("guide.mjs"))}
     </head>
     <body hx-history="false">
       <a class="skip-link" href="#main">Skip to content</a>

@@ -10,10 +10,10 @@ async page => {
     },
     {
       card: 'Passwords need at least eight characters',
-      labels: ['Password validator', 'Password length law'],
+      labels: ['Password schema', 'Generated password type', 'Password length law'],
       law: 'password_requires_eight_characters',
-      valid: '8n',
-      invalid: '6n',
+      valid: '8',
+      invalid: '6',
     },
   ]
   await page.setViewportSize({ width: 1280, height: 900 })
@@ -23,7 +23,8 @@ async page => {
 
   for (const example of examples) {
     const card = page.getByRole('article', { name: example.card })
-    const [implementation, law] = example.labels.map(label => card.getByLabel(label))
+    const implementation = card.getByLabel(example.labels[0])
+    const law = card.getByLabel(example.labels.at(-1))
     const order = await card.locator('pre').evaluateAll(nodes => nodes.map(node => node.getAttribute('aria-label')))
     if (order.join('|') !== example.labels.join('|')) throw Error(`Wrong source order for ${example.law}`)
     const statement = await law.textContent()

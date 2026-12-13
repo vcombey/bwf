@@ -1,4 +1,5 @@
 import Base
+import ./FormMode.bend as FormMode
 import ./Session.bend as S
 import ./Mcp.bend as Mcp
 import ./Parameters.bend as P
@@ -89,17 +90,17 @@ def query_form(xs: List<&2,Json.Json>) -> List<&2,Json.Json>:
     case Nil{}: []
     case +x <> rest: Json.Arr{[S.at(x,0n),S.at(x,5n)]} <> query_form(rest)
 
-def form_info(+op: String, +method: String, captures: List<&2,Json.Json>, +query: List<&2,Json.Json>, form: P.Form, +body: Bool, controls: Json.Json) -> Json.Json:
+def form_info(+op: String, +method: String, captures: List<&2,Json.Json>, +query: List<&2,Json.Json>, form: P.Form, +body: Bool, controls: Json.Json, live: Bool) -> Json.Json:
   P.Form{params,allowed,_} = form
   +checked = Text.choose(Json.Json,String.eq(method,"GET"),Json.Arr{Doc.map2(~String,~Json.Json,~P.str,List.sort(~String,~String.is_le,names(query)))},allowed)
   Json.Obj{[("name",Json.Str{op}),("alias",Json.Str{""}),("captures",Json.Arr{Doc.map2(~String,~Json.Json,~P.str,names(captures))}),("query",Json.Arr{query_form(query)}),
-    ("controls",controls),("allowed",Text.choose(Json.Json,String.eq(method,"POST") && Bool.not(body),Json.Arr{[]},checked)),("jsonBody",Json.Boolean{body && Bool.not(Doc.exists(params))})]}
+    ("live",Json.Boolean{live}),("controls",controls),("allowed",Text.choose(Json.Json,String.eq(method,"POST") && Bool.not(body),Json.Arr{[]},checked)),("jsonBody",Json.Boolean{body && Bool.not(Doc.exists(params))})]}
 
 def signature(form: P.Form) -> List<&2,Json.Json>:
   P.Form{params,allowed,component} = form
   [params,Json.Boolean{Doc.exists(allowed)},Json.Str{component}]
 
-def record(params: P.Params, +path: String, +method: String, +op: String, +spec: Json.Json, declarations: Doc.Fields) -> S.Job<Unit>:
+def record(params: P.Params, +path: String, +method: String, +op: String, +spec: Json.Json, +declarations: Doc.Fields) -> S.Job<Unit>:
   P.Params{+fields,+schemas,+query,headers} = params
   +parts = String.split(path,'/')
   +names = holes(parts)
@@ -112,13 +113,16 @@ def record(params: P.Params, +path: String, +method: String, +op: String, +spec:
     S.put("patterns",Json.Obj{(path,Json.Obj{schemas}) <> S.fields(paths)})
     +raw : Json.Json = Doc.get(spec,"requestBody")
     +body : Json.Json <- Lex.select(S.Job<Json.Json>,Doc.exists(raw),_ => P.resolved(raw),_ => S.Job.pure(Json.Json,Json.Null{}))
-    +form : P.Form <- P.form(body,op)
-    reply : List<&2,Json.Json> <- Resp.add(op,spec,form,body)
+    document : Json.Json <- S.table("form-document")
+    +live : Json.Json = Maybe.default(&2,Json.Json,Json.field(spec,"x-bwf-live-validation"),Json.Boolean{FormMode.enabled(method,spec,document)})
+    +form : P.Form <- P.form(body,op,Doc.truth(live))
+    S.require(Equal.equal(live,Json.Boolean{Doc.truth(live)}) && (Bool.not(Doc.truth(live)) || (String.eq(method,"POST") && Bool.not(Doc.exists(Doc.get(Json.Obj{declarations},"header bwf-validate"))))),op ++ ": x-bwf-live-validation requires POST and reserves BWF-Validate")
+    reply : List<&2,Json.Json> <- Resp.add(op,spec,form,body,Doc.truth(live))
     mcp : Json.Json <- Mcp.project(spec,op,method,declarations,body)
     S.save("operations",op,Json.Arr{Json.Str{op} <> Json.Str{method} <> Json.Str{path} <> Json.Arr{caps} <> Json.Arr{query} <> Json.Arr{headers} <>
       List.append(&2,Json.Json,signature(form),List.append(&2,Json.Json,reply,[mcp]))})
     controls : Json.Json <- S.table(Text.choose(String,String.eq(method,"GET"),"query-controls ","form-controls ") ++ op)
-    S.save("forms",method ++ " " ++ path,form_info(op,method,caps,query,form,Doc.exists(raw),controls))
+    S.save("forms",method ++ " " ++ path,form_info(op,method,caps,query,form,Doc.exists(raw),controls,Doc.truth(live)))
 
 def present(v: Json.Json) -> Bool:
   match v:

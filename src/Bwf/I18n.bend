@@ -1,4 +1,5 @@
 import Base
+import ../../libs/http/Http.bend as Http
 import ../../libs/http/Accept.bend as Accept
 import ../../libs/http/Text.bend as Text
 
@@ -51,3 +52,6 @@ def selected(~Locale: Data, result: Preference<Locale>) -> Locale:
 
 def preferred(~Locale: Data, ~decode: String -> Maybe<&2, Locale>, fallback: Locale, header: String) -> Locale:
   selected(~Locale, choose(~Locale, ~decode, String.split(header, ','), fallback))
+
+def for_request(~L: Data, ~decode: String -> Maybe<&2,L>, fallback: L, request: Http.Request) -> L:
+  preferred(~L,~decode,fallback,Text.value_or(Http.header(request,"accept-language"),""))

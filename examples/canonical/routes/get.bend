@@ -1,10 +1,12 @@
 import Base
-import ../openapi.yaml as Api
-import Bwf.AutoRefresh as Live
-import Bwf.Contract as Contract
-import Bwf.Html as Html
-import Bwf.Sql as Sql
-import Bwf.Text as Text
+import ../Gen/Api.bend as GenApi
+
+import bend-web-framework@0.1.0.0/AutoRefresh.bend as Live
+import bend-web-framework@0.1.0.0/Contract.bend as Contract
+import bend-web-framework@0.1.0.0/Html.bend as Html
+import bend-web-framework@0.1.0.0/Sql.bend as Sql
+import bend-web-framework@0.1.0.0/Text.bend as Text
+
 import ../Model/Account/Following.bend as Following
 import ../Model/Account/Identity.bend as Identity
 import ./Feed.bend as Feed
@@ -12,11 +14,11 @@ import ./Feed.bend as Feed
 def feed_link(signed_in: Bool) -> Html.Html:
   match signed_in:
     case True{}:
-      feed = {Some{Api.Following{}} : Maybe<&2, Api.FeedFilter>}
+      feed = {Some{GenApi.Following{}} : Maybe<&2, GenApi.FeedFilter>}
       <ui-button><a data-slot="button" href={url("/?{feed}")}>Following</a></ui-button>
     case False{}: <></>
 
-def home_page(+destination: Api.Destination, rows: List<&2, Api.ArticleView>, tags: List<&2, String>, +signed_in: Bool, active: String, page: U32) -> Html.Html:
+def home_page(+destination: GenApi.Destination, rows: List<&2, GenApi.ArticleView>, tags: List<&2, String>, +signed_in: Bool, active: String, page: U32) -> Html.Html:
   <>
     <header class="grid gap-2">
       <h1 class="text-3xl font-semibold">Journal</h1>
@@ -38,47 +40,47 @@ def home_page(+destination: Api.Destination, rows: List<&2, Api.ArticleView>, ta
     </div>
   </>
 
-def rendered(+destination: Api.Destination, rows: Sql.Outcome(List<&2, Api.ArticleView>), tags: Sql.Outcome(List<&2, String>), signed: Bool, label: String, page: U32) -> Api.FeedResponse:
+def rendered(+destination: GenApi.Destination, rows: Sql.Outcome(List<&2, GenApi.ArticleView>), tags: Sql.Outcome(List<&2, String>), signed: Bool, label: String, page: U32) -> GenApi.FeedResponse:
   match rows tags:
-    case Done{items} Done{topics}: Api.Feed200{home_page(destination, items, topics, signed, label, page)}
-    case _ _: Api.Feed500{"Request failed"}
+    case Done{items} Done{topics}: GenApi.Feed200{home_page(destination, items, topics, signed, label, page)}
+    case _ _: GenApi.Feed500{"Request failed"}
 
-def feed_response(+destination: Api.Destination, fragment: Bool, rows: Sql.Outcome(List<&2, Api.ArticleView>), signed: Bool, label: String, page: U32) -> IO(Api.FeedResponse):
+def feed_response(+destination: GenApi.Destination, fragment: Bool, rows: Sql.Outcome(List<&2, GenApi.ArticleView>), signed: Bool, label: String, page: U32) -> IO(GenApi.FeedResponse):
   match fragment:
     case True{}:
       match rows:
         case Done{items}:
-          do IO<Api.FeedResponse>:
-            return Api.Feed200Fragment{Feed.list(destination, items, signed, page)}
+          do IO<GenApi.FeedResponse>:
+            return GenApi.Feed200Fragment{Feed.list(destination, items, signed, page)}
         case Fail{_}:
-          do IO<Api.FeedResponse>:
-            return Api.Feed500{"Request failed"}
+          do IO<GenApi.FeedResponse>:
+            return GenApi.Feed500{"Request failed"}
     case False{}:
-      do IO<Api.FeedResponse>:
+      do IO<GenApi.FeedResponse>:
         tags <- sql """
           SELECT COALESCE(tag, '') FROM articles CROSS JOIN LATERAL unnest(tags) AS tag
           WHERE tag <> '' GROUP BY tag ORDER BY count(*) DESC, tag LIMIT 40
         """
         return rendered(destination, rows, tags, signed, label, page)
 
-def is_following(feed: Maybe<&2, Api.FeedFilter>) -> Bool:
+def is_following(feed: Maybe<&2, GenApi.FeedFilter>) -> Bool:
   match feed:
-    case Some{Api.Following{}}: True{}
+    case Some{GenApi.Following{}}: True{}
     case None{}: False{}
 
-def display(+viewer: Maybe<&2, Sql.Id<"users">>, fragment: Bool, query: Api.HomeQuery) -> IO(Api.FeedResponse):
-  Api.HomeQuery{+topic, feed, number} = query
-  page_number = Maybe.map(&2, Api.PageNumber, U32, \{Api.PageNumber: n => _ => n}, number)
+def display(+viewer: Maybe<&2, Sql.Id<"users">>, fragment: Bool, query: GenApi.HomeQuery) -> IO(GenApi.FeedResponse):
+  GenApi.HomeQuery{+topic, feed, number} = query
+  page_number = Maybe.map(&2, GenApi.PageNumber, U32, \{GenApi.PageNumber: n => _ => n}, number)
   +page = Maybe.default(&2, U32, page_number, 0)
   +tag = Text.value_or(topic, "")
   +signed = Maybe.is_some(&2, Sql.Id<"users">, viewer)
   +following = signed && is_following(feed)
   selected_tag = Text.choose(Maybe<&2, String>, following, None{}, topic)
-  selected_feed = Text.choose(Maybe<&2, Api.FeedFilter>, following, Some{Api.Following{}}, None{})
+  selected_feed = Text.choose(Maybe<&2, GenApi.FeedFilter>, following, Some{GenApi.Following{}}, None{})
   label = Text.choose(String, following || String.is_empty(tag), "", "#" ++ tag)
   offset = {Sql.Integer{U32.show(U32.mul(page, 10))} : Sql.Integer}
-  do IO<Api.FeedResponse>:
-    rows <- sql as Api.ArticleView """
+  do IO<GenApi.FeedResponse>:
+    rows <- sql as GenApi.ArticleView """
       SELECT a.slug AS "article.slug", a.title AS "article.title", a.description AS "article.description",
         ''::text AS "article.body", u.username AS "article.author.username",
         EXISTS (SELECT FROM follows f WHERE f.followed = a.author_id AND f.follower = ${viewer}) AS "article.author.following",
@@ -92,11 +94,11 @@ def display(+viewer: Maybe<&2, Sql.Id<"users">>, fragment: Bool, query: Api.Home
           SELECT FROM follows f WHERE f.followed = a.author_id AND f.follower = ${viewer}))
       ORDER BY a.created_at DESC, a.id DESC LIMIT 11 OFFSET ${offset}::bigint
     """
-    feed_response(Api.target_home(selected_tag, selected_feed, None{}),
+    feed_response(GenApi.target_home(selected_tag, selected_feed, None{}),
       fragment, rows, signed, label, page)
 
-def action(visitor: Contract.Visitor, fragment: Bool, query: Api.HomeQuery) -> IO(Api.FeedResponse):
+def action(visitor: Contract.Visitor, fragment: Bool, query: GenApi.HomeQuery) -> IO(GenApi.FeedResponse):
   Contract.Visitor{_, user} = visitor
   +viewer = Identity.viewer(user)
-  Live.autoRefreshWith(Api.FeedResponse, Following.refresh_filter(viewer), Api.FeedUnchanged{},
+  Live.autoRefreshWith(GenApi.FeedResponse, Following.refresh_filter(viewer), GenApi.FeedUnchanged{},
     display(viewer, fragment, query))

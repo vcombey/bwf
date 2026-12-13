@@ -80,7 +80,7 @@ def text_node(+view: View, start: Nat, end: Nat) -> ResultOf(Piece):
   View{_,_,_,_,entities,_,_} = view
   +value = section(view,start,end)
   Lex.select(ResultOf(Piece), String.is_empty(String.trim(value)) && String.contains(value,"\n"),
-    _ => plain(""), _ => plain("Html.Text{" ++ String.quote(Entities.decode(value,entities)) ++ "}"))
+    _ => plain(""), _ => plain("Html.BwfTextNode{" ++ String.quote(Entities.decode(value,entities)) ++ "}"))
 
 def validated(result: Forms.Checked(Forms.Link), pos: Nat) -> ResultOf(Forms.Link):
   match result:
@@ -118,7 +118,7 @@ def child_expression(piece: Piece, view: View, position: Nat, explicit: Bool, +f
   +func = Scope.component(value,vars,funcs)
   more = Text.choose(List<&2,Json.Json>, html && Doc.exists(form) && Doc.contains(funcs,func),
     [Json.Arr{[Json.Str{func}, form]}], [])
-  Piece{Text.choose(String,html,value,"Html.Text{" ++ value ++ "}"), List.append(&2,Json.Json,calls,more)}
+  Piece{Text.choose(String,html,value,"Html.BwfTextNode{" ++ value ++ "}"), List.append(&2,Json.Json,calls,more)}
 
 def attribute(entry: Piece, name: String, tail: Fields) -> Fields:
   Piece{code,calls} = entry
@@ -133,13 +133,17 @@ def number(value: Json.Json) -> String:
 def rule_code(fields: Doc.Fields) -> List<&2,String>:
   match fields:
     case Nil{}: []
-    case (name,shape) <> rest:
+    case (name,+shape) <> rest:
       +schema = Forms.scalar_schema(shape)
-      ("Html.ControlRule{" ++ String.quote(name) ++ "," ++ Text.choose(String,String.eq(Doc.text(Doc.get(schema,"type")),"boolean"),"True{}","False{}") ++ "," ++
+      ("Html.ControlRule{" ++ String.quote(name) ++ "," ++ Text.choose(String,Doc.truth(Doc.get(shape,"present")) && String.eq(Doc.text(Doc.get(shape,"type")),"string"),"True{}","False{}") ++ "," ++ Text.choose(String,String.eq(Doc.text(Doc.get(schema,"type")),"boolean"),"True{}","False{}") ++ "," ++
         String.join([String.quote(number(Doc.get(schema,"minLength"))),String.quote(number(Doc.get(schema,"maxLength"))),
           String.quote(number(Doc.get(schema,"minimum"))),String.quote(number(Doc.get(schema,"maximum")))],",") ++ "}") <> rule_code(rest)
 
-def tag_code(+name: String, +empty: Bool, fields: Fields, link: Forms.Link, children: Piece, owner: Json.Json) -> Piece:
+def missing_attr(attrs: List<&2,Text.Field>, add: Bool, +name: String, value: String) -> List<&2,String>:
+  Text.choose(List<&2,String>,add && Bool.not(Forms.present(Forms.lower(attrs),name)),
+    ["Text.Field{" ++ String.quote(name) ++ "," ++ String.quote(value) ++ "}"],[])
+
+def tag_code(+name: String, +empty: Bool, fields: Fields, link: Forms.Link, children: Piece, +owner: Json.Json) -> Piece:
   Fields{+attrs,calls} = fields
   Forms.Link{key,expr,+route} = link
   Piece{+body,more} = children
@@ -147,7 +151,12 @@ def tag_code(+name: String, +empty: Bool, fields: Fields, link: Forms.Link, chil
   +form_rules = Text.choose(List<&2,String>, String.eq(String.to_lower(name),"form") && Doc.exists(rules),
     ["Text.Field{\"data-bwf-fields\", " ++ String.quote(Result.default(&2,&2,String,String,Json.render(rules),"{}")) ++ "}"], [])
   +closed = Text.choose(List<&2,String>, String.eq(String.to_lower(name),"form") && Doc.exists(Doc.get(route,"allowed")),["Text.Field{\"data-bwf-closed\", \"\"}"],[])
-  +fields = "[" ++ String.join(List.append(&2,String,field_code(attrs,key,expr),List.append(&2,String,form_rules,closed)),", ") ++ "]"
+  +scope = Forms.preview_names(Forms.lower(attrs))
+  params = Text.choose(List<&2,String>,Doc.truth(Doc.get(owner,"live")) && Forms.present(Forms.lower(attrs),"hx-post") &&
+    Bool.not(Forms.present(Forms.lower(attrs),"hx-params") || String.is_empty(scope)),["Text.Field{\"hx-params\", " ++ String.quote(scope) ++ "}"],[])
+  +live = Doc.truth(Doc.get(owner,"live"))
+  +ui = missing_attr(attrs,live && String.eq(name,"ui-field"),"data-bwf-field","true")
+  +fields = "[" ++ String.join(List.concat(&2,String,[field_code(attrs,key,expr),form_rules,closed,params,ui]),", ") ++ "]"
   +owner_rules = Doc.get(owner,"controls")
   +external = Forms.present(Forms.lower(attrs),"form") && Doc.exists(owner_rules)
   +adjusted = Text.choose(String,external,"Html.form_attrs([" ++ String.join(rule_code(Forms.route_fields(owner_rules)),",") ++ "]," ++
@@ -169,9 +178,10 @@ def checked(name: String, fields: Fields, form: Json.Json, view: View, pos: Nat)
 
 def nested_form(+name: String, +parent: Json.Json, fields: Fields, link: Forms.Link) -> Json.Json:
   Fields{attrs,_} = fields
-  Forms.Link{_,_,route} = link
+  Forms.Link{_,destination,+route} = link
+  bound = Text.choose(Json.Json,Doc.truth(Doc.get(route,"live")),Json.Obj{Doc.put(Forms.route_fields(route),"destination",Json.Str{destination})},route)
   +selected = Doc.get(Doc.get(parent,"controls"),Forms.literal_attr(Forms.lower(attrs),"name"))
-  Text.choose(Json.Json, String.eq(String.to_lower(name),"form"), route,Text.choose(Json.Json,String.eq(String.to_lower(name),"select") && Doc.exists(parent),
+  Text.choose(Json.Json, String.eq(String.to_lower(name),"form"), bound,Text.choose(Json.Json,String.eq(String.to_lower(name),"select") && Doc.exists(parent),
     Json.Obj{Doc.put(Forms.route_fields(parent),"selection",selected)},parent))
 
 def direct_url(+text: String) -> Bool:

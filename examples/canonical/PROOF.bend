@@ -1,10 +1,12 @@
 import Base
-import ./openapi.yaml as Api
+import ./Gen/Api.bend as GenApi
+
+import bend-web-framework@0.1.0.0/Http.bend as Http
+import bend-web-framework@0.1.0.0/Text.bend as Text
+import bend-web-framework@0.1.0.0/Url.bend as Url
+
 import ./LAWS.bend as Laws
 import ./routes/articles/post.bend as ArticleCreate
-import Bwf.Http as Http
-import Bwf.Text as Text
-import Bwf.Url as Url
 
 def and_false(left: Bool) -> {(left && False{}) == False{} : Bool}:
   match left:
@@ -23,7 +25,7 @@ def Laws.whitespace_title_is_rejected(description, body, tags):
   {==}
 
 def Laws.invalid_draft_cannot_publish(context, format, fragment, input, invalid):
-  %invalid : {ArticleCreate.publish(_, input, context, format, fragment) == Laws.rejected_publication(format,fragment,input) : IO(Api.ArticlePublicationResponse<format>)}
+  %invalid : {ArticleCreate.publish(_, input, context, format, fragment) == Laws.rejected_publication(format,fragment,input) : IO(GenApi.ArticlePublicationResponse<format>)}
   {==}
 
 def Laws.blank_draft_field_is_rejected(value, maximum, blank):
@@ -34,8 +36,17 @@ def Laws.oversized_draft_field_is_rejected(value, maximum, oversized):
   %oversized : {(Bool.not(String.is_empty(String.trim(value))) && _) == False{} : Bool}
   and_false(Bool.not(String.is_empty(String.trim(value))))
 
+def email_length(+email: String) -> Bool:
+  Nat.is_ge(String.length(email), 1n) && Nat.is_le(String.length(email), 254n)
+
 def Laws.email_requires_at_sign(email, missing_at):
-  %missing_at : {(_ && Nat.is_le(String.length(email), 254n)) == False{} : Bool}
+  %missing_at : {(email_length(email) && _) == False{} : Bool}
+  and_false(email_length(email))
+
+def Laws.unchecked_password_cannot_register(name, email):
+  {==}
+
+def Laws.rejected_password_cannot_register(name, email, reason):
   {==}
 
 def Laws.password_requires_eight_characters(password, too_short):
@@ -53,15 +64,15 @@ def Laws.article_slug_cannot_be_a_dot_segment():
   {==}
 
 def Laws.slug_codec_round_trips(value, proof):
-  %witness_agrees(Api.valid_ArticleSlug(value), proof) :
-    {Api.checked_ArticleSlug(value, _) == Done{Api.ArticleSlug{value, proof}} : Result<&2, &2, String, Api.ArticleSlug>}
+  %witness_agrees(GenApi.valid_ArticleSlug(value), proof) :
+    {GenApi.checked_ArticleSlug(value, _) == Done{GenApi.ArticleSlug{value, proof}} : Result<&2, &2, String, GenApi.ArticleSlug>}
   {==}
 
 def Laws.article_slug_encoding_is_injective(left, right, same):
   match left:
-    case Api.ArticleSlug{a, _}:
+    case GenApi.ArticleSlug{a, _}:
       match right:
-        case Api.ArticleSlug{b, _}: same
+        case GenApi.ArticleSlug{b, _}: same
 
 def Laws.article_link_agrees_with_route_encoder(slug):
   {==}

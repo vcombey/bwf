@@ -21,14 +21,14 @@ messages. The `default` locale defines the message contract.
 }
 ```
 
-Import the catalog in a Bend module.
+For a catalog next to the entry point, import the generated module. For a secondary catalog, use its relative path, for example `import ./locales/messages.mf2.json as GenMessages`.
 
 ```bend
 import Base
-import ./messages.mf2.json as Messages
+import ./Gen/Messages.bend as GenMessages
 
-def summary(locale: Messages.Locale, count: Nat) -> String:
-  Messages.article_count(locale, count)
+def summary(locale: GenMessages.Locale, count: Nat) -> String:
+  GenMessages.article_count(locale, count)
 ```
 
 Install the framework build dependencies with `npm ci` from the BWF checkout.
@@ -46,13 +46,35 @@ the locale's default digits and separators from pinned Unicode CLDR data.
 The build rejects features outside this subset, including formatter options,
 dates, rich markup, and matches with multiple selectors.
 
-Use `Messages.default_locale()` for the application default and
-`Messages.locale_from_code(tag)` for an exact language tag. Pass that
-resolver to `Bwf.I18n.preferred` to choose from an `Accept-Language` header by
-quality weight, including regional fallback. To render navigation in the
-selected locale, pass a layout that captures it to
-`Router.dispatch_with_layout`. See the
-[Journal entry point](../examples/canonical/main.bend).
+## Choose the locale once per request
+
+In [Journal](../examples/canonical/main.bend), `I18n.for_request` reads
+`Accept-Language`, applies the quality weights and regional fallback and
+returns a `GenMessages.Locale` from the catalog. Pass that value to the
+layout and `GenRoutes.endpoints(locale)`.
+
+```bend
++locale = I18n.for_request(~GenMessages.Locale, ~GenMessages.locale_from_code, GenMessages.default_locale(), request)
+```
+
+## Choose a message before rendering it
+
+When a message depends on a validation error, match the typed error in
+application code. Return a `GenMessages.Message` to keep the key and its
+typed arguments together until the output format is known. With the
+catalog above you can write the following function.
+
+```bend
+def article_summary(count: Nat) -> GenMessages.Message:
+  GenMessages.ArticleCount{count}
+```
+
+`GenMessages.translate(locale, article_summary(3n))` returns the localized
+text. `GenMessages.message_code(article_summary(3n))` returns
+`"article_count"` in every locale. In [registration](../examples/canonical/routes/register/get.bend),
+the view places translated text inside its own HTML. JSON validation
+returns the same text together with the key and the field name.
+Renaming a key exposed through the API changes its error code.
 
 The build compiles the catalog and plural rules into Bend. Deploy the
 generated application artifact as usual. Message rendering uses the same

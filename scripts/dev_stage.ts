@@ -8,7 +8,7 @@ type Request = { root: string, entry: string, tmp: string, store: string };
 type Inputs = Map<string,string>;
 type Snapshot = {
   files: Map<string,Buffer>, positions: Buffer, inputs: Inputs, url: string, api: boolean,
-  store: string, manifest?: string, candidates: Map<string,object>, binary: string,
+  store: string, candidates: Map<string,object>, binary: string,
 };
 type Refresh = { previous: Snapshot, file: string, contents: Buffer };
 let saved: Snapshot | undefined;
@@ -20,7 +20,7 @@ function snapshot({root,entry}: Request): Inputs | undefined {
   for (const dir of ["scripts","src","libs","examples/canonical","tailwind","locales","Web",
     "routes","Controller","View","Model","Migrations","Application"]) {
     const folder = join(root,dir);
-    if (existsSync(folder)) paths.push(...files(folder));
+    if (existsSync(folder)) paths.push(...files(folder).filter(file => !file.startsWith(join(root,"examples/canonical/Gen") + "/")));
   }
   paths.push(...toolchains(root));
   return new Map(paths.map(path => [path,stamp(path)]));
@@ -48,21 +48,12 @@ function capture(request: Request, inputs: Inputs, url: string, api: boolean): S
   if (plan.base !== root || plan.stage !== join(tmp,"source") || !plan.modern) return;
   const rows: Row[] = plan.files;
   const views = read("views"), forms = read("forms");
-  const links: Record<string,string> = {};
-  let manifest: string | undefined;
-  if (store) {
-    for (const [path,address] of Object.entries(read("links")) as [string,string][]) {
-      links[join(root,relative(plan.stage,path))] = address;
-      manifest = join(store,address.split("/")[0],"manifest");
-    }
-    if (!manifest || !existsSync(manifest)) return;
-  }
   const blocked = new Set<string>();
-  for (const [path,source,,records,aliases] of rows) {
-    if (!inputs.has(path) && !(path.endsWith("/routes") && existsSync(path))) return;
+  for (const [path,,,records,aliases] of rows) {
+    if (!inputs.has(path) && !(path.endsWith("/routes") && existsSync(path)) && !path.startsWith(join(root,"examples/canonical/Gen") + "/")) return;
     if (path.endsWith(".css")) return;
     // A SQL projection or a component can depend on another file's declarations.
-    const sql = records.length || source.includes("Bwf.Db");
+    const sql = records.length;
     if (sql) blocked.add(path);
     for (const dep of Object.values(aliases)) {
       if (sql || views[path]) blocked.add(dep);
@@ -72,17 +63,17 @@ function capture(request: Request, inputs: Inputs, url: string, api: boolean): S
   for (const [path,old,,,aliases] of rows) {
     if (!path.endsWith(".bend") || blocked.has(path) || !/^(examples\/canonical\/)?routes\//.test(relative(root,path))) continue;
     const imported = views[path]?.[0].functions.filter((n:string) => n.includes("."));
-    candidates.set(path,{root,path,old,aliases,imported,links,forms});
+    candidates.set(path,{root,path,old,aliases,imported,forms});
   }
   if (!candidates.size || changed(inputs,snapshot(request)) !== "") return;
   const tree = new Map(files(plan.stage).map(path => [relative(plan.stage,path),readFileSync(path)]));
   const binary = run(root,["DevModule","--binary"]).toString().trim();
-  return {files:tree,positions:readFileSync(join(tmp,"positions")),inputs,url,api,store,manifest,candidates,binary};
+  return {files:tree,positions:readFileSync(join(tmp,"positions")),inputs,url,api,store,candidates,binary};
 }
 
 function refresh(request: Request, previous: Snapshot, inputs: Inputs): Refresh | undefined {
   const {root,tmp,store} = request;
-  if (previous.store !== store || (previous.manifest && !existsSync(previous.manifest))) return;
+  if (previous.store !== store) return;
   const path = changed(previous.inputs,inputs);
   if (!path) return;
   const input = previous.candidates.get(path), file = relative(root,path);

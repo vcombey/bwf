@@ -1,9 +1,9 @@
 import Base
-import ../libs/http/Http.bend as Http
-import ../libs/html/Html.bend as Html
-import ../src/Bwf/Server.bend as Server
-import ../src/Bwf/Controller.bend as Controller
-import ../src/Bwf/Router.bend as Router
+import bend-web-framework@0.1.0.0/Http.bend as Http
+import bend-web-framework@0.1.0.0/Html.bend as Html
+import bend-web-framework@0.1.0.0/Server.bend as Server
+import bend-web-framework@0.1.0.0/Controller.bend as Controller
+import bend-web-framework@0.1.0.0/Router.bend as Router
 import ./Guide.openapi.yaml as Api
 import ./View.bend as View
 import ./HtmxDemo.bend as HtmxDemo

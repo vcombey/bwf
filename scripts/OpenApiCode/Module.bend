@@ -4,6 +4,7 @@ import ./Parameters.bend as Params
 import ./Routes.bend as Routes
 import ./Enums.bend as Enums
 import ./Bindings.bend as Bindings
+import ./Live.bend as Live
 import ../Tooling/Document.bend as Doc
 import ../Tooling/JsonIO.bend as JsonIO
 import ../Tooling/Syntax.bend as Lex
@@ -38,7 +39,7 @@ def destination(+name: String, +params: List<&2, Params.Parameter>) -> Destinati
 def aliases(params: List<&2, Params.Parameter>, +component: String, +alias: String) -> String:
   match params:
     case Nil{}: ""
-    case Params.Parameter{label, _, +kind, encoder, decoder, _, _} <> rest:
+    case Params.Parameter{label, _, +kind, encoder, decoder, _, _, _} <> rest:
       +suffix = Routes.uppercase_first(label)
       +old = alias ++ suffix
       Text.choose(String, String.eq(kind, component ++ suffix) && Bool.not(String.eq(kind, old)),
@@ -67,21 +68,25 @@ def operation(input: Json.Json) -> Result<&2, &2, String, Operation>:
   match input:
     case Json.Arr{Json.Str{+name} <> Json.Str{+method} <> Json.Str{+path} <> Json.Arr{path_params} <> Json.Arr{query_params} <>
          Json.Arr{header_params} <> form_params <> Json.Boolean{+closed} <> Json.Str{+component} <>
-         Json.Str{reply} <> Json.Str{access} <> Json.Boolean{htmx} <> body <> Json.Boolean{negotiated} <> mcp <> Nil{}}:
+         Json.Str{reply} <> Json.Str{access} <> Json.Boolean{htmx} <> +body <> Json.Boolean{negotiated} <> mcp <> Nil{}}:
       do Result<&2, &2, String, Operation>:
         +captures : List<&2, Params.Parameter> <- Params.all(path_params)
         +query : List<&2, Params.Parameter> <- Params.all(query_params)
         +headers : List<&2, Params.Parameter> <- Params.all(header_params)
         +form : Maybe<&2, List<&2, Params.Parameter>> <- optional_form(form_params)
         mode : Bindings.Access <- Bindings.access(access)
-        entity : Bindings.Body <- Bindings.body(body)
+        +controls : Json.Json = Doc.get(body,"live")
+        +live : Bool = Doc.exists(controls)
+        +fields : List<&2,Params.Parameter> = Maybe.default(&2,List<&2,Params.Parameter>,form,[])
+        +entity : Bindings.Body <- Bindings.body(Text.choose(Json.Json,live,Doc.get(body,"body"),body))
         code : String = Routes.urls(name, path, captures, query) ++ "\n\n" ++
           Routes.routes(name, method, path, captures, query, headers, form, closed, Bool.not(String.is_empty(component))) ++
-          form_alias(form, component, Routes.record_type(name, "Body"), closed)
+          form_alias(form, component, Routes.record_type(name, "Body"), closed) ++
+          Lex.select(String,live,_ => "\n\n" ++ Live.prepare(name,Routes.uppercase_first(name),Bindings.live_name(entity),fields,controls),_ => "")
         target : Maybe<&2, Destination> = Text.choose(Maybe<&2, Destination>, String.eq(method, "GET"),
           Some{destination(name, List.append(&2, Params.Parameter, captures, query))}, None{})
         return Operation{code, target, Bindings.adapter(method, name, reply, mode, entity, captures, htmx, negotiated,
-          Bool.not(List.is_empty(&2, Params.Parameter, query)), Bool.not(List.is_empty(&2, Params.Parameter, headers))), mcp}
+          Bool.not(List.is_empty(&2, Params.Parameter, query)), Bool.not(List.is_empty(&2, Params.Parameter, headers)),body,fields,closed), mcp}
     case _: Fail{"Invalid OpenAPI operation descriptor"}
 
 def operations(items: List<&2, Json.Json>) -> Result<&2, &2, String, List<&2, Operation>>:
@@ -137,8 +142,8 @@ def mcp_bindings(tools: List<&2, String>, title: String, version: String) -> Str
   match tools:
     case Nil{}: ""
     case items:
-      "\n\ndef mount_mcp(~handler: @op: Operation -> Handler(op)) -> Router.Endpoint:\n  Mcp.endpoint(" ++
-        "[" ++ String.join(items, ",\n    ") ++ "], " ++ title ++ ", " ++ version ++ ")"
+      "\n\ndef mount_mcp_with(~L: Data, ~handler: @+l: L -> @op: Operation -> Handler(op), +locale: L) -> Router.Endpoint:\n  Mcp.endpoint(" ++
+        "[" ++ String.join(items, ",\n    ") ++ "], " ++ title ++ ", " ++ version ++ ")\n\ndef mount_mcp(~handler: @op: Operation -> Handler(op)) -> Router.Endpoint:\n  mount_mcp_with(~Unit,~(+_ => handler),Unit{})"
 
 def bindings(+ops: List<&2, Operation>, title: String, version: String) -> String:
   match ops:
@@ -146,8 +151,8 @@ def bindings(+ops: List<&2, Operation>, title: String, version: String) -> Strin
     case _:
       String.join(collect(ops, Handler{}), "\n\n") ++ "\n\ntype Operation is Data:\n" ++ String.join(collect(ops, Tag{}), "\n") ++
       "\n\ndef Handler(op: Operation) -> Type:\n  match op:\n" ++ String.join(collect(ops, Branch{}), "\n") ++
-      "\n\ndef mount(~handler: @op: Operation -> Handler(op)) -> List<&1, Router.Endpoint>:\n  [" ++
-      String.join(collect(ops, Endpoint{}), ",\n   ") ++ "]" ++ mcp_bindings(collect(ops, Tool{}), title, version)
+      "\n\ndef mount_with(~L: Data, ~handler: @+l: L -> @op: Operation -> Handler(op), +locale: L) -> List<&1, Router.Endpoint>:\n  [" ++
+      String.join(collect(ops, Endpoint{}), ",\n   ") ++ "]\n\ndef mount(~handler: @op: Operation -> Handler(op)) -> List<&1, Router.Endpoint>:\n  mount_with(~Unit,~(+_ => handler),Unit{})" ++ mcp_bindings(collect(ops, Tool{}), title, version)
 
 def records(items: List<&2, Json.Json>) -> Result<&2, &2, String, List<&2, String>>:
   match items:

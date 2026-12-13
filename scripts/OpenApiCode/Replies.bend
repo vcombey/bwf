@@ -38,7 +38,7 @@ def apply_header(tail: HeaderCode, var: String, line: String) -> HeaderCode:
 def header_calls(xs: List<&2, P.Parameter>, +i: Nat, +previous: String) -> HeaderCode:
   match xs:
     case Nil{}: HeaderCode{[], [], previous}
-    case P.Parameter{wire, _, kind, +show, _, required, _} <> rest:
+    case P.Parameter{wire, _, kind, +show, _, required, _, _} <> rest:
       +label = Json.quote(wire)
       +var = "v" ++ Nat.show(i)
       +next = "r" ++ Nat.show(i)

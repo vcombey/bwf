@@ -1,8 +1,8 @@
 import Base
-import ../libs/http/Text.bend as Text
-import ../libs/html/Html.bend as Html
-import ../libs/http/Static.bend as Static
-import ../src/Bwf/Htmx.bend as Htmx
+import bend-web-framework@0.1.0.0/Text.bend as Text
+import bend-web-framework@0.1.0.0/Html.bend as Html
+import bend-web-framework@0.1.0.0/Static.bend as Static
+import bend-web-framework@0.1.0.0/Htmx.bend as Htmx
 import ./Guide.openapi.yaml as Api
 import ./Book.bend as Book
 import ./Catalog.bend as Catalog
@@ -23,8 +23,8 @@ def layout(+french: Bool, path: String, +query: String, title: String, body: Htm
       <title>{title ++ " · Bwf"}</title>
       <link rel="preload" as="style" href={Static.asset_path("singularity/landing.css")} />
       <link rel="stylesheet" href={Static.asset_path("guide.css")} />
-      {Htmx.assets()}
-      {Html.script_module(Static.asset_path("guide.mjs"))}
+      {@Htmx.assets()}
+      {@Html.script_module(Static.asset_path("guide.mjs"))}
     </head>
     <body hx-history="false">
       <a class="skip" href="#contenu">{Catalog.label(french, "Skip to content", "Aller au contenu")}</a>
@@ -186,7 +186,7 @@ def words(nodes: List<&2, Html.Html>) -> String:
   match nodes:
     case Nil{}: ""
     case Html.Trusted{value} <> rest: value ++ words(rest)
-    case Html.Text{value} <> rest: value ++ words(rest)
+    case Html.BwfTextNode{value} <> rest: value ++ words(rest)
     case Html.Element{_, _, children} <> rest: words(children) ++ " " ++ words(rest)
     case Html.Fragment{children} <> rest: words(children) ++ words(rest)
     case _ <> rest: words(rest)

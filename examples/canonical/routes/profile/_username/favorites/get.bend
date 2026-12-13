@@ -1,8 +1,10 @@
 import Base
-import ../../../../openapi.yaml as Api
-import Bwf.Controller as Controller
+import ../../../../Gen/Api.bend as GenApi
+
+import bend-web-framework@0.1.0.0/Controller.bend as Controller
+
 import ../get.bend as Show
 
-def action(context: Controller.Context, fragment: Bool, username: Api.Username, query: Api.ProfileFavoritesQuery) -> IO(Api.ProfilePageResponse):
-  Api.ProfileFavoritesQuery{number} = query
+def action(context: Controller.Context, fragment: Bool, username: GenApi.Username, query: GenApi.ProfileFavoritesQuery) -> IO(GenApi.ProfilePageResponse):
+  GenApi.ProfileFavoritesQuery{number} = query
   Show.display(context, fragment, username, number, True{})

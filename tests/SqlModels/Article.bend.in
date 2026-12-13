@@ -1,4 +1,4 @@
-import Bwf.Db as Db
+import ./Gen/Db.bend as Db
 import ./Reader.bend as Reader
 
 def person(database: String) -> IO(Sql.Outcome(List<&2, Db.AuditPerson>)):

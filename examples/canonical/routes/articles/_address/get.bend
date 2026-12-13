@@ -1,8 +1,10 @@
 import Base
-import ../../../openapi.yaml as Api
-import Bwf.Accept as Accept
-import Bwf.Controller as Controller
+import ../../../Gen/Api.bend as GenApi
+
+import bend-web-framework@0.1.0.0/Accept.bend as Accept
+import bend-web-framework@0.1.0.0/Controller.bend as Controller
+
 import ../../article/_slug/get.bend as Show
 
-def action(context: Controller.Context, format: Accept.Representation, address: Api.ArticleAddress) -> IO(Api.ArticlePageResponse<format>):
-  Show.by_address(context, format, Api.encode_ArticleAddress(address))
+def action(context: Controller.Context, format: Accept.Representation, address: GenApi.ArticleAddress) -> IO(GenApi.ArticlePageResponse<format>):
+  Show.by_address(context, format, GenApi.encode_ArticleAddress(address))

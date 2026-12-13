@@ -1,0 +1,243 @@
+import Base
+import ../HtmlSyntax/Parser.bend as BSX
+import ../HtmlSyntax/Urls.bend as Urls
+import ../SqlSyntax/Declarations.bend as D
+import ../Dialect/Source.bend as Source
+import ../Tooling/Host.bend as Host
+import ../Tooling/Paths.bend as Paths
+import ../Tooling/SourceText.bend as SourceText
+import ../Tooling/Syntax.bend as Lex
+import ../../libs/http/Text.bend as Text
+
+def lookup(items: List<&2,D.Function>, +key: String) -> Maybe<&2,D.Function>:
+  match items:
+    case Nil{}: None{}
+    case +item <> rest:
+      D.Function{_,_,name,_,_} = item
+      Lex.select(Maybe<&2,D.Function>,String.eq(name,key),_ => Some{item},_ => lookup(rest,key))
+
+def returns_result(source: String, +end: Nat, op: String) -> Bool:
+  +arrow = D.skip(Lex.Cursor{String.drop(source,end),end})
+  +io = D.skip(Lex.advance(arrow,2n))
+  +open = D.skip(D.word(io))
+  +result = D.skip(Lex.advance(open,1n))
+  +name = String.take(Lex.text(result),Nat.sub(Lex.at(D.word(result)),Lex.at(result)))
+  +expected = op ++ "Result"
+  String.eq(name,expected) || String.ends_with(name,"." ++ expected)
+
+# Read route signatures only. Module imports in application files are untouched.
+type Page is Data:
+  Page{route: String, alias: String, source: String, functions: List<&2,D.Function>}
+
+type Link is Data:
+  Link{imports: String, code: String}
+
+def import_text(link: Link) -> String:
+  Link{header,_} = link
+  header
+
+def expression(link: Link) -> String:
+  Link{_,code} = link
+  code
+
+def declarations(source: String) -> List<&2,D.Function>:
+  D.functions(Lex.Cursor{D.mask(Lex.Cursor{source,0n}),0n},[])
+
+def localized(params: List<&2,Text.Field>) -> Bool:
+  match params:
+    case Text.Field{_,first} <> _: String.ends_with(first,".Locale")
+    case _: False{}
+
+def get_action(fn: Maybe<&2,D.Function>, +alias: String) -> String:
+  match fn:
+    case Some{D.Function{_,_,_,_,params}}: alias ++ ".action" ++ Text.choose(String,localized(params),"(locale)","")
+    case _: alias ++ ".action"
+
+def action(pages: List<&2,Page>, +alias: String) -> String:
+  match pages:
+    case Nil{}: alias ++ ".action"
+    case Page{_,name,_,functions} <> rest:
+      Lex.select(String,String.eq(alias,name),_ => get_action(lookup(functions,"action"),alias),_ => action(rest,alias))
+
+def last_type(params: List<&2,Text.Field>) -> String:
+  match params:
+    case Text.Field{_,t} <> Nil{}: t
+    case _ <> rest: last_type(rest)
+    case Nil{}: ""
+
+def section(+source: String, +start: Nat, end: Nat) -> String:
+  String.take(String.drop(source,start),Nat.sub(end,start))
+
+def body(item: Maybe<&2,D.Function>, +source: String) -> String:
+  match item:
+    case None{}: ""
+    case Some{D.Function{_,+end,_,_,_}}:
+      cursor : Lex.Cursor = Lex.Cursor{String.drop(source,end),end}
+      section(source,end,Lex.at(D.body_end(D.next_line(cursor))))
+
+def literal(value: Urls.Match) -> String:
+  match value:
+    case Urls.Literal{+quoted,_}: String.take(String.drop(quoted,1n),Nat.sub(String.length(quoted),2n))
+    case _: ""
+
+def attr_value(values: List<&2,BSX.Node>, source: String) -> String:
+  match values:
+    case BSX.Static{start,end} <> Nil{}: section(source,start,end)
+    case BSX.Hole{_,_,_,BSX.Raw{start,end} <> Nil{}} <> Nil{}:
+      +code = String.trim(section(source,start,end))
+      Text.choose(String,String.starts_with(code,"url"),literal(Urls.match_literal(Lex.Cursor{String.drop(code,3n),0n})),"")
+    case _: ""
+
+def attr(fields: List<&2,BSX.Node>, +source: String, +key: String) -> String:
+  match fields:
+    case Nil{}: ""
+    case BSX.Attribute{name,values} <> rest:
+      Lex.select(String,String.eq(String.to_lower(name),key),_ =>
+        attr_value(values,source),
+        _ => attr(rest,source,key))
+    case _ <> rest: attr(rest,source,key)
+
+def owns(nodes: List<&2,BSX.Node>, +source: String, +route: String) -> Bool:
+  match nodes:
+    case Nil{}: False{}
+    case BSX.Tag{name,_,_,_,_,+attrs,children} <> rest:
+      +path = Text.value_or(List.head(&2,String,String.split(attr(attrs,source,"action"),'?')),"")
+      (String.eq(String.to_lower(name),"form") && String.eq(String.to_lower(attr(attrs,source,"method")),"post") && String.eq(path,route)) ||
+        owns(children,source,route) || owns(rest,source,route)
+    case BSX.Hole{_,_,_,nodes} <> rest: owns(nodes,source,route) || owns(rest,source,route)
+    case _ <> rest: owns(rest,source,route)
+
+def matches(parsed: BSX.Parsed, source: String, route: String) -> Bool:
+  match parsed:
+    case BSX.Parsed{nodes,_}: owns(nodes,source,route)
+    case _: False{}
+
+# Select by the typed form action and by calls from the GET, independently
+# of the names or declaration order of the two HTML functions.
+def candidates(items: List<&2,D.Function>, +marker: String, +alias: String, +source: String,
+               +route: String, +caller: String) -> List<&2,Text.Field>:
+  match items:
+    case Nil{}: []
+    case +item <> rest:
+      D.Function{_,_,+name,result,+params} = item
+      +tail = candidates(rest,marker,alias,source,route,caller)
+      +lang = localized(params)
+      +arity = List.length(&2,Text.Field,params)
+      +valid = String.ends_with(result,".Html") && String.contains(last_type(params),marker) &&
+        Nat.is_eq(arity,Text.choose(Nat,lang,2n,1n))
+      Lex.select(List<&2,Text.Field>,valid,_ =>
+        +code = body(Some{item},source)
+        +fits = Lex.select(Bool,String.is_empty(route),_ => String.is_empty(caller) || String.contains(caller,name ++ "("),
+          _ => matches(BSX.parse(BSX.BendCode{0n,0n,True{},False{}},Lex.Cursor{code,0n}),code,route))
+        +call = alias ++ "." ++ name ++ "(" ++ Text.choose(String,lang,"locale,","") ++ "form)"
+        Text.choose(List<&2,Text.Field>,fits,Text.Field{name,call} <> tail,tail),_ => tail)
+
+def unique(items: List<&2,Text.Field>, fallback: String) -> String:
+  match items:
+    case Text.Field{_,code} <> Nil{}: code
+    case _: fallback
+
+def page_views(pages: List<&2,Page>, +op: String, +route: String) -> List<&2,Text.Field>:
+  match pages:
+    case Nil{}: []
+    case Page{path,+alias,+source,+functions} <> rest:
+      +tail = page_views(rest,op,route)
+      +marker = "." ++ op ++ "View<"
+      +part = unique(candidates(functions,marker,alias,source,route,""),"")
+      Lex.select(List<&2,Text.Field>,String.is_empty(part),_ => tail,_ =>
+        +caller = D.mask(Lex.Cursor{body(lookup(functions,"action"),source),0n})
+        +page = unique(candidates(functions,marker,alias,source,"",caller),part)
+        Text.Field{path,Text.choose(String,String.eq(page,part),page,
+          "Form.choose_page(wire,_ => " ++ part ++ ",_ => " ++ page ++ ")")} <> tail)
+
+def by_origin(xs: List<&2,Text.Field>, fallback: String) -> String:
+  match xs:
+    case Nil{}: fallback
+    case Text.Field{path,code} <> rest:
+      "Form.from_page(wire," ++ String.quote(path) ++ ",_ => " ++ code ++ ",_ => " ++ by_origin(rest,fallback) ++ ")"
+
+def selected(views: List<&2,Text.Field>, route: String, fallback: String) -> String:
+  match views:
+    case Nil{}: fallback
+    case Text.Field{_,code} <> Nil{}: code
+    case +items: by_origin(items,Text.value_or(Text.lookup(items,route),fallback))
+
+def find_import(entry: Maybe<&2,Text.Field>, alias: String, +fallback: String) -> String:
+  match entry:
+    case Some{Text.Field{name,path}}: Text.choose(String,String.eq(name,alias),path,fallback)
+    case None{}: fallback
+
+def lookup_import(lines: List<&2,String>, +alias: String) -> String:
+  match lines:
+    case Nil{}: ""
+    case line <> rest: find_import(Source.import_line(line),alias,lookup_import(rest,alias))
+
+def qualified(parts: String & String, source: String, path: String, dir: String, +op: String) -> Link:
+  (+alias,+name) = parts
+  +target = lookup_import(String.lines(source),alias)
+  +module = "Rules" ++ op
+  +relative = Paths.relative(dir,Source.normalize(Host.parent(path) ++ "/" ++ target))
+  Text.choose(Link,String.is_empty(name),Link{"","Action" ++ op ++ "." ++ alias},
+    Text.choose(Link,String.ends_with(target,"/Gen/Api.bend"),Link{"","Api." ++ name},
+      Link{"import " ++ relative ++ " as " ++ module ++ "\n",module ++ "." ++ name}))
+
+def family(start: Maybe<&2,D.Function>, +source: String, +path: String, +dir: String, +op: String) -> Link:
+  match start:
+    case None{}: Link{"","Api.no_" ++ op ++ "_errors"}
+    case Some{D.Function{_,end,_,_,_}}:
+      +signature = Text.value_or(List.head(&2,String,String.split(String.drop(source,end),':')),"")
+      +parts = String.split(signature,'(')
+      +param = String.trim(Text.value_or(List.head(&2,String,String.split(Text.value_or(List.head(&2,String,List.drop(&2,String,parts,2n)),""),')')),""))
+      Lex.select(Link,String.is_empty(param),_ => Link{"","Api.no_" ++ op ++ "_errors"},
+        _ => qualified(Text.split_first(param,'.'),source,path,dir,op))
+
+def message_in(items: List<&2,D.Function>, +op: String, +alias: String) -> String:
+  match items:
+    case Nil{}: ""
+    case D.Function{_,_,name,result,+params} <> rest:
+      Lex.select(String,String.ends_with(result,".Message") && String.contains(last_type(params),"." ++ op ++ "Issue<"),
+        _ => alias ++ "." ++ name,_ => message_in(rest,op,alias))
+
+def messages(pages: List<&2,Page>, +op: String) -> String:
+  match pages:
+    case Nil{}: ""
+    case Page{_,alias,_,functions} <> rest:
+      +found = message_in(functions,op,alias)
+      Lex.select(String,String.is_empty(found),_ => messages(rest,op),_ => found)
+
+def bind(+fn: Maybe<&2,D.Function>, +path: String, +op: String, +source: String, +items: List<&2,D.Function>,
+         +pages: List<&2,Page>, +route: String, dir: String, +html_enabled: Bool, +json_enabled: Bool) -> IO(Link):
+  match fn:
+    case None{}: IO.die(Link,1,path ++ ": missing action")
+    case Some{D.Function{_,+end,_,_,_}}:
+      +alias = "Action" ++ op
+      +validation = lookup(items,"validate")
+      +result = returns_result(source,end,op)
+      +link = family(Text.choose(Maybe<&2,D.Function>,result,fn,validation),source,path,dir,op)
+      imports = import_text(link)
+      +e = expression(link)
+      +validate = Text.choose(String,Maybe.is_some(&2,D.Function,validation),alias ++ ".validate","Api.default_" ++ op ++ "(~" ++ e ++ ")")
+      +act = alias ++ ".action"
+      +accept = Text.choose(String,result,act,"Api.accept_" ++ op ++ "(~" ++ e ++ "," ++ act ++ ")")
+      +views = page_views(pages,op,route)
+      +direct = unique(candidates(items,"." ++ op ++ "View<",alias,source,"",""),"")
+      +view = selected(views,route,direct)
+      +local = message_in(items,op,alias)
+      +message = Text.choose(String,String.is_empty(local),messages(pages,op),local)
+      +problems = "Api.issues_" ++ op ++ "(~" ++ e ++ ",form)"
+      +issue = "Api." ++ op ++ "Issue<" ++ e ++ ">"
+      +html = "Form.markup(wire," ++ view ++ ",Api.values_" ++ op ++ "(~" ++ e ++ ",form),Form.invalid_names(~" ++ issue ++ "," ++ problems ++ "))"
+      +api = "Form.ValidationJson{Form.json_errors(~" ++ issue ++ ",~Messages.Message,~" ++ message ++ ",~Messages.message_code,~Messages.Locale,~Messages.translate,locale," ++ problems ++ ")}"
+      +render = Text.choose(String,json_enabled,Text.choose(String,html_enabled,"Form.output(json,_ => " ++ api ++ ",_ => " ++ html ++ ")",api),html)
+      +ambiguous = Nat.is_gt(List.length(&2,Text.Field,views),1n) && Bool.not(Maybe.is_some(&2,String,Text.lookup(views,route))) && String.is_empty(direct)
+      +problem = Text.choose(String,json_enabled && String.is_empty(message),": JSON validation requires a function from " ++ op ++ "Issue to GenMessages.Message",
+        Text.choose(String,html_enabled && (ambiguous || String.is_empty(view)),": expected one POST form in a GET page or an explicit " ++ op ++ "View renderer",""))
+      Lex.select(IO(Link),Bool.not(String.is_empty(problem)),_ => IO.die(Link,1,path ++ problem),_ =>
+        do IO<Link>:
+          return Link{imports,"Api.bind_" ++ op ++ "(~" ++ e ++ "," ++ validate ++ ",\n      +wire => json => +form => " ++ render ++ ",\n      " ++ accept ++ ")"})
+
+def binding(+path: String, op: String, pages: List<&2,Page>, route: String, dir: String, html_enabled: Bool, json_enabled: Bool) -> IO(Link):
+  do IO<Link>:
+    +source : String <- SourceText.read(path,"Invalid UTF-8 in " ++ path)
+    +items : List<&2,D.Function> = declarations(source)
+    bind(lookup(items,"action"),path,op,source,items,pages,route,dir,html_enabled,json_enabled)

@@ -1,4 +1,5 @@
 import Base
+import ./Refined.bend as Refined
 import ./Domain.bend as D
 import ./Schema.bend as Schema
 import ./Routes.bend as Routes
@@ -125,9 +126,12 @@ def generate(+name: String, named: Bool, +kind: String, +base: String, +encoder:
              +enum: List<&2, String>, +rules: List<&2, D.Rule>) -> Result<&2, &2, String, Json.Json>:
   +custom = named || Bool.not(List.is_empty(&2, D.Rule, rules) && List.is_empty(&2, String, enum))
   +checks = D.checks(rules)
+  +bounded = String.eq(kind,"string") && Refined.bounded(rules)
+  +operands = Lex.select(List<&2,String>,bounded,_ => Refined.checks(rules),_ => checks)
   +allowed = filter(enum, kind, base, rules)
   item = Lex.select(Json.Json, List.is_empty(&2, String, enum),
-    _ => Json.Str{definition(name, base, encoder, decoder, checks, length_hint(rules), String.eq(kind, "integer") && String.eq(base, "String"))},
+    _ => Json.Str{definition(name, base, encoder, decoder, operands, length_hint(rules), String.eq(kind, "integer") && String.eq(base, "String")) ++
+      Lex.select(String,bounded,_ => Refined.source(name,rules),_ => "")},
     _ => Json.Arr{json_strings(allowed)})
   Lex.select(Result<&2, &2, String, Json.Json>, custom,
     _ => D.result(Json.Json, List.is_empty(&2, String, enum) || Bool.not(List.is_empty(&2, String, allowed)),

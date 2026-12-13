@@ -1,9 +1,10 @@
 import Base
-import ../../openapi.yaml as Api
-import Bwf.Controller as Controller
-import Bwf.Form as Form
-import Bwf.Html as Html
-import Bwf.Text as Text
+import ../../Gen/Api.bend as GenApi
+
+import bend-web-framework@0.1.0.0/Controller.bend as Controller
+import bend-web-framework@0.1.0.0/Form.bend as Form
+import bend-web-framework@0.1.0.0/Html.bend as Html
+import bend-web-framework@0.1.0.0/Text.bend as Text
 
 def fields(title: String, description: String, body: String, tags: String) -> Html.Html:
   <section class="grid gap-4">
@@ -27,7 +28,7 @@ def fields(title: String, description: String, body: String, tags: String) -> Ht
     <ui-button><button data-slot="button" data-variant="solid" type="submit" class="justify-self-start">Save article</button></ui-button>
   </section>
 
-def form(article: Maybe<&2, Api.ArticleSlug>, title: String, description: String, body: String, tags: String) -> Html.Html:
+def form(article: Maybe<&2, GenApi.ArticleSlug>, title: String, description: String, body: String, tags: String) -> Html.Html:
   match article:
     case None{}:
       <form data-bwf-form-error="journal-form-error" method="post" action={url("/articles")}>{fields(title, description, body, tags)}</form>
@@ -43,14 +44,14 @@ def document(+heading: String, editor: Html.Html) -> Html.Html:
     </section>
   </>
 
-def page(heading: String, article: Maybe<&2, Api.ArticleSlug>, title: String, description: String, body: String, tags: String) -> Html.Html:
+def page(heading: String, article: Maybe<&2, GenApi.ArticleSlug>, title: String, description: String, body: String, tags: String) -> Html.Html:
   document(heading, form(article, title, description, body, tags))
 
-def invalid(fragment: Bool, +article: Maybe<&2, Api.ArticleSlug>, +values: List<&2, Text.Field>, errors: List<&2, Form.FieldError<Api.ArticleForm>>) -> Html.Html:
-  +editor = Form.feedback(~Api.ArticleForm, errors, form(article, Form.submitted(values, "title"), Form.submitted(values, "description"),
+def invalid(fragment: Bool, +article: Maybe<&2, GenApi.ArticleSlug>, +values: List<&2, Text.Field>, errors: List<&2, Form.FieldError<GenApi.ArticleForm>>) -> Html.Html:
+  +editor = Form.feedback(~GenApi.ArticleForm, errors, form(article, Form.submitted(values, "title"), Form.submitted(values, "description"),
     Form.submitted(values, "body"), Form.submitted(values, "tags")))
-  Text.choose(Html.Html, fragment, editor, document(Text.choose(String, Maybe.is_some(&2, Api.ArticleSlug, article), "Edit article", "Write an article"), editor))
+  Text.choose(Html.Html, fragment, editor, document(Text.choose(String, Maybe.is_some(&2, GenApi.ArticleSlug, article), "Edit article", "Write an article"), editor))
 
-def action(context: Controller.SignedIn) -> IO(Api.MemberPageResponse):
-  do IO<Api.MemberPageResponse>:
-    return Api.MemberPage200{page("Write an article", None{}, "", "", "", "")}
+def action(context: Controller.SignedIn) -> IO(GenApi.MemberPageResponse):
+  do IO<GenApi.MemberPageResponse>:
+    return GenApi.MemberPage200{page("Write an article", None{}, "", "", "", "")}

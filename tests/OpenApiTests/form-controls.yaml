@@ -19,5 +19,7 @@ paths:
                   items: {type: string, enum: [a, b]}
                 flag: {type: boolean}
                 priority: {type: integer, minimum: 1, maximum: 3}
+                replacement: {type: string, format: password, minLength: 4}
+                note: {type: string, writeOnly: true, minLength: 1}
       responses:
         '204': {description: Saved}

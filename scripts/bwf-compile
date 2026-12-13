@@ -1,5 +1,8 @@
 #!/bin/sh
 set -eu
+# Bound the first BendHub fetch on connections that stall when Bun opens
+# every package file at once. Respect an existing Bun concurrency limit.
+export BUN_CONFIG_MAX_HTTP_REQUESTS="${BUN_CONFIG_MAX_HTTP_REQUESTS:-8}"
 root=$1 mode=$2 entry=$3 output=$4 target=$5 fresh=$6 package=$7
 app=${BWF_PROJECT_ROOT:-"$root"}
 case $entry in '') entry=$app/main.bend ;; /*) ;; *) entry=$app/$entry ;; esac

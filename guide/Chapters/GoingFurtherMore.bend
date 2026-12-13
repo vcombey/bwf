@@ -1,5 +1,5 @@
 import Base
-import ../../libs/html/Html.bend as Html
+import bend-web-framework@0.1.0.0/Html.bend as Html
 import ../Book.bend as Book
 import ../Guide.openapi.yaml as Api
 
@@ -94,21 +94,21 @@ def i18n_en() -> Book.Chapter:
       "<li><code>.match</code> checks exact literals (like <code>0</code>) first, then Unicode CLDR plural categories (<code>one</code>, <code>few</code>, <code>many</code>, …), then the fallback <code>*</code>.</li>\n" ++
       "</ul>"}},
     Book.Section{"views", "Calling Translations in HTML Views", Html.Trusted{
-      "<p>Import the catalog as a module and pass the resolved <code>Locale</code>:</p>\n" ++
+      "<p>Import the functions generated from <code>messages.mf2.json</code> and pass the resolved <code>Locale</code>.</p>\n" ++
       "<pre><code data-language=\"bend\">import Base\n" ++
-      "import Bwf.Html as Html\n" ++
-      "import Bwf.Text as Text\n" ++
-      "import ./messages.mf2.json as Messages\n" ++
+      "import bend-web-framework@0.1.0.0/Html.bend as Html\n" ++
+      "import bend-web-framework@0.1.0.0/Text.bend as Text\n" ++
+      "import ./Gen/Messages.bend as GenMessages\n" ++
       "\n" ++
-      "def summary(+locale: Messages.Locale, count: Nat) -&gt; Html.Html:\n" ++
-      "  &lt;p lang={Messages.locale_code(locale)}&gt;{Messages.article_count(locale, count)}&lt;/p&gt;</code></pre>\n" ++
+      "def summary(+locale: GenMessages.Locale, count: Nat) -&gt; Html.Html:\n" ++
+      "  &lt;p lang={GenMessages.locale_code(locale)}&gt;{GenMessages.article_count(locale, count)}&lt;/p&gt;</code></pre>\n" ++
       "<p>All translated strings receive normal HTML escaping when rendered.</p>"}},
     Book.Section{"negotiation", "Negotiating Locale from Accept-Language", Html.Trusted{
-      "<p>Resolve the visitor’s preferred locale once in <code>main.bend</code> using <code>Bwf.I18n.preferred</code>, and add <code>Vary: Accept-Language</code> to HTML responses so caches keep languages separate:</p>\n" ++
-      "<pre><code data-language=\"bend\">import Bwf.I18n as I18n\n" ++
+      "<p>Resolve the visitor’s preferred locale once in <code>main.bend</code> using <code>I18n.preferred</code>, and add <code>Vary: Accept-Language</code> to HTML responses so caches keep languages separate:</p>\n" ++
+      "<pre><code data-language=\"bend\">import bend-web-framework@0.1.0.0/I18n.bend as I18n\n" ++
       "\n" ++
       "+language = Text.value_or(Http.header(request, \"Accept-Language\"), \"\")\n" ++
-      "+locale   = I18n.preferred(~Messages.Locale, ~Messages.locale_from_code, Messages.default_locale(), language)</code></pre>\n" ++
+      "+locale   = I18n.preferred(~GenMessages.Locale, ~GenMessages.locale_from_code, GenMessages.default_locale(), language)</code></pre>\n" ++
       "<p><code>I18n.preferred</code> respects RFC quality weights and falls back from regional tags (e.g. <code>fr-CA</code> → <code>fr</code>) to the catalog default when no tag matches.</p>"}},
     Book.Section{"troubleshooting", "Troubleshooting", Html.Trusted{
       "<h3>Build fails on a missing key or mismatched placeholder</h3>\n" ++
@@ -144,21 +144,21 @@ def i18n_fr() -> Book.Chapter:
       "<li><code>.match</code> teste d’abord les valeurs exactes (ex. <code>0</code>), puis les catégories CLDR (<code>one</code>, <code>few</code>, <code>many</code>…), puis la branche par défaut <code>*</code>.</li>\n" ++
       "</ul>"}},
     Book.Section{"views", "Appeler les traductions dans une vue HTML", Html.Trusted{
-      "<p>Importez le catalogue comme un module Bend et passez la <code>Locale</code> résolue :</p>\n" ++
+      "<p>Importez les fonctions générées à partir de <code>messages.mf2.json</code> et passez la <code>Locale</code> résolue.</p>\n" ++
       "<pre><code data-language=\"bend\">import Base\n" ++
-      "import Bwf.Html as Html\n" ++
-      "import Bwf.Text as Text\n" ++
-      "import ./messages.mf2.json as Messages\n" ++
+      "import bend-web-framework@0.1.0.0/Html.bend as Html\n" ++
+      "import bend-web-framework@0.1.0.0/Text.bend as Text\n" ++
+      "import ./Gen/Messages.bend as GenMessages\n" ++
       "\n" ++
-      "def summary(+locale: Messages.Locale, count: Nat) -&gt; Html.Html:\n" ++
-      "  &lt;p lang={Messages.locale_code(locale)}&gt;{Messages.article_count(locale, count)}&lt;/p&gt;</code></pre>\n" ++
+      "def summary(+locale: GenMessages.Locale, count: Nat) -&gt; Html.Html:\n" ++
+      "  &lt;p lang={GenMessages.locale_code(locale)}&gt;{GenMessages.article_count(locale, count)}&lt;/p&gt;</code></pre>\n" ++
       "<p>Les chaînes traduites subissent l’échappement HTML habituel au rendu.</p>"}},
     Book.Section{"negotiation", "Négocier la langue depuis Accept-Language", Html.Trusted{
-      "<p>Choisissez la langue préférée une fois dans <code>main.bend</code> via <code>Bwf.I18n.preferred</code>, et ajoutez <code>Vary: Accept-Language</code> aux réponses HTML pour que les caches distinguent les langues :</p>\n" ++
-      "<pre><code data-language=\"bend\">import Bwf.I18n as I18n\n" ++
+      "<p>Choisissez la langue préférée une fois dans <code>main.bend</code> via <code>I18n.preferred</code>, et ajoutez <code>Vary: Accept-Language</code> aux réponses HTML pour que les caches distinguent les langues :</p>\n" ++
+      "<pre><code data-language=\"bend\">import bend-web-framework@0.1.0.0/I18n.bend as I18n\n" ++
       "\n" ++
       "+language = Text.value_or(Http.header(request, \"Accept-Language\"), \"\")\n" ++
-      "+locale   = I18n.preferred(~Messages.Locale, ~Messages.locale_from_code, Messages.default_locale(), language)</code></pre>\n" ++
+      "+locale   = I18n.preferred(~GenMessages.Locale, ~GenMessages.locale_from_code, GenMessages.default_locale(), language)</code></pre>\n" ++
       "<p><code>I18n.preferred</code> respecte les poids de priorité HTTP et replie les tags régionaux (ex. <code>fr-CA</code> → <code>fr</code>) vers la langue par défaut si aucune ne correspond.</p>"}},
     Book.Section{"troubleshooting", "Dépannage", Html.Trusted{
       "<h3>Le build échoue sur une clé ou un paramètre manquant</h3>\n" ++

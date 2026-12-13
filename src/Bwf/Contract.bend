@@ -1,4 +1,5 @@
 import Base
+import ./Form.bend as Form
 import ../../libs/http/Accept.bend as Accept
 import ../../libs/http/Http.bend as Http
 import ../../libs/http/Text.bend as Text
@@ -295,3 +296,95 @@ def read_extras(~A: Data, ~read: Json.Json -> Result<&2, &2, String, A>, value: 
   match value:
     case Json.Obj{fields}: read_pairs(~A, ~read, extra_pairs(fields, known))
     case _: Fail{"Expected JSON object"}
+
+def validation_response(+preview: Bool, +fragment: Bool, output: Form.Output) -> Controller.Response:
+  match output:
+    case Form.ValidationJson{+errors}:
+      json(Text.choose(U32,preview,200,422),Json.Obj{[("valid",Json.Boolean{List.is_empty(&2,Json.Json,errors)}),("errors",Json.Arr{errors})]})
+    case Form.Markup{+html}:
+      Text.choose(Controller.Response,preview || fragment,fragment_at(Text.choose(U32,preview,200,422),html),html_at(422,html))
+
+def decided(~R: Data, decision: Form.Decision<R>, fragment: Bool, encode: R -> IO(Controller.Response)) -> IO(Controller.Response):
+  match decision:
+    case Form.Completed{result}: encode(result)
+    case Form.FeedbackResponse{preview,output}:
+      do IO<Controller.Response>:
+        return validation_response(preview,fragment,output)
+
+def finish_form(~R: Data, effect: IO(Form.Decision<R>), fragment: Bool, encode: R -> IO(Controller.Response)) -> IO(Controller.Response):
+  do IO<Controller.Response>:
+    decision : Form.Decision<R> <- effect
+    decided(~R,decision,fragment,encode)
+
+def json_selection(fields: List<&2,Sigma<&2,&2,String,_ => Json.Json>>, +scope: Form.Scope) -> Bool:
+  match fields:
+    case Nil{}: True{}
+    case (key,_) <> rest: Form.selected(scope,key) && json_selection(rest,scope)
+
+def json_input(+value: Json.Json, +scope: Form.Scope, +wire: List<&2,Form.Wire>, labels: List<&2,String>, closed: Bool) -> Result<&2,&2,String,Form.SubmissionData>:
+  match value:
+    case Json.Obj{+items}:
+      do Result<&2,&2,String,Form.SubmissionData>:
+        _ : Unit <- object_keys(items,[],labels,closed)
+        Text.choose(Result<&2,&2,String,Form.SubmissionData>,json_selection(items,scope),
+          Done{Form.json_fields(wire,Json.Obj{items})},Fail{"Unexpected form field"})
+    case _: Fail{"Expected JSON object"}
+
+def json_format(format: Representation) -> Bool:
+  match format:
+    case Accept.Json{}: True{}
+    case Accept.Html{}: False{}
+
+def submitted(ctx: Controller.Context, data: Form.SubmissionData, scope: Form.Scope,
+              next: Controller.Context -> List<&2,Text.Field> -> List<&2,String> -> Form.Scope -> IO(Controller.Response)) -> IO(Controller.Response):
+  Form.SubmissionData{fields,invalid} = data
+  next(ctx,fields,invalid,scope)
+
+def validation_json(request: Http.Request, scope: Form.Scope, wire: List<&2,Form.Wire>, names: List<&2,String>, closed: Bool) -> Result<&2,&2,String,Form.SubmissionData>:
+  do Result<&2,&2,String,Form.SubmissionData>:
+    body : Json.Json <- json_body(request)
+    json_input(body,scope,wire,names,closed)
+
+def validation_media(use_form: Bool, use_json: Bool, config: Controller.Config, +request: Http.Request,
+                     wire: List<&2,Form.Wire>, +names: List<&2,String>, +closed: Bool,
+                     next: Controller.Context -> List<&2,Text.Field> -> List<&2,String> -> Form.Scope -> IO(Controller.Response)) -> IO(Controller.Response):
+  match use_form use_json:
+    case True{} _:
+      Controller.with_form(config,request,ctx => +fields =>
+        decoded(~Form.Scope,Form.request(Http.request_headers(request),fields,names,closed),400,scope => next(ctx,fields,[],scope)))
+    case False{} True{}:
+      json_session(config,request,ctx => decoded(~Form.Scope,Form.scope(Http.request_headers(request),names),400,+scope =>
+        decoded(~Form.SubmissionData,validation_json(request,scope,wire,names,closed),400,data =>
+          submitted(ctx,data,scope,next))))
+    case False{} False{}:
+      do IO<Controller.Response>:
+        return Controller.text(415,"Unsupported media type")
+
+def validation_input(config: Controller.Config, +request: Http.Request, form: Bool, json_enabled: Bool,
+                     wire: List<&2,Form.Wire>, +names: List<&2,String>, +closed: Bool,
+                     next: Controller.Context -> List<&2,Text.Field> -> List<&2,String> -> Form.Scope -> IO(Controller.Response)) -> IO(Controller.Response):
+  +media = String.to_lower(String.trim(Text.value_or(List.head(&2,String,String.split(Text.value_or(Http.header(request,"content-type"),""),';')),"")))
+  validation_media(form && String.eq(media,"application/x-www-form-urlencoded"),json_enabled && String.eq(media,"application/json"),
+    config,request,wire,names,closed,next)
+
+def public_fields(data: Form.SubmissionData, scope: Form.Scope, next: List<&2,Text.Field> -> List<&2,String> -> Form.Scope -> IO(Controller.Response)) -> IO(Controller.Response):
+  Form.SubmissionData{fields,invalid} = data
+  next(fields,invalid,scope)
+
+def public_body(+wire: Http.Request, fields: List<&2,Form.Wire>, +labels: List<&2,String>, closed: Bool,
+                      next: List<&2,Text.Field> -> List<&2,String> -> Form.Scope -> IO(Controller.Response)) -> IO(Controller.Response):
+  decoded(~Form.Scope,Form.scope(Http.request_headers(wire),labels),400,+scope =>
+    decoded(~Form.SubmissionData,validation_json(wire,scope,fields,labels,closed),400,data =>
+      public_fields(data,scope,next)))
+
+def public_validation(+wire: Http.Request, fields: List<&2,Form.Wire>, labels: List<&2,String>, closed: Bool,
+                      next: List<&2,Text.Field> -> List<&2,String> -> Form.Scope -> IO(Controller.Response)) -> IO(Controller.Response):
+  +media = Text.value_or(List.head(&2,String,String.split(Text.value_or(Http.header(wire,"content-type"),""),';')),"")
+  Text.choose(IO(Controller.Response),String.eq(String.to_lower(String.trim(media)),"application/json"),
+    public_body(wire,fields,labels,closed,next),do IO<Controller.Response>: return Controller.text(415,"Unsupported media type"))
+
+def only_json(request: Http.Request, next: Bool -> IO(Controller.Response)) -> IO(Controller.Response):
+  +values = Accept.values(Http.request_headers(request))
+  +ranges = Accept.ranges(Accept.split(String.join(values,","),','))
+  Text.choose(IO(Controller.Response),List.is_empty(&2,String,values) || Accept.positive(Accept.score(ranges,"application/json","application/*",Accept.Score{0,0})),
+    next(False{}),do IO<Controller.Response>: return Controller.text(406,"Expected application/json"))

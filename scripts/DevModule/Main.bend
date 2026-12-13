@@ -1,6 +1,5 @@
 import Base
 import ../Dialect/Source.bend as Source
-import ../Dialect/Link.bend as Link
 import ../HtmlSyntax/Imports.bend as Imports
 import ../HtmlSyntax/Project.bend as Html
 import ../HtmlSyntax/Render.bend as R
@@ -11,7 +10,6 @@ import ../SqlSyntax/Graph.bend as G
 import ../SqlSyntax/Module.bend as M
 import ../SqlSyntax/Views.bend as Views
 import ../Tooling/Document.bend as Doc
-import ../Tooling/FrameworkImports.bend as Framework
 import ../Tooling/Host.bend as Host
 import ../Tooling/JsonFile.bend as JF
 import ../Tooling/Syntax.bend as Lex
@@ -26,10 +24,16 @@ def imports(xs: List<&2,String>) -> List<&2,String>:
       +tail = imports(rest)
       Lex.select(List<&2,String>,String.contains(line,"import"),_ => line <> tail,_ => tail)
 
-def compatible(scan: M.Scan, +source: String, old: String) -> Bool:
+def form_route(+path: String, +source: String) -> Bool:
+  (String.ends_with(path,"/get.bend") || String.ends_with(path,"/post.bend")) &&
+    (String.contains(source,"View<") || String.contains(source,".Locale") ||
+     String.contains(source,"Issue<") || String.contains(source,"Validation(") || String.contains(source,"Result("))
+
+def compatible(scan: M.Scan, +path: String, +source: String, +old: String) -> Bool:
   match scan:
     case M.Scan{_,Nil{}}:
-      Bool.not(String.contains(source,"Bwf.Db")) &&
+      # GET and POST signatures both determine the generated routes module.
+      Bool.not(form_route(path,old) || form_route(path,source)) &&
         String.eq(String.join(imports(String.lines(source)),"\n"),String.join(imports(String.lines(old)),"\n"))
     case _: False{}
 
@@ -67,24 +71,22 @@ def prepare(+input: Json.Json, +path: String, +root: String, +source: String) ->
   +forms = Doc.get(input,"forms")
   +aliases = Doc.get(input,"aliases")
   +imported = Doc.get(input,"imported")
-  links = Link.paths(Imports.fields(Doc.get(input,"links")))
   modules : Source.Modules = Source.Modules{root ++ "/libs/html/Html.bend",root ++ "/libs/sql/Sql.bend",root ++ "/libs/http/Transport.bend"}
   do IO<Unit>:
     body : String <- Lex.select(IO(String),Doc.exists(imported),_ =>
       render(path,source,Imports.fields(aliases),forms,imported,root),_ => do IO<String>: return source)
     code : String <- Stage.bend_urls(path,body,aliases,forms,False{})
-    adapted : String <- Source.adapted(path,String.join(S.lines(String.lines(code),""),"\n"),modules)
-    Host.write(Doc.text(Doc.get(input,"output")),String.join(Link.lines(String.lines(adapted),Host.parent(path),links),"\n"))
+    adapted : String <- Source.adapted(path,String.join(S.lines(String.lines(code)),"\n"),modules)
+    Host.write(Doc.text(Doc.get(input,"output")),adapted)
 
 def refresh(file: String) -> IO(Unit):
   do IO<Unit>:
     +input : Json.Json <- JF.read(file)
     +path : String = Doc.text(Doc.get(input,"path"))
     +root : String = Doc.text(Doc.get(input,"root"))
-    text : String <- G.read_source(path,root)
-    +source : String = Framework.source(text,root,Host.parent(path))
+    +source : String <- G.read_source(path,root)
     parsed : M.Scan <- G.parse(path,source)
-    Lex.select(IO(Unit),compatible(parsed,source,Doc.text(Doc.get(input,"old"))),
+    Lex.select(IO(Unit),compatible(parsed,path,source,Doc.text(Doc.get(input,"old"))),
       _ => prepare(input,path,root,source),_ => do IO<Unit>: return Unit{})
 
 def run(args: List<String>) -> IO(Unit):

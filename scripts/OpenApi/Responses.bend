@@ -1,4 +1,5 @@
 import Base
+import ./FormMode.bend as FormMode
 import ./Session.bend as S
 import ./Types.bend as Types
 import ./Parameters.bend as P
@@ -43,12 +44,14 @@ def json_request(media: Doc.Fields, +op: String, access: String, required: Bool)
         return Json.Arr{[S.at(codec,0n),S.at(codec,2n),Json.Str{String.to_lower(key)},Json.Boolean{required}]}
     case _: S.fail(Json.Json,op ++ ": supply one request media type")
 
-def request_body(form: P.Form, +body: Json.Json, +op: String, +access: String, detailed: Bool) -> S.Job<Json.Json>:
+def request_body(form: P.Form, +body: Json.Json, +op: String, +access: String, detailed: Bool, live: Bool) -> S.Job<Json.Json>:
   P.Form{+params,_,+component} = form
   +content = S.fields(Doc.get(body,"content"))
   Lex.select(S.Job<Json.Json>,Doc.exists(body),_ =>
     do S.Job<Json.Json>:
-      S.require(Nat.is_eq(List.length(&2,Sigma<&2,&2,String,_ => Json.Json>,content),1n),op ++ ": supply one request media type")
+      S.require(Nat.is_eq(List.length(&2,Sigma<&2,&2,String,_ => Json.Json>,content),1n) ||
+        (live && Nat.is_eq(List.length(&2,Sigma<&2,&2,String,_ => Json.Json>,content),2n) && Doc.exists(Doc.get(Json.Obj{content},"application/json")) &&
+          Doc.exists(Doc.get(Json.Obj{content},"application/x-www-form-urlencoded"))),op ++ ": supply one request media type")
       Lex.select(S.Job<Json.Json>,Doc.exists(params),_ => S.Job.pure(Json.Json,Json.Arr{[Json.Str{Text.choose(String,String.is_empty(component),Names.first_upper(op) ++ "Body",component)},
         Json.Boolean{Bool.not(List.is_empty(&2,Json.Json,Doc.items(params)))}, Json.Boolean{detailed}]}),_ => json_request(content,op,access,Doc.truth(Doc.get(body,"required")))),
     _ => S.Job.pure(Json.Json,Json.Null{}))
@@ -60,7 +63,7 @@ def header(+tag: String, +name: String, raw: Json.Json) -> S.Job<Json.Json>:
       String.eq(P.default_string(spec,"style","simple"),"simple") && Bool.not(Doc.exists(Doc.get(spec,"content"))) && Doc.exists(Doc.get(spec,"schema")),
       tag ++ ": unsupported response header " ++ name)
     codec : Json.Json <- Types.scalar(Doc.get(spec,"schema"),tag ++ "Headers" ++ Names.type_name(name),False{},True{})
-    return P.description(name,codec,Doc.truth(Doc.get(spec,"required")),False{})
+    return P.description(name,codec,Doc.truth(Doc.get(spec,"required")),False{},False{})
 
 type Headers is Data:
   Headers{items: List<&2,Json.Json>, redirect: Bool}
@@ -135,7 +138,7 @@ def negotiated(rows: List<&2, Json.Json>) -> Bool:
     case Nil{}: False{}
     case row <> tail: Doc.truth(S.at(row,2n)) || negotiated(tail)
 
-def variants(xs: List<&2,String>, +responses: Json.Json, +covered: Json.Json, +family: String, +op: String, +htmx: Bool) -> S.Job<List<&2,Json.Json>>:
+def variants(xs: List<&2,String>, +responses: Json.Json, +covered: Json.Json, +family: String, +op: String, +htmx: Bool, +live: Bool) -> S.Job<List<&2,Json.Json>>:
   match xs:
     case Nil{}: S.Job.pure(List<&2,Json.Json>,[])
     case +code <> rest:
@@ -144,29 +147,53 @@ def variants(xs: List<&2,String>, +responses: Json.Json, +covered: Json.Json, +f
         +resp : Json.Json <- P.resolved(Doc.get(responses,code))
         +headers : Doc.Fields = S.fields(Doc.get(resp,"headers"))
         +see_other : Bool = String.eq(code,"303")
-        media : Json.Json <- media_fields(S.fields(Doc.get(resp,"content")),op,tag,see_other && location(headers))
-        fields : Headers <- headers_for(headers,tag,op,see_other)
-        choices : List<&2,Json.Json> <- variant(fields,tag,code,covered,media,htmx)
-        tail : List<&2,Json.Json> <- variants(rest,responses,covered,family,op,htmx)
+        +media : Json.Json <- media_fields(S.fields(Doc.get(resp,"content")),op,tag,see_other && location(headers))
+        +fields : Headers <- headers_for(headers,tag,op,see_other)
+        choices : List<&2,Json.Json> <- Lex.select(S.Job<List<&2,Json.Json>>,live && String.eq(Doc.text(S.at(media,0n)),"html-json") && S.contains(["200","422"],code),_ =>
+          do S.Job<List<&2,Json.Json>>:
+            page : List<&2,Json.Json> <- variant(fields,tag,code,covered,Json.Arr{[Json.Str{"text/html"},Json.Str{""},Json.Str{""}]},htmx)
+            api : List<&2,Json.Json> <- variant(fields,tag ++ "Json",code,covered,Json.Arr{[Json.Str{"application/json"},S.at(media,1n),S.at(media,2n)]},False{})
+            return List.append(&2,Json.Json,page,api),_ => variant(fields,tag,code,covered,media,htmx))
+        tail : List<&2,Json.Json> <- variants(rest,responses,covered,family,op,htmx,live)
         return List.append(&2, Json.Json, choices, tail)
 
-def add(+op: String, +spec: Json.Json, +form: P.Form, request: Json.Json) -> S.Job<List<&2,Json.Json>>:
+def same_flag(a: Bool, +b: Bool) -> Bool:
+  Text.choose(Bool,a,b,Bool.not(b))
+
+def add(+op: String, +spec: Json.Json, +form: P.Form, +request: Json.Json, +live: Bool) -> S.Job<List<&2,Json.Json>>:
   P.Form{params,_,_} = form
   +is_form = Doc.exists(params)
+  +input = Doc.get(request,"content")
+  +url = Doc.exists(Doc.get(input,"application/x-www-form-urlencoded"))
   +family = P.default_string(spec,"x-bwf-response-type",Names.first_upper(op))
-  +access = P.default_string(spec,"x-bwf-access",Text.choose(String,is_form,"session","public"))
-  +htmx = Maybe.default(&2, Json.Json, Json.field(spec,"x-bwf-htmx"), Json.Boolean{False{}})
+  +access = P.default_string(spec,"x-bwf-access",Text.choose(String,url,"session","public"))
+  +htmx = Maybe.default(&2, Json.Json, Json.field(spec,"x-bwf-htmx"), Json.Boolean{live})
   +responses = Doc.get(spec,"responses")
   +codes = List.sort(~String,~String.is_le,S.keys(S.fields(responses)))
   do S.Job<List<&2,Json.Json>>:
     S.require(String.eq(Names.identifier(family),family),"Invalid response type " ++ family)
-    S.require(S.contains(["public","session","signed-in","visitor"],access) && (Bool.not(is_form) || S.contains(["session","signed-in"],access)),op ++ ": unsupported x-bwf-access " ++ access)
+    S.require(S.contains(["public","session","signed-in","visitor"],access) && (Bool.not(is_form) || S.contains(["session","signed-in"],access) || (live && Bool.not(url) && String.eq(access,"public"))),op ++ ": unsupported x-bwf-access " ++ access)
     S.require(Equal.equal(htmx,Json.Boolean{Doc.truth(htmx)}),op ++ ": x-bwf-htmx must be a boolean")
-    +detailed : Json.Json = Maybe.default(&2,Json.Json,Json.field(spec,"x-bwf-form-errors"),Json.Boolean{False{}})
+    +detailed : Json.Json = Maybe.default(&2,Json.Json,Json.field(spec,"x-bwf-form-errors"),Json.Boolean{live})
     S.require(Equal.equal(detailed,Json.Boolean{Doc.truth(detailed)}) && (Bool.not(Doc.truth(detailed)) || is_form && Bool.not(List.is_empty(&2,Json.Json,Doc.items(params)))),op ++ ": x-bwf-form-errors requires a form with fields")
-    body : Json.Json <- request_body(form,request,op,access,Doc.truth(detailed))
+    +body : Json.Json <- request_body(form,request,op,access,Doc.truth(detailed),live)
     S.require(statuses(codes),op ++ ": unsupported HTTP response keys")
     S.require(Bool.not(List.is_empty(&2,String,codes)),op ++ ": responses cannot be empty")
-    +choices : List<&2,Json.Json> <- variants(codes,responses,Json.Arr{Doc.map2(~String,~Json.Json,~P.str,codes)},family,op,Doc.truth(htmx))
+    +choices : List<&2,Json.Json> <- variants(codes,responses,Json.Arr{Doc.map2(~String,~Json.Json,~P.str,codes)},family,op,Doc.truth(htmx),live)
+    controls : Json.Json <- S.table("form-controls " ++ op)
+    +entity : Json.Json <- Lex.select(S.Job<Json.Json>,live,_ =>
+      do S.Job<Json.Json>:
+        +ok : Json.Json <- P.resolved(Doc.get(responses,"200"))
+        +error : Json.Json <- P.resolved(Doc.get(responses,"422"))
+        +doc : Json.Json <- S.table("form-document")
+        +html : Bool = Doc.exists(Doc.get(Doc.get(ok,"content"),"text/html"))
+        +json : Bool = Doc.exists(Doc.get(Doc.get(ok,"content"),"application/json"))
+        S.require(Doc.truth(detailed) && Bool.not(negotiated(choices)) && FormMode.feedback(ok,doc) && FormMode.feedback(error,doc) &&
+          same_flag(html,Doc.exists(Doc.get(Doc.get(error,"content"),"text/html"))) &&
+          same_flag(json,Doc.exists(Doc.get(Doc.get(error,"content"),"application/json"))),
+          op ++ ": validation requires matching 200 and 422 HTML or JSON validation responses")
+        return Json.Obj{[("live",controls),("body",body),("json",Json.Boolean{json}),("html",Json.Boolean{html}),
+          ("form",Json.Boolean{url}),("jsonBody",Json.Boolean{Doc.exists(Doc.get(input,"application/json"))})]},
+      _ => S.Job.pure(Json.Json,body))
     Types.register("families",family,Json.Arr{choices},"Conflicting response type ")
-    return [Json.Str{family ++ "Response"},Json.Str{access},htmx,body,Json.Boolean{negotiated(choices)}]
+    return [Json.Str{family ++ "Response"},Json.Str{access},htmx,entity,Json.Boolean{negotiated(choices)}]

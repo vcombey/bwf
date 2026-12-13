@@ -28,6 +28,10 @@ function mountGuide(signal) {
     }
     preserveSection();
     window.addEventListener('hashchange', preserveSection, {signal});
+    // Boosted links capture their initial href. Use the chapter and anchor now displayed.
+    language.addEventListener('htmx:configRequest', ({detail}) => {
+      detail.path = language.pathname + language.search + language.hash;
+    }, {signal});
   }
 
   const guidePage = document.querySelector('#guide-page');
