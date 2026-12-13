@@ -40,11 +40,12 @@ jobs:
       - name: Install build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y clang libpq-dev libssl-dev libyaml-dev pkg-config
+          sudo apt-get install -y clang libpq-dev libssl-dev libyaml-dev pkg-config postgresql-16
           npm ci
 
       - name: Export the landing and guide
         env:
+          BWF_PG_BIN: /usr/lib/postgresql/16/bin
           PAGES_BASE_PATH: ${{ steps.pages.outputs.base_path }}
         run: scripts/bwf static --output .bwf/public-site --base-path "$PAGES_BASE_PATH"
 

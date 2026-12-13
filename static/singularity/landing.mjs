@@ -1,7 +1,9 @@
 import { mountHorizon } from './horizon.mjs'
+import { mountExplorer } from './explorer.mjs'
 import { highlightExamples } from '../guide-syntax.mjs'
 
 export function mountLanding(signal) {
+  mountExplorer(signal)
   const scene = document.querySelector('.scene')
   if (scene) mountHorizon(scene, signal)
 

@@ -26,6 +26,7 @@ def guide(+root: String) -> IO(Unit):
     Child.run([root ++ "/scripts/bend-tool", "Assets", "htmx", root])
     Child.run([root ++ "/scripts/bend-tool", "Assets", "swagger", root])
     C.compile(root, "compile", "guide/Main.bend", out, "native", False{}, False{})
+    Child.run(["node", root ++ "/guide/export-journal.mjs", root ++ "/static/singularity"])
     IO.print("Guide Bwf — http://127.0.0.1:18089")
     C.serve(root, out, "native")
 

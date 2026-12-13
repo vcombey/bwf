@@ -41,8 +41,8 @@ const languages = {
     comment: /--[^\n]*/,
     parameter,
     string: strings,
-    keyword: /\b(?:SELECT|FROM|WHERE|AS|AND|OR|CREATE|TABLE|GENERATED|ALWAYS|IDENTITY|PRIMARY|KEY|NOT|NULL|ORDER|BY|DESC|LIMIT|OFFSET)\b/i,
-    type: /\b(?:bigint|text|regclass)\b/i,
+    keyword: /\b(?:SELECT|FROM|WHERE|AS|AND|OR|CREATE|TABLE|GENERATED|ALWAYS|IDENTITY|PRIMARY|KEY|NOT|NULL|ORDER|BY|DESC|LIMIT|OFFSET|INSERT|INTO|VALUES|ON|CONFLICT|DO|NOTHING|UPDATE|SET|DELETE|RETURNING|EXISTS|JOIN|LEFT|WITH|GROUP|ALTER|REFERENCES|DEFAULT|UNIQUE|CASCADE|INDEX)\b/i,
+    type: /\b(?:bigint|text|regclass|uuid|timestamptz|integer|boolean)\b/i,
     number,
   },
   shell: {
@@ -71,18 +71,22 @@ const languages = {
   },
 }
 
+const patterns = new Map()
+for (const [language, rules] of Object.entries(languages)) {
+  const pattern = Object.entries(rules).map(([kind, rule]) => `(?<${kind}>${rule.source})`).join('|')
+  patterns.set(language, new RegExp(pattern, language === 'sql' || language === 'css' ? 'gim' : 'gm'))
+}
+
 // Keep code as text nodes, including markup examples displayed in HTML chapters.
-function tokenize(source, language, fragment) {
-  const rules = languages[language]
-  if (!rules) {
+export function tokenize(source, language, fragment) {
+  const regex = patterns.get(language)
+  if (!regex) {
     fragment.append(source)
     return
   }
-  const pattern = Object.entries(rules).map(([kind, rule]) => `(?<${kind}>${rule.source})`).join('|')
-  const regex = new RegExp(pattern, language === 'sql' || language === 'css' ? 'gim' : 'gm')
   let end = 0
   for (const match of source.matchAll(regex)) {
-    fragment.append(source.slice(end, match.index))
+    if (end < match.index) fragment.append(source.slice(end, match.index))
     const token = document.createElement('span')
     const kind = Object.keys(match.groups).find(key => match.groups[key] !== undefined)
     token.className = 'syntax-' + kind
@@ -90,7 +94,7 @@ function tokenize(source, language, fragment) {
     fragment.append(token)
     end = match.index + match[0].length
   }
-  fragment.append(source.slice(end))
+  if (end < source.length) fragment.append(source.slice(end))
 }
 
 function exampleLanguage(code) {

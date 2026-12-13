@@ -213,6 +213,9 @@ function generate(framework, project, entryOption, outputOption, basePath, fresh
     if (target === 'js') run('bun', [renderer], options);
     else run(renderer, [], options);
     const count = emitSite(rendered, site, assets, mount);
+    if (project === framework && resolve(project, entry) === join(framework, 'guide/Static.bend')) {
+      run('node', [join(framework, 'guide/export-journal.mjs'), join(site, 'static/singularity')]);
+    }
 
     if (replacing) renameSync(output, previous);
     try {

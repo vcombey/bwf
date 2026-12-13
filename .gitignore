@@ -13,3 +13,5 @@
 /static/morphdom.mjs
 /static/swagger-ui/
 /static/ui-sdk/
+/static/singularity/journal.json
+/static/singularity/journal.tar.gz

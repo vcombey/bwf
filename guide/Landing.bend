@@ -4,6 +4,7 @@ import bend-web-framework@0.1.0.0/Static.bend as Static
 import bend-web-framework@0.1.0.0/Text.bend as Text
 import bend-web-framework@0.1.0.0/Htmx.bend as Htmx
 import ./Guide.openapi.yaml as Api
+import ./Explorer.bend as Explorer
 import ./HtmxDemo.bend as HtmxDemo
 import ./JournalProof.bend as JournalProof
 import ./OpenApiDemo.bend as OpenApiDemo
@@ -259,6 +260,7 @@ def document(demo: Html.Html) -> Html.Html:
         <div class="wrap site-nav">
           {brand()}
           <nav aria-label="Main navigation">
+            <a href="#code">Code</a>
             <a href="#framework">Framework</a>
             <a href="#journal">Journal</a>
             <a href={url("/guide")}>Docs</a>
@@ -268,6 +270,7 @@ def document(demo: Html.Html) -> Html.Html:
       </header>
       <main id="main">
         {hero()}
+        {Explorer.section()}
         {framework(demo)}
         {journal()}
       </main>
