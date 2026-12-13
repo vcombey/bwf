@@ -1,0 +1,39 @@
+docs/development.md
+  s_59eb5ad07708d7::t_5d23e5ce4ccfae 63,431
+scripts/Compiler/Build.bend
+  s_59eb5ad07708d7::t_b5387ba9c7c6c6 83,123
+scripts/Compiler/Main.bend
+  s_59eb5ad07708d7::t_b66d96744c9661 52
+scripts/Dialect/Checker.bend
+  s_59eb5ad07708d7::t_28e67c0cd7f62e 10,13,16,19
+scripts/Tooling/Checker.bend
+  s_59eb5ad07708d7::t_5391e12ae47d43 7,10-11
+scripts/bend-tool
+  s_59eb5ad07708d7::t_7991731c5bbb7a 15,17
+scripts/bwf-compile
+  s_59eb5ad07708d7::t_bcedf3f3706361 20
+scripts/bwf-dev
+  s_59eb5ad07708d7::t_14b82d1e46704c 8
+scripts/install-bend
+  s_59eb5ad07708d7::t_3503b514b47bf4 6,19,22,25,28
+tests/IhpSuite/Fixtures.bend
+  s_59eb5ad07708d7::t_4b8820ae898084 66,68
+tests/run-bend
+  s_59eb5ad07708d7::t_e8003c3ac4743e 69
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "82a99c9708c3aa4647f06942fd2b5b89695c9484",
+  "prompts": {},
+  "sessions": {
+    "s_59eb5ad07708d7": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a26f22-1551-7881-9888-ed8247a2f73e",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "vcombey <vincent.combey@gmail.com>"
+    }
+  }
+}
