@@ -80,7 +80,7 @@ def emit(+compiler: String, +mode: String, +file: String, +dest: String, +locati
 def js(+root: String, mode: String, source: String, +out: String, tmp: String, loc: Json.Json) -> IO(Unit):
   +target = tmp ++ Text.choose(String,String.ends_with(out,".mjs"),"/app.mjs","/app.js")
   do IO<Unit>:
-    compiler : String <- Host.run(root ++ "/scripts/bend-tool",["Dialect","bun-base",root ++ "/.bwf/toolchains/2.0.40/bin/bend","2.0.40"])
+    compiler : String <- Host.run(root ++ "/scripts/bend-tool",["Dialect","bun-base",root ++ "/.bwf/toolchains/2.0.41/bin/bend","2.0.41"])
     emit(String.trim(compiler),mode,source,target,loc)
     Host.command(root ++ "/scripts/bend-tool",["JsBuild",root,target,out])
 
@@ -120,7 +120,7 @@ def tools(+bin: String, +compiler: String, root: String, mode: String) -> IO(Str
 
 def cache(+cfg: Config) -> IO(Cache):
   Config{+root,entry,_,mode,_,_,store} = cfg
-  +compiler = root ++ "/.bwf/toolchains/2.0.40/bin/bend"
+  +compiler = root ++ "/.bwf/toolchains/2.0.41/bin/bend"
   do IO<Cache>:
     +bin : String <- Binary.path(root,"NativeBuild")
     +key : String <- tools(bin,compiler,root,mode)

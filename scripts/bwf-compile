@@ -17,7 +17,7 @@ case "$mode" in
         bwf_require bun 'Install Bun and add it to PATH to run the Bwf checker.'
         ;;
 esac
-if [ ! -x "$root/.bwf/toolchains/2.0.40/bin/bend" ]; then
+if [ ! -x "$root/.bwf/toolchains/2.0.41/bin/bend" ]; then
     "$root/scripts/install-bend" "$root" >/dev/null
 fi
 binary=$("$root/scripts/bend-tool" Compiler --binary)

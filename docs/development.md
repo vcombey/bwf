@@ -60,7 +60,7 @@ and WebSocket refresh traffic are outside the HTTP request log.
 ## Edit the running Journal
 
 Run `scripts/bwf dev` from the repository root with Bun on PATH. Bwf installs
-the checksum-verified Bend 2.0.40 release under `.bwf/toolchains`, compiles
+the checksum-verified Bend 2.0.41 release under `.bwf/toolchains`, compiles
 the Journal to `build/dev-app.js` and starts Bun. Routes, controllers, views,
 SQL decoders and sessions execute as JavaScript. Five effects for HTTP,
 PostgreSQL and cryptography use the same C implementations as native Bend.
@@ -428,7 +428,7 @@ its result contract before committing.
 
 Migrations are versioned SQL files. `scripts/bwf migrate` and the development
 watcher use the native Bend migration runner in `scripts/Migrate/Main.bend`.
-With Bend 2.0.40 installed, `scripts/bwf-migrate [directory]` runs migrations
+With Bend 2.0.41 installed, `scripts/bwf-migrate [directory]` runs migrations
 directly against `DATABASE_URL`. It defaults to the Journal's
 migration directory. The shell launcher compiles the executable on first use.
 The runner takes a transaction-scoped

@@ -3,7 +3,7 @@ set -eu
 
 root=$1
 provided=${2:-}
-version=2.0.40
+version=2.0.41
 directory="$root/.bwf/toolchains"
 destination="$directory/$version"
 compiler="$destination/bin/bend"
@@ -16,16 +16,16 @@ fi
 case "$(uname -s)/$(uname -m)" in
     Darwin/arm64)
         target=darwin-arm64
-        checksum=b2be003b041eb6cfc65326be18f79eb2e0bae2189be79a18c507e661b4b6900b ;;
+        checksum=b3a18025cd441230238c7e973703732686761b7d6dc7a365397174865606d8b9 ;;
     Darwin/x86_64)
         target=darwin-x64
-        checksum=9229c8bdd0a93f63fa45cc5af5e9e56389ebb620d655920915daf966c6ca561c ;;
+        checksum=af6e3ebd4b4c57104af06539f8b0ba6db18762a355a423dbbe667dce52bfde08 ;;
     Linux/aarch64)
         target=linux-arm64
-        checksum=2f42a6fa34ecdaa71ae105e5fa734f9a07e129d333e45448ab6d2ff03a837570 ;;
+        checksum=1e4b6a30b60b5f0186d69230a3d1ffacf7fb01d00e40573880a0c44e6074ee00 ;;
     Linux/x86_64)
         target=linux-x64
-        checksum=c9ff8d67bd903fb6ad9a26b43d8a62c01021de82a44d55ce4a3dcd4732113d6b ;;
+        checksum=dd76436bd4f9fca944ca3a9afe5c4bfeb1d0049ec82186f174da470ffb73e25b ;;
     *)
         echo "No pinned native Bend binary is published for this platform" >&2
         exit 1 ;;

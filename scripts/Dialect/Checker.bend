@@ -7,16 +7,16 @@ import ../../libs/http/Text.bend as Text
 import ../../libs/json/Json.bend as Json
 
 def bend() -> Text.Field:
-  Text.Field{"bend.ts", "6b86606fd096cc8322b5e3ffc624dbfeef63ef4c6c5e72d78148fb179d0d26b7"}
+  Text.Field{"bend.ts", "24e424ae6a540bd8930a26b8e87a270d2be7c16835a3dbf85adc43348b0ce6e6"}
 
 def comp() -> Text.Field:
-  Text.Field{"comp.ts", "078699d307485cf8fa01260b0590832aff2ff90755fe3d8af55d28a90e33e188"}
+  Text.Field{"comp.ts", "bc2003b61f99d55e59f1a3db86c79efd4fbbea792f5d76d334d3c69a89ffe690"}
 
 def main_script() -> Text.Field:
-  Text.Field{"main.ts", "1aabcfdf921a7a0fc971f1982787cbd385afe3441d3e2cc640c8f0e5c0b5630e"}
+  Text.Field{"main.ts", "2e10bd1f0ccedddeb821d42c6e6da99edd6b186836dcc5c48a95c998cef52d4f"}
 
 def safe() -> Text.Field:
-  Text.Field{"safe.ts", "9c45b3cec5b931be19036ac447587c7093f86fcf64b09d104f4b657b8555ac21"}
+  Text.Field{"safe.ts", "513cdce04db836b9041e0c803199e82a2c295e5bd56defc52f76d0fbac1e99e7"}
 
 def hash_entries(entries: List<&2, Text.Field>) -> List<&2, String>:
   match entries:

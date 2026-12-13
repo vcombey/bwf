@@ -63,9 +63,9 @@ def compile(+root: String, +tmp: String, +group: String, url: String, +js: Bool)
     Lex.select(IO(Unit),js,_ =>
       do IO<Unit>:
         pinned : String <- Host.run(root ++ "/scripts/install-bend",[root])
-        compiler : String <- Host.run(root ++ "/scripts/bend-tool",["Dialect","bun-base",String.trim(pinned),"2.0.40"])
+        compiler : String <- Host.run(root ++ "/scripts/bend-tool",["Dialect","bun-base",String.trim(pinned),"2.0.41"])
         checked(String.trim(compiler),[source,"-o",dir ++ "/emitted.js"])
-        checked(root ++ "/scripts/bend-tool",["JsBuild",root,dir ++ "/emitted.js",out]),_ => checked(root ++ "/.bwf/toolchains/2.0.40/bin/bend",[source,"-o",out]))
+        checked(root ++ "/scripts/bend-tool",["JsBuild",root,dir ++ "/emitted.js",out]),_ => checked(root ++ "/.bwf/toolchains/2.0.41/bin/bend",[source,"-o",out]))
     return out
 
 def active(db: Db.Database) -> IO(Bool):

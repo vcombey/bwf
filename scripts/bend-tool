@@ -12,9 +12,9 @@ esac
 sha256() {
     if command -v sha256sum >/dev/null 2>&1; then sha256sum; else shasum -a 256; fi
 }
-compiler="$root/.bwf/toolchains/2.0.40/bin/bend"
+compiler="$root/.bwf/toolchains/2.0.41/bin/bend"
 if [ ! -x "$compiler" ]; then
-    if [ "$(bend version 2>/dev/null || true)" = "bend 2.0.40" ]; then
+    if [ "$(bend version 2>/dev/null || true)" = "bend 2.0.41" ]; then
         compiler=$(command -v bend)
     else
         compiler=$("$root/scripts/install-bend" "$root")

@@ -66,7 +66,7 @@ elif [ "$tool" = DevBench ]; then
         stop_fixture
     done <"$scratch/targets"
 elif [ "$tool" = DevTypecheck ]; then
-    version=2.0.40
+    version=2.0.41
     native=$("$root/scripts/install-bend" "$root")
     compiler=$("$root/scripts/bend-tool" Dialect bun-base "$native" "$version")
     sources=$("$root/scripts/bend-tool" Dialect checker "$compiler" "$root/scripts/bend-dev-checker.patch" "$version")

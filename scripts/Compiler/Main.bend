@@ -49,7 +49,7 @@ def compile(source: Source, +cfg: Build.Config, cache: Build.Cache, +artifacts: 
   Lex.select(IO(Unit),Build.compiling(mode),_ =>
     Lex.select(IO(Unit),String.eq(target,"js"),_ => Build.js(root,mode,path,output,artifacts,loc),_ =>
       Build.native(cfg,cache,path,dir,artifacts,artifacts ++ "/" ++ Paths.basename(output),loc)),
-    _ => Lex.select(IO(Unit),String.eq(mode,"check"),_ => Build.check(root,path,loc),_ => Build.emit(root ++ "/.bwf/toolchains/2.0.40/bin/bend",mode,path,output,loc)))
+    _ => Lex.select(IO(Unit),String.eq(mode,"check"),_ => Build.check(root,path,loc),_ => Build.emit(root ++ "/.bwf/toolchains/2.0.41/bin/bend",mode,path,output,loc)))
 
 def execute(+cfg: Build.Config, +cache: Build.Cache, +tmp: String, artifacts: String) -> IO(Unit):
   Build.Config{+root,entry,+out,+mode,_,fresh,store} = cfg
