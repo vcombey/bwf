@@ -103,7 +103,11 @@ Le flux et les profils partagent un filtre plus simple. Une écriture sur `follo
 
 Le premier GET d’une page couvre son contenu inclus. Pour obtenir une région autonome, son propre GET HTMX doit passer par le bloc suivi et rendre une réponse fragment. Une racine unique avec un identifiant stable reçoit le marqueur pour le remplacement extérieur. Pour un contenu sans cette racine, BWF place un marqueur au début des enfants de la cible. La pagination peut ainsi rendre et abonner sa nouvelle liste en un seul GET. L’onglet multiplexe ces abonnements sur une WebSocket et retire ceux dont la cible disparaît. Morphdom conserve les champs en cours d’édition.
 
-Les abonnements sont locaux au processus. Derrière plusieurs instances, dirigez le GET et la WebSocket du lecteur vers le même processus. Un abonnement absent ou expiré entraîne un rechargement pour recevoir un nouvel identifiant.
+Les abonnements sont locaux au processus. Derrière plusieurs instances, dirigez le GET et la WebSocket du lecteur vers le même processus.
+
+La WebSocket conserve les cookies reçus à son ouverture. Quand une navigation HTMX retire le dernier abonnement, le navigateur ferme la connexion. Il en ouvre une nouvelle avec les cookies à jour dès qu’une page en a besoin.
+
+Si un abonnement expire, le navigateur recharge la page par un seul GET HTMX avant de se reconnecter. Il demande alors un rendu de confirmation par WebSocket. Si le contenu est identique, la page reste intacte. Si le serveur refuse à nouveau l’abonnement avant de le confirmer, même pour un autre motif, le navigateur suspend cet abonnement et émet `bwf:refresh-error`.
 
 ## Déploiement et vérification
 
@@ -114,5 +118,7 @@ Si le serveur et les migrations utilisent des rôles différents, accordez `USAG
 Dans l’onglet Réseau du navigateur, choisissez le filtre WS et ouvrez un article. L’ouverture reçoit le statut 101. Publiez un commentaire depuis une autre fenêtre et inspectez les messages de la connexion pour lire le HTML reçu. Un onglet qui consulte le flux d’articles conserve son abonnement et sa pagination.
 
 `scripts/bwf test` vérifie les tables déclarées, les tables lues mais absentes de la déclaration, les transactions annulées, le filtrage des changements, les deux modes de fragment et le rattrapage après reconnexion. Pour le test navigateur, démarrez le Journal sur une base de test, ouvrez-le avec Playwright CLI, puis lancez `playwright-cli run-code --filename=tests/auto_refresh_browser.js`. Le scénario crée deux utilisateurs et onze articles. [Capture des lignes et référence dans le fork IHP](https://github.com/vcombey/ihp/blob/5828be12b5ed57286531f9dce281004e4538c403/ihp/IHP/AutoRefresh.hs#L487)
+
+Sur le Journal, `playwright-cli run-code --filename=tests/auto_refresh_session_browser.js` vérifie le nombre de GET après une visite du formulaire d’inscription, un changement de cookie et un refus persistant.
 
 Sur la fixture native `tests/LiveViews.bend`, `playwright-cli run-code --filename=tests/live_subscriptions_browser.js` vérifie les messages d’abonnement pendant un échange HTMX et une reconnexion.

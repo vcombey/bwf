@@ -9,6 +9,7 @@ let reconnectTimer;
 let delay = 250;
 let generation = 0;
 let suspended = false;
+let recovering = false;
 
 function localUrl(value) {
   let url;
@@ -83,9 +84,11 @@ function unsubscribe(scope) {
 }
 
 function subscribe(scope) {
-  if (scope.id || scope.retry || socket?.readyState !== WebSocket.OPEN) return;
+  if (scope.id || scope.retry || scope.rejected || socket?.readyState !== WebSocket.OPEN) return;
   const id = String(generation + 1);
-  const snapshot = /^[0-9a-f]{64}$/.test(scope.snapshot) ? scope.snapshot : '-';
+  // Normally an unchanged subscription is silent. After a recovery GET, ask
+  // for a render to confirm acceptance, even if the snapshot hasn't changed.
+  const snapshot = !scope.awaitingConfirmation && /^[0-9a-f]{64}$/.test(scope.snapshot) ? scope.snapshot : '-';
   const command = ['+' + id, scope.token, snapshot].join('\n');
   if (subscriptions.size >= 256) {
     if (!scope.limited) scope.target.dispatchEvent(new CustomEvent('bwf:refresh-error', {
@@ -101,6 +104,30 @@ function subscribe(scope) {
   socket.send(command);
 }
 
+async function recover(scope) {
+  // The socket keeps the cookies from its handshake. Get fresh markers and
+  // wait for any Set-Cookie on the response before opening its replacement.
+  if (scope.awaitingConfirmation) {
+    unsubscribe(scope);
+    scope.rejected = true;
+    scope.target.dispatchEvent(new CustomEvent('bwf:refresh-error', {
+      bubbles: true, detail: new Error('Auto Refresh subscription rejected after reconnect'),
+    }));
+    return;
+  }
+  recovering = true;
+  disconnect();
+  try {
+    await window.htmx.ajax('GET', location.href, {target: document.body, swap: 'innerHTML', replace: 'true'});
+  } catch (error) {
+    document.body.dispatchEvent(new CustomEvent('bwf:refresh-error', {bubbles: true, detail: error}));
+  } finally {
+    recovering = false;
+    scan();
+    for (const fresh of scopes.values()) fresh.awaitingConfirmation = true;
+  }
+}
+
 function receive(data) {
   const first = data.indexOf('\n'), second = data.indexOf('\n', first + 1);
   if (first < 0 || second < 0) return;
@@ -108,8 +135,7 @@ function receive(data) {
   if (!scope || !scope.target.isConnected || (scope.kind === 'page' && localUrl(location.href) !== scope.url)) return;
   const status = data.slice(first + 1, second);
   if (status === 'auth' || status === 'expired' || (status === 'gone' && scope.kind === 'page')) {
-    unsubscribe(scope);
-    window.htmx.ajax('GET', location.href, {target: document.body, swap: 'innerHTML', replace: 'true'});
+    recover(scope);
     return;
   }
   if (status === 'gone') {
@@ -121,7 +147,8 @@ function receive(data) {
   }
   if (status !== 'retry') {
     try {
-      patch(scope, data.slice(second + 1));
+      if (!scope.awaitingConfirmation || scope.snapshot !== status) patch(scope, data.slice(second + 1));
+      scope.awaitingConfirmation = false;
       scope.snapshot = status;
       scope.delay = 250;
       return;
@@ -136,7 +163,7 @@ function receive(data) {
 }
 
 function connect() {
-  if (suspended || socket || reconnectTimer || !scopes.size) return;
+  if (suspended || recovering || socket || reconnectTimer || !scopes.size) return;
   const url = new URL('/_bwf/live', location.href);
   url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
   const current = new WebSocket(url, 'bwf3');
@@ -193,6 +220,7 @@ function scan() {
   for (const [target, scope] of scopes) {
     if (!seen.has(target)) { unsubscribe(scope); scopes.delete(target); }
   }
+  if (!scopes.size) return disconnect();
   connect();
   for (const scope of scopes.values()) {
     if (![...requests.values()].some(request => request.has(scope.target))) subscribe(scope);
