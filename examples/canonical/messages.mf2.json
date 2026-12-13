@@ -24,7 +24,11 @@
       "create_account": "Create account",
       "registration_title": "Create an account",
       "already_registered": "Already have an account?",
-      "show_password": "Show password"
+      "show_password": "Show password",
+      "enter_title": "Enter a title",
+      "enter_description": "Enter a description",
+      "enter_body": "Enter article text",
+      "enter_comment": "Write a comment of 1 to 20,000 characters"
     },
     "fr": {
       "main_navigation": "Navigation principale",
@@ -49,7 +53,11 @@
       "create_account": "Créer un compte",
       "registration_title": "Créer un compte",
       "already_registered": "Vous avez déjà un compte ?",
-      "show_password": "Afficher le mot de passe"
+      "show_password": "Afficher le mot de passe",
+      "enter_title": "Saisissez un titre",
+      "enter_description": "Saisissez une description",
+      "enter_body": "Saisissez le texte de l’article",
+      "enter_comment": "Écrivez un commentaire de 1 à 20 000 caractères"
     }
   }
 }

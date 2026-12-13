@@ -1,10 +1,12 @@
 import Base
-import ../../../Gen/Db.bend as GenDb
 import ../../../Gen/Api.bend as GenApi
+import ../../../Gen/Db.bend as GenDb
+import ../../../Gen/Messages.bend as GenMessages
 
 import bend-web-framework@0.1.0.0/Action.bend as Action
-import bend-web-framework@0.1.0.0/Sql.bend as Sql
 import bend-web-framework@0.1.0.0/Controller.bend as Controller
+import bend-web-framework@0.1.0.0/Form.bend as Form
+import bend-web-framework@0.1.0.0/Sql.bend as Sql
 
 import ../get.bend as Editor
 
@@ -14,7 +16,7 @@ def tag_names(tags: List<&2, Maybe<&2, String>>) -> List<&2, String>:
     case None{} <> rest: tag_names(rest)
     case Some{tag} <> rest: tag <> tag_names(rest)
 
-def action(context: Controller.SignedIn, address: GenApi.ArticleSlug) -> IO(GenApi.EditorPageResponse):
+def action(locale: GenMessages.Locale, context: Controller.SignedIn, address: GenApi.ArticleSlug) -> IO(GenApi.EditorPageResponse):
   Controller.SignedIn{_, raw_user, _} = context
   +slug = address
   +user = {Sql.Id{raw_user} : Sql.Id<"users">}
@@ -34,5 +36,6 @@ def action(context: Controller.SignedIn, address: GenApi.ArticleSlug) -> IO(GenA
     +article : GenDb.Article <- require(query,
       GenApi.EditorPage404{"Article not found or not owned by you"}, GenApi.EditorPage500{"Request failed"})
     tags : String = String.join(tag_names(GenDb.Article.tags(article)), ",")
-    return GenApi.EditorPage200{Editor.page("Edit article", Some{slug},
-      GenDb.Article.title(article), GenDb.Article.description(article), GenDb.Article.body(article), tags)})
+    return GenApi.EditorPage200{Editor.page(locale, Some{slug},
+      Form.Field{[GenDb.Article.title(article)], Form.Unseen{}}, Form.Field{[GenDb.Article.description(article)], Form.Unseen{}},
+      Form.Field{[GenDb.Article.body(article)], Form.Unseen{}}, Form.Field{[tags], Form.Unseen{}})})

@@ -5,20 +5,20 @@ import bend-web-framework@0.1.0.0/Contract.bend as Contract
 import bend-web-framework@0.1.0.0/Controller.bend as Controller
 import bend-web-framework@0.1.0.0/Sql.bend as Sql
 
-def comment_response(result: Sql.Outcome(Sql.Integer), live: Bool, slug: GenApi.ArticleSlug) -> GenApi.CommentResponse:
+def comment_response(result: Sql.Outcome(Sql.Integer), live: Bool, slug: GenApi.ArticleSlug) -> GenApi.DeleteCommentResponse:
   match result live:
-    case Fail{_} _: GenApi.Comment500{"Request failed"}
-    case Done{Sql.Integer{"0"}} _: GenApi.Comment404{"Article or comment not found"}
-    case Done{_} True{}: GenApi.Comment204{}
-    case Done{_} False{}: GenApi.Comment303{Contract.To{GenApi.target_article(slug)}}
+    case Fail{_} _: GenApi.DeleteComment500{"Request failed"}
+    case Done{Sql.Integer{"0"}} _: GenApi.DeleteComment404{"Article or comment not found"}
+    case Done{_} True{}: GenApi.DeleteComment204{}
+    case Done{_} False{}: GenApi.DeleteComment303{Contract.To{GenApi.target_article(slug)}}
 
-def action(context: Controller.SignedIn, live: Bool, slug: GenApi.ArticleSlug, comment: GenApi.DeleteCommentCommentSegment) -> IO(GenApi.CommentResponse):
+def action(context: Controller.SignedIn, live: Bool, slug: GenApi.ArticleSlug, comment: GenApi.DeleteCommentCommentSegment) -> IO(GenApi.DeleteCommentResponse):
   Controller.SignedIn{_, raw_user, _} = context
   +user = {Sql.Id{raw_user} : Sql.Id<"users">}
   +address = slug
   target = GenApi.encode_ArticleSlug(address)
   id = GenApi.encode_DeleteCommentCommentSegment(comment)
-  do IO<GenApi.CommentResponse>:
+  do IO<GenApi.DeleteCommentResponse>:
     result <- sql """
       DELETE FROM article_comments
       WHERE id::text = ${id} AND author_id = ${user}

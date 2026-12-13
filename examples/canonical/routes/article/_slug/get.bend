@@ -50,13 +50,13 @@ def render_comments(rows: List<&2, GenApi.Comment>, +slug: GenApi.ArticleSlug) -
         {render_comments(rest, slug)}
       </>
 
-def comment_submission(slug: GenApi.ArticleSlug, input: GenApi.CommentForm) -> Html.Html:
-  GenApi.CommentForm{text} = input
+def comment_submission(slug: GenApi.ArticleSlug, text: String, error: Html.Html) -> Html.Html:
   <form hx-push-url="false" hx-target="this" hx-swap="none" data-bwf-form-error="journal-form-error" data-bwf-clear-on-204="body" method="post" action={url("/article/{slug}/comments")}>
     <section class="grid gap-4">
       <ui-field data-slot="field">
         <ui-field-label id="article-body-label" data-slot="field-label"><label for="article-body">Write a comment</label></ui-field-label>
-        <ui-textarea><textarea data-slot="textarea" id="article-body" name="body" rows="3" maxlength="20000" required>{text}</textarea></ui-textarea>
+        <ui-textarea><textarea data-slot="textarea" id="article-body" name="body" rows="3">{text}</textarea></ui-textarea>
+        {error}
       </ui-field>
       <ui-button><button data-slot="button" data-variant="solid" type="submit" class="justify-self-start">Post comment</button></ui-button>
     </section>
@@ -66,12 +66,7 @@ def comment_form(slug: GenApi.ArticleSlug, signed: Bool, rejected: Maybe<&2, Htm
   match signed rejected:
     case _ Some{form}: form
     case False{} None{}: <p><a href={url("/login")}>Sign in</a> or <a href={url("/register")}>create an account</a> to leave a comment.</p>
-    case True{} None{}: comment_submission(slug, GenApi.CommentForm{""})
-
-def follow_author(name: Result<&2, &2, String, GenApi.Username>, following: Bool, owner: Bool, signed: Bool) -> Html.Html:
-  match name:
-    case Done{username}: Feed.follow_control(username, following, owner, signed)
-    case Fail{_}: <></>
+    case True{} None{}: comment_submission(slug, "", <></>)
 
 def content(+slug: GenApi.ArticleSlug, article: GenApi.ArticleView, rows: List<&2, GenApi.Comment>, +signed: Bool, rejected: Maybe<&2, Html.Html>) -> Html.Html:
   GenApi.ArticleView{GenApi.Article{_, +title, +description, body, GenApi.ArticleAuthor{+username, following}, tags, favorites_count, favorited}, published, +owner} = article
@@ -86,7 +81,7 @@ def content(+slug: GenApi.ArticleSlug, article: GenApi.ArticleView, rows: List<&
       <div class="flex flex-wrap items-center gap-2">
         <div>{Feed.author(username)}<small class="ms-2">{published}</small></div>
         {edit_actions(slug, owner)}
-        {follow_author(GenApi.make_Username(username), following, owner, signed)}
+        {Feed.follow_control(username, following, owner, signed)}
         {Feed.favorite_control(slug, GenApi.encode_ArticleFavoritesCount(favorites_count), favorited, signed)}
       </div>
     </header>
@@ -141,16 +136,13 @@ def load_comments(key: String, viewer: Maybe<&2, Sql.Id<"users">>) -> IO(Sql.Out
     """
     return comments
 
-def present(format: Accept.Representation, address: Sql.Outcome(GenApi.ArticleSlug), view: GenApi.ArticleView, +viewer: Maybe<&2, Sql.Id<"users">>, rejected: Maybe<&2, Html.Html>) -> Action.Task<GenApi.ArticlePageResponse<format>, GenApi.ArticlePageResponse<format>>:
-  match format address:
-    case selected Fail{_}:
-      do Action.Task<GenApi.ArticlePageResponse<selected>, GenApi.ArticlePageResponse<selected>>:
-        return GenApi.ArticlePage500{"Invalid stored article slug"}
-    case Accept.Html{} Done{+slug}:
+def present(format: Accept.Representation, +slug: GenApi.ArticleSlug, view: GenApi.ArticleView, +viewer: Maybe<&2, Sql.Id<"users">>, rejected: Maybe<&2, Html.Html>) -> Action.Task<GenApi.ArticlePageResponse<format>, GenApi.ArticlePageResponse<format>>:
+  match format:
+    case Accept.Html{}:
       do Action.Task<GenApi.ArticlePageResponse<Accept.Html{}>, GenApi.ArticlePageResponse<Accept.Html{}>>:
         comments : List<&2, GenApi.Comment> <- GenApi.attempt_ArticlePage(Accept.Html{}, List<&2, GenApi.Comment>, load_comments(GenApi.encode_ArticleSlug(slug), viewer))
         return GenApi.ArticlePage200{content(slug, view, comments, Maybe.is_some(&2, Sql.Id<"users">, viewer), rejected)}
-    case Accept.Json{} Done{_}:
+    case Accept.Json{}:
       GenApi.ArticleView{article, _, _} = view
       do Action.Task<GenApi.ArticlePageResponse<Accept.Json{}>, GenApi.ArticlePageResponse<Accept.Json{}>>:
         return GenApi.ArticlePage200{article}
@@ -176,7 +168,7 @@ def load_article(+viewer: Maybe<&2, Sql.Id<"users">>, +address: String) -> IO(Sq
 
 def render_article(format: Accept.Representation, +view: GenApi.ArticleView, viewer: Maybe<&2, Sql.Id<"users">>, rejected: Maybe<&2, Html.Html>) -> Action.Task<GenApi.ArticlePageResponse<format>, GenApi.ArticlePageResponse<format>>:
   GenApi.ArticleView{GenApi.Article{slug, _, _, _, _, _, _, _}, _, _} = view
-  present(format, GenApi.make_ArticleSlug(slug), view, viewer, rejected)
+  present(format, slug, view, viewer, rejected)
 
 def load_view(+viewer: Maybe<&2, Sql.Id<"users">>, format: Accept.Representation, address: String, rejected: Maybe<&2, Html.Html>) -> IO(GenApi.ArticlePageResponse<format>):
   Action.run(GenApi.ArticlePageResponse<format>, do Action.Task<GenApi.ArticlePageResponse<format>, GenApi.ArticlePageResponse<format>>:

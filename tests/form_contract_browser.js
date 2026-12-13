@@ -4,6 +4,12 @@ async page => {
   const check = (ok, message) => { if (!ok) throw new Error(message); };
   const editor = page.locator('form[action="/articles"]');
   const title = page.locator('#editor-title');
+  await page.goto(base + '/login');
+  check(await page.locator('form[action="/login"]').evaluate(form => {
+    const {email, password} = form.elements;
+    return email.required && email.pattern === '[\\s\\S]{1,254}' &&
+      password.required && password.type === 'password' && password.value === '';
+  }), 'Login constraints from OpenAPI');
   await page.goto(base + '/register');
   const csrf = await page.locator('input[name="_csrf"]').first().inputValue();
   const post = (path, fields, headers = {}) => page.request.post(base + path, {
@@ -201,6 +207,35 @@ async page => {
   await page.goto(base + '/articles/new');
   const token = await editor.locator('input[name="_csrf"]').inputValue();
   const fields = {_csrf: token, title: 'a', description: 'Kept description', body: 'Kept body'};
+  check(await editor.evaluate(form => {
+    const {title, description, body, tags} = form.elements;
+    return title.required && title.pattern === '[\\s\\S]{1,200}' &&
+      description.required && description.pattern === '[\\s\\S]{1,1000}' &&
+      body.required && body.maxLength === 40000 && !tags.required && tags.pattern === '[\\s\\S]{0,1024}';
+  }), 'Editor constraints from OpenAPI');
+  const published = await page.request.post(base + '/mcp', {
+    headers: {Accept:'application/json','X-CSRF-Token':token},
+    data:{jsonrpc:'2.0',id:1,method:'tools/call',params:{name:'createArticle',arguments:{body:{
+      title:'  MCP title  ',description:'  From MCP  ',body:'    Indented markdown  '}}}}
+  });
+  const reply = await published.json();
+  check(published.ok() && reply.result?.structuredContent?.slug, 'MCP publish ' + published.status());
+  const detail = await page.request.get(base + '/article/'+reply.result.structuredContent.slug,{headers:{Accept:'application/json'}});
+  const savedArticle = await detail.json();
+  check(savedArticle.body==='    Indented markdown  ' && savedArticle.title==='MCP title' && savedArticle.description==='From MCP','Normalization');
+  console.log('PASS MCP publish, normalized text and preserved Markdown whitespace');
+  const invalidTitle = await post('/articles', {_csrf: token, title: '   '},
+    {'BWF-Validate':'title', Accept:'application/json', 'Accept-Language':'fr'});
+  const feedbackJson = await invalidTitle.json();
+  check(invalidTitle.status() === 200 && !feedbackJson.valid && feedbackJson.errors.length === 1 &&
+    feedbackJson.errors[0].field === 'title' && feedbackJson.errors[0].message === 'Saisissez un titre',
+    'Partial article validation with translated error');
+  for (const [field, value] of [['description', ' '.repeat(2)], ['body', '  '],
+    ['description', 'a'.repeat(1001)], ['body', 'a'.repeat(20001)], ['tags', 'a'.repeat(1025)]]) {
+    const invalid = await post('/articles', {...fields, [field]:value}, {Accept:'application/json'});
+    check(invalid.status() === 422 && (await invalid.json()).some(issue => issue.field === field && issue.code),
+      'Article validation ignored ' + field);
+  }
   const limit = '😀'.repeat(199) + 'a';
   await title.fill(limit);
   check(await title.evaluate(e => e.validity.valid && Array.from(e.value).length === 200), 'Unicode boundary in editor');
@@ -267,15 +302,36 @@ async page => {
   const edit = created.headers().location.replace('/article/','/editor/');
   const invalidEdit = await post(edit, {...fields, title: limit + 'a'}, {'HX-Request':'true'});
   check(invalidEdit.status() === 422 && (await invalidEdit.text()).startsWith('<form'), 'Edit fragment');
+  const editPreview = await post(edit, {_csrf: token, description:' '}, {'BWF-Validate':'description'});
+  const editHtml = await editPreview.text();
+  check(editPreview.status() === 200 && editHtml.startsWith('<form') && editHtml.includes('action="' + edit + '"') &&
+    editHtml.includes('data-bwf-error-for="description"') && !editHtml.includes('data-bwf-error-for="title"'),
+    'Partial edit must retain the typed slug');
   const saved = await post(edit, {...fields, title:'Updated'});
   check(saved.status() === 303, 'Valid edit');
+  const article = created.headers().location;
+  const comments = article + '/comments';
+  const previewComment = await post(comments, {_csrf:token, body:'preview only'}, {'BWF-Validate':'body'});
+  check(previewComment.status() === 200 && (await previewComment.text()).startsWith('<form'), 'Comment preview');
+  const rejectedComment = await post(comments, {_csrf:token, body:'   '}, {'Accept-Language':'fr'});
+  const rejectedPage = await rejectedComment.text();
+  check(rejectedComment.status() === 422 && rejectedPage.startsWith('<!doctype html>') && rejectedPage.includes('Updated') &&
+    rejectedPage.includes('Écrivez un commentaire') && !rejectedPage.includes('preview only'), 'Comment page and preview isolation');
+  const inline = await post(comments, {_csrf:token, body:'  '}, {'HX-Request':'true'});
+  const inlineHtml = await inline.text();
+  check(inline.status() === 422 && inlineHtml.startsWith('<form') && inlineHtml.includes('data-bwf-error-for="body"') &&
+    !inlineHtml.includes('Updated'), 'Comment fragment');
+  const accepted = await post(comments, {_csrf:token, body:'  Hello  '}, {'HX-Request':'true'});
+  check(accepted.status() === 204, 'Comment HTMX success');
+  const jsonCreated = await post('/articles', {...fields, title:'JSON title'}, {Accept:'application/json'});
+  check(jsonCreated.status() === 201 && (await jsonCreated.json()).slug, 'JSON publication');
   const jsonError = await post('/articles', {...fields, title: '  '}, {Accept:'application/json'});
   check(jsonError.status() === 422 && jsonError.headers()['content-type'].startsWith('application/json'), 'JSON negotiation');
   check((await jsonError.json()).some(issue => issue.field === 'title' && issue.message), 'JSON field error');
   const mixedCase = await post('/articles', {...fields, title:' '}, {'Content-Type':'Application/X-Www-Form-Urlencoded; charset=UTF-8'});
   check(mixedCase.status() === 422, 'Case-insensitive form content type');
   const wrongType = await post('/articles', fields, {'Content-Type':'application/x-www-form-urlencoded-invalid'});
-  check(wrongType.status() === 400, 'Reject other form content types');
+  check(wrongType.status() === 415, 'Reject other form content types');
   const auth = await post('/articles', {...fields, _csrf: ''});
   check(auth.status() === 403, 'CSRF precedes form validation');
   return 'PASS Journal contract errors, create and edit, HTML/HTMX/JSON, Unicode and CSRF';

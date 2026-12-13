@@ -21,7 +21,7 @@ def show_avatar(visible: Bool, image: String) -> Html.Html:
 def avatar(+image: String) -> Html.Html:
   show_avatar(String.starts_with(image, "https://") || String.starts_with(image, "http://"), image)
 
-def profile_page(+destination: GenApi.Destination, +username: GenApi.Username, profile: GenApi.Profile, rows: List<&2, GenApi.ArticleView>, +signed_in: Bool, page: U32) -> Html.Html:
+def profile_page(+destination: GenApi.Destination, +username: GenApi.Username, profile: GenApi.Profile, rows: List<&2, GenApi.ArticleSummary>, +signed_in: Bool, page: U32) -> Html.Html:
   GenApi.Profile{name, bio, image, following, owner} = profile
   <>
     <head><title>Profile • Journal</title></head>
@@ -43,22 +43,20 @@ def feed_destination(favorites: Bool, username: GenApi.Username) -> GenApi.Desti
     case True{}: GenApi.target_profileFavorites(username, None{})
     case False{}: GenApi.target_profile(username, None{})
 
-def rendered(fragment: Bool, +username: GenApi.Username, items: List<&2, GenApi.ArticleView>, profile: GenApi.Profile, viewer: Maybe<&2, Sql.Id<"users">>, favorites: Bool, page: U32) -> GenApi.ProfilePageResponse:
+def rendered(fragment: Bool, +username: GenApi.Username, items: List<&2, GenApi.ArticleSummary>, profile: GenApi.Profile, viewer: Maybe<&2, Sql.Id<"users">>, favorites: Bool, page: U32) -> GenApi.ProfilePageResponse:
   match fragment:
     case True{}: GenApi.ProfilePage200Fragment{Feed.list(feed_destination(favorites, username), items, Maybe.is_some(&2, Sql.Id<"users">, viewer), page)}
     case False{}: GenApi.ProfilePage200{profile_page(feed_destination(favorites, username), username, profile, items, Maybe.is_some(&2, Sql.Id<"users">, viewer), page)}
 
-def load_feed(+viewer: Maybe<&2, Sql.Id<"users">>, +name: String, +favorites: Bool, page: U32) -> IO(Sql.Outcome(List<&2, GenApi.ArticleView>)):
+def load_feed(+viewer: Maybe<&2, Sql.Id<"users">>, +name: String, +favorites: Bool, page: U32) -> IO(Sql.Outcome(List<&2, GenApi.ArticleSummary>)):
   offset = {Sql.Integer{U32.show(U32.mul(page, 10))} : Sql.Integer}
-  do IO<Sql.Outcome(List<&2, GenApi.ArticleView>)>:
-    rows <- sql as GenApi.ArticleView """
-      SELECT a.slug AS "article.slug", a.title AS "article.title", a.description AS "article.description",
-        ''::text AS "article.body", u.username AS "article.author.username",
-        EXISTS (SELECT FROM follows f WHERE f.followed = a.author_id AND f.follower = ${viewer}) AS "article.author.following",
-        COALESCE(array_remove(a.tags, NULL::text), '{}'::text[]) AS "article.tagList",
-        COALESCE((SELECT count(*) FROM article_favorites f WHERE f.article_id = a.id), 0) AS "article.favoritesCount",
-        EXISTS (SELECT FROM article_favorites f WHERE f.article_id = a.id AND f.user_id = ${viewer}) AS "article.favorited",
-        COALESCE(to_char(a.created_at, 'Mon DD, YYYY'), '') AS published, false AS owner
+  do IO<Sql.Outcome(List<&2, GenApi.ArticleSummary>)>:
+    rows <- sql as GenApi.ArticleSummary """
+      SELECT a.slug, a.title, a.description, u.username,
+        COALESCE(array_remove(a.tags, NULL::text), '{}'::text[]) AS tags,
+        COALESCE((SELECT count(*) FROM article_favorites f WHERE f.article_id = a.id), 0) AS "favoritesCount",
+        EXISTS (SELECT FROM article_favorites f WHERE f.article_id = a.id AND f.user_id = ${viewer}) AS favorited,
+        COALESCE(to_char(a.created_at, 'Mon DD, YYYY'), '') AS published
       FROM articles a JOIN users u ON u.id = a.author_id
       WHERE (NOT ${favorites}::boolean AND u.username = ${name})
          OR (${favorites}::boolean AND EXISTS (
@@ -79,11 +77,10 @@ def load_profile(+viewer: Maybe<&2, Sql.Id<"users">>, username: GenApi.Username)
     return person
 
 def load(+viewer: Maybe<&2, Sql.Id<"users">>, fragment: Bool, +username: GenApi.Username, number: Maybe<&2, GenApi.PageNumber>, +favorites: Bool) -> IO(GenApi.ProfilePageResponse):
-  page_number = Maybe.map(&2, GenApi.PageNumber, U32, \{GenApi.PageNumber: n => _ => n}, number)
-  +page = Maybe.default(&2, U32, page_number, 0)
+  +page = Feed.page_index(number)
   Action.run(GenApi.ProfilePageResponse, do Action.Task<GenApi.ProfilePageResponse, GenApi.ProfilePageResponse>:
     person : GenApi.Profile <- GenApi.require_ProfilePage(GenApi.Profile, load_profile(viewer, username))
-    rows : List<&2, GenApi.ArticleView> <- GenApi.attempt_ProfilePage(List<&2, GenApi.ArticleView>, load_feed(viewer, GenApi.encode_Username(username), favorites, page))
+    rows : List<&2, GenApi.ArticleSummary> <- GenApi.attempt_ProfilePage(List<&2, GenApi.ArticleSummary>, load_feed(viewer, GenApi.encode_Username(username), favorites, page))
     return rendered(fragment, username, rows, person, viewer, favorites, page))
 
 def display(context: Controller.Context, fragment: Bool, username: GenApi.Username, number: Maybe<&2, GenApi.PageNumber>, favorites: Bool) -> IO(GenApi.ProfilePageResponse):

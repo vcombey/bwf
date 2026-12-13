@@ -137,9 +137,9 @@ def adapter(+method: String, +symbol: String, +reply: String, +policy: Access, +
   +model = live_name(entity)
   +extra = List.drop(&2,String,args(True{},policy,path,False{},False{},query,headers,NoBody{},name),1n)
   +pass = String.join(List.drop(&2,String,args(False{},policy,path,False{},False{},query,headers,NoBody{},name),1n),", ")
-  +signature = Text.choose(String,live,name ++ "Form",parameters ++ " -> IO(" ++ response_type ++ ")")
+  +signature = Text.choose(String,live,name ++ "FormHandler",parameters ++ " -> IO(" ++ response_type ++ ")")
   +live_type = String.join(List.append(&2,String,extra,[Live.signature(name,model,context(policy),reply)])," -> ")
-  +decl = Text.choose(String,live,"def " ++ name ++ "Form() -> Type:\n  " ++ live_type ++ "\n\n" ++ Live.controller(name,model,context(policy),reply,extra),"")
+  +decl = Text.choose(String,live,"def " ++ name ++ "FormHandler() -> Type:\n  " ++ live_type ++ "\n\n" ++ Live.controller(name,model,context(policy),reply,extra),"")
   encode = Text.choose(String, negotiated, "result => render_" ++ reply ++ "(representation, result)", "render_" ++ reply)
   call = "Contract.finish(" ++ response_type ++ ", handler(" ++ arguments ++ "), " ++ encode ++ ")"
   +mutating = List.contains(~String, ~String.eq, ["POST", "PUT", "PATCH", "DELETE"], method)

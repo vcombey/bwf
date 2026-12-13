@@ -410,7 +410,7 @@ def controllers_en() -> Book.Chapter:
       "<tr><td><code>signed-in</code></td><td><code>Controller.SignedIn</code></td><td>Requires an authenticated user; redirects anonymous requests to <code>login_path</code></td></tr>\n" ++
       "</tbody></table>\n" ++
       "<p>Extract the authenticated user ID from <code>Controller.SignedIn</code>:</p>\n" ++
-      "<pre><code data-language=\"bend\">def action(context: Controller.SignedIn, input: GenApi.ArticleForm) -&gt; IO(GenApi.ArticleWriteResponse):\n" ++
+      "<pre><code data-language=\"bend\">def action(context: Controller.SignedIn, format: Accept.Representation, input: GenApi.ArticleForm) -&gt; IO(GenApi.ArticlePublicationResponse):\n" ++
       "  Controller.SignedIn{_, raw_user, _} = context\n" ++
       "  +author = {Sql.Id{raw_user} : Sql.Id&lt;\"users\"&gt;}\n" ++
       "  # ...</code></pre>"}},
@@ -508,7 +508,7 @@ def controllers_fr() -> Book.Chapter:
       "<tr><td><code>signed-in</code></td><td><code>Controller.SignedIn</code></td><td>Exige un utilisateur connecté ; redirige les anonymes vers <code>login_path</code></td></tr>\n" ++
       "</tbody></table>\n" ++
       "<p>Extraire l’identifiant utilisateur depuis <code>Controller.SignedIn</code> :</p>\n" ++
-      "<pre><code data-language=\"bend\">def action(context: Controller.SignedIn, input: GenApi.ArticleForm) -&gt; IO(GenApi.ArticleWriteResponse):\n" ++
+      "<pre><code data-language=\"bend\">def action(context: Controller.SignedIn, format: Accept.Representation, input: GenApi.ArticleForm) -&gt; IO(GenApi.ArticlePublicationResponse):\n" ++
       "  Controller.SignedIn{_, raw_user, _} = context\n" ++
       "  +author = {Sql.Id{raw_user} : Sql.Id&lt;\"users\"&gt;}\n" ++
       "  # ...</code></pre>"}},

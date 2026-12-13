@@ -22,11 +22,6 @@ def favorite_control(+slug: GenApi.ArticleSlug, count: String, mine: Bool, signe
         <ui-button><button data-slot="button" type="submit" aria-label="Favorite article">{"♡ " ++ count}</button></ui-button>
       </form>
 
-def favorite_article(article: Result<&2, &2, String, GenApi.ArticleSlug>, favorites_count: String, mine: Bool, signed: Bool) -> Html.Html:
-  match article:
-    case Done{slug}: favorite_control(slug, favorites_count, mine, signed)
-    case Fail{_}: <></>
-
 def follow_control(+username: GenApi.Username, following: Bool, owner: Bool, signed_in: Bool) -> Html.Html:
   match following owner signed_in:
     case _ True{} _: <ui-button><a data-slot="button" href={url("/settings")}>Edit profile</a></ui-button>
@@ -38,34 +33,29 @@ def follow_control(+username: GenApi.Username, following: Bool, owner: Bool, sig
         <ui-button><button data-slot="button" type="submit">{"Follow " ++ GenApi.encode_Username(username)}</button></ui-button>
       </form>
 
-def author_link(result: Result<&2, &2, String, GenApi.Username>, label: String) -> Html.Html:
-  match result:
-    case Done{username}: <a href={url("/profile/{username}")}>{label}</a>
-    case Fail{_}: <span>{label}</span>
+def author(+username: GenApi.Username) -> Html.Html:
+  <a href={url("/profile/{username}")}>{GenApi.encode_Username(username)}</a>
 
-def author(+name: String) -> Html.Html:
-  author_link(GenApi.make_Username(name), name)
+def page_index(number: Maybe<&2, GenApi.PageNumber>) -> U32:
+  match number:
+    case None{}: 0
+    case Some{GenApi.PageNumber{n, _}}: n
 
-def article_link(result: Result<&2, &2, String, GenApi.ArticleSlug>, title: String) -> Html.Html:
-  match result:
-    case Done{slug}: <a href={url("/article/{slug}")}>{title}</a>
-    case Fail{_}: <span>{title}</span>
-
-def card(article: GenApi.ArticleView, signed_in: Bool) -> Html.Html:
-  GenApi.ArticleView{GenApi.Article{+slug, title, description, _, GenApi.ArticleAuthor{username, _}, tags, favorites_count, favorited}, published, _} = article
+def card(article: GenApi.ArticleSummary, signed_in: Bool) -> Html.Html:
+  GenApi.ArticleSummary{+slug, title, description, username, tags, favorites_count, favorited, published} = article
   <article class="grid gap-2 py-4 wrap-anywhere">
     <header class="flex flex-wrap items-center justify-between gap-2 text-sm text-(--ui-muted-foreground)">
       <div>{author(username)}<small class="ms-2">{published}</small></div>
-      {favorite_article(GenApi.make_ArticleSlug(slug), GenApi.encode_ArticleFavoritesCount(favorites_count), favorited, signed_in)}
+      {favorite_control(slug, GenApi.encode_ArticleFavoritesCount(favorites_count), favorited, signed_in)}
     </header>
     <section>
-      <h2 class="text-lg font-semibold">{article_link(GenApi.make_ArticleSlug(slug), title)}</h2>
+      <h2 class="text-lg font-semibold"><a href={url("/article/{slug}")}>{title}</a></h2>
       <p>{description}</p>
     </section>
     <footer class="flex flex-wrap gap-2 empty:hidden">{tag_links(tags)}</footer>
   </article>
 
-def cards(rows: List<&2, GenApi.ArticleView>, +signed_in: Bool, fuel: Nat) -> Html.Html:
+def cards(rows: List<&2, GenApi.ArticleSummary>, +signed_in: Bool, fuel: Nat) -> Html.Html:
   match rows fuel:
     case row <> rest 1n+n: <>{card(row, signed_in)}{cards(rest, signed_in, n)}</>
     case _ _: <></>
@@ -111,13 +101,13 @@ def pagination(+destination: GenApi.Destination, +page: U32, +more: Bool) -> Htm
       </ui-pagination-list>
     </ui-pagination>)
 
-def entries(rows: List<&2, GenApi.ArticleView>, signed_in: Bool) -> Html.Html:
+def entries(rows: List<&2, GenApi.ArticleSummary>, signed_in: Bool) -> Html.Html:
   match rows:
     case Nil{}: <p class="py-4 text-(--ui-muted-foreground)">There are no articles here yet.</p>
     case _:
       <div class="divide-y divide-(--ui-border)">{cards(rows, signed_in, 10n)}</div>
 
 
-def list(destination: GenApi.Destination, +rows: List<&2, GenApi.ArticleView>, signed_in: Bool, page: U32) -> Html.Html:
-  +more = Nat.is_gt(List.length(&2, GenApi.ArticleView, rows), 10n)
+def list(destination: GenApi.Destination, +rows: List<&2, GenApi.ArticleSummary>, signed_in: Bool, page: U32) -> Html.Html:
+  +more = Nat.is_gt(List.length(&2, GenApi.ArticleSummary, rows), 10n)
   <div id="article-feed">{entries(rows, signed_in)}{pagination(destination, page, more)}</div>

@@ -17,6 +17,15 @@ async page => {
   const controller = await demo.getByLabel('Generated Bend type and article controller').textContent()
   check(controller.includes('import ../../Gen/Api.bend as GenApi') && controller.includes('GenApi.ArticleForm'),
     'Missing generated module import on the landing page')
+  const schema = await demo.getByLabel('OpenAPI form schema').textContent()
+  for (const [name, field] of Object.entries(spec.components.schemas.ArticleForm.properties)) {
+    const line = schema.split('\n').find(line => line.trimStart().startsWith(name + ':'))
+    const type = 'ArticleForm' + name[0].toUpperCase() + name.slice(1)
+    check(line && ['minLength', 'maxLength'].every(key => field[key] === undefined || line.includes(key + ': ' + field[key])),
+      'Article constraint differs from Journal for ' + name)
+    check(controller.includes(name + ': ' + (name === 'tags' ? 'Maybe<&2, ' + type + '>' : type)),
+      'Missing refined article field ' + name)
+  }
   const yaml = demo.getByLabel('OpenAPI password schema')
   const bend = demo.getByLabel('Generated Bend password type')
   const source = await yaml.textContent()

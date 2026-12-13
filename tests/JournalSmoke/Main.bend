@@ -127,7 +127,7 @@ def register(+alice: C.Client, +name: String, +email: String) -> IO(Unit):
     check_token(C.body(login), csrf, True{})
     +cookie : String = C.header(login, "set-cookie")
     Probe.expect(String.contains(cookie, "HttpOnly") && String.contains(cookie, "SameSite=Lax"), "Missing cookie attributes")
-    _ : C.Reply <- C.request(alice, "POST", "/articles", [], "400")
+    _ : C.Reply <- C.request(alice, "POST", "/articles", [], "415")
     _ : C.Reply <- C.request(alice, "POST", "/articles", ["title=Missing CSRF"], "403")
     redirect : C.Reply <- C.post(alice, "/articles", ["title=Anonymous"], "303")
     unchanged : String <- C.saved(alice, "cookie")
@@ -225,6 +225,27 @@ def first_value(xs: List<&2, String>) -> IO(String):
         return text
     case _: IO.die(String, 1, "Missing comment id")
 
+def pages(count: Nat, +client: C.Client, +tag: String) -> IO(List<&2, String>):
+  match count:
+    case 0n:
+      do IO<List<&2, String>>:
+        return []
+    case 1n+ +n:
+      do IO<List<&2, String>>:
+        created : C.Reply <- C.post(client, "/articles", ["title=Pagination example " ++ Nat.show(n), "description=Paging", "body=Paging", "tags=" ++ tag], "303")
+        rest : List<&2, String> <- pages(n, client, tag)
+        return C.header(created, "location") <> rest
+
+def remove(xs: List<&2, String>, +client: C.Client) -> IO(Unit):
+  match xs:
+    case Nil{}:
+      do IO<Unit>:
+        return Unit{}
+    case page <> rest:
+      do IO<Unit>:
+        _ : C.Reply <- C.delete(client, "/articles/" ++ String.drop(page, 9n), "303")
+        remove(rest, client)
+
 def social(+alice: C.Client, +bob: C.Client, +article: String, +username: String, +fan: String, +email: String) -> IO(Unit):
   +editor = "/editor/" ++ String.drop(article, 9n)
   +profile = "/profile/" ++ username
@@ -232,6 +253,9 @@ def social(+alice: C.Client, +bob: C.Client, +article: String, +username: String
   do IO<Unit>:
     _ : C.Reply <- C.get(bob, "/login", "200")
     _ : C.Reply <- C.post(bob, "/register", ["username=duplicate_" ++ username, "email=" ++ email, password()], "422")
+    _ : C.Reply <- C.post(bob, "/login", ["email=invalid", password()], "422")
+    _ : C.Reply <- C.post(bob, "/login", ["email=" ++ email, "password="], "422")
+    _ : C.Reply <- C.post(bob, "/login", ["email=" ++ email, "password=x"], "401")
     _ : C.Reply <- C.post(bob, "/login", ["email=missing_" ++ email, password()], "401")
     _ : C.Reply <- C.post(bob, "/register", ["username=" ++ fan, "email=" ++ fan ++ "@example.test", password()], "303")
     _ : C.Reply <- C.get(bob, "/articles/new", "200")
@@ -260,6 +284,12 @@ def social(+alice: C.Client, +bob: C.Client, +article: String, +username: String
     _ : C.Reply <- C.get(bob, profile, "200")
     _ : C.Reply <- C.post(bob, profile ++ "/follow", [], "303")
     has(bob, "/?feed=following", article, True{})
+    +tag : String = "combined-" ++ username
+    +more : List<&2, String> <- pages(11n, alice, tag)
+    +filtered : String <- C.page(bob, "/?tag=" ++ tag ++ "&feed=following")
+    C.contains(filtered, "/?tag=" ++ tag ++ "&amp;feed=following&amp;page=1", True{})
+    has(bob, "/?tag=" ++ tag ++ "&feed=following&page=1", article, False{})
+    remove(more, alice)
     _ : C.Reply <- C.delete(bob, profile ++ "/follow", "303")
     has(bob, "/?feed=following", article, False{})
     missing : C.Reply <- C.post(bob, article ++ "-missing/favorite", [], "404")
@@ -280,28 +310,6 @@ def social(+alice: C.Client, +bob: C.Client, +article: String, +username: String
     _ : C.Reply <- C.delete(alice, prefix ++ id, "404")
     _ : C.Reply <- C.delete(bob, prefix ++ id, "303")
     has(bob, article, "A reader comment", False{})
-
-def pages(count: Nat, +client: C.Client, +tag: String) -> IO(List<&2, String>):
-  match count:
-    case 0n:
-      do IO<List<&2, String>>:
-        return []
-    case 1n+ +n:
-      do IO<List<&2, String>>:
-        created : C.Reply <- C.post(client, "/articles", ["title=Pagination example " ++ Nat.show(n), "description=Paging", "body=Paging", "tags=" ++ tag], "303")
-        rest : List<&2, String> <- pages(n, client, tag)
-        return C.header(created, "location") <> rest
-
-def remove(xs: List<&2, String>, +client: C.Client) -> IO(Unit):
-  match xs:
-    case Nil{}:
-      do IO<Unit>:
-        return Unit{}
-    case page <> rest:
-      do IO<Unit>:
-        _ : C.Reply <- C.delete(client, "/articles/" ++ String.drop(page, 9n), "303")
-        remove(rest, client)
-
 def settings(+alice: C.Client, +username: String, +email: String, +article: String) -> IO(Unit):
   +new = username ++ "_edited"
   +tag = "page-" ++ username

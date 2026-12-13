@@ -27,14 +27,14 @@ async page => {
     });
     const invalid = p.waitForResponse(res => res.status() === 422 && res.request().method() === 'POST' && res.url() === base + '/register');
     await p.getByRole('button', {name: 'Create account'}).click();
-    const passwordError = p.locator('[data-bwf-field-error][role="alert"]');
+    const passwordError = p.locator('ui-field-error[data-bwf-error-for="password"][role="alert"]');
     await passwordError.waitFor();
     const invalidHtml = await (await invalid).text();
     check(invalidHtml.includes('data-bwf-error-for="username"'), 'Controller did not send the username error');
     check(!invalidHtml.includes('x'.repeat(257)), 'Server echoed the password');
-    check(await passwordError.textContent() === 'Use at most 256 characters', 'Missing password error in the view slot');
+    check((await passwordError.textContent()).trim() === 'Use at most 256 characters', 'Missing password error in the view slot');
     check(await passwordError.locator('[data-slot="field-error"]').count() === 0, 'App theme replaced the view’s custom error slot');
-    check(await password.getAttribute('aria-describedby') === await passwordError.getAttribute('id'), 'Password error is not described by its control');
+    check((await password.getAttribute('aria-describedby')).split(' ').includes(await passwordError.getAttribute('id')), 'Password error is not described by its control');
     check(await username.inputValue() === name && await username.getAttribute('aria-invalid') === null, 'A stale username error overwrote a newer draft');
     check(await password.inputValue() === 'x'.repeat(257), 'Validation changed the password entered in this tab');
     await password.fill('fixture-' + name);

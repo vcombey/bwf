@@ -188,11 +188,11 @@ def add(+op: String, +spec: Json.Json, +form: P.Form, +request: Json.Json, +live
         +doc : Json.Json <- S.table("form-document")
         +html : Bool = Doc.exists(Doc.get(Doc.get(ok,"content"),"text/html"))
         +json : Bool = Doc.exists(Doc.get(Doc.get(ok,"content"),"application/json"))
-        S.require(Doc.truth(detailed) && Bool.not(negotiated(choices)) && FormMode.feedback(ok,doc) && FormMode.feedback(error,doc) &&
+        S.require(Doc.truth(detailed) && Bool.not(negotiated(choices)) && FormMode.feedback(ok,doc,False{}) && FormMode.feedback(error,doc,True{}) &&
           same_flag(html,Doc.exists(Doc.get(Doc.get(error,"content"),"text/html"))) &&
           same_flag(json,Doc.exists(Doc.get(Doc.get(error,"content"),"application/json"))),
           op ++ ": validation requires matching 200 and 422 HTML or JSON validation responses")
-        return Json.Obj{[("live",controls),("body",body),("json",Json.Boolean{json}),("html",Json.Boolean{html}),
+        return Json.Obj{[("live",controls),("arrayErrors",Json.Boolean{FormMode.array_errors(error,doc)}),("body",body),("json",Json.Boolean{json}),("html",Json.Boolean{html}),
           ("form",Json.Boolean{url}),("jsonBody",Json.Boolean{Doc.exists(Doc.get(input,"application/json"))})]},
       _ => S.Job.pure(Json.Json,body))
     Types.register("families",family,Json.Arr{choices},"Conflicting response type ")

@@ -1,60 +1,59 @@
 import Base
 import ../../Gen/Api.bend as GenApi
+import ../../Gen/Messages.bend as GenMessages
 
 import bend-web-framework@0.1.0.0/Accept.bend as Accept
-import bend-web-framework@0.1.0.0/Text.bend as Text
-import bend-web-framework@0.1.0.0/Form.bend as Form
+import bend-web-framework@0.1.0.0/Action.bend as Action
 import bend-web-framework@0.1.0.0/Contract.bend as Contract
 import bend-web-framework@0.1.0.0/Controller.bend as Controller
+import bend-web-framework@0.1.0.0/Form.bend as Form
+import bend-web-framework@0.1.0.0/Html.bend as Html
 import bend-web-framework@0.1.0.0/Sql.bend as Sql
 
-import ../editor/get.bend as Editor
 import ../../Model/Article/Draft.bend as Draft
+import ../editor/get.bend as Editor
 
-def created(format: Accept.Representation, result: Sql.Outcome(GenApi.ArticleSlug)) -> GenApi.ArticlePublicationResponse<format>:
+def validate(context: Controller.SignedIn, input: GenApi.CreateArticleInput) -> IO(GenApi.CreateArticleValidation(Draft.BusinessError)):
+  GenApi.fields_CreateArticle(~Draft.BusinessError, input, Draft.title, Draft.description, Draft.body,
+    Form.keep(~Maybe<&2, GenApi.ArticleFormTags>, ~Empty))
+
+def message(issue: GenApi.CreateArticleIssue<Draft.BusinessError>) -> GenMessages.Message:
+  match issue:
+    case GenApi.CreateArticleTitleIssue{reason}: Editor.title_message(reason)
+    case GenApi.CreateArticleDescriptionIssue{reason}: Editor.description_message(reason)
+    case GenApi.CreateArticleBodyIssue{reason}: Editor.body_message(reason)
+    case GenApi.CreateArticleTagsIssue{reason}: Editor.tags_message(reason)
+
+def editor(locale: GenMessages.Locale, form: GenApi.CreateArticleView<Draft.BusinessError>) -> Html.Html:
+  GenApi.CreateArticleView{title, description, body, tags} = form
+  Editor.page(locale, None{}, title, description, body, tags)
+
+def created(format: Accept.Representation, result: Sql.Outcome(GenApi.ArticleSlug)) -> GenApi.ArticlePublicationResponse:
   match format result:
     case Accept.Json{} Done{slug}: GenApi.ArticlePublication201{GenApi.PublishedArticle{GenApi.encode_ArticleSlug(slug)}}
     case Accept.Html{} Done{slug}: GenApi.ArticlePublication303{Contract.To{GenApi.target_article(slug)}}
     case _ Fail{_}: GenApi.ArticlePublication500{"Request failed"}
 
-def article_saved(format: Accept.Representation, result: Sql.Outcome(Maybe<&2, String>)) -> GenApi.ArticlePublicationResponse<format>:
+def article_saved(format: Accept.Representation, result: Maybe<&2, String>) -> GenApi.ArticlePublicationResponse:
   match result:
-    case Done{Some{slug}}: created(format, GenApi.make_ArticleSlug(slug))
-    case _: GenApi.ArticlePublication500{"Article insert did not return a slug"}
+    case Some{slug}: created(format, GenApi.make_ArticleSlug(slug))
+    case None{}: GenApi.ArticlePublication500{"Article insert did not return a slug"}
 
-def issues(errors: List<&2,Form.FieldError<GenApi.ArticleForm>>) -> List<&2,GenApi.FieldIssue>:
-  match errors:
-    case Nil{}: []
-    case Form.FieldError{field,message} <> rest: GenApi.FieldIssue{field,message} <> issues(rest)
-
-def rejected(format: Accept.Representation, +fragment: Bool, values: List<&2,Text.Field>, errors: List<&2,Form.FieldError<GenApi.ArticleForm>>) -> GenApi.ArticlePublicationResponse<format>:
-  match format:
-    case Accept.Json{}: GenApi.ArticlePublication422{issues(errors)}
-    case Accept.Html{}:
-      +view = Editor.invalid(fragment,None{},values,errors)
-      Text.choose(GenApi.ArticlePublicationResponse<Accept.Html{}>,fragment,GenApi.ArticlePublication422Fragment{view},GenApi.ArticlePublication422{view})
-
-def publish(prepared: Maybe<&2,GenApi.ArticleForm>, +input: GenApi.ArticleForm, context: Controller.SignedIn, format: Accept.Representation, fragment: Bool) -> IO(GenApi.ArticlePublicationResponse<format>):
-  match prepared:
-    case None{}:
-      do IO<GenApi.ArticlePublicationResponse<format>>:
-        return rejected(format,fragment,Draft.fields(input),Draft.errors(input))
-    case Some{GenApi.ArticleForm{raw_title, description, body, topics}}:
-      Controller.SignedIn{_, raw_user, _} = context
-      +author = {Sql.Id{raw_user} : Sql.Id<"users">}
-      +title = String.trim(GenApi.encode_ArticleFormTitle(raw_title))
-      tags = Text.value_or(topics, "")
-      do IO<GenApi.ArticlePublicationResponse<format>>:
-        article <- sql """
-          INSERT INTO articles (slug, author_id, title, description, body, tags)
-          VALUES (journal_slug(${title}), ${author}, ${title}, ${description}, ${body}, journal_tags(${tags}))
-          RETURNING slug
-        """
-        return article_saved(format, article)
-
-def action(context: Controller.SignedIn, format: Accept.Representation, fragment: Bool, submission: Form.Submission<GenApi.ArticleForm>) -> IO(GenApi.ArticlePublicationResponse<format>):
-  match submission:
-    case Form.Accepted{+input}: publish(Draft.prepare(input),input,context,format,fragment)
-    case Form.Rejected{values,errors}:
-      do IO<GenApi.ArticlePublicationResponse<format>>:
-        return rejected(format,fragment,values,errors)
+def action(context: Controller.SignedIn, format: Accept.Representation, input: GenApi.ArticleForm) -> IO(GenApi.ArticlePublicationResponse):
+  Controller.SignedIn{_, raw_user, _} = context
+  GenApi.ArticleForm{headline, summary, markdown, topics} = input
+  +author = {Sql.Id{raw_user} : Sql.Id<"users">}
+  +title = GenApi.encode_ArticleFormTitle(headline)
+  description = GenApi.encode_ArticleFormDescription(summary)
+  body = GenApi.encode_ArticleFormBody(markdown)
+  tags = Draft.tags(topics)
+  -R = GenApi.ArticlePublicationResponse
+  -Saved = Maybe<&2, String>
+  attempt = GenApi.attempt_ArticlePublication(Saved)
+  Action.run(R, do Action.Task<R, R>:
+    saved : Saved <- attempt(sql """
+      INSERT INTO articles (slug, author_id, title, description, body, tags)
+      VALUES (journal_slug(${title}), ${author}, ${title}, ${description}, ${body}, journal_tags(${tags}))
+      RETURNING slug
+    """)
+    return article_saved(format, saved))

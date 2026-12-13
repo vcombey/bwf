@@ -5,8 +5,8 @@ async page => {
       card: 'Invalid drafts never reach the database',
       labels: ['Article publication controller', 'Draft publication law'],
       law: 'invalid_draft_cannot_publish',
-      valid: 'Draft.prepare(input)',
-      invalid: 'Some{input}',
+      valid: 'Some{_}',
+      invalid: 'None{}',
     },
     {
       card: 'Passwords need at least eight characters',

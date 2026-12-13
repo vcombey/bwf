@@ -210,7 +210,7 @@ def json_api_en() -> Book.Chapter:
       "</ul>"}},
     Book.Section{"negotiation", "Content Negotiation (HTML + JSON on One Route)", Html.Trusted{
       "<p>An operation can declare both <code>text/html</code> and <code>application/json</code> responses on the same URL. BWF inspects the <code>Accept</code> header before calling your action, sets <code>Vary: Accept</code>, and passes <code>format: Accept.Representation</code>:</p>\n" ++
-      "<pre><code data-language=\"bend\">def created(format: Accept.Representation, result: Sql.Outcome(GenApi.ArticleSlug)) -&gt; GenApi.ArticlePublicationResponse&lt;format&gt;:\n" ++
+      "<pre><code data-language=\"bend\">def created(format: Accept.Representation, result: Sql.Outcome(GenApi.ArticleSlug)) -&gt; GenApi.ArticlePublicationResponse:\n" ++
       "  match format result:\n" ++
       "    case Accept.Json{} Done{slug}: GenApi.ArticlePublication201{GenApi.PublishedArticle{GenApi.encode_ArticleSlug(slug)}}\n" ++
       "    case Accept.Html{} Done{slug}: GenApi.ArticlePublication303{Contract.To{GenApi.target_article(slug)}}\n" ++
@@ -268,7 +268,7 @@ def json_api_fr() -> Book.Chapter:
       "</ul>"}},
     Book.Section{"negotiation", "Négociation de contenu (HTML + JSON sur une route)", Html.Trusted{
       "<p>Une même opération peut déclarer <code>text/html</code> et <code>application/json</code>. BWF lit l’en-tête <code>Accept</code> avant d’appeler l’action, ajoute <code>Vary: Accept</code> et transmet <code>format: Accept.Representation</code> :</p>\n" ++
-      "<pre><code data-language=\"bend\">def created(format: Accept.Representation, result: Sql.Outcome(GenApi.ArticleSlug)) -&gt; GenApi.ArticlePublicationResponse&lt;format&gt;:\n" ++
+      "<pre><code data-language=\"bend\">def created(format: Accept.Representation, result: Sql.Outcome(GenApi.ArticleSlug)) -&gt; GenApi.ArticlePublicationResponse:\n" ++
       "  match format result:\n" ++
       "    case Accept.Json{} Done{slug}: GenApi.ArticlePublication201{GenApi.PublishedArticle{GenApi.encode_ArticleSlug(slug)}}\n" ++
       "    case Accept.Html{} Done{slug}: GenApi.ArticlePublication303{Contract.To{GenApi.target_article(slug)}}\n" ++

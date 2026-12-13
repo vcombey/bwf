@@ -211,28 +211,17 @@ def relationships_en() -> Book.Chapter:
       ");</code></pre>"}},
     Book.Section{"viewer-state", "Per-Viewer Flags & Personalized Feeds", Html.Trusted{
       "<p>To render a shared list with viewer-specific state (favorite count + whether the current viewer favorited each item, or filtering by followed authors) without multiplying rows, combine scalar subqueries and <code>EXISTS</code> inside one Typed SQL projection:</p>\n" ++
-      "<pre><code data-language=\"typedsql\">rows &lt;- sql as GenApi.ArticleView \"\"\"\n" ++
-      "  SELECT\n" ++
-      "    a.slug  AS \"article.slug\",\n" ++
-      "    a.title AS \"article.title\",\n" ++
-      "    u.username AS \"article.author.username\",\n" ++
-      "    EXISTS (\n" ++
-      "      SELECT 1 FROM follows f\n" ++
-      "      WHERE f.followed = a.author_id AND f.follower = ${viewer}\n" ++
-      "    ) AS \"article.author.following\",\n" ++
-      "    COALESCE((SELECT count(*) FROM article_favorites f\n" ++
-      "              WHERE f.article_id = a.id), 0) AS \"article.favoritesCount\",\n" ++
-      "    EXISTS (\n" ++
-      "      SELECT 1 FROM article_favorites f\n" ++
-      "      WHERE f.article_id = a.id AND f.user_id = ${viewer}\n" ++
-      "    ) AS \"article.favorited\"\n" ++
-      "  FROM articles a\n" ++
-      "  JOIN users u ON u.id = a.author_id\n" ++
-      "  WHERE (NOT ${following}::boolean OR EXISTS (\n" ++
-      "    SELECT 1 FROM follows f\n" ++
-      "    WHERE f.follower = ${viewer} AND f.followed = a.author_id\n" ++
-      "  ))\n" ++
-      "  ORDER BY a.created_at DESC, a.id DESC\n" ++
+      "<pre><code data-language=\"typedsql\">rows &lt;- sql as GenApi.ArticleSummary \"\"\"\n" ++
+      "  SELECT a.slug, a.title, a.description, u.username,\n" ++
+      "    COALESCE(array_remove(a.tags, NULL::text), '{}'::text[]) AS tags,\n" ++
+      "    COALESCE((SELECT count(*) FROM article_favorites f WHERE f.article_id = a.id), 0) AS \"favoritesCount\",\n" ++
+      "    EXISTS (SELECT FROM article_favorites f WHERE f.article_id = a.id AND f.user_id = ${viewer}) AS favorited,\n" ++
+      "    COALESCE(to_char(a.created_at, 'Mon DD, YYYY'), '') AS published\n" ++
+      "  FROM articles a JOIN users u ON u.id = a.author_id\n" ++
+      "  WHERE (${tag}::text = '' OR a.tags @&gt; ARRAY[${tag}::text])\n" ++
+      "    AND (NOT ${following}::boolean OR EXISTS (\n" ++
+      "      SELECT FROM follows f WHERE f.followed = a.author_id AND f.follower = ${viewer}))\n" ++
+      "  ORDER BY a.created_at DESC, a.id DESC LIMIT 11 OFFSET ${offset}::bigint\n" ++
       "\"\"\"</code></pre>\n" ++
       "<p>Here <code>viewer</code> has type <code>Maybe&lt;&amp;2, Sql.Id&lt;\"users\"&gt;&gt;</code>: when an anonymous visitor sends <code>None{}</code> (SQL <code>NULL</code>), both <code>EXISTS</code> expressions cleanly evaluate to <code>False{}</code>.</p>"}}
   ]}
@@ -273,28 +262,17 @@ def relationships_fr() -> Book.Chapter:
       ");</code></pre>"}},
     Book.Section{"viewer-state", "État par lecteur et flux personnalisés", Html.Trusted{
       "<p>Pour afficher une liste partagée enrichie par l’état du lecteur courant (compteur global de favoris + indicateur « déjà en favori », ou filtre par auteurs suivis) sans dupliquer de lignes, combinez sous-requêtes scalaires et <code>EXISTS</code> dans une seule projection Typed SQL :</p>\n" ++
-      "<pre><code data-language=\"typedsql\">rows &lt;- sql as GenApi.ArticleView \"\"\"\n" ++
-      "  SELECT\n" ++
-      "    a.slug  AS \"article.slug\",\n" ++
-      "    a.title AS \"article.title\",\n" ++
-      "    u.username AS \"article.author.username\",\n" ++
-      "    EXISTS (\n" ++
-      "      SELECT 1 FROM follows f\n" ++
-      "      WHERE f.followed = a.author_id AND f.follower = ${viewer}\n" ++
-      "    ) AS \"article.author.following\",\n" ++
-      "    COALESCE((SELECT count(*) FROM article_favorites f\n" ++
-      "              WHERE f.article_id = a.id), 0) AS \"article.favoritesCount\",\n" ++
-      "    EXISTS (\n" ++
-      "      SELECT 1 FROM article_favorites f\n" ++
-      "      WHERE f.article_id = a.id AND f.user_id = ${viewer}\n" ++
-      "    ) AS \"article.favorited\"\n" ++
-      "  FROM articles a\n" ++
-      "  JOIN users u ON u.id = a.author_id\n" ++
-      "  WHERE (NOT ${following}::boolean OR EXISTS (\n" ++
-      "    SELECT 1 FROM follows f\n" ++
-      "    WHERE f.follower = ${viewer} AND f.followed = a.author_id\n" ++
-      "  ))\n" ++
-      "  ORDER BY a.created_at DESC, a.id DESC\n" ++
+      "<pre><code data-language=\"typedsql\">rows &lt;- sql as GenApi.ArticleSummary \"\"\"\n" ++
+      "  SELECT a.slug, a.title, a.description, u.username,\n" ++
+      "    COALESCE(array_remove(a.tags, NULL::text), '{}'::text[]) AS tags,\n" ++
+      "    COALESCE((SELECT count(*) FROM article_favorites f WHERE f.article_id = a.id), 0) AS \"favoritesCount\",\n" ++
+      "    EXISTS (SELECT FROM article_favorites f WHERE f.article_id = a.id AND f.user_id = ${viewer}) AS favorited,\n" ++
+      "    COALESCE(to_char(a.created_at, 'Mon DD, YYYY'), '') AS published\n" ++
+      "  FROM articles a JOIN users u ON u.id = a.author_id\n" ++
+      "  WHERE (${tag}::text = '' OR a.tags @&gt; ARRAY[${tag}::text])\n" ++
+      "    AND (NOT ${following}::boolean OR EXISTS (\n" ++
+      "      SELECT FROM follows f WHERE f.followed = a.author_id AND f.follower = ${viewer}))\n" ++
+      "  ORDER BY a.created_at DESC, a.id DESC LIMIT 11 OFFSET ${offset}::bigint\n" ++
       "\"\"\"</code></pre>\n" ++
       "<p>Ici <code>viewer</code> a le type <code>Maybe&lt;&amp;2, Sql.Id&lt;\"users\"&gt;&gt;</code> : pour un visiteur anonyme (<code>None{}</code> → <code>NULL</code> SQL), les deux expressions <code>EXISTS</code> s’évaluent proprement à <code>False{}</code>.</p>"}}
   ]}

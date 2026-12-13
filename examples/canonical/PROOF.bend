@@ -6,7 +6,7 @@ import bend-web-framework@0.1.0.0/Text.bend as Text
 import bend-web-framework@0.1.0.0/Url.bend as Url
 
 import ./LAWS.bend as Laws
-import ./routes/articles/post.bend as ArticleCreate
+import ./Model/Article/Draft.bend as Draft
 
 def and_false(left: Bool) -> {(left && False{}) == False{} : Bool}:
   match left:
@@ -21,20 +21,22 @@ def witness_agrees(valid: Bool, proof: Url.Proof(valid)) -> {Some{proof} == Url.
     case False{}:
       match proof:
 
-def Laws.whitespace_title_is_rejected(description, body, tags):
+def Laws.whitespace_title_is_rejected():
   {==}
 
-def Laws.invalid_draft_cannot_publish(context, format, fragment, input, invalid):
-  %invalid : {ArticleCreate.publish(_, input, context, format, fragment) == Laws.rejected_publication(format,fragment,input) : IO(GenApi.ArticlePublicationResponse<format>)}
+def Laws.invalid_draft_cannot_publish(context, draft, issues, present, action):
   {==}
 
-def Laws.blank_draft_field_is_rejected(value, maximum, blank):
-  %blank : {(Bool.not(String.is_empty(_)) && Nat.is_le(String.length(value), maximum)) == False{} : Bool}
+def Laws.blank_draft_field_is_rejected(value, blank):
+  %blank : {IO.pure(Result<&2, &2, Draft.Blank, GenApi.ArticleFormBody>,
+    Text.choose(Result<&2, &2, Draft.Blank, GenApi.ArticleFormBody>, String.is_empty(_), Fail{Draft.Blank{}}, Done{value}))
+    == IO.pure(Result<&2, &2, Draft.Blank, GenApi.ArticleFormBody>, Fail{Draft.Blank{}})
+    : IO(Result<&2, &2, Draft.Blank, GenApi.ArticleFormBody>)}
   {==}
 
-def Laws.oversized_draft_field_is_rejected(value, maximum, oversized):
-  %oversized : {(Bool.not(String.is_empty(String.trim(value))) && _) == False{} : Bool}
-  and_false(Bool.not(String.is_empty(String.trim(value))))
+def Laws.oversized_draft_field_is_rejected(value, oversized):
+  %oversized : {(Nat.is_ge(String.length(value), 1n) && _) == False{} : Bool}
+  and_false(Nat.is_ge(String.length(value), 1n))
 
 def email_length(+email: String) -> Bool:
   Nat.is_ge(String.length(email), 1n) && Nat.is_le(String.length(email), 254n)

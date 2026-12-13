@@ -146,16 +146,27 @@ def parse_field(parts: String & String) -> Result<&2, &2, String, Field>:
     v : String <- decode(value, True{})
     return Field{k, v}
 
-def parse_fields(xs: List<&2, String>) -> Result<&2, &2, String, List<&2, Field>>:
-  match xs:
-    case Nil{}: Done{[]}
-    case h <> t:
-      do Result<&2, &2, String, List<&2, Field>>:
-        field : Field <- parse_field(split_first(h, '='))
-        rest : List<&2, Field> <- parse_fields(t)
-        return field <> rest
+# Keep a bounded stack for long URL-encoded fields. Split before decoding so
+# percent-encoded separators remain part of the name or value.
+def form_fields(s: String, key: Maybe<&2, String>, part: String, fields: List<&2, Sigma<&2, &2, String, _ => String>>) -> List<&2, Sigma<&2, &2, String, _ => String>>:
+  match s key:
+    case SNil{} None{}: (String.reverse(part), "") <> fields
+    case SNil{} Some{name}: (name, String.reverse(part)) <> fields
+    case SCon{'&', rest} None{}: form_fields(rest, None{}, "", (String.reverse(part), "") <> fields)
+    case SCon{'&', rest} Some{name}: form_fields(rest, None{}, "", (name, String.reverse(part)) <> fields)
+    case SCon{'=', rest} None{}: form_fields(rest, Some{String.reverse(part)}, "", fields)
+    case SCon{c, rest} name: form_fields(rest, name, SCon{c, part}, fields)
+
+def parse_fields(xs: List<&2, Sigma<&2, &2, String, _ => String>>, parsed: Result<&2, &2, String, List<&2, Field>>) -> Result<&2, &2, String, List<&2, Field>>:
+  match xs parsed:
+    case _ Fail{message}: Fail{message}
+    case Nil{} Done{fields}: Done{fields}
+    case (key, raw) <> rest Done{fields}:
+      parse_fields(rest, do Result<&2, &2, String, List<&2, Field>>:
+        field : Field <- parse_field((key, raw))
+        return field <> fields)
 
 def form(s: String) -> Result<&2, &2, String, List<&2, Field>>:
   match s:
     case SNil{}: Done{[]}
-    case SCon{c, t}: parse_fields(String.split(SCon{c, t}, '&'))
+    case SCon{c, t}: parse_fields(form_fields(SCon{c, t}, None{}, "", []), Done{[]})

@@ -13,7 +13,6 @@ import bend-web-framework@0.1.0.0/Text.bend as Text
 import bend-web-framework@0.1.0.0/Url.bend as Url
 
 import ./Model/Article/Draft.bend as Draft
-import ./routes/articles/post.bend as ArticleCreate
 import ./routes/article/_slug/comments/_comment/delete.bend as CommentRemove
 import ./routes/editor/_slug/post.bend as ArticleUpdate
 import ./routes/Feed.bend as Feed
@@ -21,35 +20,31 @@ import ./routes/Feed.bend as Feed
 # Article and account input
 
 law whitespace_title_is_rejected:
-  for description: String
-  for body: String
-  for tags: Maybe<&2, String>
-  {Draft.prepare(GenApi.ArticleForm{GenApi.ArticleFormTitle{" \t\n",Unit{}}, description, body, tags}) == None{} : Maybe<&2, GenApi.ArticleForm>}
-
-def rejected_publication(format: Accept.Representation, fragment: Bool, +input: GenApi.ArticleForm) -> IO(GenApi.ArticlePublicationResponse<format>):
-  do IO<GenApi.ArticlePublicationResponse<format>>:
-    return ArticleCreate.rejected(format,fragment,Draft.fields(input),Draft.errors(input))
+  {Draft.title(GenApi.ArticleFormTitle{" \t\n",Unit{}})
+    == IO.pure(Result<&2, &2, Draft.Blank, GenApi.ArticleFormTitle>, Fail{Draft.Blank{}})
+    : IO(Result<&2, &2, Draft.Blank, GenApi.ArticleFormTitle>)}
 
 law invalid_draft_cannot_publish:
   for context: Controller.SignedIn
-  for format: Accept.Representation
-  for fragment: Bool
-  for input: GenApi.ArticleForm
-  for invalid: {None{} == Draft.prepare(input) : Maybe<&2, GenApi.ArticleForm>}
-  {ArticleCreate.action(context, format, fragment, Form.Accepted{input})
-    == rejected_publication(format, fragment, input) : IO(GenApi.ArticlePublicationResponse<format>)}
+  for draft: Maybe<&2, GenApi.ArticleForm>
+  for issues: List<&2, Form.Issue<GenApi.ArticleFormField, Draft.BusinessError>>
+  for present: List<&2, Form.Issue<GenApi.ArticleFormField, Draft.BusinessError>> -> Form.Output
+  for action: Controller.SignedIn -> GenApi.ArticleForm -> IO(GenApi.CreateArticleResult(Draft.BusinessError))
+  {Form.finish_step(Controller.SignedIn, GenApi.ArticleFormField, GenApi.ArticlePublicationResponse,
+    Draft.BusinessError, GenApi.ArticleForm, Form.Submit{}, context, None{}, Form.Step{draft, issues}, present, action)
+    == IO.pure(Form.Decision<GenApi.ArticlePublicationResponse>, Form.FeedbackResponse{False{}, present(issues)})
+    : IO(Form.Decision<GenApi.ArticlePublicationResponse>)}
 
 law blank_draft_field_is_rejected:
-  for value: String
-  for maximum: Nat
-  for blank: {"" == String.trim(value) : String}
-  {Draft.valid_length(value, maximum) == False{} : Bool}
+  for value: GenApi.ArticleFormBody
+  for blank: {"" == String.trim(GenApi.encode_ArticleFormBody(value)) : String}
+  {Draft.body(value) == IO.pure(Result<&2, &2, Draft.Blank, GenApi.ArticleFormBody>, Fail{Draft.Blank{}})
+    : IO(Result<&2, &2, Draft.Blank, GenApi.ArticleFormBody>)}
 
 law oversized_draft_field_is_rejected:
   for value: String
-  for maximum: Nat
-  for oversized: {False{} == Nat.is_le(String.length(value), maximum) : Bool}
-  {Draft.valid_length(value, maximum) == False{} : Bool}
+  for oversized: {False{} == Nat.is_le(String.length(value), 200n) : Bool}
+  {GenApi.valid_ArticleFormTitle(value) == False{} : Bool}
 
 law email_requires_at_sign:
   for email: String
@@ -139,11 +134,11 @@ law zero_deleted_comments_yields_not_found:
   for fragment: Bool
   for slug: GenApi.ArticleSlug
   {CommentRemove.comment_response(Done{Sql.Integer{"0"}}, fragment, slug)
-    == GenApi.Comment404{"Article or comment not found"} : GenApi.CommentResponse}
+    == GenApi.DeleteComment404{"Article or comment not found"} : GenApi.DeleteCommentResponse}
 
 law htmx_comment_delete_returns_no_content:
   for slug: GenApi.ArticleSlug
-  {CommentRemove.comment_response(Done{Sql.Integer{"1"}}, True{}, slug) == GenApi.Comment204{} : GenApi.CommentResponse}
+  {CommentRemove.comment_response(Done{Sql.Integer{"1"}}, True{}, slug) == GenApi.DeleteComment204{} : GenApi.DeleteCommentResponse}
 
 law json_is_never_an_htmx_fragment:
   for request: Http.Request

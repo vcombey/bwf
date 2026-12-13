@@ -15,12 +15,12 @@ def login() -> Html.Html:
         <section class="grid gap-4">
           <ui-field data-slot="field">
             <ui-field-label id="login-email-label" data-slot="field-label"><label for="login-email">Email</label></ui-field-label>
-            <ui-input><input data-slot="input" id="login-email" name="email" type="email" autocomplete="email" required /></ui-input>
+            <ui-input><input data-slot="input" id="login-email" name="email" type="email" autocomplete="email" /></ui-input>
           </ui-field>
           <ui-field data-slot="field">
             <ui-field-label id="login-password-label" data-slot="field-label"><label for="login-password">Password</label></ui-field-label>
-            <ui-password-input data-slot="password-input" required>
-              <input data-slot="password-input-control" id="login-password" name="password" type="password" autocomplete="current-password" required />
+            <ui-password-input data-slot="password-input">
+              <input data-slot="password-input-control" id="login-password" name="password" type="password" autocomplete="current-password" />
               <ui-password-input-toggle class="[&:not(:defined)]:hidden"><button data-slot="password-input-toggle" type="button" aria-label="Show password"></button></ui-password-input-toggle>
             </ui-password-input>
           </ui-field>

@@ -40,8 +40,20 @@ def media(result: Maybe<&2, Accept.Representation>) -> String:
 def accepts(header: String, expected: String) -> Bool:
   String.eq(media(Accept.preferred([Text.Field{"Accept", header}])), expected)
 
+def form_body(n: Nat, acc: String) -> String:
+  match n:
+    case 0n: acc
+    case 1n+rest: form_body(rest, SCon{'a', acc})
+
+def form_decoded(result: Result<&2, &2, String, List<&2, Text.Field>>) -> Bool:
+  match result:
+    case Done{Text.Field{"tag", "a+b=c"} <> Text.Field{"tag", "a & b"} <> Text.Field{"empty", ""} <> Text.Field{"body", body} <> Nil{}}:
+      Nat.is_eq(String.length(body), 20001n)
+    case _: False{}
+
 def main() -> IO(Unit):
   do IO<Unit>:
+    check(form_decoded(Text.form("tag=a%2Bb=c&tag=a+%26+b&empty&body=" ++ form_body(20001n, ""))), "long form body, escaped separators and repeated keys")
     check(wire(Http.split_wire("a\r\r\n\r\nb\r\n\r\nc"), "a\r", "b\r\n\r\nc") && wire(Http.split_wire("é\r\n\r"), "é\r\n\r", ""), "first complete HTTP header boundary")
     check(String.eq(Html.escape("<a href=\"x\">'&"), "&lt;a href=&quot;x&quot;&gt;&#39;&amp;"), "HTML escaping")
     check(String.eq(Text.encode("café/😀"), "caf%C3%A9%2F%F0%9F%98%80"), "UTF-8 URL encoding")

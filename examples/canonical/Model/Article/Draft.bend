@@ -2,25 +2,40 @@ import Base
 import ../../Gen/Api.bend as GenApi
 
 import bend-web-framework@0.1.0.0/Text.bend as Text
-import bend-web-framework@0.1.0.0/Form.bend as Form
 
-def valid_length(+value: String, maximum: Nat) -> Bool:
-  Bool.not(String.is_empty(String.trim(value))) && Nat.is_le(String.length(value), maximum)
+type Blank is Data:
+  Blank{}
 
-def fields(input: GenApi.ArticleForm) -> List<&2, Text.Field>:
-  GenApi.ArticleForm{title, description, body, tags} = input
-  [Text.Field{"title",GenApi.encode_ArticleFormTitle(title)}, Text.Field{"description",description},
-   Text.Field{"body",body}, Text.Field{"tags",Text.value_or(tags,"")}]
+def BusinessError(field: GenApi.ArticleFormField) -> Data:
+  match field:
+    case GenApi.ArticleFormFieldTitle{}: Blank
+    case GenApi.ArticleFormFieldDescription{}: Blank
+    case GenApi.ArticleFormFieldBody{}: Blank
+    case GenApi.ArticleFormFieldTags{}: Empty
 
-def errors(input: GenApi.ArticleForm) -> List<&2, Form.FieldError<GenApi.ArticleForm>>:
-  GenApi.ArticleForm{title, description, body, tags} = input
-  List.concat(&2,Form.FieldError<GenApi.ArticleForm>,[
-    Form.when_invalid(~GenApi.ArticleForm,Bool.not(String.is_empty(String.trim(GenApi.encode_ArticleFormTitle(title)))),GenApi.error_ArticleForm(GenApi.ArticleFormFieldTitle{},"Enter a title")),
-    Form.when_invalid(~GenApi.ArticleForm,valid_length(String.trim(description),1000n),GenApi.error_ArticleForm(GenApi.ArticleFormFieldDescription{},"Enter a description of up to 1,000 characters")),
-    Form.when_invalid(~GenApi.ArticleForm,valid_length(body,20000n),GenApi.error_ArticleForm(GenApi.ArticleFormFieldBody{},"Enter article text of up to 20,000 characters")),
-    Form.when_invalid(~GenApi.ArticleForm,Nat.is_le(String.length(Text.value_or(tags,"")),1024n),GenApi.error_ArticleForm(GenApi.ArticleFormFieldTags{},"Use up to 1,024 characters for tags"))])
+def trimmed(~A: Data, result: Result<&2, &2, String, A>) -> IO(Result<&2, &2, Blank, A>):
+  match result:
+    case Fail{_}:
+      do IO<Result<&2, &2, Blank, A>>:
+        return Fail{Blank{}}
+    case Done{value}:
+      do IO<Result<&2, &2, Blank, A>>:
+        return Done{value}
 
-def prepare(input: GenApi.ArticleForm) -> Maybe<&2, GenApi.ArticleForm>:
-  GenApi.ArticleForm{+title, +description, +body, +tags} = input
-  valid = List.is_empty(&2,Form.FieldError<GenApi.ArticleForm>,errors(GenApi.ArticleForm{title,description,body,tags}))
-  Text.choose(Maybe<&2,GenApi.ArticleForm>,valid,Some{GenApi.ArticleForm{title,String.trim(description),body,tags}},None{})
+def title(value: GenApi.ArticleFormTitle) -> IO(Result<&2, &2, Blank, GenApi.ArticleFormTitle>):
+  trimmed(~GenApi.ArticleFormTitle, GenApi.make_ArticleFormTitle(String.trim(GenApi.encode_ArticleFormTitle(value))))
+
+def description(value: GenApi.ArticleFormDescription) -> IO(Result<&2, &2, Blank, GenApi.ArticleFormDescription>):
+  trimmed(~GenApi.ArticleFormDescription, GenApi.make_ArticleFormDescription(String.trim(GenApi.encode_ArticleFormDescription(value))))
+
+# Indentation and trailing spaces are significant in Markdown.
+def body(markdown: GenApi.ArticleFormBody) -> IO(Result<&2, &2, Blank, GenApi.ArticleFormBody>):
+  +value = markdown
+  do IO<Result<&2, &2, Blank, GenApi.ArticleFormBody>>:
+    return Text.choose(Result<&2, &2, Blank, GenApi.ArticleFormBody>,
+      String.is_empty(String.trim(GenApi.encode_ArticleFormBody(value))), Fail{Blank{}}, Done{value})
+
+def tags(value: Maybe<&2, GenApi.ArticleFormTags>) -> String:
+  match value:
+    case None{}: ""
+    case Some{items}: GenApi.encode_ArticleFormTags(items)

@@ -1,4 +1,5 @@
 import Base
+import ../OpenApiCode/Parameters.bend as Params
 import ../HtmlSyntax/Parser.bend as BSX
 import ../HtmlSyntax/Urls.bend as Urls
 import ../SqlSyntax/Declarations.bend as D
@@ -115,21 +116,21 @@ def matches(parsed: BSX.Parsed, source: String, route: String) -> Bool:
 # Select by the typed form action and by calls from the GET, independently
 # of the names or declaration order of the two HTML functions.
 def candidates(items: List<&2,D.Function>, +marker: String, +alias: String, +source: String,
-               +route: String, +caller: String) -> List<&2,Text.Field>:
+               +route: String, +caller: String, +captures: List<&2,String>) -> List<&2,Text.Field>:
   match items:
     case Nil{}: []
     case +item <> rest:
       D.Function{_,_,+name,result,+params} = item
-      +tail = candidates(rest,marker,alias,source,route,caller)
+      +tail = candidates(rest,marker,alias,source,route,caller,captures)
       +lang = localized(params)
       +arity = List.length(&2,Text.Field,params)
       +valid = String.ends_with(result,".Html") && String.contains(last_type(params),marker) &&
-        Nat.is_eq(arity,Text.choose(Nat,lang,2n,1n))
+        Nat.is_eq(arity,Nat.add(List.length(&2,String,captures),Text.choose(Nat,lang,2n,1n)))
       Lex.select(List<&2,Text.Field>,valid,_ =>
         +code = body(Some{item},source)
         +fits = Lex.select(Bool,String.is_empty(route),_ => String.is_empty(caller) || String.contains(caller,name ++ "("),
           _ => matches(BSX.parse(BSX.BendCode{0n,0n,True{},False{}},Lex.Cursor{code,0n}),code,route))
-        +call = alias ++ "." ++ name ++ "(" ++ Text.choose(String,lang,"locale,","") ++ "form)"
+        +call = alias ++ "." ++ name ++ "(" ++ Text.choose(String,lang,"locale,","") ++ String.join(List.append(&2,String,captures,["form"]),",") ++ ")"
         Text.choose(List<&2,Text.Field>,fits,Text.Field{name,call} <> tail,tail),_ => tail)
 
 def unique(items: List<&2,Text.Field>, fallback: String) -> String:
@@ -143,10 +144,10 @@ def page_views(pages: List<&2,Page>, +op: String, +route: String) -> List<&2,Tex
     case Page{path,+alias,+source,+functions} <> rest:
       +tail = page_views(rest,op,route)
       +marker = "." ++ op ++ "View<"
-      +part = unique(candidates(functions,marker,alias,source,route,""),"")
+      +part = unique(candidates(functions,marker,alias,source,route,"",[]),"")
       Lex.select(List<&2,Text.Field>,String.is_empty(part),_ => tail,_ =>
         +caller = D.mask(Lex.Cursor{body(lookup(functions,"action"),source),0n})
-        +page = unique(candidates(functions,marker,alias,source,"",caller),part)
+        +page = unique(candidates(functions,marker,alias,source,"",caller,[]),part)
         Text.Field{path,Text.choose(String,String.eq(page,part),page,
           "Form.choose_page(wire,_ => " ++ part ++ ",_ => " ++ page ++ ")")} <> tail)
 
@@ -205,11 +206,18 @@ def messages(pages: List<&2,Page>, +op: String) -> String:
       +found = message_in(functions,op,alias)
       Lex.select(String,String.is_empty(found),_ => messages(rest,op),_ => found)
 
+def form_action(params: List<&2,Text.Field>, +action: String) -> String:
+  match params:
+    case _ <> Text.Field{"fragment","Bool"} <> _: "ctx => " ++ action ++ "(ctx,fragment)"
+    case _ <> Text.Field{_,kind} <> _:
+      Text.choose(String,String.ends_with(kind,".Representation"),"ctx => " ++ action ++ "(ctx,format)",action)
+    case _: action
+
 def bind(+fn: Maybe<&2,D.Function>, +path: String, +op: String, +source: String, +items: List<&2,D.Function>,
          +pages: List<&2,Page>, +route: String, dir: String, +html_enabled: Bool, +json_enabled: Bool) -> IO(Link):
   match fn:
     case None{}: IO.die(Link,1,path ++ ": missing action")
-    case Some{D.Function{_,+end,_,_,_}}:
+    case Some{D.Function{_,+end,_,_,params}}:
       +alias = "Action" ++ op
       +validation = lookup(items,"validate")
       +result = returns_result(source,end,op)
@@ -217,10 +225,18 @@ def bind(+fn: Maybe<&2,D.Function>, +path: String, +op: String, +source: String,
       imports = import_text(link)
       +e = expression(link)
       +validate = Text.choose(String,Maybe.is_some(&2,D.Function,validation),alias ++ ".validate","Api.default_" ++ op ++ "(~" ++ e ++ ")")
-      +act = alias ++ ".action"
+      +act = form_action(params,alias ++ ".action")
+      +page = Text.choose(String,Maybe.is_some(&2,D.Function,lookup(items,"rejected_page")),
+        "Api.rejected_page_" ++ op ++ "(" ++ alias ++ ".rejected_page)","Api.default_page_" ++ op ++ "()")
       +accept = Text.choose(String,result,act,"Api.accept_" ++ op ++ "(~" ++ e ++ "," ++ act ++ ")")
       +views = page_views(pages,op,route)
-      +direct = unique(candidates(items,"." ++ op ++ "View<",alias,source,"",""),"")
+      +marker = "." ++ op ++ "View<"
+      +captures = Params.arguments(Nat.sub(List.length(&2,String,String.split(route,'{')),1n),0)
+      +scoped = unique(candidates(items,marker,alias,source,"","",captures),"")
+      +capture = Bool.not(String.is_empty(scoped)) && Bool.not(List.is_empty(&2,String,captures)) && List.is_empty(&2,Text.Field,views)
+      +direct = Text.choose(String,capture,scoped,unique(candidates(items,marker,alias,source,"","",[]),""))
+      +prefix = Text.choose(String,capture,"+" ++ String.join(captures," => +") ++ " => ","")
+      +suffix = Text.choose(String,capture,"(" ++ String.join(captures,",") ++ ")","")
       +view = selected(views,route,direct)
       +local = message_in(items,op,alias)
       +message = Text.choose(String,String.is_empty(local),messages(pages,op),local)
@@ -234,7 +250,7 @@ def bind(+fn: Maybe<&2,D.Function>, +path: String, +op: String, +source: String,
         Text.choose(String,html_enabled && (ambiguous || String.is_empty(view)),": expected one POST form in a GET page or an explicit " ++ op ++ "View renderer",""))
       Lex.select(IO(Link),Bool.not(String.is_empty(problem)),_ => IO.die(Link,1,path ++ problem),_ =>
         do IO<Link>:
-          return Link{imports,"Api.bind_" ++ op ++ "(~" ++ e ++ "," ++ validate ++ ",\n      +wire => json => +form => " ++ render ++ ",\n      " ++ accept ++ ")"})
+          return Link{imports,prefix ++ "Api.bind_" ++ op ++ "(~" ++ e ++ "," ++ validate ++ ",\n      +wire => json => +form => " ++ render ++ ",\n      format => fragment => " ++ accept ++ "," ++ page ++ ")" ++ suffix})
 
 def binding(+path: String, op: String, pages: List<&2,Page>, route: String, dir: String, html_enabled: Bool, json_enabled: Bool) -> IO(Link):
   do IO<Link>:

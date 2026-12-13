@@ -1,7 +1,6 @@
 import Base
 import ../../Gen/Api.bend as GenApi
 
-import bend-web-framework@0.1.0.0/Form.bend as Form
 import bend-web-framework@0.1.0.0/Sql.bend as Sql
 
 import ./Validation.bend as Validation

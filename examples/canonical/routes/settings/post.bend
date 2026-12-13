@@ -41,9 +41,14 @@ def write_hash(context: Controller.SignedIn, profile: GenApi.AccountSettings, re
         return GenApi.Settings500{"Request failed"}
     case Done{hash}: write(context, profile, hash)
 
+def trimmed(~A: Data, ~encode: A -> String, value: Maybe<&2, A>) -> String:
+  match value:
+    case None{}: ""
+    case Some{item}: String.trim(encode(item))
+
 def profile(name: GenApi.AccountUsername, address: GenApi.Email, about: Maybe<&2, GenApi.Bio>, picture: Maybe<&2, GenApi.ProfileImage>) -> Result<&2, &2, String, GenApi.AccountSettings>:
-  bio = String.trim(Text.value_or(Maybe.map(&2, GenApi.Bio, String, GenApi.encode_Bio, about), ""))
-  +image = String.trim(Text.value_or(Maybe.map(&2, GenApi.ProfileImage, String, GenApi.encode_ProfileImage, picture), ""))
+  bio = trimmed(~GenApi.Bio, ~GenApi.encode_Bio, about)
+  +image = trimmed(~GenApi.ProfileImage, ~GenApi.encode_ProfileImage, picture)
   do Result<&2, &2, String, GenApi.AccountSettings>:
     username : GenApi.AccountUsername <- Validation.username(name)
     email : GenApi.Email <- Validation.email(address)

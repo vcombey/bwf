@@ -181,6 +181,11 @@ def integer_column(+label: String, oid: String, nullable: Bool, +kind: String) -
 
 def output(mode: Maybe<&2, String>, +label: String, oid: String, +codec: Codecs.Codec, nullable: Bool) -> ResultOf(Decode.Column):
   match mode:
+    case Some{"text"}:
+      Codecs.Codec{kind, _, _, _, _} = codec
+      Text.choose(ResultOf(Decode.Column),String.eq(kind,"String") && Bool.not(nullable),
+        Done{Decode.Column{label,oid,codec,False{},False{}}},
+        Fail{(2,"SQL field " ++ label ++ " requires non-null text for the OpenAPI type")})
     case Some{"integer"}:
       Codecs.Codec{kind, _, _, _, _} = codec
       integer_column(label, oid, nullable, kind)

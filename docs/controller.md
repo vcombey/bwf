@@ -12,16 +12,34 @@ POST /articles         → routes/articles/post.bend
 POST /editor/{slug}    → routes/editor/_slug/post.bend
 ```
 
-Dans le contrôleur, utilise `import ../../Gen/Api.bend as GenApi` pour accéder aux types de l’opération. Bend vérifie la signature de chaque action à partir de `GenApi.Handler(op)`. Voici celle de la modification d’un article.
+Dans [le contrôleur de modification](../examples/canonical/routes/editor/_slug/post.bend), l’import relatif `../../../Gen/Api.bend` donne accès aux types générés. Le routeur passe les champs à `validate`, puis transmet à `action` le formulaire complet si toutes les vérifications réussissent.
 
 ```bend
-def action(context: Controller.SignedIn, fragment: Bool, slug: GenApi.ArticleSlug,
-           submission: Form.Submission<GenApi.ArticleForm>) -> IO(GenApi.ArticleEditResponse):
-  match submission:
-    case Form.Accepted{+input}: update(Draft.prepare(input), input, context, fragment, slug)
-    case Form.Rejected{values, errors}:
-      do IO<GenApi.ArticleEditResponse>:
-        return rejected(fragment, slug, values, errors)
+def validate(context: Controller.SignedIn, slug: GenApi.ArticleSlug, input: GenApi.UpdateArticleInput) -> IO(GenApi.UpdateArticleValidation(Draft.BusinessError)):
+  GenApi.fields_UpdateArticle(~Draft.BusinessError, input, Draft.title, Draft.description, Draft.body,
+    Form.keep(~Maybe<&2, GenApi.ArticleFormTags>, ~Empty))
+
+def action(context: Controller.SignedIn, target: GenApi.ArticleSlug, input: GenApi.ArticleForm) -> IO(GenApi.ArticleEditResponse):
+  Controller.SignedIn{_, raw_user, _} = context
+  GenApi.ArticleForm{headline, summary, markdown, topics} = input
+  +author = {Sql.Id{raw_user} : Sql.Id<"users">}
+  +title = GenApi.encode_ArticleFormTitle(headline)
+  description = GenApi.encode_ArticleFormDescription(summary)
+  body = GenApi.encode_ArticleFormBody(markdown)
+  tags = Draft.tags(topics)
+  +address = target
+  slug = GenApi.encode_ArticleSlug(address)
+  -R = GenApi.ArticleEditResponse
+  -Saved = Maybe<&2, String>
+  attempt = GenApi.attempt_ArticleEdit(Saved)
+  Action.run(R, do Action.Task<R, R>:
+    saved : Saved <- attempt(sql """
+      UPDATE articles SET title = ${title}, description = ${description}, body = ${body},
+        tags = journal_tags(${tags}), updated_at = now()
+      WHERE slug = ${slug} AND author_id = ${author}
+      RETURNING slug
+    """)
+    return article_saved(address, saved))
 ```
 
 `bwf sync` génère les squelettes typés manquants sous `routes/` à partir d’`openapi.yaml` sans jamais écraser les fichiers existants. `bwf check` signale un fichier manquant, un fichier verbe orphelin sous `routes/` ou une signature incompatible avec le contrat. Les vues et les contrôleurs importent le même contrat pour utiliser les URL et les types générés, et tout fichier `.bend` peut contenir directement du HTML en ligne. [Contrat du Journal](../examples/canonical/openapi.yaml) · [Action de mise à jour](../examples/canonical/routes/editor/_slug/post.bend)
@@ -30,7 +48,9 @@ def action(context: Controller.SignedIn, fragment: Bool, slug: GenApi.ArticleSlu
 
 Dans le Journal, `ArticleForm.properties.title.maxLength` fixe la limite à 200 points de code Unicode. Le compilateur HTML de Bwf applique cette règle aux contrôles de l’éditeur de création et de modification, y compris ceux rendus par un composant. Pour un champ texte, le HTML rendu contient un `pattern` qui compte les points de code et un `maxlength` de 400 unités UTF-16. Ainsi, 200 emojis restent valides. Le décodeur Bend applique la même limite aux requêtes HTTP directes. Le rejet d’un titre composé d’espaces appartient au modèle.
 
-Pour recevoir les erreurs dans le contrôleur, déclare `x-bwf-form-errors: true` sur l’opération URL-encodée. `Form.Rejected` fournit les valeurs soumises et les erreurs par champ. Réaffiche les champs éditables avec `Form.feedback` et garde le mot de passe vide. Une opération qui utilise le comportement par défaut conserve son argument décodé et la réponse 422 automatique du routeur.
+Dans le Journal, les réponses HTML 200 et 422 déclarées pour le POST activent la validation sur la même route. Avec `BWF-Validate: title`, le serveur vérifie le titre et renvoie le formulaire avec le statut 200 sans lancer l’écriture. Sans cet en-tête, le serveur vérifie tous les champs. En cas de refus, il renvoie le formulaire avec le statut 422. La vue reçoit `GenApi.UpdateArticleView<Draft.BusinessError>` et choisit le message pour chaque erreur. Le type `Form.Secret` exclut la valeur brute d’un mot de passe de la vue.
+
+Pour les commentaires, `rejected_page` recharge l’article autour du formulaire refusé lors d’un envoi HTML classique. Les demandes de validation et les fragments HTMX évitent cette lecture. [Contrôleur des commentaires](../examples/canonical/routes/article/_slug/comments/post.bend)
 
 Les tableaux de scalaires utilisent plusieurs occurrences de la même clé. Une case booléenne cochée envoie `true` par défaut. Une case décochée omet la clé. Pour permettre un choix explicite entre vrai et faux sur un champ obligatoire, utilise deux radios ou un sélecteur. Les propriétés objet, les valeurs nulles et les fichiers demandent une autre représentation que celle acceptée par le décodeur URL-encodé.
 

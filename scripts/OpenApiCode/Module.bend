@@ -149,7 +149,8 @@ def bindings(+ops: List<&2, Operation>, title: String, version: String) -> Strin
   match ops:
     case Nil{}: ""
     case _:
-      String.join(collect(ops, Handler{}), "\n\n") ++ "\n\ntype Operation is Data:\n" ++ String.join(collect(ops, Tag{}), "\n") ++
+      +handlers = String.join(collect(ops, Handler{}), "\n\n")
+      Text.choose(String,String.contains(handlers,"BoundForm<"),Live.support() ++ "\n\n","") ++ handlers ++ "\n\ntype Operation is Data:\n" ++ String.join(collect(ops, Tag{}), "\n") ++
       "\n\ndef Handler(op: Operation) -> Type:\n  match op:\n" ++ String.join(collect(ops, Branch{}), "\n") ++
       "\n\ndef mount_with(~L: Data, ~handler: @+l: L -> @op: Operation -> Handler(op), +locale: L) -> List<&1, Router.Endpoint>:\n  [" ++
       String.join(collect(ops, Endpoint{}), ",\n   ") ++ "]\n\ndef mount(~handler: @op: Operation -> Handler(op)) -> List<&1, Router.Endpoint>:\n  mount_with(~Unit,~(+_ => handler),Unit{})" ++ mcp_bindings(collect(ops, Tool{}), title, version)

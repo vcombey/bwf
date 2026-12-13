@@ -37,7 +37,7 @@ def leaf(label: String, decoder: String, items: Bool) -> Json.Json:
 @unsafe
 def child(+kind: String, +source: String, +qualifier: String, +path: String,
           +parents: List<&2, String>, +openapi: Bool) -> Json.Json:
-  +adapter = "from_sql_integer_" ++ kind
+  +adapter = Text.choose(String,String.contains(source,"\ndef from_sql_text_" ++ kind ++ "("),"from_sql_text_","from_sql_integer_") ++ kind
   Lex.select(Json.Json, openapi && Names.simple_identifier(kind) && String.contains(source, "\ndef " ++ adapter ++ "("),
     _ => leaf(path, qualifier ++ adapter, False{}), _ =>
     Lex.select(Json.Json, Names.simple_identifier(kind) &&
@@ -68,10 +68,11 @@ def paths(items: List<&2, Json.Json>) -> List<&2, String>:
 def conversions(items: List<&2, Json.Json>) -> List<&2, Text.Field>:
   match items:
     case Nil{}: []
-    case Json.Arr{Json.Str{label} <> Json.Str{SCon{_, _}} <> _ <> Nil{}} <> rest:
-      Text.Field{label, "integer"} <> conversions(rest)
-    case Json.Arr{Json.Str{label} <> _ <> Json.Boolean{True{}} <> Nil{}} <> rest:
-      Text.Field{label, "array"} <> conversions(rest)
+    case Json.Arr{Json.Str{label} <> Json.Str{SNil{}} <> Json.Boolean{True{}} <> Nil{}} <> rest:
+      Text.Field{label,"array"} <> conversions(rest)
+    case Json.Arr{_ <> Json.Str{SNil{}} <> _ <> Nil{}} <> rest: conversions(rest)
+    case Json.Arr{Json.Str{label} <> Json.Str{fn} <> _ <> Nil{}} <> rest:
+      Text.Field{label,Text.choose(String,String.contains(fn,"from_sql_text_"),"text","integer")} <> conversions(rest)
     case Json.Arr{_ <> Json.Arr{members} <> Nil{}} <> rest:
       List.append(&2, Text.Field, conversions(members), conversions(rest))
     case _ <> rest: conversions(rest)
@@ -120,10 +121,12 @@ def assemble(items: List<&2, Json.Json>, +vars: List<&2, Text.Field>) -> Assembl
       group(ctor, assemble(members, vars), assemble(more, vars))
     case _ <> more: assemble(more, vars)
 
+def adapted_name(+name: String) -> String:
+  String.drop(name,String.length(Text.choose(String,String.starts_with(name,"from_sql_text_"),"from_sql_text_","from_sql_integer_")))
+
 def qualified_type(parts: String & String) -> String:
   (+alias, +name) = parts
-  +prefix = String.length("from_sql_integer_")
-  Text.choose(String, String.is_empty(name), String.drop(alias, prefix), alias ++ "." ++ String.drop(name, prefix))
+  Text.choose(String,String.is_empty(name),adapted_name(alias),alias ++ "." ++ adapted_name(name))
 
 def adapter_type(fn: String) -> String:
   qualified_type(Text.split_first(fn, '.'))

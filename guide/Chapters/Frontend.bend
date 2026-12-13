@@ -181,7 +181,7 @@ def htmx_en() -> Book.Chapter:
       "      x-bwf-response-type: Feed</code></pre>"}},
     Book.Section{"fragments", "Returning Pages vs Fragments", Html.Trusted{
       "<p>For an ordinary route with <code>x-bwf-htmx: true</code>, BWF passes <code>fragment: Bool</code> to your action and generates both a full-page constructor (<code>GenApi.Feed200</code>) and a fragment constructor (<code>GenApi.Feed200Fragment</code>):</p>\n" ++
-      "<pre><code data-language=\"bend\">def feed_response(fragment: Bool, items: List&lt;&amp;2, GenApi.ArticleView&gt;) -&gt; GenApi.FeedResponse:\n" ++
+      "<pre><code data-language=\"bend\">def feed_response(fragment: Bool, items: List&lt;&amp;2, GenApi.ArticleSummary&gt;) -&gt; GenApi.FeedResponse:\n" ++
       "  match fragment:\n" ++
       "    case True{}:  GenApi.Feed200Fragment{Feed.list(items)}\n" ++
       "    case False{}: GenApi.Feed200{home_page(items)}</code></pre>\n" ++
@@ -267,7 +267,7 @@ def htmx_fr() -> Book.Chapter:
       "      x-bwf-response-type: Feed</code></pre>"}},
     Book.Section{"fragments", "Renvoyer une page complète ou un fragment", Html.Trusted{
       "<p>Sur une route ordinaire avec <code>x-bwf-htmx: true</code>, BWF transmet <code>fragment: Bool</code> à votre action et génère à la fois le constructeur de page (<code>GenApi.Feed200</code>) et le constructeur de fragment (<code>GenApi.Feed200Fragment</code>) :</p>\n" ++
-      "<pre><code data-language=\"bend\">def feed_response(fragment: Bool, items: List&lt;&amp;2, GenApi.ArticleView&gt;) -&gt; GenApi.FeedResponse:\n" ++
+      "<pre><code data-language=\"bend\">def feed_response(fragment: Bool, items: List&lt;&amp;2, GenApi.ArticleSummary&gt;) -&gt; GenApi.FeedResponse:\n" ++
       "  match fragment:\n" ++
       "    case True{}:  GenApi.Feed200Fragment{Feed.list(items)}\n" ++
       "    case False{}: GenApi.Feed200{home_page(items)}</code></pre>\n" ++
