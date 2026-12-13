@@ -1,0 +1,53 @@
+.github/workflows/pages.yml
+  s_b2b890fafb61cc::t_6265d89351c96d 43,48
+.gitignore
+  s_b2b890fafb61cc::t_8d554ea790ff6f 16-17
+guide/Explorer.bend
+  s_b2b890fafb61cc::t_1ee0b90861edba 1-44
+guide/export-journal.mjs
+  s_b2b890fafb61cc::t_d45233341f89ad 1-39
+static/guide-syntax.mjs
+  s_cdf28795202774::t_1242ca303c867f 44-45,74-79,81-83,89,97
+static/singularity/explorer.css
+  s_b2b890fafb61cc::t_4bf0c880526575 1-160
+static/singularity/explorer.mjs
+  s_b2b890fafb61cc::t_2b5fdf83fb9f91 1-304
+static/singularity/journal-notes.mjs
+  s_b2b890fafb61cc::t_8472a44e3ab9d1 1-56
+tests/guide_explorer_browser.js
+  s_b2b890fafb61cc::t_c5be79fb72eaf0 1-74
+guide/Landing.bend
+  s_b2b890fafb61cc::t_8e099e76a9963d 7,263,273
+scripts/Driver/Main.bend
+  s_b2b890fafb61cc::t_6f835b7b266929 29
+scripts/static-site.mjs
+  s_b2b890fafb61cc::t_9d08cf125c318e 216-218
+static/singularity/landing.css
+  s_b2b890fafb61cc::t_eb404abf00a10e 1-2
+static/singularity/landing.mjs
+  s_b2b890fafb61cc::t_94265450804e03 2,6
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "3b2d497680484764b99cad2cf49aebb709a2ac5a",
+  "prompts": {},
+  "sessions": {
+    "s_b2b890fafb61cc": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a26a12-7749-7d93-888a-00f3e0169183",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "vcombey <vincent.combey@gmail.com>"
+    },
+    "s_cdf28795202774": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a24feb-e35b-70a1-88eb-5aa376aa1d09",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "vcombey <vincent.combey@gmail.com>"
+    }
+  }
+}
