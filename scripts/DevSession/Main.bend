@@ -132,14 +132,39 @@ def build(project: Project, flag: String, services: S.Services) -> IO(S.Services
     worker : C.Channel <- C.spawn("env" <> Hash.argv(args))
     pump((worker,services))
 
+def asset_status(services: S.Services, result: Json.Json) -> IO(S.Services & String):
+  match result:
+    case Json.Str{SNil{}}: do IO<S.Services & String>: return (services,"ok")
+    case Json.Str{error}:
+      do IO<S.Services & String>:
+        IO.print_err(error)
+        return (services,"failed")
+    case _: IO.die(S.Services & String,1,"Invalid asset reply")
+
+def asset_reply(reply: S.Services & String) -> IO(S.Services & String):
+  (services,value) = reply
+  do IO<S.Services & String>:
+    parsed : Json.Json <- JF.parsed(Json.parse(value))
+    asset_status(services,parsed)
+
+def build_assets(incremental: Bool, root: String, entry: String, css: Bool, services: S.Services) -> IO(S.Services & String):
+  match incremental:
+    case True{}:
+      do IO<S.Services & String>:
+        reply : S.Services & String <- S.request(Json.Obj{[("action",Json.Str{"assets"}),("root",Json.Str{root})]}, services)
+        asset_reply(reply)
+    case False{}:
+      do IO<S.Services & String>:
+        answer : String <- assets(root,entry,css)
+        return (services,answer)
+
 def message(words: List<&2,String>, project: Project, services: S.Services) -> IO(S.Services & String):
   match words:
     case "BUILD" <> fresh <> Nil{}: build(project,fresh,services)
     case "ASSETS" <> flag <> Nil{}:
-      Project{root,entry,_,_,_,_} = project
-      do IO<S.Services & String>:
-        answer : String <- assets(root,entry,String.eq(flag,"1"))
-        return (services,answer)
+      Project{root,entry,_,target,mode,_} = project
+      +css = String.eq(flag,"1")
+      build_assets(String.eq(target,"js") && String.eq(mode,"cached-development") && Bool.not(css),root,entry,css,services)
     case "MIGRATE" <> Nil{}:
       Project{+root,_,_,_,_,_} = project
       do IO<S.Services & String>:
@@ -189,15 +214,29 @@ def watch(watcher: C.Channel, services: S.Services, project: Project) -> IO(Unit
     line : C.Channel & String <- C.read(watcher)
     read(line,services,project)
 
+# Resolve the content-addressed host binaries once, like the checker and
+# watcher. Rebuilding the compiler tools requires a new development session.
+def build_tools(+root: String, cached_js: Bool, env: List<&2,String>) -> IO(List<&2,String>):
+  match cached_js:
+    case True{}:
+      do IO<List<&2,String>>:
+        compiler : String <- Binary.path(root,"Compiler")
+        bundle : String <- Binary.path(root,"JsBuild")
+        return ("BWF_DEV_COMPILER=" ++ compiler) <> ("BWF_DEV_JS_BUILD=" ++ bundle) <> env
+    case False{}:
+      do IO<List<&2,String>>:
+        return env
+
 def session(+root: String, +entry: String, +output: String, +target: String, fresh: Bool, +cache: Bool, +url: String) -> IO(Unit):
   +native = String.eq(target,"native")
   do IO<Unit>:
     +env : List<&2,String> <- S.cc(root,native)
     app : String <- P.root(root)
+    tools : List<&2,String> <- build_tools(root,cache && String.eq(target,"js"),env)
     services : S.Services <- S.start(root,native,cache,env,Bool.not(String.is_empty(url)))
     watcher : C.Channel <- C.spawn(["env","DATABASE_URL=" ++ url,root ++ "/scripts/bend-tool","DevWatch",app,entry,
       Text.choose(String,fresh,"fresh","reuse"),Text.choose(String,native,output,"bun"),Text.choose(String,native,"",output),"3"])
-    watch(watcher,services,Project{root,entry,output,target,Text.choose(String,cache,"cached-development","development"),env})
+    watch(watcher,services,Project{root,entry,output,target,Text.choose(String,cache,"cached-development","development"),tools})
 
 def run(args: List<String>) -> IO(Unit):
   match args:

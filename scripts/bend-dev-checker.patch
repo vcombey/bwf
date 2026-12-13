@@ -1,66 +1,181 @@
 --- a/bend.ts
 +++ b/bend.ts
-@@ -317,7 +317,10 @@
- export type ADT  = { $: "ADT"; n: number; g: number; T: HTerm; c: Ctrs; b?: Bool; };
+@@ -318,5 +318,17 @@
  export type Def  = { $: "Def"; n: number; x: number; T: HTerm; v: HTerm | null; e?: LTerm; b?: Bool; u?: Bool; i?: string[]; m?: string; l?: Bool; };
  export type TLD  = ADT | Def;
 -export type Book = { tlds: Record<Name, TLD>; ctrs: Record<Name, Ctr>; order: Name[]; hols: number; tmps: Record<Name, Map<string, Name>>; };
 +export type Book = { tlds: Record<Name, TLD>; ctrs: Record<Name, Ctr>; order: Name[]; hols: number; tmps: Record<Name, Map<string, Name>>;
++  parseModule?: (book: Book, dir: string, src: string, ns: string, al: Record<Name, Name>) => void;
++  beforeCheck?: (k: Name, tld: TLD) => boolean;
++  onInstance?: (owner: Name, key: string, name: Name, fresh: boolean) => void;
++  onUnfold?: (k: Name) => void;
++  onJS?: (k: Name, emit: () => void, state: unknown, loop: Name[], arity: () => number, live: () => number) => void;
++  jsEdges?: Map<Name, { refs: [Name, boolean][], tails: Name[], flat: Set<Name> | null }>;
++  jsLive?: Map<Name, number>;
++  beforeJS?: (arity: (k: Name) => number) => void;
++  onTable?: () => void;
 +  onModule?: (file: string, ns: Name, text: string, start: number, end: number) => void;
 +  instanceOffsets?: ReadonlyMap<Name, number>;
 +};
  
  // Context
- export type Ann = { q: Quant; k: Name; T: HTerm };
-@@ -1031,6 +1034,7 @@
+@@ -1031,5 +1043,6 @@
    }
    const n0 = book.order.length;
-   parse_book(book, dir, body.join("\n"), ns, al);
+-  parse_book(book, dir, body.join("\n"), ns, al);
++  (book.parseModule ?? parse_book)(book, dir, body.join("\n"), ns, al);
 +  book.onModule?.(real, ns, text, n0, book.order.length);
    if (real === BASE_BEND) {
      for (const k of book.order.slice(n0)) {
-       book.tlds[k].b = true;
-@@ -3876,7 +3880,7 @@
-     if (z > 64) {
+@@ -2975,4 +2988,5 @@
+         const rf: HTerm = tm;
+         lhs = { t: () => rf, n: tld.n };
++        book.onUnfold?.(tm.k);
+         tm = tld.v;
+         continue main;
+@@ -3872,4 +3886,6 @@
+   const is = book.tmps[tm.k] ??= new Map();
+   let o = is.get(key);
++  book.onUnfold?.(tm.k);
++  book.onInstance?.(tm.k, key, o ?? tm.k + "~" + String(is.size + (book.instanceOffsets?.get(tm.k) ?? 0)), o === undefined);
+   if (o === undefined) {
+     const z = (lhs.z ?? 0) + 1;
+@@ -3877,5 +3893,5 @@
        throw Err(book, ctx, "a template that stops instantiating itself (64 levels at most)", tm, tm.s, lhs.def);
      }
 -    o = tm.k + "~" + String(is.size);
 +    o = tm.k + "~" + String(is.size + (book.instanceOffsets?.get(tm.k) ?? 0));
      is.set(key, o);
      const inst: Def = { $: "Def", n: def.n - def.x, x: 0, T, v: xs.reduce((v, a) => term_apply(v, a), def.v as HTerm), u: def.u };
-     book.tlds[o] = { ...inst, v: null };
-@@ -3915,7 +3919,7 @@
- // (infer-ref) while the caller is declared; it stays outside the order
+@@ -3916,5 +3932,5 @@
  // (a seeded book keeps it), so it is no claim.
  
 -export function book_valid(book: Book, done: number = 0): void {
 +export function book_valid(book: Book, done: number = 0, checked?: ReadonlySet<Name>): void {
    const tlds = book.tlds;
    const last = new Map<Name, number>();
-   for (let i = 0; i < book.order.length; i++) {
-@@ -3931,7 +3935,7 @@
+@@ -3931,6 +3947,10 @@
      const tld = tlds[k];
      const fin = last.get(k) === i;
++    if (!checked?.has(k) && book.beforeCheck?.(k, tld)) {
++      if (fin) book.tlds[k] = tld;
++      continue;
++    }
      if (tld.$ === "ADT") {
 -      if (i >= done) {
 +      if (i >= done && !checked?.has(k)) {
          term_check(book, { t: Ref(k), n: 0, def: k, qs: [] }, tld.T, None(), Typ(Qua(Lone())), ctx_nil(), 0);
          const { doms, ret: kind } = tele_unbind(book, tld.T);
-         if (kind.$ !== "Typ") {
-@@ -3969,7 +3973,7 @@
-       }
+@@ -3970,5 +3990,5 @@
        continue;
      }
 -    if (i >= done) {
 +    if (i >= done && !checked?.has(k)) {
        if (fin && tld.v === null && tld.b !== true && !tld.i) {
          book.hols += 1;
-       }
 --- a/main.ts
 +++ b/main.ts
-@@ -1161,3 +1161,5 @@
- } else if (thr.isMainThread || thr.isInternalThread === false) {
+@@ -1162,2 +1162,4 @@
    mod.register(import.meta.url);
  }
 +
 +export { book_seed, book_err, cli_emit, output_conflicts, path_real };
+--- a/comp.ts
++++ b/comp.ts
+@@ -1079,11 +1079,14 @@
+     let self = false;
+     if (done_live(tld_of(k))) {
+-      term_any(fun_of(k).h!, (s, tail) => {
++      const edge = (d: Name) => {
++        const at = stack.indexOf(d);
++        self ||= d === k;
++        low = Math.min(low, at >= 0 ? at : FL.loops.has(d) ? low : visit(d));
++      };
++      const cached = FL.book.jsEdges?.get(k);
++      if (cached) cached.tails.forEach(edge);
++      else term_any(fun_of(k).h!, (s, tail) => {
+         const d = tail ? term_spine(s).k : null;
+-        if (d !== null) {
+-          const at = stack.indexOf(d);
+-          self ||= d === k;
+-          low = Math.min(low, at >= 0 ? at : FL.loops.has(d) ? low : visit(d));
+-        }
++        if (d !== null) edge(d);
+         return false;
+       });
+@@ -1231,17 +1234,27 @@
+       continue;
+     }
++    const previous = FL.book.jsEdges?.get(d);
++    const refs: [Name, boolean][] = [], tails: Name[] = [];
++    const reference = (k: Name, bang: boolean) => {
++      if (bang) FL.bangs.add(k);
++      if (!intr_of(k)) {
++        src_add(k);
++        FL.sites.set(k, (FL.sites.get(k) ?? 0) + 1);
++      }
++    };
++    if (previous) {
++      for (const [k, bang] of previous.refs) reference(k, bang);
++      FL.srcs.set(d, previous.flat);
++      continue;
++    }
+     const deps = new Set<Name>();
+     let flat = true;
+     term_any(fun_of(d).h!, (s, tail) => {
+       if (s.$ === "Ref") {
+-        if (s.b) {
+-          FL.bangs.add(s.k);
+-        }
+-        if (!intr_of(s.k)) {
+-          src_add(s.k);
+-          FL.sites.set(s.k, (FL.sites.get(s.k) ?? 0) + 1);
+-        }
++        reference(s.k, !!s.b);
++        if (FL.book.jsEdges) refs.push([s.k, !!s.b]);
+       }
+       const ck = term_spine(s);
++      if (tail && ck.k !== null) tails.push(ck.k);
+       if (ck.k !== null && ck.k !== d) {
+         deps.add(ck.k);
+@@ -1252,4 +1265,5 @@
+     });
+     FL.srcs.set(d, flat ? deps : null);
++    FL.book.jsEdges?.set(d, {refs, tails, flat: flat ? deps : null});
+   }
+ }
+@@ -2540,4 +2554,5 @@
+   const k = ty_adt(ty)!.k;
+   const key = vs.map((v) => FL.js ? js_word(k, v) : v + "ull").join(", ");
++  FL.book.onTable?.();
+   const tab = "TAB_" + memo(FL.tabs, key, () => FL.tabs.size);
+   return FL.js ? `${tab}[Math.min(${s}, ${vs.length - 1})]`
+@@ -3090,6 +3105,9 @@
+   });
++  book.beforeJS?.(k => fun_of(k).n);
+   file_book(outs ?? ["main"]);
+   for (const [k, def] of done_defs(fun_runs)) {
+-    unit_emit(unit_new(k, () => js_def(k, def)));
++    const emit = () => unit_emit(unit_new(k, () => js_def(k, def)));
++    if (book.onJS) book.onJS(k, emit, FL, loop_of(k), () => fun_of(k).n, () => fun_of(k).live.length);
++    else emit();
+   }
+   const effs = [...FL.effs.values()]
+@@ -3110,3 +3128,4 @@
+     const [f, g] = [name_id("$", k), name_id("$$", k)];
+-    const ps = fun_of(k).live.map((_, i) => "a" + i);
++    const count = book.jsLive?.get(k) ?? fun_of(k).live.length;
++    const ps = Array.from({length: count}, (_, i) => "a" + i);
+     return `const ${g} = ${jumps.has(k) ? `(${ps}) => run_loop(${f}(${ps}))`
+@@ -3126,4 +3145,9 @@
+ export function js_book(book: Bend.Book): string {
+-  return `${js_lib(main_pure(book, true))}\n${RUNTIME_MAIN}\n`
+-    + `cli(process.argv.slice(1));\nio_exit(${name_id("$", "main")});`;
++  try {
++    return `${js_lib(main_pure(book, true))}\n${RUNTIME_MAIN}\n`
++      + `cli(process.argv.slice(1));\nio_exit(${name_id("$", "main")});`;
++  } finally {
++    PROBES.length = 1;
++    FL = null!;
++  }
+ }

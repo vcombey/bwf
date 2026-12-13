@@ -139,10 +139,19 @@ database models and TypedSQL queries belong to the application. The installed
 framework package targets the compiler release pinned by Bwf.
 During development a persistent compiler process keeps the checked declarations
 of Base and the framework package in memory. It verifies them at startup and
-again when the imported framework sources or package identity change. Each
-application edit still loads the module graph, checks every application
-declaration in its original order and emits the full program. If the library
-cannot be verified independently, Bend checks the whole program.
+again when the imported framework sources or package identity change.
+With `bwf dev --target js`, the worker also reuses unchanged application
+modules, checked declarations and JavaScript functions. It tracks reads and
+reductions during typechecking. A record layout change triggers a full
+application check. If the library cannot be verified independently, Bend
+checks the whole program.
+
+Changing an OpenAPI contract regenerates its types, forms and document.
+The document lives in a separate development module so a title edit can
+reuse the typed declarations. TypedSQL tracks the source of each query
+and its projected records. A migration invalidates all SQL results.
+The server keeps serving the last successful build until a new build
+passes validation and still matches the current sources.
 
 The watcher reports the number of declarations reused and checked, and the
 time spent checking after parsing. Restarting the watcher starts a new cache.

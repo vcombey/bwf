@@ -1,4 +1,6 @@
 import Base
+import ../OpenApiCode/Embedded.bend as Embedded
+import ../Tooling/Syntax.bend as Lex
 import ./Paths.bend as Paths
 import ./Responses.bend as Responses
 import ./Session.bend as S
@@ -88,7 +90,13 @@ def export_models(value: Json.Json) -> S.Job<Unit>:
     case Json.Arr{items}: models(items)
     case _: S.fail(Unit, "x-bwf-models must list component schema names")
 
-def source(+modules: Json.Json, document: String, +info: Json.Json) -> S.Job<Json.Json>:
+# Keep the typed declarations byte-stable when only document metadata changes.
+def metadata(document: String, +info: Json.Json) -> Json.Json:
+  Json.Str{"import Base\n\n" ++ Embedded.function(document) ++
+    "\n\ndef title() -> String:\n  " ++ String.quote(S.string(info,"title")) ++
+    "\n\ndef version() -> String:\n  " ++ String.quote(S.string(info,"version")) ++ "\n"}
+
+def source(+modules: Json.Json, +document: String, +info: Json.Json) -> S.Job<Json.Json>:
   do S.Job<Json.Json>:
     enums : Json.Json <- S.table("enums")
     defs : List<&2,Json.Json> <- all("definitions")
@@ -102,10 +110,13 @@ def source(+modules: Json.Json, document: String, +info: Json.Json) -> S.Job<Jso
     chunks : List<&2,Json.Json> = List.append(&2,Json.Json,writers,List.append(&2,Json.Json,readers,List.append(&2,Json.Json,proofs,replies)))
     tools : Json.Json <- S.table("mcp")
     imports : Doc.Fields = Text.choose(Doc.Fields, Doc.exists(tools), S.fields(modules), Doc.without(S.fields(modules), "Mcp"))
-    code : Json.Json <- S.emit("module",[Json.Arr{S.entries(imports)},Json.Str{document},Json.Arr{S.entries(S.fields(enums))},
+    flag : Json.Json <- S.table("splitDocument")
+    +split : Bool = Doc.truth(flag)
+    +code : Json.Json <- S.emit(Text.choose(String,split,"dev_module","module"),[Json.Arr{S.entries(imports)},Json.Str{Text.choose(String,split,"",document)},Json.Arr{S.entries(S.fields(enums))},
       Json.Arr{defs},Json.Arr{bodies},Json.Arr{ops},Json.Arr{chunks},Json.Boolean{redirects(replies)},Doc.get(info,"title"),Doc.get(info,"version")])
     forms : Json.Json <- S.table("forms")
-    return Json.Arr{[code,Json.Obj{S.fields(forms)}]}
+    output : Json.Json = Lex.select(Json.Json,split,_ => Json.Arr{[code,metadata(document,info)]},_ => code)
+    return Json.Arr{[output,Json.Obj{S.fields(forms)}]}
 
 def compile(+doc: Json.Json, imports: Json.Json, document: String) -> S.Job<Json.Json>:
   +info = Doc.get(doc,"info")

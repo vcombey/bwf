@@ -44,20 +44,17 @@ def free_port() -> IO(Result<&1, &1, U32 & String, U32>):
 def setup(+root: String, +tmp: String, options: Options) -> IO(Unit):
   Options{target, _, pkg, cache} = options
   +chains = root ++ "/.bwf/toolchains"
-  +entry = tmp ++ "/main.bend"
   do IO<Unit>:
     Host.command("mkdir", ["-p", tmp ++ "/examples", tmp ++ "/.bwf"])
     Host.command("cp", ["-R", root ++ "/examples/canonical", tmp ++ "/examples/"])
     Host.command("cp", ["-R", root ++ "/libs", root ++ "/src", root ++ "/scripts", root ++ "/static",
-                         root ++ "/tailwind", root ++ "/main.bend", tmp])
+                         root ++ "/tailwind", root ++ "/main.bend", root ++ "/package-lock.json", tmp])
     Host.command("ln", ["-s", root ++ "/node_modules", tmp ++ "/node_modules"])
     # This tool uses the pinned compiler, so the fixture can share the installed toolchain.
     Host.command("ln", ["-s", chains, tmp ++ "/.bwf/toolchains"])
     Host.command("ln", ["-s", root ++ "/.bwf/tools", tmp ++ "/.bwf/tools"])
     port : U32 <- IO.try(U32, free_port())
     +number : String = U32.show(port)
-    text : String <- Host.read(entry)
-    edit(entry, text, "serve(18088)", "serve(" ++ number ++ ")")
     Host.write(tmp ++ "/port", number)
     Host.write(tmp ++ "/flags", "--target\n" ++ target ++ "\n" ++ Text.choose(String, pkg, "--framework-package\n", "") ++
       Text.choose(String, cache, "", "--no-typecheck-cache\n"))

@@ -76,7 +76,10 @@ def handlers(+root: String, +tmp: String) -> IO(Unit):
     +negotiation : String <- Host.read(fixtures ++ "/negotiation.fixture.bend")
     V.edits(driver, entry, negotiation, [
       V.Edit{"Api.Preview200{\"JSON page\", headers}", "Api.Preview200{page(), headers}", V.Error{"String"}}])
-    V.compile(driver, entry, negotiation, V.Contains{"PASS negotiation for HTML, fragments, history restore, JSON and Auto Refresh"})
+    # The simulated DB failure emits a structured log through the BWF runtime.
+    Host.write(entry, negotiation)
+    checked : U32 & (String & String) <- Probe.command(driver, ["test", "--entry", entry, "--target", "js", "--output", tmp ++ "/negotiation.js"], "")
+    V.checked(V.Contains{"PASS negotiation for HTML, fragments, history restore, JSON and Auto Refresh"},checked)
     +service : String <- Host.read(fixtures ++ "/service.json")
     +annotated : String = Probe.replace(service, "\"operationId\": \"store\",", "\"operationId\": \"store\", \"x-bwf-mcp\": true,")
     fixture : String <- Host.read(fixtures ++ "/mcp.fixture.bend")

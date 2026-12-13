@@ -85,3 +85,25 @@ La locale qui définit les messages et les paramètres attendus dans le **catalo
 ### Identifiant de requête
 
 Une valeur qui permet de retrouver les événements produits pendant le traitement d’une même requête HTTP, même si plusieurs requêtes sont en cours.
+
+## Développement
+
+### Version servie
+
+La version de l’application qui répond aux nouvelles requêtes HTTP. Si une sauvegarde introduit une erreur de compilation, la dernière version valide reste en service.
+
+### Rechargement à chaud
+
+La prise en compte d’une sauvegarde dans une session de développement qui a déjà servi une première version de l’application. La session reste ouverte même si le serveur redémarre.
+
+### Délai de rechargement en développement
+
+Le temps entre la sauvegarde d’une modification et la réception de la première réponse HTTP de la **version servie** qui reflète cette modification.
+
+### Délai de diagnostic en développement
+
+Le temps entre la sauvegarde d’une modification invalide et l’affichage de la première erreur de compilation qui se rapporte à cette sauvegarde.
+
+### Durée de vérification des types
+
+Le temps que Bend consacre à vérifier les déclarations de l’application et de ses dépendances pour une sauvegarde donnée. Cette durée exclut le chargement des sources, leur analyse syntaxique, la gestion du cache et la génération du programme.

@@ -19,6 +19,13 @@ def changed(+s: O.Server, +original: Source, replacement: String, +expect: Strin
     F.edit(file, text, marker, replacement)
     O.wait_page(s, path, expect, start, 1800000n)
 
+def stylesheet(binary: String, value: String) -> IO(Unit):
+  do IO<Unit>:
+    css : String <- Host.read(Host.parent(Host.parent(binary)) ++ "/static/app.css")
+    +found : Bool = String.contains(css,"min-height:173px")
+    Probe.expect(Text.choose(Bool,String.contains(value,"min-h-[173px]"),found,Bool.not(found)),
+      "Tailwind did not reflect adding or removing the class")
+
 def revisions(cases: List<&2, String>, +s: O.Server, +file: Source, +controller: Bool, before: String, +binary: String, times: List<&2, Nat>) -> IO(String):
   match cases:
     case Nil{}:
@@ -33,6 +40,7 @@ def revisions(cases: List<&2, String>, +s: O.Server, +file: Source, +controller:
         +elapsed : Nat <- changed(s, file, Text.choose(String, controller, "Health200{" ++ Json.quote(value) ++ "}", value), value)
         +hash : String <- Hash.file(binary)
         Probe.expect(Bool.not(String.eq(hash, before)), "Edited source served without a new binary")
+        Lex.select(IO(Unit),controller,_ => do IO<Unit>: return Unit{},_ => stylesheet(binary,value))
         IO.print(value ++ ": " ++ Nat.show(elapsed) ++ " ms")
         revisions(rest, s, file, controller, hash, binary, elapsed <> times)
 
@@ -41,7 +49,7 @@ def edits(+s: O.Server, +file: Source, cases: List<&2, String>, +controller: Boo
   revisions(cases, s, file, controller, before, binary, times)
 
 def login() -> String:
-  "<h1>Sign in</h1>"
+  "<h1 class=\"text-3xl font-semibold\">Sign in</h1>"
 
 def health() -> String:
   "Health200{\"ok\"}"
@@ -75,6 +83,34 @@ def repair(+s: O.Server, view: Source, +before: String, ctrl: Bool) -> IO(Unit):
     Probe.expect(Bool.not(String.eq(before, fixed)), "Repaired view was not compiled")
     IO.print("PASS invalid view rejected, previous HTTP page preserved, repaired view served")
 
+def dependencies(+s: O.Server, +app: String) -> IO(Unit):
+  O.Server{+base, +log, _, _} = s
+  +shared = app ++ "/routes/Feed.bend"
+  +contract = app ++ "/openapi.yaml"
+  +feed = app ++ "/routes/get.bend"
+  do IO<Unit>:
+    component : String <- Host.read(shared)
+    _ : Nat <- changed(s,Source{shared,component,"There are no articles here yet.","/"},"Feed changed","Feed changed")
+    +doc : String <- Host.read(contract)
+    offset : Nat <- log_offset(log)
+    start : Nat <- IO.now()
+    F.edit(contract,doc,"title: Bwf Journal","title: 42")
+    O.diagnostic(s,offset,"info.title",start)
+    verify_page(base,"/","Feed changed")
+    # A changed projected record must invalidate the SQL even when no
+    # query text changed. The previous valid page remains available.
+    before : Nat <- log_offset(log)
+    saved : Nat <- IO.now()
+    Host.write(contract,Probe.replace(Probe.replace(doc,"published: {type: string, description: Formatted publication date used in the view.","printedAt: {type: string, description: Formatted publication date used in the view."),
+      "[article, published, owner]","[article, printedAt, owner]"))
+    O.diagnostic(s,before,"missing columns: printedAt",saved)
+    verify_page(base,"/","Feed changed")
+    _ : Nat <- changed(s,Source{contract,doc,"title: Bwf Journal","/docs"},"title: Journal updated","Journal updated")
+    query : String <- Host.read(feed)
+    _ : Nat <- changed(s,Source{feed,query,"FROM articles CROSS JOIN LATERAL unnest(tags) AS tag","/"},
+      "FROM (VALUES ('newtag'::text), ('other'::text)) AS tags(tag)","newtag")
+    IO.print("PASS shared component, invalid contract, projection invalidation, updated document and changed SQL served")
+
 def schema(+s: O.Server, +app: String, action: Source) -> IO(Unit):
   O.Server{base, +log, _, _} = s
   Source{action_file, action_text, _, _} = action
@@ -95,7 +131,7 @@ def schema(+s: O.Server, +app: String, action: Source) -> IO(Unit):
     O.applied(log, "008_reload_column.sql")
     IO.print("PASS SQL edit rejected against old schema and served after moving and updating migrations")
 
-def verify(+tmp: String, +server: O.Server, +ctrl: Bool, cache: Bool, start: Nat) -> IO(Unit):
+def verify(+tmp: String, +server: O.Server, +ctrl: Bool, +cache: Bool, start: Nat) -> IO(Unit):
   O.Server{_, log, _, +binary} = server
   +app = tmp ++ "/examples/canonical"
   +view_file = app ++ "/routes/login/get.bend"
@@ -106,7 +142,7 @@ def verify(+tmp: String, +server: O.Server, +ctrl: Bool, cache: Bool, start: Nat
     text : String <- Host.read(view_file)
     +view : Source = Source{view_file, text, login(), "/login"}
     original : String <- Hash.file(binary)
-    +compiled : String <- edits(server, view, ["<h1>Sign in to Journal</h1>", "<h2 class=\"italic\">Journal &amp; café</h2>",
+    +compiled : String <- edits(server, view, ["<h1>Sign in to Journal</h1>", "<h2 class=\"min-h-[173px]\">Journal &amp; café</h2>",
       "<h1>&lt;Entrer&gt;</h1>", login()], False{}, original, [])
     action_text : String <- Host.read(health_file)
     +action : Source = Source{health_file, action_text, health(), "/healthz"}
@@ -114,6 +150,7 @@ def verify(+tmp: String, +server: O.Server, +ctrl: Bool, cache: Bool, start: Nat
       _ => do IO<String>: return compiled)
     Lex.select(IO(Unit), cache, _ => repair(server, view, hash, ctrl), _ => do IO<Unit>: return Unit{})
     O.applied(log, "007_journal_schema.sql")
+    Lex.select(IO(Unit), ctrl && cache, _ => dependencies(server, app), _ => do IO<Unit>: return Unit{})
     Lex.select(IO(Unit), ctrl, _ => schema(server, app, action), _ => do IO<Unit>: return Unit{})
 
 def probe(+tmp: String, pid: String, options: F.Options) -> IO(Unit):

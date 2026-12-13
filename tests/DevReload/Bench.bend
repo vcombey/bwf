@@ -27,12 +27,18 @@ def flags(args: List<String>, target: String, samples: Nat, csv: String) -> IO(O
         flags(rest, target, n, csv)
     case _: IO.die(Options, 1, "Expected --target, --samples or --csv")
 
+# Nested measurements overlap the top-level BENCH totals. Empty cells mean
+# the step did not run, or the selected backend does not expose this counter.
+def columns() -> List<&2,String>:
+  ["plan","sources","openapi","dev_package","dev_views","stage","stage_plan","package","views","typed_sql",
+   "write_sources","adapt","bun_base","worker","load","check","valid","emit","bundle","restart"]
+
 def config(tmp: String, options: Options) -> IO(Unit):
   Options{+target, _, +csv} = options
   do IO<Unit>:
     Host.write(tmp ++ "/targets", Text.choose(String, String.eq(target, "both"), "js\nnative", target) ++ "\n")
     Lex.select(IO(Unit), String.is_empty(csv), _ => do IO<Unit>: return Unit{}, _ =>
-      Host.write(csv, "target,round,change,assets_ms,compile_ms,runtime_migration_ms,save_to_http_ms\n"))
+      Host.write(csv, "target,round,change,assets_ms,compile_ms,runtime_migration_ms,save_to_http_ms," ++ String.join(columns(),"_ms,") ++ "_ms\n"))
 
 def seed(+tmp: String) -> IO(Unit):
   +app = tmp ++ "/examples/canonical"
@@ -43,7 +49,7 @@ def seed(+tmp: String) -> IO(Unit):
     +projection : String <- Host.read(feed)
     F.edit(feed, projection, "FROM articles a JOIN users u ON u.id = a.author_id\n      WHERE (${tag}",
       "FROM (SELECT * FROM articles) a JOIN users u ON u.id = a.author_id\n      WHERE (${tag}")
-    Host.write(app ++ "/Migrations/007_benchmark.sql", "INSERT INTO users (email,password_hash) VALUES ('bench@example.test','unused');\nINSERT INTO articles (slug,title,body,author_id) SELECT 'probe','Benchmark','Initial body',id FROM users WHERE email = 'bench@example.test';\n")
+    Host.write(app ++ "/Migrations/008_benchmark.sql", "INSERT INTO users (email,password_hash) VALUES ('bench@example.test','unused');\nINSERT INTO articles (slug,title,body,author_id) SELECT 'probe','Benchmark','Initial body',id FROM users WHERE email = 'bench@example.test';\n")
 
 def probe_link() -> String:
   "<a href=\"/article/probe\">Benchmark</a>"
@@ -106,9 +112,9 @@ def change(+case_name: String, files: Files, +n: Nat) -> Edit:
     Edit{app ++ "/routes/healthz/get.bend", Probe.replace(controller, "Health200{\"ok\"}", "Health200{\"revision-\" ++ U32.show(U32.add(" ++ i ++ ", 100))}"),
       "/healthz", Page{"revision-" ++ Nat.show(Nat.add(n,100n))}, ""}, _ =>
     Lex.select(Edit, String.eq(case_name, "view"), _ =>
-      +heading = "<h1 class=\"italic\">Sign in " ++ tag ++ "</h1>"
-      Edit{app ++ "/routes/login/get.bend", Probe.replace(view, "<h1>Sign in</h1>", heading), "/login", Page{heading}, ""}, _ =>
-      +name = pad(Nat.add(n,6n),3n) ++ "_" ++ tag ++ ".sql"
+      +heading = "<h1 class=\"text-3xl font-semibold\">Sign in " ++ tag ++ "</h1>"
+      Edit{app ++ "/routes/login/get.bend", Probe.replace(view, "<h1 class=\"text-3xl font-semibold\">Sign in</h1>", heading), "/login", Page{heading}, ""}, _ =>
+      +name = pad(Nat.add(n,8n),3n) ++ "_" ++ tag ++ ".sql"
       Edit{app ++ "/Migrations/" ++ name, "ALTER TABLE articles ADD COLUMN " ++ tag ++ " text NOT NULL DEFAULT 'value_" ++ i ++ "';\n",
         "/", Column{tag, "value_" ++ i}, name}))
 
@@ -151,18 +157,29 @@ def phase(parts: List<&2, String>, tail: List<&2, Phase>) -> List<&2, Phase>:
     case _ <> name <> value <> Nil{}: Phase{name, Maybe.default(&2, Nat, Nat.read(value), 0n)} <> tail
     case _: Phase{"invalid",0n} <> tail
 
-def phases(lines: List<&2, String>) -> List<&2, Phase>:
+def phases(lines: List<&2, String>, +prefix: String) -> List<&2, Phase>:
   match lines:
     case Nil{}: []
     case +line <> rest:
-      +tail = phases(rest)
-      Lex.select(List<&2, Phase>, String.starts_with(line, "BENCH "), _ => phase(String.split(line, ' '), tail), _ => tail)
-
-type Row is Data:
-  Row{change: String, compile: Nat, http: Nat}
+      +tail = phases(rest,prefix)
+      Lex.select(List<&2, Phase>, String.starts_with(line,prefix), _ => phase(String.split(line, ' '), tail), _ => tail)
 
 def ms(+us: Nat) -> String:
   Nat.show(Nat.div(us, 1000n)) ++ "." ++ pad(Nat.mod(us,1000n), 3n)
+
+def timing(+name: String, values: List<&2,Phase>) -> String:
+  match values:
+    case Nil{}: ""
+    case Phase{key,us} <> rest:
+      Lex.select(String,String.eq(key,name),_ => ms(us),_ => timing(name,rest))
+
+def nested(names: List<&2,String>, +values: List<&2,Phase>) -> List<&2,String>:
+  match names:
+    case Nil{}: []
+    case name <> rest: timing(name,values) <> nested(rest,values)
+
+type Row is Data:
+  Row{change: String, compile: Nat, http: Nat}
 
 def append(path: String, row: String) -> IO(Unit):
   do IO<Unit>:
@@ -189,7 +206,8 @@ def record(xs: List<&2, Phase>, +log: String, +target: String, +round: Nat, +lab
         Probe.expect(String.eq(phase_name, target ++ "_entry") && String.contains(log, "Bwf typecheck: reused"), log)
         migrated : Nat <- migration(rest, name, log)
         Lex.select(IO(Unit), String.is_empty(csv), _ => do IO<Unit>: return Unit{}, _ =>
-          append(csv, String.join([target, Nat.show(round), label, ms(assets), ms(compiled), ms(migrated), ms(http)], ",")))
+          append(csv, String.join([target, Nat.show(round), label, ms(assets), ms(compiled), ms(migrated), ms(http)], ",") ++ "," ++
+            String.join(nested(columns(),phases(String.lines(log),"BWF-PHASE ")),",")))
         IO.print(target ++ " " ++ pad(round,2n) ++ " " ++ label ++ " compile " ++ ms(compiled) ++ " ms, save-to-HTTP " ++ ms(http) ++ " ms")
         return Row{label, compiled, http}
     case _: IO.die(Row, 1, "Missing benchmark phases: " ++ log)
@@ -197,7 +215,7 @@ def record(xs: List<&2, Phase>, +log: String, +target: String, +round: Nat, +lab
 def received(observed: Observation, edit: Edit, target: String, round: Nat, label: String, csv: String) -> IO(Row):
   Observed{http, +log} = observed
   Edit{_, _, _, _, name} = edit
-  record(phases(String.lines(log)), log, target, round, label, name, http, csv)
+  record(phases(String.lines(log),"BENCH "), log, target, round, label, name, http, csv)
 
 def cases(xs: List<&2, String>, +s: O.Server, +files: Files, +target: String, +round: Nat, +csv: String, rows: List<&2, Row>) -> IO(List<&2, Row>):
   match xs:
@@ -247,9 +265,10 @@ def median(+sorted: List<&2, Nat>, +n: Nat) -> Nat:
 def report(+rows: List<&2, Row>, +label: String, target: String) -> IO(Unit):
   +http = List.sort(~Nat, ~Nat.is_le, times(rows,label,False{}))
   +n = List.length(&2, Nat, http)
-  compile = List.sort(~Nat, ~Nat.is_le, times(rows,label,True{}))
+  +compile = List.sort(~Nat, ~Nat.is_le, times(rows,label,True{}))
+  +p95 = Nat.sub(Nat.div(Nat.add(Nat.mul(n,95n),99n),100n),1n)
   IO.print(target ++ " " ++ label ++ " n=" ++ Nat.show(n) ++ " median compile " ++ ms(median(compile,n)) ++ " ms, median HTTP " ++
-    ms(median(http,n)) ++ " ms [" ++ ms(at(http,0n)) ++ ", " ++ ms(at(http,Nat.sub(n,1n))) ++ "]")
+    ms(median(http,n)) ++ " ms, p95 compile " ++ ms(at(compile,p95)) ++ " ms, p95 HTTP " ++ ms(at(http,p95)) ++ " ms")
 
 def run(+s: O.Server, +tmp: String, +target: String, options: Options) -> IO(Unit):
   O.Server{+base, _, _, _} = s
@@ -260,11 +279,11 @@ def run(+s: O.Server, +tmp: String, +target: String, options: Options) -> IO(Uni
     _ : Observation <- await_response(s, 0n, "/", Page{probe_link()}, start, 1800000n)
     health : Maybe<&2, String> <- O.fetch(base, "/healthz")
     login : Maybe<&2, String> <- O.fetch(base, "/login")
-    Probe.expect(O.page(health, "/healthz", "ok") && O.page(login,"/login","<h1>Sign in</h1>"), "Unexpected initial Journal pages")
+    Probe.expect(O.page(health, "/healthz", "ok") && O.page(login,"/login","<h1 class=\"text-3xl font-semibold\">Sign in</h1>"), "Unexpected initial Journal pages")
     +controller : String <- Host.read(app ++ "/routes/healthz/get.bend")
     +view : String <- Host.read(app ++ "/routes/login/get.bend")
     Probe.expect(F.unique(F.after_first(controller,"Health200{\"ok\"}"),"Health200{\"ok\"}") &&
-      F.unique(F.after_first(view,"<h1>Sign in</h1>"),"<h1>Sign in</h1>"), "Missing benchmark fixture markers")
+      F.unique(F.after_first(view,"<h1 class=\"text-3xl font-semibold\">Sign in</h1>"),"<h1 class=\"text-3xl font-semibold\">Sign in</h1>"), "Missing benchmark fixture markers")
     +rows : List<&2, Row> <- rounds(n, 1n, s, Files{tmp,controller,view}, target, csv, [])
     report(rows, "controller", target)
     report(rows, "view", target)

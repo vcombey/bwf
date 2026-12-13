@@ -5,6 +5,26 @@ BWF_FRAMEWORK_ROOT=$root
 export BWF_FRAMEWORK_ROOT
 tool=$1
 shift
+# DevSession resolves these at startup. Skip hashing the pinned compiler
+# again on each save, but use normal resolution if a binary disappeared.
+case "$tool" in
+    Compiler) pinned=${BWF_DEV_COMPILER:-} ;;
+    JsBuild) pinned=${BWF_DEV_JS_BUILD:-} ;;
+    *) pinned=
+       for binary in ${BWF_DEV_TOOLS:-}; do
+           case "$binary" in
+               *[!A-Za-z0-9-]*) continue ;;
+               "$tool-"*) pinned=$root/.bwf/tools/$binary ;;
+           esac
+       done ;;
+esac
+case "$pinned" in
+    "$root/.bwf/tools/$tool-"*)
+        if [ -x "$pinned" ]; then
+            if [ "$#" -eq 1 ] && [ "$1" = --binary ]; then printf '%s\n' "$pinned"; else exec "$pinned" "$@"; fi
+            exit 0
+        fi ;;
+esac
 case "$tool" in
     HttpSmoke|JournalSmoke|IhpSql|IhpSuite|I18n|OpenApiTests|OpenApiFuzz|OpenApiCorpus|FrameworkPackage|DevReload|DevTypecheck|SqlModels|TypedSqlChecks|NativeCache) source="$root/tests/$tool" ;;
     *) source="$root/scripts/$tool" ;;
@@ -57,10 +77,18 @@ fingerprint() {
     uname -sm
     if [ "$backend" = bun ]; then printf '%s\n' bun; fi
     sha256 < "$compiler"
-    printf '%s\n' "$dependencies" | LC_ALL=C sort | while IFS= read -r path; do
-        printf '%s\n' "$path"
-        sha256 < "$path" || exit 1
-    done
+    # Hash the import closure in one process. Keep the original key format so
+    # existing tool binaries remain usable. Paths are relative to the checkout.
+    set --
+    while IFS= read -r path; do set -- "$@" "$path"; done <<EOF
+$(printf '%s\n' "$dependencies" | LC_ALL=C sort)
+EOF
+    if command -v sha256sum >/dev/null 2>&1; then
+        sums=$(sha256sum -- "$@") || return 1
+    else
+        sums=$(shasum -a 256 -- "$@") || return 1
+    fi
+    printf '%s\n' "$sums" | awk '{print substr($0,67); print substr($0,1,64) "  -"}'
 }
 inputs=$(fingerprint)
 key=$(printf '%s\n' "$inputs" | sha256)
@@ -90,6 +118,10 @@ if [ ! -x "$runner" ]; then
         cd "$caller"
         exec "$root/scripts/bend-tool" "$tool" "$@"
     fi
+fi
+# Only the worker provides a per-build, private resolution log.
+if [ -n "${BWF_DEV_TOOL_RECORD:-}" ] && [ -f "$BWF_DEV_TOOL_RECORD" ]; then
+    printf '%s\n' "${runner##*/}" >> "$BWF_DEV_TOOL_RECORD"
 fi
 if [ "$#" -eq 1 ] && [ "$1" = --binary ]; then
     printf '%s\n' "$runner"

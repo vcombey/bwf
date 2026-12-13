@@ -1,4 +1,5 @@
 import Base
+import ./Embedded.bend as Embedded
 import ./Parameters.bend as Params
 import ./Routes.bend as Routes
 import ./Enums.bend as Enums
@@ -137,7 +138,7 @@ def mcp_bindings(tools: List<&2, String>, title: String, version: String) -> Str
     case Nil{}: ""
     case items:
       "\n\ndef mount_mcp(~handler: @op: Operation -> Handler(op)) -> Router.Endpoint:\n  Mcp.endpoint(" ++
-        "[" ++ String.join(items, ",\n    ") ++ "], " ++ String.quote(title) ++ ", " ++ String.quote(version) ++ ")"
+        "[" ++ String.join(items, ",\n    ") ++ "], " ++ title ++ ", " ++ version ++ ")"
 
 def bindings(+ops: List<&2, Operation>, title: String, version: String) -> String:
   match ops:
@@ -164,7 +165,7 @@ def nonempty(values: List<&2, String>) -> List<&2, String>:
     case SNil{} <> rest: nonempty(rest)
     case s <> rest: s <> nonempty(rest)
 
-def body(input: List<&2, Json.Json>) -> Result<&2, &2, String, String>:
+def body(input: List<&2, Json.Json>, +split: Bool) -> Result<&2, &2, String, String>:
   match input:
     case Json.Arr{definitions} <> Json.Arr{forms} <> Json.Arr{actions} <> Json.Arr{families} <> Json.Boolean{redirects} <> Json.Str{title} <> Json.Str{version} <> Nil{}:
       do Result<&2, &2, String, String>:
@@ -172,14 +173,9 @@ def body(input: List<&2, Json.Json>) -> Result<&2, &2, String, String>:
         +ops : List<&2, Operation> <- operations(actions)
         targets : String <- destinations(ops, redirects)
         return String.join(nonempty([String.join(Doc.strings(definitions), "\n\n"), String.join(named, "\n\n"),
-          String.join(collect(ops, Source{}), "\n\n"), targets, String.join(Doc.strings(families), "\n\n"), bindings(ops, title, version)]), "\n\n")
+          String.join(collect(ops, Source{}), "\n\n"), targets, String.join(Doc.strings(families), "\n\n"), bindings(ops, Text.choose(String,split,"BwfDocument.title()",String.quote(title)),
+            Text.choose(String,split,"BwfDocument.version()",String.quote(version)))]), "\n\n")
     case _: Fail{"Invalid OpenAPI module descriptor"}
-
-@unsafe
-def pieces(+document: String) -> List<&2, String>:
-  match document:
-    case SNil{}: []
-    case _: String.quote(String.take(document, 256n)) <> pieces(String.drop(document, 256n))
 
 def imports(items: List<&2, Json.Json>) -> List<&2, String>:
   match items:
@@ -193,13 +189,13 @@ def source_lines(source: String, line: String, lines: List<&2, String>) -> List<
     case SCon{'\n', rest}: source_lines(rest, "", String.reverse(line) <> lines)
     case SCon{head, rest}: source_lines(rest, SCon{head, line}, lines)
 
-def source(input: List<&2, Json.Json>) -> Result<&2, &2, String, String>:
+def source(input: List<&2, Json.Json>, +split: Bool) -> Result<&2, &2, String, String>:
   match input:
     case Json.Arr{modules} <> Json.Str{document} <> Json.Arr{enums} <> rest:
       do Result<&2, &2, String, String>:
-        +generated : String <- body(rest)
+        +generated : String <- body(rest,split)
         types : List<&2, String> <- Enums.checked(Enums.scanned(source_lines(generated, "", []), False{}, [], []), enums)
-        embedded : String = "def document_json() -> String:\n  String.join([" ++ String.join(pieces(document), ",\n    ") ++ "], \"\")"
+        embedded : String = Lex.select(String,split,_ => "def document_json() -> String:\n  BwfDocument.document_json()",_ => Embedded.function(document))
         return "import Base\n" ++ String.join(nonempty([String.join(imports(modules), "\n\n"), embedded,
           String.join(types, "\n\n"), generated]), "\n\n") ++ "\n"
     case _: Fail{"Invalid OpenAPI module descriptor"}

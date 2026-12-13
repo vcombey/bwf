@@ -6,7 +6,13 @@
 #include <time.h>
 
 extern char **environ;
+extern void bwf_wait_for_edit(void);
 static pid_t server_pid;
+
+static Term wait_for_edit_run(Env e, Term *fields, IoWork *w) {
+  bwf_wait_for_edit();
+  return term_pak(CID(Unit), 0);
+}
 
 static pid_t reap_server(int *status, int flags) {
   pid_t result;
@@ -18,9 +24,12 @@ static void stop_server(void) {
   if (server_pid <= 0) return;
   kill(server_pid, SIGTERM);
   int status;
-  for (int attempt = 0; attempt < 60; ++attempt) {
+  // Reap fast exits promptly while preserving the three-second grace period.
+  for (int elapsed = 0; elapsed < 3000; ) {
     if (reap_server(&status, WNOHANG) != 0) { server_pid = 0; return; }
-    nanosleep(&(struct timespec){0, 50000000}, NULL);
+    int delay = elapsed < 50 ? 2 : 50;
+    nanosleep(&(struct timespec){0, delay * 1000000L}, NULL);
+    elapsed += delay;
   }
   kill(server_pid, SIGKILL);
   reap_server(&status, 0);
@@ -68,4 +77,5 @@ static void __attribute__((constructor)) register_dev_server(void) {
   atexit(stop_server);
   io_eff(CID(restart_server), restart_server_run);
   io_eff(CID(monitor_server), monitor_server_run);
+  io_eff(CID(wait_for_edit), wait_for_edit_run);
 }

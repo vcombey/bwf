@@ -67,7 +67,7 @@ def check_watch(+cli: String, +entry: String, +source: String) -> IO(Unit):
     Host.write(entry, source)
     Host.command(cli, ["test", "--entry", entry])
     watch_rejected(cli, entry, Probe.replace(source, "Db.change.AuditPerson{_}", "Db.change.User{_}"), "constructor of")
-    watch_rejected(cli, entry, Probe.replace(source, "    case Inr{Db.change.AuditPerson{_}}: False{}\n", ""), "cases for Inr")
+    watch_rejected(cli, entry, Probe.replace(source, "    case Inr{Db.change.AuditPerson{_}}: False{}\n", ""), "doesn't cover Inr")
     watch_rejected(cli, entry, Probe.replace(source, "Db.watch(tables(),", "Db.watch([Db.table.Article{}],"), "expected")
     watch_rejected(cli, entry, Probe.replace(source, "Db.table.AuditEvent{}, Db.table.AuditEventsRecent{}", "Db.table.AuditEventsRecent{}, Db.table.AuditEvent{}"), "expected")
     watch_rejected(cli, entry, Probe.replace(source, "Db.table.AuditEvent{}, Db.table.AuditEventsRecent{}", "Db.table.AuditEvent{}"), "expected")
@@ -81,6 +81,7 @@ def check(+root: String, +scratch: String) -> IO(Unit):
   do IO<Unit>:
     Host.command("mkdir", ["-p", migrations, scratch ++ "/.bwf"])
     Host.command("cp", ["-R", root ++ "/scripts", root ++ "/src", root ++ "/libs", scratch])
+    Host.command("ln", ["-s", root ++ "/node_modules", scratch ++ "/node_modules"])
     Host.command("ln", ["-s", root ++ "/.bwf/tools", scratch ++ "/.bwf/tools"])
     Host.command("ln", ["-s", root ++ "/.bwf/toolchains", scratch ++ "/.bwf/toolchains"])
     Host.command("cp", ["-R", root ++ "/examples/canonical/Migrations/.", migrations])

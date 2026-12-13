@@ -1,4 +1,5 @@
 import Base
+import ./Cache.bend as Cache
 import ./Postgres.bend as Pg
 import ./Infer.bend as Infer
 import ./Tree.bend as Tree
@@ -362,9 +363,9 @@ def lower_loop(step: Lower.Step, +ctx: Lower.Context, +version: U32) -> IO(Reply
     case Lower.Finished{value}:
       do IO<Reply>:
         return Done{value}
-    case Lower.Generate{query,next,scope,name,record,at,args}:
+    case Lower.Generate{+query,next,scope,name,record,at,args}:
       do IO<Reply>:
-        result : BuildResult <- compile_query(query, version)
+        result : BuildResult <- Cache.lookup(ctx,query,version,_ => compile_query(query,version))
         lower_loop(continue_lower(result,ctx,next,scope,name,record,at,args),ctx,version)
 
 def continue_lower(result: BuildResult, +ctx: Lower.Context, state: Lower.State, scope: String, name: String,

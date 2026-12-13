@@ -110,17 +110,3 @@ def syntax(all: List<&2,FileInfo>, +generated: Json.Json, out: Doc.Fields) -> Js
     case Nil{}: Json.Obj{out}
     case FileInfo{+path,_,masked,_,_,_} <> tail:
       syntax(tail,generated,(path,Maybe.default(&2,Json.Json,Json.field(generated,path),Json.Str{masked})) <> out)
-
-def first(parts: String & String) -> String:
-  (name,_) = parts
-  name
-
-def declarations(blocks: List<&2,Json.Json>, +imports: Json.Json, +sources: Json.Json, +fields: Doc.Fields) -> Json.Json:
-  match blocks:
-    case Nil{}: Json.Obj{fields}
-    case Json.Str{+name} <> rest:
-      +alias = first(Text.split_first(name,'.'))
-      +path = Doc.text(Doc.get(imports,alias))
-      declarations(rest,imports,sources,Lex.select(Doc.Fields,String.contains(name,".") && Bool.not(String.is_empty(path)),
-        _ => Doc.put(fields,alias,Doc.get(sources,path)),_ => fields))
-    case _ <> rest: declarations(rest,imports,sources,fields)

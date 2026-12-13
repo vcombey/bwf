@@ -52,8 +52,8 @@ def checked(+row: Json.Json) -> IO(String):
   +count = number(Doc.get(row,"framework"))
   state = Text.choose(String,String.eq(count,"0"),"uncached",Text.choose(String,Doc.truth(Doc.get(row,"hit")),"reused","primed"))
   do IO<String>:
-    Lex.select(IO(Unit),String.is_empty(err),_ => IO.print("Bwf typecheck: " ++ state ++ " " ++ count ++ " Base/Bwf declarations; checked " ++
-      number(Doc.get(row,"checked")) ++ " declarations in " ++ number(Doc.get(row,"checkMs")) ++ " ms"),_ => do IO<Unit>: return Unit{})
+    Lex.select(IO(Unit),String.is_empty(err) && Bool.not(Doc.truth(Doc.get(row,"prepared"))),_ => IO.print("Bwf typecheck: " ++ state ++ " " ++ count ++ " Base/Bwf declarations; checked " ++
+      number(Doc.get(row,"checked")) ++ " declarations in " ++ number(Doc.get(row,"checkMs")) ++ " ms; reused " ++ number(Doc.get(row,"application")) ++ " application declarations"),_ => do IO<Unit>: return Unit{})
     return Json.quote(err)
 
 @unsafe

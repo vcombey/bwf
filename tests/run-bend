@@ -41,6 +41,8 @@ cleanup() {
 start_fixture() {
     (
         cd "$fixture"
+        BWF_PORT=$(cat port)
+        export BWF_PORT
         set -- dev
         while IFS= read -r flag; do set -- "$@" "$flag"; done < flags
         exec scripts/bwf "$@"

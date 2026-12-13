@@ -1,4 +1,5 @@
 import Base
+import ../Tooling/Profile.bend as Profile
 import ./Bridge.bend as Bridge
 import ../Tooling/Checker.bend as Checker
 import ../Tooling/Hash.bend as Hash
@@ -77,12 +78,19 @@ def emit(+compiler: String, +mode: String, +file: String, +dest: String, +locati
       emitted(reply,locations),_ =>
     command(compiler,args(mode,file,dest),locations))
 
-def js(+root: String, mode: String, source: String, +out: String, tmp: String, loc: Json.Json) -> IO(Unit):
+def js(+root: String, +mode: String, source: String, +out: String, tmp: String, loc: Json.Json) -> IO(Unit):
   +target = tmp ++ Text.choose(String,String.ends_with(out,".mjs"),"/app.mjs","/app.js")
   do IO<Unit>:
-    compiler : String <- Host.run(root ++ "/scripts/bend-tool",["Dialect","bun-base",root ++ "/.bwf/toolchains/2.0.41/bin/bend","2.0.41"])
+    tick : Nat <- Profile.start()
+    # A cached session has already resolved and loaded the compiler.
+    compiler : String <- Lex.select(IO(String),String.eq(mode,"cached-development"),_ => do IO<String>: return "",_ =>
+      Host.run(root ++ "/scripts/bend-tool",["Dialect","bun-base",root ++ "/.bwf/toolchains/2.0.41/bin/bend","2.0.41"]))
+    dialect : Nat <- Profile.mark(tick,"bun_base")
     emit(String.trim(compiler),mode,source,target,loc)
+    emitted_at : Nat <- Profile.mark(dialect,"worker")
     Host.command(root ++ "/scripts/bend-tool",["JsBuild",root,target,out])
+    _ : Nat <- Profile.mark(emitted_at,"bundle")
+    return Unit{}
 
 def maybe_output(reply: U32 & (String & String)) -> String:
   match reply:

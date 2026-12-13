@@ -25,9 +25,9 @@ def start(+root: String) -> IO(S.State):
     c : C.Channel <- C.spawn([code,"--worker"])
     return S.State{g,c,[]}
 
-def clean(state: S.State) -> S.State:
+def clean(state: S.State, split: Bool) -> S.State:
   S.State{g,c,_} = state
-  S.State{g,c,[]}
+  S.State{g,c,[("splitDocument",Json.Boolean{split})]}
 
 def close(state: S.State) -> IO(Unit):
   S.State{g,c,_} = state
@@ -119,7 +119,8 @@ def stage(rows: Doc.Fields, state: S.State, +root: String, +tmp: String, sources
     case (+path,Json.Arr{Json.Str{text} <> imports <> Nil{}}) <> rest:
       do IO<Unit>:
         doc : Json.Json <- document(root,tmp ++ "/openapi-input",path,text)
-        answer : S.State & S.ResultOf(Json.Json) <- S.Job.run(Json.Json,compile_doc(doc,imports),clean(state))
+        split : Bool <- Host.is_file(tmp ++ "/split-document")
+        answer : S.State & S.ResultOf(Json.Json) <- S.Job.run(Json.Json,compile_doc(doc,imports),clean(state,split))
         staged(answer,path,rest,root,tmp,sources,forms)
     case _: IO.die(Unit,1,"Invalid OpenAPI source manifest")
 
@@ -196,7 +197,7 @@ def serve(input: W.Line, state: S.State) -> IO(Unit):
         close(state)
     case (file,Some{cmd}):
       do IO<Unit>:
-        result : S.State & S.ResultOf(Json.Json) <- S.Job.run(Json.Json,dispatch(cmd),clean(state))
+        result : S.State & S.ResultOf(Json.Json) <- S.Job.run(Json.Json,dispatch(cmd),clean(state,False{}))
         resume(result,file)
 
 def resume(result: S.State & S.ResultOf(Json.Json), file: File) -> IO(Unit):

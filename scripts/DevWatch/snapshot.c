@@ -1,5 +1,66 @@
 #include <dirent.h>
+#include <poll.h>
 #include <sys/stat.h>
+
+// Notifications are hints. The snapshot remains authoritative, including on
+// overflow, atomic replacement, missing paths and descriptor exhaustion.
+#ifdef __linux__
+#include <sys/inotify.h>
+static int changes_fd = -1;
+static void subscribe_path(const char *path) {
+  if (changes_fd < 0) changes_fd = inotify_init1(IN_NONBLOCK | IN_CLOEXEC);
+  if (changes_fd >= 0)
+    inotify_add_watch(changes_fd, path, IN_CLOSE_WRITE | IN_ATTRIB | IN_CREATE |
+      IN_DELETE | IN_MOVED_FROM | IN_MOVED_TO | IN_MOVE_SELF | IN_DELETE_SELF);
+}
+#elif defined(__APPLE__)
+#include <sys/event.h>
+#include <sys/resource.h>
+static int changes_fd = -1;
+static int subscriptions[512];
+static size_t subscribed;
+static void subscribe_path(const char *path) {
+  static size_t limit = sizeof(subscriptions) / sizeof(*subscriptions);
+  if (changes_fd < 0) {
+    struct rlimit fds;
+    if (!getrlimit(RLIMIT_NOFILE, &fds) && fds.rlim_cur / 2 < limit) limit = fds.rlim_cur / 2;
+    changes_fd = kqueue();
+    if (changes_fd < 0) return;
+    fcntl(changes_fd, F_SETFD, FD_CLOEXEC);
+  }
+  if (subscribed >= limit) return;
+  int fd = open(path, O_EVTONLY | O_CLOEXEC);
+  if (fd < 0) return;
+  struct kevent event;
+  EV_SET(&event, fd, EVFILT_VNODE, EV_ADD | EV_CLEAR,
+    NOTE_WRITE | NOTE_DELETE | NOTE_RENAME | NOTE_ATTRIB | NOTE_REVOKE, 0, NULL);
+  if (kevent(changes_fd, &event, 1, NULL, 0, NULL) == 0) subscriptions[subscribed++] = fd;
+  else close(fd);
+}
+#else
+static int changes_fd = -1;
+static void subscribe_path(const char *path) {}
+#endif
+
+static bool watching, armed;
+void bwf_wait_for_edit(void) {
+  // Plain snapshot consumers (including NativeBuild) never need descriptors.
+  if (!watching) {
+    watching = true;
+    armed = false;
+    return;
+  }
+  struct pollfd fds[] = {{changes_fd, POLLIN, 0}, {STDIN_FILENO, POLLIN, 0}};
+  if (poll(fds, 2, 50) > 0 && fds[0].revents) {
+    // Rebuild subscriptions from the next traversal, dropping moved files.
+    close(changes_fd);
+    changes_fd = -1;
+#ifdef __APPLE__
+    while (subscribed) close(subscriptions[--subscribed]);
+#endif
+    armed = false;
+  }
+}
 
 static Term bwf_stamp(Env e, const char *path, const struct stat *info, Term stamps) {
 #ifdef __APPLE__
@@ -18,6 +79,7 @@ static Term bwf_stamp(Env e, const char *path, const struct stat *info, Term sta
 static Term bwf_walk(Env e, const char *path, Term stamps, bool recursive) {
   struct stat info;
   if (lstat(path, &info) != 0) return stamps;
+  if (watching && !armed && (S_ISDIR(info.st_mode) || S_ISREG(info.st_mode))) subscribe_path(path);
   if (S_ISLNK(info.st_mode)) {
     return stat(path, &info) == 0 && S_ISREG(info.st_mode) ? bwf_stamp(e, path, &info, stamps) : stamps;
   }
@@ -55,6 +117,7 @@ Term read_paths_run(Env e, Term *fields, IoWork *w) {
     free(path);
     paths = pair[1];
   }
+  armed = true;
   return stamps;
 }
 

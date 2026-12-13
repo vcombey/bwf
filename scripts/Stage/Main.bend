@@ -1,6 +1,9 @@
 import Base
+import ../Tooling/Profile.bend as Profile
 import ../Tooling/Binary.bend as Binary
+import ../Tooling/Hash.bend as Hash
 import ./Sources.bend as S
+import ./Projections.bend as Projections
 import ./Dialect.bend as Dialect
 import ../Tooling/JsonFile.bend as JF
 import ../Tooling/Document.bend as Doc
@@ -49,24 +52,23 @@ def masked_queries(queries: SqlParser.Queries, source: String, fallback: String)
 def masked_syntax(+source: String, fallback: String) -> String:
   masked_queries(SqlParser.source_scan(source, Lex.Cursor{source, 0n}, []), source, fallback)
 
-def lower(files: List<&2,S.FileInfo>, +layout: Layout, +sources: Json.Json, +models: Json.Json, pending: Prepared) -> Db.Session<Prepared>:
+def lower(files: List<&2,S.FileInfo>, +layout: Layout, +sources: Json.Json, +models: Json.Json, pending: Prepared, cache: Projections.Cache) -> Db.Session<Prepared>:
   match files:
     case Nil{}: Db.Session.pure(Prepared,pending)
-    case S.FileInfo{_,_,_,Nil{},_,_} <> rest: lower(rest,layout,sources,models,pending)
+    case S.FileInfo{_,_,_,Nil{},_,_} <> rest: lower(rest,layout,sources,models,pending,cache)
     case S.FileInfo{+path,text,+syntax,+blocks,+imports,names} <> rest:
       Layout{project,dir,base,libs,+generated,_} = layout
       +parent = Host.parent(S.staged(dir,base,path))
       +found = Json.field(generated,path)
       +body = Doc.text(Maybe.default(&2,Json.Json,found,Json.Str{text}))
       +clean = Lex.select(String,Maybe.is_some(&2,Json.Json,found),_ => masked_syntax(body,syntax),_ => syntax)
+      +prepared = Projections.records(blocks,Projections.Input{clean,imports,sources,models,names},cache,[])
       request : Json.Json = Json.Obj{[("path",Json.Str{path}),("source",Json.Str{body}),("syntax",Json.Str{clean}),("root",Json.Str{project}),
-        ("directory",Json.Str{parent}),("libs",Json.Str{libs}),("records",Json.Arr{blocks}),("modelAliases",Json.Arr{names}),("models",models),
-        ("modules",S.declarations(blocks,imports,sources,[])),("aliases",imports)]}
+        ("directory",Json.Str{parent}),("libs",Json.Str{libs}),("projections",Projections.values(prepared)),("aliases",imports)]}
       do Db.Session<Prepared>:
-        Db.lift(Unit,Host.command("mkdir",["-p","--",parent]))
         result : Json.Json <- Db.ask([Json.Str{"stage"},request])
         next : Prepared <- Db.lift(Prepared,add(result,path,pending))
-        lower(rest,layout,sources,models,next)
+        lower(rest,layout,sources,models,next,Projections.next(prepared))
 
 def model_file(libs: String) -> String:
   libs ++ "/sql/BwfGeneratedModels.bend"
@@ -100,27 +102,35 @@ def completed(reply: Channel.Channel & Prepared) -> IO(Prepared):
     Channel.close(worker)
     return state
 
-def prepare(+files: List<&2,S.FileInfo>, +layout: Layout, tool: String, sources: Json.Json) -> IO(Prepared):
+def remaining(files: List<&2,S.FileInfo>, +cached: Json.Json) -> List<&2,S.FileInfo>:
+  match files:
+    case Nil{}: []
+    case +file <> rest:
+      S.FileInfo{path,_,_,_,_,_} = file
+      +tail = remaining(rest,cached)
+      Text.choose(List<&2,S.FileInfo>,Doc.exists(Doc.get(cached,path)),tail,file <> tail)
+
+def prepare(+files: List<&2,S.FileInfo>, +layout: Layout, tool: String, sources: Json.Json, +initial: Prepared) -> IO(Prepared):
   Layout{_,_,_,libs,_,_} = layout
+  Prepared{cached,_} = initial
   action : Db.Session<Prepared> = do Db.Session<Prepared>:
     _ : Json.Json <- Db.ask([Json.Str{"exec"},Json.Str{"set standard_conforming_strings = on"}])
     fields : Json.Json <- catalog(required(files,False{}),libs)
-    lower(files,layout,sources,fields,Prepared{[],[]})
+    lower(remaining(files,Json.Obj{cached}),layout,sources,fields,initial,Projections.Cache{[],[]})
   do IO<Prepared>:
     url : String <- Host.environment("DATABASE_URL","")
     worker : Channel.Channel <- Db.open(tool,url)
     reply : Channel.Channel & Prepared <- Db.Session.run(Prepared,action,worker)
     completed(reply)
 
-def success(result: U32 & (String & String)) -> Bool:
-  match result:
-    case (0,_): True{}
-    case _: False{}
-
 def directory(path: String) -> IO(Bool):
-  do IO<Bool>:
-    status : U32 & (String & String) <- IO.try(U32 & (String & String), Process.run("test",["-d",path],"",1024,10000))
-    return success(status)
+  import "./directory.c"
+
+def parents(files: List<&2,S.FileInfo>, +dir: String, +base: String) -> List<&2,String>:
+  match files:
+    case Nil{}: []
+    case S.FileInfo{path,_,_,_,_,_} <> rest:
+      Host.parent(S.staged(dir,base,path)) <> parents(rest,dir,base)
 
 def effects(+folder: String, +target: String) -> IO(Unit):
   +source = folder ++ "/effs"
@@ -183,7 +193,6 @@ def write(files: List<&2,S.FileInfo>, +layout: Layout, +lowered: Json.Json, +ass
       do IO<Unit>:
         exists : Bool <- Host.is_file(target)
         Lex.select(IO(Unit),exists,_ => IO.die(Unit,1,"Multiple sources produce " ++ S.output(path)),_ => do IO<Unit>: return Unit{})
-        Host.command("mkdir",["-p","--",parent])
         +code : String <- Lex.select(IO(String),String.ends_with(path,".css"),_ => stylesheet(asset,path),_ =>
           bend_urls(path,
             Doc.text(Maybe.default(&2,Json.Json,sql_file,
@@ -237,12 +246,37 @@ def artifacts(+root: String, +tmp: String, files: List<&2,S.FileInfo>) -> IO(Jso
     +views : Json.Json <- JF.read(tmp ++ "/views")
     +contracts : Bool <- Host.is_file(tmp ++ "/generated")
     source : Json.Json <- Lex.select(IO(Json.Json),contracts,_ => JF.read(tmp ++ "/generated"),_ => do IO<Json.Json>: return Json.Null{})
-    rendered : Json.Json <- render(views,root,tmp,contracts)
+    ready : Bool <- Host.is_file(tmp ++ "/rendered")
+    rendered : Json.Json <- Lex.select(IO(Json.Json),ready,_ => JF.read(tmp ++ "/rendered"),_ => render(views,root,tmp,contracts))
     result : Doc.Fields <- catalogs(files,root,union(rendered,union(source,[])))
     return Json.Obj{result}
 
+# The worker may restore a complete successful lowering before dialect
+# adaptation. Its modules are relative to the stage, positions to the source.
+def restored(data: Json.Json) -> IO(Prepared):
+  match data:
+    case Json.Arr{Json.Obj{sources} <> Json.Obj{positions} <> Nil{}}:
+      do IO<Prepared>: return Prepared{sources,positions}
+    case _: IO.die(Prepared,1,"Invalid development SQL snapshot")
+
+def snapshot(result: Prepared, +tmp: String, dir: String) -> IO(Prepared):
+  Prepared{+sources,+positions} = result
+  do IO<Prepared>:
+    requested : Bool <- Host.is_file(tmp ++ "/save-sql")
+    Lex.select(IO(Unit),requested,_ =>
+      do IO<Unit>:
+        Host.command("cp",["-R","--",dir,tmp ++ "/sql-modules"])
+        JF.write(tmp ++ "/lowered",Json.Arr{[Json.Obj{sources},Json.Obj{positions}]}),_ => do IO<Unit>: return Unit{})
+    return Prepared{sources,positions}
+
+def has_css(files: List<&2,S.FileInfo>) -> Bool:
+  match files:
+    case Nil{}: False{}
+    case S.FileInfo{path,_,_,_,_,_} <> rest: String.ends_with(path,".css") || has_css(rest)
+
 def planned(+tmp: String) -> IO(Unit):
   do IO<Unit>:
+    t0 : Nat <- Profile.start()
     +input : Json.Json <- JF.read(tmp ++ "/plan")
     +root : String = Dialect.text(input,"project")
     +dir : String = Dialect.text(input,"stage")
@@ -250,20 +284,39 @@ def planned(+tmp: String) -> IO(Unit):
     +all : List<&2,S.FileInfo> <- S.files(Doc.items(Doc.get(input,"files")))
     +dialect : String <- Lex.select(IO(String),Doc.truth(Doc.get(input,"modern")) || Bool.not(String.is_empty(Dialect.text(input,"store"))),
       _ => Binary.path(root,"Dialect"),_ => do IO<String>: return "")
-    pack : Json.Json <- Dialect.package(input,dialect)
+    t1 : Nat <- Profile.mark(t0,"stage_plan")
+    ready : Bool <- Host.is_file(tmp ++ "/package")
+    pack : Json.Json <- Lex.select(IO(Json.Json),ready,_ => JF.read(tmp ++ "/package"),_ => Dialect.package(input,dialect))
     +pkg : Json.Json = Dialect.selection(all,root,Dialect.text(input,"entry"),pack,[])
     +files : List<&2,S.FileInfo> = local(all,pkg)
+    Host.command("mkdir","-p" <> "--" <> dir <> Hash.argv(parents(files,dir,base)))
+    t2 : Nat <- Profile.mark(t1,"package")
     +generated : Json.Json <- artifacts(root,tmp,files)
     has_forms : Bool <- Host.is_file(tmp ++ "/forms")
     forms : Json.Json <- Lex.select(IO(Json.Json),has_forms,_ => JF.read(tmp ++ "/forms"),_ => do IO<Json.Json>: return Json.Null{})
     +layout : Layout = Layout{root,dir,base,S.staged(dir,base,root ++ "/libs"),generated,forms}
-    state : Prepared <- Lex.select(IO(Prepared),required(files,True{}),_ =>
+    t3 : Nat <- Profile.mark(t2,"views")
+    reuse : Bool <- Host.is_file(tmp ++ "/lowered")
+    state : Prepared <- Lex.select(IO(Prepared),reuse,_ =>
+      do IO<Prepared>:
+        data : Json.Json <- JF.read(tmp ++ "/lowered")
+        restored(data),_ => Lex.select(IO(Prepared),required(files,True{}),_ =>
       do IO<Prepared>:
         meta : String <- Binary.path(root,"SqlMetadata")
-        prepare(files,layout,meta,S.syntax(all,generated,[])),_ => do IO<Prepared>: return Prepared{[],[]})
-    asset : String <- Binary.path(root,"Assets")
+        partial : Bool <- Host.is_file(tmp ++ "/partial")
+        prior : Prepared <- Lex.select(IO(Prepared),partial,_ =>
+          do IO<Prepared>:
+            data : Json.Json <- JF.read(tmp ++ "/partial")
+            restored(data),_ => do IO<Prepared>: return Prepared{[],[]})
+        done : Prepared <- prepare(files,layout,meta,S.syntax(all,generated,[]),prior)
+        snapshot(done,tmp,dir),_ => do IO<Prepared>: return Prepared{[],[]}))
+    t4 : Nat <- Profile.mark(t3,"typed_sql")
+    asset : String <- Lex.select(IO(String),has_css(files),_ => Binary.path(root,"Assets"),_ => do IO<String>: return "")
     finish(state,files,layout,asset)
+    t5 : Nat <- Profile.mark(t4,"write_sources")
     Dialect.adapt(input,all,pkg,tmp,dialect)
+    _ : Nat <- Profile.mark(t5,"adapt")
+    return Unit{}
 
 def run(args: List<String>) -> IO(Unit):
   match args:

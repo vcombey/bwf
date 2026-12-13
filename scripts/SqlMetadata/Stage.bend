@@ -1,14 +1,12 @@
 import Base
+import ../../libs/http/Text.bend as Text
 import ./Lower.bend as Lower
-import ./Projection.bend as Projection
 import ../SqlSyntax/Declarations.bend as D
-import ../SqlSyntax/Graph.bend as Graph
 import ../Tooling/Document.bend as Doc
 import ../Tooling/Hash.bend as Hash
 import ../Tooling/Host.bend as Host
 import ../Tooling/Paths.bend as Paths
 import ../Tooling/Syntax.bend as Lex
-import ../../libs/http/Text.bend as Text
 import ../../libs/json/Json.bend as Json
 
 def Fields() -> Data:
@@ -19,35 +17,6 @@ def Reply() -> Type:
 
 def get(+input: Json.Json, name: String) -> String:
   Doc.text(Doc.get(input, name))
-
-def model(maybe: Maybe<&2, Json.Json>, +name: String) -> Json.Json:
-  match maybe:
-    case Some{fields}: Json.Arr{[Json.Str{name}, fields]}
-    case None{}: Json.Str{"Unknown Bwf.Db model " ++ name ++ " in the migrated database"}
-
-def definition(+record: Json.Json, name: String) -> Json.Json:
-  match record:
-    case Json.Arr{_}: record
-    case _: Json.Str{"SQL record " ++ name ++ " must be a non-generic Bend Data type with one named-field constructor"}
-
-def declared(mod: Maybe<&2, Json.Json>, source: String, +name: String, alias: String, member: String, openapi: Bool) -> Json.Json:
-  match mod:
-    case Some{Json.Str{text}}: definition(Projection.local(text, member, alias ++ ".", openapi), name)
-    case _: definition(Projection.local(source, name, "", False{}), name)
-
-def resolve(parts: String & String, +name: String, +input: Json.Json) -> Json.Json:
-  (+alias, +member) = parts
-  +qualified = Bool.not(String.is_empty(member))
-  Lex.select(Json.Json, qualified && Doc.contains(Doc.items(Doc.get(input, "modelAliases")), alias),
-    _ => model(Json.field(Doc.get(input, "models"), member), name),
-    _ => declared(Text.choose(Maybe<&2, Json.Json>, qualified, Json.field(Doc.get(input, "modules"), alias), None{}),
-      get(input, "syntax"), name, alias, member, Graph.contract(get(Doc.get(input, "aliases"), alias))))
-
-def records(xs: List<&2, Json.Json>, +input: Json.Json) -> Fields:
-  match xs:
-    case Nil{}: []
-    case Json.Str{+name} <> rest: (name, resolve(Text.split_first(name, '.'), name, input)) <> records(rest, input)
-    case _ <> rest: records(rest, input)
 
 def sessions(xs: Fields, +sql: String) -> List<&2, Json.Json>:
   match xs:
@@ -72,7 +41,7 @@ def headers(+directory: String, +libs: String) -> String:
 def context(+data: Json.Json, name: String) -> Lower.Context:
   +syntax = get(data, "syntax")
   Lower.Context{get(data, "path"), name, get(data, "source"), syntax, D.functions(Lex.Cursor{syntax, 0n}, []),
-    session_types(Doc.get(data, "aliases"), get(data, "root")), Json.Obj{records(Doc.items(Doc.get(data, "records")), data)}}
+    session_types(Doc.get(data, "aliases"), get(data, "root")), Doc.get(data, "projections")}
 
 def write(output: Reply, target: String) -> IO(Reply):
   match output:

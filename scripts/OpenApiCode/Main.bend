@@ -40,7 +40,11 @@ def dispatch(command: String, args: List<&2, Json.Json>) -> Output:
     case "json": json_codec(args)
     case "module":
       do Result<&2, &2, String, Json.Json>:
-        code : String <- Module.source(args)
+        code : String <- Module.source(args,False{})
+        return Json.Str{code}
+    case "dev_module":
+      do Result<&2, &2, String, Json.Json>:
+        code : String <- Module.source(args,True{})
         return Json.Str{code}
     case "scalar": scalar(args)
     case "accepts": accepts(args)

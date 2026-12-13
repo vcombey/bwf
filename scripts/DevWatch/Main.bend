@@ -1,5 +1,6 @@
 import Base
 import ../Tooling/Clock.bend as Clock
+import ../Tooling/Profile.bend as Profile
 import ../Tooling/Host.bend as Host
 import ./Snapshot.bend as Snapshot
 import ../../libs/http/Text.bend as Text
@@ -18,6 +19,9 @@ def restart_server(program: String, argument: String, output: U32) -> IO(Result<
   import "./server.c"
 
 def monitor_server() -> IO(U32):
+  import "./server.c"
+
+def wait_for_edit() -> IO(Unit):
   import "./server.c"
 
 def read(project: Project) -> IO(Stamps):
@@ -70,9 +74,11 @@ def benchmark(project: Project) -> Bool:
 
 def start(project: Project) -> IO(Unit):
   match project:
-    case Project{_, _, program, +arg, fd, _}:
+    case Project{_, _, program, +arg, fd, enabled}:
       do IO<Unit>:
+        tick : Nat <- Profile.enabled(enabled)
         IO.try(Unit, restart_server(program, arg, fd))
+        _ : Nat <- Profile.mark(tick,"restart")
         IO.print("STARTED " ++ Text.choose(String, String.is_empty(arg), "native build", "Bun"))
 
 def Next() -> Type:
@@ -85,12 +91,20 @@ def reject(running: Bool, file: File, previous: Watch) -> IO(Next):
         return (file, Some{previous})
     case False{}: IO.die(Next, 1, "Bwf dev could not start")
 
-def migrated(reply: File & String, project: Project, +current: Stamps, previous: Watch, running: Bool) -> IO(Next):
-  match reply:
-    case (file, "ok"):
+def activate(stable: Bool, file: File, project: Project, +current: Stamps, previous: Watch) -> IO(Next):
+  match stable:
+    case False{}: do IO<Next>: return (file, Some{previous})
+    case True{}:
       do IO<Next>:
         start(project)
         return (file, Some{Watch{Some{current}, current, False{}, True{}}})
+
+def migrated(reply: File & String, +project: Project, +current: Stamps, previous: Watch, running: Bool) -> IO(Next):
+  match reply:
+    case (file, "ok"):
+      do IO<Next>:
+        now : Stamps <- read(project)
+        activate(equal(Some{current},now),file,project,current,previous)
     case (file, SNil{}):
       do IO<Next>:
         return (file, None{})
@@ -145,7 +159,7 @@ def step(unchanged: Bool, +project: Project, +state: Watch, +current: Stamps, fi
   match unchanged:
     case True{}:
       do IO<Next>:
-        IO.sleep(50)
+        wait_for_edit()
         return (file, Some{state})
     case False{}:
       Watch{_, +served, +fresh, running} = state

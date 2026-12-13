@@ -51,9 +51,11 @@ def nested(record: Json.Json, +kind: String, +source: String, +qualifier: String
     case Json.Null{}: leaf(path, "", required_elements(kind))
     case _: expand(record, source, qualifier, path ++ ".", kind <> parents, openapi)
 
+def masked(+source: String, +member: String, qualifier: String, openapi: Bool) -> Json.Json:
+  expand(find(source, member), source, qualifier, "", [member], openapi)
+
 def local(source: String, +member: String, qualifier: String, openapi: Bool) -> Json.Json:
-  +masked = D.mask(Lex.Cursor{source, 0n})
-  expand(find(masked, member), masked, qualifier, "", [member], openapi)
+  masked(D.mask(Lex.Cursor{source, 0n}), member, qualifier, openapi)
 
 def paths(items: List<&2, Json.Json>) -> List<&2, String>:
   match items:
