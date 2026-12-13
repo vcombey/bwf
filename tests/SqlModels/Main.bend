@@ -98,7 +98,7 @@ def check(+root: String, +scratch: String) -> IO(Unit):
     watch : String <- Host.read(fixture ++ "/Watch.bend.in")
     check_watch(cli, entry, watch)
     body : String <- Host.read(fixture ++ "/Article.bend.in")
-    +source : String = "import Base\nimport bend-web-framework@0.1.0.0/Sql.bend as Sql\n" ++ body
+    +source : String = "import Base\nimport bend-web-framework@0.1.1.0/Sql.bend as Sql\n" ++ body
     Host.write(entry, source)
     Host.command(cli, ["build", "--entry", entry, "--output", binary])
     +seed : String <- Host.read(fixture ++ "/seed.sql")

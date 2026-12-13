@@ -1,7 +1,7 @@
 import Base
-import bend-web-framework@0.1.0.0/Html.bend as Html
-import bend-web-framework@0.1.0.0/Text.bend as Text
-import bend-web-framework@0.1.0.0/I18n.bend as I18n
+import bend-web-framework@0.1.1.0/Html.bend as Html
+import bend-web-framework@0.1.1.0/Text.bend as Text
+import bend-web-framework@0.1.1.0/I18n.bend as I18n
 import ./messages.mf2.json as Messages
 import ./Guide.openapi.yaml as Api
 

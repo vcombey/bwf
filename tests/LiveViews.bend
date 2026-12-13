@@ -1,15 +1,15 @@
 import Base
-import bend-web-framework@0.1.0.0/Server.bend as Server
-import bend-web-framework@0.1.0.0/Controller.bend as Controller
-import bend-web-framework@0.1.0.0/AutoRefresh.bend as Live
-import bend-web-framework@0.1.0.0/Contract.bend as Contract
-import bend-web-framework@0.1.0.0/RefreshPolicy.bend as Refresh
+import bend-web-framework@0.1.1.0/Server.bend as Server
+import bend-web-framework@0.1.1.0/Controller.bend as Controller
+import bend-web-framework@0.1.1.0/AutoRefresh.bend as Live
+import bend-web-framework@0.1.1.0/Contract.bend as Contract
+import bend-web-framework@0.1.1.0/RefreshPolicy.bend as Refresh
 import ../examples/canonical/Gen/Db.bend as Db
-import bend-web-framework@0.1.0.0/Html.bend as Html
-import bend-web-framework@0.1.0.0/Text.bend as Text
-import bend-web-framework@0.1.0.0/Http.bend as Http
-import bend-web-framework@0.1.0.0/Url.bend as Url
-import bend-web-framework@0.1.0.0/Sql.bend as Sql
+import bend-web-framework@0.1.1.0/Html.bend as Html
+import bend-web-framework@0.1.1.0/Text.bend as Text
+import bend-web-framework@0.1.1.0/Http.bend as Http
+import bend-web-framework@0.1.1.0/Url.bend as Url
+import bend-web-framework@0.1.1.0/Sql.bend as Sql
 
 def layout(body: Html.Html) -> Html.Html:
   Html.Element{"html", [], [Html.Element{"head", [], [Live.assets()]}, Html.Element{"body", [], [body]}]}

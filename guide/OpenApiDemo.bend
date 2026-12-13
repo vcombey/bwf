@@ -1,9 +1,9 @@
 import Base
-import bend-web-framework@0.1.0.0/Htmx.bend as Htmx
-import bend-web-framework@0.1.0.0/Html.bend as Html
-import bend-web-framework@0.1.0.0/Static.bend as Static
-import bend-web-framework@0.1.0.0/Text.bend as Text
-import bend-web-framework@0.1.0.0/Json.bend as Json
+import bend-web-framework@0.1.1.0/Htmx.bend as Htmx
+import bend-web-framework@0.1.1.0/Html.bend as Html
+import bend-web-framework@0.1.1.0/Static.bend as Static
+import bend-web-framework@0.1.1.0/Text.bend as Text
+import bend-web-framework@0.1.1.0/Json.bend as Json
 import ../examples/canonical/Gen/Api.bend as JournalApi
 import ./Browser.bend as Browser
 import ./Guide.openapi.yaml as GuideApi

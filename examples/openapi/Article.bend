@@ -1,6 +1,6 @@
 import Base
-import bend-web-framework@0.1.0.0/Html.bend as Html
-import bend-web-framework@0.1.0.0/Text.bend as Text
+import bend-web-framework@0.1.1.0/Html.bend as Html
+import bend-web-framework@0.1.1.0/Text.bend as Text
 import ../../docs/examples/articles.openapi.yaml as Api
 
 def editor(+id: Api.ArticleId, page: Maybe<&2, Api.UpdateArticlePage>, order: Maybe<&2, Api.ArticleSort>) -> Html.Html:

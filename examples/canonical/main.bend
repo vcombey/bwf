@@ -3,19 +3,19 @@ import ./Gen/Api.bend as GenApi
 import ./Gen/Routes.bend as GenRoutes
 import ./Gen/Messages.bend as GenMessages
 
-import bend-web-framework@0.1.0.0/Alert.bend as Alert
-import bend-web-framework@0.1.0.0/AutoRefresh.bend as AutoRefresh
-import bend-web-framework@0.1.0.0/Controller.bend as Controller
-import bend-web-framework@0.1.0.0/ErrorPage.bend as ErrorPage
-import bend-web-framework@0.1.0.0/Html.bend as Html
-import bend-web-framework@0.1.0.0/Htmx.bend as Htmx
-import bend-web-framework@0.1.0.0/Http.bend as Http
-import bend-web-framework@0.1.0.0/I18n.bend as I18n
-import bend-web-framework@0.1.0.0/Router.bend as Router
-import bend-web-framework@0.1.0.0/Server.bend as Server
-import bend-web-framework@0.1.0.0/Static.bend as Static
-import bend-web-framework@0.1.0.0/Text.bend as Text
-import bend-web-framework@0.1.0.0/Url.bend as Url
+import bend-web-framework@0.1.1.0/Alert.bend as Alert
+import bend-web-framework@0.1.1.0/AutoRefresh.bend as AutoRefresh
+import bend-web-framework@0.1.1.0/Controller.bend as Controller
+import bend-web-framework@0.1.1.0/ErrorPage.bend as ErrorPage
+import bend-web-framework@0.1.1.0/Html.bend as Html
+import bend-web-framework@0.1.1.0/Htmx.bend as Htmx
+import bend-web-framework@0.1.1.0/Http.bend as Http
+import bend-web-framework@0.1.1.0/I18n.bend as I18n
+import bend-web-framework@0.1.1.0/Router.bend as Router
+import bend-web-framework@0.1.1.0/Server.bend as Server
+import bend-web-framework@0.1.1.0/Static.bend as Static
+import bend-web-framework@0.1.1.0/Text.bend as Text
+import bend-web-framework@0.1.1.0/Url.bend as Url
 
 import ./Config.bend as Config
 

@@ -1,5 +1,5 @@
 import Base
-import bend-web-framework@0.1.0.0/Html.bend as Html
+import bend-web-framework@0.1.1.0/Html.bend as Html
 import ../Book.bend as Book
 import ../Guide.openapi.yaml as Api
 
@@ -8,17 +8,17 @@ def views_en() -> Book.Chapter:
     "Write type-checked inline HTML directly inside .bend route files and helpers, compose components, customize document heads, and configure layouts and error pages.", [
     Book.Section{"introduction", "Introduction & Design", Html.Trusted{
       "<p>BWF supports inline HTML syntax directly inside ordinary <code>.bend</code> modules — including inside <code>routes/.../&lt;verb&gt;.bend</code> right alongside Typed SQL queries and <code>def action</code>, with no separate template extension.</p>\n" ++
-      "<p>During staging, any <code>.bend</code> file importing <code>bend-web-framework@0.1.0.0/Html.bend as Html</code> has its markup lowered into ordinary <code>Html.Html</code> constructors before Bend typechecks the file. Because views are plain Bend functions:</p>\n" ++
+      "<p>During staging, any <code>.bend</code> file importing <code>bend-web-framework@0.1.1.0/Html.bend as Html</code> has its markup lowered into ordinary <code>Html.Html</code> constructors before Bend typechecks the file. Because views are plain Bend functions:</p>\n" ++
       "<ul>\n" ++
       "<li>Component props are normal typed function parameters — forgetting a field or passing the wrong type fails compilation.</li>\n" ++
       "<li>All interpolated <code>{text}</code> expressions are automatically HTML-escaped by <code>Html.render</code>, preventing XSS by default.</li>\n" ++
       "<li>Typed <code>url(\"...\")</code> expressions inside <code>href</code>, <code>action</code>, and <code>hx-*</code> are checked against <code>openapi.yaml</code> at build time.</li>\n" ++
       "</ul>"}},
     Book.Section{"components", "Components & Composition", Html.Trusted{
-      "<p>Import <code>bend-web-framework@0.1.0.0/Html.bend as Html</code> and <code>bend-web-framework@0.1.0.0/Text.bend as Text</code> in any <code>.bend</code> file that renders markup. Any function returning <code>Html.Html</code> can be interpolated as a child inside another tag:</p>\n" ++
+      "<p>Import <code>bend-web-framework@0.1.1.0/Html.bend as Html</code> and <code>bend-web-framework@0.1.1.0/Text.bend as Text</code> in any <code>.bend</code> file that renders markup. Any function returning <code>Html.Html</code> can be interpolated as a child inside another tag:</p>\n" ++
       "<pre><code data-language=\"bend\">import Base\n" ++
-      "import bend-web-framework@0.1.0.0/Html.bend as Html\n" ++
-      "import bend-web-framework@0.1.0.0/Text.bend as Text\n" ++
+      "import bend-web-framework@0.1.1.0/Html.bend as Html\n" ++
+      "import bend-web-framework@0.1.1.0/Text.bend as Text\n" ++
       "\n" ++
       "def badge(label: String) -&gt; Html.Html:\n" ++
       "  &lt;span class=\"tag\"&gt;{label}&lt;/span&gt;\n" ++
@@ -68,7 +68,7 @@ def views_en() -> Book.Chapter:
       "<p>If a view returns a single root <code>&lt;html&gt;</code> element, BWF skips the shared layout, renders the document directly, and prepends <code>&lt;!doctype html&gt;</code>.</p>"}},
     Book.Section{"errors", "Custom Error Pages", Html.Trusted{
       "<p>By default, BWF renders built-in HTML pages for framework-level <code>404</code> and <code>500</code> errors (and JSON <code>{\"statusCode\", \"message\"}</code> when <code>Accept</code> prefers JSON). Supply your own error views in <code>main.bend</code> with <code>Router.dispatch_with_errors</code>:</p>\n" ++
-      "<pre><code data-language=\"bend\">import bend-web-framework@0.1.0.0/ErrorPage.bend as ErrorPage\n" ++
+      "<pre><code data-language=\"bend\">import bend-web-framework@0.1.1.0/ErrorPage.bend as ErrorPage\n" ++
       "\n" ++
       "Router.dispatch_with_errors(\n" ++
       "  ~layout,\n" ++
@@ -79,7 +79,7 @@ def views_en() -> Book.Chapter:
       "<h3>Braces in literal text inside HTML</h3>\n" ++
       "<p>Because <code>{...}</code> starts a Bend expression, wrap literal text containing braces or special characters in a Bend string expression: <code>{\"{\" ++ \"id\" ++ \"}\"}</code>.</p>\n" ++
       "<h3>Missing <code>Text</code> import in a <code>.bend</code> file</h3>\n" ++
-      "<p>HTML lowering references <code>Text</code> helpers when interpolating attributes and strings. Keep <code>import bend-web-framework@0.1.0.0/Text.bend as Text</code> at the top of each <code>.bend</code> module.</p>"}}
+      "<p>HTML lowering references <code>Text</code> helpers when interpolating attributes and strings. Keep <code>import bend-web-framework@0.1.1.0/Text.bend as Text</code> at the top of each <code>.bend</code> module.</p>"}}
   ]}
 
 def views_fr() -> Book.Chapter:
@@ -87,17 +87,17 @@ def views_fr() -> Book.Chapter:
     "Écrire du HTML en ligne vérifié par le compilateur directement dans vos fichiers de route .bend, composer des composants, personnaliser le head et configurer layouts et pages d’erreur.", [
     Book.Section{"introduction", "Introduction et philosophie", Html.Trusted{
       "<p>BWF prend en charge la syntaxe HTML en ligne directement dans les modules <code>.bend</code> ordinaires — y compris dans <code>routes/.../&lt;verbe&gt;.bend</code> aux côtés des requêtes Typed SQL et de <code>def action</code>, sans extension de gabarit séparée.</p>\n" ++
-      "<p>Avant la vérification de types, tout fichier <code>.bend</code> important <code>bend-web-framework@0.1.0.0/Html.bend as Html</code> voit son balisage transformé en constructeurs <code>Html.Html</code> ordinaires. Comme une vue est une simple fonction Bend :</p>\n" ++
+      "<p>Avant la vérification de types, tout fichier <code>.bend</code> important <code>bend-web-framework@0.1.1.0/Html.bend as Html</code> voit son balisage transformé en constructeurs <code>Html.Html</code> ordinaires. Comme une vue est une simple fonction Bend :</p>\n" ++
       "<ul>\n" ++
       "<li>Les propriétés d’un composant sont des paramètres Bend typés : oublier une donnée ou passer le mauvais type échoue à la compilation.</li>\n" ++
       "<li>Toute expression <code>{texte}</code> interpolée est automatiquement échappée par <code>Html.render</code>, protégeant contre les injections XSS par défaut.</li>\n" ++
       "<li>Les expressions <code>url(\"...\")</code> dans <code>href</code>, <code>action</code> et <code>hx-*</code> sont vérifiées contre <code>openapi.yaml</code> dès le build.</li>\n" ++
       "</ul>"}},
     Book.Section{"components", "Composants et composition", Html.Trusted{
-      "<p>Importez <code>bend-web-framework@0.1.0.0/Html.bend as Html</code> et <code>bend-web-framework@0.1.0.0/Text.bend as Text</code> dans tout fichier <code>.bend</code> contenant du HTML en ligne. Toute fonction renvoyant <code>Html.Html</code> s’insère directement comme enfant d’une balise :</p>\n" ++
+      "<p>Importez <code>bend-web-framework@0.1.1.0/Html.bend as Html</code> et <code>bend-web-framework@0.1.1.0/Text.bend as Text</code> dans tout fichier <code>.bend</code> contenant du HTML en ligne. Toute fonction renvoyant <code>Html.Html</code> s’insère directement comme enfant d’une balise :</p>\n" ++
       "<pre><code data-language=\"bend\">import Base\n" ++
-      "import bend-web-framework@0.1.0.0/Html.bend as Html\n" ++
-      "import bend-web-framework@0.1.0.0/Text.bend as Text\n" ++
+      "import bend-web-framework@0.1.1.0/Html.bend as Html\n" ++
+      "import bend-web-framework@0.1.1.0/Text.bend as Text\n" ++
       "\n" ++
       "def badge(label: String) -&gt; Html.Html:\n" ++
       "  &lt;span class=\"tag\"&gt;{label}&lt;/span&gt;\n" ++
@@ -147,7 +147,7 @@ def views_fr() -> Book.Chapter:
       "<p>Si une vue renvoie un unique élément racine <code>&lt;html&gt;</code>, BWF n’applique pas le layout commun, rend le document tel quel et ajoute <code>&lt;!doctype html&gt;</code>.</p>"}},
     Book.Section{"errors", "Pages d’erreur personnalisées", Html.Trusted{
       "<p>Par défaut, BWF fournit des pages HTML intégrées pour les erreurs <code>404</code> et <code>500</code> du framework (et du JSON <code>{\"statusCode\", \"message\"}</code> si <code>Accept</code> préfère JSON). Remplacez-les dans <code>main.bend</code> avec <code>Router.dispatch_with_errors</code> :</p>\n" ++
-      "<pre><code data-language=\"bend\">import bend-web-framework@0.1.0.0/ErrorPage.bend as ErrorPage\n" ++
+      "<pre><code data-language=\"bend\">import bend-web-framework@0.1.1.0/ErrorPage.bend as ErrorPage\n" ++
       "\n" ++
       "Router.dispatch_with_errors(\n" ++
       "  ~layout,\n" ++
@@ -158,7 +158,7 @@ def views_fr() -> Book.Chapter:
       "<h3>Accolades littérales dans du texte HTML</h3>\n" ++
       "<p>Comme <code>{...}</code> ouvre une expression Bend, placez le texte contenant des accolades dans une chaîne Bend : <code>{\"{\" ++ \"id\" ++ \"}\"}</code>.</p>\n" ++
       "<h3>Import <code>Text</code> manquant dans un fichier <code>.bend</code></h3>\n" ++
-      "<p>La transformation HTML utilise des helpers du module <code>Text</code>. Conservez <code>import bend-web-framework@0.1.0.0/Text.bend as Text</code> en tête de chaque module <code>.bend</code>.</p>"}}
+      "<p>La transformation HTML utilise des helpers du module <code>Text</code>. Conservez <code>import bend-web-framework@0.1.1.0/Text.bend as Text</code> en tête de chaque module <code>.bend</code>.</p>"}}
   ]}
 
 def forms_en() -> Book.Chapter:

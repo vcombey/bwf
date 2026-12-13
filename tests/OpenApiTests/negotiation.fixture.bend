@@ -1,13 +1,13 @@
 import Base
 import ./negotiation.json as Api
-import bend-web-framework@0.1.0.0/Html.bend as Html
-import bend-web-framework@0.1.0.0/Accept.bend as Accept
-import bend-web-framework@0.1.0.0/Http.bend as Http
-import bend-web-framework@0.1.0.0/Text.bend as Text
-import bend-web-framework@0.1.0.0/Sql.bend as Sql
-import bend-web-framework@0.1.0.0/Action.bend as Action
-import bend-web-framework@0.1.0.0/Controller.bend as Controller
-import bend-web-framework@0.1.0.0/RefreshStream.bend as RefreshStream
+import bend-web-framework@0.1.1.0/Html.bend as Html
+import bend-web-framework@0.1.1.0/Accept.bend as Accept
+import bend-web-framework@0.1.1.0/Http.bend as Http
+import bend-web-framework@0.1.1.0/Text.bend as Text
+import bend-web-framework@0.1.1.0/Sql.bend as Sql
+import bend-web-framework@0.1.1.0/Action.bend as Action
+import bend-web-framework@0.1.1.0/Controller.bend as Controller
+import bend-web-framework@0.1.1.0/RefreshStream.bend as RefreshStream
 
 def layout(view: Html.Html) -> Html.Html:
   Html.Element{"html", [], [Html.Element{"head", [], [Html.Void{"meta", [Text.Field{"charset", "utf-8"}]},

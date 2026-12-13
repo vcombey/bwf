@@ -1,5 +1,5 @@
 import Base
-import bend-web-framework@0.1.0.0/Html.bend as Html
+import bend-web-framework@0.1.1.0/Html.bend as Html
 import ../Book.bend as Book
 import ../Guide.openapi.yaml as Api
 
@@ -285,7 +285,7 @@ def transactions_en() -> Book.Chapter:
       "<p>Because <code>Sql.Session&lt;A&gt;</code> is an explicit type rather than ambient thread-local state, helper functions declare in their signature that they run inside a transaction, and Auto Refresh only fires notifications when the outer transaction commits.</p>"}},
     Book.Section{"session", "Building & Running a Sql.Session", Html.Trusted{
       "<p>Inside <code>do Sql.Session&lt;A&gt;</code>, each <code>sql</code> binding yields its unwrapped typed value directly and short-circuits on failure:</p>\n" ++
-      "<pre><code data-language=\"typedsql\">import bend-web-framework@0.1.0.0/Sql.bend as Sql\n" ++
+      "<pre><code data-language=\"typedsql\">import bend-web-framework@0.1.1.0/Sql.bend as Sql\n" ++
       "\n" ++
       "def author_article_count(email: String) -&gt; Sql.Session&lt;Sql.Integer&gt;:\n" ++
       "  do Sql.Session&lt;Sql.Integer&gt;:\n" ++
@@ -321,7 +321,7 @@ def transactions_fr() -> Book.Chapter:
       "<p>Comme <code>Sql.Session&lt;A&gt;</code> est explicite dans la signature, vos fonctions utilitaires indiquent clairement qu’elles participent à une transaction, et Auto Refresh ne déclenche les notifications qu’au commit de la transaction englobante.</p>"}},
     Book.Section{"session", "Écrire et exécuter une Sql.Session", Html.Trusted{
       "<p>Dans <code>do Sql.Session&lt;A&gt;</code>, chaque liaison <code>sql</code> renvoie directement la valeur typée et interrompt la session au premier échec :</p>\n" ++
-      "<pre><code data-language=\"typedsql\">import bend-web-framework@0.1.0.0/Sql.bend as Sql\n" ++
+      "<pre><code data-language=\"typedsql\">import bend-web-framework@0.1.1.0/Sql.bend as Sql\n" ++
       "\n" ++
       "def author_article_count(email: String) -&gt; Sql.Session&lt;Sql.Integer&gt;:\n" ++
       "  do Sql.Session&lt;Sql.Integer&gt;:\n" ++

@@ -2,7 +2,7 @@ import Base
 import ../../../Gen/Api.bend as GenApi
 import ../../../Gen/Messages.bend as GenMessages
 
-import bend-web-framework@0.1.0.0/Controller.bend as Controller
+import bend-web-framework@0.1.1.0/Controller.bend as Controller
 
 import ../../editor/get.bend as Show
 

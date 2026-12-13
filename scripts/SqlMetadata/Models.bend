@@ -198,7 +198,7 @@ def mapping(+models: List<&2, Model>) -> String:
   "\ndef watch_lists(tables: List<&2, table_type>, should_refresh: Refresh.list_predicate(~table_type, ~change_list, tables)) -> Refresh.Filter:\n  Refresh.watch_lists(~table_type, ~change_list, ~changes, ~table_name, tables, should_refresh)\n"
 
 def render(+models: List<&2, Model>) -> Json.Json:
-  +header : String = "import Base\nimport bend-web-framework@0.1.0.0/Sql.bend as Sql\nimport bend-web-framework@0.1.0.0/Json.bend as Json\nimport bend-web-framework@0.1.0.0/RefreshPolicy.bend as Refresh\n"
+  +header : String = "import Base\nimport bend-web-framework@0.1.1.0/Sql.bend as Sql\nimport bend-web-framework@0.1.1.0/Json.bend as Json\nimport bend-web-framework@0.1.1.0/RefreshPolicy.bend as Refresh\n"
   source = Text.choose(String, List.is_empty(&2, Model, models), header, header ++ "\n" ++ render_source(models) ++ "\n" ++ mapping(models))
   Json.Arr{[Json.Str{source}, Json.Obj{render_labels(models)}]}
 

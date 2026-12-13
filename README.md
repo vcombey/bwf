@@ -28,6 +28,22 @@ cd ../my-site &&
 
 The first launch downloads BWF’s pinned Bend compiler and builds its development tools. Wait for `server.listening`, then open [localhost:18088](http://127.0.0.1:18088/) and edit `routes/get.bend`. The starter runs without a PostgreSQL server.
 
+## BendHub
+
+[Bend Web Framework on BendHub](https://hub.bend-lang.com/n/bend-web-framework)
+provides the runtime modules for Bend 2.0.41. Import them directly from any directory.
+
+```bend
+import Base
+import bend-web-framework@0.1.1.0/Html.bend as Html
+
+def main() -> String:
+  Html.escape("<BWF>")
+```
+
+Use the BWF CLI for inline HTML, TypedSQL, generated routes and browser assets.
+[Package and release instructions](docs/development.md#framework-package-and-development-typechecking)
+
 ## HTTP and deployment
 
 BWF serves HTTP/1.1 directly. Both native and Bun builds include llhttp, so there is no separate parser to install. For public deployments, put a reverse proxy such as Nginx or Caddy in front of BWF to handle HTTPS and negotiate HTTP/2 or HTTP/3. BWF does not install or start a proxy. See the [deployment notes](docs/design.md#reverse-proxy) for an optional Caddy configuration.

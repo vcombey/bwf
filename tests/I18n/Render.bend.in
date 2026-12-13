@@ -1,6 +1,6 @@
 import Base
 import ./messages.mf2.json as M
-import bend-web-framework@0.1.0.0/I18n.bend as I18n
+import bend-web-framework@0.1.1.0/I18n.bend as I18n
 
 def main() -> IO(Unit):
   do IO<Unit>:

@@ -1,10 +1,10 @@
 import Base
 import ./Gen/Routes.bend as GenRoutes
 import ./Gen/Messages.bend as GenMessages
-import bend-web-framework@0.1.0.0/Router.bend as Router
-import bend-web-framework@0.1.0.0/Controller.bend as Controller
-import bend-web-framework@0.1.0.0/Http.bend as Http
-import bend-web-framework@0.1.0.0/Text.bend as Text
+import bend-web-framework@0.1.1.0/Router.bend as Router
+import bend-web-framework@0.1.1.0/Controller.bend as Controller
+import bend-web-framework@0.1.1.0/Http.bend as Http
+import bend-web-framework@0.1.1.0/Text.bend as Text
 
 def check(response: Http.Response, expected: U32, part: String) -> IO(Unit):
   Http.Response{+status,_,+text} = response

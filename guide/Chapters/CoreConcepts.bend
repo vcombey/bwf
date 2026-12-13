@@ -1,5 +1,5 @@
 import Base
-import bend-web-framework@0.1.0.0/Html.bend as Html
+import bend-web-framework@0.1.1.0/Html.bend as Html
 import ../Book.bend as Book
 import ../Guide.openapi.yaml as Api
 
@@ -374,7 +374,7 @@ def controllers_en() -> Book.Chapter:
       "<p>Here is the shortest complete route file, <code>routes/healthz/get.bend</code>, implementing <code>GET /healthz</code> (<code>x-bwf-access: public</code>, <code>x-bwf-response-type: Health</code>):</p>\n" ++
       "<pre><code data-language=\"bend\">import Base\n" ++
       "import ../../Gen/Api.bend as GenApi\n" ++
-      "import bend-web-framework@0.1.0.0/Controller.bend as Controller\n" ++
+      "import bend-web-framework@0.1.1.0/Controller.bend as Controller\n" ++
       "\n" ++
       "def action(config: Controller.Config) -&gt; IO(GenApi.HealthResponse):\n" ++
       "  do IO&lt;GenApi.HealthResponse&gt;:\n" ++
@@ -389,9 +389,9 @@ def controllers_en() -> Book.Chapter:
       "POST   /articles        → routes/articles/post.bend</code></pre>\n" ++
       "<p>Run <code>scripts/bwf sync</code> to scaffold any missing route files with their generated signatures (without overwriting existing files). In <code>main.bend</code>, import <code>./Gen/Routes.bend as GenRoutes</code> and pass <code>GenRoutes.endpoints()</code> to <code>Router.dispatch</code>:</p>\n" ++
       "<pre><code data-language=\"bend\">import Base\n" ++
-      "import bend-web-framework@0.1.0.0/Controller.bend as Controller\n" ++
-      "import bend-web-framework@0.1.0.0/Http.bend as Http\n" ++
-      "import bend-web-framework@0.1.0.0/Router.bend as Router\n" ++
+      "import bend-web-framework@0.1.1.0/Controller.bend as Controller\n" ++
+      "import bend-web-framework@0.1.1.0/Http.bend as Http\n" ++
+      "import bend-web-framework@0.1.1.0/Router.bend as Router\n" ++
       "import ./Gen/Routes.bend as GenRoutes\n" ++
       "\n" ++
       "def app(config: Controller.Config, request: Http.Request) -&gt; IO(Http.Response):\n" ++
@@ -416,7 +416,7 @@ def controllers_en() -> Book.Chapter:
       "  # ...</code></pre>"}},
     Book.Section{"task", "Chaining SQL Reads with Action.Task", Html.Trusted{
       "<p>Actions that run multiple database reads can avoid deeply nested <code>match</code> blocks by using <code>Action.run</code> and the generated <code>GenApi.require_&lt;Family&gt;</code> / <code>GenApi.attempt_&lt;Family&gt;</code> helpers:</p>\n" ++
-      "<pre><code data-language=\"bend\">import bend-web-framework@0.1.0.0/Action.bend as Action\n" ++
+      "<pre><code data-language=\"bend\">import bend-web-framework@0.1.1.0/Action.bend as Action\n" ++
       "\n" ++
       "def load_page(viewer: Maybe&lt;&amp;2, Sql.Id&lt;\"users\"&gt;&gt;, slug: String) -&gt; IO(GenApi.ArticlePageResponse):\n" ++
       "  Action.run(GenApi.ArticlePageResponse, do Action.Task&lt;GenApi.ArticlePageResponse, GenApi.ArticlePageResponse&gt;:\n" ++
@@ -472,7 +472,7 @@ def controllers_fr() -> Book.Chapter:
       "<p>Voici le fichier de route complet le plus court, <code>routes/healthz/get.bend</code>, pour <code>GET /healthz</code> (<code>x-bwf-access: public</code>, <code>x-bwf-response-type: Health</code>) :</p>\n" ++
       "<pre><code data-language=\"bend\">import Base\n" ++
       "import ../../Gen/Api.bend as GenApi\n" ++
-      "import bend-web-framework@0.1.0.0/Controller.bend as Controller\n" ++
+      "import bend-web-framework@0.1.1.0/Controller.bend as Controller\n" ++
       "\n" ++
       "def action(config: Controller.Config) -&gt; IO(GenApi.HealthResponse):\n" ++
       "  do IO&lt;GenApi.HealthResponse&gt;:\n" ++
@@ -487,9 +487,9 @@ def controllers_fr() -> Book.Chapter:
       "POST   /articles        → routes/articles/post.bend</code></pre>\n" ++
       "<p>Lancez <code>scripts/bwf sync</code> pour créer les squelettes des fichiers manquants avec les signatures générées (sans écraser les fichiers existants). Dans <code>main.bend</code>, importez <code>./Gen/Routes.bend as GenRoutes</code> et passez <code>GenRoutes.endpoints()</code> à <code>Router.dispatch</code> :</p>\n" ++
       "<pre><code data-language=\"bend\">import Base\n" ++
-      "import bend-web-framework@0.1.0.0/Controller.bend as Controller\n" ++
-      "import bend-web-framework@0.1.0.0/Http.bend as Http\n" ++
-      "import bend-web-framework@0.1.0.0/Router.bend as Router\n" ++
+      "import bend-web-framework@0.1.1.0/Controller.bend as Controller\n" ++
+      "import bend-web-framework@0.1.1.0/Http.bend as Http\n" ++
+      "import bend-web-framework@0.1.1.0/Router.bend as Router\n" ++
       "import ./Gen/Routes.bend as GenRoutes\n" ++
       "\n" ++
       "def app(config: Controller.Config, request: Http.Request) -&gt; IO(Http.Response):\n" ++
@@ -514,7 +514,7 @@ def controllers_fr() -> Book.Chapter:
       "  # ...</code></pre>"}},
     Book.Section{"task", "Enchaîner des lectures SQL avec Action.Task", Html.Trusted{
       "<p>Pour enchaîner plusieurs requêtes sans imbriquer des <code>match</code>, utilisez <code>Action.run</code> avec les helpers générés <code>GenApi.require_&lt;Famille&gt;</code> et <code>GenApi.attempt_&lt;Famille&gt;</code> :</p>\n" ++
-      "<pre><code data-language=\"bend\">import bend-web-framework@0.1.0.0/Action.bend as Action\n" ++
+      "<pre><code data-language=\"bend\">import bend-web-framework@0.1.1.0/Action.bend as Action\n" ++
       "\n" ++
       "def load_page(viewer: Maybe&lt;&amp;2, Sql.Id&lt;\"users\"&gt;&gt;, slug: String) -&gt; IO(GenApi.ArticlePageResponse):\n" ++
       "  Action.run(GenApi.ArticlePageResponse, do Action.Task&lt;GenApi.ArticlePageResponse, GenApi.ArticlePageResponse&gt;:\n" ++

@@ -1,5 +1,5 @@
 import Base
-import bend-web-framework@0.1.0.0/Html.bend as Html
+import bend-web-framework@0.1.1.0/Html.bend as Html
 import ../Book.bend as Book
 import ../Guide.openapi.yaml as Api
 
@@ -31,8 +31,8 @@ def installation_en() -> Book.Chapter:
       "BWF_PORT=8080 ../bwf/scripts/bwf dev</code></pre>\n" ++
       "<p>Open <code>http://127.0.0.1:8080/</code> after the server logs <code>server.listening</code>. Replace the contents of <code>routes/get.bend</code> with this action:</p>\n" ++
       "<pre><code data-language=\"bend\">import Base\n" ++
-      "import bend-web-framework@0.1.0.0/Controller.bend as Controller\n" ++
-      "import bend-web-framework@0.1.0.0/Html.bend as Html\n" ++
+      "import bend-web-framework@0.1.1.0/Controller.bend as Controller\n" ++
+      "import bend-web-framework@0.1.1.0/Html.bend as Html\n" ++
       "import ../Gen/Api.bend as GenApi\n\n" ++
       "def action(context: Controller.Config) -&gt; IO(GenApi.HomeResponse):\n" ++
       "  do IO&lt;GenApi.HomeResponse&gt;:\n" ++
@@ -80,8 +80,8 @@ def installation_fr() -> Book.Chapter:
       "BWF_PORT=8080 ../bwf/scripts/bwf dev</code></pre>\n" ++
       "<p>Après le message <code>server.listening</code>, ouvrez <code>http://127.0.0.1:8080/</code>. Remplacez le contenu de <code>routes/get.bend</code> par cette action :</p>\n" ++
       "<pre><code data-language=\"bend\">import Base\n" ++
-      "import bend-web-framework@0.1.0.0/Controller.bend as Controller\n" ++
-      "import bend-web-framework@0.1.0.0/Html.bend as Html\n" ++
+      "import bend-web-framework@0.1.1.0/Controller.bend as Controller\n" ++
+      "import bend-web-framework@0.1.1.0/Html.bend as Html\n" ++
       "import ../Gen/Api.bend as GenApi\n\n" ++
       "def action(context: Controller.Config) -&gt; IO(GenApi.HomeResponse):\n" ++
       "  do IO&lt;GenApi.HomeResponse&gt;:\n" ++

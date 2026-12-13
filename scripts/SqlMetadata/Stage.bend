@@ -22,7 +22,7 @@ def sessions(xs: Fields, +sql: String) -> List<&2, Json.Json>:
     case Nil{}: []
     case (alias, Json.Str{+path}) <> rest:
       +tail = sessions(rest, sql)
-      Text.choose(List<&2, Json.Json>, String.eq(sql, path) || String.eq(path,"bend-web-framework@0.1.0.0/Sql.bend"), Json.Str{alias ++ ".Session"} <> tail, tail)
+      Text.choose(List<&2, Json.Json>, String.eq(sql, path) || String.eq(path,"bend-web-framework@0.1.1.0/Sql.bend"), Json.Str{alias ++ ".Session"} <> tail, tail)
     case _ <> rest: sessions(rest, sql)
 
 def session_types(aliases: Json.Json, root: String) -> List<&2, Json.Json>:
@@ -31,8 +31,8 @@ def session_types(aliases: Json.Json, root: String) -> List<&2, Json.Json>:
     case _: []
 
 def headers() -> String:
-  "import Base\nimport bend-web-framework@0.1.0.0/Sql.bend as Sql\nimport bend-web-framework@0.1.0.0/Text.bend as Text\n" ++
-    "import bend-web-framework@0.1.0.0/Postgres.bend as Pg\nimport bend-web-framework@0.1.0.0/Json.bend as Json"
+  "import Base\nimport bend-web-framework@0.1.1.0/Sql.bend as Sql\nimport bend-web-framework@0.1.1.0/Text.bend as Text\n" ++
+    "import bend-web-framework@0.1.1.0/Postgres.bend as Pg\nimport bend-web-framework@0.1.1.0/Json.bend as Json"
 
 def context(+data: Json.Json, name: String) -> Lower.Context:
   +syntax = get(data, "syntax")

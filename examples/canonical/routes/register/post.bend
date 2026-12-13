@@ -1,11 +1,11 @@
 import Base
 import ../../Gen/Api.bend as GenApi
 
-import bend-web-framework@0.1.0.0/Contract.bend as Contract
-import bend-web-framework@0.1.0.0/Sql.bend as Sql
-import bend-web-framework@0.1.0.0/Controller.bend as Controller
-import bend-web-framework@0.1.0.0/Auth.bend as Auth
-import bend-web-framework@0.1.0.0/Form.bend as Form
+import bend-web-framework@0.1.1.0/Contract.bend as Contract
+import bend-web-framework@0.1.1.0/Sql.bend as Sql
+import bend-web-framework@0.1.1.0/Controller.bend as Controller
+import bend-web-framework@0.1.1.0/Auth.bend as Auth
+import bend-web-framework@0.1.1.0/Form.bend as Form
 
 import ../../Model/Account/Registration.bend as Account
 

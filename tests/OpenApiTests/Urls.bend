@@ -154,8 +154,8 @@ def shadowed_bend_source() -> String:
 
 def helper_html_source() -> String:
   "import Base\n" ++
-  "import bend-web-framework@0.1.0.0/Html.bend as Html\n" ++
-  "import bend-web-framework@0.1.0.0/Text.bend as Text\n" ++
+  "import bend-web-framework@0.1.1.0/Html.bend as Html\n" ++
+  "import bend-web-framework@0.1.1.0/Text.bend as Text\n" ++
   "import ./bend_urls.yaml as Api\n\n" ++
   "def prefix(path: String) -> String:\n" ++
   "  \"/fr\" ++ path\n\n" ++

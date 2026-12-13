@@ -96,11 +96,11 @@ def skeleton(api: String, +verb: String, +route: String, +raw_sig: String) -> St
   +params = String.join(format_params(parts, 0n), ", ")
   +ret = qualify_type(unwrap_io(last_part(parts)))
   +imports = "import Base\nimport " ++ api ++ " as GenApi\n\n" ++
-    optional_import(raw_sig, "Controller.", "import bend-web-framework@0.1.0.0/Controller.bend as Controller") ++
-    optional_import(raw_sig, "Contract.", "import bend-web-framework@0.1.0.0/Contract.bend as Contract") ++
-    optional_import(raw_sig, "Form.", "import bend-web-framework@0.1.0.0/Form.bend as Form") ++
-    optional_import(raw_sig, "Json.", "import bend-web-framework@0.1.0.0/Json.bend as Json") ++
-    optional_import(raw_sig, "Text.", "import bend-web-framework@0.1.0.0/Text.bend as Text")
+    optional_import(raw_sig, "Controller.", "import bend-web-framework@0.1.1.0/Controller.bend as Controller") ++
+    optional_import(raw_sig, "Contract.", "import bend-web-framework@0.1.1.0/Contract.bend as Contract") ++
+    optional_import(raw_sig, "Form.", "import bend-web-framework@0.1.1.0/Form.bend as Form") ++
+    optional_import(raw_sig, "Json.", "import bend-web-framework@0.1.1.0/Json.bend as Json") ++
+    optional_import(raw_sig, "Text.", "import bend-web-framework@0.1.1.0/Text.bend as Text")
   imports ++ "\ndef action(" ++ params ++ ") -> IO(" ++ ret ++ "):\n" ++
     "  IO.die(" ++ ret ++ ", 1, \"TODO: implement " ++ verb ++ " " ++ route ++ "\")\n"
 
@@ -110,8 +110,8 @@ def form_source(types: List<&2,String>, +name: String, api: String, +parameters:
       +ctx = String.trim(context)
       +model = qualify_type(String.trim(body))
       +response = qualify_type(String.trim(reply))
-      "import Base\nimport " ++ api ++ " as GenApi\n\nimport bend-web-framework@0.1.0.0/Controller.bend as Controller\n" ++ Text.choose(String,standalone,"import bend-web-framework@0.1.0.0/Html.bend as Html\n","") ++
-        optional_import(ctx,"Contract.","import bend-web-framework@0.1.0.0/Contract.bend as Contract") ++ "\n" ++
+      "import Base\nimport " ++ api ++ " as GenApi\n\nimport bend-web-framework@0.1.1.0/Controller.bend as Controller\n" ++ Text.choose(String,standalone,"import bend-web-framework@0.1.1.0/Html.bend as Html\n","") ++
+        optional_import(ctx,"Contract.","import bend-web-framework@0.1.1.0/Contract.bend as Contract") ++ "\n" ++
         Text.choose(String,standalone,"def form_html(form: GenApi." ++ name ++ "View<GenApi.no_" ++ name ++ "_errors>) -> Html.Html:\n  Html.Fragment{[]}\n\n","") ++
         "def action(context: " ++ ctx ++ ", " ++ parameters ++ "input: " ++ model ++ ") -> IO(" ++ response ++ "):\n" ++
         "  IO.die(" ++ response ++ ", 1, \"TODO: implement " ++ name ++ "\")\n"

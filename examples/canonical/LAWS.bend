@@ -1,16 +1,16 @@
 import Base
 import ./Gen/Api.bend as GenApi
 
-import bend-web-framework@0.1.0.0/Accept.bend as Accept
-import bend-web-framework@0.1.0.0/Contract.bend as Contract
-import bend-web-framework@0.1.0.0/Controller.bend as Controller
-import bend-web-framework@0.1.0.0/Html.bend as Html
-import bend-web-framework@0.1.0.0/Form.bend as Form
-import bend-web-framework@0.1.0.0/Http.bend as Http
-import bend-web-framework@0.1.0.0/Route.bend as Route
-import bend-web-framework@0.1.0.0/Sql.bend as Sql
-import bend-web-framework@0.1.0.0/Text.bend as Text
-import bend-web-framework@0.1.0.0/Url.bend as Url
+import bend-web-framework@0.1.1.0/Accept.bend as Accept
+import bend-web-framework@0.1.1.0/Contract.bend as Contract
+import bend-web-framework@0.1.1.0/Controller.bend as Controller
+import bend-web-framework@0.1.1.0/Html.bend as Html
+import bend-web-framework@0.1.1.0/Form.bend as Form
+import bend-web-framework@0.1.1.0/Http.bend as Http
+import bend-web-framework@0.1.1.0/Route.bend as Route
+import bend-web-framework@0.1.1.0/Sql.bend as Sql
+import bend-web-framework@0.1.1.0/Text.bend as Text
+import bend-web-framework@0.1.1.0/Url.bend as Url
 
 import ./Model/Article/Draft.bend as Draft
 import ./routes/article/_slug/comments/_comment/delete.bend as CommentRemove

@@ -1,6 +1,6 @@
 import Base
-import bend-web-framework@0.1.0.0/Html.bend as Html
-import bend-web-framework@0.1.0.0/Text.bend as Text
+import bend-web-framework@0.1.1.0/Html.bend as Html
+import bend-web-framework@0.1.1.0/Text.bend as Text
 
 def attributes(fields: List<&2, Text.Field>, +indent: String) -> Html.Html:
   match fields:

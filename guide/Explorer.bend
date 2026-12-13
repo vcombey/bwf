@@ -1,7 +1,7 @@
 import Base
-import bend-web-framework@0.1.0.0/Html.bend as Html
-import bend-web-framework@0.1.0.0/Static.bend as Static
-import bend-web-framework@0.1.0.0/Text.bend as Text
+import bend-web-framework@0.1.1.0/Html.bend as Html
+import bend-web-framework@0.1.1.0/Static.bend as Static
+import bend-web-framework@0.1.1.0/Text.bend as Text
 import ./Guide.openapi.yaml as Api
 
 def section() -> Html.Html:

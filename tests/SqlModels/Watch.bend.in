@@ -1,7 +1,7 @@
 import Base
 import ./Gen/Db.bend as Db
-import bend-web-framework@0.1.0.0/Sql.bend as Sql
-import bend-web-framework@0.1.0.0/RefreshPolicy.bend as Refresh
+import bend-web-framework@0.1.1.0/Sql.bend as Sql
+import bend-web-framework@0.1.1.0/RefreshPolicy.bend as Refresh
 
 def tables() -> List<&2, Db.table_type>:
   [Db.table.Article{}, Db.table.AuditPerson{}]

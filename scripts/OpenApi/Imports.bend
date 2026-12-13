@@ -7,7 +7,7 @@ import ../../libs/json/Json.bend as Json
 def named(xs: List<&2,String>) -> Doc.Fields:
   match xs:
     case Nil{}: []
-    case +alias <> rest: (alias,Json.Str{"bend-web-framework@0.1.0.0/" ++ alias ++ ".bend"}) <> named(rest)
+    case +alias <> rest: (alias,Json.Str{"bend-web-framework@0.1.1.0/" ++ alias ++ ".bend"}) <> named(rest)
 
 def libraries() -> Doc.Fields:
   named(["Text","Url","Route","Contract","Controller","Router","Mcp","Form","Action","ErrorPage","Sql","Http","Accept","Html","Json"])

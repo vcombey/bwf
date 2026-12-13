@@ -1,7 +1,7 @@
 import Base
-import bend-web-framework@0.1.0.0/Html.bend as Html
-import bend-web-framework@0.1.0.0/Http.bend as Http
-import bend-web-framework@0.1.0.0/StaticSite.bend as StaticSite
+import bend-web-framework@0.1.1.0/Html.bend as Html
+import bend-web-framework@0.1.1.0/Http.bend as Http
+import bend-web-framework@0.1.1.0/StaticSite.bend as StaticSite
 import ./Book.bend as Book
 import ./Catalog.bend as Catalog
 import ./Guide.openapi.yaml as Api

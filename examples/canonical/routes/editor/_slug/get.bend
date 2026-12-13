@@ -3,10 +3,10 @@ import ../../../Gen/Api.bend as GenApi
 import ../../../Gen/Db.bend as GenDb
 import ../../../Gen/Messages.bend as GenMessages
 
-import bend-web-framework@0.1.0.0/Action.bend as Action
-import bend-web-framework@0.1.0.0/Controller.bend as Controller
-import bend-web-framework@0.1.0.0/Form.bend as Form
-import bend-web-framework@0.1.0.0/Sql.bend as Sql
+import bend-web-framework@0.1.1.0/Action.bend as Action
+import bend-web-framework@0.1.1.0/Controller.bend as Controller
+import bend-web-framework@0.1.1.0/Form.bend as Form
+import bend-web-framework@0.1.1.0/Sql.bend as Sql
 
 import ../get.bend as Editor
 

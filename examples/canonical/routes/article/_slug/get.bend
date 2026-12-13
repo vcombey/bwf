@@ -2,15 +2,15 @@ import Base
 import ../../../Gen/Api.bend as GenApi
 import ../../../Gen/Db.bend as GenDb
 
-import bend-web-framework@0.1.0.0/Accept.bend as Accept
-import bend-web-framework@0.1.0.0/Action.bend as Action
-import bend-web-framework@0.1.0.0/AutoRefresh.bend as Live
-import bend-web-framework@0.1.0.0/Controller.bend as Controller
-import bend-web-framework@0.1.0.0/Html.bend as Html
-import bend-web-framework@0.1.0.0/RefreshPolicy.bend as Refresh
-import bend-web-framework@0.1.0.0/Session.bend as Session
-import bend-web-framework@0.1.0.0/Sql.bend as Sql
-import bend-web-framework@0.1.0.0/Text.bend as Text
+import bend-web-framework@0.1.1.0/Accept.bend as Accept
+import bend-web-framework@0.1.1.0/Action.bend as Action
+import bend-web-framework@0.1.1.0/AutoRefresh.bend as Live
+import bend-web-framework@0.1.1.0/Controller.bend as Controller
+import bend-web-framework@0.1.1.0/Html.bend as Html
+import bend-web-framework@0.1.1.0/RefreshPolicy.bend as Refresh
+import bend-web-framework@0.1.1.0/Session.bend as Session
+import bend-web-framework@0.1.1.0/Sql.bend as Sql
+import bend-web-framework@0.1.1.0/Text.bend as Text
 
 import ../../../Model/Account/Identity.bend as Identity
 import ../../Feed.bend as Feed

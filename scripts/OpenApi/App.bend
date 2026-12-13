@@ -224,7 +224,7 @@ def source(+path: String, +module: Bool, result: Result<&2, &2, String, List<&2,
         more : String = Controller.import_text(linked)
         +cases : String = Controller.expression(linked)
         +localized : Bool = String.contains(cases,"(locale") || String.contains(cases,",locale,")
-        return "import Base\nimport bend-web-framework@0.1.0.0/Router.bend as Router\n" ++
-          Text.choose(String,live,"import bend-web-framework@0.1.0.0/Form.bend as Form\n","") ++
+        return "import Base\nimport bend-web-framework@0.1.1.0/Router.bend as Router\n" ++
+          Text.choose(String,live,"import bend-web-framework@0.1.1.0/Form.bend as Form\n","") ++
           Text.choose(String,localized,"import ./" ++ Text.choose(String,module,"","Gen/") ++ "Messages.bend as Messages\n","") ++
           "import ./" ++ Text.choose(String,module,"Api.bend",contract) ++ " as Api\n" ++ imports ++ more ++ "\n" ++ endpoints(items,cases,localized)

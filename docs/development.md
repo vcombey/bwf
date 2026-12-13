@@ -99,7 +99,7 @@ route. The export accepts HTTP 200 HTML responses.
 
 ```bend
 import Base
-import bend-web-framework@0.1.0.0/StaticSite.bend as StaticSite
+import bend-web-framework@0.1.1.0/StaticSite.bend as StaticSite
 import ./main.bend as App
 
 def main() -> IO(Unit):
@@ -113,6 +113,13 @@ renderer.
 From the framework checkout, `bwf static` defaults to
 [`guide/Static.bend`](../guide/Static.bend), which uses the guide's chapter catalog
 to enumerate both languages.
+
+The landing's [Journal explorer](../guide/Explorer.bend) reads the sources in
+`examples/canonical`. Both `scripts/bwf guide` and the default framework export
+check Journal to regenerate its Bend modules, then package the source browser
+and download. Install PostgreSQL server tools and set `BWF_PG_BIN` to their
+directory if they are outside `PATH`. The check uses an isolated database.
+Rerun the command after editing Journal. The deployed site serves static files.
 
 The export writes a directory index for each path, copies the app's public
 `static/` directory and adds `.nojekyll` for GitHub Pages. It adjusts internal
@@ -129,8 +136,8 @@ The starter, Journal and generated modules use the same release.
 
 ```bend
 import Base
-import bend-web-framework@0.1.0.0/Html.bend as Html
-import bend-web-framework@0.1.0.0/Controller.bend as Controller
+import bend-web-framework@0.1.1.0/Html.bend as Html
+import bend-web-framework@0.1.1.0/Controller.bend as Controller
 import ./Gen/Api.bend as GenApi
 ```
 
@@ -140,6 +147,29 @@ Set `BEND_LIB` to share a cache or use `--framework-package` to select the
 project cache in this checkout. Keep relative imports for application files
 and generated modules. Use `{@Htmx.assets()}` to insert a package function’s
 HTML result in markup. The view compiler infers return types from local sources.
+
+### Publishing the framework
+
+Run `python3 scripts/bendhub.py` from the repository root to prepare a flat
+package, print its hash and check C and JavaScript emission. Only the release
+step flattens the module tree. The application compiler passes package imports
+directly to Bend. The release includes the MIT license and the effects referenced
+by the library. It excludes the CLI, browser assets and application code.
+
+Use `--install .bwf/bend-lib` for an offline preview by hash. A local change to
+`libs/` or `src/Bwf/` does not change a published version. To cut a new release,
+add `--publish --name bend-web-framework@X.Y.Z.W` after reviewing the package.
+Publication is public and permanent. Update the version together across the
+generators, templates, examples, tests, and guide. Run `bwf check` to regenerate
+the application modules.
+
+Run `python3 tests/bendhub.py` to verify the released version from an empty
+Bend cache. It checks the hash, runs a plain Bend program, then disables hub
+access for the starter’s sync and typecheck. If a first download fails, retry
+the build. Bend verifies every file before populating its package cache.
+The compiler launcher defaults to `BUN_CONFIG_MAX_HTTP_REQUESTS=8` for the first download
+and honors an existing value. Use the same setting with standalone Bend if
+a connection stalls while fetching the package.
 
 ### Development typechecking
 
