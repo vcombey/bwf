@@ -1,0 +1,49 @@
+examples/elron-prototype/.gitignore
+  s_f16ad9ca85eaef::t_52581940b38c42 1-6
+examples/elron-prototype/Migrations/002_session.sql
+  s_f16ad9ca85eaef::t_c24cc484551744 1-7
+examples/elron-prototype/Model/Views.bend
+  s_f16ad9ca85eaef::t_3ce88cad55dae9 1-100
+examples/elron-prototype/audio.yaml
+  s_f16ad9ca85eaef::t_b7de7af431acad 1-33
+examples/elron-prototype/fixture.sql
+  s_f16ad9ca85eaef::t_6ac3baa00a43ac 1-17
+examples/elron-prototype/main.bend
+  s_f16ad9ca85eaef::t_b2a7199e502403 1-43
+examples/elron-prototype/openapi.yaml
+  s_f16ad9ca85eaef::t_4aee481cf5bae1 1-62
+examples/elron-prototype/probe.py
+  s_f16ad9ca85eaef::t_a09c53b57ceb7a 1-23
+examples/elron-prototype/routes/get.bend
+  s_f16ad9ca85eaef::t_105b5edf8eb4de 1-41
+examples/elron-prototype/routes/tickets/_ticket/chat/post.bend
+  s_f16ad9ca85eaef::t_ea7fb74bf4ca7f 1-7
+examples/elron-prototype/routes/tickets/_ticket/read/post.bend
+  s_f16ad9ca85eaef::t_dda977214618a5 1-7
+examples/elron-prototype/routes/tickets/_ticket/unread/post.bend
+  s_f16ad9ca85eaef::t_028ed1083d1ef2 1-7
+examples/elron-prototype/run.py
+  s_f16ad9ca85eaef::t_2f642d054afca7 1-90
+examples/elron-prototype/scenario.py
+  s_f16ad9ca85eaef::t_040056b2da85c9 1-115
+examples/elron-prototype/scope.sql
+  s_f16ad9ca85eaef::t_46c058a9b4c632 1-18
+examples/elron-prototype/README.md
+  s_f16ad9ca85eaef::t_c70fdc687778ec 1-91
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "9fb4065e4b8ca0093668c6583716365f95d8c7db",
+  "prompts": {},
+  "sessions": {
+    "s_f16ad9ca85eaef": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a270b1-3589-7f30-ba5b-ab8597f8800d",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "vcombey <vincent.combey@gmail.com>"
+    }
+  }
+}
