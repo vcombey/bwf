@@ -1,0 +1,33 @@
+guide/Explorer.bend
+  s_b2b890fafb61cc::t_7857c14933a325 6-27
+docs/development.md
+  s_b2b890fafb61cc::t_ce3d9a36b31c24 117
+guide/Guide.openapi.yaml
+  s_b2b890fafb61cc::t_1cba4c8e5bb2e6 16-21
+guide/Landing.bend
+  s_b2b890fafb61cc::t_1c04517fd2536c 262
+guide/Main.bend
+  s_b2b890fafb61cc::t_4103f95f4a55a1 11,35-38,85
+guide/Static.bend
+  s_b2b890fafb61cc::t_9bbef36ba71ecf 19
+static/singularity/landing.css
+  s_b2b890fafb61cc::t_7e82fdd3209f87 948-955
+static/singularity/landing.mjs
+  s_b2b890fafb61cc::t_097a985d536bdb 5-14
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "d91fc99cdfa5607bb4ea2040af34b5f04d15b8cc",
+  "prompts": {},
+  "sessions": {
+    "s_b2b890fafb61cc": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a26a12-7749-7d93-888a-00f3e0169183",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "vcombey <vincent.combey@gmail.com>"
+    }
+  }
+}
