@@ -114,7 +114,7 @@ From the framework checkout, `bwf static` defaults to
 [`guide/Static.bend`](../guide/Static.bend), which uses the guide's chapter catalog
 to enumerate both languages.
 
-The landing's [Journal explorer](../guide/Explorer.bend) reads the sources in
+The [Journal explorer](../guide/Explorer.bend) at `/code` reads the sources in
 `examples/canonical`. Both `scripts/bwf guide` and the default framework export
 check Journal to regenerate its Bend modules, then package the source browser
 and download. Install PostgreSQL server tools and set `BWF_PG_BIN` to their

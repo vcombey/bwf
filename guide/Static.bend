@@ -16,7 +16,7 @@ def chapter_paths(+french: Bool, chapters: List<&2, Book.Chapter>) -> List<&2, S
       View.localized(french, url("/chapitres/{slug}")) <> chapter_paths(french, rest)
 
 def paths() -> List<&2, String>:
-  List.append(&2, String, ["/", "/guide", "/fr/guide", "/recherche", "/fr/recherche", "/openapi-preview"],
+  List.append(&2, String, ["/", "/code", "/guide", "/fr/guide", "/recherche", "/fr/recherche", "/openapi-preview"],
     List.append(&2, String, chapter_paths(False{}, View.all_chapters(Catalog.parts(False{}))),
       chapter_paths(True{}, View.all_chapters(Catalog.parts(True{})))))
 

@@ -1,9 +1,17 @@
 import { mountHorizon } from './horizon.mjs'
-import { mountExplorer } from './explorer.mjs'
 import { highlightExamples } from '../guide-syntax.mjs'
 
 export function mountLanding(signal) {
-  mountExplorer(signal)
+  // Keep the links shared before the explorer moved to its own page.
+  function redirectCodeLink() {
+    if (location.hash === '#code' || location.hash.startsWith('#code/')) {
+      const target = new URL(document.getElementById('code-link').href)
+      target.hash = location.hash.slice('#code/'.length)
+      location.replace(target)
+    }
+  }
+  redirectCodeLink()
+  window.addEventListener('hashchange', redirectCodeLink, { signal })
   const scene = document.querySelector('.scene')
   if (scene) mountHorizon(scene, signal)
 

@@ -13,6 +13,12 @@ paths:
       x-bwf-access: public
       responses:
         '200': {$ref: '#/components/responses/Page'}
+  /code:
+    get:
+      operationId: explorer
+      x-bwf-access: public
+      responses:
+        '200': {$ref: '#/components/responses/Page'}
   /openapi-preview:
     get:
       operationId: openapiPreview

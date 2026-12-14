@@ -8,6 +8,7 @@ import ./Guide.openapi.yaml as Api
 import ./View.bend as View
 import ./HtmxDemo.bend as HtmxDemo
 import ./Landing.bend as Landing
+import ./Explorer.bend as Explorer
 import ./OpenApiDemo.bend as OpenApiDemo
 
 def index(config: Controller.Config) -> IO(Api.IndexResponse):
@@ -30,6 +31,10 @@ def guide(config: Controller.Config) -> IO(Api.GuideResponse):
 def guide_fr(config: Controller.Config) -> IO(Api.GuideFrResponse):
   do IO<Api.GuideFrResponse>:
     return Api.GuideFr200{View.index(True{})}
+
+def explorer(config: Controller.Config) -> IO(Api.ExplorerResponse):
+  do IO<Api.ExplorerResponse>:
+    return Api.Explorer200{Explorer.page()}
 
 def openapi_preview(config: Controller.Config) -> IO(Api.OpenapiPreviewResponse):
   do IO<Api.OpenapiPreviewResponse>:
@@ -77,6 +82,7 @@ def handler(op: Api.Operation) -> Api.Handler(op):
     case Api.OnIndex{}: index
     case Api.OnBrowse{}: browse
     case Api.OnGuide{}: guide
+    case Api.OnExplorer{}: explorer
     case Api.OnOpenapiPreview{}: openapi_preview
     case Api.OnChapter{}: chapter
     case Api.OnSearch{}: search
