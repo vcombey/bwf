@@ -1,0 +1,23 @@
+README.md
+  s_2facb77d9d214f::t_f42a8d8ea544f8 16-18,21
+docs/cli.md
+  s_2facb77d9d214f::t_e69f9b24812c1c 3-24
+guide/Chapters/GettingStarted.bend
+  s_2facb77d9d214f::t_54773570299422 11-12,52-53
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "c5dccf66ea24853df67eb51f5d8f5c61967d2258",
+  "prompts": {},
+  "sessions": {
+    "s_2facb77d9d214f": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a273ab-7c67-7480-8807-92bfc9419da4",
+        "model": "unknown"
+      },
+      "human_author": "vcombey <vincent.combey@gmail.com>"
+    }
+  }
+}
