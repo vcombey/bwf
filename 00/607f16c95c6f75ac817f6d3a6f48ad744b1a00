@@ -1,0 +1,35 @@
+examples/canonical/routes/article/_slug/get.bend
+  s_56386e69c17de4::t_b43507967135a8 184-187
+scripts/Driver/Tests.bend
+  s_56386e69c17de4::t_59710bb90eff5e 66,102,107
+scripts/SqlMetadata/Cache.bend
+  s_56386e69c17de4::t_b90349387b0eec 53-54,67,69-70
+scripts/SqlMetadata/Emit.bend
+  s_56386e69c17de4::t_5739c745e042bc 28,32,52,57,68,71-73,162-169,173,179,185
+scripts/SqlMetadata/Lower.bend
+  s_56386e69c17de4::t_533714c9caa774 24,33-36,40,81-91,93,127,132-135,140-142,149-150,154,179-190,192-200,202,232
+scripts/SqlMetadata/Main.bend
+  s_56386e69c17de4::t_b5ff49f2ec79ce 366,369,371-372,375
+scripts/SqlMetadata/Scope.bend
+  s_56386e69c17de4::t_a2fb0f20037866 59-93,101-107,109-110,112,116-120,122,124-125,127-128
+scripts/SqlMetadata/Stage.bend
+  s_56386e69c17de4::t_05c91f65115d91 20,23-32,34,43-44
+tests/TypedSqlTasks.bend
+  s_56386e69c17de4::t_eb702dc6bead43 1-75
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "00607f16c95c6f75ac817f6d3a6f48ad744b1a00",
+  "prompts": {},
+  "sessions": {
+    "s_56386e69c17de4": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2742e-6eab-7853-a941-4a694bb5e4aa",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "vcombey <vincent.combey@gmail.com>"
+    }
+  }
+}
