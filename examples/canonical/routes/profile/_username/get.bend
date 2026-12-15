@@ -15,7 +15,9 @@ import ../../Feed.bend as Feed
 
 def show_avatar(visible: Bool, image: String) -> Html.Html:
   match visible:
-    case True{}: <ui-avatar data-slot="avatar" aria-hidden="true"><img data-slot="avatar-image" src={image} alt="" referrerpolicy="no-referrer" /></ui-avatar>
+    case True{}: <ui-avatar data-slot="avatar" aria-hidden="true">
+      <img data-slot="avatar-image" src={image} alt="" referrerpolicy="no-referrer" />
+    </ui-avatar>
     case False{}: <></>
 
 def avatar(+image: String) -> Html.Html:
@@ -33,7 +35,9 @@ def profile_page(+destination: GenApi.Destination, +username: GenApi.Username, p
     </header>
     <nav class="flex flex-wrap gap-2" aria-label="Profile feeds">
       <ui-button><a data-slot="button" href={url("/profile/{username}")}>Published articles</a></ui-button>
-      <ui-button><a data-slot="button" href={url("/profile/{username}/favorites")}>Favorited articles</a></ui-button>
+      <ui-button>
+        <a data-slot="button" href={url("/profile/{username}/favorites")}>Favorited articles</a>
+      </ui-button>
     </nav>
     {Feed.list(destination, rows, signed_in, page)}
   </>
@@ -55,23 +59,80 @@ def load(+viewer: Maybe<&2, Sql.Id<"users">>, fragment: Bool, +username: GenApi.
   -R = GenApi.ProfilePageResponse
   Action.run(R, do Action.Task<R, R>:
     person <- sql as GenApi.Profile """
-      SELECT u.username, COALESCE(u.bio, '') AS bio, COALESCE(u.image, '') AS image,
-        EXISTS (SELECT FROM follows f WHERE f.followed = u.id AND f.follower = ${viewer}) AS following,
+      SELECT
+        u.username,
+        COALESCE(u.bio, '') AS bio,
+        COALESCE(u.image, '') AS image,
+        EXISTS (
+          SELECT
+          FROM
+            follows f
+          WHERE
+            f.followed = u.id
+            AND f.follower = ${viewer}
+        ) AS following,
         COALESCE(u.id = ${viewer}, false) AS owner
-      FROM users u WHERE u.username = ${name} LIMIT 1
+      FROM
+        users u
+      WHERE
+        u.username = ${name}
+      LIMIT
+        1
     """
     rows <- sql as GenApi.ArticleSummary """
-      SELECT a.slug, a.title, a.description, u.username,
+      SELECT
+        a.slug,
+        a.title,
+        a.description,
+        u.username,
         COALESCE(array_remove(a.tags, NULL::text), '{}'::text[]) AS tags,
-        COALESCE((SELECT count(*) FROM article_favorites f WHERE f.article_id = a.id), 0) AS "favoritesCount",
-        EXISTS (SELECT FROM article_favorites f WHERE f.article_id = a.id AND f.user_id = ${viewer}) AS favorited,
+        COALESCE(
+          (
+            SELECT
+              count(*)
+            FROM
+              article_favorites f
+            WHERE
+              f.article_id = a.id
+          ),
+          0
+        ) AS "favoritesCount",
+        EXISTS (
+          SELECT
+          FROM
+            article_favorites f
+          WHERE
+            f.article_id = a.id
+            AND f.user_id = ${viewer}
+        ) AS favorited,
         COALESCE(to_char(a.created_at, 'Mon DD, YYYY'), '') AS published
-      FROM articles a JOIN users u ON u.id = a.author_id
-      WHERE (NOT ${favorites}::boolean AND u.username = ${name})
-         OR (${favorites}::boolean AND EXISTS (
-           SELECT FROM article_favorites f JOIN users fan ON fan.id = f.user_id
-           WHERE f.article_id = a.id AND fan.username = ${name}))
-      ORDER BY a.created_at DESC, a.id DESC LIMIT 11 OFFSET ${offset}::bigint
+      FROM
+        articles a
+        JOIN users u ON u.id = a.author_id
+      WHERE
+        (
+          NOT ${favorites}::boolean
+          AND u.username = ${name}
+        )
+        OR (
+          ${favorites}::boolean
+          AND EXISTS (
+            SELECT
+            FROM
+              article_favorites f
+              JOIN users fan ON fan.id = f.user_id
+            WHERE
+              f.article_id = a.id
+              AND fan.username = ${name}
+          )
+        )
+      ORDER BY
+        a.created_at DESC,
+        a.id DESC
+      LIMIT
+        11
+      OFFSET
+        ${offset}::bigint
     """
     return rendered(fragment, username, rows, person, viewer, favorites, page))
 

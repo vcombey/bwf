@@ -14,8 +14,8 @@ def belongs_to_viewer(viewer: Maybe<&2, Sql.Id<"users">>, follow: GenDb.Follow) 
     case Some{user}: same_user(user, GenDb.Follow.follower(follow))
 
 def should_refresh(viewer: Maybe<&2, Sql.Id<"users">>, follows: GenDb.change_list(GenDb.table.Follow{}),
-                   articles: GenDb.change_list(GenDb.table.Article{}), favorites: GenDb.change_list(GenDb.table.ArticleFavorite{}),
-                   users: GenDb.change_list(GenDb.table.User{})) -> Bool:
+  articles: GenDb.change_list(GenDb.table.Article{}), favorites: GenDb.change_list(GenDb.table.ArticleFavorite{}),
+  users: GenDb.change_list(GenDb.table.User{})) -> Bool:
   match articles favorites users:
     case Nil{} Nil{} Nil{}: GenDb.any_change(~GenDb.table.Follow{}, ~Maybe<&2, Sql.Id<"users">>, ~belongs_to_viewer, viewer, follows)
     case _ _ _: True{}

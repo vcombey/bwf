@@ -49,8 +49,20 @@ def feed_response(destination: GenApi.Destination, fragment: Bool, rows: List<&2
     case False{}:
       do Action.Task<GenApi.FeedResponse, GenApi.FeedResponse>:
         tags <- sql """
-          SELECT COALESCE(tag, '') FROM articles CROSS JOIN LATERAL unnest(tags) AS tag
-          WHERE tag <> '' GROUP BY tag ORDER BY count(*) DESC, tag LIMIT 40
+          SELECT
+            COALESCE(tag, '')
+          FROM
+            articles
+            CROSS JOIN LATERAL unnest(tags) AS tag
+          WHERE
+            tag <> ''
+          GROUP BY
+            tag
+          ORDER BY
+            count(*) DESC,
+            tag
+          LIMIT
+            40
         """
         return GenApi.Feed200{home_page(destination, rows, tags, signed, label, page)}
 
@@ -71,16 +83,58 @@ def display(+viewer: Maybe<&2, Sql.Id<"users">>, fragment: Bool, query: GenApi.H
   -R = GenApi.FeedResponse
   Action.run(R, do Action.Task<R, R>:
     rows <- sql as GenApi.ArticleSummary """
-      SELECT a.slug, a.title, a.description, u.username,
+      SELECT
+        a.slug,
+        a.title,
+        a.description,
+        u.username,
         COALESCE(array_remove(a.tags, NULL::text), '{}'::text[]) AS tags,
-        COALESCE((SELECT count(*) FROM article_favorites f WHERE f.article_id = a.id), 0) AS "favoritesCount",
-        EXISTS (SELECT FROM article_favorites f WHERE f.article_id = a.id AND f.user_id = ${viewer}) AS favorited,
+        COALESCE(
+          (
+            SELECT
+              count(*)
+            FROM
+              article_favorites f
+            WHERE
+              f.article_id = a.id
+          ),
+          0
+        ) AS "favoritesCount",
+        EXISTS (
+          SELECT
+          FROM
+            article_favorites f
+          WHERE
+            f.article_id = a.id
+            AND f.user_id = ${viewer}
+        ) AS favorited,
         COALESCE(to_char(a.created_at, 'Mon DD, YYYY'), '') AS published
-      FROM articles a JOIN users u ON u.id = a.author_id
-      WHERE (${tag}::text = '' OR a.tags @> ARRAY[${tag}::text])
-        AND (NOT ${following}::boolean OR EXISTS (
-          SELECT FROM follows f WHERE f.followed = a.author_id AND f.follower = ${viewer}))
-      ORDER BY a.created_at DESC, a.id DESC LIMIT 11 OFFSET ${offset}::bigint
+      FROM
+        articles a
+        JOIN users u ON u.id = a.author_id
+      WHERE
+        (
+          ${tag}::text = ''
+          OR a.tags @> ARRAY[${tag}::text]
+        )
+        AND (
+          NOT ${following}::boolean
+          OR EXISTS (
+            SELECT
+            FROM
+              follows f
+            WHERE
+              f.followed = a.author_id
+              AND f.follower = ${viewer}
+          )
+        )
+      ORDER BY
+        a.created_at DESC,
+        a.id DESC
+      LIMIT
+        11
+      OFFSET
+        ${offset}::bigint
     """
     feed_response(GenApi.target_home(topic, selected_feed, None{}),
       fragment, rows, signed, label, page))

@@ -22,13 +22,30 @@ def action(locale: GenMessages.Locale, context: Controller.SignedIn, address: Ge
   +user = {Sql.Id{raw_user} : Sql.Id<"users">}
   +key = GenApi.encode_ArticleSlug(slug)
   query = sql as GenDb.Article """
-    SELECT a.* FROM articles a
-    WHERE a.author_id = ${user} AND a.id = (
-      SELECT id FROM articles WHERE slug = ${key} OR legacy_id = ${key}
-         OR id = CASE WHEN ${key}::text ~ '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$'
-                      THEN ${key}::text::uuid END
-      ORDER BY (slug = ${key}) DESC LIMIT 1
-    ) LIMIT 1
+    SELECT
+      a.*
+    FROM
+      articles a
+    WHERE
+      a.author_id = ${user}
+      AND a.id = (
+        SELECT
+          id
+        FROM
+          articles
+        WHERE
+          slug = ${key}
+          OR legacy_id = ${key}
+          OR id = CASE
+            WHEN ${key}::text ~ '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$' THEN ${key}::text::uuid
+          END
+        ORDER BY
+          (slug = ${key}) DESC
+        LIMIT
+          1
+      )
+    LIMIT
+      1
   """
   -R = GenApi.EditorPageResponse
   Action.run(R, do Action.Task<R, R>:

@@ -20,11 +20,30 @@ def action(context: Controller.SignedIn, live: Bool, address: GenApi.ArticleSlug
   -R = GenApi.FavoriteResponse
   Action.run(R, do Action.Task<R, R>:
     exists <- sql """
-      WITH article AS (SELECT id FROM articles WHERE slug = ${target}),
-      changed AS (
-        INSERT INTO article_favorites (user_id, article_id) SELECT ${user}, id FROM article
-        ON CONFLICT DO NOTHING
-      )
-      SELECT EXISTS (SELECT FROM article)
+      WITH
+        article AS (
+          SELECT
+            id
+          FROM
+            articles
+          WHERE
+            slug = ${target}
+        ),
+        changed AS (
+          INSERT INTO
+            article_favorites (user_id, article_id)
+          SELECT
+            ${user},
+            id
+          FROM
+            article
+          ON CONFLICT DO NOTHING
+        )
+      SELECT
+        EXISTS (
+          SELECT
+          FROM
+            article
+        )
     """
     return response(exists, live, slug))

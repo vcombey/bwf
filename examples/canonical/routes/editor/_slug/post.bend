@@ -33,9 +33,17 @@ def action(context: Controller.SignedIn, target: GenApi.ArticleSlug, input: GenA
   -R = GenApi.ArticleEditResponse
   Action.run(R, do Action.Task<R, R>:
     _ : String <- Action.require(R, String, sql """
-      UPDATE articles SET title = ${title}, description = ${description}, body = ${body},
-        tags = journal_tags(${tags}), updated_at = now()
-      WHERE slug = ${slug} AND author_id = ${author}
-      RETURNING slug
+      UPDATE articles
+      SET
+        title = ${title},
+        description = ${description},
+        body = ${body},
+        tags = journal_tags (${tags}),
+        updated_at = now()
+      WHERE
+        slug = ${slug}
+        AND author_id = ${author}
+      RETURNING
+        slug
     """, GenApi.ArticleEdit404{"Article not found or not owned by you"}, GenApi.ArticleEdit500{"Request failed"})
     return GenApi.ArticleEdit303{Contract.To{GenApi.target_article(address)}})

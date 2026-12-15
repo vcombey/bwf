@@ -20,7 +20,7 @@ import ./routes/Feed.bend as Feed
 # Article and account input
 
 law whitespace_title_is_rejected:
-  {Draft.title(GenApi.ArticleFormTitle{" \t\n",Unit{}})
+  {Draft.title(GenApi.ArticleFormTitle{" \t\n", Unit{}})
     == IO.pure(Result<&2, &2, Draft.Blank, GenApi.ArticleFormTitle>, Fail{Draft.Blank{}})
     : IO(Result<&2, &2, Draft.Blank, GenApi.ArticleFormTitle>)}
 

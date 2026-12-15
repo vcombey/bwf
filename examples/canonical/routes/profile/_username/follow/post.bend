@@ -19,8 +19,16 @@ def action(context: Controller.SignedIn, live: Bool, username: GenApi.Username) 
   -R = GenApi.SocialResponse
   Action.run(R, do Action.Task<R, R>:
     _ <- sql """
-      INSERT INTO follows (follower, followed) SELECT ${user}, id FROM users
-      WHERE username = ${target} AND id <> ${user}
+      INSERT INTO
+        follows (follower, followed)
+      SELECT
+        ${user},
+        id
+      FROM
+        users
+      WHERE
+        username = ${target}
+        AND id <> ${user}
       ON CONFLICT DO NOTHING
     """
     return response(live, address))

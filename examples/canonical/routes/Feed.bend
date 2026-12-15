@@ -10,27 +10,93 @@ def tag_links(tags: List<&2, String>) -> Html.Html:
     case "" <> rest: tag_links(rest)
     case +tag <> rest:
       selected = {Some{tag} : Maybe<&2, String>}
-      <><ui-button><a data-slot="button" class="max-w-full whitespace-normal wrap-anywhere" href={url("/?tag={selected}")}>{tag}</a></ui-button>{tag_links(rest)}</>
+      <>
+        <ui-button>
+          <a
+            data-slot="button"
+            class="max-w-full whitespace-normal wrap-anywhere"
+            href={url("/?tag={selected}")}
+          >
+            {tag}
+          </a>
+        </ui-button>
+        {tag_links(rest)}
+      </>
 
 def favorite_control(+slug: GenApi.ArticleSlug, count: String, mine: Bool, signed_in: Bool) -> Html.Html:
   match mine signed_in:
-    case _ False{}: <ui-button><a data-slot="button" href={url("/login")} aria-label="Sign in to favorite">{"♡ " ++ count}</a></ui-button>
+    case _ False{}: <ui-button>
+      <a data-slot="button" href={url("/login")} aria-label="Sign in to favorite">
+        {"♡ " ++ count}
+      </a>
+    </ui-button>
     case True{} True{}:
-      <ui-button><button data-slot="button" data-variant="solid" type="button" hx-push-url="false" hx-target="this" hx-swap="none" data-bwf-form-error="journal-form-error" hx-delete={url("/article/{slug}/favorite")} aria-label="Remove favorite">{"♥ " ++ count}</button></ui-button>
+      <ui-button>
+        <button
+          data-slot="button"
+          data-variant="solid"
+          type="button"
+          hx-push-url="false"
+          hx-target="this"
+          hx-swap="none"
+          data-bwf-form-error="journal-form-error"
+          hx-delete={url("/article/{slug}/favorite")}
+          aria-label="Remove favorite"
+        >
+          {"♥ " ++ count}
+        </button>
+      </ui-button>
     case False{} True{}:
-      <form hx-push-url="false" hx-target="this" hx-swap="none" data-bwf-form-error="journal-form-error" method="post" action={url("/article/{slug}/favorite")}>
-        <ui-button><button data-slot="button" type="submit" aria-label="Favorite article">{"♡ " ++ count}</button></ui-button>
+      <form
+        hx-push-url="false"
+        hx-target="this"
+        hx-swap="none"
+        data-bwf-form-error="journal-form-error"
+        method="post"
+        action={url("/article/{slug}/favorite")}
+      >
+        <ui-button>
+          <button data-slot="button" type="submit" aria-label="Favorite article">{"♡ " ++ count}</button>
+        </ui-button>
       </form>
 
 def follow_control(+username: GenApi.Username, following: Bool, owner: Bool, signed_in: Bool) -> Html.Html:
   match following owner signed_in:
     case _ True{} _: <ui-button><a data-slot="button" href={url("/settings")}>Edit profile</a></ui-button>
-    case _ False{} False{}: <ui-button><a data-slot="button" href={url("/login")}>{"Follow " ++ GenApi.encode_Username(username)}</a></ui-button>
+    case _ False{} False{}: <ui-button>
+      <a data-slot="button" href={url("/login")}>
+        {"Follow " ++ GenApi.encode_Username(username)}
+      </a>
+    </ui-button>
     case True{} False{} True{}:
-      <ui-button><button data-slot="button" data-variant="solid" type="button" hx-push-url="false" hx-target="this" hx-swap="none" data-bwf-form-error="journal-form-error" hx-delete={url("/profile/{username}/follow")}>{"Unfollow " ++ GenApi.encode_Username(username)}</button></ui-button>
+      <ui-button>
+        <button
+          data-slot="button"
+          data-variant="solid"
+          type="button"
+          hx-push-url="false"
+          hx-target="this"
+          hx-swap="none"
+          data-bwf-form-error="journal-form-error"
+          hx-delete={url("/profile/{username}/follow")}
+        >
+          {"Unfollow " ++ GenApi.encode_Username(username)}
+        </button>
+      </ui-button>
     case False{} False{} True{}:
-      <form hx-push-url="false" hx-target="this" hx-swap="none" data-bwf-form-error="journal-form-error" method="post" action={url("/profile/{username}/follow")}>
-        <ui-button><button data-slot="button" type="submit">{"Follow " ++ GenApi.encode_Username(username)}</button></ui-button>
+      <form
+        hx-push-url="false"
+        hx-target="this"
+        hx-swap="none"
+        data-bwf-form-error="journal-form-error"
+        method="post"
+        action={url("/profile/{username}/follow")}
+      >
+        <ui-button>
+          <button data-slot="button" type="submit">
+            {"Follow " ++ GenApi.encode_Username(username)}
+          </button>
+        </ui-button>
       </form>
 
 def author(+username: GenApi.Username) -> Html.Html:
@@ -44,8 +110,13 @@ def page_index(number: Maybe<&2, GenApi.PageNumber>) -> U32:
 def card(article: GenApi.ArticleSummary, signed_in: Bool) -> Html.Html:
   GenApi.ArticleSummary{+slug, title, description, username, tags, favorites_count, favorited, published} = article
   <article class="grid gap-2 py-4 wrap-anywhere">
-    <header class="flex flex-wrap items-center justify-between gap-2 text-sm text-(--ui-muted-foreground)">
-      <div>{author(username)}<small class="ms-2">{published}</small></div>
+    <header
+      class="flex flex-wrap items-center justify-between gap-2 text-sm text-(--ui-muted-foreground)"
+    >
+      <div>
+        {author(username)}
+        <small class="ms-2">{published}</small>
+      </div>
       {favorite_control(slug, GenApi.encode_ArticleFavoritesCount(favorites_count), favorited, signed_in)}
     </header>
     <section>
@@ -75,7 +146,15 @@ def page_link(destination: GenApi.Destination, page: U32, number: Result<&2, &2,
     case Done{n}:
       <ui-pagination-item>
         <ui-pagination-link page={U32.show(U32.add(page, 1))}>
-          <a data-slot="pagination-link" hx-target="#article-feed" hx-swap="outerHTML" hx-push-url="true" href={page_url(destination, n)}>{label}</a>
+          <a
+            data-slot="pagination-link"
+            hx-target="#article-feed"
+            hx-swap="outerHTML"
+            hx-push-url="true"
+            href={page_url(destination, n)}
+          >
+            {label}
+          </a>
         </ui-pagination-link>
       </ui-pagination-item>
     case Fail{_}: <></>

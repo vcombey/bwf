@@ -22,7 +22,16 @@ def action(context: Controller.SignedIn, live: Bool, slug: GenApi.ArticleSlug, c
   Action.run(R, do Action.Task<R, R>:
     result <- sql """
       DELETE FROM article_comments
-      WHERE id::text = ${id} AND author_id = ${user}
-        AND article_id = (SELECT id FROM articles WHERE slug = ${target})
+      WHERE
+        id::text = ${id}
+        AND author_id = ${user}
+        AND article_id = (
+          SELECT
+            id
+          FROM
+            articles
+          WHERE
+            slug = ${target}
+        )
     """
     return comment_response(result, live, address))

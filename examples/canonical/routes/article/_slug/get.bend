@@ -21,14 +21,33 @@ def edit_actions(+slug: GenApi.ArticleSlug, owner: Bool) -> Html.Html:
     case True{}:
       <>
         <ui-button><a data-slot="button" href={url("/editor/{slug}")}>Edit article</a></ui-button>
-        <ui-button><button data-slot="button" data-variant="destructive" type="button" data-bwf-form-error="journal-form-error" hx-delete={url("/article/{slug}")}>Delete article</button></ui-button>
+        <ui-button>
+          <button
+            data-slot="button"
+            data-variant="destructive"
+            type="button"
+            data-bwf-form-error="journal-form-error"
+            hx-delete={url("/article/{slug}")}
+          >Delete article</button>
+        </ui-button>
       </>
 
 def comment_delete_button(slug: GenApi.ArticleSlug, target: Result<&2, &2, String, GenApi.DeleteCommentCommentSegment>) -> Html.Html:
   match target:
     case Fail{_}: <></>
     case Done{comment}:
-      <ui-button><button data-slot="button" data-variant="destructive" type="button" hx-push-url="false" hx-target="this" hx-swap="none" data-bwf-form-error="journal-form-error" hx-delete={url("/article/{slug}/comments/{comment}")}>Delete comment</button></ui-button>
+      <ui-button>
+        <button
+          data-slot="button"
+          data-variant="destructive"
+          type="button"
+          hx-push-url="false"
+          hx-target="this"
+          hx-swap="none"
+          data-bwf-form-error="journal-form-error"
+          hx-delete={url("/article/{slug}/comments/{comment}")}
+        >Delete comment</button>
+      </ui-button>
 
 def comment_delete(slug: GenApi.ArticleSlug, id: String, owner: Bool) -> Html.Html:
   match owner:
@@ -42,8 +61,13 @@ def render_comments(rows: List<&2, GenApi.Comment>, +slug: GenApi.ArticleSlug) -
       <>
         <article class="grid gap-2 py-4 wrap-anywhere">
           <section><p class="whitespace-pre-wrap">{body}</p></section>
-          <footer class="flex flex-wrap items-center justify-between gap-2 text-sm text-(--ui-muted-foreground)">
-            <div>{Feed.author(username)}<small class="ms-2">{published}</small></div>
+          <footer
+            class="flex flex-wrap items-center justify-between gap-2 text-sm text-(--ui-muted-foreground)"
+          >
+            <div>
+              {Feed.author(username)}
+              <small class="ms-2">{published}</small>
+            </div>
             {comment_delete(slug, id, owner)}
           </footer>
         </article>
@@ -51,21 +75,34 @@ def render_comments(rows: List<&2, GenApi.Comment>, +slug: GenApi.ArticleSlug) -
       </>
 
 def comment_submission(slug: GenApi.ArticleSlug, text: String, error: Html.Html) -> Html.Html:
-  <form hx-push-url="false" hx-target="this" hx-swap="none" data-bwf-form-error="journal-form-error" data-bwf-clear-on-204="body" method="post" action={url("/article/{slug}/comments")}>
+  <form
+    hx-push-url="false"
+    hx-target="this"
+    hx-swap="none"
+    data-bwf-form-error="journal-form-error"
+    data-bwf-clear-on-204="body"
+    method="post"
+    action={url("/article/{slug}/comments")}
+  >
     <section class="grid gap-4">
       <ui-field data-slot="field">
-        <ui-field-label id="article-body-label" data-slot="field-label"><label for="article-body">Write a comment</label></ui-field-label>
+        <ui-field-label id="article-body-label" data-slot="field-label">
+          <label for="article-body">Write a comment</label>
+        </ui-field-label>
         <ui-textarea><textarea data-slot="textarea" id="article-body" name="body" rows="3">{text}</textarea></ui-textarea>
         {error}
       </ui-field>
-      <ui-button><button data-slot="button" data-variant="solid" type="submit" class="justify-self-start">Post comment</button></ui-button>
+      <ui-button>
+        <button data-slot="button" data-variant="solid" type="submit" class="justify-self-start">Post comment</button>
+      </ui-button>
     </section>
   </form>
 
 def comment_form(slug: GenApi.ArticleSlug, signed: Bool, rejected: Maybe<&2, Html.Html>) -> Html.Html:
   match signed rejected:
     case _ Some{form}: form
-    case False{} None{}: <p><a href={url("/login")}>Sign in</a> or <a href={url("/register")}>create an account</a> to leave a comment.</p>
+    case False{} None{}: <p>
+      <a href={url("/login")}>Sign in</a> or <a href={url("/register")}>create an account</a> to leave a comment.</p>
     case True{} None{}: comment_submission(slug, "", <></>)
 
 def content(+slug: GenApi.ArticleSlug, article: GenApi.ArticleView, rows: List<&2, GenApi.Comment>, +signed: Bool, rejected: Maybe<&2, Html.Html>) -> Html.Html:
@@ -79,19 +116,25 @@ def content(+slug: GenApi.ArticleSlug, article: GenApi.ArticleView, rows: List<&
       <h1 class="text-3xl font-semibold">{title}</h1>
       <p>{description}</p>
       <div class="flex flex-wrap items-center gap-2">
-        <div>{Feed.author(username)}<small class="ms-2">{published}</small></div>
-        {edit_actions(slug, owner)}
-        {Feed.follow_control(username, following, owner, signed)}
-        {Feed.favorite_control(slug, GenApi.encode_ArticleFavoritesCount(favorites_count), favorited, signed)}
+        <div>
+          {Feed.author(username)}
+          <small class="ms-2">{published}</small>
+        </div>
+        {edit_actions(slug, owner)}{Feed.follow_control(username, following, owner, signed)}{Feed.favorite_control(slug, GenApi.encode_ArticleFavoritesCount(favorites_count), favorited, signed)}
       </div>
     </header>
     <div class="grid max-w-2xl gap-6">
-      <div class="prose prose-neutral dark:prose-invert whitespace-pre-wrap wrap-anywhere" hx-disable="true" data-markdown="true">{body}</div>
+      <div
+        class="prose prose-neutral dark:prose-invert whitespace-pre-wrap wrap-anywhere"
+        hx-disable="true"
+        data-markdown="true"
+      >
+        {body}
+      </div>
       <div class="flex flex-wrap gap-2 empty:hidden">{Feed.tag_links(tags)}</div>
       <section class="grid gap-4">
         <h2 class="text-lg font-semibold">Comments</h2>
-        {comment_form(slug, signed, rejected)}
-        {render_comments(rows, slug)}
+        {comment_form(slug, signed, rejected)}{render_comments(rows, slug)}
       </section>
     </div>
   </>
@@ -113,9 +156,9 @@ def comment_matches(article: Sql.Id<"articles">, row: GenDb.ArticleComment) -> B
   String.eq(id, parent)
 
 def should_refresh(address: String, article: Sql.Id<"articles">,
-                   articles: GenDb.change_list(GenDb.table.Article{}), comments: GenDb.change_list(GenDb.table.ArticleComment{}),
-                   favorites: GenDb.change_list(GenDb.table.ArticleFavorite{}), users: GenDb.change_list(GenDb.table.User{}),
-                   follows: GenDb.change_list(GenDb.table.Follow{})) -> Bool:
+  articles: GenDb.change_list(GenDb.table.Article{}), comments: GenDb.change_list(GenDb.table.ArticleComment{}),
+  favorites: GenDb.change_list(GenDb.table.ArticleFavorite{}), users: GenDb.change_list(GenDb.table.User{}),
+  follows: GenDb.change_list(GenDb.table.Follow{})) -> Bool:
   match favorites users follows:
     case Nil{} Nil{} Nil{}:
       GenDb.any_change(~GenDb.table.Article{}, ~String, ~matches_address, address, articles) ||
@@ -133,10 +176,20 @@ def present(format: Accept.Representation, +view: GenApi.ArticleView, +viewer: M
       key = GenApi.encode_ArticleSlug(slug)
       do Action.Task<GenApi.ArticlePageResponse<Accept.Html{}>, GenApi.ArticlePageResponse<Accept.Html{}>>:
         comments <- sql as GenApi.Comment """
-          SELECT COALESCE(c.id::text, '') AS id, u.username, c.body, COALESCE(to_char(c.created_at, 'Mon DD, YYYY'), '') AS published,
+          SELECT
+            COALESCE(c.id::text, '') AS id,
+            u.username,
+            c.body,
+            COALESCE(to_char(c.created_at, 'Mon DD, YYYY'), '') AS published,
             COALESCE(c.author_id = ${viewer}, false) AS owner
-          FROM article_comments c JOIN users u ON u.id = c.author_id JOIN articles a ON a.id = c.article_id
-          WHERE a.slug = ${key} ORDER BY c.id DESC
+          FROM
+            article_comments c
+            JOIN users u ON u.id = c.author_id
+            JOIN articles a ON a.id = c.article_id
+          WHERE
+            a.slug = ${key}
+          ORDER BY
+            c.id DESC
         """
         return GenApi.ArticlePage200{content(slug, view, comments, Maybe.is_some(&2, Sql.Id<"users">, viewer), rejected)}
     case Accept.Json{}:
@@ -148,19 +201,55 @@ def load_view(+viewer: Maybe<&2, Sql.Id<"users">>, format: Accept.Representation
   -R = GenApi.ArticlePageResponse<format>
   Action.run(R, do Action.Task<R, R>:
     view <- sql as GenApi.ArticleView """
-      SELECT a.slug AS "article.slug", a.title AS "article.title", a.description AS "article.description",
-        a.body AS "article.body", u.username AS "article.author.username",
-        EXISTS (SELECT FROM follows f WHERE f.followed = a.author_id AND f.follower = ${viewer}) AS "article.author.following",
+      SELECT
+        a.slug AS "article.slug",
+        a.title AS "article.title",
+        a.description AS "article.description",
+        a.body AS "article.body",
+        u.username AS "article.author.username",
+        EXISTS (
+          SELECT
+          FROM
+            follows f
+          WHERE
+            f.followed = a.author_id
+            AND f.follower = ${viewer}
+        ) AS "article.author.following",
         COALESCE(array_remove(a.tags, NULL::text), '{}'::text[]) AS "article.tagList",
-        COALESCE((SELECT count(*) FROM article_favorites f WHERE f.article_id = a.id), 0) AS "article.favoritesCount",
-        EXISTS (SELECT FROM article_favorites f WHERE f.article_id = a.id AND f.user_id = ${viewer}) AS "article.favorited",
+        COALESCE(
+          (
+            SELECT
+              count(*)
+            FROM
+              article_favorites f
+            WHERE
+              f.article_id = a.id
+          ),
+          0
+        ) AS "article.favoritesCount",
+        EXISTS (
+          SELECT
+          FROM
+            article_favorites f
+          WHERE
+            f.article_id = a.id
+            AND f.user_id = ${viewer}
+        ) AS "article.favorited",
         COALESCE(to_char(a.created_at, 'Mon DD, YYYY'), '') AS published,
         COALESCE(a.author_id = ${viewer}, false) AS owner
-      FROM articles a JOIN users u ON u.id = a.author_id
-      WHERE a.slug = ${address} OR a.legacy_id = ${address}
-         OR a.id = CASE WHEN ${address}::text ~ '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$'
-                        THEN ${address}::text::uuid END
-      ORDER BY (a.slug = ${address}) DESC LIMIT 1
+      FROM
+        articles a
+        JOIN users u ON u.id = a.author_id
+      WHERE
+        a.slug = ${address}
+        OR a.legacy_id = ${address}
+        OR a.id = CASE
+          WHEN ${address}::text ~ '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$' THEN ${address}::text::uuid
+        END
+      ORDER BY
+        (a.slug = ${address}) DESC
+      LIMIT
+        1
     """
     present(format, view, viewer, rejected))
 
@@ -172,8 +261,18 @@ def html(context: Controller.Context, +address: String) -> IO(GenApi.ArticlePage
   -R = GenApi.ArticlePageResponse<Accept.Html{}>
   Action.run(R, do Action.Task<R, R>:
     id <- sql """
-      SELECT id FROM articles WHERE slug = ${address} OR legacy_id = ${address} OR id::text = ${address}
-      ORDER BY (slug = ${address}) DESC LIMIT 1
+      SELECT
+        id
+      FROM
+        articles
+      WHERE
+        slug = ${address}
+        OR legacy_id = ${address}
+        OR id::text = ${address}
+      ORDER BY
+        (slug = ${address}) DESC
+      LIMIT
+        1
     """
     Action.Task{do IO<Result<&1, &1, R, R>>:
       reply : R <- Live.autoRefreshWith(R,

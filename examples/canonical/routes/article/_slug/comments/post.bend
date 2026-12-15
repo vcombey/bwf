@@ -35,7 +35,9 @@ def message(reason: Form.Reason<GenApi.CommentFormBodyError, Draft.Blank>) -> Ge
 def feedback(locale: GenMessages.Locale, status: Form.Status<GenApi.CommentFormBodyError, Draft.Blank>) -> Html.Html:
   match status:
     case Form.Failed{reason}:
-      <span id="error-body" data-bwf-error-for="body" role="alert">{GenMessages.translate(locale, message(reason))}</span>
+      <span id="error-body" data-bwf-error-for="body" role="alert">
+        {GenMessages.translate(locale, message(reason))}
+      </span>
     case _: <></>
 
 def editor(locale: GenMessages.Locale, slug: GenApi.ArticleSlug, form: GenApi.CommentView<BusinessError>) -> Html.Html:
@@ -71,7 +73,15 @@ def action(context: Controller.SignedIn, fragment: Bool, target: GenApi.ArticleS
   -R = GenApi.CommentResponse
   Action.run(R, do Action.Task<R, R>:
     result <- sql """
-      INSERT INTO article_comments (article_id, author_id, body)
-      SELECT id, ${user}, ${body} FROM articles WHERE slug = ${address}
+      INSERT INTO
+        article_comments (article_id, author_id, body)
+      SELECT
+        id,
+        ${user},
+        ${body}
+      FROM
+        articles
+      WHERE
+        slug = ${address}
     """
     return comment_response(result, fragment, slug))

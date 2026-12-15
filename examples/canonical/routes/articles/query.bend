@@ -14,12 +14,28 @@ def action(config: Controller.Config, filters: GenApi.ArticleSearch) -> IO(GenAp
   -R = GenApi.SearchArticlesResponse
   Action.run(R, do Action.Task<R, R>:
     rows <- sql as GenApi.ArticleHit """
-      SELECT a.slug, a.title, u.username AS author
-      FROM articles a JOIN users u ON u.id = a.author_id
-      WHERE (cardinality(${authors}::text[]) = 0 OR u.username = ANY(${authors}::text[]))
+      SELECT
+        a.slug,
+        a.title,
+        u.username AS author
+      FROM
+        articles a
+        JOIN users u ON u.id = a.author_id
+      WHERE
+        (
+          cardinality(${authors}::text[]) = 0
+          OR u.username = ANY (${authors}::text[])
+        )
         AND a.tags @> ${tags}::text[]
-        AND a.created_at >= COALESCE(to_timestamp(${since}::bigint), '-infinity'::timestamptz)
+        AND a.created_at >= COALESCE(
+          to_timestamp(${since}::bigint),
+          '-infinity'::timestamptz
+        )
         AND a.created_at < COALESCE(to_timestamp(${until}::bigint), 'infinity'::timestamptz)
-      ORDER BY a.created_at DESC, a.id DESC LIMIT 50
+      ORDER BY
+        a.created_at DESC,
+        a.id DESC
+      LIMIT
+        50
     """
     return GenApi.SearchArticles200{GenApi.SearchArticles200Payload{rows}})

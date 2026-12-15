@@ -12,8 +12,12 @@ def by_address(context: Controller.SignedIn, id: String) -> IO(GenApi.ArticleWri
   -R = GenApi.ArticleWriteResponse
   Action.run(R, do Action.Task<R, R>:
     _ : Sql.Id<"articles"> <- Action.require(R, Sql.Id<"articles">, sql """
-      DELETE FROM articles WHERE slug = ${id} AND author_id = ${author}
-      RETURNING id
+      DELETE FROM articles
+      WHERE
+        slug = ${id}
+        AND author_id = ${author}
+      RETURNING
+        id
     """, GenApi.ArticleWrite404{"Article not found or not owned by you"}, GenApi.ArticleWrite500{"Request failed"})
     return GenApi.ArticleWrite303{Contract.To{GenApi.target_home(None{}, None{}, None{})}})
 

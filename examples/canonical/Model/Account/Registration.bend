@@ -21,15 +21,15 @@ def BusinessError(field: GenApi.RegistrationField) -> Data:
     case GenApi.RegistrationFieldPassword{}: Empty
 
 def NameResult() -> Data:
-  Result<&2,&2,UsernameError,GenApi.AccountUsername>
+  Result<&2, &2, UsernameError, GenApi.AccountUsername>
 
-def availability(row: Sql.Outcome(Maybe<&2,Sql.Id<"users">>), name: GenApi.AccountUsername) -> NameResult:
+def availability(row: Sql.Outcome(Maybe<&2, Sql.Id<"users">>), name: GenApi.AccountUsername) -> NameResult:
   match row:
     case Done{None{}}: Done{name}
     case Done{Some{_}}: Fail{Taken{}}
     case Fail{_}: Fail{CannotCheck{}}
 
-def available(result: Result<&2,&2,String,GenApi.AccountUsername>) -> IO(NameResult):
+def available(result: Result<&2, &2, String, GenApi.AccountUsername>) -> IO(NameResult):
   match result:
     case Fail{_}:
       do IO<NameResult>:
@@ -37,18 +37,25 @@ def available(result: Result<&2,&2,String,GenApi.AccountUsername>) -> IO(NameRes
     case Done{+name}:
       do IO<NameResult>:
         row <- sql """
-          SELECT id FROM users WHERE username = ${GenApi.encode_AccountUsername(name)} LIMIT 1
+          SELECT
+            id
+          FROM
+            users
+          WHERE
+            username = ${GenApi.encode_AccountUsername(name)}
+          LIMIT
+            1
         """
-        return availability(row,name)
+        return availability(row, name)
 
 def username(value: GenApi.AccountUsername) -> IO(NameResult):
   available(Validation.username(value))
 
-def email_result(result: Result<&2,&2,String,GenApi.Email>) -> Result<&2,&2,EmailError,GenApi.Email>:
+def email_result(result: Result<&2, &2, String, GenApi.Email>) -> Result<&2, &2, EmailError, GenApi.Email>:
   match result:
     case Fail{_}: Fail{InvalidEmail{}}
     case Done{address}: Done{address}
 
-def email(value: GenApi.Email) -> IO(Result<&2,&2,EmailError,GenApi.Email>):
-  do IO<Result<&2,&2,EmailError,GenApi.Email>>:
+def email(value: GenApi.Email) -> IO(Result<&2, &2, EmailError, GenApi.Email>):
+  do IO<Result<&2, &2, EmailError, GenApi.Email>>:
     return email_result(Validation.email(value))

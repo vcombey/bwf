@@ -33,8 +33,12 @@ def action(context: Controller.Context, input: GenApi.Credentials) -> IO(GenApi.
   -User = Sql.BwfRowPair(Sql.Id<"users">, String)
   Action.run(R, do Action.Task<R, R>:
     user : User <- Action.require(R, User, sql """
-      SELECT id, password_hash
-      FROM users
-      WHERE email = ${email}
+      SELECT
+        id,
+        password_hash
+      FROM
+        users
+      WHERE
+        email = ${email}
     """, invalid_credentials(), GenApi.Login500{"Request failed"})
     verify(context, GenApi.encode_CredentialsPassword(password), user))
