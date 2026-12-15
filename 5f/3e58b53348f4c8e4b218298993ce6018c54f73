@@ -1,0 +1,55 @@
+docs/controller.md
+  s_8279156a5de3e8::t_95b1c396af64a5 60,65-70
+docs/openapi-compatibility.md
+  s_8279156a5de3e8::t_70d626d893c67f 36
+examples/canonical/components/Feed.bend
+  s_8279156a5de3e8::t_fac4a2975a5d5b 134,151
+examples/canonical/openapi.yaml
+  s_8279156a5de3e8::t_6e1c0422bd5dbf 164,183,186-189,622
+examples/canonical/routes/article/_slug/comments/post.bend
+  s_8279156a5de3e8::t_f97f5a4dc583bf 63
+examples/canonical/routes/article/_slug/delete.bend
+  s_8279156a5de3e8::t_74f3b835826103 4,8-13,21
+examples/canonical/routes/article/_slug/get.bend
+  s_8279156a5de3e8::t_ed997602bfd9b5 167-168,197,233,245,249-252
+examples/canonical/routes/articles/post.bend
+  s_8279156a5de3e8::t_6f60ddb7ab709a 33
+examples/canonical/routes/profile/_username/get.bend
+  s_8279156a5de3e8::t_cc431a152af2ae 16-19
+guide/Chapters/CommonFeatures.bend
+  s_8279156a5de3e8::t_00537cdbba42a3 118-124,132,156-162,170,189-192,198,209,248-251,257,268
+guide/Chapters/Frontend.bend
+  s_8279156a5de3e8::t_edaff3fa2e901e 34,111
+guide/Chapters/JournalTutorial.bend
+  s_8279156a5de3e8::t_6a582d2fcefaf9 318-319,324,333,698-699,704,713
+scripts/Driver/Database.bend
+  s_8279156a5de3e8::t_466e81dca99bc5 32,34-35
+scripts/OpenApi/Responses.bend
+  s_8279156a5de3e8::t_e06b62c847f009 197,204-205,228-230
+scripts/OpenApiCode/Bindings.bend
+  s_8279156a5de3e8::t_a05f9549e840b0 136,141,152
+scripts/OpenApiCode/Module.bend
+  s_8279156a5de3e8::t_28ba224bb4b471 71,88
+tests/JournalSmoke/Main.bend
+  s_8279156a5de3e8::t_77b196472102b0 94,122-123,153,177,192-194,200,217,250,252-256,274,362-367,374,376,380
+tests/OpenApiTests/Handlers.bend
+  s_8279156a5de3e8::t_cf648fef64945f 50-56,113
+tests/form_contract_browser.js
+  s_8279156a5de3e8::t_aa6bc7cb733ece 207
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "5f3e58b53348f4c8e4b218298993ce6018c54f73",
+  "prompts": {},
+  "sessions": {
+    "s_8279156a5de3e8": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27b13-44f1-7e91-b7c3-b3891fe4466a",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "vcombey <vincent.combey@gmail.com>"
+    }
+  }
+}
