@@ -1,0 +1,37 @@
+docs/cli.md
+  s_020a99d03c1ea9::t_cebcb9b47847fd 76-100,180-184
+package-lock.json
+  s_020a99d03c1ea9::t_02368d3cea309a 11,14-15,370-375,891-899,1270-1294,1305-1310
+package.json
+  s_020a99d03c1ea9::t_77e03d9b113921 24,27-28
+scripts/Driver/Options.bend
+  s_020a99d03c1ea9::t_c823d81c613f41 9
+scripts/Format/Main.bend
+  s_020a99d03c1ea9::t_4ed57cde683ee1 1-55
+scripts/Format/formatter.ts
+  s_020a99d03c1ea9::t_b0bbe5241063f7 1-357
+scripts/bwf
+  s_020a99d03c1ea9::t_1158c954acc060 56-59
+scripts/format.mjs
+  s_020a99d03c1ea9::t_649c87e59ecf1f 1-223
+scripts/setup
+  s_020a99d03c1ea9::t_07c07a048f18bd 5-10
+tests/cli.py
+  s_020a99d03c1ea9::t_b12a863f079e2b 68-111,119
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "fb5583112c08be33908e32331160c1b46bfe28e6",
+  "prompts": {},
+  "sessions": {
+    "s_020a99d03c1ea9": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27b08-b13d-70d1-a23a-67d6686b944e",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "vcombey <vincent.combey@gmail.com>"
+    }
+  }
+}
