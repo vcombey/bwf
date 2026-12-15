@@ -1,0 +1,49 @@
+docs/development.md
+  s_5c6f8861a86d0b::t_341015e24e03df 156-158,175-188
+guide/Chapters/CoreConcepts.bend
+  s_5c6f8861a86d0b::t_6b9f82bbee8ff8 408,414,504,510
+scripts/DevModule/Main.bend
+  s_5c6f8861a86d0b::t_71052948941c06 7,81-82
+scripts/Driver/Tests.bend
+  s_5c6f8861a86d0b::t_80c155f6d57aa7 100
+scripts/SqlMetadata/Scope.bend
+  s_5c6f8861a86d0b::t_62de7810764474 230-231
+scripts/SqlSyntax/Plan.bend
+  s_5c6f8861a86d0b::t_a6466417fb8898 9,72-98,103-104
+scripts/Stage/Main.bend
+  s_5c6f8861a86d0b::t_adc364fccfbfe7 7,104,107-108,124-125,129-131,199-201,209-210,212,222,236-237,239,243,245-246,326,330,338
+scripts/Stage/Session.bend
+  s_5c6f8861a86d0b::t_6154521f7ac0e3 1-74
+scripts/dev_inputs.ts
+  s_5c6f8861a86d0b::t_811465540407d7 26
+scripts/dev_stage.ts
+  s_5c6f8861a86d0b::t_b0cd3fbd4f4bad 66-68
+src/Bwf/Auth.bend
+  s_5c6f8861a86d0b::t_6fc28a6630f405 4,44,49,52,55
+src/Bwf/Contract.bend
+  s_5c6f8861a86d0b::t_1762c4de2364c1 16,99
+src/Bwf/Controller.bend
+  s_5c6f8861a86d0b::t_7aff077d69294b 24,202,272,312
+src/Bwf/Session.bend
+  s_5c6f8861a86d0b::t_ded858b81a6224 6-9,12,46,87
+src/Bwf/SessionKey.bend
+  s_5c6f8861a86d0b::t_33c2cf88395ea8 1-12
+tests/session_identity.py
+  s_5c6f8861a86d0b::t_5643995be2fdd1 1-76
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "95fbf1caacb2e00ca73d3b6ae2df3744808c743c",
+  "prompts": {},
+  "sessions": {
+    "s_5c6f8861a86d0b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27b50-2126-7e93-9fa9-d94f1946382b",
+        "model": "unknown"
+      },
+      "human_author": "vcombey <vincent.combey@gmail.com>"
+    }
+  }
+}
