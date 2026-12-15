@@ -1,0 +1,33 @@
+.gitignore
+  s_56386e69c17de4::t_94fee575d9d885 13
+examples/canonical/.gitignore
+  s_56386e69c17de4::t_9104f50d0f40fe 9
+scripts/Assets/Main.bend
+  s_56386e69c17de4::t_d5242433ef0843 67,76,131,133
+scripts/dev_inputs.ts
+  s_56386e69c17de4::t_34657ca88a4910 283,313
+src/Bwf/bwf-auto-refresh.mjs
+  s_56386e69c17de4::t_cd30739c40eead 1,25,28-31,34,48
+src/Bwf/bwf-htmx.mjs
+  s_56386e69c17de4::t_926bd9f1361217 1,160-183,186,198,200-204,232-245,275-301,329
+src/Bwf/bwf-layout.mjs
+  s_56386e69c17de4::t_889d31bc9cf95b 1-38
+tests/route_layouts_browser.js
+  s_56386e69c17de4::t_c2649577fd150d 1-139
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "6bb9afc66364e28a24410676d58bcf5584c36427",
+  "prompts": {},
+  "sessions": {
+    "s_56386e69c17de4": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2742e-6eab-7853-a941-4a694bb5e4aa",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "vcombey <vincent.combey@gmail.com>"
+    }
+  }
+}
