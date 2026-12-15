@@ -1,0 +1,35 @@
+README.md
+  s_56386e69c17de4::t_d3e38a0d8cdb2a 29
+docs/controller.md
+  s_56386e69c17de4::t_bda06e6b655d9e 66,78-82,113,115,117,123-135,140,157
+examples/canonical/README.md
+  s_56386e69c17de4::t_055dee34681dfc 41-48
+guide/Chapters/CommonFeatures.bend
+  s_56386e69c17de4::t_91f7a052b002a9 230-231,285-286
+guide/Chapters/CoreConcepts.bend
+  s_56386e69c17de4::t_04f37d6019b5ea 390,397-399,401-402,418-424,488,495-497,499-500,516-522
+guide/Chapters/CoreViews.bend
+  s_56386e69c17de4::t_cd146c38cecbda 47-55,58-59,61,65-73,85-93,95-110,159-167,170-173,177-185,197-205,207-222,444,563
+guide/Chapters/GettingStarted.bend
+  s_56386e69c17de4::t_90bdde62361366 40,89,119,122,128,135-137,186,189,195,202-204
+guide/Chapters/GoingFurtherSql.bend
+  s_56386e69c17de4::t_da804bf21cc018 32-33,119-120
+guide/Chapters/JournalTutorial.bend
+  s_56386e69c17de4::t_d50adbbb0a723e 25-27,161,164-169,311-314,367,390-392,526,529-534,676-679,732
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "e66a72cc2a96b6e2acc0842f6a4024db1e448bc1",
+  "prompts": {},
+  "sessions": {
+    "s_56386e69c17de4": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2742e-6eab-7853-a941-4a694bb5e4aa",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "vcombey <vincent.combey@gmail.com>"
+    }
+  }
+}
