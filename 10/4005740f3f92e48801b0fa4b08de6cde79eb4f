@@ -1,0 +1,251 @@
+README.md
+  s_56386e69c17de4::t_6665e5b189a885 44
+docs/cli.md
+  s_56386e69c17de4::t_903b53d911862d 14,18,20,113,130,136
+docs/development.md
+  s_56386e69c17de4::t_4c97028ba55fdf 102,139-140
+examples/canonical/.bwf-project
+  s_56386e69c17de4::t_1c91ffbd729aa2 2
+examples/canonical/Config.bend
+  s_56386e69c17de4::t_15bc2e5918fe77 2-3
+examples/canonical/LAWS.bend
+  s_56386e69c17de4::t_2ed45483018f2f 4-14
+examples/canonical/Model/Account/Following.bend
+  s_56386e69c17de4::t_2f55ce639971b7 4-5
+examples/canonical/Model/Account/Registration.bend
+  s_56386e69c17de4::t_16c4574745db67 4
+examples/canonical/Model/Article/Draft.bend
+  s_56386e69c17de4::t_262d25cb6bbaaf 4
+examples/canonical/PROOF.bend
+  s_56386e69c17de4::t_ccf9d32c3fbb00 4-6
+examples/canonical/components/Feed.bend
+  s_56386e69c17de4::t_8f7c24375f70d5 4-5
+examples/canonical/main.bend
+  s_56386e69c17de4::t_41f3ccb9b3b718 5-8
+examples/canonical/routes/article/_slug/comments/_comment/delete.bend
+  s_56386e69c17de4::t_420c5979cdeba9 4-7
+examples/canonical/routes/article/_slug/comments/post.bend
+  s_56386e69c17de4::t_a6cd163f05b243 5-12
+examples/canonical/routes/article/_slug/delete.bend
+  s_56386e69c17de4::t_bd6f2452bdf622 4-5
+examples/canonical/routes/article/_slug/favorite/delete.bend
+  s_56386e69c17de4::t_8f3ae9e55976c3 4-5
+examples/canonical/routes/article/_slug/favorite/post.bend
+  s_56386e69c17de4::t_bd68e083206405 4-6
+examples/canonical/routes/article/_slug/get.bend
+  s_56386e69c17de4::t_c747d753617558 5-13
+examples/canonical/routes/articles/_address/delete.bend
+  s_56386e69c17de4::t_785d0abe70e0d5 4
+examples/canonical/routes/articles/_address/get.bend
+  s_56386e69c17de4::t_9c965f4f5aa46c 4-5
+examples/canonical/routes/articles/new/get.bend
+  s_56386e69c17de4::t_495e22acd41ce4 5
+examples/canonical/routes/articles/post.bend
+  s_56386e69c17de4::t_a4bce1cbe4cc53 5-11
+examples/canonical/routes/articles/query.bend
+  s_56386e69c17de4::t_bcbfadac37f929 4-6
+examples/canonical/routes/docs/get.bend
+  s_56386e69c17de4::t_ec039137ceb083 4-5
+examples/canonical/routes/editor/_slug/get.bend
+  s_56386e69c17de4::t_73025e899a69c4 6-8
+examples/canonical/routes/editor/_slug/post.bend
+  s_56386e69c17de4::t_745d85aaf3bb50 5-8
+examples/canonical/routes/editor/get.bend
+  s_56386e69c17de4::t_2cb03b3b32b332 5-8
+examples/canonical/routes/error.bend
+  s_56386e69c17de4::t_c12ab520cc43f8 3-5
+examples/canonical/routes/get.bend
+  s_56386e69c17de4::t_dc23626a81cecf 4-9
+examples/canonical/routes/healthz/get.bend
+  s_56386e69c17de4::t_7eb30f3161d922 4
+examples/canonical/routes/layout.bend
+  s_56386e69c17de4::t_4fdd027aeeef50 4-9
+examples/canonical/routes/login/get.bend
+  s_56386e69c17de4::t_47c69e4f7207d3 4-6
+examples/canonical/routes/login/post.bend
+  s_56386e69c17de4::t_905cfc5b914772 4-8
+examples/canonical/routes/logout/post.bend
+  s_56386e69c17de4::t_f0d5cacc799b9f 4-5
+examples/canonical/routes/not_found.bend
+  s_56386e69c17de4::t_cf4c6e5479e0d9 3-4
+examples/canonical/routes/profile/_username/favorites/get.bend
+  s_56386e69c17de4::t_e36f9107b34c4d 4
+examples/canonical/routes/profile/_username/follow/delete.bend
+  s_56386e69c17de4::t_9690d151d8b57b 4-5
+examples/canonical/routes/profile/_username/follow/post.bend
+  s_56386e69c17de4::t_43f6c5168315b5 4-6
+examples/canonical/routes/profile/_username/get.bend
+  s_56386e69c17de4::t_e0696be73cd27e 4-10
+examples/canonical/routes/register/get.bend
+  s_56386e69c17de4::t_6046c0ad97060e 5-8
+examples/canonical/routes/register/layout.bend
+  s_56386e69c17de4::t_50114485e0c89b 5-6
+examples/canonical/routes/register/post.bend
+  s_56386e69c17de4::t_c0242b85296b16 4-8
+examples/canonical/routes/settings/get.bend
+  s_56386e69c17de4::t_97f4d76bb18b0f 4-7
+examples/canonical/routes/settings/post.bend
+  s_56386e69c17de4::t_5c0b1967b0ef64 4-8
+guide/Book.bend
+  s_56386e69c17de4::t_21200fac392acb 3
+guide/Browser.bend
+  s_56386e69c17de4::t_4166e95db227e2 2-4
+guide/Chapters/CommonFeatures.bend
+  s_56386e69c17de4::t_d85b471b216cc5 2
+guide/Chapters/CoreConcepts.bend
+  s_56386e69c17de4::t_74d5cd4310f4f1 2,377,392-393,473,488-489
+guide/Chapters/CoreViews.bend
+  s_56386e69c17de4::t_321accbf0598f6 2,11,18,20-21,49-52,89-93,136,144,151,153-154,182-185,222-226,269
+guide/Chapters/Frontend.bend
+  s_56386e69c17de4::t_bdb2e9c0ffadad 2,27,104,168,254,346-347,381-382
+guide/Chapters/GettingStarted.bend
+  s_56386e69c17de4::t_1f059f6391bd7b 2,18-19,59-60
+guide/Chapters/GoingFurtherMore.bend
+  s_56386e69c17de4::t_0483c67863f1ab 2,99-100,108,149-150,158
+guide/Chapters/GoingFurtherSql.bend
+  s_56386e69c17de4::t_565c1fb5cde252 2,290,326
+guide/Chapters/JournalTutorial.bend
+  s_56386e69c17de4::t_21fb3d1068d265 2
+guide/Chapters/Production.bend
+  s_56386e69c17de4::t_3e0e9ea273e37b 2
+guide/Explorer.bend
+  s_56386e69c17de4::t_ded52e3e4ef3ab 2-4
+guide/HtmlExample.bend
+  s_56386e69c17de4::t_be52da75a2e465 2-3
+guide/HtmxDemo.bend
+  s_56386e69c17de4::t_9a21b2bdfff0a7 2-3
+guide/JournalProof.bend
+  s_56386e69c17de4::t_dd4e6c88c49115 2-3
+guide/Landing.bend
+  s_56386e69c17de4::t_b60495a75c2f11 2-5
+guide/Main.bend
+  s_56386e69c17de4::t_c7c867fddbb621 2-6
+guide/OpenApiDemo.bend
+  s_56386e69c17de4::t_2fcd4d578efb0e 2-6
+guide/Static.bend
+  s_56386e69c17de4::t_acf209881a528c 2-4
+guide/TranslationDemo.bend
+  s_56386e69c17de4::t_d72417154bd868 2-4
+guide/View.bend
+  s_56386e69c17de4::t_1a4397cf330a16 2-5
+scripts/Dialect/Source.bend
+  s_56386e69c17de4::t_837775d9b6bb69 53-54
+scripts/OpenApi/App.bend
+  s_56386e69c17de4::t_db83f1385cc6aa 256-257,259,261
+scripts/OpenApi/Imports.bend
+  s_56386e69c17de4::t_b3414693448f84 10
+scripts/OpenApi/Sync.bend
+  s_56386e69c17de4::t_08b7b6ad4b156e 99-103,113-114
+scripts/SqlMetadata/Models.bend
+  s_56386e69c17de4::t_ab052e1f21356c 201
+scripts/SqlMetadata/Stage.bend
+  s_56386e69c17de4::t_d33aa97ce1f1ec 25,38-39
+scripts/SqlSyntax/Graph.bend
+  s_56386e69c17de4::t_e1b05a3f55745e 112
+scripts/SqlSyntax/Plan.bend
+  s_56386e69c17de4::t_c337537034c19f 76
+scripts/Stage/Main.bend
+  s_56386e69c17de4::t_6d1472b0e718a1 60
+scripts/Stage/Session.bend
+  s_56386e69c17de4::t_80012442c8ccbb 23
+scripts/manage.mjs
+  s_56386e69c17de4::t_077a7ca10a8d8b 31,91
+scripts/release.py
+  s_56386e69c17de4::t_ce55ef431141c0 17-18
+templates/application/.bwf-project
+  s_56386e69c17de4::t_b18689eb74a6fc 3
+templates/application/Env.bend
+  s_56386e69c17de4::t_fa6c2af098a98d 2
+templates/application/main.bend
+  s_56386e69c17de4::t_da803a648dbb37 4-6
+templates/application/routes/get.bend
+  s_56386e69c17de4::t_e88c687303ef45 4-5
+templates/application/routes/layout.bend
+  s_56386e69c17de4::t_4418bd60299b03 2-5
+templates/application/static.bend
+  s_56386e69c17de4::t_b43fc2cccdf928 2-3
+templates/application/tests/main.bend
+  s_56386e69c17de4::t_cc114bc09f6eb6 3
+tests/ApplicationPool.bend
+  s_56386e69c17de4::t_909d787699f87d 2-5
+tests/I18n/Render.bend.in
+  s_56386e69c17de4::t_c4dff12cfd5e1a 3
+tests/IhpSql/Query.bend
+  s_56386e69c17de4::t_741e34ff5ba2b6 72
+tests/JournalServer.bend
+  s_56386e69c17de4::t_9c3f6ff89d0814 3
+tests/LiveViews.bend
+  s_56386e69c17de4::t_4e122c45d699ae 2-6,8-12
+tests/OpenApiTests/Handler.template.bend
+  s_56386e69c17de4::t_379f20b12d61b4 3-6
+tests/OpenApiTests/Urls.bend
+  s_56386e69c17de4::t_cfba7205b3f3dc 157-158
+tests/OpenApiTests/codecs.fixture.bend
+  s_56386e69c17de4::t_2d3f22b4b91497 3
+tests/OpenApiTests/form-controls.fixture.bend
+  s_56386e69c17de4::t_bcea510f9f3956 2-5
+tests/OpenApiTests/headers.fixture.bend
+  s_56386e69c17de4::t_e4e3e7d5fc9392 3-6
+tests/OpenApiTests/live-form.fixture.bend
+  s_56386e69c17de4::t_5cde2486a63045 2-4
+tests/OpenApiTests/mcp.fixture.bend
+  s_56386e69c17de4::t_aada069188401b 3-7
+tests/OpenApiTests/negotiation.fixture.bend
+  s_56386e69c17de4::t_ec1ccd37d34e14 3-11
+tests/OpenApiTests/precedence.fixture.bend
+  s_56386e69c17de4::t_770d61d3e3e769 2-4
+tests/OpenApiTests/validate-json.main.bend.in
+  s_56386e69c17de4::t_57595063433e8f 5-8
+tests/OpenApiTests/validate-json.post.bend.in
+  s_56386e69c17de4::t_4937c0ebd0d2ce 4
+tests/OpenApiTests/wire.fixture.bend
+  s_56386e69c17de4::t_8299d1be7c6500 2-4
+tests/Postgres.bend
+  s_56386e69c17de4::t_6a96415398dc4f 2-3
+tests/SqlModels/Main.bend
+  s_56386e69c17de4::t_684d93def70c4e 101
+tests/SqlModels/Watch.bend.in
+  s_56386e69c17de4::t_9f7ee05d96e1f2 3-4
+tests/TypedSql.bend
+  s_56386e69c17de4::t_1324f6045c7e59 2-4
+tests/TypedSqlChecks/Expression.bend.in
+  s_56386e69c17de4::t_4da8b7fbdf928d 2
+tests/TypedSqlChecks/Key.bend.in
+  s_56386e69c17de4::t_1da273ba30a225 2
+tests/TypedSqlChecks/Record.bend.in
+  s_56386e69c17de4::t_cf76a455d7c9c5 2
+tests/TypedSqlTasks.bend
+  s_56386e69c17de4::t_378cec84e445e1 2-5
+tests/bendhub.py
+  s_56386e69c17de4::t_b2336ae11e7216 11-12
+tests/cli.py
+  s_56386e69c17de4::t_2578f17c33bb28 121-122,125,132,134
+tests/fixtures/ihp_typed_sql/Adapter.bend
+  s_56386e69c17de4::t_014d42a411e31e 2-3
+tests/fixtures/ihp_typed_sql/Codecs.bend
+  s_56386e69c17de4::t_811c5baaa8fa6f 2
+tests/fixtures/ihp_typed_sql/Savepoints.bend
+  s_56386e69c17de4::t_8ab7d6e25bc1d5 2
+tests/fixtures/ihp_typed_sql/Sessions.bend
+  s_56386e69c17de4::t_37510665a6af4d 2
+tests/route_layouts.py
+  s_56386e69c17de4::t_f3f6f04ca94e02 10-11,145-147,160-161,177-178,198,200,215-218,284-286,309
+tests/session_identity.py
+  s_56386e69c17de4::t_1fdeda9afad198 10-13
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "104005740f3f92e48801b0fa4b08de6cde79eb4f",
+  "prompts": {},
+  "sessions": {
+    "s_56386e69c17de4": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2742e-6eab-7853-a941-4a694bb5e4aa",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "vcombey <vincent.combey@gmail.com>"
+    }
+  }
+}
