@@ -27,7 +27,7 @@ def journal() -> Book.Chapter:
       "<tr><td><code>routes/not_found.bend</code>, <code>routes/error.bend</code></td><td>404 inside the Journal layout and standalone 500</td></tr>\n" ++
       "<tr><td><code>routes/</code></td><td>One <code>.bend</code> file per HTTP verb (<code>get.bend</code>, <code>post.bend</code>, <code>delete.bend</code>, …) with Typed SQL and inline HTML</td></tr>\n" ++
       "<tr><td><code>components/</code></td><td>The home and profile pages both use <code>components/Feed.bend</code> to render article cards and pagination.</td></tr>\n" ++
-      "<tr><td><code>Model/</code></td><td>Shared domain helpers (<code>Draft.title</code>, validation, viewer identity)</td></tr>\n" ++
+      "<tr><td><code>Model/</code></td><td>Shared domain helpers (<code>Draft.title</code>, validation, follow relationships)</td></tr>\n" ++
       "<tr><td><code>static/</code></td><td>Tailwind stylesheet, UI components, and client Markdown renderer (<code>journal.mjs</code>)</td></tr>\n" ++
       "</tbody></table>\n" ++
       "<p>Open the displayed URL. A fresh database starts with an empty feed; to verify hot recompilation, edit the <code>Journal</code> heading in <code>routes/get.bend</code>, save, and reload. Once articles are published, the home feed displays them alongside favorite counts and popular tags:</p>\n" ++
@@ -255,6 +255,7 @@ def journal() -> Book.Chapter:
       "  GenApi.fields_CreateArticle(~Draft.BusinessError, input, Draft.title, Draft.description, Draft.body,\n" ++
       "    Form.keep(~Maybe&lt;&amp;2, GenApi.ArticleFormTags&gt;, ~Empty))</code></pre>\n" ++
       "<pre><code data-language=\"typedsql\">def action(context: Controller.SignedIn, format: Accept.Representation, input: GenApi.ArticleForm) -&gt; Action.Task&lt;GenApi.ArticlePublicationResponse&gt;:\n" ++
+      "  Controller.SignedIn{_, author, _} = context\n" ++
       "  GenApi.ArticleForm{+title, description, body, tags} = input\n" ++
       "  -R = GenApi.ArticlePublicationResponse\n" ++
       "  do Action.Task:\n" ++
@@ -264,7 +265,7 @@ def journal() -> Book.Chapter:
       "      VALUES\n" ++
       "        (\n" ++
       "          journal_slug (${title}),\n" ++
-      "          ${Identity.user_id(context)},\n" ++
+      "          ${author},\n" ++
       "          ${title},\n" ++
       "          ${description},\n" ++
       "          ${body},\n" ++
@@ -278,6 +279,7 @@ def journal() -> Book.Chapter:
       "<h3>Enforcing ownership in SQL (<code>routes/editor/_slug/post.bend</code>)</h3>\n" ++
       "<p>Editing an article never regenerates its slug, and enforces authorship directly in the <code>WHERE</code> clause so no separate read-then-check race is possible:</p>\n" ++
       "<pre><code data-language=\"typedsql\">def action(context: Controller.SignedIn, address: GenApi.ArticleSlug, input: GenApi.ArticleForm) -&gt; Action.Task&lt;GenApi.ArticleEditResponse&gt;:\n" ++
+      "  Controller.SignedIn{_, author, _} = context\n" ++
       "  GenApi.ArticleForm{title, description, body, tags} = input\n" ++
       "  +slug = address\n" ++
       "  do Action.Task:\n" ++
@@ -291,7 +293,7 @@ def journal() -> Book.Chapter:
       "        updated_at = now()\n" ++
       "      WHERE\n" ++
       "        slug = ${slug}\n" ++
-      "        AND author_id = ${Identity.user_id(context)}\n" ++
+      "        AND author_id = ${author}\n" ++
       "      RETURNING\n" ++
       "        slug\n" ++
       "    \"\"\"\n" ++
@@ -404,7 +406,7 @@ def journal_fr() -> Book.Chapter:
       "<tr><td><code>routes/not_found.bend</code>, <code>routes/error.bend</code></td><td>404 dans le layout du Journal et 500 autonome</td></tr>\n" ++
       "<tr><td><code>routes/</code></td><td>Un fichier <code>.bend</code> par verbe HTTP (<code>get.bend</code>, <code>post.bend</code>, <code>delete.bend</code>…) mêlant Typed SQL et HTML en ligne</td></tr>\n" ++
       "<tr><td><code>components/</code></td><td>Les pages d’accueil et de profil utilisent <code>components/Feed.bend</code> pour afficher les cartes d’articles et la pagination.</td></tr>\n" ++
-      "<tr><td><code>Model/</code></td><td>Logique domaine partagée (<code>Draft.title</code>, validation, identité du lecteur)</td></tr>\n" ++
+      "<tr><td><code>Model/</code></td><td>Logique domaine partagée (<code>Draft.title</code>, validation, abonnements)</td></tr>\n" ++
       "<tr><td><code>static/</code></td><td>Feuille Tailwind, composants UI et rendu Markdown navigateur (<code>journal.mjs</code>)</td></tr>\n" ++
       "</tbody></table>\n" ++
       "<p>Ouvrez l’URL affichée. Une base neuve affiche un flux vide ; pour tester la recompilation à chaud, modifiez le titre <code>Journal</code> dans <code>routes/get.bend</code>, enregistrez et rechargez la page. Une fois des articles publiés, la page d’accueil les liste avec leurs favoris et les tags populaires :</p>\n" ++
@@ -632,6 +634,7 @@ def journal_fr() -> Book.Chapter:
       "  GenApi.fields_CreateArticle(~Draft.BusinessError, input, Draft.title, Draft.description, Draft.body,\n" ++
       "    Form.keep(~Maybe&lt;&amp;2, GenApi.ArticleFormTags&gt;, ~Empty))</code></pre>\n" ++
       "<pre><code data-language=\"typedsql\">def action(context: Controller.SignedIn, format: Accept.Representation, input: GenApi.ArticleForm) -&gt; Action.Task&lt;GenApi.ArticlePublicationResponse&gt;:\n" ++
+      "  Controller.SignedIn{_, author, _} = context\n" ++
       "  GenApi.ArticleForm{+title, description, body, tags} = input\n" ++
       "  -R = GenApi.ArticlePublicationResponse\n" ++
       "  do Action.Task:\n" ++
@@ -641,7 +644,7 @@ def journal_fr() -> Book.Chapter:
       "      VALUES\n" ++
       "        (\n" ++
       "          journal_slug (${title}),\n" ++
-      "          ${Identity.user_id(context)},\n" ++
+      "          ${author},\n" ++
       "          ${title},\n" ++
       "          ${description},\n" ++
       "          ${body},\n" ++
@@ -655,6 +658,7 @@ def journal_fr() -> Book.Chapter:
       "<h3>Contrôler la propriété directement en SQL (<code>routes/editor/_slug/post.bend</code>)</h3>\n" ++
       "<p>Modifier un article ne change jamais son slug et vérifie l’auteur directement dans la clause <code>WHERE</code>, sans lecture préalable séparée :</p>\n" ++
       "<pre><code data-language=\"typedsql\">def action(context: Controller.SignedIn, address: GenApi.ArticleSlug, input: GenApi.ArticleForm) -&gt; Action.Task&lt;GenApi.ArticleEditResponse&gt;:\n" ++
+      "  Controller.SignedIn{_, author, _} = context\n" ++
       "  GenApi.ArticleForm{title, description, body, tags} = input\n" ++
       "  +slug = address\n" ++
       "  do Action.Task:\n" ++
@@ -668,7 +672,7 @@ def journal_fr() -> Book.Chapter:
       "        updated_at = now()\n" ++
       "      WHERE\n" ++
       "        slug = ${slug}\n" ++
-      "        AND author_id = ${Identity.user_id(context)}\n" ++
+      "        AND author_id = ${author}\n" ++
       "      RETURNING\n" ++
       "        slug\n" ++
       "    \"\"\"\n" ++

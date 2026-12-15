@@ -21,9 +21,8 @@ def saved(account: Sql.Outcome(Maybe<&2, String>)) -> GenApi.SettingsResponse:
     case Fail{_}: GenApi.Settings500{}
 
 def write(context: Controller.SignedIn, profile: GenApi.AccountSettings, hash: String) -> IO(GenApi.SettingsResponse):
-  Controller.SignedIn{_, raw_user, _} = context
+  Controller.SignedIn{_, +user, _} = context
   GenApi.AccountSettings{+username, +email, bio, image} = profile
-  +user = {Sql.Id{raw_user} : Sql.Id<"users">}
   do IO<GenApi.SettingsResponse>:
     account <- sql """
       UPDATE users

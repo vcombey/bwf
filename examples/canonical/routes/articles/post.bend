@@ -10,7 +10,6 @@ import bend-web-framework@0.1.1.0/Form.bend as Form
 import bend-web-framework@0.1.1.0/Html.bend as Html
 import bend-web-framework@0.1.1.0/Sql.bend as Sql
 
-import ../../Model/Account/Identity.bend as Identity
 import ../../Model/Article/Draft.bend as Draft
 import ../editor/get.bend as Editor
 
@@ -36,6 +35,7 @@ def created(format: Accept.Representation, result: Sql.Outcome(GenApi.ArticleSlu
     case _ Fail{_}: GenApi.ArticlePublication500{}
 
 def action(context: Controller.SignedIn, format: Accept.Representation, input: GenApi.ArticleForm) -> Action.Task<GenApi.ArticlePublicationResponse>:
+  Controller.SignedIn{_, author, _} = context
   GenApi.ArticleForm{+title, description, body, tags} = input
   -R = GenApi.ArticlePublicationResponse
   do Action.Task:
@@ -44,7 +44,7 @@ def action(context: Controller.SignedIn, format: Accept.Representation, input: G
       VALUES
         (
           journal_slug(${title}),
-          ${Identity.user_id(context)},
+          ${author},
           ${title},
           ${description},
           ${body},

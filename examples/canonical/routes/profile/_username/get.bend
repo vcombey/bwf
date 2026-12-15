@@ -10,7 +10,6 @@ import bend-web-framework@0.1.1.0/Sql.bend as Sql
 import bend-web-framework@0.1.1.0/Text.bend as Text
 
 import ../../../Model/Account/Following.bend as Following
-import ../../../Model/Account/Identity.bend as Identity
 import ../../../components/Feed.bend as Feed
 
 def show_avatar(visible: Bool, image: String) -> Html.Html:
@@ -104,7 +103,7 @@ def load(+viewer: Maybe<&2, Sql.Id<"users">>, fragment: Bool, +username: GenApi.
 
 def display(context: Controller.Context, fragment: Bool, username: GenApi.Username, number: Maybe<&2, GenApi.PageNumber>, favorites: Bool) -> IO(GenApi.ProfilePageResponse):
   Controller.Context{_, session} = context
-  +viewer = Identity.viewer(Session.user_id(session))
+  +viewer = Session.user_id(session)
   Live.autoRefreshWith(GenApi.ProfilePageResponse, Following.refresh_filter(viewer), GenApi.ProfilePageUnchanged{},
     load(viewer, fragment, username, number, favorites))
 

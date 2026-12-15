@@ -84,8 +84,7 @@ def page(account: Sql.Outcome(Maybe<&2, GenApi.AccountSettings>)) -> GenApi.Memb
     case _: GenApi.MemberPage500{}
 
 def action(context: Controller.SignedIn) -> IO(GenApi.MemberPageResponse):
-  Controller.SignedIn{_, raw_user, _} = context
-  +user = {Sql.Id{raw_user} : Sql.Id<"users">}
+  Controller.SignedIn{_, user, _} = context
   do IO<GenApi.MemberPageResponse>:
     profile <- sql as GenApi.AccountSettings """
       SELECT username, email, COALESCE(bio, '') AS bio, COALESCE(image, '') AS image

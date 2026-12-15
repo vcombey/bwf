@@ -40,10 +40,9 @@ def authentication_en() -> Book.Chapter:
       "      do IO&lt;GenApi.LoginResponse&gt;:\n" ++
       "        return GenApi.Login401{\"Invalid credentials\"}\n" ++
       "    case True{}:\n" ++
-      "      Sql.Id{id} = user\n" ++
       "      do IO&lt;GenApi.LoginResponse&gt;:\n" ++
-      "        return GenApi.Login303{Contract.SignIn{context, id, GenApi.target_home(None{}, None{}, None{})}}</code></pre>\n" ++
-      "<p><code>Contract.SignIn</code> replaces the anonymous session row in <code>bwf_sessions</code> with a fresh token bound to <code>id</code>, rotates the CSRF token, sets the <code>Set-Cookie</code> header, and redirects the browser to the typed GET target.</p>"}},
+      "        return GenApi.Login303{Contract.SignIn{context, user, GenApi.target_home(None{}, None{}, None{})}}</code></pre>\n" ++
+      "<p><code>Contract.SignIn</code> replaces the anonymous session row in <code>bwf_sessions</code> with a fresh token bound to <code>user</code>, rotates the CSRF token, sets the <code>Set-Cookie</code> header, and redirects the browser to the typed GET target.</p>"}},
     Book.Section{"signout", "Signing Out", Html.Trusted{
       "<p>Declare logout as a <code>POST</code> operation (never <code>GET</code>, so links or prefetches cannot log users out) with <code>x-bwf-access: session</code> or <code>signed-in</code>, and return <code>Contract.SignOut</code>:</p>\n" ++
       "<pre><code data-language=\"bend\">GenApi.Logout303{Contract.SignOut{context, GenApi.target_home(None{}, None{}, None{})}}</code></pre>\n" ++
@@ -90,10 +89,9 @@ def authentication_fr() -> Book.Chapter:
       "      do IO&lt;GenApi.LoginResponse&gt;:\n" ++
       "        return GenApi.Login401{\"Identifiants invalides\"}\n" ++
       "    case True{}:\n" ++
-      "      Sql.Id{id} = user\n" ++
       "      do IO&lt;GenApi.LoginResponse&gt;:\n" ++
-      "        return GenApi.Login303{Contract.SignIn{context, id, GenApi.target_home(None{}, None{}, None{})}}</code></pre>\n" ++
-      "<p><code>Contract.SignIn</code> remplace la ligne de session anonyme dans <code>bwf_sessions</code> par un nouveau jeton lié à <code>id</code>, fait tourner le jeton CSRF, envoie l’en-tête <code>Set-Cookie</code> et redirige vers la destination GET typée.</p>"}},
+      "        return GenApi.Login303{Contract.SignIn{context, user, GenApi.target_home(None{}, None{}, None{})}}</code></pre>\n" ++
+      "<p><code>Contract.SignIn</code> remplace la ligne de session anonyme dans <code>bwf_sessions</code> par un nouveau jeton lié à <code>user</code>, fait tourner le jeton CSRF, envoie l’en-tête <code>Set-Cookie</code> et redirige vers la destination GET typée.</p>"}},
     Book.Section{"signout", "Déconnexion", Html.Trusted{
       "<p>Déclarez la déconnexion en <code>POST</code> (jamais en <code>GET</code>, pour éviter qu’un lien ou un préchargement déconnecte l’utilisateur) avec <code>x-bwf-access: session</code> ou <code>signed-in</code>, puis renvoyez <code>Contract.SignOut</code> :</p>\n" ++
       "<pre><code data-language=\"bend\">GenApi.Logout303{Contract.SignOut{context, GenApi.target_home(None{}, None{}, None{})}}</code></pre>\n" ++
@@ -114,18 +112,16 @@ def authorization_en() -> Book.Chapter:
       "</ul>"}},
     Book.Section{"actor", "Reading the Authenticated Actor", Html.Trusted{
       "<p>Always derive the actor from <code>Controller.SignedIn</code>, never from a form field or URL capture supplied by the client:</p>\n" ++
-      "<pre><code data-language=\"bend\">Controller.SignedIn{_, raw_user, _} = context\n" ++
-      "+author = {Sql.Id{raw_user} : Sql.Id&lt;\"users\"&gt;}\n" ++
-      "\n" ++
-      "# Or via the helper:\n" ++
-      "actor_id = Controller.signed_in_user(context)</code></pre>"}},
+      "<pre><code data-language=\"bend\">Controller.SignedIn{_, author, _} = context</code></pre>\n" ++
+      "<p>In Journal, <code>bwf_sessions.user_id</code> references <code>users.id</code>. Both <code>author</code> and <code>Controller.signed_in_user(context)</code> have type <code>Sql.Id&lt;&quot;users&quot;&gt;</code>. Pass the ID directly to TypedSQL.</p>"}},
     Book.Section{"sql-write", "Enforcing Ownership at the SQL Write Boundary", Html.Trusted{
       "<p>The same <code>DELETE</code> checks both the slug and the signed-in author. With no matching row, the action stops at 404. Only a successful deletion reaches the redirect.</p>\n" ++
       "<pre><code data-language=\"typedsql\">def by_address(context: Controller.SignedIn, slug: String) -&gt; Action.Task&lt;GenApi.ArticleWriteResponse&gt;:\n" ++
+      "  Controller.SignedIn{_, author, _} = context\n" ++
       "  do Action.Task:\n" ++
       "    _ &lt;- sql \"\"\"\n" ++
       "      DELETE FROM articles\n" ++
-      "      WHERE slug = ${slug} AND author_id = ${Identity.user_id(context)}\n" ++
+      "      WHERE slug = ${slug} AND author_id = ${author}\n" ++
       "      RETURNING id\n" ++
       "    \"\"\"\n" ++
       "    return redirect(url(\"/\"))</code></pre>\n"}},
@@ -149,18 +145,16 @@ def authorization_fr() -> Book.Chapter:
       "</ul>"}},
     Book.Section{"actor", "Lire l’identité de l’acteur connecté", Html.Trusted{
       "<p>Tirez toujours l’identifiant de l’acteur depuis <code>Controller.SignedIn</code>, jamais depuis un champ de formulaire ou un segment d’URL fourni par le client :</p>\n" ++
-      "<pre><code data-language=\"bend\">Controller.SignedIn{_, raw_user, _} = context\n" ++
-      "+author = {Sql.Id{raw_user} : Sql.Id&lt;\"users\"&gt;}\n" ++
-      "\n" ++
-      "# Ou via le helper :\n" ++
-      "actor_id = Controller.signed_in_user(context)</code></pre>"}},
+      "<pre><code data-language=\"bend\">Controller.SignedIn{_, author, _} = context</code></pre>\n" ++
+      "<p>Dans Journal, <code>bwf_sessions.user_id</code> référence <code>users.id</code>. La variable <code>author</code> et le résultat de <code>Controller.signed_in_user(context)</code> ont le type <code>Sql.Id&lt;&quot;users&quot;&gt;</code>. Passez cet identifiant directement à TypedSQL.</p>"}},
     Book.Section{"sql-write", "Appliquer les droits directement dans l’écriture SQL", Html.Trusted{
       "<p>Le <code>DELETE</code> vérifie le slug et l’auteur connecté dans la même requête. Si aucune ligne ne correspond, l’action s’arrête avec une 404. Seule la suppression effective déclenche la redirection.</p>\n" ++
       "<pre><code data-language=\"typedsql\">def by_address(context: Controller.SignedIn, slug: String) -&gt; Action.Task&lt;GenApi.ArticleWriteResponse&gt;:\n" ++
+      "  Controller.SignedIn{_, author, _} = context\n" ++
       "  do Action.Task:\n" ++
       "    _ &lt;- sql \"\"\"\n" ++
       "      DELETE FROM articles\n" ++
-      "      WHERE slug = ${slug} AND author_id = ${Identity.user_id(context)}\n" ++
+      "      WHERE slug = ${slug} AND author_id = ${author}\n" ++
       "      RETURNING id\n" ++
       "    \"\"\"\n" ++
       "    return redirect(url(\"/\"))</code></pre>\n"}},

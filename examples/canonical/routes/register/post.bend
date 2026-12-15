@@ -23,7 +23,7 @@ def registered(result: Sql.Outcome(Maybe<&2, Sql.Id<"users">>), context: Control
     case Fail{_}:
       do IO<GenApi.RegisterResult(Account.BusinessError)>:
         return Done{GenApi.Register500{}}
-    case Done{Some{Sql.Id{id}}}:
+    case Done{Some{id}}:
       do IO<GenApi.RegisterResult(Account.BusinessError)>:
         return Done{GenApi.Register303{Contract.SignIn{context, id, GenApi.target_home(None{}, None{}, None{})}}}
     case Done{None{}}:

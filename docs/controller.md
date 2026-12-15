@@ -20,6 +20,7 @@ def validate(context: Controller.SignedIn, slug: GenApi.ArticleSlug, input: GenA
     Form.keep(~Maybe<&2, GenApi.ArticleFormTags>, ~Empty))
 
 def action(context: Controller.SignedIn, address: GenApi.ArticleSlug, input: GenApi.ArticleForm) -> Action.Task<GenApi.ArticleEditResponse>:
+  Controller.SignedIn{_, author, _} = context
   GenApi.ArticleForm{title, description, body, tags} = input
   +slug = address
   do Action.Task:
@@ -33,12 +34,14 @@ def action(context: Controller.SignedIn, address: GenApi.ArticleSlug, input: Gen
         updated_at = now()
       WHERE
         slug = ${slug}
-        AND author_id = ${Identity.user_id(context)}
+        AND author_id = ${author}
       RETURNING
         slug
     """
     return redirect(url("/article/{slug}"))
 ```
+
+Dans Journal, la clé étrangère UUID de `bwf_sessions.user_id` référence `users.id`. BWF en déduit le type `Sql.Id<"users">` pour `author`. La clause `author_id = ${author}` limite la modification aux articles de cet utilisateur.
 
 `bwf sync` génère les squelettes typés manquants sous `routes/` à partir d’`openapi.yaml` sans jamais écraser les fichiers existants. `bwf check` signale un fichier manquant, un fichier verbe orphelin sous `routes/` ou une signature incompatible avec le contrat. Les vues et les contrôleurs importent le même contrat pour utiliser les URL et les types générés, et tout fichier `.bend` peut contenir directement du HTML en ligne. [Contrat du Journal](../examples/canonical/openapi.yaml) · [Action de mise à jour](../examples/canonical/routes/editor/_slug/post.bend)
 

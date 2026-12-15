@@ -9,7 +9,6 @@ import bend-web-framework@0.1.1.0/Sql.bend as Sql
 import bend-web-framework@0.1.1.0/Text.bend as Text
 
 import ../Model/Account/Following.bend as Following
-import ../Model/Account/Identity.bend as Identity
 import ../components/Feed.bend as Feed
 
 def feed_link(signed_in: Bool) -> Html.Html:
@@ -106,7 +105,6 @@ def display(+viewer: Maybe<&2, Sql.Id<"users">>, fragment: Bool, query: GenApi.H
       fragment, rows, signed, label, page)
 
 def action(visitor: Contract.Visitor, fragment: Bool, query: GenApi.HomeQuery) -> IO(GenApi.FeedResponse):
-  Contract.Visitor{_, user} = visitor
-  +viewer = Identity.viewer(user)
+  Contract.Visitor{_, +viewer} = visitor
   Live.autoRefreshWith(GenApi.FeedResponse, Following.refresh_filter(viewer), GenApi.FeedUnchanged{},
     display(viewer, fragment, query))

@@ -7,7 +7,6 @@ import bend-web-framework@0.1.1.0/Action.bend as Action
 import bend-web-framework@0.1.1.0/Controller.bend as Controller
 import bend-web-framework@0.1.1.0/Form.bend as Form
 
-import ../../../Model/Account/Identity.bend as Identity
 import ../get.bend as Editor
 
 def tag_names(tags: List<&2, Maybe<&2, String>>) -> List<&2, String>:
@@ -17,13 +16,14 @@ def tag_names(tags: List<&2, Maybe<&2, String>>) -> List<&2, String>:
     case Some{tag} <> rest: tag <> tag_names(rest)
 
 def action(locale: GenMessages.Locale, context: Controller.SignedIn, address: GenApi.ArticleSlug) -> Action.Task<GenApi.EditorPageResponse>:
+  Controller.SignedIn{_, author, _} = context
   +slug = address
   do Action.Task:
     +article <- sql as GenDb.Article """
       SELECT a.*
       FROM articles a
       WHERE
-        a.author_id = ${Identity.user_id(context)}
+        a.author_id = ${author}
         AND a.id = (
           SELECT id
           FROM articles

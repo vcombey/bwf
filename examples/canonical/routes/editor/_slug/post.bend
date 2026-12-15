@@ -7,7 +7,6 @@ import bend-web-framework@0.1.1.0/Controller.bend as Controller
 import bend-web-framework@0.1.1.0/Form.bend as Form
 import bend-web-framework@0.1.1.0/Html.bend as Html
 
-import ../../../Model/Account/Identity.bend as Identity
 import ../../../Model/Article/Draft.bend as Draft
 import ../get.bend as Editor
 
@@ -20,6 +19,7 @@ def editor(locale: GenMessages.Locale, slug: GenApi.ArticleSlug, form: GenApi.Up
   Editor.page(locale, Some{slug}, title, description, body, tags)
 
 def action(context: Controller.SignedIn, address: GenApi.ArticleSlug, input: GenApi.ArticleForm) -> Action.Task<GenApi.ArticleEditResponse>:
+  Controller.SignedIn{_, author, _} = context
   GenApi.ArticleForm{title, description, body, tags} = input
   +slug = address
   do Action.Task:
@@ -31,7 +31,7 @@ def action(context: Controller.SignedIn, address: GenApi.ArticleSlug, input: Gen
         body = ${body},
         tags = journal_tags(COALESCE(${tags}, '')),
         updated_at = now()
-      WHERE slug = ${slug} AND author_id = ${Identity.user_id(context)}
+      WHERE slug = ${slug} AND author_id = ${author}
       RETURNING slug
     """
     return redirect(url("/article/{slug}"))

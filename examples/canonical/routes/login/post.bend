@@ -16,8 +16,7 @@ def authenticated(ok: Bool, context: Controller.Context, user: Sql.Id<"users">) 
   match ok:
     case False{}: invalid_credentials()
     case True{}:
-      Sql.Id{id} = user
-      GenApi.Login303{Contract.SignIn{context, id, GenApi.target_home(None{}, None{}, None{})}}
+      GenApi.Login303{Contract.SignIn{context, user, GenApi.target_home(None{}, None{}, None{})}}
 
 def verify(context: Controller.Context, password: String, user: Sql.BwfRowPair(Sql.Id<"users">, String)) -> Action.Task<GenApi.LoginResponse, GenApi.LoginResponse>:
   (id, hash) = user

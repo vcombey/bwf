@@ -12,7 +12,6 @@ import bend-web-framework@0.1.1.0/Session.bend as Session
 import bend-web-framework@0.1.1.0/Sql.bend as Sql
 import bend-web-framework@0.1.1.0/Text.bend as Text
 
-import ../../../Model/Account/Identity.bend as Identity
 import ../../../components/Feed.bend as Feed
 
 def edit_actions(+slug: GenApi.ArticleSlug, owner: Bool) -> Html.Html:
@@ -232,7 +231,7 @@ def load_view(+viewer: Maybe<&2, Sql.Id<"users">>, format: Accept.Representation
 
 def load(context: Controller.Context, format: Accept.Representation, address: String) -> IO(GenApi.ArticlePageResponse<format>):
   Controller.Context{_, session} = context
-  load_view(Identity.viewer(Session.user_id(session)), format, address, None{})
+  load_view(Session.user_id(session), format, address, None{})
 
 def html(context: Controller.Context, +address: String) -> Action.Task<GenApi.ArticlePageResponse<Accept.Html{}>>:
   -R = GenApi.ArticlePageResponse<Accept.Html{}>

@@ -11,7 +11,6 @@ import bend-web-framework@0.1.1.0/Html.bend as Html
 import bend-web-framework@0.1.1.0/Sql.bend as Sql
 import bend-web-framework@0.1.1.0/Text.bend as Text
 
-import ../../../../Model/Account/Identity.bend as Identity
 import ../../../../Model/Article/Draft.bend as Draft
 import ../get.bend as Show
 
@@ -59,16 +58,18 @@ def article_response(response: GenApi.ArticlePageResponse<Accept.Html{}>) -> Gen
     case _: GenApi.Comment500{}
 
 def rejected_page(context: Controller.SignedIn, slug: GenApi.ArticleSlug, form: Html.Html) -> IO(GenApi.CommentResponse):
+  Controller.SignedIn{_, user, _} = context
   do IO<GenApi.CommentResponse>:
-    page : GenApi.ArticlePageResponse<Accept.Html{}> <- Show.load_view(Some{Identity.user_id(context)}, Accept.Html{}, GenApi.encode_ArticleSlug(slug), Some{form})
+    page : GenApi.ArticlePageResponse<Accept.Html{}> <- Show.load_view(Some{user}, Accept.Html{}, GenApi.encode_ArticleSlug(slug), Some{form})
     return article_response(page)
 
 def action(context: Controller.SignedIn, fragment: Bool, address: GenApi.ArticleSlug, input: GenApi.CommentForm) -> Action.Task<GenApi.CommentResponse>:
+  Controller.SignedIn{_, author, _} = context
   GenApi.CommentForm{body} = input
   +slug = address
   do Action.Task:
     result <- sql """
       INSERT INTO article_comments (article_id, author_id, body)
-      SELECT id, ${Identity.user_id(context)}, ${body} FROM articles WHERE slug = ${slug}
+      SELECT id, ${author}, ${body} FROM articles WHERE slug = ${slug}
     """
     return comment_response(result, fragment, slug)
