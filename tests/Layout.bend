@@ -47,7 +47,7 @@ def missing() -> Controller.Response:
 
 def section() -> Layout.Layer:
   Layout.Layer{"section", Some{body => Layout.pure(Html.Element{"aside", [], [body]})},
-    Some{Html.Element{"h1", [], [Html.BwfTextNode{"Local missing"}]}}, Some{Html.BwfTextNode{"Section failed"}}}
+    Some{_ => Html.Element{"h1", [], [Html.BwfTextNode{"Local missing"}]}}, Some{_ => Html.BwfTextNode{"Section failed"}}}
 
 def local_missing(wire: Http.Response) -> IO(Unit):
   Http.Response{status, headers, +body} = wire
@@ -64,7 +64,7 @@ def explicit(wire: Http.Response) -> IO(Unit):
 
 def broken() -> Layout.Layer:
   Layout.Layer{"broken", Some{_ => Action.Task{do IO<Result<&1, &1, ErrorPage.Error, Html.Html>>: return Fail{ErrorPage.Internal{}}}},
-    None{}, Some{Html.BwfTextNode{"Wrong error"}}}
+    None{}, Some{_ => Html.BwfTextNode{"Wrong error"}}}
 
 def parent_error(wire: Http.Response) -> IO(Unit):
   Http.Response{status, _, +body} = wire
@@ -83,7 +83,7 @@ def expect(wire: Http.Response, expected: U32, text: String, name: String) -> IO
 
 def unreachable() -> Layout.Layer:
   Layout.Layer{"outer", Some{_ => Layout.lift(IO.die(Html.Html, 1, "unexpected outer layout"))},
-    Some{Html.BwfTextNode{"Missing"}}, Some{Html.BwfTextNode{"Error"}}}
+    Some{_ => Html.BwfTextNode{"Missing"}}, Some{_ => Html.BwfTextNode{"Error"}}}
 
 def main() -> IO(Unit):
   do IO<Unit>:

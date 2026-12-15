@@ -1,5 +1,6 @@
 import Base
 import ./Parameters.bend as Params
+import ../Tooling/Names.bend as Names
 import ../Tooling/Syntax.bend as Lex
 import ../../libs/http/Text.bend as Text
 
@@ -181,12 +182,29 @@ def capture_encoder(+kind: String, +captures: List<&2, Params.Parameter>) -> Str
 def route_header(symbol: String, kind: String) -> String:
   "def route_" ++ symbol ++ "() -> Route.Route<" ++ kind ++ ">:\n  "
 
+# A directory can match even when the remaining path does not. Reuse the
+# operation's parameter codec without requiring values for its descendants.
+def capture_readers(+symbol: String, params: List<&2, Params.Parameter>) -> String:
+  match params:
+    case Nil{}: ""
+    case Params.Parameter{+label, _, +kind, _, decoder, +required, +repeated, _} <> rest:
+      +name = "capture_" ++ symbol ++ "_" ++ Names.escape_name(label)
+      +item = Params.type_for(kind, required, repeated)
+      +next = "next: " ++ item ++ " -> Maybe<&1, A>"
+      +out : String = ") -> Maybe<&1, A>:\n"
+      "def " ++ name ++ "_result(-A: Type, value: " ++ result(item) ++ ", " ++ next ++ out ++
+        "  match value:\n    case Fail{_}: None{}\n    case Done{v}: next(v)\n\n" ++
+      "def " ++ name ++ "(-A: Type, fields: List<&2, Text.Field>, " ++ next ++ out ++
+        "  " ++ name ++ "_result(A, do " ++ result(item) ++ ":\n" ++
+        read_field(repeated, required, kind, decoder, String.quote(label), "v", "raw") ++
+        "    return v, next)\n\n" ++ capture_readers(symbol, rest)
+
 def route(+symbol: String, method: String, path: String, +captures: List<&2, Params.Parameter>) -> String:
   match captures:
     case Nil{}: route_header(symbol, "Unit") ++ "Route.static(" ++ String.quote(method) ++ ", " ++ String.quote(path) ++ ")"
     case _:
       +kind = record_type(symbol, "Path")
-      record(kind, captures, False{}, False{}) ++ "\n\n" ++ capture_encoder(kind, captures) ++ "\n\n" ++
+      capture_readers(uppercase_first(symbol), captures) ++ record(kind, captures, False{}, False{}) ++ "\n\n" ++ capture_encoder(kind, captures) ++ "\n\n" ++
       route_header(symbol, kind) ++ "Route.Route{" ++ String.quote(method) ++ ", " ++
       String.quote("/" ++ String.join(captures_for(path_segments(path)), "/")) ++ ", decode_" ++ kind ++ ", encode_" ++ kind ++ "}"
 

@@ -1,5 +1,6 @@
 import Base
 import ./Controller.bend as Controller
+import ./Layouts.bend as Layouts
 import ./FormMode.bend as FormMode
 import ../OpenApiGraph/Methods.bend as Methods
 import ../OpenApiCode/SchemaGraph.bend as Graph
@@ -12,7 +13,7 @@ import ../../libs/http/Text.bend as Text
 import ../../libs/json/Json.bend as Json
 
 type Action is Data:
-  Action{id: String, name: String, verb: String, route: String, file: String, mcp: Bool, live: Bool, content: Json.Json}
+  Action{id: String, name: String, verb: String, route: String, file: String, mcp: Bool, live: Bool, content: Json.Json, access: Maybe<&2, String>}
 
 def plain_char(+c: Char) -> Bool:
   Char.is_alpha(c) || Char.is_digit(c) || Char.is_eq(c, '_') || Char.is_eq(c, '-')
@@ -54,15 +55,27 @@ def route_file(+raw_path: String, +verb: String) -> Result<&2, &2, String, Strin
       "routes/" ++ method ++ ".bend",
       "routes/" ++ String.join(segs, "/") ++ "/" ++ method ++ ".bend")
 
+def page_response(items: Doc.Fields, +doc: Json.Json) -> Bool:
+  match items:
+    case Nil{}: False{}
+    case (_, response) <> rest:
+      Doc.exists(Doc.get(Doc.get(FormMode.resolved(response,doc),"content"),"text/html")) || page_response(rest,doc)
+
 def action(+raw_path: String, +verb: String, +spec: Json.Json, +doc: Json.Json) -> Result<&2, &2, String, Action>:
   +id = Doc.text(Doc.get(spec, "operationId"))
   +name = Names.first_upper(Names.identifier(id))
   Lex.select(Result<&2, &2, String, Action>, String.is_empty(id), _ => Fail{"Expected a nonempty operationId"}, _ =>
     do Result<&2, &2, String, Action>:
-      file : String <- route_file(raw_path, verb)
+      +file : String <- route_file(raw_path, verb)
+      _ : Unit <- Lex.select(Result<&2, &2, String, Unit>, List.contains(~String, ~String.eq, ["layout", "not_found", "error"], String.to_lower(verb)),
+        _ => Fail{"Reserved view file " ++ file}, _ => Done{Unit{}})
       +live : Bool = FormMode.enabled(verb,spec,doc)
       content : Json.Json = Lex.select(Json.Json,live,_ => Doc.get(FormMode.resolved(Doc.get(Doc.get(spec,"responses"),"200"),doc),"content"),_ => Json.Null{})
-      return Action{id, name, verb, raw_path, file, Doc.truth(Doc.get(spec, "x-bwf-mcp")),live,content})
+      request : Json.Json = FormMode.resolved(Doc.get(spec, "requestBody"), doc)
+      form : Bool = Doc.exists(Doc.get(Doc.get(request, "content"), "application/x-www-form-urlencoded"))
+      access : String = Doc.text(Maybe.default(&2, Json.Json, Json.field(spec, "x-bwf-access"), Json.Str{Text.choose(String, form, "session", "public")}))
+      page : Bool = page_response(Graph.object(Doc.get(spec,"responses")),doc)
+      return Action{id, name, verb, raw_path, file, Doc.truth(Doc.get(spec, "x-bwf-mcp")),live,content,Text.choose(Maybe<&2, String>,page,Some{access},None{})})
 
 def operations(+raw_path: String, items: Doc.Fields, +doc: Json.Json) -> Result<&2, &2, String, List<&2, Action>>:
   match items:
@@ -91,7 +104,7 @@ def actions(items: Doc.Fields, +doc: Json.Json, +legacy: Bool, +oas32: Bool) -> 
 def check_unique(items: List<&2, Action>, +seen: List<&2, String>) -> Result<&2, &2, String, Unit>:
   match items:
     case Nil{}: Done{Unit{}}
-    case Action{_, _, _, _, +file, _, _, _} <> rest:
+    case Action{_, _, _, _, +file, _, _, _, _} <> rest:
       Lex.select(Result<&2, &2, String, Unit>, List.contains(~String, ~String.eq, seen, file),
         _ => Fail{"Multiple OpenAPI operations map to the same route file " ++ file},
         _ => check_unique(rest, file <> seen))
@@ -100,6 +113,9 @@ def verb_file(name: String) -> Bool:
   List.contains(~String, ~String.eq,
     ["get.bend", "post.bend", "put.bend", "patch.bend", "delete.bend", "query.bend", "head.bend", "options.bend", "trace.bend"],
     name)
+
+def view_file(name: String) -> Bool:
+  List.contains(~String, ~String.eq, ["layout.bend", "not_found.bend", "error.bend"], name)
 
 @unsafe
 def walk_entries(entries: List<&2, String>, +dir: String, +rel: String) -> IO(List<&2, String>):
@@ -114,7 +130,7 @@ def walk_entries(entries: List<&2, String>, +dir: String, +rel: String) -> IO(Li
         is_f : Bool <- Host.is_file(full)
         head : List<&2, String> <- Lex.select(IO(List<&2, String>), is_f, _ =>
           do IO<List<&2, String>>:
-            return Text.choose(List<&2, String>, verb_file(entry), [sub], []), _ =>
+            return Text.choose(List<&2, String>, view_file(entry) || verb_file(entry), [sub], []), _ =>
           walk_dir(full, sub))
         tail : List<&2, String> <- walk_entries(rest, dir, rel)
         return List.append(&2, String, head, tail)
@@ -125,10 +141,19 @@ def walk_dir(+dir: String, +rel: String) -> IO(List<&2, String>):
     entries : List<&2, String> <- Host.directory_names(dir)
     walk_entries(List.sort(~String, ~String.is_le, entries), dir, rel)
 
+def verbs(files: List<&2, String>) -> List<&2, String>:
+  List.filter(~String, ~(path => verb_file(Paths.basename(path))), files)
+
+def targets(items: List<&2, Action>) -> List<&2, Layouts.Target>:
+  match items:
+    case Nil{}: []
+    case Action{_, name, _, route, file, _, _, _, access} <> rest:
+      Layouts.Target{name, Layouts.pattern(route), file, access} <> targets(rest)
+
 def expected_files(items: List<&2, Action>) -> List<&2, String>:
   match items:
     case Nil{}: []
-    case Action{_, _, _, _, file, _, _, _} <> rest: file <> expected_files(rest)
+    case Action{_, _, _, _, file, _, _, _, _} <> rest: file <> expected_files(rest)
 
 def check_orphans(found: List<&2, String>, +expected: List<&2, String>, +contract: String) -> IO(Unit):
   match found:
@@ -145,7 +170,7 @@ def controller_imports(items: List<&2, Action>, +dir: String, +prefix: String) -
     case Nil{}:
       do IO<String>:
         return ""
-    case Action{id, +name, verb, route, +path, _, _, _} <> rest:
+    case Action{id, +name, verb, route, +path, _, _, _, _} <> rest:
       do IO<String>:
         found : Bool <- Host.is_file(dir ++ "/" ++ path)
         Lex.select(IO(String), found, _ =>
@@ -159,7 +184,7 @@ def pages(items: List<&2,Action>, +dir: String) -> IO(List<&2,Controller.Page>):
     case Nil{}:
       do IO<List<&2,Controller.Page>>:
         return []
-    case Action{_,name,verb,route,+file,_,_,_} <> rest:
+    case Action{_,name,verb,route,+file,_,_,_, _} <> rest:
       do IO<List<&2,Controller.Page>>:
         +tail : List<&2,Controller.Page> <- pages(rest,dir)
         exists : Bool <- Lex.select(IO(Bool),String.eq(String.to_upper(verb),"GET"),_ => Host.is_file(dir ++ "/" ++ file),_ => do IO<Bool>: return False{})
@@ -174,7 +199,7 @@ def handler_cases(items: List<&2, Action>, +dir: String, +out: String, +views: L
     case Nil{}:
       do IO<Controller.Link>:
         return Controller.Link{"",""}
-    case Action{_, +name, _, route, path, _, live, +content} <> rest:
+    case Action{_, +name, _, route, path, _, live, +content, _} <> rest:
       do IO<Controller.Link>:
         +item : Controller.Link <- Lex.select(IO(Controller.Link),live,_ => Controller.binding(dir ++ "/" ++ path,name,views,route,out,Doc.exists(Doc.get(content,"text/html")),Doc.exists(Doc.get(content,"application/json"))),
           _ => do IO<Controller.Link>: return Controller.Link{"",Controller.action(views,"Action" ++ name)})
@@ -182,11 +207,11 @@ def handler_cases(items: List<&2, Action>, +dir: String, +out: String, +views: L
         return Controller.Link{Controller.import_text(item) ++ Controller.import_text(tail),"    case Api.On" ++ name ++ "{}: " ++ Controller.expression(item) ++ "\n" ++ Controller.expression(tail)}
 
 def exposed(item: Action) -> Bool:
-  Action{_, _, _, _, _, mcp, _, _} = item
+  Action{_, _, _, _, _, mcp, _, _, _} = item
   mcp
 
 def live_form(item: Action) -> Bool:
-  Action{_, _, _, _, _, _, live, _} = item
+  Action{_, _, _, _, _, _, live, _, _} = item
   live
 
 def endpoints(items: List<&2, Action>, +cases: String, +localized: Bool) -> String:
@@ -215,8 +240,11 @@ def source(+path: String, +module: Bool, result: Result<&2, &2, String, List<&2,
       +contract = Paths.basename(path)
       do IO<String>:
         imports : String <- controller_imports(items, dir, Text.choose(String,module,"../","./"))
-        found : List<&2, String> <- walk_dir(dir ++ "/routes", "routes")
-        check_orphans(found, expected_files(items), contract)
+        +found : List<&2, String> <- walk_dir(dir ++ "/routes", "routes")
+        check_orphans(verbs(found), expected_files(items), contract)
+        special : List<&2, String> = List.filter(~String, ~(path => view_file(Paths.basename(path))), found)
+        +routes : List<&2, Layouts.Target> = targets(items)
+        +folders : List<&2, Layouts.Folder> <- Layouts.discover(Layouts.dirs(special, []), dir, routes, routes)
         +live : Bool = List.any(~&2,~Action,~live_form,items)
         catalog : Bool <- Host.is_file(dir ++ "/messages.mf2.json")
         views : List<&2,Controller.Page> <- Lex.select(IO(List<&2,Controller.Page>),live || catalog,_ => pages(items,dir),_ => do IO<List<&2,Controller.Page>>: return [])
@@ -224,7 +252,11 @@ def source(+path: String, +module: Bool, result: Result<&2, &2, String, List<&2,
         more : String = Controller.import_text(linked)
         +cases : String = Controller.expression(linked)
         +localized : Bool = String.contains(cases,"(locale") || String.contains(cases,",locale,")
+        +language : Bool = localized || Layouts.localized(folders)
         return "import Base\nimport bend-web-framework@0.1.1.0/Router.bend as Router\n" ++
-          Text.choose(String,live,"import bend-web-framework@0.1.1.0/Form.bend as Form\n","") ++
-          Text.choose(String,localized,"import ./" ++ Text.choose(String,module,"","Gen/") ++ "Messages.bend as Messages\n","") ++
-          "import ./" ++ Text.choose(String,module,"Api.bend",contract) ++ " as Api\n" ++ imports ++ more ++ "\n" ++ endpoints(items,cases,localized)
+          "import bend-web-framework@0.1.1.0/Form.bend as Form\n" ++
+          "import ./" ++ Text.choose(String,module,"","Gen/") ++ "PageRouter.bend as PageRouter\nimport ./" ++ Text.choose(String,module,"","Gen/") ++ "Layout.bend as Layout\n" ++
+          "import bend-web-framework@0.1.1.0/Controller.bend as Controller\nimport bend-web-framework@0.1.1.0/Http.bend as Http\nimport bend-web-framework@0.1.1.0/Html.bend as Html\n" ++
+          Layouts.modules(folders,Text.choose(String,module,"../","./")) ++
+          Text.choose(String,language,"import ./" ++ Text.choose(String,module,"","Gen/") ++ "Messages.bend as Messages\n","") ++
+          "import ./" ++ Text.choose(String,module,"Api.bend",contract) ++ " as Api\n" ++ imports ++ more ++ "\n" ++ endpoints(items,cases,localized) ++ Layouts.source(folders,routes,language,localized,List.any(~&2,~Action,~exposed,items))

@@ -7,7 +7,7 @@ import ./Controller.bend as Controller
 import ./ErrorPage.bend as ErrorPage
 
 type Layer is Type:
-  Layer{key: String, render: Maybe<&1, Html.Html -> Action.Task<ErrorPage.Error, Html.Html>>, not_found: Maybe<&2, Html.Html>, error: Maybe<&2, Html.Html>}
+  Layer{key: String, render: Maybe<&1, Html.Html -> Action.Task<ErrorPage.Error, Html.Html>>, not_found: Maybe<&1, Unit -> Html.Html>, error: Maybe<&1, Unit -> Html.Html>}
 
 def pure(body: Html.Html) -> Action.Task<ErrorPage.Error, Html.Html>:
   Action.Task.pure(ErrorPage.Error, Html.Html, body)
@@ -68,10 +68,10 @@ def error_page(choice: Maybe<&2, Accept.Representation>, +error: ErrorPage.Error
       State{ErrorPage.status(error), Controller.response_header(Text.Field{"Vary", "Accept"}, fields), csrf, Searching{error}}
     case _: State{ErrorPage.status(error), fields, csrf, Negotiated{error}}
 
-def view_at(current: Content, missing: Maybe<&2, Html.Html>, failed: Maybe<&2, Html.Html>) -> Content:
+def view_at(current: Content, missing: Maybe<&1, Unit -> Html.Html>, failed: Maybe<&1, Unit -> Html.Html>) -> Content:
   match current missing failed:
-    case Searching{ErrorPage.NotFound{}} Some{view} _: split(view, None{}, [])
-    case Searching{ErrorPage.Internal{}} _ Some{view}: split(view, None{}, [])
+    case Searching{ErrorPage.NotFound{}} Some{view} _: split(view(Unit{}), None{}, [])
+    case Searching{ErrorPage.Internal{}} _ Some{view}: split(view(Unit{}), None{}, [])
     case other _ _: other
 
 def rendered(result: Result<&1, &1, ErrorPage.Error, Html.Html>, key: String, head: List<&2, Html.Html>,

@@ -14,7 +14,7 @@ def occurrences(page: String, key: String) -> Nat:
   List.length(&2, String, C.values(page, key))
 
 def layout(+page: String, title: String) -> IO(Unit):
-  Probe.expect(String.starts_with(page, "<!doctype html><html lang=\"en\" hx-boost=\"true\">") &&
+  Probe.expect(String.starts_with(page, "<!doctype html><html data-bwf-root=\"routes\" lang=\"en\" hx-boost=\"true\">") &&
     Nat.is_eq(occurrences(page, "<!doctype html>"), 1n) && Nat.is_eq(occurrences(page, "<main "), 1n) &&
     Nat.is_eq(occurrences(page, "<nav lang=\"en\" aria-label=\"Main navigation\""), 1n) &&
     String.contains(page, "<title>" ++ title ++ "</title>") && String.contains(page, "<link rel=\"stylesheet\" href=\"/static/app.css\">"), "Incorrect Journal layout")

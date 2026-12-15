@@ -9,7 +9,11 @@ import ../../libs/json/Json.bend as Json
 type FileInfo is Data:
   FileInfo{path: String, source: String, syntax: String, blocks: List<&2,Json.Json>, imports: Json.Json}
 
+def page_module(+path: String) -> Bool:
+  String.ends_with(path,"/Gen/Layout.bend") || String.ends_with(path,"/Gen/PageRouter.bend")
+
 def module_path(+path: String) -> Bool:
+  page_module(path) ||
   String.ends_with(path,"/Gen/Api.bend") || String.ends_with(path,"/Gen/Db.bend") ||
     String.ends_with(path,"/Gen/Messages.bend") || String.ends_with(path,"/Gen/Routes.bend")
 

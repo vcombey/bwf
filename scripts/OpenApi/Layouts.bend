@@ -1,0 +1,185 @@
+import Base
+import ./Controller.bend as Controller
+import ../OpenApiCode/Routes.bend as Routes
+import ../SqlSyntax/Declarations.bend as D
+import ../Tooling/Names.bend as Names
+import ../Tooling/Paths.bend as Paths
+import ../Tooling/Host.bend as Host
+import ../Tooling/Syntax.bend as Lex
+import ../../libs/http/Text.bend as Text
+
+type Target is Data:
+  Target{operation: String, pattern: String, file: String, access: Maybe<&2, String>}
+
+type View is Data:
+  Absent{}
+  View{file: String, alias: String, name: String, args: List<&2, Text.Field>, output: String}
+
+type Folder is Data:
+  Folder{path: String, pattern: String, operation: String, layout: View, missing: View, error: View}
+
+def pattern(path: String) -> String:
+  "/" ++ String.join(Routes.captures_for(Routes.path_segments(path)), "/")
+
+def definition(fn: Maybe<&2, D.Function>, source: String, +file: String, alias: String, +name: String) -> IO(View):
+  match fn:
+    case None{}: IO.die(View, 1, file ++ ": expected def " ++ name)
+    case Some{D.Function{_, +end, _, _, args}}:
+      arrow = D.skip(Lex.Cursor{String.drop(source, end), end})
+      +start = D.skip(Lex.advance(arrow, 2n))
+      output = String.take(Lex.text(start), Nat.sub(Lex.at(D.word(start)), Lex.at(start)))
+      do IO<View>:
+        return View{file, alias, name, args, output}
+
+def read(+dir: String, +path: String, +name: String) -> IO(View):
+  +file = path ++ "/" ++ name ++ ".bend"
+  +full = dir ++ "/" ++ file
+  do IO<View>:
+    exists : Bool <- Host.is_file(full)
+    Lex.select(IO(View), exists, _ =>
+      do IO<View>:
+        +source : String <- Host.read(full)
+        definition(Controller.lookup(Controller.declarations(source), name), source, file, "View_" ++ Names.escape_name(file), name),
+      _ => do IO<View>: return Absent{})
+
+def imports(view: View, prefix: String) -> String:
+  match view:
+    case Absent{}: ""
+    case View{file, alias, _, _, _}: "import " ++ prefix ++ file ++ " as " ++ alias ++ "\n"
+
+def modules(xs: List<&2, Folder>, +prefix: String) -> String:
+  match xs:
+    case Nil{}: ""
+    case Folder{_, _, _, a, b, c} <> rest:
+      imports(a, prefix) ++ imports(b, prefix) ++ imports(c, prefix) ++ modules(rest, prefix)
+
+def needs(args: List<&2, Text.Field>, +suffix: String) -> Bool:
+  match args:
+    case Nil{}: False{}
+    case Text.Field{_, kind} <> rest: String.ends_with(kind, suffix) || needs(rest, suffix)
+
+def uses(view: View, suffix: String) -> Bool:
+  match view:
+    case Absent{}: False{}
+    case View{_, _, _, args, _}: needs(args, suffix)
+
+def localized(xs: List<&2, Folder>) -> Bool:
+  match xs:
+    case Nil{}: False{}
+    case Folder{_, _, _, a, b, c} <> rest:
+      uses(a, ".Locale") || uses(b, ".Locale") || uses(c, ".Locale") || localized(rest)
+
+def validate(+folder: Folder, targets: List<&2, Target>) -> IO(Unit):
+  Folder{+path, _, _, +layout, _, _} = folder
+  match targets:
+    case Nil{}: do IO<Unit>: return Unit{}
+    case Target{_, _, _, None{}} <> rest: validate(folder, rest)
+    case Target{_, _, +file, Some{+access}} <> rest:
+      restricted = uses(layout, ".SignedIn") && Bool.not(String.eq(access, "signed-in"))
+      session = uses(layout, ".Context") && Bool.not(String.eq(access, "session") || String.eq(access, "signed-in"))
+      Lex.select(IO(Unit), String.starts_with(file, path ++ "/") && (restricted || session),
+        _ => IO.die(Unit, 1, file ++ " (" ++ access ++ ") cannot supply the session required by " ++ path ++ "/layout.bend"),
+        _ => validate(folder, rest))
+
+def include(folder: Folder, tail: List<&2, Folder>) -> List<&2, Folder>:
+  match folder:
+    case Folder{_, _, _, Absent{}, Absent{}, Absent{}}: tail
+    case other: other <> tail
+
+def discover(+dirs: List<&2, String>, +dir: String, +targets: List<&2, Target>, pending: List<&2, Target>) -> IO(List<&2, Folder>):
+  match dirs pending:
+    case Nil{} _: do IO<List<&2, Folder>>: return []
+    case +path <> rest Target{op, route, file, _} <> more:
+      Lex.select(IO(List<&2, Folder>), String.starts_with(file, path ++ "/"), _ =>
+        do IO<List<&2, Folder>>:
+          layout : View <- read(dir, path, "layout")
+          missing : View <- read(dir, path, "not_found")
+          failed : View <- read(dir, path, "error")
+          depth : Nat = List.length(&2, String, String.split(path, '/'))
+          prefix : String = String.join(List.take(&2, String, String.split(route, '/'), depth), "/")
+          +folder : Folder = Folder{path, prefix, op, layout, missing, failed}
+          validate(folder, targets)
+          tail : List<&2, Folder> <- discover(rest, dir, targets, targets)
+          return include(folder, tail),
+        _ => discover(dirs, dir, targets, more))
+    case +path <> rest Nil{}: IO.die(List<&2, Folder>, 1, path ++ ": no matching OpenAPI route")
+
+def dirs(files: List<&2, String>, +seen: List<&2, String>) -> List<&2, String>:
+  match files:
+    case Nil{}: List.sort(~String, ~String.is_le, seen)
+    case file <> rest:
+      +path = Host.parent(file)
+      dirs(rest, Text.choose(List<&2, String>, List.contains(~String, ~String.eq, seen, path), seen, path <> seen))
+
+def arg(+name: String, +kind: String) -> String:
+  Lex.select(String, String.ends_with(kind, ".Html"), _ => "body", _ =>
+    Lex.select(String, String.ends_with(kind, ".Locale"), _ => "locale", _ =>
+      Lex.select(String, String.ends_with(kind, ".Context") || String.ends_with(kind, ".SignedIn"), _ => "context", _ => "capture_" ++ name)))
+
+def args(fields: List<&2, Text.Field>) -> List<&2, String>:
+  match fields:
+    case Nil{}: []
+    case Text.Field{name, kind} <> rest: arg(name, kind) <> args(rest)
+
+def render(+output: String, +call: String) -> String:
+  Lex.select(String, String.eq(output, "IO"), _ => "Layout.lift(" ++ call ++ ")", _ =>
+    Text.choose(String, String.ends_with(output, ".Task"), call, "Layout.pure(" ++ call ++ ")"))
+
+def call(view: View) -> String:
+  match view:
+    case Absent{}: "None{}"
+    case View{_, alias, +name, params, output}:
+      +expr = alias ++ "." ++ name ++ "(" ++ String.join(args(params), ", ") ++ ")"
+      "Some{" ++ Text.choose(String, String.eq(name, "layout"), "body => " ++ render(output, expr), "_ => " ++ expr) ++ "}"
+
+def capture(parts: List<&2, String>, +op: String, +inner: String) -> String:
+  match parts:
+    case Nil{}: inner
+    case SCon{':', +name} <> rest:
+      "Api.capture_" ++ op ++ "_" ++ Names.escape_name(name) ++ "(Layout.Layer, fields, +capture_" ++ Names.identifier(name) ++ " => " ++ capture(rest, op, inner) ++ ")"
+    case _ <> rest: capture(rest, op, inner)
+
+def scope(folder: Folder) -> String:
+  Folder{_, +route, op, +layout, missing, failed} = folder
+  +item = "Some{Layout.Layer{key, " ++ call(layout) ++ ", " ++ call(missing) ++ ", " ++ call(failed) ++ "}}"
+  +ctx = Lex.select(String, uses(layout, ".SignedIn"), _ => "PageRouter.with_user(PageRouter.signed_in(reader), context => " ++ item ++ ")", _ =>
+    Text.choose(String, uses(layout, ".Context"), "PageRouter.with_context(reader, context => " ++ item ++ ")", item))
+  "PageRouter.Scope{" ++ String.quote(route) ++ ", key => +fields => " ++ capture(String.split(route, '/'), op, ctx) ++ "}"
+
+def recovery(failed: View, remaining: List<&2, String>) -> List<&2, String>:
+  match failed:
+    case Absent{}: remaining
+    case view: scope(Folder{"routes", "", "", Absent{}, Absent{}, view}) <> remaining
+
+def scopes(xs: List<&2, Folder>) -> List<&2, String>:
+  match xs:
+    case Nil{}: []
+    # A root task can fail after the page has been selected. Keep the pure
+    # root error view available outside that task, without running it twice.
+    case Folder{"routes", +path, +op, +layout, missing, +failed} <> rest:
+      item = scope(Folder{"routes", path, op, layout, missing, failed})
+      recovery(failed, item <> scopes(rest))
+    case item <> rest: scope(item) <> scopes(rest)
+
+def patterns(xs: List<&2, Target>) -> List<&2, String>:
+  match xs:
+    case Nil{}: []
+    case Target{_, path, _, _} <> rest: String.quote(path) <> patterns(rest)
+
+def source(folders: List<&2, Folder>, +targets: List<&2, Target>, +locale: Bool, actions_locale: Bool, mcp: Bool) -> String:
+  +param = Text.choose(String, locale, "+locale: Messages.Locale, ", "")
+  +args = Text.choose(String, locale, "locale, ", "")
+  +lang = Text.choose(String, locale, "Messages.Locale", "Unit")
+  +input = Text.choose(String, locale, "locale", "Unit{}")
+  +request : String = "config: Controller.Config, request: Http.Request) -> IO(Http.Response):\n"
+  +handler = Text.choose(String, actions_locale, "~handler", "~(+_ => handler)")
+  +mount = "~" ++ lang ++ ", " ++ handler
+  +extra = Text.choose(String, mcp, "Api.mount_mcp_with(" ++ mount ++ ", " ++ input ++ ") <> ", "")
+  handlers = Text.choose(String, List.is_empty(&2, Target, targets), "[]", extra ++ "Api.mount_pages_with(" ++ mount ++ ", ~render_page, " ++ input ++ ")")
+  "\ndef scopes(" ++ param ++ "+reader: Maybe<&2, Controller.Context>) -> List<&1, PageRouter.Scope>:\n  [" ++
+    String.join(scopes(folders), ",\n   ") ++ "]\n" ++
+    "\ndef render_page(+locale: " ++ lang ++ ", pattern: String, reader: Maybe<&2, Controller.Context>, request: Http.Request, action: IO(Controller.Response)) -> IO(Controller.Response):\n" ++
+    "  PageRouter.wrap(scopes(" ++ args ++ "reader), pattern, request, action)\n" ++
+    "\ndef dispatch_with_form_theme(~theme: String -> Html.Html, " ++ param ++ request ++
+    "  PageRouter.dispatch(~theme, " ++ handlers ++ ", [" ++ String.join(patterns(targets), ", ") ++ "],\n    scopes(" ++ args ++ "None{}), config, request)\n" ++
+    "\ndef dispatch(" ++ param ++ request ++ "  dispatch_with_form_theme(~Form.inline_error, " ++ args ++ "config, request)\n"

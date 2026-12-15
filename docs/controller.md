@@ -114,7 +114,7 @@ Le Journal définit une [404](../examples/canonical/routes/not_found.bend) avec 
 
 Pour une URL inconnue, Bwf cherche `not_found.bend` dans le dossier reconnu le plus proche puis remonte vers la racine. La vue hérite des layouts de son dossier. Si un layout échoue, la recherche de `error.bend` commence au dossier parent pour éviter de relancer le layout en échec. Bwf dispose de ses propres pages de secours. [ADR sur les layouts](adr/0019-layouts-et-pages-erreur-par-dossier.md)
 
-Une action peut demander la page locale avec `GenApi.Home404Page{}` si sa famille de réponses `Home` déclare un statut 404 explicite, uniquement en `text/html`, sans en-têtes de réponse. `GenApi.Home404{view}` permet de fournir un contenu spécifique.
+Une action peut demander la page locale avec `GenApi.Home404Page{}` si sa famille de réponses `Home` déclare un statut 404 explicite, uniquement en `text/html`, sans en-têtes de réponse. `GenApi.Home404{view}` permet de fournir un contenu spécifique. Si le même statut propose aussi JSON, utilisez `GenApi.Home404Page{Unit{}}` pour le HTML et passez la valeur JSON typée pour JSON. Ajoutez les en-têtes déclarés en dernier argument.
 
 Si `Accept` préfère JSON, Bwf renvoie un objet avec `statusCode` et `message`. Si le client refuse HTML et JSON, Bwf renvoie le message en `text/plain` quand ce format est accepté, puis un corps vide dans les autres cas. Toutes les variantes conservent le statut et portent `Vary: Accept`. Les réponses produites par une action suivent les formats d’OpenAPI. Vous pouvez réutiliser les mêmes vues HTML dans les constructeurs déclarés avec `text/html`. [ADR sur les réponses d’erreur](adr/0007-reponses-erreur-du-framework.md)
 

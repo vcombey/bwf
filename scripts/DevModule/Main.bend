@@ -32,7 +32,8 @@ def form_route(+path: String, +source: String) -> Bool:
 def compatible(scan: M.Scan, +path: String, +source: String, +old: String) -> Bool:
   match scan:
     case M.Scan{_,Nil{}}:
-      # GET and POST signatures both determine the generated routes module.
+      # These signatures also determine imports and calls in the generated dispatcher.
+      Bool.not(String.ends_with(path, "/layout.bend") || String.ends_with(path, "/not_found.bend") || String.ends_with(path, "/error.bend")) &&
       Bool.not(form_route(path,old) || form_route(path,source)) &&
         String.eq(String.join(imports(String.lines(source)),"\n"),String.join(imports(String.lines(old)),"\n"))
     case _: False{}

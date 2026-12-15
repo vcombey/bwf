@@ -16,7 +16,7 @@ If you installed `bwf` on your `PATH`, you can run `bwf dev` from this directory
 HTTP verb (`GET /` uses `routes/get.bend`, `GET /articles/{slug}` uses
 `routes/articles/_slug/get.bend`), with HTML right inside the route files. Run
 `../bwf/scripts/bwf sync` to scaffold missing routes from `openapi.yaml`. Bwf
-wires the router internally at build time. `main.bend` defines the shared HTML
+wires the router internally at build time. `routes/layout.bend` defines the shared HTML
 layout and `static/site.css` styles it. Add database migrations to `Migrations/`
 as the application grows. Install the PostgreSQL server tools and restart `dev`
 after adding the first SQL migration. Use `BWF_DEV_DATABASE=1` to start

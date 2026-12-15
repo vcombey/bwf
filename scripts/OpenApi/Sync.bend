@@ -133,7 +133,7 @@ def create_missing(items: List<&2, App.Action>, +dir: String, +lines: List<&2, S
     case Nil{}:
       do IO<Nat>:
         return created
-    case App.Action{_, +name, +verb, +route, +file, _, live, content} <> rest:
+    case App.Action{_, +name, +verb, +route, +file, _, live, content, _} <> rest:
       +full = dir ++ "/" ++ file
       do IO<Nat>:
         exists : Bool <- Host.is_file(full)
@@ -175,5 +175,5 @@ def run(+contract: String, +code: String, result: Result<&2, &2, String, List<&2
         views : List<&2,Controller.Page> <- App.pages(items,dir)
         created : Nat <- create_missing(items, dir, String.lines(code), 0n, views)
         found : List<&2, String> <- App.walk_dir(dir ++ "/routes", "routes")
-        warn_orphans(found, App.expected_files(items), Paths.basename(contract))
+        warn_orphans(App.verbs(found), App.expected_files(items), Paths.basename(contract))
         Lex.select(IO(Unit), Nat.is_eq(created, 0n), _ => IO.print("Routes are up to date."), _ => do IO<Unit>: return Unit{})

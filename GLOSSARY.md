@@ -30,9 +30,21 @@ Une réponse HTTP que Bwf construit pour un échec de routage ou un incident int
 
 ## Vues
 
+### Layout
+
+Le cadre commun à plusieurs pages. Un **layout** peut en contenir un autre, par exemple lorsque la navigation de l’administration apparaît à l’intérieur du cadre général du site.
+
+### Layout racine
+
+Le **layout** qui définit le document complet d’une page. Deux sections d’un même site peuvent avoir des layouts racines distincts.
+
 ### Layout persistant
 
-La partie commune de la page qui reste en place pendant une navigation interne, par exemple le menu et les zones globales de l’application.
+Un **layout** qui reste en place pendant une navigation interne, par exemple le menu et les zones globales de l’application.
+
+### Page d’erreur
+
+La représentation HTML d’une erreur. Une même page peut présenter une **réponse d’erreur du framework** ou une erreur signalée par une action.
 
 ### Réponse fragment
 

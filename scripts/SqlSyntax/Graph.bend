@@ -6,6 +6,7 @@ import ./Module.bend as Module
 import ./Parser.bend as P
 import ../Stage/Sources.bend as Stage
 import ../Dialect/Source.bend as Source
+import ../Tooling/Paths.bend as Paths
 import ../Tooling/Host.bend as Host
 import ../Tooling/Syntax.bend as Lex
 import ../../libs/http/Text.bend as Text
@@ -99,7 +100,19 @@ def node(parsed: Module.Scan, +path: String, source: String) -> IO(Node):
     imports : Imports <- dependencies(String.lines(syntax), Host.parent(path), path, Imports{[], []})
     return Node{path, source, syntax, records, imports}
 
-def read_source(+path: String, +framework: String) -> IO(String):
+# These router helpers ship with the generator. Their imports must use the
+# application's Bend package so Html and Controller have a single identity.
+def page_imports(lines: List<&2, String>) -> List<&2, String>:
+  match lines:
+    case Nil{}: []
+    case +line <> rest:
+      +parts = String.split(line, ' ')
+      +module = Text.value_or(List.head(&2, String, List.drop(&2, String, parts, 1n)), "")
+      Lex.select(String, String.starts_with(line, "import .") && Bool.not(String.eq(module, "./Layout.bend")),
+        _ => "import bend-web-framework@0.1.1.0/" ++ Paths.basename(module) ++ " " ++ String.join(List.drop(&2, String, parts, 2n), " "),
+        _ => line) <> page_imports(rest)
+
+def read_module(+path: String, +framework: String) -> IO(String):
   +dir = Host.parent(Host.parent(path))
   +router = String.ends_with(path,"/Gen/Routes.bend")
   Lex.select(IO(String), Stage.routes(path) || router, _ =>
@@ -110,6 +123,13 @@ def read_source(+path: String, +framework: String) -> IO(String):
       do IO<String>:
         +input : String <- ApiImports.input(Text.choose(String,String.ends_with(path,"/Gen/Messages.bend"),dir ++ "/messages.mf2.json",path))
         SourceText.read(input,"Invalid UTF-8 in " ++ input)))
+
+def read_source(+path: String, +framework: String) -> IO(String):
+  Lex.select(IO(String), Stage.page_module(path), _ =>
+    do IO<String>:
+      source : String <- Host.read(framework ++ "/src/Bwf/" ++ Paths.basename(path))
+      return String.join(page_imports(String.lines(source)), "\n"),
+    _ => read_module(path, framework))
 
 @unsafe
 def walk_with(pending: List<&2, String>, +seen: List<&2, String>, +nodes: List<&2, Node>, +framework: String) -> IO(List<&2, Node>):

@@ -57,6 +57,7 @@ def js(+root: String) -> IO(Unit):
   do IO<Unit>:
     Child.run([root ++ "/tests/run-bend", "I18n", "js"])
     journal_laws(root)
+    suite("js", ["python3", root ++ "/tests/route_layouts.py"])
     Child.run([root ++ "/tests/run-bend","DevTypecheck"])
     database()
     build_js(root,"Security","security",True{})
@@ -82,6 +83,7 @@ def native(+root: String) -> IO(Unit):
     journal_laws(root)
     Child.run(["bend",test ++ "Core.bend"])
     Child.run(["bend",test ++ "Layout.bend"])
+    suite("native", ["python3", test ++ "route_layouts.py"])
     Child.run(["bend",test ++ "Json.bend"])
     C.compile(root,"interpret",test ++ "Html.bend","","native",False{},False{})
     Child.run([test ++ "run-bend","OpenApiTests","urls"])

@@ -69,7 +69,7 @@ def views_en() -> Book.Chapter:
       "    &lt;nav&gt;Administration&lt;/nav&gt;\n" ++
       "    {body}\n" ++
       "  &lt;/section&gt;</code></pre>\n" ++
-      "<p>A layout can request the locale, typed path parameters up to its folder and the existing session. For <code>routes/article/_slug/layout.bend</code>, use <code>slug: GenApi.ArticleSlug</code> when that is the OpenAPI type. A <code>Controller.SignedIn</code> parameter requires every route below it to use <code>signed-in</code>.</p>\n" ++
+      "<p>A layout can request the locale, typed path parameters up to its folder and the existing session. For <code>routes/article/_slug/layout.bend</code>, use <code>slug: GenApi.ArticleSlug</code> when that is the OpenAPI type. A <code>Controller.SignedIn</code> parameter requires every HTML route below it to use <code>signed-in</code>.</p>\n" ++
       "<p>With boosted links, the browser keeps common layouts while their path parameters stay the same. Changing the slug replaces the article layout. Auto Refresh still requires an explicit subscription.</p>\n" ++
       "<h3>Per-page &lt;title&gt; and &lt;meta&gt; tags</h3>\n" ++
       "<p>Return a root <code>&lt;head&gt;</code> alongside your page content inside a fragment. BWF appends those tags to the layout’s <code>&lt;head&gt;</code>, and the view’s last <code>&lt;title&gt;</code> overrides the layout default:</p>\n" ++
@@ -104,10 +104,10 @@ def views_en() -> Book.Chapter:
       "  &lt;h1&gt;Page not found&lt;/h1&gt;</code></pre>\n" ++
       "<pre><code data-language=\"bend\">def error() -&gt; Html.Html:\n" ++
       "  &lt;h1&gt;Service unavailable&lt;/h1&gt;</code></pre>\n" ++
-      "<p>For <code>/admin/unknown</code>, BWF looks for a 404 in the closest recognized folder, then its parents. It uses the layouts of the folder that supplies the view. If the admin layout fails, the 500 search starts in its parent to avoid running it again. A failed root layout gets a built-in standalone 500.</p>\n" ++
+      "<p>For <code>/admin/unknown</code>, BWF looks for a 404 in the closest recognized folder, then its parents. It uses the layouts of the folder that supplies the view. If the admin layout fails, the 500 search starts in its parent to avoid running it again. If the root layout fails, BWF renders the root error view on its own or uses the built-in 500.</p>\n" ++
       "<p>Framework errors follow <code>Accept</code>. A client that prefers JSON gets <code>statusCode</code> and <code>message</code>. If no matching HTML view is available, BWF supplies a default page for HTML clients.</p>\n" ++
       "<h3>Requesting the local 404 from an action</h3>\n" ++
-      "<p>For a <code>Home</code> response family, declare an exact 404 with only <code>text/html</code> and no response headers. The generated <code>GenApi.Home404Page{}</code> selects the local view. Use <code>GenApi.Home404{view}</code> to supply your own content.</p>"}},
+      "<p>For a <code>Home</code> response family, declare an exact 404 with only <code>text/html</code> and no response headers. The generated <code>GenApi.Home404Page{}</code> selects the local view. Use <code>GenApi.Home404{view}</code> to supply your own content. If the same 404 also offers JSON, use <code>GenApi.Home404Page{Unit{}}</code> for HTML and provide the typed payload for JSON. Pass any declared headers as the last argument.</p>"}},
     Book.Section{"troubleshooting", "Troubleshooting", Html.Trusted{
       "<h3>Braces in literal text inside HTML</h3>\n" ++
       "<p>Because <code>{...}</code> starts a Bend expression, wrap literal text containing braces or special characters in a Bend string expression: <code>{\"{\" ++ \"id\" ++ \"}\"}</code>.</p>\n" ++
@@ -181,7 +181,7 @@ def views_fr() -> Book.Chapter:
       "    &lt;nav&gt;Administration&lt;/nav&gt;\n" ++
       "    {body}\n" ++
       "  &lt;/section&gt;</code></pre>\n" ++
-      "<p>Un layout peut demander la locale, les paramètres typés du chemin jusqu’à son dossier et la session existante. Dans <code>routes/article/_slug/layout.bend</code>, utilisez <code>slug: GenApi.ArticleSlug</code> si OpenAPI déclare ce type. Avec un paramètre <code>Controller.SignedIn</code>, toutes les routes du dossier et de ses sous-dossiers doivent avoir l’accès <code>signed-in</code>.</p>\n" ++
+      "<p>Un layout peut demander la locale, les paramètres typés du chemin jusqu’à son dossier et la session existante. Dans <code>routes/article/_slug/layout.bend</code>, utilisez <code>slug: GenApi.ArticleSlug</code> si OpenAPI déclare ce type. Avec un paramètre <code>Controller.SignedIn</code>, toutes les routes HTML du dossier et de ses sous-dossiers doivent avoir l’accès <code>signed-in</code>.</p>\n" ++
       "<p>Avec les liens boostés, le navigateur conserve les layouts communs tant que leurs paramètres de chemin restent identiques. Changer de slug remplace le layout de l’article. Auto Refresh demande toujours un abonnement explicite.</p>\n" ++
       "<h3>Personnaliser &lt;title&gt; et &lt;meta&gt; par page</h3>\n" ++
       "<p>Placez une balise <code>&lt;head&gt;</code> à la racine de la vue à côté du contenu dans un fragment. BWF ajoute ces balises après celles du layout, et le dernier <code>&lt;title&gt;</code> de la vue remplace le titre par défaut :</p>\n" ++
@@ -216,10 +216,10 @@ def views_fr() -> Book.Chapter:
       "  &lt;h1&gt;Page introuvable&lt;/h1&gt;</code></pre>\n" ++
       "<pre><code data-language=\"bend\">def error() -&gt; Html.Html:\n" ++
       "  &lt;h1&gt;Service indisponible&lt;/h1&gt;</code></pre>\n" ++
-      "<p>Pour <code>/admin/unknown</code>, BWF cherche une 404 dans le dossier reconnu le plus proche, puis chez ses parents. La page hérite des layouts du dossier qui fournit la vue. Si le layout d’administration échoue, la recherche de la 500 commence chez son parent pour éviter de le relancer. Une panne du layout racine déclenche la 500 autonome de BWF.</p>\n" ++
+      "<p>Pour <code>/admin/unknown</code>, BWF cherche une 404 dans le dossier reconnu le plus proche, puis chez ses parents. La page hérite des layouts du dossier qui fournit la vue. Si le layout d’administration échoue, la recherche de la 500 commence chez son parent pour éviter de le relancer. Si le layout racine échoue, BWF affiche la vue d’erreur racine seule ou sa propre 500.</p>\n" ++
       "<p>Les erreurs du framework respectent <code>Accept</code>. Un client qui préfère JSON reçoit <code>statusCode</code> et <code>message</code>. Si aucune vue HTML ne convient, BWF fournit une page par défaut aux clients HTML.</p>\n" ++
       "<h3>Demander la 404 locale depuis une action</h3>\n" ++
-      "<p>Pour une famille de réponses <code>Home</code>, déclarez un statut 404 explicite avec uniquement <code>text/html</code> et sans en-têtes de réponse. Le constructeur généré <code>GenApi.Home404Page{}</code> sélectionne la vue locale. Utilisez <code>GenApi.Home404{view}</code> pour fournir votre propre contenu.</p>"}},
+      "<p>Pour une famille de réponses <code>Home</code>, déclarez un statut 404 explicite avec uniquement <code>text/html</code> et sans en-têtes de réponse. Le constructeur généré <code>GenApi.Home404Page{}</code> sélectionne la vue locale. Utilisez <code>GenApi.Home404{view}</code> pour fournir votre propre contenu. Si la 404 propose aussi JSON, utilisez <code>GenApi.Home404Page{Unit{}}</code> pour le HTML et fournissez la valeur typée pour JSON. Passez les éventuels en-têtes déclarés en dernier argument.</p>"}},
     Book.Section{"troubleshooting", "Dépannage", Html.Trusted{
       "<h3>Accolades littérales dans du texte HTML</h3>\n" ++
       "<p>Comme <code>{...}</code> ouvre une expression Bend, placez le texte contenant des accolades dans une chaîne Bend : <code>{\"{\" ++ \"id\" ++ \"}\"}</code>.</p>\n" ++
