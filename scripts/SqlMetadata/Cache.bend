@@ -44,7 +44,7 @@ def key(query: Lower.SourceQuery, version: U32) -> String:
     Json.Boolean{constraints},Json.Arr{hints(inputs)},record(projection)]})
 
 def file(ctx: Lower.Context, q: Lower.SourceQuery, directory: String) -> String:
-  Lower.Context{_,name,_,_,_,_,_} = ctx
+  Lower.Context{_,name,_,_,_,_,_,_} = ctx
   Lower.SourceQuery{Lower.Build{suffix,_,_,_,_},_} = q
   directory ++ "/" ++ name ++ "_" ++ suffix
 

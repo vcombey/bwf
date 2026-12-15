@@ -112,6 +112,22 @@ def length_hint(rules: List<&2,D.Rule>) -> String:
     case D.MaxLength{n} <> rest: ", at most " ++ n ++ " characters" ++ length_hint(rest)
     case _ <> rest: length_hint(rest)
 
+# Text already has an identity encoder. Other scalar parameters must retain
+# the Bend type expected by the PostgreSQL codec.
+def sql_body(kind: String, base: String, start: String, body: String) -> String:
+  match kind base:
+    case "string" _: ""
+    case "integer" "U32": start ++ "Sql.Integer" ++ body ++ "Sql.Integer{U32.show(value)}"
+    case "integer" _: start ++ "Sql.Integer" ++ body ++ "Sql.Integer{value}"
+    case "number" _: start ++ "Sql.Decimal" ++ body ++ "Sql.Decimal{value}"
+    case "boolean" _: start ++ "Bool" ++ body ++ "value"
+    case _ _: ""
+
+def sql_parameter(+name: String, kind: String, base: String) -> String:
+  +start = "\n\ndef to_sql_" ++ name ++ "(v: " ++ name ++ ") -> "
+  +body = ":\n  " ++ name ++ "{value, _} = v\n  "
+  sql_body(kind,base,start,body)
+
 def definition(+name: String, +base: String, encode: String, decode: String, +checks: List<&2, String>, hint: String, +sql_kind: String) -> String:
   condition = Text.choose(String, List.is_empty(&2, String, checks), "True{}", String.join(checks, " && "))
   Schema.refinement(name, base, "value", condition, "Invalid " ++ name ++ hint, "value") ++
@@ -132,7 +148,7 @@ def generate(+name: String, named: Bool, +kind: String, +base: String, +encoder:
   item = Lex.select(Json.Json, List.is_empty(&2, String, enum),
     _ => Json.Str{definition(name, base, encoder, decoder, operands, length_hint(rules),
       Text.choose(String,String.eq(kind,"string"),"text",Text.choose(String,String.eq(kind,"integer") && String.eq(base,"String"),"integer",""))) ++
-      Lex.select(String,bounded,_ => Refined.source(name,rules),_ => "")},
+      sql_parameter(name,kind,base) ++ Lex.select(String,bounded,_ => Refined.source(name,rules),_ => "")},
     _ => Json.Arr{json_strings(allowed)})
   Lex.select(Result<&2, &2, String, Json.Json>, custom,
     _ => D.result(Json.Json, List.is_empty(&2, String, enum) || Bool.not(List.is_empty(&2, String, allowed)),

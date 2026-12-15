@@ -21,7 +21,7 @@ type SourceQuery is Data:
 
 type Context is Data:
   Context{path: String, name: String, source: String, syntax: String, definitions: List<&2, Declarations.Function>,
-          types: List<&2,Json.Json>, records: Json.Json}
+          types: List<&2,Json.Json>, records: Json.Json, adapters: Json.Json}
 
 type Binding is Data:
   Binding{session: String, name: String, kind: String}
@@ -51,10 +51,10 @@ def hints(args: List<&2,P.Parameter>, +vars: List<&2,Text.Field>) -> List<&2,Com
     case Nil{}: []
     case P.Parameter{expr,_} <> rest: Scope.hint(expr,vars) <> hints(rest,vars)
 
-def expressions(args: List<&2,P.Parameter>) -> List<&2,String>:
+def expressions(args: List<&2,P.Parameter>, +vars: List<&2,Text.Field>, +index: Json.Json, +prefix: String, +i: U32) -> List<&2,String>:
   match args:
     case Nil{}: []
-    case P.Parameter{expr,_} <> rest: ("(" ++ expr ++ ")") <> expressions(rest)
+    case P.Parameter{expr,_} <> rest: Scope.argument(expr,vars,index,prefix ++ U32.show(i)) <> expressions(rest,vars,index,prefix,U32.add(i,1))
 
 def positions(args: List<&2,P.Parameter>, +path: String, +source: String) -> List<&2,Json.Json>:
   match args:
@@ -119,12 +119,12 @@ def possible(value: Result<&2,&2,String,Step>, context: String) -> Step:
     case Done{step}: step
     case Fail{error}: Invalid{context ++ ": " ++ error}
 
-def context_vars(definition: Scope.Def, syntax: String, start: Nat, known: List<&2,Text.Field>) -> List<&2,Text.Field>:
+def context_vars(definition: Scope.Def, syntax: String, start: Nat, known: List<&2,Text.Field>, adapters: Json.Json) -> List<&2,Text.Field>:
   Scope.Def{end,scope} = definition
-  Scope.add_unique(Scope.locals(String.lines(between(syntax,end,start)),List.append(&2,Text.Field,known,scope)),[])
+  Scope.add_unique(Scope.locals(String.lines(between(syntax,end,start)),List.append(&2,Text.Field,known,scope),adapters),[])
 
 def query(context: Context, state: State, block: P.Query, rest: List<&2,P.Query>) -> Step:
-  Context{+path,+module,+source,+syntax,defs,types,records} = context
+  Context{+path,+module,+source,+syntax,defs,types,records,+adapters} = context
   State{_,previous,+index,pieces,code,sites,+known} = state
   P.Query{+start,+end,P.Body{+tokens,+args,_},+db,+form,+record_name} = block
   +bind = P.bound_name(form)
@@ -133,7 +133,7 @@ def query(context: Context, state: State, block: P.Query, rest: List<&2,P.Query>
   +enclosing = Scope.enclosing(syntax,start,types,bound)
   +scope = Scope.key(enclosing)
   +mode = exec_mode(form,db,enclosing)
-  +parameters = context_vars(Scope.definition(defs,start),syntax,start,fields(known,scope))
+  +parameters = context_vars(Scope.definition(defs,start),syntax,start,fields(known,scope),adapters)
   +suffix = Nat.show(index)
   +label = module ++ ".query_" ++ suffix
   +shapes = hints(args,parameters)
@@ -143,7 +143,7 @@ def query(context: Context, state: State, block: P.Query, rest: List<&2,P.Query>
   possible(do Result<&2,&2,String,Step>:
     +layout : Maybe<&2,Row> <- row(record_name,Doc.get(records,record_name))
     +inputs : List<&2,String> = List.append(&2,String,captures(record_name,layout),
-      List.append(&2,String,Text.choose(List<&2,String>,String.is_empty(db),[],[db]),expressions(args)))
+      List.append(&2,String,Text.choose(List<&2,String>,String.is_empty(db),[],[db]),expressions(args,parameters,adapters,module ++ ".type_encode_" ++ suffix ++ "_",0)))
     +replacement : String = label ++ "(" ++ String.join(inputs,", ") ++ ")"
     padding : String = String.repeat("\n",Nat.sub(newline_count(between(source,start,end)),newline_count(replacement)))
     call : Call = Call{enclosing,mode,bind,record_name,suffix,kind,before,replacement,padding}
@@ -155,11 +155,11 @@ def query(context: Context, state: State, block: P.Query, rest: List<&2,P.Query>
 
 def source_text(ctx: Context) -> String:
   match ctx:
-    case Context{_,_,source,_,_,_,_}: source
+    case Context{_,_,source,_,_,_,_,_}: source
 
 def source_path(ctx: Context) -> String:
   match ctx:
-    case Context{path,_,_,_,_,_,_}: path
+    case Context{path,_,_,_,_,_,_,_}: path
 
 def advance(+ctx: Context, +state: State) -> Step:
   match state:
@@ -230,17 +230,17 @@ def context(+input: Json.Json) -> Context:
   +syntax = Doc.text(Doc.get(input, "syntax"))
   Context{Doc.text(Doc.get(input,"path")),Doc.text(Doc.get(input,"name")),Doc.text(Doc.get(input,"source")),
     Declarations.mask(Lex.Cursor{syntax,0n}), Declarations.functions(Lex.Cursor{syntax, 0n}, []),Doc.items(Doc.get(input,"sessions")),
-    Doc.get(input,"records")}
+    Doc.get(input,"records"),Doc.get(input,"parameters")}
 
 def begin(scanned: P.Queries, +ctx: Context, imports: String) -> Step:
   match scanned:
     case P.Failure{offset,message}:
-      Context{path,_,source,_,_,_,_} = ctx
+      Context{path,_,source,_,_,_,_,_} = ctx
       Invalid{SourceText.at(path,source,offset) ++ ": " ++ message}
     case P.Queries{blocks}:
-      Context{_,+module,_,_,_,_,_} = ctx
+      Context{_,+module,_,_,_,_,_,_} = ctx
       advance(ctx,State{blocks,0n,1n,["import ./" ++ module ++ ".bend as " ++ module ++ "\n"],[imports],[],[]})
 
 def start(+ctx: Context, input: Json.Json) -> Step:
-  Context{_,_,+source,_,_,_,_} = ctx
+  Context{_,_,+source,_,_,_,_,_} = ctx
   begin(P.source_scan(source,Lex.Cursor{source,0n},[]),ctx,Doc.text(Doc.get(input,"imports")))

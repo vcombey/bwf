@@ -54,7 +54,6 @@ def rendered(fragment: Bool, +username: GenApi.Username, items: List<&2, GenApi.
 
 def load(+viewer: Maybe<&2, Sql.Id<"users">>, fragment: Bool, +username: GenApi.Username, number: Maybe<&2, GenApi.PageNumber>, +favorites: Bool) -> IO(GenApi.ProfilePageResponse):
   +page = Feed.page_index(number)
-  +name = GenApi.encode_Username(username)
   offset = {Sql.Integer{U32.show(U32.mul(page, 10))} : Sql.Integer}
   -R = GenApi.ProfilePageResponse
   Action.run(R, do Action.Task<R, R>:
@@ -75,7 +74,7 @@ def load(+viewer: Maybe<&2, Sql.Id<"users">>, fragment: Bool, +username: GenApi.
       FROM
         users u
       WHERE
-        u.username = ${name}
+        u.username = ${username}
       LIMIT
         1
     """
@@ -112,7 +111,7 @@ def load(+viewer: Maybe<&2, Sql.Id<"users">>, fragment: Bool, +username: GenApi.
       WHERE
         (
           NOT ${favorites}::boolean
-          AND u.username = ${name}
+          AND u.username = ${username}
         )
         OR (
           ${favorites}::boolean
@@ -123,7 +122,7 @@ def load(+viewer: Maybe<&2, Sql.Id<"users">>, fragment: Bool, +username: GenApi.
               JOIN users fan ON fan.id = f.user_id
             WHERE
               f.article_id = a.id
-              AND fan.username = ${name}
+              AND fan.username = ${username}
           )
         )
       ORDER BY

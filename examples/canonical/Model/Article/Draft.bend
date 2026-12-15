@@ -34,8 +34,3 @@ def body(markdown: GenApi.ArticleFormBody) -> IO(Result<&2, &2, Blank, GenApi.Ar
   do IO<Result<&2, &2, Blank, GenApi.ArticleFormBody>>:
     return Text.choose(Result<&2, &2, Blank, GenApi.ArticleFormBody>,
       String.is_empty(String.trim(GenApi.encode_ArticleFormBody(value))), Fail{Blank{}}, Done{value})
-
-def tags(value: Maybe<&2, GenApi.ArticleFormTags>) -> String:
-  match value:
-    case None{}: ""
-    case Some{items}: GenApi.encode_ArticleFormTags(items)

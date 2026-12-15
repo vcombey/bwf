@@ -15,7 +15,7 @@ def authentication_en() -> Book.Chapter:
       "  GenApi.Registration{name,email,password} = account\n" ++
       "  do IO&lt;GenApi.RegisterResult(Error)&gt;:\n" ++
       "    hash : Result&lt;&amp;1,&amp;1,U32 &amp; String,String&gt; &lt;- Auth.hash(GenApi.encode_NewPassword(password))\n" ++
-      "    store_account(hash,context,GenApi.encode_AccountUsername(name),GenApi.encode_Email(email))</code></pre>\n" ++
+      "    store_account(hash, context, name, email)</code></pre>\n" ++
       "<p>During login, normalize the identifier, fetch the stored verifier with Typed SQL, and verify with <code>Auth.verify</code>:</p>\n" ++
       "<pre><code data-language=\"bend\">def action(context: Controller.Context, input: GenApi.Credentials) -&gt; IO(GenApi.LoginResponse):\n" ++
       "  GenApi.Credentials{raw_email, password} = input\n" ++
@@ -65,7 +65,7 @@ def authentication_fr() -> Book.Chapter:
       "  GenApi.Registration{name,email,password} = account\n" ++
       "  do IO&lt;GenApi.RegisterResult(Error)&gt;:\n" ++
       "    hash : Result&lt;&amp;1,&amp;1,U32 &amp; String,String&gt; &lt;- Auth.hash(GenApi.encode_NewPassword(password))\n" ++
-      "    store_account(hash,context,GenApi.encode_AccountUsername(name),GenApi.encode_Email(email))</code></pre>\n" ++
+      "    store_account(hash, context, name, email)</code></pre>\n" ++
       "<p>À la connexion, normalisez l’identifiant, lisez l’empreinte avec Typed SQL et comparez-la avec <code>Auth.verify</code> :</p>\n" ++
       "<pre><code data-language=\"bend\">def action(context: Controller.Context, input: GenApi.Credentials) -&gt; IO(GenApi.LoginResponse):\n" ++
       "  GenApi.Credentials{raw_email, password} = input\n" ++

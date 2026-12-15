@@ -41,7 +41,7 @@ def headers() -> String:
 def context(+data: Json.Json, name: String) -> Lower.Context:
   +syntax = get(data, "syntax")
   Lower.Context{get(data, "path"), name, get(data, "source"), D.mask(Lex.Cursor{syntax,0n}), D.functions(Lex.Cursor{syntax, 0n}, []),
-    scope_types(Doc.get(data, "aliases"), get(data, "root")), Doc.get(data, "projections")}
+    scope_types(Doc.get(data, "aliases"), get(data, "root")), Doc.get(data, "projections"), Doc.get(data, "parameters")}
 
 def write(output: Reply, target: String) -> IO(Reply):
   match output:

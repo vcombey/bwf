@@ -12,18 +12,16 @@ def comment_response(result: Sql.Integer, live: Bool, slug: GenApi.ArticleSlug) 
     case _ True{}: GenApi.DeleteComment204{}
     case _ False{}: GenApi.DeleteComment303{Contract.To{GenApi.target_article(slug)}}
 
-def action(context: Controller.SignedIn, live: Bool, slug: GenApi.ArticleSlug, comment: GenApi.DeleteCommentCommentSegment) -> IO(GenApi.DeleteCommentResponse):
+def action(context: Controller.SignedIn, live: Bool, address: GenApi.ArticleSlug, comment: GenApi.DeleteCommentCommentSegment) -> IO(GenApi.DeleteCommentResponse):
   Controller.SignedIn{_, raw_user, _} = context
+  +slug = address
   +user = {Sql.Id{raw_user} : Sql.Id<"users">}
-  +address = slug
-  target = GenApi.encode_ArticleSlug(address)
-  id = GenApi.encode_DeleteCommentCommentSegment(comment)
   -R = GenApi.DeleteCommentResponse
   Action.run(R, do Action.Task<R, R>:
     result <- sql """
       DELETE FROM article_comments
       WHERE
-        id::text = ${id}
+        id::text = ${comment}
         AND author_id = ${user}
         AND article_id = (
           SELECT
@@ -31,7 +29,7 @@ def action(context: Controller.SignedIn, live: Bool, slug: GenApi.ArticleSlug, c
           FROM
             articles
           WHERE
-            slug = ${target}
+            slug = ${slug}
         )
     """
-    return comment_response(result, live, address))
+    return comment_response(result, live, slug))

@@ -36,12 +36,8 @@ def created(format: Accept.Representation, result: Sql.Outcome(GenApi.ArticleSlu
 
 def action(context: Controller.SignedIn, format: Accept.Representation, input: GenApi.ArticleForm) -> IO(GenApi.ArticlePublicationResponse):
   Controller.SignedIn{_, raw_user, _} = context
-  GenApi.ArticleForm{headline, summary, markdown, topics} = input
+  GenApi.ArticleForm{+title, description, body, tags} = input
   +author = {Sql.Id{raw_user} : Sql.Id<"users">}
-  +title = GenApi.encode_ArticleFormTitle(headline)
-  description = GenApi.encode_ArticleFormDescription(summary)
-  body = GenApi.encode_ArticleFormBody(markdown)
-  tags = Draft.tags(topics)
   -R = GenApi.ArticlePublicationResponse
   Action.run(R, do Action.Task<R, R>:
     slug : String <- Action.require(R, String, sql """
@@ -54,7 +50,7 @@ def action(context: Controller.SignedIn, format: Accept.Representation, input: G
           ${title},
           ${description},
           ${body},
-          journal_tags (${tags})
+          journal_tags (COALESCE(${tags}, ''))
         )
       RETURNING
         slug

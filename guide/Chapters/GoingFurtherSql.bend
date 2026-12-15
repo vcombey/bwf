@@ -16,7 +16,7 @@ def typed_sql_en() -> Book.Chapter:
       "</ul>"}},
     Book.Section{"queries", "Basic Queries & Bound Parameters", Html.Trusted{
       "<p>Write a query inside <code>do IO&lt;...&gt;</code> with <code>sql \"\"\"...\"\"\"</code> and interpolate Bend variables using <code>${var}</code>:</p>\n" ++
-      "<pre><code data-language=\"typedsql\">def find_credentials(email: String) -&gt; IO(Sql.Outcome(Maybe&lt;&amp;2, Sql.BwfRowPair(Sql.Id&lt;\"users\"&gt;, String)&gt;)):\n" ++
+      "<pre><code data-language=\"typedsql\">def find_credentials(email: GenApi.Email) -&gt; IO(Sql.Outcome(Maybe&lt;&amp;2, Sql.BwfRowPair(Sql.Id&lt;\"users\"&gt;, String)&gt;)):\n" ++
       "  do IO&lt;Sql.Outcome(Maybe&lt;&amp;2, Sql.BwfRowPair(Sql.Id&lt;\"users\"&gt;, String)&gt;)&gt;:\n" ++
       "    user &lt;- sql \"\"\"\n" ++
       "      SELECT id, password_hash\n" ++
@@ -25,7 +25,7 @@ def typed_sql_en() -> Book.Chapter:
       "    \"\"\"\n" ++
       "    return user</code></pre>\n" ++
       "<ul>\n" ++
-      "<li><code>${email}</code> is always sent as a bound PostgreSQL parameter (<code>$1</code>), preventing SQL injection.</li>\n" ++
+      "<li>Import the generated API as <code>GenApi</code>. TypedSQL binds the text of <code>GenApi.Email</code> to <code>$1</code>. The validation proof stays in Bend. For <code>Maybe&lt;&amp;2, GenApi.Email&gt;</code>, <code>None{}</code> binds SQL <code>NULL</code>.</li>\n" ++
       "<li>Inside controllers, <code>sql \"\"\"...\"\"\"</code> uses the application pool automatically. Outside controllers (scripts or standalone tests), pass an explicit database string with <code>sql(database) \"\"\"...\"\"\"</code>.</li>\n" ++
       "</ul>"}},
     Book.Section{"cardinality", "Cardinality & Nullability", Html.Trusted{
@@ -103,7 +103,7 @@ def typed_sql_fr() -> Book.Chapter:
       "</ul>"}},
     Book.Section{"queries", "Requêtes de base et paramètres liés", Html.Trusted{
       "<p>Dans un bloc <code>do IO&lt;...&gt;</code>, écrivez votre requête avec <code>sql \"\"\"...\"\"\"</code> et interpolez les variables Bend avec <code>${var}</code> :</p>\n" ++
-      "<pre><code data-language=\"typedsql\">def find_credentials(email: String) -&gt; IO(Sql.Outcome(Maybe&lt;&amp;2, Sql.BwfRowPair(Sql.Id&lt;\"users\"&gt;, String)&gt;)):\n" ++
+      "<pre><code data-language=\"typedsql\">def find_credentials(email: GenApi.Email) -&gt; IO(Sql.Outcome(Maybe&lt;&amp;2, Sql.BwfRowPair(Sql.Id&lt;\"users\"&gt;, String)&gt;)):\n" ++
       "  do IO&lt;Sql.Outcome(Maybe&lt;&amp;2, Sql.BwfRowPair(Sql.Id&lt;\"users\"&gt;, String)&gt;)&gt;:\n" ++
       "    user &lt;- sql \"\"\"\n" ++
       "      SELECT id, password_hash\n" ++
@@ -112,7 +112,7 @@ def typed_sql_fr() -> Book.Chapter:
       "    \"\"\"\n" ++
       "    return user</code></pre>\n" ++
       "<ul>\n" ++
-      "<li><code>${email}</code> est toujours envoyé comme paramètre préparé PostgreSQL (<code>$1</code>), empêchant toute injection SQL.</li>\n" ++
+      "<li>Importez l’API générée sous le nom <code>GenApi</code>. TypedSQL lie le texte de <code>GenApi.Email</code> au paramètre <code>$1</code>. La preuve de validation reste dans Bend. Avec <code>Maybe&lt;&amp;2, GenApi.Email&gt;</code>, <code>None{}</code> donne <code>NULL</code> en SQL.</li>\n" ++
       "<li>Dans un contrôleur, <code>sql \"\"\"...\"\"\"</code> utilise automatiquement le pool de l’application. Hors contrôleur (scripts ou tests autonomes), passez la chaîne de connexion avec <code>sql(database) \"\"\"...\"\"\"</code>.</li>\n" ++
       "</ul>"}},
     Book.Section{"cardinality", "Cardinalité et nullabilité", Html.Trusted{

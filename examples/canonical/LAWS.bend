@@ -133,12 +133,12 @@ law article_update_redirects_to_saved_slug:
 law zero_deleted_comments_yields_not_found:
   for fragment: Bool
   for slug: GenApi.ArticleSlug
-  {CommentRemove.comment_response(Done{Sql.Integer{"0"}}, fragment, slug)
+  {CommentRemove.comment_response(Sql.Integer{"0"}, fragment, slug)
     == GenApi.DeleteComment404{"Article or comment not found"} : GenApi.DeleteCommentResponse}
 
 law htmx_comment_delete_returns_no_content:
   for slug: GenApi.ArticleSlug
-  {CommentRemove.comment_response(Done{Sql.Integer{"1"}}, True{}, slug) == GenApi.DeleteComment204{} : GenApi.DeleteCommentResponse}
+  {CommentRemove.comment_response(Sql.Integer{"1"}, True{}, slug) == GenApi.DeleteComment204{} : GenApi.DeleteCommentResponse}
 
 law json_is_never_an_htmx_fragment:
   for request: Http.Request

@@ -1,4 +1,5 @@
 import Base
+import ../Tooling/Names.bend as Names
 import ../Tooling/Document.bend as Doc
 import ../Tooling/Syntax.bend as Lex
 import ../../libs/json/Json.bend as Json
@@ -38,13 +39,74 @@ def insert(value: Maybe<&2,Text.Field>, vars: List<&2,Text.Field>) -> List<&2,Te
     case None{}: vars
     case Some{item}: item <> vars
 
-def locals(lines: List<&2,String>, vars: List<&2,Text.Field>) -> List<&2,Text.Field>:
+def compact(text: String) -> String:
+  match text:
+    case SNil{}: ""
+    case SCon{+c,+rest}: Lex.select(String,Char.is_space(c), _ => compact(rest), _ => SCon{c,compact(rest)})
+
+# Resolve only declarations from the imported generated contract. A matching
+# local type name or an unrelated module with an encode_ function is insufficient.
+def adapter(parts: String & String, index: Json.Json) -> String:
+  (+alias,member) = parts
+  +fn = Doc.text(Doc.get(Doc.get(index,alias),member))
+  Text.choose(String,String.is_empty(fn),"",alias ++ "." ++ fn)
+
+def argument(+expr: String, vars: List<&2,Text.Field>, index: Json.Json, target: String) -> String:
+  +kind = compact(Text.value_or(Text.lookup(vars,String.trim(expr)),""))
+  +optional = String.starts_with(kind,"Maybe<&2,") && String.ends_with(kind,">")
+  +inner = Text.choose(String,optional,String.take(String.drop(kind,9n),Nat.sub(String.length(kind),10n)),kind)
+  +fn = adapter(Text.split_first(inner,'.'),index)
+  Lex.select(String,String.is_empty(fn),_ => "(" ++ expr ++ ")",_ =>
+    Text.choose(String,optional,"Maybe.map(&2, " ++ inner ++ ", " ++ target ++ ", " ++ fn ++ ", " ++ expr ++ ")",fn ++ "(" ++ expr ++ ")"))
+
+def qualified_member(alias: String, +kind: String) -> String:
+  Text.choose(String,Names.simple_identifier(kind) && Bool.not(Names.base_name(kind)),alias ++ "." ++ kind,kind)
+
+def qualify(+alias: String, +kind: String) -> String:
+  +tight = compact(kind)
+  Lex.select(String,String.starts_with(tight,"Maybe<&2,") && String.ends_with(tight,">"),
+    _ => "Maybe<&2," ++ qualified_member(alias,String.take(String.drop(tight,9n),Nat.sub(String.length(tight),10n))) ++ ">",
+    _ => qualified_member(alias,kind))
+
+def bind_fields(names: List<&2,String>, kinds: List<&2,Json.Json>, +alias: String) -> List<&2,Text.Field>:
+  match names kinds:
+    case name <> more Json.Str{kind} <> rest:
+      +id = Declarations.binder(String.trim(name))
+      +tail = bind_fields(more,rest,alias)
+      Text.choose(List<&2,Text.Field>,Names.simple_identifier(id),
+        Text.Field{id,qualify(alias,kind)} <> tail,tail)
+    case _ _: []
+
+def pattern_fields(parts: String & String, +alias: String, index: Json.Json) -> List<&2,Text.Field>:
+  (ctor,+body) = parts
+  +members = Doc.items(Doc.get(Doc.get(index,alias),"{" ++ ctor))
+  Lex.select(List<&2,Text.Field>,String.ends_with(body,"}") && Bool.not(String.contains(body,"{")),
+    _ => bind_fields(String.split(first(Text.split_first(body,'}')),','),members,alias),_ => [])
+
+def destructure(parts: String & String, index: Json.Json) -> List<&2,Text.Field>:
+  (+alias,pattern) = parts
+  pattern_fields(Text.split_first(pattern,'{'),alias,index)
+
+def assignment(parts: String & String, vars: List<&2,Text.Field>) -> Maybe<&2,Text.Field>:
+  (left,right) = parts
+  +name = String.trim(left)
+  +value = String.trim(right)
+  Text.choose(Maybe<&2,Text.Field>,Names.simple_identifier(name) && Names.simple_identifier(value),
+    Some{Text.Field{name,Text.value_or(Text.lookup(vars,value),"")}},None{})
+
+def locals(lines: List<&2,String>, +vars: List<&2,Text.Field>, +index: Json.Json) -> List<&2,Text.Field>:
   match lines:
     case Nil{}: vars
     case line <> tail:
       +trim = String.trim_start(line)
-      +name = Text.choose(String,String.starts_with(trim,"+"),String.drop(trim,1n),trim)
-      locals(tail,insert(local(Lex.token(Lex.Cursor{name,0n},Lex.Identifier{})),vars))
+      +name = Declarations.binder(trim)
+      +lhs = String.trim(first(Text.split_first(trim,'=')))
+      fields = Lex.select(List<&2,Text.Field>,String.contains(lhs,"{") && String.contains(trim,"="),
+        _ => destructure(Text.split_first(lhs,'.'),index),_ => [])
+      +binding = local(Lex.token(Lex.Cursor{name,0n},Lex.Identifier{}))
+      inferred = Lex.select(Maybe<&2,Text.Field>,String.contains(name,"="),
+        _ => assignment(Text.split_first(name,'='),vars),_ => None{})
+      locals(tail,insert(binding,insert(inferred,List.append(&2,Text.Field,fields,vars))),index)
 
 def add_unique(vars: List<&2,Text.Field>, +seen: List<&2,String>) -> List<&2,Text.Field>:
   match vars:
@@ -55,11 +117,6 @@ def add_unique(vars: List<&2,Text.Field>, +seen: List<&2,String>) -> List<&2,Tex
 
 def indent(+line: String) -> Nat:
   Nat.sub(String.length(line),String.length(String.trim_start(line)))
-
-def compact(text: String) -> String:
-  match text:
-    case SNil{}: ""
-    case SCon{+c,+rest}: Lex.select(String,Char.is_space(c), _ => compact(rest), _ => SCon{c,compact(rest)})
 
 type Block is Data:
   Plain{}

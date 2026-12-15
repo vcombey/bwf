@@ -216,7 +216,7 @@ def journal() -> Book.Chapter:
       "<p>After creating <code>camille</code>, type that name in a private window. Wait 400 ms. Only the username is checked. Change it to <code>lou</code> to see the availability message.</p>\n" ++
       "<figure class=\"guide-shot\"><img src=\"/static/guide-journal/register-preview.png\" alt=\"Journal shows Username already taken under camille while email and password are empty\" loading=\"lazy\" /><figcaption>The 200 HTML fragment updates the username message before submission.</figcaption></figure>\n" ++
       "<h3>Validating, hashing, and signing in (<code>routes/register/post.bend</code>)</h3>\n" ++
-      "<pre><code data-language=\"bend\">def validate(context: Controller.Context, input: GenApi.RegisterInput) -&gt; IO(GenApi.RegisterValidation(Account.BusinessError)):\n  GenApi.fields_Register(~Account.BusinessError,input,Account.username,Account.email,Form.keep(~GenApi.NewPassword,~Empty))\n\ndef action(context: Controller.Context, account: GenApi.Registration) -&gt; IO(GenApi.RegisterResult(Account.BusinessError)):\n  GenApi.Registration{name,email,password} = account\n  do IO&lt;GenApi.RegisterResult(Account.BusinessError)&gt;:\n    hash : Result&lt;&amp;1,&amp;1,U32 &amp; String,String&gt; &lt;- Auth.hash(GenApi.encode_NewPassword(password))\n    store_account(hash,context,GenApi.encode_AccountUsername(name),GenApi.encode_Email(email))</code></pre>\n" ++
+      "<pre><code data-language=\"bend\">def validate(context: Controller.Context, input: GenApi.RegisterInput) -&gt; IO(GenApi.RegisterValidation(Account.BusinessError)):\n  GenApi.fields_Register(~Account.BusinessError,input,Account.username,Account.email,Form.keep(~GenApi.NewPassword,~Empty))\n\ndef action(context: Controller.Context, account: GenApi.Registration) -&gt; IO(GenApi.RegisterResult(Account.BusinessError)):\n  GenApi.Registration{name,email,password} = account\n  do IO&lt;GenApi.RegisterResult(Account.BusinessError)&gt;:\n    hash : Result&lt;&amp;1,&amp;1,U32 &amp; String,String&gt; &lt;- Auth.hash(GenApi.encode_NewPassword(password))\n    store_account(hash, context, name, email)</code></pre>\n" ++
 
       "<p>Type a username. The browser sends <code>BWF-Validate: username</code> to <code>POST /register</code>. The view returns the form and <code>hx-select</code> extracts the message. BWF runs <code>validate</code> again before <code>action</code> on submission.</p>\n" ++
       "<pre><code data-language=\"bend\">def username_feedback(locale: GenMessages.Locale, status: Form.Status&lt;GenApi.AccountUsernameError, Account.UsernameError&gt;) -&gt; Html.Html:\n  match status:\n    case Form.Unseen{}: &lt;&gt;&lt;/&gt;\n    case Form.Passed{}: &lt;span class=\"text-sm text-muted-foreground\"&gt;{GenMessages.username_available(locale)}&lt;/span&gt;\n    case Form.Failed{reason}:\n      &lt;ui-field-error id=\"error-username\" data-slot=\"field-error\" data-bwf-error-for=\"username\" match=\"true\" role=\"alert\"&gt;\n        &lt;strong&gt;{GenMessages.translate(locale, username_message(reason))}&lt;/strong&gt;\n      &lt;/ui-field-error&gt;</code></pre>\n" ++
@@ -255,17 +255,13 @@ def journal() -> Book.Chapter:
       "    Form.keep(~Maybe&lt;&amp;2, GenApi.ArticleFormTags&gt;, ~Empty))</code></pre>\n" ++
       "<pre><code data-language=\"typedsql\">def action(context: Controller.SignedIn, format: Accept.Representation, input: GenApi.ArticleForm) -&gt; IO(GenApi.ArticlePublicationResponse):\n" ++
       "  Controller.SignedIn{_, raw_user, _} = context\n" ++
-      "  GenApi.ArticleForm{headline, summary, markdown, topics} = input\n" ++
+      "  GenApi.ArticleForm{+title, description, body, tags} = input\n" ++
       "  +author = {Sql.Id{raw_user} : Sql.Id&lt;\"users\"&gt;}\n" ++
-      "  +title = GenApi.encode_ArticleFormTitle(headline)\n" ++
-      "  description = GenApi.encode_ArticleFormDescription(summary)\n" ++
-      "  body = GenApi.encode_ArticleFormBody(markdown)\n" ++
-      "  tags = Draft.tags(topics)\n" ++
       "  -R = GenApi.ArticlePublicationResponse\n" ++
       "  Action.run(R, do Action.Task&lt;R, R&gt;:\n" ++
       "    slug : String &lt;- Action.require(R, String, sql \"\"\"\n" ++
       "      INSERT INTO articles (slug, author_id, title, description, body, tags)\n" ++
-      "      VALUES (journal_slug(${title}), ${author}, ${title}, ${description}, ${body}, journal_tags(${tags}))\n" ++
+      "      VALUES (journal_slug(${title}), ${author}, ${title}, ${description}, ${body}, journal_tags(COALESCE(${tags}, '')))\n" ++
       "      RETURNING slug\n" ++
       "    \"\"\", GenApi.ArticlePublication500{\"Article insert did not return a slug\"}, GenApi.ArticlePublication500{\"Request failed\"})\n" ++
       "    return created(format, GenApi.make_ArticleSlug(slug)))</code></pre>\n" ++
@@ -274,14 +270,14 @@ def journal() -> Book.Chapter:
       "<p>Editing an article never regenerates its slug, and enforces authorship directly in the <code>WHERE</code> clause so no separate read-then-check race is possible:</p>\n" ++
       "<pre><code data-language=\"typedsql\">  -R = GenApi.ArticleEditResponse\n" ++
       "  Action.run(R, do Action.Task&lt;R, R&gt;:\n" ++
-      "    _ : String &lt;- Action.require(R, String, sql \"\"\"\n" ++
+      "    updated : Maybe&lt;&amp;2, String&gt; &lt;- Action.attempt(R, Maybe&lt;&amp;2, String&gt;, sql \"\"\"\n" ++
       "      UPDATE articles SET title = ${title}, description = ${description}, body = ${body},\n" ++
-      "        tags = journal_tags(${tags}), updated_at = now()\n" ++
+      "        tags = journal_tags(COALESCE(${tags}, '')), updated_at = now()\n" ++
       "      WHERE slug = ${slug} AND author_id = ${author}\n" ++
       "      RETURNING slug\n" ++
-      "    \"\"\", GenApi.ArticleEdit404{\"Article not found or not owned by you\"}, GenApi.ArticleEdit500{\"Request failed\"})\n" ++
-      "    return GenApi.ArticleEdit303{Contract.To{GenApi.target_article(address)}})</code></pre>\n" ++
-      "<p>If another signed-in user posts to <code>/editor/{slug}</code>, zero rows match and <code>Action.require</code> returns <code>GenApi.ArticleEdit404</code>. See <a href=\"/chapitres/autorisation#sql-write\">Authorization</a> and <a href=\"/chapitres/formulaires\">Forms</a>.</p>"}},
+      "    \"\"\", GenApi.ArticleEdit500{\"Request failed\"})\n" ++
+      "    return article_saved(slug, updated))</code></pre>\n" ++
+      "<p>If another signed-in user posts to <code>/editor/{slug}</code>, zero rows match and <code>article_saved</code> returns <code>GenApi.ArticleEdit404</code>. See <a href=\"/chapitres/autorisation#sql-write\">Authorization</a> and <a href=\"/chapitres/formulaires\">Forms</a>.</p>"}},
 
     Book.Section{"live", "7. Comments, Markdown &amp; Live Auto Refresh", Html.Trusted{
       "<p>The article page (<code>GET /article/{slug}</code>) combines three BWF features: <code>Action.run</code> for short-circuiting <code>404</code>/<code>500</code> outcomes, client-side Markdown rendering, and PostgreSQL-backed <strong>Auto Refresh</strong> so comments, edits, and favorite counts stream to open tabs without losing unsent form input.</p>\n" ++
@@ -578,7 +574,7 @@ def journal_fr() -> Book.Chapter:
       "<p>Après avoir créé le compte <code>camille</code>, saisissez ce nom dans une fenêtre privée. Attendez 400 ms. Seul le nom est vérifié. Remplacez-le par <code>lou</code> pour voir le message de disponibilité.</p>\n" ++
       "<figure class=\"guide-shot\"><img src=\"/static/guide-journal/register-preview.png\" alt=\"Journal affiche Username already taken sous camille alors que les autres champs sont vides\" loading=\"lazy\" /><figcaption>Le fragment HTML 200 met à jour le message du nom avant la soumission.</figcaption></figure>\n" ++
       "<h3>Valider, hacher et connecter (<code>routes/register/post.bend</code>)</h3>\n" ++
-      "<pre><code data-language=\"bend\">def validate(context: Controller.Context, input: GenApi.RegisterInput) -&gt; IO(GenApi.RegisterValidation(Account.BusinessError)):\n  GenApi.fields_Register(~Account.BusinessError,input,Account.username,Account.email,Form.keep(~GenApi.NewPassword,~Empty))\n\ndef action(context: Controller.Context, account: GenApi.Registration) -&gt; IO(GenApi.RegisterResult(Account.BusinessError)):\n  GenApi.Registration{name,email,password} = account\n  do IO&lt;GenApi.RegisterResult(Account.BusinessError)&gt;:\n    hash : Result&lt;&amp;1,&amp;1,U32 &amp; String,String&gt; &lt;- Auth.hash(GenApi.encode_NewPassword(password))\n    store_account(hash,context,GenApi.encode_AccountUsername(name),GenApi.encode_Email(email))</code></pre>\n" ++
+      "<pre><code data-language=\"bend\">def validate(context: Controller.Context, input: GenApi.RegisterInput) -&gt; IO(GenApi.RegisterValidation(Account.BusinessError)):\n  GenApi.fields_Register(~Account.BusinessError,input,Account.username,Account.email,Form.keep(~GenApi.NewPassword,~Empty))\n\ndef action(context: Controller.Context, account: GenApi.Registration) -&gt; IO(GenApi.RegisterResult(Account.BusinessError)):\n  GenApi.Registration{name,email,password} = account\n  do IO&lt;GenApi.RegisterResult(Account.BusinessError)&gt;:\n    hash : Result&lt;&amp;1,&amp;1,U32 &amp; String,String&gt; &lt;- Auth.hash(GenApi.encode_NewPassword(password))\n    store_account(hash, context, name, email)</code></pre>\n" ++
 
       "<p>Saisissez un nom. Le navigateur envoie <code>BWF-Validate: username</code> sur <code>POST /register</code>. La vue renvoie le formulaire et <code>hx-select</code> en extrait le message. À la soumission, BWF rappelle <code>validate</code> avant <code>action</code>.</p>\n" ++
       "<pre><code data-language=\"bend\">def username_feedback(locale: GenMessages.Locale, status: Form.Status&lt;GenApi.AccountUsernameError, Account.UsernameError&gt;) -&gt; Html.Html:\n  match status:\n    case Form.Unseen{}: &lt;&gt;&lt;/&gt;\n    case Form.Passed{}: &lt;span class=\"text-sm text-muted-foreground\"&gt;{GenMessages.username_available(locale)}&lt;/span&gt;\n    case Form.Failed{reason}:\n      &lt;ui-field-error id=\"error-username\" data-slot=\"field-error\" data-bwf-error-for=\"username\" match=\"true\" role=\"alert\"&gt;\n        &lt;strong&gt;{GenMessages.translate(locale, username_message(reason))}&lt;/strong&gt;\n      &lt;/ui-field-error&gt;</code></pre>\n" ++
@@ -617,17 +613,13 @@ def journal_fr() -> Book.Chapter:
       "    Form.keep(~Maybe&lt;&amp;2, GenApi.ArticleFormTags&gt;, ~Empty))</code></pre>\n" ++
       "<pre><code data-language=\"typedsql\">def action(context: Controller.SignedIn, format: Accept.Representation, input: GenApi.ArticleForm) -&gt; IO(GenApi.ArticlePublicationResponse):\n" ++
       "  Controller.SignedIn{_, raw_user, _} = context\n" ++
-      "  GenApi.ArticleForm{headline, summary, markdown, topics} = input\n" ++
+      "  GenApi.ArticleForm{+title, description, body, tags} = input\n" ++
       "  +author = {Sql.Id{raw_user} : Sql.Id&lt;\"users\"&gt;}\n" ++
-      "  +title = GenApi.encode_ArticleFormTitle(headline)\n" ++
-      "  description = GenApi.encode_ArticleFormDescription(summary)\n" ++
-      "  body = GenApi.encode_ArticleFormBody(markdown)\n" ++
-      "  tags = Draft.tags(topics)\n" ++
       "  -R = GenApi.ArticlePublicationResponse\n" ++
       "  Action.run(R, do Action.Task&lt;R, R&gt;:\n" ++
       "    slug : String &lt;- Action.require(R, String, sql \"\"\"\n" ++
       "      INSERT INTO articles (slug, author_id, title, description, body, tags)\n" ++
-      "      VALUES (journal_slug(${title}), ${author}, ${title}, ${description}, ${body}, journal_tags(${tags}))\n" ++
+      "      VALUES (journal_slug(${title}), ${author}, ${title}, ${description}, ${body}, journal_tags(COALESCE(${tags}, '')))\n" ++
       "      RETURNING slug\n" ++
       "    \"\"\", GenApi.ArticlePublication500{\"Article insert did not return a slug\"}, GenApi.ArticlePublication500{\"Request failed\"})\n" ++
       "    return created(format, GenApi.make_ArticleSlug(slug)))</code></pre>\n" ++
@@ -636,14 +628,14 @@ def journal_fr() -> Book.Chapter:
       "<p>Modifier un article ne change jamais son slug et vérifie l’auteur directement dans la clause <code>WHERE</code>, sans lecture préalable séparée :</p>\n" ++
       "<pre><code data-language=\"typedsql\">  -R = GenApi.ArticleEditResponse\n" ++
       "  Action.run(R, do Action.Task&lt;R, R&gt;:\n" ++
-      "    _ : String &lt;- Action.require(R, String, sql \"\"\"\n" ++
+      "    updated : Maybe&lt;&amp;2, String&gt; &lt;- Action.attempt(R, Maybe&lt;&amp;2, String&gt;, sql \"\"\"\n" ++
       "      UPDATE articles SET title = ${title}, description = ${description}, body = ${body},\n" ++
-      "        tags = journal_tags(${tags}), updated_at = now()\n" ++
+      "        tags = journal_tags(COALESCE(${tags}, '')), updated_at = now()\n" ++
       "      WHERE slug = ${slug} AND author_id = ${author}\n" ++
       "      RETURNING slug\n" ++
-      "    \"\"\", GenApi.ArticleEdit404{\"Article not found or not owned by you\"}, GenApi.ArticleEdit500{\"Request failed\"})\n" ++
-      "    return GenApi.ArticleEdit303{Contract.To{GenApi.target_article(address)}})</code></pre>\n" ++
-      "<p>Si un autre utilisateur connecté soumet <code>/editor/{slug}</code>, aucune ligne n’est mise à jour et <code>Action.require</code> renvoie <code>GenApi.ArticleEdit404</code>. Voir <a href=\"/fr/chapitres/autorisation#sql-write\">Autorisation</a> et <a href=\"/fr/chapitres/formulaires\">Formulaires</a>.</p>"}},
+      "    \"\"\", GenApi.ArticleEdit500{\"Request failed\"})\n" ++
+      "    return article_saved(slug, updated))</code></pre>\n" ++
+      "<p>Si un autre utilisateur connecté soumet <code>/editor/{slug}</code>, aucune ligne n’est mise à jour et <code>article_saved</code> renvoie <code>GenApi.ArticleEdit404</code>. Voir <a href=\"/fr/chapitres/autorisation#sql-write\">Autorisation</a> et <a href=\"/fr/chapitres/formulaires\">Formulaires</a>.</p>"}},
 
     Book.Section{"live", "7. Commentaires, Markdown et Auto Refresh en direct", Html.Trusted{
       "<p>La page article (<code>GET /article/{slug}</code>) combine trois mécanismes BWF : <code>Action.run</code> pour court-circuiter les erreurs <code>404</code>/<code>500</code>, le rendu Markdown dans le navigateur et <strong>Auto Refresh</strong> piloté par PostgreSQL pour synchroniser commentaires, éditions et favoris sans effacer un brouillon en cours de saisie.</p>\n" ++

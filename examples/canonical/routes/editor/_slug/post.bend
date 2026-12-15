@@ -20,30 +20,30 @@ def editor(locale: GenMessages.Locale, slug: GenApi.ArticleSlug, form: GenApi.Up
   GenApi.UpdateArticleView{title, description, body, tags} = form
   Editor.page(locale, Some{slug}, title, description, body, tags)
 
-def action(context: Controller.SignedIn, target: GenApi.ArticleSlug, input: GenApi.ArticleForm) -> IO(GenApi.ArticleEditResponse):
+def article_saved(slug: GenApi.ArticleSlug, updated: Maybe<&2, String>) -> GenApi.ArticleEditResponse:
+  match updated:
+    case None{}: GenApi.ArticleEdit404{"Article not found or not owned by you"}
+    case Some{_}: GenApi.ArticleEdit303{Contract.To{GenApi.target_article(slug)}}
+
+def action(context: Controller.SignedIn, address: GenApi.ArticleSlug, input: GenApi.ArticleForm) -> IO(GenApi.ArticleEditResponse):
   Controller.SignedIn{_, raw_user, _} = context
-  GenApi.ArticleForm{headline, summary, markdown, topics} = input
+  GenApi.ArticleForm{title, description, body, tags} = input
+  +slug = address
   +author = {Sql.Id{raw_user} : Sql.Id<"users">}
-  +title = GenApi.encode_ArticleFormTitle(headline)
-  description = GenApi.encode_ArticleFormDescription(summary)
-  body = GenApi.encode_ArticleFormBody(markdown)
-  tags = Draft.tags(topics)
-  +address = target
-  slug = GenApi.encode_ArticleSlug(address)
   -R = GenApi.ArticleEditResponse
   Action.run(R, do Action.Task<R, R>:
-    _ : String <- Action.require(R, String, sql """
+    updated : Maybe<&2, String> <- Action.attempt(R, Maybe<&2, String>, sql """
       UPDATE articles
       SET
         title = ${title},
         description = ${description},
         body = ${body},
-        tags = journal_tags (${tags}),
+        tags = journal_tags (COALESCE(${tags}, '')),
         updated_at = now()
       WHERE
         slug = ${slug}
         AND author_id = ${author}
       RETURNING
         slug
-    """, GenApi.ArticleEdit404{"Article not found or not owned by you"}, GenApi.ArticleEdit500{"Request failed"})
-    return GenApi.ArticleEdit303{Contract.To{GenApi.target_article(address)}})
+    """, GenApi.ArticleEdit500{"Request failed"})
+    return article_saved(slug, updated))

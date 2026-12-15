@@ -49,9 +49,11 @@ def array(items: Encoder, +nullable: Bool) -> Encoder:
       array_rows("List<&2, " ++ field(kind, nullable) ++ ">", encoder,
         encoder ++ "_cells", encoder ++ "_array", nullable, source)
 
-def optional_signature(+kind: String, encoder: String, +name: String, source: String) -> Encoder:
-  Encoder{kind, name, source ++
-    "def " ++ name ++ "(value: " ++ kind ++ ") -> Maybe<&2, String>:\n" ++
+def optional_signature(+kind: String, +encoder: String, +name: String, source: String) -> Encoder:
+  +optional = field(kind, True{})
+  Encoder{optional, name, source ++
+    "def type_" ++ encoder ++ "() -> Data:\n  " ++ kind ++ "\n\n" ++
+    "def " ++ name ++ "(value: " ++ optional ++ ") -> Maybe<&2, String>:\n" ++
     "  match value:\n    case None{}: None{}\n" ++
     "    case Some{item}: Some{" ++ encoder ++ "(item)}\n\n"}
 
@@ -64,7 +66,7 @@ def argument(nullable: Bool, literal: Encoder, name: String) -> Encoder:
     case False{} Encoder{kind, encoder, source}:
       Encoder{kind, "Some{" ++ encoder ++ "(" ++ name ++ ")}", source}
     case True{} Encoder{kind, +encoder, source}:
-      optional_argument(optional_signature(field(kind, True{}), encoder, encoder ++ "_optional", source), name)
+      optional_argument(optional_signature(kind, encoder, encoder ++ "_optional", source), name)
 
 def encoder_for(+codec: Codecs.Codec, name: String, +nullable_items: Bool) -> Encoder:
   match codec:

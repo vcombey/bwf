@@ -69,8 +69,8 @@ let lowered: Snapshot | undefined;
 export type Row = [string, string, string | null, (string|null)[], Record<string,string>];
 const digest = (text: string) => createHash("sha256").update(text).digest("hex");
 
-// Mirror Sources.syntax and Projections.resolve. Only qualified records read
-// another file. Keep the resolved aliases, rendered source and local syntax.
+// Qualified projections and refined parameters both depend on imported
+// declarations, even for a plain sql block without an explicit result record.
 function sqlInputs(tmp: string): SqlKey | undefined {
   const {stage, files: rows, ...layout} = JSON.parse(readFileSync(join(tmp,"plan"),"utf8"));
   if (stage !== join(tmp,"source")) return;
@@ -95,6 +95,9 @@ function sqlInputs(tmp: string): SqlKey | undefined {
       const provider = aliases[name.split(".")[0]];
       return providers.get(provider);
     });
+    for (const provider of Object.values(aliases)) {
+      if (Object.hasOwn(generated, provider)) deps.push(providers.get(provider));
+    }
     files.set(path,digest(JSON.stringify([row,views[path],deps])));
   }
   if (models || files.size) return {common:common.digest("hex"),files,base:layout.base};

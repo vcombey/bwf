@@ -3,6 +3,7 @@ import ../Tooling/Profile.bend as Profile
 import ../Tooling/Binary.bend as Binary
 import ../Tooling/Hash.bend as Hash
 import ./Sources.bend as S
+import ./Parameters.bend as Parameters
 import ./Projections.bend as Projections
 import ./Dialect.bend as Dialect
 import ../Tooling/JsonFile.bend as JF
@@ -52,10 +53,10 @@ def masked_queries(queries: SqlParser.Queries, source: String, fallback: String)
 def masked_syntax(+source: String, fallback: String) -> String:
   masked_queries(SqlParser.source_scan(source, Lex.Cursor{source, 0n}, []), source, fallback)
 
-def lower(files: List<&2,S.FileInfo>, +layout: Layout, +sources: Json.Json, +models: Json.Json, pending: Prepared, cache: Projections.Cache) -> Db.Session<Prepared>:
+def lower(files: List<&2,S.FileInfo>, +layout: Layout, +sources: Json.Json, +models: Json.Json, +index: Json.Json, pending: Prepared, cache: Projections.Cache) -> Db.Session<Prepared>:
   match files:
     case Nil{}: Db.Session.pure(Prepared,pending)
-    case S.FileInfo{_,_,_,Nil{},_} <> rest: lower(rest,layout,sources,models,pending,cache)
+    case S.FileInfo{_,_,_,Nil{},_} <> rest: lower(rest,layout,sources,models,index,pending,cache)
     case S.FileInfo{+path,text,+syntax,+blocks,+imports} <> rest:
       Layout{project,dir,base,libs,+generated,_} = layout
       +parent = Host.parent(S.staged(dir,base,path))
@@ -64,11 +65,11 @@ def lower(files: List<&2,S.FileInfo>, +layout: Layout, +sources: Json.Json, +mod
       +clean = Lex.select(String,Maybe.is_some(&2,Json.Json,found),_ => masked_syntax(body,syntax),_ => syntax)
       +prepared = Projections.records(blocks,Projections.Input{clean,imports,sources,models},cache,[])
       request : Json.Json = Json.Obj{[("path",Json.Str{path}),("source",Json.Str{body}),("syntax",Json.Str{clean}),("root",Json.Str{project}),
-        ("directory",Json.Str{parent}),("libs",Json.Str{libs}),("projections",Projections.values(prepared)),("aliases",imports)]}
+        ("directory",Json.Str{parent}),("libs",Json.Str{libs}),("projections",Projections.values(prepared)),("parameters",Json.Obj{Parameters.imported(Parameters.entries(imports),index)}),("aliases",imports)]}
       do Db.Session<Prepared>:
         result : Json.Json <- Db.ask([Json.Str{"stage"},request])
         next : Prepared <- Db.lift(Prepared,add(result,path,pending))
-        lower(rest,layout,sources,models,next,Projections.next(prepared))
+        lower(rest,layout,sources,models,index,next,Projections.next(prepared))
 
 def model_file(libs: String) -> String:
   libs ++ "/sql/BwfGeneratedModels.bend"
@@ -110,13 +111,13 @@ def remaining(files: List<&2,S.FileInfo>, +cached: Json.Json) -> List<&2,S.FileI
       +tail = remaining(rest,cached)
       Text.choose(List<&2,S.FileInfo>,Doc.exists(Doc.get(cached,path)),tail,file <> tail)
 
-def prepare(+files: List<&2,S.FileInfo>, +layout: Layout, tool: String, sources: Json.Json, +initial: Prepared) -> IO(Prepared):
+def prepare(+files: List<&2,S.FileInfo>, +layout: Layout, tool: String, +sources: Json.Json, +initial: Prepared) -> IO(Prepared):
   Layout{_,_,_,libs,_,_} = layout
   Prepared{cached,_} = initial
   action : Db.Session<Prepared> = do Db.Session<Prepared>:
     _ : Json.Json <- Db.ask([Json.Str{"exec"},Json.Str{"set standard_conforming_strings = on"}])
     fields : Json.Json <- catalog(required(files,False{}),libs)
-    lower(remaining(files,Json.Obj{cached}),layout,sources,fields,initial,Projections.Cache{[],[]})
+    lower(remaining(files,Json.Obj{cached}),layout,sources,fields,Parameters.contracts(files,sources),initial,Projections.Cache{[],[]})
   do IO<Prepared>:
     url : String <- Host.environment("DATABASE_URL","")
     worker : Channel.Channel <- Db.open(tool,url)

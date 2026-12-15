@@ -63,13 +63,11 @@ def rejected_page(context: Controller.SignedIn, slug: GenApi.ArticleSlug, form: 
     page : GenApi.ArticlePageResponse<Accept.Html{}> <- Show.load_view(Some{Sql.Id{user}}, Accept.Html{}, GenApi.encode_ArticleSlug(slug), Some{form})
     return article_response(page)
 
-def action(context: Controller.SignedIn, fragment: Bool, target: GenApi.ArticleSlug, input: GenApi.CommentForm) -> IO(GenApi.CommentResponse):
+def action(context: Controller.SignedIn, fragment: Bool, address: GenApi.ArticleSlug, input: GenApi.CommentForm) -> IO(GenApi.CommentResponse):
   Controller.SignedIn{_, raw_user, _} = context
-  GenApi.CommentForm{content} = input
+  GenApi.CommentForm{body} = input
+  +slug = address
   user = {Sql.Id{raw_user} : Sql.Id<"users">}
-  body = GenApi.encode_CommentFormBody(content)
-  +slug = target
-  address = GenApi.encode_ArticleSlug(slug)
   -R = GenApi.CommentResponse
   Action.run(R, do Action.Task<R, R>:
     result <- sql """
@@ -82,6 +80,6 @@ def action(context: Controller.SignedIn, fragment: Bool, target: GenApi.ArticleS
       FROM
         articles
       WHERE
-        slug = ${address}
+        slug = ${slug}
     """
     return comment_response(result, fragment, slug))

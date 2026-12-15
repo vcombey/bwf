@@ -29,24 +29,27 @@ def availability(row: Sql.Outcome(Maybe<&2, Sql.Id<"users">>), name: GenApi.Acco
     case Done{Some{_}}: Fail{Taken{}}
     case Fail{_}: Fail{CannotCheck{}}
 
+def check_available(+name: GenApi.AccountUsername) -> IO(NameResult):
+  do IO<NameResult>:
+    row <- sql """
+      SELECT
+        id
+      FROM
+        users
+      WHERE
+        username = ${name}
+      LIMIT
+        1
+    """
+    return availability(row, name)
+
 def available(result: Result<&2, &2, String, GenApi.AccountUsername>) -> IO(NameResult):
   match result:
     case Fail{_}:
       do IO<NameResult>:
         return Fail{InvalidName{}}
-    case Done{+name}:
-      do IO<NameResult>:
-        row <- sql """
-          SELECT
-            id
-          FROM
-            users
-          WHERE
-            username = ${GenApi.encode_AccountUsername(name)}
-          LIMIT
-            1
-        """
-        return availability(row, name)
+    case Done{name}:
+      check_available(name)
 
 def username(value: GenApi.AccountUsername) -> IO(NameResult):
   available(Validation.username(value))

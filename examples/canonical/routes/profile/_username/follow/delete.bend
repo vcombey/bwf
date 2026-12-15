@@ -7,11 +7,10 @@ import bend-web-framework@0.1.1.0/Sql.bend as Sql
 
 import ./post.bend as Follow
 
-def action(context: Controller.SignedIn, live: Bool, username: GenApi.Username) -> IO(GenApi.SocialResponse):
+def action(context: Controller.SignedIn, live: Bool, name: GenApi.Username) -> IO(GenApi.SocialResponse):
   Controller.SignedIn{_, raw_user, _} = context
+  +username = name
   +user = {Sql.Id{raw_user} : Sql.Id<"users">}
-  +address = username
-  target = GenApi.encode_Username(address)
   -R = GenApi.SocialResponse
   Action.run(R, do Action.Task<R, R>:
     _ <- sql """
@@ -24,7 +23,7 @@ def action(context: Controller.SignedIn, live: Bool, username: GenApi.Username) 
           FROM
             users
           WHERE
-            username = ${target}
+            username = ${username}
         )
     """
-    return Follow.response(live, address))
+    return Follow.response(live, username))

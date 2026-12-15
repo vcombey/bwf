@@ -20,7 +20,6 @@ def action(locale: GenMessages.Locale, context: Controller.SignedIn, address: Ge
   Controller.SignedIn{_, raw_user, _} = context
   +slug = address
   +user = {Sql.Id{raw_user} : Sql.Id<"users">}
-  +key = GenApi.encode_ArticleSlug(slug)
   query = sql as GenDb.Article """
     SELECT
       a.*
@@ -34,13 +33,13 @@ def action(locale: GenMessages.Locale, context: Controller.SignedIn, address: Ge
         FROM
           articles
         WHERE
-          slug = ${key}
-          OR legacy_id = ${key}
+          slug = ${slug}
+          OR legacy_id = ${slug}
           OR id = CASE
-            WHEN ${key}::text ~ '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$' THEN ${key}::text::uuid
+            WHEN ${slug}::text ~ '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$' THEN ${slug}::text::uuid
           END
         ORDER BY
-          (slug = ${key}) DESC
+          (slug = ${slug}) DESC
         LIMIT
           1
       )

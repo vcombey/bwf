@@ -11,7 +11,6 @@ def action(context: Controller.SignedIn, live: Bool, address: GenApi.ArticleSlug
   Controller.SignedIn{_, raw_user, _} = context
   +slug = address
   +user = {Sql.Id{raw_user} : Sql.Id<"users">}
-  target = GenApi.encode_ArticleSlug(slug)
   -R = GenApi.FavoriteResponse
   Action.run(R, do Action.Task<R, R>:
     exists <- sql """
@@ -22,7 +21,7 @@ def action(context: Controller.SignedIn, live: Bool, address: GenApi.ArticleSlug
           FROM
             articles
           WHERE
-            slug = ${target}
+            slug = ${slug}
         ),
         changed AS (
           DELETE FROM article_favorites

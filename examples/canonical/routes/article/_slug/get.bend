@@ -172,8 +172,8 @@ def article_filter(address: String, article: Sql.Id<"articles">) -> Refresh.Filt
 def present(format: Accept.Representation, +view: GenApi.ArticleView, +viewer: Maybe<&2, Sql.Id<"users">>, rejected: Maybe<&2, Html.Html>) -> Action.Task<GenApi.ArticlePageResponse<format>, GenApi.ArticlePageResponse<format>>:
   match format:
     case Accept.Html{}:
-      GenApi.ArticleView{GenApi.Article{+slug, _, _, _, _, _, _, _}, _, _} = view
-      key = GenApi.encode_ArticleSlug(slug)
+      GenApi.ArticleView{article, _, _} = view
+      GenApi.Article{+slug, _, _, _, _, _, _, _} = article
       do Action.Task<GenApi.ArticlePageResponse<Accept.Html{}>, GenApi.ArticlePageResponse<Accept.Html{}>>:
         comments <- sql as GenApi.Comment """
           SELECT
@@ -187,7 +187,7 @@ def present(format: Accept.Representation, +view: GenApi.ArticleView, +viewer: M
             JOIN users u ON u.id = c.author_id
             JOIN articles a ON a.id = c.article_id
           WHERE
-            a.slug = ${key}
+            a.slug = ${slug}
           ORDER BY
             c.id DESC
         """
