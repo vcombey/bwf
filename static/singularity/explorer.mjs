@@ -35,7 +35,7 @@ function sourceIndex(files) {
         owner = declaration[2]
         parameters = new Set(Array.from(line.matchAll(/\b(\w+)\s*:(?!:)/g), match => match[1]))
       }
-      const constructor = !sql && line.match(/^  ([A-Z]\w*)\{/)
+      const constructor = !sql && line.match(/^  ((?:\w+\.)*[A-Z]\w*)\{/)
       const declared = declaration?.[2] ?? (constructor && symbols.get(owner)?.kind === 'type' ? constructor[1] : null)
       const parts = tokens[i] = []
       // Ignore quoted text, comments and embedded SQL, even when they contain call syntax.
@@ -57,7 +57,7 @@ function sourceIndex(files) {
         const qualified = dot >= 0 && modules.has(name.slice(0, dot))
         const offset = qualified ? dot + 1 : 0
         const member = name.slice(offset)
-        if (!qualified && !/^[A-Z]/.test(member)) {
+        if (!qualified && !/(?:^|\.)[A-Z]/.test(member)) {
           const after = line.slice(start + name.length).trimStart()
           // Bend also passes functions as values, e.g. Url.required(T, decode_T, ...).
           if (parameters.has(member) || !(line[start - 1] === '~' || /^[(),]/.test(after))) continue
@@ -132,7 +132,7 @@ function renderSource(index, path, menu) {
       const dest = target || uses[0]
       const jump = uses?.length > 1 ? callerButton(name, uses, menu) : link(name, dest.path, dest.line)
       if (!jump.title) jump.title = (uses ? 'Go to reference in ' : 'Go to ') + dest.path + (dest.line ? ':' + dest.line : '')
-      if (dest.line) jump.classList.add(/^[A-Z]/.test(name) && !name.includes('.') ? 'syntax-type' : 'syntax-function')
+      if (dest.line) jump.classList.add(/(?:^|\.)[A-Z]\w*$/.test(name) ? 'syntax-type' : 'syntax-function')
       content.append(jump)
     }
     tokenize(line.slice(end), sql ? 'sql' : language, content)
