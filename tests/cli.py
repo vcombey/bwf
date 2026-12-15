@@ -65,6 +65,50 @@ def check_page(port, expected):
     with urlopen(f'http://127.0.0.1:{port}/', timeout=6) as response:
         assert expected in response.read().decode(), expected
 
+def formatting(project):
+    assert 'bwf fmt' in invoke(project, '--help')
+    with tempfile.TemporaryDirectory(dir=project) as folder:
+        root = Path(folder)
+        file = root/'Mixed.bend'
+        original = '''import Base
+# 🐱 BwfFormatRegion0_
+def page(x:String,y:String)->Html.Html:
+    <><div   title = "{x}" href={url("/")} disabled><p>Hello {x} <b>{y}</b> !</p><br/></div><span>{@user(x)}</span></>
+
+def rows()->String:
+    sql(db) as Schema.User """select a,b from users where id=${ find(User{x, "}"}) }::bigint and name='$1'"""
+'''.replace('\n', '\r\n').encode()
+        file.write_bytes(original)
+        (root/'Gen').mkdir()
+        generated = root/'Gen'/'Api.bend'
+        generated.write_bytes(original)
+        assert 'Mixed.bend' in invoke(root, 'fmt', '--check', '.', ok=False)
+        assert file.read_bytes() == original
+        with tempfile.TemporaryDirectory(dir=root) as bad:
+            (Path(bad)/'broken.bend').write_text('def broken():\n  <div>')
+            invoke(root, 'fmt', '.', ok=False)
+            assert file.read_bytes() == original
+        invoke(root, 'fmt', '.')
+        output = file.read_text()
+        assert 'def page(x: String, y: String) -> Html.Html:\n  <>\n    <div' in output
+        assert 'title="{x}" href={url("/")} disabled>' in output
+        assert '<p>Hello {x} <b>{y}</b> !</p>' in output and '<span>{@user(x)}</span>' in output
+        assert 'sql(db) as Schema.User """\n    select a, b from users where' in output
+        assert '''id = ${ find(User{x, "}"}) }::bigint''' in output and "name = '$1'" in output
+        assert b'\n' not in file.read_bytes().replace(b'\r\n', b'')
+        assert '$000' not in output
+        assert generated.read_bytes() == original
+        long_query = root/'Long.bend'
+        long_query.write_text('''def query():
+  sql """SELECT name, email FROM users WHERE username = ${account.username} AND verified = TRUE ORDER BY name LIMIT 1"""
+''')
+        invoke(root, 'fmt', 'Long.bend')
+        assert 'SELECT name, email\n    FROM users\n    WHERE username = ${account.username} AND verified = TRUE' in long_query.read_text()
+        invoke(root, 'fmt', '--check', '.')
+    invoke(project/'routes', 'fmt')
+    invoke(project, 'fmt', '--check')
+    print('PASS offline Bend, HTML and PostgreSQL formatting', flush=True)
+
 def exercise(tmp):
     assert 'No BWF project' in invoke(tmp, 'dev', ok=False)
     for name in ('one', 'two'):
@@ -72,6 +116,7 @@ def exercise(tmp):
     one, two = tmp/'one', tmp/'two'
     assert 'BWF' in invoke(one/'routes','--version')
     assert 'PostgreSQL   not required' in invoke(one,'doctor')
+    formatting(one)
     before = (one/'.bwf-project').read_bytes()
     assert 'Preview only' in invoke(one, 'upgrade', '0.1.2.0')
     assert (one/'.bwf-project').read_bytes() == before
