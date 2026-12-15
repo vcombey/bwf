@@ -1,0 +1,173 @@
+GLOSSARY.md
+  s_2facb77d9d214f::t_705b4af52bc0f3 35,127-134,145
+README.md
+  s_2facb77d9d214f::t_e76d5406c7649c 16-19,22-24,27-34
+docs/adr/0019-version-de-bwf-par-projet.md
+  s_2facb77d9d214f::t_44e5f5f1b06df5 1-13
+docs/adr/0020-adresse-de-la-session-de-developpement.md
+  s_2facb77d9d214f::t_f6995a2e215300 1-15
+docs/cli.md
+  s_2facb77d9d214f::t_80b32f47e2032f 1-140
+examples/canonical/.bwf-project
+  s_2facb77d9d214f::t_def2f2544a59e5 2
+examples/canonical/README.md
+  s_2facb77d9d214f::t_180393b9c78327 3-5,9,13-20,40-41
+examples/canonical/main.bend
+  s_2facb77d9d214f::t_00e993532aa80e 4,6-7,9-11,13-14,16-17,22-93,95
+examples/canonical/routes/article/_slug/comments/_comment/delete.bend
+  s_2facb77d9d214f::t_fa432e92d6db68 8,10-13,21,27
+examples/canonical/routes/article/_slug/comments/post.bend
+  s_2facb77d9d214f::t_1839b7b14128ac 45,47-50,71,76
+examples/canonical/routes/article/_slug/delete.bend
+  s_2facb77d9d214f::t_bd14ae628ef4f5 8-13,16-20,22-23
+examples/canonical/routes/article/_slug/favorite/delete.bend
+  s_2facb77d9d214f::t_474ee6fa9537c6 14-20
+examples/canonical/routes/article/_slug/favorite/post.bend
+  s_2facb77d9d214f::t_a2bb59be007f11 15-21,27-34
+examples/canonical/routes/article/_slug/get.bend
+  s_2facb77d9d214f::t_0a6e69c348d84a 129-139,143,150-152,167-176,183-191
+examples/canonical/routes/articles/post.bend
+  s_2facb77d9d214f::t_1047884faa97f4 37-41,51-52,54,58-59
+examples/canonical/routes/articles/query.bend
+  s_2facb77d9d214f::t_70dfb89caa8855 7-11,18,28
+examples/canonical/routes/editor/_slug/get.bend
+  s_2facb77d9d214f::t_22a6e75a980dde 34,36
+examples/canonical/routes/editor/_slug/post.bend
+  s_2facb77d9d214f::t_600872d6352f3b 23-27,39-40,42,47-48
+examples/canonical/routes/get.bend
+  s_2facb77d9d214f::t_f9226c79a2f86e 43-48,51-57,59,64,80,94
+examples/canonical/routes/login/post.bend
+  s_2facb77d9d214f::t_b0009ee496a837 34,36,40-41
+examples/canonical/routes/profile/_username/follow/delete.bend
+  s_2facb77d9d214f::t_a80cf5c7eb0572 4,8-12,19-20,23
+examples/canonical/routes/profile/_username/follow/post.bend
+  s_2facb77d9d214f::t_2ea6c52fa5549b 8-12,19-20,25
+examples/canonical/routes/profile/_username/get.bend
+  s_2facb77d9d214f::t_680dca57088187 51,53,67-83
+examples/canonical/routes/register/get.bend
+  s_2facb77d9d214f::t_2440e71709993e 113-122,125
+guide/Chapters/CommonFeatures.bend
+  s_2facb77d9d214f::t_4c56c64cf912f2 230-234,288-292
+guide/Chapters/CoreConcepts.bend
+  s_2facb77d9d214f::t_2aca1ebe0bbfb6 14,40,42-43,58,69,95,97-98,113,121,140,234,244,263,357,390,394,398,400-402,418-425,452,455,488,492,496,498-500,516-523,550,553
+guide/Chapters/CoreViews.bend
+  s_2facb77d9d214f::t_c589469bad22e1 47-49,53,68,70-77,126-128,131-132,147,149-156,212,282,376-378,385-386,495-497,504-505
+guide/Chapters/Frontend.bend
+  s_2facb77d9d214f::t_0a4941077d47a1 16,93,358,392
+guide/Chapters/GettingStarted.bend
+  s_2facb77d9d214f::t_b871390dd18611 8,10-12,14,22-30,33-34,40,47,49-53,61-69,72-73,79,99,102,108,139-144,163,166,172,203-208
+guide/Chapters/GoingFurtherMore.bend
+  s_2facb77d9d214f::t_c5a9820dac4100 35,67,115,165,176-177,179,183-185,189-191,208-209,211,215-217,221-223
+guide/Chapters/GoingFurtherSql.bend
+  s_2facb77d9d214f::t_47f35236c1fb7e 15,32,88,101,118,174
+guide/Chapters/JournalTutorial.bend
+  s_2facb77d9d214f::t_4b952ee359c768 10,12,14-15,18,25,30,159,162-168,267-268,270,274-276,279-285,308-321,369-376,384,386,388-389,392,399,404,533,536-542,641-642,644,648-650,653-659,682-695,743-750
+guide/Chapters/Production.bend
+  s_2facb77d9d214f::t_78c3099561e31f 13-14,16,21,50-51,53,58,87,120
+scripts/Assets/Main.bend
+  s_2facb77d9d214f::t_2269c78f11d25a 67,76,131,133
+scripts/Compiler/Build.bend
+  s_2facb77d9d214f::t_74a6e3a69a8f48 89-90,133,135-136
+scripts/DevModule/Main.bend
+  s_2facb77d9d214f::t_96a940f401c98d 35
+scripts/DevSession/Main.bend
+  s_2facb77d9d214f::t_e1c3884b8fdbba 194
+scripts/DevWatch/Main.bend
+  s_2facb77d9d214f::t_29fc1adcc6c663 18-20,142,162-167,179,210
+scripts/DevWatch/server.c
+  s_2facb77d9d214f::t_87c957fa8606c5 2-4,14-58,99,127
+scripts/Driver/Options.bend
+  s_2facb77d9d214f::t_fa3d961d216303 9-11
+scripts/JsBuild/Main.bend
+  s_2facb77d9d214f::t_232d12183475c8 66-67,79-97
+scripts/OpenApi/App.bend
+  s_2facb77d9d214f::t_c0183328dacf8d 15,62,65,94,117,131,148,162,177,185,189,218-219,228-230
+scripts/OpenApi/Sync.bend
+  s_2facb77d9d214f::t_d57e020b09ca7a 136,178
+scripts/OpenApiCode/Bindings.bend
+  s_2facb77d9d214f::t_168eb6563fd2c4 89-90,97-98,119,144,147,151-152,154,156-157
+scripts/OpenApiCode/Live.bend
+  s_2facb77d9d214f::t_d6b958840485c4 215,225-226,229-230
+scripts/OpenApiCode/Module.bend
+  s_2facb77d9d214f::t_82be1affb172d7 114-118,155-156
+scripts/OpenApiCode/Replies.bend
+  s_2facb77d9d214f::t_7fc3a5fccd48c7 111,126,129
+scripts/OpenApiCode/Routes.bend
+  s_2facb77d9d214f::t_afddf3605c84b0 189
+scripts/SqlMetadata/Cache.bend
+  s_2facb77d9d214f::t_396522a15476b6 53-54,67,69-70
+scripts/SqlMetadata/Emit.bend
+  s_2facb77d9d214f::t_1b3be32760a94f 28,32,52,57,68,71-73,162,166,172,178
+scripts/SqlMetadata/Lower.bend
+  s_2facb77d9d214f::t_63b968a32d27c3 24,36,77-83,85,109-113,124,129-130,135,142,146,171,173-174,176,206
+scripts/SqlMetadata/Main.bend
+  s_2facb77d9d214f::t_6a2179f8506b15 366,369,371-372,375
+scripts/SqlMetadata/Scope.bend
+  s_2facb77d9d214f::t_feaef48096ba9a 59-61,69-70,72,74,78-82,84,86-90,92-95
+scripts/SqlMetadata/Stage.bend
+  s_2facb77d9d214f::t_22ea8df81c8d58 20,23-28,30,39-40
+scripts/SqlSyntax/Graph.bend
+  s_2facb77d9d214f::t_9b05fc32563c47 102
+scripts/Tooling/Checker.bend
+  s_2facb77d9d214f::t_63c125b1c4ff1f 6,13-19
+scripts/bend-tool
+  s_2facb77d9d214f::t_2e16dd882da2a0 8-17
+scripts/bwf
+  s_2facb77d9d214f::t_bd7a940980556e 12-18,20,24-54,56-105
+scripts/bwf-dev
+  s_2facb77d9d214f::t_4334ad4b8aa5c6 23-34
+scripts/bwf-preflight
+  s_2facb77d9d214f::t_7d1b7f1ed22fd7 57,76,79,82-84
+scripts/bwf-project-root
+  s_2facb77d9d214f::t_451f383e7b7b89 1,5
+scripts/dev-bend.mjs
+  s_2facb77d9d214f::t_e41cc960e04d37 1-64
+scripts/dev_inputs.ts
+  s_2facb77d9d214f::t_ec40f6fa181869 283,313
+scripts/homebrew.py
+  s_2facb77d9d214f::t_9462b3dcf36158 1-32
+scripts/install
+  s_2facb77d9d214f::t_f4deb49935704f 1-82
+scripts/launcher.c
+  s_2facb77d9d214f::t_869bc85eb57696 1-22
+scripts/manage.mjs
+  s_2facb77d9d214f::t_a1762bf516e5b8 1-133
+scripts/new-project.mjs
+  s_2facb77d9d214f::t_f456e279faaa4e 23,32
+scripts/release.py
+  s_2facb77d9d214f::t_2015b4f59ddb2b 1-113
+scripts/setup
+  s_2facb77d9d214f::t_33c4a7dd4560a5 1-7
+scripts/terminal.mjs
+  s_2facb77d9d214f::t_3bef6d2cf85995 1-52
+templates/application/.bwf-project
+  s_2facb77d9d214f::t_c40f23117f16de 3
+templates/application/Env.bend
+  s_2facb77d9d214f::t_ecc66fa2033375 1-51
+templates/application/README.md
+  s_2facb77d9d214f::t_e21663de15af35 3,6,9-11,13-15,17-20,22-25
+templates/application/main.bend
+  s_2facb77d9d214f::t_6f2a87d352ae49 5-6,8,10-12,14-24,26-27,31-33
+templates/application/tests/main.bend
+  s_2facb77d9d214f::t_20dfcf18fb8de9 2,5-12
+tests/DevReload/Bench.bend
+  s_2facb77d9d214f::t_053e434b492a9d 72,84
+tests/cli.py
+  s_2facb77d9d214f::t_e8f65a41307661 1-174
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "96220370aa2dc9002d4baa7c3186e1ae4310926d",
+  "prompts": {},
+  "sessions": {
+    "s_2facb77d9d214f": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a273ab-7c67-7480-8807-92bfc9419da4",
+        "model": "unknown"
+      },
+      "human_author": "vcombey <vincent.combey@gmail.com>"
+    }
+  }
+}
