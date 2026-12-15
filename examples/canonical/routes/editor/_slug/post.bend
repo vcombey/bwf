@@ -38,12 +38,9 @@ def action(context: Controller.SignedIn, address: GenApi.ArticleSlug, input: Gen
         title = ${title},
         description = ${description},
         body = ${body},
-        tags = journal_tags (COALESCE(${tags}, '')),
+        tags = journal_tags(COALESCE(${tags}, '')),
         updated_at = now()
-      WHERE
-        slug = ${slug}
-        AND author_id = ${author}
-      RETURNING
-        slug
+      WHERE slug = ${slug} AND author_id = ${author}
+      RETURNING slug
     """, GenApi.ArticleEdit500{"Request failed"})
     return article_saved(slug, updated))

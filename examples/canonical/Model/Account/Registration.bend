@@ -32,14 +32,7 @@ def availability(row: Sql.Outcome(Maybe<&2, Sql.Id<"users">>), name: GenApi.Acco
 def check_available(+name: GenApi.AccountUsername) -> IO(NameResult):
   do IO<NameResult>:
     row <- sql """
-      SELECT
-        id
-      FROM
-        users
-      WHERE
-        username = ${name}
-      LIMIT
-        1
+      SELECT id FROM users WHERE username = ${name} LIMIT 1
     """
     return availability(row, name)
 

@@ -15,30 +15,11 @@ def action(context: Controller.SignedIn, live: Bool, address: GenApi.ArticleSlug
   Action.run(R, do Action.Task<R, R>:
     exists <- sql """
       WITH
-        article AS (
-          SELECT
-            id
-          FROM
-            articles
-          WHERE
-            slug = ${slug}
-        ),
+        article AS (SELECT id FROM articles WHERE slug = ${slug}),
         changed AS (
           DELETE FROM article_favorites
-          WHERE
-            user_id = ${user}
-            AND article_id = (
-              SELECT
-                id
-              FROM
-                article
-            )
+          WHERE user_id = ${user} AND article_id = (SELECT id FROM article)
         )
-      SELECT
-        EXISTS (
-          SELECT
-          FROM
-            article
-        )
+      SELECT EXISTS (SELECT FROM article)
     """
     return Favorite.response(exists, live, slug))

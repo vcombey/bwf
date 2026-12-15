@@ -41,18 +41,16 @@ def action(context: Controller.SignedIn, format: Accept.Representation, input: G
   -R = GenApi.ArticlePublicationResponse
   Action.run(R, do Action.Task<R, R>:
     slug : String <- Action.require(R, String, sql """
-      INSERT INTO
-        articles (slug, author_id, title, description, body, tags)
+      INSERT INTO articles (slug, author_id, title, description, body, tags)
       VALUES
         (
-          journal_slug (${title}),
+          journal_slug(${title}),
           ${author},
           ${title},
           ${description},
           ${body},
-          journal_tags (COALESCE(${tags}, ''))
+          journal_tags(COALESCE(${tags}, ''))
         )
-      RETURNING
-        slug
+      RETURNING slug
     """, GenApi.ArticlePublication500{"Article insert did not return a slug"}, GenApi.ArticlePublication500{"Request failed"})
     return created(format, GenApi.make_ArticleSlug(slug)))

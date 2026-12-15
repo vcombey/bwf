@@ -15,15 +15,6 @@ def action(context: Controller.SignedIn, live: Bool, name: GenApi.Username) -> I
   Action.run(R, do Action.Task<R, R>:
     _ <- sql """
       DELETE FROM follows
-      WHERE
-        follower = ${user}
-        AND followed = (
-          SELECT
-            id
-          FROM
-            users
-          WHERE
-            username = ${username}
-        )
+      WHERE follower = ${user} AND followed = (SELECT id FROM users WHERE username = ${username})
     """
     return Follow.response(live, username))

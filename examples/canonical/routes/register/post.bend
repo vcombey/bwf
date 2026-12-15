@@ -29,14 +29,7 @@ def registered(result: Sql.Outcome(Maybe<&2, Sql.Id<"users">>), context: Control
     case Done{None{}}:
       do IO<GenApi.RegisterResult(Account.BusinessError)>:
         row <- sql """
-          SELECT
-            id
-          FROM
-            users
-          WHERE
-            username = ${username}
-          LIMIT
-            1
+          SELECT id FROM users WHERE username = ${username} LIMIT 1
         """
         return conflict(row)
 
@@ -48,13 +41,10 @@ def store_account(result: Result<&1, &1, U32 & String, String>, context: Control
     case Done{hash}:
       do IO<GenApi.RegisterResult(Account.BusinessError)>:
         row <- sql """
-          INSERT INTO
-            users (username, email, password_hash)
-          VALUES
-            (${username}, ${email}, ${hash})
+          INSERT INTO users (username, email, password_hash)
+          VALUES (${username}, ${email}, ${hash})
           ON CONFLICT DO NOTHING
-          RETURNING
-            id
+          RETURNING id
         """
         registered(row, context, username)
 
