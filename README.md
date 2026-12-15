@@ -13,12 +13,12 @@ Build full-stack web apps in Bend. BWF checks your routes, views, and PostgreSQL
 
 ## Start a project
 
-On macOS or Linux (ARM64 or x86_64), run `./scripts/setup` once from the
-framework checkout with the [build prerequisites](docs/cli.md). Add
-`~/.local/bin` to your PATH if needed. The installed command works from
-any directory, even after you move the checkout.
+On macOS or Linux (ARM64 or x86_64), install BWF with Homebrew.
+The first invocation of `bwf` downloads the runtime. For the standalone installer
+or a local build, see [Installing BWF](docs/cli.md).
 
 ```sh
+brew install vcombey/tap/bwf
 bwf new my-site
 cd my-site
 bwf dev
