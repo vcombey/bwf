@@ -1,5 +1,5 @@
 import Base
-import bend-web-framework@0.1.1.0/Html.bend as Html
+import bend-web-framework@0.1.2.0/Html.bend as Html
 import ../Book.bend as Book
 import ../Guide.openapi.yaml as Api
 
@@ -24,7 +24,7 @@ def auto_refresh_en() -> Book.Chapter:
       "<li>Include <code>{@AutoRefresh.assets()}</code> in your shared layout’s <code>&lt;head&gt;</code>.</li>\n" ++
       "<li>Wrap the HTML branch of a GET controller in <code>Live.autoRefreshWith</code>:</li>\n" ++
       "</ol>\n" ++
-      "<pre><code data-language=\"bend\">import bend-web-framework@0.1.1.0/AutoRefresh.bend as Live\n" ++
+      "<pre><code data-language=\"bend\">import bend-web-framework@0.1.2.0/AutoRefresh.bend as Live\n" ++
       "import ../../../Gen/Db.bend as GenDb\n" ++
       "\n" ++
       "Live.autoRefreshWith(\n" ++
@@ -101,7 +101,7 @@ def auto_refresh_fr() -> Book.Chapter:
       "<li>Inclure <code>{@AutoRefresh.assets()}</code> dans le <code>&lt;head&gt;</code> du layout commun.</li>\n" ++
       "<li>Envelopper la branche HTML du contrôleur GET avec <code>Live.autoRefreshWith</code> :</li>\n" ++
       "</ol>\n" ++
-      "<pre><code data-language=\"bend\">import bend-web-framework@0.1.1.0/AutoRefresh.bend as Live\n" ++
+      "<pre><code data-language=\"bend\">import bend-web-framework@0.1.2.0/AutoRefresh.bend as Live\n" ++
       "import ../../../Gen/Db.bend as GenDb\n" ++
       "\n" ++
       "Live.autoRefreshWith(\n" ++
@@ -165,7 +165,7 @@ def htmx_en() -> Book.Chapter:
       "<p>Because BWF compiles <code>url(\"...\")</code> inside <code>hx-get</code>, <code>hx-post</code>, <code>hx-put</code>, <code>hx-patch</code>, and <code>hx-delete</code>, htmx attributes get the exact same compile-time route and parameter checking as ordinary links and forms.</p>"}},
     Book.Section{"setup", "Loading htmx & Enabling x-bwf-htmx", Html.Trusted{
       "<p>1. Load the bundled local htmx client in your layout’s <code>&lt;head&gt;</code> and set <code>hx-boost=\"true\"</code> on the layout root <code>&lt;html&gt;</code>:</p>\n" ++
-      "<pre><code data-language=\"bend\">import bend-web-framework@0.1.1.0/Htmx.bend as Htmx\n" ++
+      "<pre><code data-language=\"bend\">import bend-web-framework@0.1.2.0/Htmx.bend as Htmx\n" ++
       "\n" ++
       "&lt;html hx-boost=\"true\"&gt;\n&lt;head&gt;\n" ++
       "  {@Htmx.assets()}\n" ++
@@ -251,7 +251,7 @@ def htmx_fr() -> Book.Chapter:
       "<p>Comme BWF vérifie <code>url(\"...\")</code> dans <code>hx-get</code>, <code>hx-post</code>, <code>hx-put</code>, <code>hx-patch</code> et <code>hx-delete</code>, vos attributs htmx bénéficient du même typage à la compilation que les liens et formulaires classiques.</p>"}},
     Book.Section{"setup", "Charger htmx et activer x-bwf-htmx", Html.Trusted{
       "<p>1. Chargez le client htmx local dans le <code>&lt;head&gt;</code> de votre layout et placez <code>hx-boost=\"true\"</code> sur sa racine <code>&lt;html&gt;</code> :</p>\n" ++
-      "<pre><code data-language=\"bend\">import bend-web-framework@0.1.1.0/Htmx.bend as Htmx\n" ++
+      "<pre><code data-language=\"bend\">import bend-web-framework@0.1.2.0/Htmx.bend as Htmx\n" ++
       "\n" ++
       "&lt;html hx-boost=\"true\"&gt;\n&lt;head&gt;\n" ++
       "  {@Htmx.assets()}\n" ++
@@ -343,8 +343,8 @@ def assets_en() -> Book.Chapter:
       "<tr><td><code>static/fonts/inter.woff2</code></td><td><code>/static/fonts/inter.woff2</code></td></tr>\n" ++
       "</tbody></table>\n" ++
       "<p>Reference public files in HTML via <code>Static.asset_path</code>, which prefixes <code>/static/</code> and percent-encodes special characters while preserving directory slashes:</p>\n" ++
-      "<pre><code data-language=\"bend\">import bend-web-framework@0.1.1.0/Static.bend as Static\n" ++
-      "import bend-web-framework@0.1.1.0/Html.bend as Html\n" ++
+      "<pre><code data-language=\"bend\">import bend-web-framework@0.1.2.0/Static.bend as Static\n" ++
+      "import bend-web-framework@0.1.2.0/Html.bend as Html\n" ++
       "\n" ++
       "&lt;link rel=\"stylesheet\" href={Static.asset_path(\"app.css\")} /&gt;\n" ++
       "{@Html.script_module(Static.asset_path(\"app.mjs\"))}\n" ++
@@ -378,8 +378,8 @@ def assets_fr() -> Book.Chapter:
       "<tr><td><code>static/fonts/inter.woff2</code></td><td><code>/static/fonts/inter.woff2</code></td></tr>\n" ++
       "</tbody></table>\n" ++
       "<p>Référencez les fichiers publics dans HTML avec <code>Static.asset_path</code>, qui préfixe <code>/static/</code> et encode les caractères spéciaux tout en conservant les séparateurs de dossier :</p>\n" ++
-      "<pre><code data-language=\"bend\">import bend-web-framework@0.1.1.0/Static.bend as Static\n" ++
-      "import bend-web-framework@0.1.1.0/Html.bend as Html\n" ++
+      "<pre><code data-language=\"bend\">import bend-web-framework@0.1.2.0/Static.bend as Static\n" ++
+      "import bend-web-framework@0.1.2.0/Html.bend as Html\n" ++
       "\n" ++
       "&lt;link rel=\"stylesheet\" href={Static.asset_path(\"app.css\")} /&gt;\n" ++
       "{@Html.script_module(Static.asset_path(\"app.mjs\"))}\n" ++

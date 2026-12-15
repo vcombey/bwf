@@ -1,5 +1,5 @@
 import Base
-import bend-web-framework@0.1.1.0/Html.bend as Html
+import bend-web-framework@0.1.2.0/Html.bend as Html
 import ../Book.bend as Book
 import ../Guide.openapi.yaml as Api
 
@@ -15,8 +15,8 @@ def installation_en() -> Book.Chapter:
     Book.Section{"first-server", "Run a starter app", Html.Trusted{
       "<pre><code data-language=\"shell\">bwf new hello\ncd hello\nbwf doctor\nbwf dev</code></pre>\n<p>Open the displayed URL. BWF tries ports starting at 18088 and keeps the same URL across saves. To require a specific port, use <code>bwf dev --port 8080</code>. Replace the contents of <code>routes/get.bend</code> with this action.</p>" ++
       "<pre><code data-language=\"bend\">import Base\n" ++
-      "import bend-web-framework@0.1.1.0/Controller.bend as Controller\n" ++
-      "import bend-web-framework@0.1.1.0/Html.bend as Html\n" ++
+      "import bend-web-framework@0.1.2.0/Controller.bend as Controller\n" ++
+      "import bend-web-framework@0.1.2.0/Html.bend as Html\n" ++
       "import ../Gen/Api.bend as GenApi\n\n" ++
       "def action(context: Controller.Config) -&gt; IO(GenApi.HomeResponse):\n" ++
       "  do IO&lt;GenApi.HomeResponse&gt;:\n" ++
@@ -56,8 +56,8 @@ def installation_fr() -> Book.Chapter:
     Book.Section{"first-server", "Démarrer un projet", Html.Trusted{
       "<pre><code data-language=\"shell\">bwf new bonjour\ncd bonjour\nbwf doctor\nbwf dev</code></pre>\n<p>Ouvrez l’URL affichée. BWF essaie les ports à partir de 18088 et conserve la même URL à chaque sauvegarde. Pour imposer un port, utilisez <code>bwf dev --port 8080</code>. Remplacez le contenu de <code>routes/get.bend</code> par cette action.</p>" ++
       "<pre><code data-language=\"bend\">import Base\n" ++
-      "import bend-web-framework@0.1.1.0/Controller.bend as Controller\n" ++
-      "import bend-web-framework@0.1.1.0/Html.bend as Html\n" ++
+      "import bend-web-framework@0.1.2.0/Controller.bend as Controller\n" ++
+      "import bend-web-framework@0.1.2.0/Html.bend as Html\n" ++
       "import ../Gen/Api.bend as GenApi\n\n" ++
       "def action(context: Controller.Config) -&gt; IO(GenApi.HomeResponse):\n" ++
       "  do IO&lt;GenApi.HomeResponse&gt;:\n" ++

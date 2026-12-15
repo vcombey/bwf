@@ -1,8 +1,8 @@
 import Base
-import bend-web-framework@0.1.1.0/Html.bend as Html
-import bend-web-framework@0.1.1.0/Static.bend as Static
-import bend-web-framework@0.1.1.0/Text.bend as Text
-import bend-web-framework@0.1.1.0/Htmx.bend as Htmx
+import bend-web-framework@0.1.2.0/Html.bend as Html
+import bend-web-framework@0.1.2.0/Static.bend as Static
+import bend-web-framework@0.1.2.0/Text.bend as Text
+import bend-web-framework@0.1.2.0/Htmx.bend as Htmx
 import ./Guide.openapi.yaml as Api
 import ./HtmxDemo.bend as HtmxDemo
 import ./JournalProof.bend as JournalProof

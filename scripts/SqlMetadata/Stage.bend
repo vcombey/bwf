@@ -22,7 +22,7 @@ def imported_types(xs: Fields, +root: String) -> List<&2, Json.Json>:
     case Nil{}: []
     case (+alias, Json.Str{+path}) <> rest:
       +tail = imported_types(rest, root)
-      +package : String = "bend-web-framework@0.1.1.0/"
+      +package : String = "bend-web-framework@0.1.2.0/"
       +kind = Text.choose(String, String.eq(path,root ++ "/libs/sql/Sql.bend") || String.eq(path,package ++ "Sql.bend"), ".Session",
         Text.choose(String, String.eq(path,root ++ "/src/Bwf/Action.bend") || String.eq(path,package ++ "Action.bend"), ".Task",
           Text.choose(String, String.eq(path,root ++ "/src/Bwf/ErrorPage.bend") || String.eq(path,package ++ "ErrorPage.bend"), ".Error","")))
@@ -35,8 +35,8 @@ def scope_types(aliases: Json.Json, root: String) -> List<&2, Json.Json>:
     case _: []
 
 def headers() -> String:
-  "import Base\nimport bend-web-framework@0.1.1.0/Sql.bend as Sql\nimport bend-web-framework@0.1.1.0/Text.bend as Text\n" ++
-    "import bend-web-framework@0.1.1.0/Postgres.bend as Pg\nimport bend-web-framework@0.1.1.0/Json.bend as Json"
+  "import Base\nimport bend-web-framework@0.1.2.0/Sql.bend as Sql\nimport bend-web-framework@0.1.2.0/Text.bend as Text\n" ++
+    "import bend-web-framework@0.1.2.0/Postgres.bend as Pg\nimport bend-web-framework@0.1.2.0/Json.bend as Json"
 
 def context(+data: Json.Json, name: String) -> Lower.Context:
   +syntax = get(data, "syntax")

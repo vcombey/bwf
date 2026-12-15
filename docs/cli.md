@@ -11,13 +11,13 @@ bwf --version
 ```
 
 Without Homebrew, download the installer from the
-[CLI release](https://github.com/vcombey/bwf/releases/tag/cli-v0.1.1.0)
+[CLI release](https://github.com/vcombey/bwf/releases/tag/cli-v0.1.2.0)
 into a fresh directory. Review it before running it.
 
 ```sh
-curl -fL https://github.com/vcombey/bwf/releases/download/cli-v0.1.1.0/install -o install
+curl -fL https://github.com/vcombey/bwf/releases/download/cli-v0.1.2.0/install -o install
 less install
-sh install 0.1.1.0
+sh install 0.1.2.0
 export PATH="$HOME/.local/bin:$PATH"
 bwf --version
 ```
@@ -110,7 +110,7 @@ A global update leaves project pins unchanged.
 | `bwf migrate-project` | Preview legacy starter imports and the version pin |
 | `bwf migrate-project --apply` | Apply the previewed import and marker changes |
 | `bwf upgrade` | Preview the latest CLI release if it belongs to the same major and minor series |
-| `bwf upgrade 0.1.1.0 --apply` | Install that version if missing and update project imports and pin |
+| `bwf upgrade 0.1.2.0 --apply` | Install that version if missing and update project imports and pin |
 | `bwf self-update` | Install the latest released launcher for a script installation |
 
 ## Migrate an existing site
@@ -127,13 +127,13 @@ bwf dev
 
 The migration updates the project marker and recognized starter imports.
 It preserves your local aliases. The examples below use the aliases from
-a new site with BWF 0.1.1.0.
+a new site with BWF 0.1.2.0.
 
 | File | Current syntax |
 | --- | --- |
 | Main module | `import ./Gen/Routes.bend as GenRoutes` |
 | Home route | `import ../Gen/Api.bend as GenApi` |
-| Controller dependency | `import bend-web-framework@0.1.1.0/Controller.bend as Controller` |
+| Controller dependency | `import bend-web-framework@0.1.2.0/Controller.bend as Controller` |
 | HTMX assets in the layout | `{@Htmx.assets()}` |
 
 BWF generates the modules in `Gen/` from `openapi.yaml` and the routes.

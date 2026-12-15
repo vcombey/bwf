@@ -1,5 +1,5 @@
 import Base
-import bend-web-framework@0.1.1.0/Html.bend as Html
+import bend-web-framework@0.1.2.0/Html.bend as Html
 import ../Book.bend as Book
 import ../Guide.openapi.yaml as Api
 
@@ -374,7 +374,7 @@ def controllers_en() -> Book.Chapter:
       "<p>Here is the shortest complete route file, <code>routes/healthz/get.bend</code>, implementing <code>GET /healthz</code> (<code>x-bwf-access: public</code>, <code>x-bwf-response-type: Health</code>):</p>\n" ++
       "<pre><code data-language=\"bend\">import Base\n" ++
       "import ../../Gen/Api.bend as GenApi\n" ++
-      "import bend-web-framework@0.1.1.0/Controller.bend as Controller\n" ++
+      "import bend-web-framework@0.1.2.0/Controller.bend as Controller\n" ++
       "\n" ++
       "def action(config: Controller.Config) -&gt; IO(GenApi.HealthResponse):\n" ++
       "  do IO&lt;GenApi.HealthResponse&gt;:\n" ++
@@ -389,8 +389,8 @@ def controllers_en() -> Book.Chapter:
       "POST   /articles        → routes/articles/post.bend</code></pre>\n" ++
       "<p>Run <code>bwf sync</code> to create missing actions without changing existing files. In <code>main.bend</code>, call the generated router. It imports the layouts and error pages at build time.</p>\n" ++
       "<pre><code data-language=\"bend\">import Base\n" ++
-      "import bend-web-framework@0.1.1.0/Controller.bend as Controller\n" ++
-      "import bend-web-framework@0.1.1.0/Http.bend as Http\n" ++
+      "import bend-web-framework@0.1.2.0/Controller.bend as Controller\n" ++
+      "import bend-web-framework@0.1.2.0/Http.bend as Http\n" ++
       "import ./Gen/Routes.bend as GenRoutes\n" ++
       "\n" ++
       "def app(config: Controller.Config, request: Http.Request) -&gt; IO(Http.Response):\n" ++
@@ -470,7 +470,7 @@ def controllers_fr() -> Book.Chapter:
       "<p>Voici le fichier de route complet le plus court, <code>routes/healthz/get.bend</code>, pour <code>GET /healthz</code> (<code>x-bwf-access: public</code>, <code>x-bwf-response-type: Health</code>) :</p>\n" ++
       "<pre><code data-language=\"bend\">import Base\n" ++
       "import ../../Gen/Api.bend as GenApi\n" ++
-      "import bend-web-framework@0.1.1.0/Controller.bend as Controller\n" ++
+      "import bend-web-framework@0.1.2.0/Controller.bend as Controller\n" ++
       "\n" ++
       "def action(config: Controller.Config) -&gt; IO(GenApi.HealthResponse):\n" ++
       "  do IO&lt;GenApi.HealthResponse&gt;:\n" ++
@@ -485,8 +485,8 @@ def controllers_fr() -> Book.Chapter:
       "POST   /articles        → routes/articles/post.bend</code></pre>\n" ++
       "<p>Lancez <code>bwf sync</code> pour créer les actions manquantes sans modifier les fichiers existants. Dans <code>main.bend</code>, appelez le routeur généré. Il importe les layouts et les pages d’erreur à la compilation.</p>\n" ++
       "<pre><code data-language=\"bend\">import Base\n" ++
-      "import bend-web-framework@0.1.1.0/Controller.bend as Controller\n" ++
-      "import bend-web-framework@0.1.1.0/Http.bend as Http\n" ++
+      "import bend-web-framework@0.1.2.0/Controller.bend as Controller\n" ++
+      "import bend-web-framework@0.1.2.0/Http.bend as Http\n" ++
       "import ./Gen/Routes.bend as GenRoutes\n" ++
       "\n" ++
       "def app(config: Controller.Config, request: Http.Request) -&gt; IO(Http.Response):\n" ++

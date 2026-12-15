@@ -2,10 +2,10 @@ import Base
 import ../../../Gen/Api.bend as GenApi
 import ../../../Gen/Messages.bend as GenMessages
 
-import bend-web-framework@0.1.1.0/Action.bend as Action
-import bend-web-framework@0.1.1.0/Controller.bend as Controller
-import bend-web-framework@0.1.1.0/Form.bend as Form
-import bend-web-framework@0.1.1.0/Html.bend as Html
+import bend-web-framework@0.1.2.0/Action.bend as Action
+import bend-web-framework@0.1.2.0/Controller.bend as Controller
+import bend-web-framework@0.1.2.0/Form.bend as Form
+import bend-web-framework@0.1.2.0/Html.bend as Html
 
 import ../../../Model/Article/Draft.bend as Draft
 import ../get.bend as Editor

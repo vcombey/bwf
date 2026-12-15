@@ -28,7 +28,7 @@ function doctor() {
   ];
   if (packaged) {
     checks.push(['YAML', existsSync(join(root,'runtime/libyaml'))]);
-    checks.push(['Framework package', existsSync(join(root,'.bwf/bend-lib/names/bend-web-framework@0.1.1.0'))]);
+    checks.push(['Framework package', existsSync(join(root,'.bwf/bend-lib/names/bend-web-framework@0.1.2.0'))]);
   }
   console.log('BWF ' + version + '   Bun ' + Bun.version);
   console.log('Project   ' + (project || 'outside a project'));
@@ -88,7 +88,7 @@ async function upgrade(legacy) {
       throw Error('New release series. Specify a version to opt in.');
     if (pin.localeCompare(target,'en',{numeric:true}) > 0) target = pin;
   }
-  if (!valid.test(target)) throw Error('Expected a four-part version such as 0.1.1.0.');
+  if (!valid.test(target)) throw Error('Expected a four-part version such as 0.1.2.0.');
   const changes = [];
   for (const path of sources(project)) {
     const before = read(path);

@@ -1,8 +1,8 @@
 import Base
 import ../Gen/Api.bend as GenApi
 
-import bend-web-framework@0.1.1.0/Text.bend as Text
-import bend-web-framework@0.1.1.0/Html.bend as Html
+import bend-web-framework@0.1.2.0/Text.bend as Text
+import bend-web-framework@0.1.2.0/Html.bend as Html
 
 def tag_links(tags: List<&2, String>) -> Html.Html:
   match tags:

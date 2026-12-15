@@ -1,7 +1,7 @@
 import Base
-import bend-web-framework@0.1.1.0/Postgres.bend as Pg
-import bend-web-framework@0.1.1.0/Sql.bend as Sql
-import bend-web-framework@0.1.1.0/Session.bend as Session
+import bend-web-framework@0.1.2.0/Postgres.bend as Pg
+import bend-web-framework@0.1.2.0/Sql.bend as Sql
+import bend-web-framework@0.1.2.0/Session.bend as Session
 import ../examples/canonical/openapi.yaml as Api
 
 def joined() -> IO(Result<&2, &2, String, List<&2, Sql.BwfRowPair(String, Maybe<&2, String>)>>):

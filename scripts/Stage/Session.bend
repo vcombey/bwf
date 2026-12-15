@@ -20,7 +20,7 @@ def query() -> String:
   "having count(distinct t.oid) = 1"
 
 def package() -> String:
-  "bend-web-framework@0.1.1.0/"
+  "bend-web-framework@0.1.2.0/"
 
 # These modules share Session, Context or Response in their signatures.
 # Keep Sql, Http and other independent types in the original Bend package.

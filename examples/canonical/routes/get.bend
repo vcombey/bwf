@@ -1,12 +1,12 @@
 import Base
 import ../Gen/Api.bend as GenApi
 
-import bend-web-framework@0.1.1.0/Action.bend as Action
-import bend-web-framework@0.1.1.0/AutoRefresh.bend as Live
-import bend-web-framework@0.1.1.0/Contract.bend as Contract
-import bend-web-framework@0.1.1.0/Html.bend as Html
-import bend-web-framework@0.1.1.0/Sql.bend as Sql
-import bend-web-framework@0.1.1.0/Text.bend as Text
+import bend-web-framework@0.1.2.0/Action.bend as Action
+import bend-web-framework@0.1.2.0/AutoRefresh.bend as Live
+import bend-web-framework@0.1.2.0/Contract.bend as Contract
+import bend-web-framework@0.1.2.0/Html.bend as Html
+import bend-web-framework@0.1.2.0/Sql.bend as Sql
+import bend-web-framework@0.1.2.0/Text.bend as Text
 
 import ../Model/Account/Following.bend as Following
 import ../components/Feed.bend as Feed

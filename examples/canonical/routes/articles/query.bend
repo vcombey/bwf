@@ -1,9 +1,9 @@
 import Base
 import ../../Gen/Api.bend as GenApi
 
-import bend-web-framework@0.1.1.0/Action.bend as Action
-import bend-web-framework@0.1.1.0/Controller.bend as Controller
-import bend-web-framework@0.1.1.0/Sql.bend as Sql
+import bend-web-framework@0.1.2.0/Action.bend as Action
+import bend-web-framework@0.1.2.0/Controller.bend as Controller
+import bend-web-framework@0.1.2.0/Sql.bend as Sql
 
 def action(config: Controller.Config, filters: GenApi.ArticleSearch) -> Action.Task<GenApi.SearchArticlesResponse>:
   GenApi.ArticleSearch{by_author, with_tags, from_unix, until_unix} = filters

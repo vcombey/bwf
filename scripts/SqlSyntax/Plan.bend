@@ -73,7 +73,7 @@ def session_import(paths: List<&2,String>) -> Bool:
   match paths:
     case Nil{}: False{}
     case +path <> rest:
-      (String.starts_with(path,"bend-web-framework@0.1.1.0/") &&
+      (String.starts_with(path,"bend-web-framework@0.1.2.0/") &&
         List.contains(~String,~String.eq,["Session.bend","Controller.bend","Contract.bend","Auth.bend"],Paths.basename(path))) ||
         session_import(rest)
 

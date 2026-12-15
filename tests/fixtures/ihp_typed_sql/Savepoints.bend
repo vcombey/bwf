@@ -1,5 +1,5 @@
 import Base
-import bend-web-framework@0.1.1.0/Sql.bend as Sql
+import bend-web-framework@0.1.2.0/Sql.bend as Sql
 
 def insert_value(value: Sql.Integer) -> Sql.Session<Sql.Integer>:
   do Sql.Session<Sql.Integer>:

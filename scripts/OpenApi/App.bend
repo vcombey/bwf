@@ -253,10 +253,10 @@ def source(+path: String, +module: Bool, result: Result<&2, &2, String, List<&2,
         +cases : String = Controller.expression(linked)
         +localized : Bool = String.contains(cases,"(locale") || String.contains(cases,",locale,")
         +language : Bool = localized || Layouts.localized(folders)
-        return "import Base\nimport bend-web-framework@0.1.1.0/Router.bend as Router\n" ++
-          "import bend-web-framework@0.1.1.0/Form.bend as Form\n" ++
+        return "import Base\nimport bend-web-framework@0.1.2.0/Router.bend as Router\n" ++
+          "import bend-web-framework@0.1.2.0/Form.bend as Form\n" ++
           "import ./" ++ Text.choose(String,module,"","Gen/") ++ "PageRouter.bend as PageRouter\nimport ./" ++ Text.choose(String,module,"","Gen/") ++ "Layout.bend as Layout\n" ++
-          "import bend-web-framework@0.1.1.0/Controller.bend as Controller\nimport bend-web-framework@0.1.1.0/Http.bend as Http\nimport bend-web-framework@0.1.1.0/Html.bend as Html\n" ++
+          "import bend-web-framework@0.1.2.0/Controller.bend as Controller\nimport bend-web-framework@0.1.2.0/Http.bend as Http\nimport bend-web-framework@0.1.2.0/Html.bend as Html\n" ++
           Layouts.modules(folders,Text.choose(String,module,"../","./")) ++
-          Text.choose(String,language,"import bend-web-framework@0.1.1.0/I18n.bend as I18n\nimport ./" ++ Text.choose(String,module,"","Gen/") ++ "Messages.bend as Messages\n","") ++
+          Text.choose(String,language,"import bend-web-framework@0.1.2.0/I18n.bend as I18n\nimport ./" ++ Text.choose(String,module,"","Gen/") ++ "Messages.bend as Messages\n","") ++
           "import ./" ++ Text.choose(String,module,"Api.bend",contract) ++ " as Api\n" ++ imports ++ more ++ "\n" ++ endpoints(items,cases,localized) ++ Layouts.source(folders,routes,language,localized,List.any(~&2,~Action,~exposed,items))

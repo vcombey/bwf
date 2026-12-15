@@ -41,7 +41,7 @@ provides the runtime modules for Bend 2.0.41. Import them directly from any dire
 
 ```bend
 import Base
-import bend-web-framework@0.1.1.0/Html.bend as Html
+import bend-web-framework@0.1.2.0/Html.bend as Html
 
 def main() -> String:
   Html.escape("<BWF>")

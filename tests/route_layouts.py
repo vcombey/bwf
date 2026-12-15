@@ -7,8 +7,8 @@ import os
 ROOT = Path(__file__).resolve().parents[1]
 BWF = ROOT / "scripts/bwf"
 IMPORTS = """import Base
-import bend-web-framework@0.1.1.0/Html.bend as Html
-import bend-web-framework@0.1.1.0/Text.bend as Text
+import bend-web-framework@0.1.2.0/Html.bend as Html
+import bend-web-framework@0.1.2.0/Text.bend as Text
 """
 
 with TemporaryDirectory() as tmp:
@@ -142,9 +142,9 @@ def not_found() -> Html.Html:
     failure.mkdir()
     (failure / "get.bend").write_text(IMPORTS + '''
 import ../../Gen/Api.bend as Api
-import bend-web-framework@0.1.1.0/Controller.bend as Controller
-import bend-web-framework@0.1.1.0/Action.bend as Action
-import bend-web-framework@0.1.1.0/Sql.bend as Sql
+import bend-web-framework@0.1.2.0/Controller.bend as Controller
+import bend-web-framework@0.1.2.0/Action.bend as Action
+import bend-web-framework@0.1.2.0/Sql.bend as Sql
 
 def action(
   config: Controller.Config
@@ -157,8 +157,8 @@ def action(
     (routes / "mixed").mkdir()
     (routes / "mixed/get.bend").write_text(IMPORTS + """
 import ../../Gen/Api.bend as Api
-import bend-web-framework@0.1.1.0/Controller.bend as Controller
-import bend-web-framework@0.1.1.0/Accept.bend as Accept
+import bend-web-framework@0.1.2.0/Controller.bend as Controller
+import bend-web-framework@0.1.2.0/Accept.bend as Accept
 
 def action(config: Controller.Config, format: Accept.Representation) -> IO(Api.MixedResponse<format>):
   match format:
@@ -174,8 +174,8 @@ def layout(body: Html.Html) -> IO(Html.Html):
     return <aside><h2>Admin</h2>{body}</aside>
 """)
     (member / "layout.bend").write_text(IMPORTS + """
-import bend-web-framework@0.1.1.0/Action.bend as Action
-import bend-web-framework@0.1.1.0/ErrorPage.bend as ErrorPage
+import bend-web-framework@0.1.2.0/Action.bend as Action
+import bend-web-framework@0.1.2.0/ErrorPage.bend as ErrorPage
 
 import ../../../Gen/Api.bend as Api
 
@@ -195,9 +195,9 @@ def not_found(name: Api.MemberName) -> Html.Html:
 """)
     (member / "get.bend").write_text(IMPORTS + """
 import ../../../Gen/Api.bend as Api
-import bend-web-framework@0.1.1.0/Controller.bend as Controller
+import bend-web-framework@0.1.2.0/Controller.bend as Controller
 
-import bend-web-framework@0.1.1.0/Action.bend as Action
+import bend-web-framework@0.1.2.0/Action.bend as Action
 
 def respond(name: String) -> Api.MemberResponse:
   match name:
@@ -212,10 +212,10 @@ def action(config: Controller.Config, name: Api.MemberName) -> Action.Task<Api.M
     (app / "probe.bend").write_text("""import Base
 import ./main.bend as App
 import ./Gen/Routes.bend as GenRoutes
-import bend-web-framework@0.1.1.0/Router.bend as Router
-import bend-web-framework@0.1.1.0/Controller.bend as Controller
-import bend-web-framework@0.1.1.0/Http.bend as Http
-import bend-web-framework@0.1.1.0/Text.bend as Text
+import bend-web-framework@0.1.2.0/Router.bend as Router
+import bend-web-framework@0.1.2.0/Controller.bend as Controller
+import bend-web-framework@0.1.2.0/Http.bend as Http
+import bend-web-framework@0.1.2.0/Text.bend as Text
 
 def show(response: Http.Response) -> IO(Unit):
   Http.Response{status, _, html} = response
@@ -281,9 +281,9 @@ def main() -> IO(Unit):
     # A database outage while rendering the root must not recurse through
     # the same layout. Exercise real TypedSQL, without a running app pool.
     (routes / "layout.bend").write_text(IMPORTS + '''
-import bend-web-framework@0.1.1.0/Action.bend as Action
-import bend-web-framework@0.1.1.0/ErrorPage.bend as ErrorPage
-import bend-web-framework@0.1.1.0/Sql.bend as Sql
+import bend-web-framework@0.1.2.0/Action.bend as Action
+import bend-web-framework@0.1.2.0/ErrorPage.bend as ErrorPage
+import bend-web-framework@0.1.2.0/Sql.bend as Sql
 
 def layout(body: Html.Html) -> Action.Task<ErrorPage.Error, Html.Html>:
   db : String = "host=127.0.0.1 port=1 dbname=postgres connect_timeout=1"
@@ -306,7 +306,7 @@ def layout(body: Html.Html) -> Action.Task<ErrorPage.Error, Html.Html>:
     assert invalid.returncode and "x-bwf-error-page" in invalid.stderr + invalid.stdout
     spec.write_text(original)
     (admin / "layout.bend").write_text(IMPORTS + """
-import bend-web-framework@0.1.1.0/Controller.bend as Controller
+import bend-web-framework@0.1.2.0/Controller.bend as Controller
 
 def layout(context: Controller.SignedIn, body: Html.Html) -> Html.Html:
   body

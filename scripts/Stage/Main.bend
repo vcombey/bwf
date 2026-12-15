@@ -57,7 +57,7 @@ def masked_syntax(+source: String, fallback: String) -> String:
 
 def short_task(+imports: Json.Json, root: String, source: String) -> Bool:
   +action = Doc.text(Doc.get(imports,"Action"))
-  (String.eq(action,root ++ "/src/Bwf/Action.bend") || String.eq(action,"bend-web-framework@0.1.1.0/Action.bend")) &&
+  (String.eq(action,root ++ "/src/Bwf/Action.bend") || String.eq(action,"bend-web-framework@0.1.2.0/Action.bend")) &&
     String.contains(source,"do Action.Task:")
 
 def lower(files: List<&2,S.FileInfo>, +layout: Layout, +sources: Json.Json, +models: Json.Json, +index: Json.Json, pending: Prepared, cache: Projections.Cache) -> Db.Session<Prepared>:

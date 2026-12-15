@@ -1,5 +1,5 @@
 import Base
-import bend-web-framework@0.1.1.0/Sql.bend as Sql
+import bend-web-framework@0.1.2.0/Sql.bend as Sql
 
 def array_roundtrip(db: String, values: List<&2, Maybe<&2, String>>) -> IO(Result<&2, &2, String, Maybe<&2, List<&2, Maybe<&2, String>>>>):
   do IO<Result<&2, &2, String, Maybe<&2, List<&2, Maybe<&2, String>>>>>:

@@ -1,7 +1,7 @@
 import Base
-import bend-web-framework@0.1.1.0/Http.bend as Http
-import bend-web-framework@0.1.1.0/Text.bend as Text
-import bend-web-framework@0.1.1.0/Route.bend as Route
+import bend-web-framework@0.1.2.0/Http.bend as Http
+import bend-web-framework@0.1.2.0/Text.bend as Text
+import bend-web-framework@0.1.2.0/Route.bend as Route
 import ../../../docs/examples/articles.openapi.yaml as Api
 
 def decoded(path: Api.UpdateArticlePath, query: Api.UpdateArticleQuery, body: Api.UpdateArticleBody) -> String:

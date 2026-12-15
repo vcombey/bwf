@@ -8,8 +8,8 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 from release import bundle_package
-PACKAGE = "bend-web-framework@0.1.1.0"
-HASH = "0x990b7e5cd2245e914e209c90a6bf1234"
+PACKAGE = "bend-web-framework@0.1.2.0"
+HASH = "0x1fba3f9fe542ab5b0448ec463d318555"
 
 
 def main():

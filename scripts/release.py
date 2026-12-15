@@ -14,8 +14,8 @@ ROOT = Path(__file__).resolve().parents[1]
 BEND = '2.0.41'
 BUN = '1.4.1'
 VERSION = (ROOT / 'templates/application/.bwf-project').read_text().split('version=')[1].strip()
-PACKAGE = 'bend-web-framework@0.1.1.0'
-IDENTITY = '0x990b7e5cd2245e914e209c90a6bf1234'
+PACKAGE = 'bend-web-framework@0.1.2.0'
+IDENTITY = '0x1fba3f9fe542ab5b0448ec463d318555'
 SYSTEM = platform.system().lower()
 ARCH = {'arm64':'arm64', 'aarch64':'arm64', 'x86_64':'x64'}[platform.machine()]
 NAME = f'bwf-{VERSION}-{SYSTEM}-{ARCH}'

@@ -2,10 +2,10 @@ import Base
 import ./Gen/Api.bend as GenApi
 import ./Gen/Routes.bend as GenRoutes
 
-import bend-web-framework@0.1.1.0/Controller.bend as Controller
-import bend-web-framework@0.1.1.0/Http.bend as Http
-import bend-web-framework@0.1.1.0/Server.bend as Server
-import bend-web-framework@0.1.1.0/Url.bend as Url
+import bend-web-framework@0.1.2.0/Controller.bend as Controller
+import bend-web-framework@0.1.2.0/Http.bend as Http
+import bend-web-framework@0.1.2.0/Server.bend as Server
+import bend-web-framework@0.1.2.0/Url.bend as Url
 
 import ./Config.bend as Config
 

@@ -7,10 +7,10 @@ from tempfile import TemporaryDirectory
 ROOT = Path(__file__).resolve().parents[1]
 BWF = ROOT / "scripts/bwf"
 SOURCE = '''import Base
-import bend-web-framework@0.1.1.0/Controller.bend as Controller
-import bend-web-framework@0.1.1.0/Session.bend as Session
-import bend-web-framework@0.1.1.0/Contract.bend as Contract
-import bend-web-framework@0.1.1.0/Sql.bend as Sql
+import bend-web-framework@0.1.2.0/Controller.bend as Controller
+import bend-web-framework@0.1.2.0/Session.bend as Session
+import bend-web-framework@0.1.2.0/Contract.bend as Contract
+import bend-web-framework@0.1.2.0/Sql.bend as Sql
 
 def actor(context: Controller.SignedIn) -> KEY:
   Controller.SignedIn{_, id, _} = context

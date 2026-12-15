@@ -1,6 +1,6 @@
 import Base
 import ../main.bend as Journal
-import bend-web-framework@0.1.1.0/Url.bend as Url
+import bend-web-framework@0.1.2.0/Url.bend as Url
 
 def run(value: Result<&2, &2, String, U32>) -> IO(Unit):
   match value:

@@ -109,7 +109,7 @@ def page_imports(lines: List<&2, String>) -> List<&2, String>:
       +parts = String.split(line, ' ')
       +module = Text.value_or(List.head(&2, String, List.drop(&2, String, parts, 1n)), "")
       Lex.select(String, String.starts_with(line, "import .") && Bool.not(String.eq(module, "./Layout.bend")),
-        _ => "import bend-web-framework@0.1.1.0/" ++ Paths.basename(module) ++ " " ++ String.join(List.drop(&2, String, parts, 2n), " "),
+        _ => "import bend-web-framework@0.1.2.0/" ++ Paths.basename(module) ++ " " ++ String.join(List.drop(&2, String, parts, 2n), " "),
         _ => line) <> page_imports(rest)
 
 def read_module(+path: String, +framework: String) -> IO(String):

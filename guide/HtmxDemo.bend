@@ -1,6 +1,6 @@
 import Base
-import bend-web-framework@0.1.1.0/Html.bend as Html
-import bend-web-framework@0.1.1.0/Text.bend as Text
+import bend-web-framework@0.1.2.0/Html.bend as Html
+import bend-web-framework@0.1.2.0/Text.bend as Text
 import ./Guide.openapi.yaml as Api
 import ./Browser.bend as Browser
 import ./Catalog.bend as Catalog

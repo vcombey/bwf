@@ -118,19 +118,20 @@ def exercise(tmp):
     assert 'PostgreSQL   not required' in invoke(one,'doctor')
     formatting(one)
     before = (one/'.bwf-project').read_bytes()
-    assert 'Preview only' in invoke(one, 'upgrade', '0.1.2.0')
+    missing = before.decode().split('version=')[1].splitlines()[0].rsplit('.', 1)[0] + '.9999'
+    assert 'Preview only' in invoke(one, 'upgrade', missing)
     assert (one/'.bwf-project').read_bytes() == before
     if cli == 'bwf':
-        (one/'.bwf-project').write_text('version=0.1.2.0\n')
+        (one/'.bwf-project').write_text(f'version={missing}\n')
         assert 'Offline' in invoke(one, '--version', ok=False)
         (one/'.bwf-project').write_bytes(before)
     # Unversioned starter. Preview must leave the old files byte-identical.
     main, layout = one/'main.bend', one/'routes/layout.bend'
     (one/'.bwf-project').write_text('database=optional\n')
     original = main.read_text()
-    legacy = original.replace('bend-web-framework@0.1.1.0/Controller.bend','Bwf.Controller')
+    legacy = original.replace('bend-web-framework@0.1.2.0/Controller.bend','Bwf.Controller')
     document = layout.read_text()
-    old_document = document.replace('bend-web-framework@0.1.1.0/Html.bend','Bwf.Html').replace('{@Htmx.assets()}', '{Htmx.assets()}')
+    old_document = document.replace('bend-web-framework@0.1.2.0/Html.bend','Bwf.Html').replace('{@Htmx.assets()}', '{Htmx.assets()}')
     layout.write_text(old_document)
     main.write_text(legacy)
     assert 'migrate-project' in invoke(one, 'dev', ok=False)

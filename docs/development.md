@@ -99,7 +99,7 @@ route. The export accepts HTTP 200 HTML responses.
 
 ```bend
 import Base
-import bend-web-framework@0.1.1.0/StaticSite.bend as StaticSite
+import bend-web-framework@0.1.2.0/StaticSite.bend as StaticSite
 import ./main.bend as App
 
 def main() -> IO(Unit):
@@ -136,8 +136,8 @@ The starter, Journal and generated modules use the same release.
 
 ```bend
 import Base
-import bend-web-framework@0.1.1.0/Html.bend as Html
-import bend-web-framework@0.1.1.0/Controller.bend as Controller
+import bend-web-framework@0.1.2.0/Html.bend as Html
+import bend-web-framework@0.1.2.0/Controller.bend as Controller
 import ./Gen/Api.bend as GenApi
 ```
 

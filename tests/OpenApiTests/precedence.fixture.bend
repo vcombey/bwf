@@ -1,7 +1,7 @@
 import Base
-import bend-web-framework@0.1.1.0/Http.bend as Http
-import bend-web-framework@0.1.1.0/Controller.bend as Controller
-import bend-web-framework@0.1.1.0/Router.bend as Router
+import bend-web-framework@0.1.2.0/Http.bend as Http
+import bend-web-framework@0.1.2.0/Controller.bend as Controller
+import bend-web-framework@0.1.2.0/Router.bend as Router
 import ./variant.yaml as Api
 
 def first(found: List<&1, Router.Candidate>) -> String:

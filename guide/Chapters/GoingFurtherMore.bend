@@ -1,5 +1,5 @@
 import Base
-import bend-web-framework@0.1.1.0/Html.bend as Html
+import bend-web-framework@0.1.2.0/Html.bend as Html
 import ../Book.bend as Book
 import ../Guide.openapi.yaml as Api
 
@@ -96,8 +96,8 @@ def i18n_en() -> Book.Chapter:
     Book.Section{"views", "Calling Translations in HTML Views", Html.Trusted{
       "<p>Import the functions generated from <code>messages.mf2.json</code> and pass the resolved <code>Locale</code>.</p>\n" ++
       "<pre><code data-language=\"bend\">import Base\n" ++
-      "import bend-web-framework@0.1.1.0/Html.bend as Html\n" ++
-      "import bend-web-framework@0.1.1.0/Text.bend as Text\n" ++
+      "import bend-web-framework@0.1.2.0/Html.bend as Html\n" ++
+      "import bend-web-framework@0.1.2.0/Text.bend as Text\n" ++
       "import ./Gen/Messages.bend as GenMessages\n" ++
       "\n" ++
       "def summary(+locale: GenMessages.Locale, count: Nat) -&gt; Html.Html:\n" ++
@@ -105,7 +105,7 @@ def i18n_en() -> Book.Chapter:
       "<p>All translated strings receive normal HTML escaping when rendered.</p>"}},
     Book.Section{"negotiation", "Negotiating Locale from Accept-Language", Html.Trusted{
       "<p>Resolve the visitor’s preferred locale once in <code>main.bend</code> using <code>I18n.preferred</code>, and add <code>Vary: Accept-Language</code> to HTML responses so caches keep languages separate:</p>\n" ++
-      "<pre><code data-language=\"bend\">import bend-web-framework@0.1.1.0/I18n.bend as I18n\n" ++
+      "<pre><code data-language=\"bend\">import bend-web-framework@0.1.2.0/I18n.bend as I18n\n" ++
       "\n" ++
       "+language = Text.value_or(Http.header(request, \"Accept-Language\"), \"\")\n" ++
       "+locale   = I18n.preferred(~GenMessages.Locale, ~GenMessages.locale_from_code, GenMessages.default_locale(), language)</code></pre>\n" ++
@@ -146,8 +146,8 @@ def i18n_fr() -> Book.Chapter:
     Book.Section{"views", "Appeler les traductions dans une vue HTML", Html.Trusted{
       "<p>Importez les fonctions générées à partir de <code>messages.mf2.json</code> et passez la <code>Locale</code> résolue.</p>\n" ++
       "<pre><code data-language=\"bend\">import Base\n" ++
-      "import bend-web-framework@0.1.1.0/Html.bend as Html\n" ++
-      "import bend-web-framework@0.1.1.0/Text.bend as Text\n" ++
+      "import bend-web-framework@0.1.2.0/Html.bend as Html\n" ++
+      "import bend-web-framework@0.1.2.0/Text.bend as Text\n" ++
       "import ./Gen/Messages.bend as GenMessages\n" ++
       "\n" ++
       "def summary(+locale: GenMessages.Locale, count: Nat) -&gt; Html.Html:\n" ++
@@ -155,7 +155,7 @@ def i18n_fr() -> Book.Chapter:
       "<p>Les chaînes traduites subissent l’échappement HTML habituel au rendu.</p>"}},
     Book.Section{"negotiation", "Négocier la langue depuis Accept-Language", Html.Trusted{
       "<p>Choisissez la langue préférée une fois dans <code>main.bend</code> via <code>I18n.preferred</code>, et ajoutez <code>Vary: Accept-Language</code> aux réponses HTML pour que les caches distinguent les langues :</p>\n" ++
-      "<pre><code data-language=\"bend\">import bend-web-framework@0.1.1.0/I18n.bend as I18n\n" ++
+      "<pre><code data-language=\"bend\">import bend-web-framework@0.1.2.0/I18n.bend as I18n\n" ++
       "\n" ++
       "+language = Text.value_or(Http.header(request, \"Accept-Language\"), \"\")\n" ++
       "+locale   = I18n.preferred(~GenMessages.Locale, ~GenMessages.locale_from_code, GenMessages.default_locale(), language)</code></pre>\n" ++

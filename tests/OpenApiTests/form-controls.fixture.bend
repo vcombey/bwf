@@ -1,8 +1,8 @@
 import Base
-import bend-web-framework@0.1.1.0/Url.bend as Url
-import bend-web-framework@0.1.1.0/Html.bend as Html
-import bend-web-framework@0.1.1.0/Text.bend as Text
-import bend-web-framework@0.1.1.0/Form.bend as Form
+import bend-web-framework@0.1.2.0/Url.bend as Url
+import bend-web-framework@0.1.2.0/Html.bend as Html
+import bend-web-framework@0.1.2.0/Text.bend as Text
+import bend-web-framework@0.1.2.0/Form.bend as Form
 import ./form-controls.yaml as Api
 
 def editor() -> Html.Html:

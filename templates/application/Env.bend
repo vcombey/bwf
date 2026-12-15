@@ -1,5 +1,5 @@
 import Base
-import bend-web-framework@0.1.1.0/Url.bend as Url
+import bend-web-framework@0.1.2.0/Url.bend as Url
 
 def value(result: Result<&1, &1, U32 & String, String>, fallback: String) -> String:
   match result:

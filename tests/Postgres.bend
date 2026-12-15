@@ -1,6 +1,6 @@
 import Base
-import bend-web-framework@0.1.1.0/Sql.bend as Sql
-import bend-web-framework@0.1.1.0/Postgres.bend as Pg
+import bend-web-framework@0.1.2.0/Sql.bend as Sql
+import bend-web-framework@0.1.2.0/Postgres.bend as Pg
 
 def verify_values(ok: Bool) -> IO(Unit):
   match ok:

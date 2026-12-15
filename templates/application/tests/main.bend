@@ -1,6 +1,6 @@
 import Base
 import ../routes/layout.bend as App
-import bend-web-framework@0.1.1.0/Html.bend as Html
+import bend-web-framework@0.1.2.0/Html.bend as Html
 
 def verify(ok: Bool) -> IO(Unit):
   match ok:

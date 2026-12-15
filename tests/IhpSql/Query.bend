@@ -69,7 +69,7 @@ def compile(queries: P.Queries, project: Project, dir: String, +entry: String, +
 def build(+project: Project, id: String, body: String) -> IO(Build):
   Project{+root, tmp, _} = project
   +dir = tmp ++ "/" ++ id
-  +source = "import Base\nimport bend-web-framework@0.1.1.0/Sql.bend as Sql\nimport bend-web-framework@0.1.1.0/Json.bend as Json\n\n" ++ body
+  +source = "import Base\nimport bend-web-framework@0.1.2.0/Sql.bend as Sql\nimport bend-web-framework@0.1.2.0/Json.bend as Json\n\n" ++ body
   compile(P.source_scan(source,Lex.Cursor{source,0n},[]),project,dir,dir ++ "/Case.bend",source)
 
 def diagnostic(xs: List<&2, Json.Json>, +output: String) -> Bool:

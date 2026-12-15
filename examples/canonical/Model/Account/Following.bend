@@ -1,8 +1,8 @@
 import Base
 import ../../Gen/Db.bend as GenDb
 
-import bend-web-framework@0.1.1.0/Sql.bend as Sql
-import bend-web-framework@0.1.1.0/RefreshPolicy.bend as Refresh
+import bend-web-framework@0.1.2.0/Sql.bend as Sql
+import bend-web-framework@0.1.2.0/RefreshPolicy.bend as Refresh
 
 def same_user(left: Sql.Id<"users">, right: Sql.Id<"users">) -> Bool:
   match left right:
