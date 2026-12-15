@@ -1,0 +1,21 @@
+src/Bwf/bwf-htmx.mjs
+  s_56386e69c17de4::t_50f1f2a0105dd4 186-189,229
+tests/route_layouts_browser.js
+  s_56386e69c17de4::t_5f42937088186f 8,25,54-59
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "48d67b41d16689123b886964150d2483521b8e45",
+  "prompts": {},
+  "sessions": {
+    "s_56386e69c17de4": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2742e-6eab-7853-a941-4a694bb5e4aa",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "vcombey <vincent.combey@gmail.com>"
+    }
+  }
+}
