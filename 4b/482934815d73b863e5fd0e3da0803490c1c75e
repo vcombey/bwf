@@ -1,0 +1,23 @@
+scripts/Driver/Tests.bend
+  s_56386e69c17de4::t_852b0a4f74304c 83
+src/Bwf/Layout.bend
+  s_56386e69c17de4::t_4b0c1863abf869 1-131
+tests/Layout.bend
+  s_56386e69c17de4::t_fb9a7cc5dffea3 1-121
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "4b482934815d73b863e5fd0e3da0803490c1c75e",
+  "prompts": {},
+  "sessions": {
+    "s_56386e69c17de4": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2742e-6eab-7853-a941-4a694bb5e4aa",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "vcombey <vincent.combey@gmail.com>"
+    }
+  }
+}
