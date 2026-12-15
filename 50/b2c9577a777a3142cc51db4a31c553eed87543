@@ -1,0 +1,37 @@
+scripts/OpenApiCode/Module.bend
+  s_56386e69c17de4::t_390b7d37c5aa5b 114-118,153-156,159-161
+tests/OpenApiTests/negotiation.fixture.bend
+  s_56386e69c17de4::t_22be5bae36ecda 3,28,34-35,121-143,146,157
+tests/OpenApiTests/negotiation.json
+  s_56386e69c17de4::t_92c43394870213 5,8
+tests/OpenApiTests/validate-json.main.bend.in
+  s_56386e69c17de4::t_0d51fe56b716c7 2,22-31,34-37
+scripts/OpenApiCode/Bindings.bend
+  s_1da7f3bbfeb1f0::t_8524ed2dd8454c 48-56,98-99,106-107,128,153,156,160-161,163-164,166-171
+scripts/OpenApiCode/Live.bend
+  s_1da7f3bbfeb1f0::t_57679777bc2e2c 215-216,226-227,230-231
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "50b2c9577a777a3142cc51db4a31c553eed87543",
+  "prompts": {},
+  "sessions": {
+    "s_1da7f3bbfeb1f0": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27920-ca8a-7a83-8c66-ec37ba52b345",
+        "model": "unknown"
+      },
+      "human_author": "vcombey <vincent.combey@gmail.com>"
+    },
+    "s_56386e69c17de4": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2742e-6eab-7853-a941-4a694bb5e4aa",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "vcombey <vincent.combey@gmail.com>"
+    }
+  }
+}
