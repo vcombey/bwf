@@ -1,3 +1,4 @@
+import {layoutKeys, editing} from './bwf-layout.mjs';
 import morphdom from './morphdom.mjs';
 
 const scopes = new Map();
@@ -19,31 +20,18 @@ function localUrl(value) {
   return url.href;
 }
 
-function editing(el) {
-  if (el instanceof HTMLInputElement) {
-    if (el.type === 'hidden') return false;
-    if (el.type === 'file') return true;
-    return el === document.activeElement || el.value !== el.defaultValue || el.checked !== el.defaultChecked;
-  }
-  if (el instanceof HTMLTextAreaElement) return el === document.activeElement || el.value !== el.defaultValue;
-  if (el instanceof HTMLSelectElement) {
-    if (el === document.activeElement) return true;
-    const options = Array.from(el.options);
-    if (el.multiple) return options.some(o => o.selected !== o.defaultSelected);
-    let initial = options.map(o => o.defaultSelected).lastIndexOf(true);
-    if (initial < 0 && el.size <= 1) initial = options.findIndex(o => !o.matches(':disabled'));
-    return el.selectedIndex !== initial;
-  }
-  return el.isContentEditable && el.contains(document.activeElement);
-}
-
 function patch(scope, html) {
   const {target, kind} = scope;
-  let next;
+  let next, getNodeKey;
   if (kind === 'page') {
     const doc = new DOMParser().parseFromString(html, 'text/html');
+    if (doc.documentElement.dataset.bwfRoot !== document.documentElement.dataset.bwfRoot) {
+      location.replace(location.href);
+      return;
+    }
     document.title = doc.title;
     next = doc.body;
+    if (doc.documentElement.hasAttribute('data-bwf-root')) getNodeKey = layoutKeys(target, next);
   } else {
     const template = document.createElement('template');
     template.innerHTML = html;
@@ -57,6 +45,7 @@ function patch(scope, html) {
   }
   next.querySelectorAll('script').forEach(node => node.remove());
   morphdom(target, next, {
+    getNodeKey,
     onBeforeElUpdated(from, to) {
       if (editing(from) || from.isEqualNode(to)) return false;
       // A nested subscription owns its rendered content while its source is stable.

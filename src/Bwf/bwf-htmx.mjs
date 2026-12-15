@@ -1,3 +1,4 @@
+import {layoutKeys, editing} from './bwf-layout.mjs';
 import morphdom from './morphdom.mjs';
 
 const textInputTypes = new Set(['text', 'search', 'email', 'tel', 'url', 'password']);
@@ -156,9 +157,33 @@ function swapValidationForm(detail) {
   window.htmx.process(form);
 }
 
+// Let HTMX handle history, titles, focus and events. Only change the body swap.
+function installLayouts() {
+  const root = document.documentElement;
+  if (!root.hasAttribute('data-bwf-root') || !window.htmx) return;
+  root.setAttribute('hx-ext', [root.getAttribute('hx-ext') || root.dataset.hxExt, 'bwf-layout'].filter(Boolean).join(','));
+  window.htmx.defineExtension('bwf-layout', {
+    handleSwap(style, target, fragment) {
+      if (style !== 'bwf-layout' || target !== document.body) return false;
+      const body = document.createElement('body');
+      body.append(fragment);
+      // Page markers own a subscription bound to the outgoing URL.
+      for (const node of target.querySelectorAll('[data-bwf-page], meta[name="bwf-auto-refresh"]')) node.remove();
+      morphdom(target, body, {
+        childrenOnly: true,
+        getNodeKey: layoutKeys(target, body),
+        onBeforeElUpdated(from) { return !editing(from); },
+      });
+      return [target];
+    },
+  });
+}
+if (window.htmx) installLayouts();
+else document.addEventListener('DOMContentLoaded', installLayouts, {once: true});
+
 const layoutHead = 'link[rel="stylesheet"], meta[name="description"], meta[name="theme-color"]';
 const csrfMeta = 'meta[name="bwf-csrf"]';
-const rootAttributes = ['lang', 'dir', 'hx-boost'];
+const rootAttributes = ['lang', 'dir', 'hx-boost', 'data-bwf-root'];
 const bodyAttributes = ['class', 'hx-history'];
 
 function copyAttributes(current, incoming, attributes) {
@@ -170,9 +195,13 @@ function copyAttributes(current, incoming, attributes) {
 
 // HTMX swaps the contents of body. Carry the destination layout and its passive
 // head assets across that boundary without executing scripts from responses.
-function applyPageLayout(html, fromHistory = false) {
+function parsePage(html) {
   if (!/^\s*(?:<!doctype html[^>]*>\s*)?<html[\s>]/i.test(html)) return;
-  const page = new DOMParser().parseFromString(html, 'text/html');
+  return new DOMParser().parseFromString(html, 'text/html');
+}
+
+function applyPageLayout(page, fromHistory = false) {
+  if (!page) return;
   copyAttributes(document.documentElement, page.documentElement, rootAttributes);
   copyAttributes(document.body, page.body, bodyAttributes);
   const selector = fromHistory ? layoutHead : layoutHead + ', ' + csrfMeta;
@@ -199,13 +228,21 @@ document.addEventListener('htmx:historyItemCreated', ({detail}) => {
   snapshot.head.replaceChildren(...Array.from(document.head.querySelectorAll(layoutHead), el => el.cloneNode()));
   detail.item.bwfLayout = snapshot.documentElement.outerHTML;
 });
-document.addEventListener('htmx:historyCacheHit', ({detail}) => {
-  if (detail.historyElt === document.body && detail.item.bwfLayout) applyPageLayout(detail.item.bwfLayout, true);
-});
 
-document.addEventListener('htmx:historyCacheMissLoad', ({detail}) => {
-  if (detail.historyElt === document.body) applyPageLayout(detail.response);
-});
+function restoreLayout({detail}) {
+  if (detail.historyElt !== document.body) return;
+  const page = parsePage(detail.item ? detail.item.bwfLayout : detail.response);
+  if (!page) return;
+  if (page.documentElement.dataset.bwfRoot !== document.documentElement.dataset.bwfRoot) {
+    detail.swapSpec.swapStyle = 'none';
+    location.replace(detail.xhr?.responseURL || location.href);
+    return;
+  }
+  if (page.documentElement.hasAttribute('data-bwf-root')) detail.swapSpec.swapStyle = 'bwf-layout';
+  applyPageLayout(page, Boolean(detail.item));
+}
+document.addEventListener('htmx:historyCacheHit', restoreLayout);
+document.addEventListener('htmx:historyCacheMissLoad', restoreLayout);
 
 // A preview only owns its target until another request or a final submit takes over.
 const previews = new WeakMap();
@@ -235,14 +272,34 @@ document.addEventListener('htmx:beforeSwap', ({ detail }) => {
   }
   swapValidationForm(detail);
   const { boosted, requestConfig, target, xhr } = detail;
-  if (!boosted || requestConfig.verb !== 'get' || target !== document.body || !detail.isError) return;
-  const mediaType = responseMediaType(xhr);
-  if (mediaType === 'text/plain') {
-    const message = document.createElement('pre');
-    message.textContent = xhr.responseText;
-    detail.serverResponse = message.outerHTML;
+  if (target !== document.body) return;
+  if (boosted && requestConfig.verb === 'get' && detail.isError) {
+    const mediaType = responseMediaType(xhr);
+    if (mediaType === 'text/plain') {
+      const message = document.createElement('pre');
+      message.textContent = xhr.responseText;
+      detail.serverResponse = message.outerHTML;
+    }
+    if (mediaType === 'text/html' || mediaType === 'text/plain') detail.shouldSwap = true;
   }
-  if (mediaType === 'text/html' || mediaType === 'text/plain') detail.shouldSwap = true;
+
+  if (!detail.shouldSwap) return;
+  const swap = requestConfig.elt.closest('[hx-swap], [data-hx-swap]');
+  const style = detail.swapOverride || swap?.getAttribute('hx-swap') || swap?.dataset.hxSwap;
+  if (style && !/^innerHTML(?:\s|$)/.test(style)) return;
+  const page = parsePage(detail.serverResponse);
+  if (!page) return;
+  requestConfig.bwfPage = page;
+  if (requestConfig.verb !== 'get' || (!boosted && requestConfig.elt !== document.body)) return;
+  if (page.documentElement.dataset.bwfRoot !== document.documentElement.dataset.bwfRoot) {
+    // HX-Location follows a mutation with a GET. Never repeat the original form.
+    detail.shouldSwap = false;
+    const url = new URL(xhr.responseURL);
+    if (detail.pathInfo.anchor) url.hash = detail.pathInfo.anchor;
+    location.assign(url);
+  } else if (page.documentElement.hasAttribute('data-bwf-root')) {
+    detail.swapOverride = style ? style.replace(/^innerHTML/, 'bwf-layout') : 'bwf-layout';
+  }
 });
 
 // hx-select can replace just the message, leaving the original input in place.
@@ -269,7 +326,7 @@ document.addEventListener('htmx:afterSwap', ({ detail: { requestConfig } }) => {
 // HTMX saves the outgoing page to history before swapping. Apply the new
 // layout afterwards so its history policy never affects the outgoing page.
 document.addEventListener('htmx:afterSwap', ({detail}) => {
-  if (detail.target === document.body && detail.xhr) applyPageLayout(detail.xhr.responseText);
+  if (detail.target === document.body) applyPageLayout(detail.requestConfig?.bwfPage);
 }, true);
 
 function mountSwagger() {

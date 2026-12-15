@@ -10,6 +10,7 @@
 /static/purify.mjs
 /static/bwf-auto-refresh.mjs
 /static/bwf-htmx.mjs
+/static/bwf-layout.mjs
 /static/morphdom.mjs
 /static/swagger-ui/
 /static/ui-sdk/
