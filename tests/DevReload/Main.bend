@@ -85,7 +85,7 @@ def repair(+s: O.Server, view: Source, +before: String, ctrl: Bool) -> IO(Unit):
 
 def dependencies(+s: O.Server, +app: String) -> IO(Unit):
   O.Server{+base, +log, _, _} = s
-  +shared = app ++ "/routes/Feed.bend"
+  +shared = app ++ "/components/Feed.bend"
   +contract = app ++ "/openapi.yaml"
   +feed = app ++ "/routes/get.bend"
   do IO<Unit>:

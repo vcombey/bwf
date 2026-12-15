@@ -24,7 +24,7 @@ function sources(dir, extension) {
 }
 const paths = [
   'main.bend', 'openapi.yaml', 'Config.bend', 'messages.mf2.json', 'LAWS.bend', 'PROOF.bend',
-  ...sources('routes', '.bend'), ...sources('Model', '.bend'), ...sources('Migrations', '.sql'),
+  ...sources('routes', '.bend'), ...sources('components', '.bend'), ...sources('Model', '.bend'), ...sources('Migrations', '.sql'),
   'Gen/Api.bend', 'Gen/Db.bend', 'Gen/Messages.bend', 'Gen/Routes.bend',
   'static/journal.mjs', 'tailwind/app.css', 'tailwind/journal.css', 'README.md', 'package.json',
 ]

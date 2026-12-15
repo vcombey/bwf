@@ -115,12 +115,13 @@ def architecture_en() -> Book.Chapter:
       "├── messages.mf2.json     # Optional MessageFormat 2 translation catalog\n" ++
       "├── Migrations/           # Ordered PostgreSQL migration files (001_*.sql, ...)\n" ++
       "├── Model/                # Pure Bend domain validation &amp; helpers\n" ++
+      "├── components/           # Shared HTML components\n" ++
+      "│   └── Feed.bend\n" ++
       "├── routes/               # One .bend file per HTTP verb (SQL + action + inline HTML)\n" ++
       "│   ├── layout.bend       # Shared HTML document\n" ++
       "│   ├── not_found.bend    # Default site 404\n" ++
       "│   ├── error.bend        # Default site 500\n" ++
       "│   ├── get.bend          # GET /\n" ++
-      "│   ├── Feed.bend         # Non-verb companion module for shared UI helpers\n" ++
       "│   ├── articles/\n" ++
       "│   │   └── post.bend     # POST /articles\n" ++
       "│   └── article/\n" ++
@@ -182,12 +183,13 @@ def architecture_fr() -> Book.Chapter:
       "├── messages.mf2.json     # Catalogue de traductions MessageFormat 2 (optionnel)\n" ++
       "├── Migrations/           # Migrations PostgreSQL ordonnées (001_*.sql, ...)\n" ++
       "├── Model/                # Validation métier Bend pure et utilitaires\n" ++
+      "├── components/           # Composants HTML partagés\n" ++
+      "│   └── Feed.bend\n" ++
       "├── routes/               # Un fichier .bend par verbe HTTP (SQL + action + HTML en ligne)\n" ++
       "│   ├── layout.bend       # Document HTML partagé\n" ++
       "│   ├── not_found.bend    # Page 404 du site\n" ++
       "│   ├── error.bend        # Page 500 du site\n" ++
       "│   ├── get.bend          # GET /\n" ++
-      "│   ├── Feed.bend         # Module compagnon non-verbe pour les composants partagés\n" ++
       "│   ├── articles/\n" ++
       "│   │   └── post.bend     # POST /articles\n" ++
       "│   └── article/\n" ++

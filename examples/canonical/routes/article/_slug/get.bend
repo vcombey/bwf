@@ -13,7 +13,7 @@ import bend-web-framework@0.1.1.0/Sql.bend as Sql
 import bend-web-framework@0.1.1.0/Text.bend as Text
 
 import ../../../Model/Account/Identity.bend as Identity
-import ../../Feed.bend as Feed
+import ../../../components/Feed.bend as Feed
 
 def edit_actions(+slug: GenApi.ArticleSlug, owner: Bool) -> Html.Html:
   match owner:

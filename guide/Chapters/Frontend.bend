@@ -351,9 +351,10 @@ def assets_en() -> Book.Chapter:
       "&lt;img src={Static.asset_path(\"images/logo.svg\")} alt=\"Logo\" /&gt;</code></pre>\n" ++
       "<p>The static handler supports <code>GET</code> and <code>HEAD</code>, sets <code>Content-Type</code> from the file extension (falling back to <code>application/octet-stream</code>), and returns <code>404</code> for missing files.</p>"}},
     Book.Section{"tailwind", "Tailwind CSS Setup", Html.Trusted{
-      "<p>Keep your editable Tailwind entry point in <code>tailwind/app.css</code> and point <code>@source</code> at your <code>routes/</code> directory and <code>main.bend</code>:</p>\n" ++
+      "<p>Keep your editable Tailwind entry point in <code>tailwind/app.css</code> and point <code>@source</code> at <code>routes/</code>, <code>components/</code> and <code>main.bend</code>:</p>\n" ++
       "<pre><code data-language=\"css\">@import \"tailwindcss\";\n" ++
       "@source \"../routes\";\n" ++
+      "@source \"../components\";\n" ++
       "@source \"../main.bend\";</code></pre>\n" ++
       "<p>Running <code>bwf dev</code> or <code>bwf build</code> compiles <code>tailwind/app.css</code> into <code>static/app.css</code> and copies framework browser modules. Never edit generated files in <code>static/app.css</code> directly, as the next build overwrites them.</p>"}},
     Book.Section{"caching", "Caching & Deployment", Html.Trusted{
@@ -385,9 +386,10 @@ def assets_fr() -> Book.Chapter:
       "&lt;img src={Static.asset_path(\"images/logo.svg\")} alt=\"Logo\" /&gt;</code></pre>\n" ++
       "<p>Le serveur statique répond aux méthodes <code>GET</code> et <code>HEAD</code>, déduit <code>Content-Type</code> de l’extension (sinon <code>application/octet-stream</code>) et renvoie <code>404</code> si le fichier manque.</p>"}},
     Book.Section{"tailwind", "Configuration Tailwind CSS", Html.Trusted{
-      "<p>Placez votre point d’entrée Tailwind éditable dans <code>tailwind/app.css</code> en pointant <code>@source</code> vers votre dossier <code>routes/</code> et <code>main.bend</code> :</p>\n" ++
+      "<p>Placez votre point d’entrée Tailwind éditable dans <code>tailwind/app.css</code> en pointant <code>@source</code> vers <code>routes/</code>, <code>components/</code> et <code>main.bend</code> :</p>\n" ++
       "<pre><code data-language=\"css\">@import \"tailwindcss\";\n" ++
       "@source \"../routes\";\n" ++
+      "@source \"../components\";\n" ++
       "@source \"../main.bend\";</code></pre>\n" ++
       "<p><code>bwf dev</code> et <code>bwf build</code> compilent <code>tailwind/app.css</code> vers <code>static/app.css</code> et préparent les modules navigateur du framework. Ne modifiez pas directement <code>static/app.css</code>, car la prochaine compilation l’écrasera.</p>"}},
     Book.Section{"caching", "Cache et déploiement", Html.Trusted{

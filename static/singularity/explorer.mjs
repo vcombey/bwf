@@ -153,6 +153,10 @@ function explore(files) {
     const match = location.hash.match(/^#(.+?)(?::(\d+))?$/)
     let file
     try { if (match) file = decodeURI(match[1]) } catch { /* Invalid fragment. */ }
+    if (file === 'routes/Feed.bend' && index.has('components/Feed.bend')) {
+      file = 'components/Feed.bend'
+      history.replaceState(history.state, '', '#' + file + (match[2] ? ':' + match[2] : ''))
+    }
     const showFile = index.has(file)
     document.body.classList.toggle('view-file', showFile)
     if (!showFile) file = file === 'files' && path ? path : 'main.bend'
