@@ -191,7 +191,7 @@ def control(started: Bool, +line: String, watcher: C.Channel, services: S.Servic
   match started:
     case True{}:
       do IO<Unit>:
-        IO.print("Bwf dev: started " ++ String.drop(String.trim_end(line),8n))
+        IO.print("Bwf dev: spawned " ++ String.drop(String.trim_end(line),8n))
         watch(watcher,services,project)
     case False{}:
       do IO<Unit>:

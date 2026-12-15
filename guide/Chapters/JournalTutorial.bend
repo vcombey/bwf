@@ -7,15 +7,15 @@ def journal() -> Book.Chapter:
   Book.Chapter{Api.ChapterSlugSegment{"journal", Unit{}}, "Your First Project",
     "Build and explore the Journal RealWorld app: accounts, Markdown articles, tags, comments, live Auto Refresh, JSON content negotiation, and MCP tools.", [
     Book.Section{"setup", "1. Starting the Project", Html.Trusted{
-      "<p>The BWF repository ships with <strong>Journal</strong>, a full RealWorld-style publishing application under <code>examples/canonical/</code>. Install the <a href=\"/chapitres/installation#prerequisites\">BWF prerequisites</a> (Bun, Clang, Node.js 20+, libpq, OpenSSL 3, and PostgreSQL server tools), then clone and start the dev server:</p>\n" ++
+      "<p>The BWF repository ships with <strong>Journal</strong>, a full RealWorld-style publishing application under <code>examples/canonical/</code>. Install the <a href=\"/chapitres/installation#prerequisites\">BWF prerequisites</a> including the CLI, npm, libpq, OpenSSL 3 and PostgreSQL server tools, then clone and start the dev server:</p>\n" ++
       "<pre><code data-language=\"shell\">git clone https://github.com/vcombey/bwf.git &amp;&amp;\n" ++
-      "cd bwf &amp;&amp;\n" ++
+      "cd bwf/examples/canonical &amp;&amp;\n" ++
       "npm ci &amp;&amp;\n" ++
-      "./scripts/bwf dev</code></pre>\n" ++
-      "<p>On first launch, <code>./scripts/bwf dev</code> installs the pinned Bend compiler, initializes a local PostgreSQL cluster in <code>.bwf/postgres</code>, runs migrations, builds CSS and JS assets, and starts listening on <code>http://127.0.0.1:18088</code>.</p>\n" ++
+      "bwf dev</code></pre>\n" ++
+      "<p>On first launch, <code>bwf dev</code> initializes a local PostgreSQL cluster in <code>.bwf/postgres</code>, runs migrations, builds CSS and JS assets, and prints the local URL.</p>\n" ++
       "<ul>\n" ++
       "<li>If PostgreSQL server binaries are not on <code>PATH</code>, point <code>BWF_PG_BIN</code> at the directory containing <code>postgres</code>, <code>initdb</code>, and <code>pg_ctl</code> (for example <code>export BWF_PG_BIN=\"$(brew --prefix postgresql@18)/bin\"</code>).</li>\n" ++
-      "<li>If port <code>18088</code> is busy, run <code>BWF_PORT=18089 ./scripts/bwf dev</code>.</li>\n" ++
+      "<li>If port <code>18088</code> is busy, substitute the port printed by BWF in the examples below.</li>\n" ++
       "</ul>\n" ++
       "<h3>Project layout</h3>\n" ++
       "<p>All paths in the rest of this tutorial live under <code>examples/canonical/</code>:</p>\n" ++
@@ -29,7 +29,7 @@ def journal() -> Book.Chapter:
       "<tr><td><code>Model/</code></td><td>Shared domain helpers (<code>Draft.title</code>, validation, viewer identity)</td></tr>\n" ++
       "<tr><td><code>static/</code></td><td>Tailwind stylesheet, UI components, and client Markdown renderer (<code>journal.mjs</code>)</td></tr>\n" ++
       "</tbody></table>\n" ++
-      "<p>Open <code>http://127.0.0.1:18088/</code>. A fresh database starts with an empty feed; to verify hot recompilation, edit the <code>Journal</code> heading in <code>routes/get.bend</code>, save, and reload. Once articles are published, the home feed displays them alongside favorite counts and popular tags:</p>\n" ++
+      "<p>Open the displayed URL. A fresh database starts with an empty feed; to verify hot recompilation, edit the <code>Journal</code> heading in <code>routes/get.bend</code>, save, and reload. Once articles are published, the home feed displays them alongside favorite counts and popular tags:</p>\n" ++
       "<figure class=\"guide-shot\">\n" ++
       "  <img src=\"/static/guide-journal/feed.png\" alt=\"Journal home feed showing published articles, favorite counters, Global and Following toggles, and Popular tags sidebar\" loading=\"lazy\" />\n" ++
       "  <figcaption>The Journal home feed at <code>/</code> after publishing three articles with tags and favorites.</figcaption>\n" ++
@@ -158,7 +158,7 @@ def journal() -> Book.Chapter:
       "DELETE /article/{slug}                      → routes/article/_slug/delete.bend\n" ++
       "POST   /articles                            → routes/articles/post.bend\n" ++
       "DELETE /article/{slug}/comments/{comment}   → routes/article/_slug/comments/_comment/delete.bend</code></pre>\n" ++
-      "<p>After adding operations to <code>openapi.yaml</code>, run <code>../../scripts/bwf sync</code> in <code>examples/canonical/</code>. BWF creates missing actions and checks their signatures at build time. In <code>main.bend</code>, the Journal passes the field error renderer to the generated router.</p>\n" ++
+      "<p>After adding operations to <code>openapi.yaml</code>, run <code>bwf sync</code> in <code>examples/canonical/</code>. BWF creates missing actions and checks their signatures at build time. In <code>main.bend</code>, the Journal passes the field error renderer to the generated router.</p>\n" ++
       "<pre><code data-language=\"bend\">import ./Gen/Routes.bend as GenRoutes\n" ++
       "\n" ++
       "def app(config: Controller.Config, request: Http.Request) -&gt; IO(Http.Response):\n" ++
@@ -369,15 +369,15 @@ def journal_fr() -> Book.Chapter:
   Book.Chapter{Api.ChapterSlugSegment{"journal", Unit{}}, "Votre premier projet",
     "Construisez et explorez l’application Journal (RealWorld) : comptes, articles Markdown, tags, commentaires, Auto Refresh en direct, négociation JSON et outils MCP.", [
     Book.Section{"setup", "1. Démarrer le projet", Html.Trusted{
-      "<p>Le dépôt BWF inclut <strong>Journal</strong>, une application complète de publication de type RealWorld dans <code>examples/canonical/</code>. Installez les <a href=\"/fr/chapitres/installation#prerequisites\">prérequis de BWF</a> (Bun, Clang, Node.js 20+, libpq, OpenSSL 3 et les outils serveur PostgreSQL), puis clonez le dépôt et démarrez le serveur de développement :</p>\n" ++
+      "<p>Le dépôt BWF inclut <strong>Journal</strong>, une application complète de publication de type RealWorld dans <code>examples/canonical/</code>. Installez les <a href=\"/fr/chapitres/installation#prerequisites\">prérequis de BWF</a> dont la commande <code>bwf</code>, npm, libpq, OpenSSL 3 et les outils serveur PostgreSQL, puis clonez le dépôt et démarrez le serveur de développement :</p>\n" ++
       "<pre><code data-language=\"shell\">git clone https://github.com/vcombey/bwf.git &amp;&amp;\n" ++
-      "cd bwf &amp;&amp;\n" ++
+      "cd bwf/examples/canonical &amp;&amp;\n" ++
       "npm ci &amp;&amp;\n" ++
-      "./scripts/bwf dev</code></pre>\n" ++
-      "<p>Au premier lancement, <code>./scripts/bwf dev</code> installe la version épinglée du compilateur Bend, initialise un cluster PostgreSQL local dans <code>.bwf/postgres</code>, applique les migrations, compile les assets CSS/JS et démarre le serveur sur <code>http://127.0.0.1:18088</code>.</p>\n" ++
+      "bwf dev</code></pre>\n" ++
+      "<p>Au premier lancement, <code>bwf dev</code> initialise un cluster PostgreSQL local dans <code>.bwf/postgres</code>, applique les migrations, compile les assets CSS/JS et affiche l’URL locale.</p>\n" ++
       "<ul>\n" ++
       "<li>Si les binaires serveur PostgreSQL ne sont pas dans <code>PATH</code>, pointez <code>BWF_PG_BIN</code> vers le dossier contenant <code>postgres</code>, <code>initdb</code> et <code>pg_ctl</code> (par exemple <code>export BWF_PG_BIN=\"$(brew --prefix postgresql@18)/bin\"</code>).</li>\n" ++
-      "<li>Si le port <code>18088</code> est déjà occupé, lancez <code>BWF_PORT=18089 ./scripts/bwf dev</code>.</li>\n" ++
+      "<li>Si le port <code>18088</code> est occupé, adaptez les exemples suivants avec le port affiché par BWF.</li>\n" ++
       "</ul>\n" ++
       "<h3>Structure du projet</h3>\n" ++
       "<p>Tous les chemins mentionnés dans ce tutoriel partent de <code>examples/canonical/</code> :</p>\n" ++
@@ -391,7 +391,7 @@ def journal_fr() -> Book.Chapter:
       "<tr><td><code>Model/</code></td><td>Logique domaine partagée (<code>Draft.title</code>, validation, identité du lecteur)</td></tr>\n" ++
       "<tr><td><code>static/</code></td><td>Feuille Tailwind, composants UI et rendu Markdown navigateur (<code>journal.mjs</code>)</td></tr>\n" ++
       "</tbody></table>\n" ++
-      "<p>Ouvrez <code>http://127.0.0.1:18088/</code>. Une base neuve affiche un flux vide ; pour tester la recompilation à chaud, modifiez le titre <code>Journal</code> dans <code>routes/get.bend</code>, enregistrez et rechargez la page. Une fois des articles publiés, la page d’accueil les liste avec leurs favoris et les tags populaires :</p>\n" ++
+      "<p>Ouvrez l’URL affichée. Une base neuve affiche un flux vide ; pour tester la recompilation à chaud, modifiez le titre <code>Journal</code> dans <code>routes/get.bend</code>, enregistrez et rechargez la page. Une fois des articles publiés, la page d’accueil les liste avec leurs favoris et les tags populaires :</p>\n" ++
       "<figure class=\"guide-shot\">\n" ++
       "  <img src=\"/static/guide-journal/feed.png\" alt=\"Flux d’accueil du Journal affichant les articles publiés, les compteurs de favoris, les onglets Global et Following et la colonne Popular tags\" loading=\"lazy\" />\n" ++
       "  <figcaption>Le flux d’accueil du Journal sur <code>/</code> après la publication de trois articles avec tags et favoris.</figcaption>\n" ++
@@ -520,7 +520,7 @@ def journal_fr() -> Book.Chapter:
       "DELETE /article/{slug}                      → routes/article/_slug/delete.bend\n" ++
       "POST   /articles                            → routes/articles/post.bend\n" ++
       "DELETE /article/{slug}/comments/{comment}   → routes/article/_slug/comments/_comment/delete.bend</code></pre>\n" ++
-      "<p>Après avoir ajouté les opérations dans <code>openapi.yaml</code>, lancez <code>../../scripts/bwf sync</code> depuis <code>examples/canonical/</code>. BWF crée les actions manquantes et vérifie leurs signatures à la compilation. Dans <code>main.bend</code>, le Journal transmet le rendu des erreurs de champ au routeur généré.</p>\n" ++
+      "<p>Après avoir ajouté les opérations dans <code>openapi.yaml</code>, lancez <code>bwf sync</code> depuis <code>examples/canonical/</code>. BWF crée les actions manquantes et vérifie leurs signatures à la compilation. Dans <code>main.bend</code>, le Journal transmet le rendu des erreurs de champ au routeur généré.</p>\n" ++
       "<pre><code data-language=\"bend\">import ./Gen/Routes.bend as GenRoutes\n" ++
       "\n" ++
       "def app(config: Controller.Config, request: Http.Request) -&gt; IO(Http.Response):\n" ++

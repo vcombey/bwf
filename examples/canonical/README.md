@@ -1,23 +1,23 @@
 # Journal
 
-Journal is a standalone Bwf application. To use it from its own repository,
-copy this directory, including `.bwf-project`, and put the installed Bwf
-`scripts` directory on `PATH`. Run the commands from the Journal directory.
-
-With Node.js, npm, Bun, PostgreSQL tools and libyaml available, install the
-browser dependencies and start the application.
+Install the [BWF CLI](../../docs/cli.md) and PostgreSQL server tools.
+From the Journal directory, install its own Tailwind and browser dependencies
+with npm, then start the application.
 
 ```sh
 npm ci
+bwf doctor
 bwf dev
 ```
 
-Open `http://127.0.0.1:18088/` after the development server starts. The
-application uses `main.bend` as its entry point, serves `static/`, and runs
-the migrations in `Migrations/`. Bend downloads the versioned
-`bend-web-framework` package from BendHub on first use and caches it in
-`.bwf/bend-lib/`. Use the same version throughout the application.
-Set `BWF_PORT` when you need to run Journal on another HTTP port.
+Open the URL printed by the server. The development session starts at
+port 18088 and tries the next available port if necessary. Use
+`bwf dev --port 8080` to require port 8080.
+
+Journal uses `main.bend` as its entry point, serves `static/`, and runs
+the migrations in `Migrations/`. When copying Journal to a separate
+repository, include `.bwf-project` and keep all BWF imports on the same
+version.
 
 The [Journal schema migration](Migrations/007_journal_schema.sql) creates the
 current schema in a fresh database. It also upgrades databases that have applied

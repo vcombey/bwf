@@ -54,7 +54,7 @@ bwf_require_postgres() {
 bwf_preflight() {
     bwf_command=$1
     shift
-    bwf_target=js bwf_option= bwf_stock=0
+    bwf_target=js bwf_option=
     for bwf_arg do
         case $bwf_arg in -h|--help) return ;; esac
         case $bwf_option in
@@ -62,7 +62,6 @@ bwf_preflight() {
             '') case $bwf_arg in
                 --target|--entry|--output|--base-path) bwf_option=$bwf_arg; continue ;;
                 --target=*) bwf_target=${bwf_arg#*=} ;;
-                --no-typecheck-cache) bwf_stock=1 ;;
             esac ;;
         esac
         bwf_option=
@@ -74,11 +73,14 @@ bwf_preflight() {
     if test "$bwf_command" = static; then
         bwf_require node 'Install Node.js 20 or later.'
     fi
-    if test "$bwf_target" = js || { test "$bwf_command" = dev && test "$bwf_stock" = 0; }; then
+    if test "$bwf_target" = js || test "$bwf_command" = dev; then
         bwf_require bun 'Install Bun and add it to PATH.'
     fi
-    if test "$bwf_target" = js; then
+    if test "$bwf_target" = js && test ! -f "$root/runtime/effects.node"; then
         bwf_require clang 'Install Clang for the Bun runtime.'
+    fi
+    if test "$bwf_target" = native && test -z "${CC:-}"; then
+        bwf_require clang 'Install the system C toolchain to build a native server.'
     fi
     if test "$bwf_command" = dev; then
         bwf_dev_database "$BWF_PROJECT_ROOT"

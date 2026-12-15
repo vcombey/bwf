@@ -5,31 +5,13 @@ import ../Guide.openapi.yaml as Api
 
 def installation_en() -> Book.Chapter:
   Book.Chapter{Api.ChapterSlugSegment{"installation", Unit{}}, "Installing BWF",
-    "Set up the Bend compiler, PostgreSQL server tools, and Node dependencies, then run a minimal server.", [
+    "Install the bwf command and start a project without PostgreSQL.", [
     Book.Section{"prerequisites", "Prerequisites", Html.Trusted{
-      "<p>BWF compiles Bend applications to either Bun (fast dev loop) or a standalone native binary via clang, and uses a local PostgreSQL instance both at runtime and during compilation to typecheck SQL queries.</p>\n" ++
-      "<p>Install the following tools before building:</p>\n" ++
-      "<table><thead><tr><th scope=\"col\">Tool</th><th scope=\"col\">Purpose</th></tr></thead><tbody>\n" ++
-      "<tr><td><code>bun</code></td><td>Runs the development server and JS target</td></tr>\n" ++
-      "<tr><td><code>clang</code>, <code>libpq</code>, <code>OpenSSL 3</code>, <code>libyaml</code> (with headers)</td><td>Compiles native binaries and FFI effects</td></tr>\n" ++
-      "<tr><td>PostgreSQL server tools (<code>initdb</code>, <code>pg_ctl</code>, <code>pg_config</code>)</td><td>Local dev database and compile-time Typed SQL checks</td></tr>\n" ++
-      "<tr><td>Node.js 20+ and <code>npm</code></td><td>Builds Tailwind CSS and browser asset bundles</td></tr>\n" ++
-      "</tbody></table>\n" ++
-      "<p>Verify your environment from the repository root:</p>\n" ++
-      "<pre><code data-language=\"shell\">bun --version\n" ++
-      "clang --version\n" ++
-      "pg_config --version\n" ++
-      "node --version</code></pre>"}},
-    Book.Section{"setup", "Install dependencies and compiler", Html.Trusted{
-      "<p>From the root of the BWF repository, install the pinned npm packages and the supported Bend compiler:</p>\n" ++
-      "<pre><code data-language=\"shell\">npm ci\n" ++
-      "scripts/bwf install-compiler</code></pre>"}},
+      "<p>The macOS and Linux bundle includes Bend, Bun, libyaml and the tools needed to serve the first page. Install Clang for native builds. Install the PostgreSQL server tools when the project has SQL migrations.</p>"}},
+    Book.Section{"setup", "Install a local build", Html.Trusted{
+      "<p>To build the CLI from the framework checkout, install Python 3, Node.js 22.12 or newer with npm, Bun 1.4.1, Clang and the libyaml development files. Add <code>~/.local/bin</code> to <code>PATH</code> if needed.</p><pre><code data-language=\"shell\">./scripts/setup\nbwf --version</code></pre>"}},
     Book.Section{"first-server", "Run a starter app", Html.Trusted{
-      "<p>From the BWF repository root, create a sibling project and start its development server. The starter serves its home page without PostgreSQL.</p>\n" ++
-      "<pre><code data-language=\"shell\">scripts/bwf new ../hello\n" ++
-      "cd ../hello\n" ++
-      "BWF_PORT=8080 ../bwf/scripts/bwf dev</code></pre>\n" ++
-      "<p>Open <code>http://127.0.0.1:8080/</code> after the server logs <code>server.listening</code>. Replace the contents of <code>routes/get.bend</code> with this action:</p>\n" ++
+      "<pre><code data-language=\"shell\">bwf new hello\ncd hello\nbwf doctor\nbwf dev</code></pre>\n<p>Open the displayed URL. BWF tries ports starting at 18088 and keeps the same URL across saves. To require a specific port, use <code>bwf dev --port 8080</code>. Replace the contents of <code>routes/get.bend</code> with this action.</p>" ++
       "<pre><code data-language=\"bend\">import Base\n" ++
       "import bend-web-framework@0.1.1.0/Controller.bend as Controller\n" ++
       "import bend-web-framework@0.1.1.0/Html.bend as Html\n" ++
@@ -38,47 +20,37 @@ def installation_en() -> Book.Chapter:
       "  do IO&lt;GenApi.HomeResponse&gt;:\n" ++
       "    return GenApi.Home200{&lt;h1&gt;Hello, Bend!&lt;/h1&gt;}</code></pre>\n" ++
       "<p>Save and reload to see the new heading. The <code>GET /</code> operation in <code>openapi.yaml</code> points BWF to <code>routes/get.bend</code>. <code>GenApi.Home200</code> returns the page content, and <code>routes/layout.bend</code> supplies the shared layout.</p>"}},
+    Book.Section{"startup", "Server startup", Html.Trusted{
+      "<p>The starter imports <code>./Env.bend</code> and <code>./Gen/Routes.bend</code> in <code>main.bend</code>. The <code>app</code> function dispatches requests. The entry point reads the port and starts the server.</p>" ++
+      "<pre><code data-language=\"bend\">def app(config: Controller.Config, request: Http.Request) -&gt; IO(Http.Response):\n  GenRoutes.dispatch(config, request)\n\ndef main() -&gt; IO(Unit):\n  do IO&lt;Unit&gt;:\n    port : U32 &lt;- Env.port(\"BWF_PORT\", 18088)\n    config : Controller.Config = Controller.Config{\"\", \"/\", False{}}\n    Server.serve_with(~Controller.Config, ~app, config, \"127.0.0.1\", port)</code></pre>" ++
+      "<p>During development, BWF reserves a port and passes it in <code>BWF_PORT</code>. For the standalone binary, <code>Env.port</code> defaults to 18088 if the variable is absent and rejects values outside 1–65535.</p>"}},
+    Book.Section{"migrate-project", "Migrate an existing project", Html.Trusted{
+      "<p>If your project still uses <code>import Bwf.Controller as Controller</code>, back up your files and review the proposed changes before applying them.</p>" ++
+      "<pre><code data-language=\"shell\">bwf migrate-project\nbwf migrate-project --apply\nbwf check\nbwf dev</code></pre>" ++
+      "<p>The migration updates recognized imports and records the version in <code>.bwf-project</code>. It preserves your aliases and startup code. Use <code>{@Htmx.assets()}</code> in the layout to insert the HTML assets. BWF regenerates <code>Gen/</code> during checking. The separate <code>bwf migrate</code> command applies SQL migrations.</p>"}},
     Book.Section{"dev-server", "Start the Journal reference app", Html.Trusted{
       "<p>From the BWF repository root, start the Journal reference app under <code>examples/canonical/</code>.</p>\n" ++
-      "<pre><code data-language=\"shell\">scripts/bwf dev</code></pre>\n" ++
-      "<p>On first run, <code>bwf dev</code> initializes a local PostgreSQL cluster in <code>.bwf/postgres</code>, applies migrations, builds assets, compiles the app, and starts listening on <code>http://127.0.0.1:18088</code>.</p>\n" ++
+      "<pre><code data-language=\"shell\">cd examples/canonical\nnpm ci\nbwf dev</code></pre>\n" ++
+      "<p>On first run, <code>bwf dev</code> initializes a local PostgreSQL cluster in <code>.bwf/postgres</code>, applies migrations, builds assets, compiles the app, and prints the local URL.</p>\n" ++
       "<p>Next: build the app yourself step by step in <a href=\"/chapitres/journal\">Your First Project</a>, or read <a href=\"/chapitres/architecture\">Architecture</a> for an overview of how all layers fit together.</p>"}},
     Book.Section{"troubleshooting", "Troubleshooting", Html.Trusted{
       "<h3><code>initdb</code> or <code>pg_ctl</code> not found</h3>\n" ++
       "<p>Having the <code>psql</code> client is not enough: BWF needs the PostgreSQL server binaries. Point <code>BWF_PG_BIN</code> to their directory:</p>\n" ++
       "<pre><code data-language=\"shell\">export BWF_PG_BIN=\"$(pg_config --bindir)\"\n" ++
-      "scripts/bwf check</code></pre>\n" ++
+      "bwf check</code></pre>\n" ++
       "<h3>PostgreSQL major version mismatch on <code>.bwf/postgres</code></h3>\n" ++
       "<p>Check <code>.bwf/postgres/PG_VERSION</code> against <code>pg_config --version</code>. Either select the matching PostgreSQL binary via <code>BWF_PG_BIN</code> or remove <code>.bwf/postgres</code> to reinitialize a fresh local cluster.</p>"}}
   ]}
 
 def installation_fr() -> Book.Chapter:
   Book.Chapter{Api.ChapterSlugSegment{"installation", Unit{}}, "Installer BWF",
-    "Installer le compilateur Bend, les outils serveur PostgreSQL et les dépendances Node, puis lancer un premier serveur.", [
+    "Installez la commande bwf et démarrez un projet sans PostgreSQL.", [
     Book.Section{"prerequisites", "Prérequis", Html.Trusted{
-      "<p>BWF compile les applications Bend vers Bun (boucle de développement rapide) ou vers un binaire natif autonome via clang, et utilise PostgreSQL à la fois à l’exécution et à la compilation pour vérifier les requêtes Typed SQL.</p>\n" ++
-      "<p>Installez les outils suivants :</p>\n" ++
-      "<table><thead><tr><th scope=\"col\">Outil</th><th scope=\"col\">Rôle</th></tr></thead><tbody>\n" ++
-      "<tr><td><code>bun</code></td><td>Exécute le serveur de développement et la cible JS</td></tr>\n" ++
-      "<tr><td><code>clang</code>, <code>libpq</code>, <code>OpenSSL 3</code>, <code>libyaml</code> (avec en-têtes)</td><td>Compile les binaires natifs et les effets FFI</td></tr>\n" ++
-      "<tr><td>Outils serveur PostgreSQL (<code>initdb</code>, <code>pg_ctl</code>, <code>pg_config</code>)</td><td>Base locale de développement et vérification Typed SQL à la compilation</td></tr>\n" ++
-      "<tr><td>Node.js 20+ et <code>npm</code></td><td>Compile Tailwind CSS et les scripts navigateur</td></tr>\n" ++
-      "</tbody></table>\n" ++
-      "<p>Vérifiez votre environnement depuis la racine du dépôt :</p>\n" ++
-      "<pre><code data-language=\"shell\">bun --version\n" ++
-      "clang --version\n" ++
-      "pg_config --version\n" ++
-      "node --version</code></pre>"}},
-    Book.Section{"setup", "Installer les dépendances et le compilateur", Html.Trusted{
-      "<p>Depuis la racine du dépôt BWF, installez les paquets npm figés et la version supportée de Bend :</p>\n" ++
-      "<pre><code data-language=\"shell\">npm ci\n" ++
-      "scripts/bwf install-compiler</code></pre>"}},
-    Book.Section{"first-server", "Lancer un projet de départ", Html.Trusted{
-      "<p>Depuis la racine du dépôt BWF, créez un projet voisin et démarrez son serveur de développement. Le projet de départ sert sa page d’accueil sans PostgreSQL.</p>\n" ++
-      "<pre><code data-language=\"shell\">scripts/bwf new ../bonjour\n" ++
-      "cd ../bonjour\n" ++
-      "BWF_PORT=8080 ../bwf/scripts/bwf dev</code></pre>\n" ++
-      "<p>Après le message <code>server.listening</code>, ouvrez <code>http://127.0.0.1:8080/</code>. Remplacez le contenu de <code>routes/get.bend</code> par cette action :</p>\n" ++
+      "<p>La distribution pour macOS et Linux fournit Bend, Bun, libyaml et les outils de compilation de la première page. Installez Clang pour la cible native. Ajoutez les outils serveur PostgreSQL si le projet contient des migrations SQL.</p>"}},
+    Book.Section{"setup", "Installer une version locale", Html.Trusted{
+      "<p>Pour construire la commande depuis le dépôt du framework, installez Python 3, Node.js 22.12 ou ultérieur avec npm, Bun 1.4.1, Clang et les fichiers de développement de libyaml. Ajoutez <code>~/.local/bin</code> au <code>PATH</code> si nécessaire.</p><pre><code data-language=\"shell\">./scripts/setup\nbwf --version</code></pre>"}},
+    Book.Section{"first-server", "Démarrer un projet", Html.Trusted{
+      "<pre><code data-language=\"shell\">bwf new bonjour\ncd bonjour\nbwf doctor\nbwf dev</code></pre>\n<p>Ouvrez l’URL affichée. BWF essaie les ports à partir de 18088 et conserve la même URL à chaque sauvegarde. Pour imposer un port, utilisez <code>bwf dev --port 8080</code>. Remplacez le contenu de <code>routes/get.bend</code> par cette action.</p>" ++
       "<pre><code data-language=\"bend\">import Base\n" ++
       "import bend-web-framework@0.1.1.0/Controller.bend as Controller\n" ++
       "import bend-web-framework@0.1.1.0/Html.bend as Html\n" ++
@@ -87,16 +59,24 @@ def installation_fr() -> Book.Chapter:
       "  do IO&lt;GenApi.HomeResponse&gt;:\n" ++
       "    return GenApi.Home200{&lt;h1&gt;Bonjour Bend !&lt;/h1&gt;}</code></pre>\n" ++
       "<p>Enregistrez et rechargez la page pour voir le nouveau titre. L’opération <code>GET /</code> dans <code>openapi.yaml</code> indique à BWF d’utiliser <code>routes/get.bend</code>. <code>GenApi.Home200</code> renvoie le contenu de la page, et <code>routes/layout.bend</code> fournit le layout commun.</p>"}},
+    Book.Section{"startup", "Démarrage du serveur", Html.Trusted{
+      "<p>Le projet généré importe <code>./Env.bend</code> et <code>./Gen/Routes.bend</code> dans <code>main.bend</code>. La fonction <code>app</code> transmet chaque requête au routeur. Le point d’entrée lit le port et lance le serveur.</p>" ++
+      "<pre><code data-language=\"bend\">def app(config: Controller.Config, request: Http.Request) -&gt; IO(Http.Response):\n  GenRoutes.dispatch(config, request)\n\ndef main() -&gt; IO(Unit):\n  do IO&lt;Unit&gt;:\n    port : U32 &lt;- Env.port(\"BWF_PORT\", 18088)\n    config : Controller.Config = Controller.Config{\"\", \"/\", False{}}\n    Server.serve_with(~Controller.Config, ~app, config, \"127.0.0.1\", port)</code></pre>" ++
+      "<p>En développement, BWF réserve le port et le transmet dans <code>BWF_PORT</code>. Pour le binaire autonome, <code>Env.port</code> utilise 18088 si la variable est absente et refuse les valeurs hors de la plage 1 à 65535.</p>"}},
+    Book.Section{"migrate-project", "Migrer un projet existant", Html.Trusted{
+      "<p>Si votre projet utilise encore <code>import Bwf.Controller as Controller</code>, sauvegardez vos fichiers et examinez les changements proposés avant de les appliquer.</p>" ++
+      "<pre><code data-language=\"shell\">bwf migrate-project\nbwf migrate-project --apply\nbwf check\nbwf dev</code></pre>" ++
+      "<p>La migration met à jour les imports reconnus et inscrit la version dans <code>.bwf-project</code>. Elle conserve vos alias et votre code de démarrage. Dans le layout, utilisez <code>{@Htmx.assets()}</code> pour insérer les ressources HTML. BWF régénère <code>Gen/</code> lors de la vérification. La commande <code>bwf migrate</code> concerne les migrations SQL.</p>"}},
     Book.Section{"dev-server", "Démarrer l’application de référence Journal", Html.Trusted{
       "<p>Depuis la racine du dépôt BWF, démarrez l’application de référence Journal qui se trouve dans <code>examples/canonical/</code>.</p>\n" ++
-      "<pre><code data-language=\"shell\">scripts/bwf dev</code></pre>\n" ++
-      "<p>Au premier lancement, <code>bwf dev</code> crée un cluster PostgreSQL local dans <code>.bwf/postgres</code>, applique les migrations, compile les assets et le serveur, puis écoute sur <code>http://127.0.0.1:18088</code>.</p>\n" ++
+      "<pre><code data-language=\"shell\">cd examples/canonical\nnpm ci\nbwf dev</code></pre>\n" ++
+      "<p>Au premier lancement, <code>bwf dev</code> crée un cluster PostgreSQL local dans <code>.bwf/postgres</code>, applique les migrations, compile les assets et le serveur, puis affiche l’URL locale.</p>\n" ++
       "<p>Suite : construisez l’application étape par étape dans <a href=\"/fr/chapitres/journal\">Votre premier projet</a>, ou lisez <a href=\"/fr/chapitres/architecture\">Architecture</a> pour la vue d’ensemble.</p>"}},
     Book.Section{"troubleshooting", "Dépannage", Html.Trusted{
       "<h3><code>initdb</code> ou <code>pg_ctl</code> introuvable</h3>\n" ++
       "<p>Le client <code>psql</code> seul ne suffit pas : BWF a besoin des exécutables serveur PostgreSQL. Indiquez leur dossier avec <code>BWF_PG_BIN</code> :</p>\n" ++
       "<pre><code data-language=\"shell\">export BWF_PG_BIN=\"$(pg_config --bindir)\"\n" ++
-      "scripts/bwf check</code></pre>\n" ++
+      "bwf check</code></pre>\n" ++
       "<h3>Incompatibilité de version majeure sur <code>.bwf/postgres</code></h3>\n" ++
       "<p>Comparez <code>.bwf/postgres/PG_VERSION</code> à <code>pg_config --version</code>. Sélectionnez la version correspondante via <code>BWF_PG_BIN</code> ou supprimez <code>.bwf/postgres</code> pour repartir sur une base locale neuve.</p>"}}
   ]}
@@ -159,12 +139,12 @@ def architecture_en() -> Book.Chapter:
       "</tbody></table>"}},
     Book.Section{"cli", "Essential CLI Commands", Html.Trusted{
       "<table><thead><tr><th scope=\"col\">Command</th><th scope=\"col\">Description</th></tr></thead><tbody>\n" ++
-      "<tr><td><code>scripts/bwf dev</code></td><td>Start local PostgreSQL, apply migrations, build assets, and run dev server with reload</td></tr>\n" ++
-      "<tr><td><code>scripts/bwf sync</code></td><td>Scaffold missing <code>routes/.../&lt;verb&gt;.bend</code> files from <code>openapi.yaml</code> with typed <code>action</code> bindings and warn on orphan verb files</td></tr>\n" ++
-      "<tr><td><code>scripts/bwf check</code></td><td>Stage OpenAPI, routes, inline HTML, i18n, and Typed SQL, then typecheck without writing a binary</td></tr>\n" ++
-      "<tr><td><code>scripts/bwf build</code></td><td>Compile production binary (default <code>build/app</code>) and prepare <code>static/</code> assets</td></tr>\n" ++
-      "<tr><td><code>scripts/bwf migrate</code></td><td>Apply pending SQL migrations and install Auto Refresh triggers on <code>DATABASE_URL</code></td></tr>\n" ++
-      "<tr><td><code>scripts/bwf test</code></td><td>Run the framework and application test suites</td></tr>\n" ++
+      "<tr><td><code>bwf dev</code></td><td>Start the development server with hot reload and prepare PostgreSQL when required</td></tr>\n" ++
+      "<tr><td><code>bwf sync</code></td><td>Scaffold missing <code>routes/.../&lt;verb&gt;.bend</code> files from <code>openapi.yaml</code> with typed <code>action</code> bindings and warn on orphan verb files</td></tr>\n" ++
+      "<tr><td><code>bwf check</code></td><td>Stage OpenAPI, routes, inline HTML, i18n, and Typed SQL, then typecheck without writing a binary</td></tr>\n" ++
+      "<tr><td><code>bwf build</code></td><td>Compile production binary (default <code>build/app</code>) and prepare <code>static/</code> assets</td></tr>\n" ++
+      "<tr><td><code>bwf migrate</code></td><td>Apply pending SQL migrations and install Auto Refresh triggers on <code>DATABASE_URL</code></td></tr>\n" ++
+      "<tr><td><code>bwf test</code></td><td>Run the application test entry point in <code>tests/main.bend</code></td></tr>\n" ++
       "</tbody></table>"}}
   ]}
 
@@ -226,11 +206,11 @@ def architecture_fr() -> Book.Chapter:
       "</tbody></table>"}},
     Book.Section{"cli", "Commandes CLI essentielles", Html.Trusted{
       "<table><thead><tr><th scope=\"col\">Commande</th><th scope=\"col\">Rôle</th></tr></thead><tbody>\n" ++
-      "<tr><td><code>scripts/bwf dev</code></td><td>Démarre PostgreSQL en local, applique les migrations, compile les assets et lance le serveur de dev</td></tr>\n" ++
-      "<tr><td><code>scripts/bwf sync</code></td><td>Crée les squelettes manquants dans <code>routes/.../&lt;verbe&gt;.bend</code> depuis <code>openapi.yaml</code> avec la signature typée de <code>action</code> et signale les fichiers verbe orphelins</td></tr>\n" ++
-      "<tr><td><code>scripts/bwf check</code></td><td>Prépare OpenAPI, routes, HTML en ligne, i18n et Typed SQL puis vérifie les types sans produire de binaire</td></tr>\n" ++
-      "<tr><td><code>scripts/bwf build</code></td><td>Compile le binaire de production (par défaut <code>build/app</code>) et prépare <code>static/</code></td></tr>\n" ++
-      "<tr><td><code>scripts/bwf migrate</code></td><td>Applique les migrations SQL en attente et installe les triggers Auto Refresh sur <code>DATABASE_URL</code></td></tr>\n" ++
-      "<tr><td><code>scripts/bwf test</code></td><td>Lance les suites de tests du framework et de l’application</td></tr>\n" ++
+      "<tr><td><code>bwf dev</code></td><td>Démarre le serveur avec rechargement à chaud et prépare PostgreSQL si nécessaire</td></tr>\n" ++
+      "<tr><td><code>bwf sync</code></td><td>Crée les squelettes manquants dans <code>routes/.../&lt;verbe&gt;.bend</code> depuis <code>openapi.yaml</code> avec la signature typée de <code>action</code> et signale les fichiers verbe orphelins</td></tr>\n" ++
+      "<tr><td><code>bwf check</code></td><td>Prépare OpenAPI, routes, HTML en ligne, i18n et Typed SQL puis vérifie les types sans produire de binaire</td></tr>\n" ++
+      "<tr><td><code>bwf build</code></td><td>Compile le binaire de production (par défaut <code>build/app</code>) et prépare <code>static/</code></td></tr>\n" ++
+      "<tr><td><code>bwf migrate</code></td><td>Applique les migrations SQL en attente et installe les triggers Auto Refresh sur <code>DATABASE_URL</code></td></tr>\n" ++
+      "<tr><td><code>bwf test</code></td><td>Exécute les tests de l’application dans <code>tests/main.bend</code></td></tr>\n" ++
       "</tbody></table>"}}
   ]}

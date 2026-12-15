@@ -10,16 +10,15 @@ def deployment_en() -> Book.Chapter:
       "<p>A BWF production deployment consists of three independent artifacts that must match the same release: the compiled native executable (<code>build/app</code>), the matching <code>static/</code> directory, and a PostgreSQL database migrated up to that release’s schema.</p>\n" ++
       "<p>Runtime configuration (<code>DATABASE_URL</code>, <code>BWF_PUBLIC_ORIGIN</code>) is supplied through environment variables so the exact same tested binary can be promoted across staging and production.</p>"}},
     Book.Section{"build", "Building the Release Binary", Html.Trusted{
-      "<p>From the repository root with build dependencies installed:</p>\n" ++
-      "<pre><code data-language=\"shell\">npm ci\n" ++
-      "scripts/bwf build --target native\n" ++
+      "<p>From the application root with Clang installed, build the binary and check the public assets.</p>\n" ++
+      "<pre><code data-language=\"shell\">bwf build --target native\n" ++
       "test -x build/app\n" ++
-      "test -f static/app.css</code></pre>\n" ++
+      "test -d static</code></pre>\n" ++
       "<p>Package <code>build/app</code> together with <code>static/</code> and your <code>Migrations/</code> directory. Always start <code>./build/app</code> from the directory containing <code>static/</code> so <code>/static/...</code> resolves cleanly.</p>"}},
     Book.Section{"env", "Environment, HTTPS & Reverse Proxy", Html.Trusted{
       "<p>1. Apply migrations before starting the new binary:</p>\n" ++
       "<pre><code data-language=\"shell\">export DATABASE_URL=\"postgres://user:pass@db.internal:5432/myapp\"\n" ++
-      "scripts/bwf migrate</code></pre>\n" ++
+      "bwf migrate</code></pre>\n" ++
       "<p>2. Configure production HTTPS settings:</p>\n" ++
       "<table><thead><tr><th scope=\"col\">Setting</th><th scope=\"col\">Production requirement</th></tr></thead><tbody>\n" ++
       "<tr><td><code>DATABASE_URL</code></td><td>PostgreSQL connection string for the migrated runtime database</td></tr>\n" ++
@@ -48,16 +47,15 @@ def deployment_fr() -> Book.Chapter:
       "<p>Un déploiement BWF en production repose sur trois éléments indépendants qui doivent correspondre à la même version : le binaire natif compilé (<code>build/app</code>), le dossier <code>static/</code> produit lors du même build, et une base PostgreSQL migrée au schéma de cette version.</p>\n" ++
       "<p>La configuration d’exécution (<code>DATABASE_URL</code>, <code>BWF_PUBLIC_ORIGIN</code>) passe par l’environnement afin qu’un même binaire testé puisse être promu de staging en production.</p>"}},
     Book.Section{"build", "Compiler le binaire de production", Html.Trusted{
-      "<p>Depuis la racine du dépôt avec les dépendances installées :</p>\n" ++
-      "<pre><code data-language=\"shell\">npm ci\n" ++
-      "scripts/bwf build --target native\n" ++
+      "<p>Depuis la racine du projet, avec Clang installé, compilez le binaire et vérifiez les fichiers publics.</p>\n" ++
+      "<pre><code data-language=\"shell\">bwf build --target native\n" ++
       "test -x build/app\n" ++
-      "test -f static/app.css</code></pre>\n" ++
+      "test -d static</code></pre>\n" ++
       "<p>Livrez <code>build/app</code> accompagné de <code>static/</code> et de <code>Migrations/</code>. Lancez toujours <code>./build/app</code> depuis le dossier contenant <code>static/</code> pour que <code>/static/...</code> soit servi correctement.</p>"}},
     Book.Section{"env", "Environnement, HTTPS et reverse proxy", Html.Trusted{
       "<p>1. Appliquez les migrations avant de démarrer le nouveau binaire :</p>\n" ++
       "<pre><code data-language=\"shell\">export DATABASE_URL=\"postgres://user:pass@db.internal:5432/myapp\"\n" ++
-      "scripts/bwf migrate</code></pre>\n" ++
+      "bwf migrate</code></pre>\n" ++
       "<p>2. Configurez les paramètres HTTPS de production :</p>\n" ++
       "<table><thead><tr><th scope=\"col\">Paramètre</th><th scope=\"col\">Exigence en production</th></tr></thead><tbody>\n" ++
       "<tr><td><code>DATABASE_URL</code></td><td>Chaîne de connexion PostgreSQL vers la base migrée</td></tr>\n" ++
@@ -86,7 +84,7 @@ def troubleshooting_en() -> Book.Chapter:
       "<h3><code>initdb</code> or <code>pg_ctl</code> not found during <code>bwf check</code></h3>\n" ++
       "<p>Typed SQL starts a disposable PostgreSQL instance at compile time and needs server binaries (not just <code>psql</code>):</p>\n" ++
       "<pre><code data-language=\"shell\">export BWF_PG_BIN=\"$(pg_config --bindir)\"\n" ++
-      "scripts/bwf check</code></pre>\n" ++
+      "bwf check</code></pre>\n" ++
       "<h3>Local cluster fails to start (<code>.bwf/postgres</code>)</h3>\n" ++
       "<p>Compare <code>.bwf/postgres/PG_VERSION</code> with <code>pg_config --version</code>. Point <code>BWF_PG_BIN</code> to the matching PostgreSQL installation or delete <code>.bwf/postgres</code> to reinitialize a fresh dev database.</p>\n" ++
       "<h3>Typed SQL reports unknown column or missing field</h3>\n" ++
@@ -119,7 +117,7 @@ def troubleshooting_fr() -> Book.Chapter:
       "<h3><code>initdb</code> ou <code>pg_ctl</code> introuvable pendant <code>bwf check</code></h3>\n" ++
       "<p>Typed SQL lance une instance PostgreSQL temporaire à la compilation et a besoin des exécutables serveur (pas seulement <code>psql</code>) :</p>\n" ++
       "<pre><code data-language=\"shell\">export BWF_PG_BIN=\"$(pg_config --bindir)\"\n" ++
-      "scripts/bwf check</code></pre>\n" ++
+      "bwf check</code></pre>\n" ++
       "<h3>Le cluster local <code>.bwf/postgres</code> refuse de démarrer</h3>\n" ++
       "<p>Comparez <code>.bwf/postgres/PG_VERSION</code> à <code>pg_config --version</code>. Sélectionnez la version correspondante avec <code>BWF_PG_BIN</code> ou supprimez <code>.bwf/postgres</code> pour repartir d’une base locale neuve.</p>\n" ++
       "<h3>Typed SQL signale une colonne inconnue ou un champ manquant</h3>\n" ++

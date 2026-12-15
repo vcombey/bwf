@@ -1,0 +1,82 @@
+#!/bin/sh
+# Release installer and version selector embedded in the standalone bwf launcher.
+set -eu
+home=${BWF_HOME:-"$HOME/.bwf"}
+bin=${BWF_BIN:-"$HOME/.local/bin"}
+releases=https://github.com/vcombey/bwf/releases
+fail() { printf 'BWF: %s\n' "$*" >&2; exit 1; }
+valid() { case $1 in ''|*[!0-9.]*) return 1;; esac; printf '%s\n' "$1" | grep -Eq '^[0-9]+(\.[0-9]+){3}$'; }
+download() {
+    [ "${BWF_OFFLINE:-0}" != 1 ] || fail "Offline. Install the required version before disconnecting."
+    curl -fsSL --proto '=https' --proto-redir '=https' --retry 2 "$1" -o "$2"
+}
+ensure() {
+    valid "$version" || fail 'Expected an exact four-part BWF version.'
+    dest="$home/versions/$version"
+    if [ -x "$dest/scripts/bwf" ] && [ -x "$dest/runtime/bwf" ]; then return 0; fi
+    [ ! -e "$dest" ] || fail "Incomplete installation at $dest. Move it aside and retry."
+    case $(uname -s)/$(uname -m) in
+        Darwin/arm64) platform=darwin-arm64 ;;
+        Darwin/x86_64) platform=darwin-x64 ;;
+        Linux/aarch64|Linux/arm64) platform=linux-arm64 ;;
+        Linux/x86_64) platform=linux-x64 ;;
+        *) fail 'Unsupported platform.' ;;
+    esac
+    name=bwf-$version-$platform.tar.gz
+    mkdir -p "$home/versions"
+    tmp=$(mktemp -d "$home/versions/.install.XXXXXXXX")
+    trap 'find "$tmp" -depth -delete' EXIT
+    trap 'exit 1' INT TERM HUP
+    if [ -z "$archive" ]; then
+        echo "Installing BWF $version ($platform) ..." >&2
+        archive="$tmp/$name"
+        download "$releases/download/cli-v$version/$name.sha256" "$archive.sha256"
+        download "$releases/download/cli-v$version/$name" "$archive"
+    fi
+    [ "${archive##*/}" = "$name" ] || fail "Expected $name"
+    if command -v sha256sum >/dev/null; then actual=$(sha256sum < "$archive"); else actual=$(shasum -a 256 < "$archive"); fi
+    [ "${actual%% *}" = "$(awk 'NR==1{print $1}' "$archive.sha256")" ] || fail "Checksum mismatch for $name"
+    mkdir "$tmp/$version"
+    tar -xzf "$archive" -C "$tmp/$version"
+    [ -x "$tmp/$version/scripts/bwf" ] && [ -x "$tmp/$version/runtime/bwf" ] || fail "Incomplete release"
+    mv "$tmp/$version" "$home/versions/" 2>/dev/null || [ -x "$dest/runtime/bwf" ] || fail "Cannot install $version"
+    find "$tmp" -depth -delete
+    trap - EXIT INT TERM HUP
+}
+archive=
+case ${1:-} in
+    --launch)
+        version=$2; shift 2
+        case ${1:-} in
+            new|self-update|upgrade|migrate-project) ;;
+            *)
+                dir=$(pwd -P)
+                while [ "$dir" != / ]; do
+                    if [ -f "$dir/.bwf-project" ]; then
+                        if grep -q '^version=' "$dir/.bwf-project"; then
+                            version=$(sed -n 's/^version=//p' "$dir/.bwf-project")
+                        fi
+                        break
+                    fi
+                    dir=${dir%/*}; dir=${dir:-/}
+                done ;;
+        esac
+        ensure
+        exec "$dest/scripts/bwf" "$@" ;;
+    --cache) version=$2; ensure; exit ;;
+    --archive) archive=$2; version=$3 ;;
+    '') [ "${BWF_OFFLINE:-0}" != 1 ] || fail "Offline. Supply the local archive."
+        version=$(curl -fsSL --proto '=https' "$releases/latest/download/cli-version") ;;
+    *) version=$1 ;;
+esac
+ensure
+mkdir -p "$bin"
+if [ -e "$bin/bwf" ] || [ -L "$bin/bwf" ]; then
+    [ -f "$home/launcher" ] && [ "$bin/bwf" -ef "$home/launcher" ] || fail "Refusing to replace $bin/bwf"
+fi
+# Only replace a launcher that this installation owns.
+ln -s "$dest/runtime/bwf" "$home/.launcher.$$"
+mv -f "$home/.launcher.$$" "$home/launcher"
+if [ ! -L "$bin/bwf" ]; then ln -s "$home/launcher" "$bin/bwf"; fi
+printf 'Installed BWF %s at %s/bwf\n' "$version" "$bin"
+case :$PATH: in *:"$bin":*) ;; *) printf 'Add %s to PATH to run bwf by name.\n' "$bin" ;; esac

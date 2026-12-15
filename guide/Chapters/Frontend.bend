@@ -13,7 +13,7 @@ def auto_refresh_en() -> Book.Chapter:
       "<ol>\n" ++
       "<li><strong>Initial GET:</strong> the controller wraps its read/render in <code>Live.autoRefreshWith</code>, declaring which tables and predicate control refreshes. BWF stores the request, session identity, filter, and HTML fingerprint.</li>\n" ++
       "<li><strong>WebSocket attach:</strong> the browser script (<code>AutoRefresh.assets()</code>) connects to <code>/_bwf/live</code> and presents the subscription ID and fingerprint. If a watched table changed between the GET and attach, BWF runs a catch-up render.</li>\n" ++
-      "<li><strong>PostgreSQL commit:</strong> triggers installed by <code>scripts/bwf migrate</code> record row changes into <code>bwf_runtime.change_notifications</code> inside the transaction and emit <code>NOTIFY</code> on commit (rolled-back transactions never fire).</li>\n" ++
+      "<li><strong>PostgreSQL commit:</strong> triggers installed by <code>bwf migrate</code> record row changes into <code>bwf_runtime.change_notifications</code> inside the transaction and emit <code>NOTIFY</code> on commit (rolled-back transactions never fire).</li>\n" ++
       "<li><strong>Typed predicate check:</strong> BWF invokes your filter with typed before/after rows. If it returns <code>False{}</code>, the controller skips reloading and returns <code>*Unchanged{}</code>.</li>\n" ++
       "<li><strong>DOM patch:</strong> if the re-rendered HTML fingerprint changed, BWF pushes the new HTML over WebSocket and <code>morphdom</code> patches the DOM in place.</li>\n" ++
       "</ol>"}},
@@ -90,7 +90,7 @@ def auto_refresh_fr() -> Book.Chapter:
       "<ol>\n" ++
       "<li><strong>Premier GET :</strong> le contrôleur enveloppe sa lecture et son rendu dans <code>Live.autoRefreshWith</code> en déclarant les tables et le prédicat à surveiller. BWF mémorise la requête, l’identité de session, le filtre et l’empreinte du HTML.</li>\n" ++
       "<li><strong>Rattachement WebSocket :</strong> le script client (<code>AutoRefresh.assets()</code>) se connecte à <code>/_bwf/live</code> avec l’identifiant d’abonnement et l’empreinte. Si une table a changé entre le GET et la connexion, BWF effectue un rendu de rattrapage.</li>\n" ++
-      "<li><strong>Commit PostgreSQL :</strong> les triggers installés par <code>scripts/bwf migrate</code> enregistrent les lignes modifiées dans <code>bwf_runtime.change_notifications</code> au sein de la transaction et émettent <code>NOTIFY</code> au commit (un rollback ne déclenche rien).</li>\n" ++
+      "<li><strong>Commit PostgreSQL :</strong> les triggers installés par <code>bwf migrate</code> enregistrent les lignes modifiées dans <code>bwf_runtime.change_notifications</code> au sein de la transaction et émettent <code>NOTIFY</code> au commit (un rollback ne déclenche rien).</li>\n" ++
       "<li><strong>Évaluation du prédicat typé :</strong> BWF appelle votre filtre avec les lignes avant/après typées. S’il renvoie <code>False{}</code>, le contrôleur évite toute relecture et renvoie <code>*Unchanged{}</code>.</li>\n" ++
       "<li><strong>Patch DOM :</strong> si l’empreinte du nouveau HTML a changé, BWF l’envoie sur la WebSocket et <code>morphdom</code> met à jour le DOM sur place.</li>\n" ++
       "</ol>"}},
@@ -355,7 +355,7 @@ def assets_en() -> Book.Chapter:
       "<pre><code data-language=\"css\">@import \"tailwindcss\";\n" ++
       "@source \"../routes\";\n" ++
       "@source \"../main.bend\";</code></pre>\n" ++
-      "<p>Running <code>scripts/bwf dev</code> or <code>scripts/bwf build</code> compiles <code>tailwind/app.css</code> into <code>static/app.css</code> and copies framework browser modules. Never edit generated files in <code>static/app.css</code> directly, as the next build overwrites them.</p>"}},
+      "<p>Running <code>bwf dev</code> or <code>bwf build</code> compiles <code>tailwind/app.css</code> into <code>static/app.css</code> and copies framework browser modules. Never edit generated files in <code>static/app.css</code> directly, as the next build overwrites them.</p>"}},
     Book.Section{"caching", "Caching & Deployment", Html.Trusted{
       "<p>The built-in static server sends <code>Cache-Control: max-age=0</code> and does not automatically add content hashes to filenames. When deploying behind a CDN or reverse proxy with long-lived caching, use versioned filenames (e.g. <code>Static.asset_path(\"site.v2.css\")</code>) and always ship the matching <code>static/</code> directory alongside your compiled binary.</p>"}},
     Book.Section{"troubleshooting", "Troubleshooting", Html.Trusted{
@@ -389,7 +389,7 @@ def assets_fr() -> Book.Chapter:
       "<pre><code data-language=\"css\">@import \"tailwindcss\";\n" ++
       "@source \"../routes\";\n" ++
       "@source \"../main.bend\";</code></pre>\n" ++
-      "<p><code>scripts/bwf dev</code> et <code>scripts/bwf build</code> compilent <code>tailwind/app.css</code> vers <code>static/app.css</code> et préparent les modules navigateur du framework. Ne modifiez pas directement <code>static/app.css</code>, car la prochaine compilation l’écrasera.</p>"}},
+      "<p><code>bwf dev</code> et <code>bwf build</code> compilent <code>tailwind/app.css</code> vers <code>static/app.css</code> et préparent les modules navigateur du framework. Ne modifiez pas directement <code>static/app.css</code>, car la prochaine compilation l’écrasera.</p>"}},
     Book.Section{"caching", "Cache et déploiement", Html.Trusted{
       "<p>Le serveur intégré envoie <code>Cache-Control: max-age=0</code> et n’ajoute pas d’empreinte automatique aux noms de fichiers. Derrière un CDN ou un reverse proxy à cache long, versionnez vos noms de fichiers (ex. <code>Static.asset_path(\"site.v2.css\")</code>) et déployez toujours le dossier <code>static/</code> correspondant avec le binaire.</p>"}},
     Book.Section{"troubleshooting", "Dépannage", Html.Trusted{

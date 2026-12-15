@@ -63,9 +63,8 @@ def install_module(+root: String, +scratch: String, +destination: String, +name:
           List.append(&2, String, options, ["-o", temporary])))
         Host.command("mv", ["-f", "--", temporary, object]))
 
-def bundle(+root: String, +entry: String, +output: String, headers: String) -> IO(Unit):
-  +scratch = Host.parent(entry)
-  do IO<Unit>:
+def compile_module(+root: String, scratch: String, output: String, headers: String) -> IO(String):
+  do IO<String>:
     version : String <- Host.run("clang", ["--version"])
     os : String <- Host.run("uname", ["-s"])
     arch : String <- Host.run("uname", ["-m"])
@@ -77,6 +76,25 @@ def bundle(+root: String, +entry: String, +output: String, headers: String) -> I
     hash : String <- Hash.digest(String.join([version, arch, sdk, deployment, String.join(options, "\n"), manifest], "\n"), 20n)
     +name : String = "bwf-effects-" ++ hash ++ ".node"
     install_module(root, scratch, Host.parent(output), name, options)
+    return name
+
+def module_name(+root: String, +output: String, +scratch: String, headers: String) -> IO(String):
+  do IO<String>:
+    +module_path : String = root ++ "/runtime/effects.node"
+    packaged : Bool <- Host.is_file(module_path)
+    selecting(String, packaged, _ =>
+      do IO<String>:
+        digest : String <- Hash.file(module_path)
+        +name : String = "bwf-effects-" ++ String.take(digest,20n) ++ ".node"
+        +dest : String = Host.parent(output) ++ "/" ++ name
+        Host.command("cp", [module_path, scratch ++ "/" ++ name])
+        Host.command("mv", ["-f", "--", scratch ++ "/" ++ name, dest])
+        return name, _ => compile_module(root,scratch,output,headers))
+
+def bundle(+root: String, +entry: String, +output: String, headers: String) -> IO(Unit):
+  +scratch = Host.parent(entry)
+  do IO<Unit>:
+    name : String <- module_name(root,output,scratch,headers)
     runtime : String <- Host.read(root ++ "/scripts/bun/runtime.js")
     +prefix : String = scratch ++ "/runtime-prefix.js"
     +script : String = scratch ++ "/with-effects.js"

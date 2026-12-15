@@ -9,16 +9,99 @@ while [ -L "$launcher" ]; do
     esac
 done
 root=$(CDPATH= cd -- "$(dirname -- "$launcher")/.." && pwd -P)
-. "$root/scripts/bwf-preflight"
-if [ "${1:-}" = new ]; then
-    shift
-    bwf_require node 'Install Node.js 20 or later.'
-    exec node "$root/scripts/new-project.mjs" "$@"
+unset BWF_DEV_BEND BWF_DEV_LISTENER
+if [ "${BWF_OFFLINE:-}" = 1 ]; then export BEND_HUB=http://127.0.0.1:1; fi
+if [ -x "$root/runtime/bun" ]; then
+    PATH="$root/runtime:$root/.bwf/toolchains/2.0.41/bin:$PATH"
+    export PATH
+    export BWF_LIBYAML="${BWF_LIBYAML:-$root/runtime/libyaml}"
+    export BEND_LIB="${BEND_LIB:-$root/.bwf/bend-lib}"
 fi
+. "$root/scripts/bwf-preflight"
 . "$root/scripts/bwf-project-root"
 BWF_PROJECT_ROOT=$(bwf_project_root "$(pwd -P)" "$root")
 export BWF_PROJECT_ROOT
+version=$(sed -n 's/^version=//p' "$root/templates/application/.bwf-project" 2>/dev/null || :)
+export BWF_VERSION="$version"
 case ${1:-} in
-    dev|static) bwf_preflight "$@" ;;
+    --version|-V) printf 'BWF %s\nBend 2.0.41\n' "$version"; exit ;;
+    new)
+        shift
+        if command -v bun >/dev/null; then exec bun --no-env-file "$root/scripts/new-project.mjs" "$@"; fi
+        bwf_require node 'Install Bun or Node.js 22.12 or later.'
+        exec node "$root/scripts/new-project.mjs" "$@" ;;
+    doctor|self-update) bwf_require bun "Reinstall the BWF bundle or install Bun for a source checkout."; exec bun --no-env-file "$root/scripts/manage.mjs" "$@" ;;
+    -h|--help|install-compiler|'') ;;
+    *)
+        if [ -z "$BWF_PROJECT_ROOT" ] && [ "${2:-}" != --help ] && [ "${2:-}" != -h ]; then
+            printf '%s\n' 'No BWF project found. Run bwf new my-site or enter an existing project.' >&2
+            exit 1
+        fi ;;
+esac
+case ${1:-} in
+    upgrade|migrate-project) exec bun --no-env-file "$root/scripts/manage.mjs" "$@" ;;
+esac
+if [ -n "$BWF_PROJECT_ROOT" ] && [ -f "$BWF_PROJECT_ROOT/.bwf-project" ]; then
+    pin=$(sed -n 's/^version=//p' "$BWF_PROJECT_ROOT/.bwf-project")
+    if [ -n "$pin" ] && [ "$pin" != "$version" ]; then
+        printf 'This checkout provides BWF %s. Use the installed bwf for version %s.\n' "$version" "$pin" >&2
+        exit 1
+    fi
+    if [ -z "$pin" ] && grep -q '^import Bwf\.' "$BWF_PROJECT_ROOT/main.bend" 2>/dev/null; then
+        echo 'Legacy Bwf imports detected. Preview migration with bwf migrate-project.' >&2
+        exit 1
+    fi
+fi
+case ${1:-} in
+    dev)
+        shift
+        json=0 verbose=0 next=
+        for arg do
+            shift
+            case $next in
+                port) BWF_PORT=$arg; export BWF_PORT; next=; continue ;;
+                value) next=; set -- "$@" "$arg"; continue ;;
+            esac
+            case $arg in
+                --port) next=port; continue ;;
+                --port=*) BWF_PORT=${arg#*=}; export BWF_PORT; continue ;;
+                --verbose) verbose=1; continue ;;
+                --json) json=1; continue ;;
+                --entry|--target|--output|--base-path) next=value ;;
+            esac
+            set -- "$@" "$arg"
+        done
+        if [ "$next" = port ]; then echo '--port requires a value' >&2; exit 2; fi
+        if [ "${BWF_PORT+x}" ]; then
+            case $BWF_PORT in ''|*[!0-9]*) invalid=1 ;; *) invalid=0 ;; esac
+            if [ "$invalid" = 1 ] || ! { [ "$BWF_PORT" -gt 0 ] && [ "$BWF_PORT" -le 65535 ]; } 2>/dev/null; then
+                echo 'BWF_PORT must be an integer from 1 to 65535' >&2; exit 2
+            fi
+        fi
+        set -- dev "$@"
+        bwf_preflight "$@"
+        if [ -t 1 ] && [ "$json" = 0 ]; then
+            exec bun --no-env-file "$root/scripts/terminal.mjs" "$verbose" "$root/scripts/bend-tool" Driver "$root" "$@"
+        fi ;;
+    test)
+        if [ "$BWF_PROJECT_ROOT" != "$root" ]; then
+            entry= target= out=
+            for arg do
+                case $arg in
+                    --entry|--entry=*) entry=1 ;;
+                    --target|--target=*) target=1 ;;
+                    --output|--output=*) out=1 ;;
+                esac
+            done
+            if [ -z "$entry" ] && [ "${2:-}" != --help ] && [ "${2:-}" != -h ]; then
+                if [ ! -f "$BWF_PROJECT_ROOT/tests/main.bend" ]; then
+                    echo 'Create tests/main.bend or specify bwf test --entry PATH.' >&2; exit 1
+                fi
+                set -- "$@" --entry tests/main.bend
+                if [ -z "$target" ]; then set -- "$@" --target js; fi
+                if [ -z "$out" ] && [ -z "$target" ]; then set -- "$@" --output "$BWF_PROJECT_ROOT/build/tests.js"; fi
+            fi
+        fi ;;
+    static) bwf_preflight "$@" ;;
 esac
 exec "$root/scripts/bend-tool" Driver "$root" "$@"
