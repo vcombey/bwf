@@ -1,0 +1,75 @@
+examples/canonical/LAWS.bend
+  s_8279156a5de3e8::t_5cfdef9b060f46 136,141
+examples/canonical/Model/Account/Registration.bend
+  s_8279156a5de3e8::t_e98b1ae10c8c73 32-45,51-52
+examples/canonical/routes/article/_slug/comments/_comment/delete.bend
+  s_8279156a5de3e8::t_7ef26a7d5d3949 15,17,24,32,35
+examples/canonical/routes/article/_slug/comments/post.bend
+  s_8279156a5de3e8::t_30c5c69ad5f952 66,68-69,83
+examples/canonical/routes/article/_slug/favorite/delete.bend
+  s_8279156a5de3e8::t_9784fd6adbdbba 24
+examples/canonical/routes/article/_slug/favorite/post.bend
+  s_8279156a5de3e8::t_9b1fe1f7731ff1 29
+examples/canonical/routes/article/_slug/get.bend
+  s_8279156a5de3e8::t_fa872c9143583e 175-176,190
+examples/canonical/routes/articles/post.bend
+  s_8279156a5de3e8::t_74ec92294dee37 39,53
+examples/canonical/routes/editor/_slug/get.bend
+  s_8279156a5de3e8::t_dd12b2f5539d6f 36-37,39,42
+examples/canonical/routes/editor/_slug/post.bend
+  s_8279156a5de3e8::t_3729c0ffb59d06 23-28,30-31,35,41,48-49
+examples/canonical/routes/profile/_username/follow/delete.bend
+  s_8279156a5de3e8::t_582e031d516e1b 10,12,26,29
+examples/canonical/routes/profile/_username/follow/post.bend
+  s_8279156a5de3e8::t_6fa0d9f5c10c65 14,16,29,33
+examples/canonical/routes/profile/_username/get.bend
+  s_8279156a5de3e8::t_a8efbf5f850951 77,114,125
+examples/canonical/routes/register/post.bend
+  s_8279156a5de3e8::t_d7540b8a3c6416 21,43,65
+guide/Chapters/CommonFeatures.bend
+  s_8279156a5de3e8::t_e17974674f8037 18,68
+guide/Chapters/CoreViews.bend
+  s_8279156a5de3e8::t_dd272ac689efed 439,557
+guide/Chapters/GoingFurtherSql.bend
+  s_8279156a5de3e8::t_781180093d3ada 19,28,106,115
+guide/Chapters/JournalTutorial.bend
+  s_8279156a5de3e8::t_927e75c53e660a 219,258,264,273,275,278-280,577,616,622,631,633,636-638
+guide/OpenApiDemo.bend
+  s_8279156a5de3e8::t_d800122cca983e 102
+scripts/OpenApiCode/Scalar.bend
+  s_8279156a5de3e8::t_539fe2bd217cf9 115-130,151
+scripts/SqlMetadata/Cache.bend
+  s_8279156a5de3e8::t_2ce2bda54c99a0 47
+scripts/SqlMetadata/Encode.bend
+  s_8279156a5de3e8::t_702b11ec733471 52-56,69
+scripts/SqlMetadata/Lower.bend
+  s_8279156a5de3e8::t_05eaba8091fe06 24,54,57,122,124,127,136,146,158,162,233,238,241,245
+scripts/SqlMetadata/Scope.bend
+  s_8279156a5de3e8::t_2ae5a0ff6271b0 2,42-97,102-109
+scripts/SqlMetadata/Stage.bend
+  s_8279156a5de3e8::t_039a9ed5bab47d 44
+scripts/Stage/Main.bend
+  s_8279156a5de3e8::t_4e8cc64daac019 6,56,59,68,72,114,120
+scripts/Stage/Parameters.bend
+  s_8279156a5de3e8::t_762346f3ff347a 1-59
+scripts/dev_inputs.ts
+  s_8279156a5de3e8::t_5d084b6caf9c0e 72-73,98-100
+tests/TypedSql.bend
+  s_8279156a5de3e8::t_59f5d15f8daafe 106-126,132
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "24759bd2e3e7ad3f92cd7b54eeab7c73a639c114",
+  "prompts": {},
+  "sessions": {
+    "s_8279156a5de3e8": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27b13-44f1-7e91-b7c3-b3891fe4466a",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "vcombey <vincent.combey@gmail.com>"
+    }
+  }
+}
