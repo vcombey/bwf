@@ -13,27 +13,102 @@ function link(label, path, line, className) {
   return node
 }
 
+// Collect declarations before resolving uses, including forward references.
 function sourceIndex(files) {
   const index = new Map()
   for (const [path, source] of Object.entries(files)) {
     const lines = source.replace(/\n$/, '').split('\n')
-    const modules = new Map(), symbols = new Map()
+    const modules = new Map(), symbols = new Map(), tokens = []
+    index.set(path, { lines, tokens, symbols })
+    if (!path.endsWith('.bend')) continue
+    let sql = false, owner, parameters = new Set()
     lines.forEach((line, i) => {
       const mod = line.match(/^import (\.\S+) as (\w+)/)
       if (mod) {
         const target = new URL(mod[1], 'https://journal.invalid/' + path).pathname.slice(1)
         if (Object.hasOwn(files, target)) modules.set(mod[2], target)
+        tokens[i] = [{ start: 7, name: mod[1], target: modules.has(mod[2]) && { path: target } }]
+        return
       }
-      const name = line.match(/^(?:def|type|law) ([\w.]+)/)
-      if (name) symbols.set(name[1], i + 1)
+      const declaration = !sql && line.match(/^(def|type|law) ([\w.]+)/)
+      if (declaration) {
+        owner = declaration[2]
+        parameters = new Set(Array.from(line.matchAll(/\b(\w+)\s*:(?!:)/g), match => match[1]))
+      }
+      const constructor = !sql && line.match(/^  ([A-Z]\w*)\{/)
+      const declared = declaration?.[2] ?? (constructor && symbols.get(owner)?.kind === 'type' ? constructor[1] : null)
+      const parts = tokens[i] = []
+      // Ignore quoted text, comments and embedded SQL, even when they contain call syntax.
+      for (const match of line.matchAll(/"""|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|#.*|\b[A-Za-z_]\w*(?:\.\w+)*/g)) {
+        const [name] = match, start = match.index
+        if (name === '"""') {
+          sql = !sql
+          parts.push({ start, name, sql })
+          continue
+        }
+        if (sql || !/^\w/.test(name)) continue
+        if (name === declared && start === (declaration ? declaration[1].length + 1 : 2)) {
+          const symbol = { path, line: i + 1, kind: declaration?.[1], uses: [] }
+          if (!symbols.has(name)) symbols.set(name, symbol)
+          if (symbol.kind === 'def') parts.push({ start, name, symbol })
+          continue
+        }
+        const dot = name.indexOf('.')
+        const qualified = dot >= 0 && modules.has(name.slice(0, dot))
+        const offset = qualified ? dot + 1 : 0
+        const member = name.slice(offset)
+        if (!qualified && !/^[A-Z]/.test(member)) {
+          const after = line.slice(start + name.length).trimStart()
+          // Bend also passes functions as values, e.g. Url.required(T, decode_T, ...).
+          if (parameters.has(member) || !(line[start - 1] === '~' || /^[(),]/.test(after))) continue
+        }
+        parts.push({ start: start + offset, name: member, owner,
+          file: qualified ? modules.get(name.slice(0, dot)) : path })
+      }
     })
-    index.set(path, { lines, modules, symbols })
+  }
+  for (const [path, { tokens }] of index) {
+    tokens.forEach((parts, i) => {
+      for (const part of parts) {
+        if (!part.file) continue
+        const target = index.get(part.file).symbols?.get(part.name)
+        if (!target) continue
+        part.target = target
+        const last = target.uses.at(-1)
+        if (target.kind === 'def' && (last?.path !== path || last.line !== i + 1)) {
+          target.uses.push({ path, line: i + 1, owner: part.owner })
+        }
+      }
+    })
   }
   return index
 }
 
-function renderSource(index, path) {
-  const { lines, modules } = index.get(path)
+function callerButton(name, uses, menu) {
+  const button = element('button', name, 'source-callers')
+  button.title = 'Show ' + uses.length + ' references to ' + name
+  button.popoverTargetElement = menu
+  button.onclick = () => {
+    menu.replaceChildren(element('strong', uses.length + ' references to ' + name))
+    for (const use of uses) {
+      const entry = link('', use.path, use.line)
+      entry.append(element('span', use.owner))
+      entry.append(element('small', use.path + ':' + use.line))
+      menu.append(entry)
+    }
+    const rect = button.getBoundingClientRect()
+    const below = innerHeight - rect.bottom
+    const above = below < 220 && rect.top > below
+    menu.style.maxHeight = Math.min(340, (above ? rect.top : below) - 16) + 'px'
+    menu.style.top = above ? 'auto' : rect.bottom + 4 + 'px'
+    menu.style.bottom = above ? innerHeight - rect.top + 4 + 'px' : 'auto'
+    menu.style.left = Math.max(8, Math.min(rect.left, innerWidth - 396)) + 'px'
+  }
+  return button
+}
+
+function renderSource(index, path, menu) {
+  const { lines, tokens } = index.get(path)
   const language = path.endsWith('.mjs') ? 'js' : path.split('.').pop()
   const fragment = document.createDocumentFragment()
   let sql = false
@@ -42,29 +117,25 @@ function renderSource(index, path) {
     const number = link(i + 1, path, i + 1, 'source-number')
     number.tabIndex = -1
     const content = element('span', '', 'source-text')
-    const mod = line.match(/^import (\.\S+) as (\w+)/)
-    if (mod && modules.has(mod[2])) {
-      tokenize('import ', 'bend', content)
-      content.append(link(mod[1], modules.get(mod[2])))
-      tokenize(' as ' + mod[2], 'bend', content)
-    } else if (language === 'bend') {
-      for (const part of line.split(/(""")/)) {
-        if (part === '"""') sql = !sql
-        tokenize(part, sql && part !== '"""' ? 'sql' : 'bend', content)
+    let end = 0
+    for (const part of tokens[i] ?? []) {
+      const { start, name, symbol, target } = part
+      const uses = symbol?.uses
+      if (!target && !uses?.length && part.sql === undefined) continue
+      tokenize(line.slice(end, start), sql ? 'sql' : language, content)
+      end = start + name.length
+      if (part.sql !== undefined) {
+        sql = part.sql
+        tokenize(name, 'bend', content)
+        continue
       }
-      // Only link qualified names whose module and declaration both exist.
-      for (const token of content.querySelectorAll('.syntax-function, .syntax-type')) {
-        const dot = token.previousSibling
-        if (dot?.textContent !== '.') continue
-        const target = modules.get(dot.previousSibling?.textContent)
-        const at = index.get(target)?.symbols.get(token.textContent)
-        if (at) {
-          const jump = link(token.textContent, target, at, token.className)
-          jump.title = 'Go to ' + target + ':' + at
-          token.replaceWith(jump)
-        }
-      }
-    } else tokenize(line, language, content)
+      const dest = target || uses[0]
+      const jump = uses?.length > 1 ? callerButton(name, uses, menu) : link(name, dest.path, dest.line)
+      if (!jump.title) jump.title = (uses ? 'Go to reference in ' : 'Go to ') + dest.path + (dest.line ? ':' + dest.line : '')
+      if (dest.line) jump.classList.add(/^[A-Z]/.test(name) && !name.includes('.') ? 'syntax-type' : 'syntax-function')
+      content.append(jump)
+    }
+    tokenize(line.slice(end), sql ? 'sql' : language, content)
     // Keep leading spaces with the first token when a long expression wraps.
     if (content.firstChild?.nodeType === Node.TEXT_NODE && /^\s+$/.test(content.firstChild.data)) {
       content.firstChild.replaceWith(element('span', content.firstChild.data, 'source-indent'))
@@ -107,6 +178,17 @@ function explore(files) {
   const code = pre.querySelector('code')
   const tree = document.querySelector('.source-tree')
   const search = document.querySelector('input')
+  const menu = element('nav', '', 'source-references')
+  menu.popover = 'auto'
+  menu.setAttribute('aria-label', 'References')
+  menu.onclick = event => {
+    const entry = event.target.closest('a')
+    if (entry) {
+      menu.hidePopover()
+      if (entry.hash === location.hash) navigate()
+    }
+  }
+  document.body.append(menu)
   const folders = fileTree(index)
   let path
 
@@ -150,6 +232,7 @@ function explore(files) {
   }
 
   function navigate() {
+    menu.hidePopover()
     const match = location.hash.match(/^#(.+?)(?::(\d+))?$/)
     let file
     try { if (match) file = decodeURI(match[1]) } catch { /* Invalid fragment. */ }
@@ -164,7 +247,7 @@ function explore(files) {
       path = file
       document.title = path + ' · Journal · BWF'
       pre.setAttribute('aria-label', path)
-      code.replaceChildren(renderSource(index, path))
+      code.replaceChildren(renderSource(index, path, menu))
     }
     search.value = ''
     filter()
