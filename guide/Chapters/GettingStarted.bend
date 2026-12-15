@@ -37,7 +37,7 @@ def installation_en() -> Book.Chapter:
       "def action(context: Controller.Config) -&gt; IO(GenApi.HomeResponse):\n" ++
       "  do IO&lt;GenApi.HomeResponse&gt;:\n" ++
       "    return GenApi.Home200{&lt;h1&gt;Hello, Bend!&lt;/h1&gt;}</code></pre>\n" ++
-      "<p>Save and reload to see the new heading. The <code>GET /</code> operation in <code>openapi.yaml</code> points BWF to <code>routes/get.bend</code>. <code>GenApi.Home200</code> returns the page content, and <code>main.bend</code> supplies the shared layout.</p>"}},
+      "<p>Save and reload to see the new heading. The <code>GET /</code> operation in <code>openapi.yaml</code> points BWF to <code>routes/get.bend</code>. <code>GenApi.Home200</code> returns the page content, and <code>routes/layout.bend</code> supplies the shared layout.</p>"}},
     Book.Section{"dev-server", "Start the Journal reference app", Html.Trusted{
       "<p>From the BWF repository root, start the Journal reference app under <code>examples/canonical/</code>.</p>\n" ++
       "<pre><code data-language=\"shell\">scripts/bwf dev</code></pre>\n" ++
@@ -86,7 +86,7 @@ def installation_fr() -> Book.Chapter:
       "def action(context: Controller.Config) -&gt; IO(GenApi.HomeResponse):\n" ++
       "  do IO&lt;GenApi.HomeResponse&gt;:\n" ++
       "    return GenApi.Home200{&lt;h1&gt;Bonjour Bend !&lt;/h1&gt;}</code></pre>\n" ++
-      "<p>Enregistrez et rechargez la page pour voir le nouveau titre. L’opération <code>GET /</code> dans <code>openapi.yaml</code> indique à BWF d’utiliser <code>routes/get.bend</code>. <code>GenApi.Home200</code> renvoie le contenu de la page, et <code>main.bend</code> fournit le layout commun.</p>"}},
+      "<p>Enregistrez et rechargez la page pour voir le nouveau titre. L’opération <code>GET /</code> dans <code>openapi.yaml</code> indique à BWF d’utiliser <code>routes/get.bend</code>. <code>GenApi.Home200</code> renvoie le contenu de la page, et <code>routes/layout.bend</code> fournit le layout commun.</p>"}},
     Book.Section{"dev-server", "Démarrer l’application de référence Journal", Html.Trusted{
       "<p>Depuis la racine du dépôt BWF, démarrez l’application de référence Journal qui se trouve dans <code>examples/canonical/</code>.</p>\n" ++
       "<pre><code data-language=\"shell\">scripts/bwf dev</code></pre>\n" ++
@@ -116,22 +116,25 @@ def architecture_en() -> Book.Chapter:
       "<p>Every incoming HTTP request moves through six explicit stages:</p>\n" ++
       "<ol>\n" ++
       "<li><strong>Static files (<code>/static/</code>)</strong> — Served directly from disk before routing, with no session or database lookup.</li>\n" ++
-      "<li><strong>Route &amp; method matching</strong> — Generated internally from <code>openapi.yaml</code> and mounted via <code>GenRoutes.endpoints()</code> in <code>main.bend</code>. Unknown path returns <code>404</code>; wrong method returns <code>405</code> with <code>Allow</code>.</li>\n" ++
+      "<li><strong>Route &amp; method matching</strong> — Generated internally from <code>openapi.yaml</code> and mounted via <code>GenRoutes.dispatch</code> in <code>main.bend</code>. Unknown path returns <code>404</code>; wrong method returns <code>405</code> with <code>Allow</code>.</li>\n" ++
       "<li><strong>Boundary decoding &amp; access check</strong> — Path captures, query parameters, form/JSON bodies, session cookies (<code>x-bwf-access</code>), and CSRF tokens are validated before your action runs. An invalid submission can return <code>400</code>, <code>403</code> or <code>422</code>. Anonymous access to a <code>signed-in</code> route redirects to login.</li>\n" ++
       "<li><strong>Route handler</strong> — A route normally exposes <code>action</code>. For <a href=\"/chapitres/validation\">live validation</a>, BWF calls <code>validate</code> when present. Preview requests return HTML or JSON with status 200, even for an invalid field.</li>\n" ++
-      "<li><strong>Layout &amp; CSRF injection</strong> — HTML responses wrap content in the layout passed to <code>Router.dispatch</code> in <code>main.bend</code> (merging any root <code>&lt;head&gt;</code> tags), inject CSRF tokens for local POST forms and htmx mutations, or send raw fragments for htmx.</li>\n" ++
+      "<li><strong>HTML and CSRF</strong> — After the action, BWF wraps the page in the layouts along its route and merges their <code>&lt;head&gt;</code> tags. Fragments skip the layouts. BWF adds CSRF tokens to local POST forms and htmx mutations.</li>\n" ++
       "<li><strong>Live sync (optional)</strong> — Pages wrapped in <code>Live.autoRefreshWith</code> register their subscription; future PostgreSQL commits replay the GET and patch the DOM over <code>/_bwf/live</code>.</li>\n" ++
       "</ol>"}},
     Book.Section{"layout", "Directory Structure", Html.Trusted{
       "<p>A standard BWF application (such as <code>examples/canonical/</code>) keeps routing, SQL, and HTML together under <code>routes/</code> with a single explicit entry point in <code>main.bend</code>:</p>\n" ++
       "<pre><code data-language=\"shell\">my-app/\n" ++
-      "├── main.bend             # Explicit entry point: layout, error pages, Router.dispatch, Server.serve\n" ++
+      "├── main.bend             # Server startup and GenRoutes.dispatch\n" ++
       "├── openapi.yaml          # HTTP contract: routes, schemas, access levels, responses, MCP flags\n" ++
       "├── Config.bend           # Shared UI hooks (e.g. default field error renderer)\n" ++
       "├── messages.mf2.json     # Optional MessageFormat 2 translation catalog\n" ++
       "├── Migrations/           # Ordered PostgreSQL migration files (001_*.sql, ...)\n" ++
       "├── Model/                # Pure Bend domain validation &amp; helpers\n" ++
       "├── routes/               # One .bend file per HTTP verb (SQL + action + inline HTML)\n" ++
+      "│   ├── layout.bend       # Shared HTML document\n" ++
+      "│   ├── not_found.bend    # Default site 404\n" ++
+      "│   ├── error.bend        # Default site 500\n" ++
       "│   ├── get.bend          # GET /\n" ++
       "│   ├── Feed.bend         # Non-verb companion module for shared UI helpers\n" ++
       "│   ├── articles/\n" ++
@@ -180,22 +183,25 @@ def architecture_fr() -> Book.Chapter:
       "<p>Chaque requête HTTP entrante traverse six étapes explicites :</p>\n" ++
       "<ol>\n" ++
       "<li><strong>Fichiers statiques (<code>/static/</code>)</strong> — Servis directement depuis le disque avant le routage, sans session ni requête SQL.</li>\n" ++
-      "<li><strong>Routage et méthode</strong> — Généré en interne depuis <code>openapi.yaml</code> et monté via <code>GenRoutes.endpoints()</code> dans <code>main.bend</code>. Chemin inconnu → <code>404</code> ; mauvaise méthode → <code>405</code> avec <code>Allow</code>.</li>\n" ++
+      "<li><strong>Routage et méthode</strong> — Généré en interne depuis <code>openapi.yaml</code> et monté via <code>GenRoutes.dispatch</code> dans <code>main.bend</code>. Chemin inconnu → <code>404</code> ; mauvaise méthode → <code>405</code> avec <code>Allow</code>.</li>\n" ++
       "<li><strong>Décodage et contrôle d’accès</strong> — Captures, query, formulaires/JSON, cookies de session (<code>x-bwf-access</code>) et jetons CSRF sont vérifiés avant d’appeler l’action. Une soumission invalide peut renvoyer <code>400</code>, <code>403</code> ou <code>422</code>. Un accès anonyme à une route <code>signed-in</code> redirige vers la connexion.</li>\n" ++
       "<li><strong>Contrôleur</strong> — Une route expose habituellement <code>action</code>. Pour la <a href=\"/fr/chapitres/validation\">validation en cours de saisie</a>, BWF appelle <code>validate</code> si elle existe. Une vérification renvoie du HTML ou du JSON en 200, même si un champ est invalide.</li>\n" ++
-      "<li><strong>Layout et injection CSRF</strong> — Une réponse HTML applique le layout passé à <code>Router.dispatch</code> dans <code>main.bend</code> (en fusionnant les balises <code>&lt;head&gt;</code> de la vue), injecte les jetons CSRF sur les formulaires POST locaux et les mutations htmx, ou renvoie directement un fragment htmx.</li>\n" ++
+      "<li><strong>HTML et CSRF</strong> — Après l’action, BWF encadre la page avec les layouts de sa route et fusionne leurs balises <code>&lt;head&gt;</code>. Les fragments échappent aux layouts. BWF ajoute les jetons CSRF aux formulaires POST locaux et aux mutations htmx.</li>\n" ++
       "<li><strong>Synchronisation en direct (optionnel)</strong> — Les pages enveloppées dans <code>Live.autoRefreshWith</code> enregistrent leur abonnement ; les commits PostgreSQL suivants rejouent le GET et mettent à jour le DOM via <code>/_bwf/live</code>.</li>\n" ++
       "</ol>"}},
     Book.Section{"layout", "Arborescence d’un projet", Html.Trusted{
       "<p>Une application BWF classique (comme <code>examples/canonical/</code>) réunit routage, SQL et HTML dans <code>routes/</code> autour d’un point d’entrée explicite <code>main.bend</code> :</p>\n" ++
       "<pre><code data-language=\"shell\">mon-app/\n" ++
-      "├── main.bend             # Point d’entrée explicite : layout, pages d’erreur, Router.dispatch, Server.serve\n" ++
+      "├── main.bend             # Démarrage du serveur et GenRoutes.dispatch\n" ++
       "├── openapi.yaml          # Contrat HTTP : routes, schémas, accès, réponses, drapeaux MCP\n" ++
       "├── Config.bend           # Hooks d’interface partagés (ex. rendu des erreurs de champ)\n" ++
       "├── messages.mf2.json     # Catalogue de traductions MessageFormat 2 (optionnel)\n" ++
       "├── Migrations/           # Migrations PostgreSQL ordonnées (001_*.sql, ...)\n" ++
       "├── Model/                # Validation métier Bend pure et utilitaires\n" ++
       "├── routes/               # Un fichier .bend par verbe HTTP (SQL + action + HTML en ligne)\n" ++
+      "│   ├── layout.bend       # Document HTML partagé\n" ++
+      "│   ├── not_found.bend    # Page 404 du site\n" ++
+      "│   ├── error.bend        # Page 500 du site\n" ++
       "│   ├── get.bend          # GET /\n" ++
       "│   ├── Feed.bend         # Module compagnon non-verbe pour les composants partagés\n" ++
       "│   ├── articles/\n" ++

@@ -22,7 +22,9 @@ def journal() -> Book.Chapter:
       "<table><thead><tr><th scope=\"col\">Path</th><th scope=\"col\">Role</th></tr></thead><tbody>\n" ++
       "<tr><td><code>Migrations/007_journal_schema.sql</code></td><td>PostgreSQL tables, constraints, indexes, and SQL helper functions</td></tr>\n" ++
       "<tr><td><code>openapi.yaml</code></td><td>HTTP routes, access levels, request/response schemas, and MCP flags</td></tr>\n" ++
-      "<tr><td><code>main.bend</code></td><td>Explicit entry point: shared layout, error pages, locale negotiation, and <code>Router.dispatch_with_form_theme</code></td></tr>\n" ++
+      "<tr><td><code>main.bend</code></td><td>Selects the locale and calls <code>GenRoutes.dispatch_with_form_theme</code></td></tr>\n" ++
+      "<tr><td><code>routes/layout.bend</code></td><td>Shared document, translated navigation and browser assets</td></tr>\n" ++
+      "<tr><td><code>routes/not_found.bend</code>, <code>routes/error.bend</code></td><td>404 inside the Journal layout and standalone 500</td></tr>\n" ++
       "<tr><td><code>routes/</code></td><td>One <code>.bend</code> file per HTTP verb (<code>get.bend</code>, <code>post.bend</code>, <code>delete.bend</code>, …) with Typed SQL and inline HTML together, plus shared companion helpers like <code>routes/Feed.bend</code></td></tr>\n" ++
       "<tr><td><code>Model/</code></td><td>Shared domain helpers (<code>Draft.title</code>, validation, viewer identity)</td></tr>\n" ++
       "<tr><td><code>static/</code></td><td>Tailwind stylesheet, UI components, and client Markdown renderer (<code>journal.mjs</code>)</td></tr>\n" ++
@@ -156,16 +158,15 @@ def journal() -> Book.Chapter:
       "DELETE /article/{slug}                      → routes/article/_slug/delete.bend\n" ++
       "POST   /articles                            → routes/articles/post.bend\n" ++
       "DELETE /article/{slug}/comments/{comment}   → routes/article/_slug/comments/_comment/delete.bend</code></pre>\n" ++
-      "<p>After adding routes to <code>openapi.yaml</code>, run <code>../../scripts/bwf sync</code> from <code>examples/canonical/</code> to generate missing files with their typed <code>action</code> signatures. In <code>main.bend</code>, import <code>./Gen/Routes.bend as GenRoutes</code> and mount <code>GenRoutes.endpoints(locale)</code> — BWF generates the exhaustive router internally at build time and fails if any route file is missing, orphaned, or mistyped:</p>\n" ++
+      "<p>After adding operations to <code>openapi.yaml</code>, run <code>../../scripts/bwf sync</code> in <code>examples/canonical/</code>. BWF creates missing actions and checks their signatures at build time. In <code>main.bend</code>, the Journal passes the locale and the field error renderer to the generated router.</p>\n" ++
       "<pre><code data-language=\"bend\">import ./Gen/Routes.bend as GenRoutes\n" ++
       "\n" ++
-      "Router.dispatch_with_form_theme(\n" ++
-      "  ~Config.field_error,\n" ++
-      "  body =&gt; default_layout(locale, body),\n" ++
-      "  error_views(),\n" ++
-      "  GenRoutes.endpoints(locale),\n" ++
-      "  config,\n" ++
-      "  request)</code></pre>\n" ++
+      "def localized_app(config: Controller.Config, +request: Http.Request) -&gt; IO(Http.Response):\n" ++
+      "  +locale = I18n.for_request(~GenMessages.Locale, ~GenMessages.locale_from_code, GenMessages.default_locale(), request)\n" ++
+      "  do IO&lt;Http.Response&gt;:\n" ++
+      "    response : Http.Response &lt;- GenRoutes.dispatch_with_form_theme(~Config.field_error, locale, config, request)\n" ++
+      "    return localized(response)</code></pre>\n" ++
+      "<p><code>localized</code> adds <code>Vary: Accept-Language</code> to HTML responses. In <code>routes/layout.bend</code>, change the navigation label and reload two pages. Both use the same <code>layout</code> function. Open <code>/unknown/path</code> to see <code>not_found()</code> inside that navigation.</p>\n" ++
       "<p>Because <code>GET /docs</code> serves the exact OpenAPI document compiled into the router, interactive documentation at <code>http://127.0.0.1:18088/docs</code> can never drift from the implementation:</p>\n" ++
       "<figure class=\"guide-shot\">\n" ++
       "  <img src=\"/static/guide-journal/swagger.png\" alt=\"Swagger UI at /docs listing the Bwf Journal OpenAPI 3.2 endpoints\" loading=\"lazy\" />\n" ++
@@ -307,13 +308,10 @@ def journal() -> Book.Chapter:
       "def html(context: Controller.Context, +address: String) -&gt; IO(GenApi.ArticlePageResponse&lt;Accept.Html{}&gt;):\n" ++
       "  Action.run(GenApi.ArticlePageResponse&lt;Accept.Html{}&gt;,\n" ++
       "    do Action.Task&lt;GenApi.ArticlePageResponse&lt;Accept.Html{}&gt;, GenApi.ArticlePageResponse&lt;Accept.Html{}&gt;&gt;:\n" ++
-      "      id : Sql.Id&lt;\"articles\"&gt; &lt;- GenApi.require_ArticlePage(Accept.Html{}, Sql.Id&lt;\"articles\"&gt;,\n" ++
-      "        do IO&lt;Sql.Outcome(Maybe&lt;&amp;2, Sql.Id&lt;\"articles\"&gt;&gt;)&gt;:\n" ++
-      "          result &lt;- sql \"\"\"\n" ++
-      "            SELECT id FROM articles WHERE slug = ${address} OR legacy_id = ${address} OR id::text = ${address}\n" ++
-      "            ORDER BY (slug = ${address}) DESC LIMIT 1\n" ++
-      "          \"\"\"\n" ++
-      "          return result)\n" ++
+      "      id &lt;- sql \"\"\"\n" ++
+      "        SELECT id FROM articles WHERE slug = ${address} OR legacy_id = ${address} OR id::text = ${address}\n" ++
+      "        ORDER BY (slug = ${address}) DESC LIMIT 1\n" ++
+      "      \"\"\"\n" ++
       "      Action.Task{do IO&lt;Result&lt;&amp;1, &amp;1, GenApi.ArticlePageResponse&lt;Accept.Html{}&gt;, GenApi.ArticlePageResponse&lt;Accept.Html{}&gt;&gt;&gt;:\n" ++
       "        reply : GenApi.ArticlePageResponse&lt;Accept.Html{}&gt; &lt;- Live.autoRefreshWith(\n" ++
       "          GenApi.ArticlePageResponse&lt;Accept.Html{}&gt;, article_filter(address, id),\n" ++
@@ -366,14 +364,7 @@ def journal() -> Book.Chapter:
       "  \"favorited\": false\n" ++
       "}</code></pre>\n" ++
       "<h3>Exposing operations as MCP tools</h3>\n" ++
-      "<p>Operations marked <code>x-bwf-mcp: true</code> in <code>openapi.yaml</code> (<code>GET /article/{slug}</code>, <code>QUERY /articles</code>, and <code>POST /articles</code>) are automatically compiled into Model Context Protocol tools and mounted by <code>GenRoutes.endpoints(locale)</code> in <code>main.bend</code>:</p>\n" ++
-      "<pre><code data-language=\"bend\">Router.dispatch_with_form_theme(\n" ++
-      "  ~Config.field_error,\n" ++
-      "  body =&gt; default_layout(locale, body),\n" ++
-      "  error_views(),\n" ++
-      "  GenRoutes.endpoints(locale),\n" ++
-      "  config,\n" ++
-      "  request)</code></pre>\n" ++
+      "<p>In <code>openapi.yaml</code>, the Journal marks <code>GET /article/{slug}</code>, <code>QUERY /articles</code> and <code>POST /articles</code> with <code>x-bwf-mcp: true</code>. The generated router exposes those three tools at <code>/mcp</code>.</p>\n" ++
       "<p>Any MCP client can discover the Journal's tool schemas and call the exact same typed controllers—with the same schema validation and session rules as HTTP callers. Next: read <a href=\"/chapitres/architecture\">Architecture</a> for the full layer map, <a href=\"/chapitres/json\">JSON API &amp; MCP</a> for MCP transport details, or <a href=\"/chapitres/deploiement\">Deployment</a> to ship a standalone binary.</p>"}}
   ]}
 
@@ -396,7 +387,9 @@ def journal_fr() -> Book.Chapter:
       "<table><thead><tr><th scope=\"col\">Chemin</th><th scope=\"col\">Rôle</th></tr></thead><tbody>\n" ++
       "<tr><td><code>Migrations/007_journal_schema.sql</code></td><td>Tables PostgreSQL, contraintes, index et fonctions SQL utilitaires</td></tr>\n" ++
       "<tr><td><code>openapi.yaml</code></td><td>Routes HTTP, niveaux d’accès, schémas de requêtes/réponses et marqueurs MCP</td></tr>\n" ++
-      "<tr><td><code>main.bend</code></td><td>Point d’entrée explicite : layout commun, pages d’erreur, négociation de langue et <code>Router.dispatch_with_form_theme</code></td></tr>\n" ++
+      "<tr><td><code>main.bend</code></td><td>Choisit la locale et appelle <code>GenRoutes.dispatch_with_form_theme</code></td></tr>\n" ++
+      "<tr><td><code>routes/layout.bend</code></td><td>Document partagé, navigation traduite et ressources du navigateur</td></tr>\n" ++
+      "<tr><td><code>routes/not_found.bend</code>, <code>routes/error.bend</code></td><td>404 dans le layout du Journal et 500 autonome</td></tr>\n" ++
       "<tr><td><code>routes/</code></td><td>Un fichier <code>.bend</code> par verbe HTTP (<code>get.bend</code>, <code>post.bend</code>, <code>delete.bend</code>…) mêlant Typed SQL et HTML en ligne, plus des helpers partagés comme <code>routes/Feed.bend</code></td></tr>\n" ++
       "<tr><td><code>Model/</code></td><td>Logique domaine partagée (<code>Draft.title</code>, validation, identité du lecteur)</td></tr>\n" ++
       "<tr><td><code>static/</code></td><td>Feuille Tailwind, composants UI et rendu Markdown navigateur (<code>journal.mjs</code>)</td></tr>\n" ++
@@ -530,16 +523,15 @@ def journal_fr() -> Book.Chapter:
       "DELETE /article/{slug}                      → routes/article/_slug/delete.bend\n" ++
       "POST   /articles                            → routes/articles/post.bend\n" ++
       "DELETE /article/{slug}/comments/{comment}   → routes/article/_slug/comments/_comment/delete.bend</code></pre>\n" ++
-      "<p>Après avoir ajouté des routes dans <code>openapi.yaml</code>, lancez <code>../../scripts/bwf sync</code> depuis <code>examples/canonical/</code> pour générer les fichiers manquants avec leur signature <code>action</code> typée. Dans <code>main.bend</code>, importez <code>./Gen/Routes.bend as GenRoutes</code> et passez <code>GenRoutes.endpoints(locale)</code> — BWF génère le routeur exhaustif en interne à la compilation et échoue si un fichier manque, est orphelin ou ne correspond pas à la signature :</p>\n" ++
+      "<p>Après avoir ajouté les opérations dans <code>openapi.yaml</code>, lancez <code>../../scripts/bwf sync</code> depuis <code>examples/canonical/</code>. BWF crée les actions manquantes et vérifie leurs signatures à la compilation. Dans <code>main.bend</code>, le Journal transmet la locale et le rendu des erreurs de champ au routeur généré.</p>\n" ++
       "<pre><code data-language=\"bend\">import ./Gen/Routes.bend as GenRoutes\n" ++
       "\n" ++
-      "Router.dispatch_with_form_theme(\n" ++
-      "  ~Config.field_error,\n" ++
-      "  body =&gt; default_layout(locale, body),\n" ++
-      "  error_views(),\n" ++
-      "  GenRoutes.endpoints(locale),\n" ++
-      "  config,\n" ++
-      "  request)</code></pre>\n" ++
+      "def localized_app(config: Controller.Config, +request: Http.Request) -&gt; IO(Http.Response):\n" ++
+      "  +locale = I18n.for_request(~GenMessages.Locale, ~GenMessages.locale_from_code, GenMessages.default_locale(), request)\n" ++
+      "  do IO&lt;Http.Response&gt;:\n" ++
+      "    response : Http.Response &lt;- GenRoutes.dispatch_with_form_theme(~Config.field_error, locale, config, request)\n" ++
+      "    return localized(response)</code></pre>\n" ++
+      "<p><code>localized</code> ajoute <code>Vary: Accept-Language</code> aux réponses HTML. Dans <code>routes/layout.bend</code>, modifiez le libellé du menu et rechargez deux pages. Elles utilisent la même fonction <code>layout</code>. Ouvrez <code>/unknown/path</code> pour voir la page de <code>not_found()</code> avec ce menu.</p>\n" ++
       "<p>Comme <code>GET /docs</code> expose le document OpenAPI compilé dans le routeur, la documentation interactive sur <code>http://127.0.0.1:18088/docs</code> reste toujours synchronisée avec le code :</p>\n" ++
       "<figure class=\"guide-shot\">\n" ++
       "  <img src=\"/static/guide-journal/swagger.png\" alt=\"Interface Swagger UI sur /docs listant les routes OpenAPI 3.2 du Bwf Journal\" loading=\"lazy\" />\n" ++
@@ -681,13 +673,10 @@ def journal_fr() -> Book.Chapter:
       "def html(context: Controller.Context, +address: String) -&gt; IO(GenApi.ArticlePageResponse&lt;Accept.Html{}&gt;):\n" ++
       "  Action.run(GenApi.ArticlePageResponse&lt;Accept.Html{}&gt;,\n" ++
       "    do Action.Task&lt;GenApi.ArticlePageResponse&lt;Accept.Html{}&gt;, GenApi.ArticlePageResponse&lt;Accept.Html{}&gt;&gt;:\n" ++
-      "      id : Sql.Id&lt;\"articles\"&gt; &lt;- GenApi.require_ArticlePage(Accept.Html{}, Sql.Id&lt;\"articles\"&gt;,\n" ++
-      "        do IO&lt;Sql.Outcome(Maybe&lt;&amp;2, Sql.Id&lt;\"articles\"&gt;&gt;)&gt;:\n" ++
-      "          result &lt;- sql \"\"\"\n" ++
-      "            SELECT id FROM articles WHERE slug = ${address} OR legacy_id = ${address} OR id::text = ${address}\n" ++
-      "            ORDER BY (slug = ${address}) DESC LIMIT 1\n" ++
-      "          \"\"\"\n" ++
-      "          return result)\n" ++
+      "      id &lt;- sql \"\"\"\n" ++
+      "        SELECT id FROM articles WHERE slug = ${address} OR legacy_id = ${address} OR id::text = ${address}\n" ++
+      "        ORDER BY (slug = ${address}) DESC LIMIT 1\n" ++
+      "      \"\"\"\n" ++
       "      Action.Task{do IO&lt;Result&lt;&amp;1, &amp;1, GenApi.ArticlePageResponse&lt;Accept.Html{}&gt;, GenApi.ArticlePageResponse&lt;Accept.Html{}&gt;&gt;&gt;:\n" ++
       "        reply : GenApi.ArticlePageResponse&lt;Accept.Html{}&gt; &lt;- Live.autoRefreshWith(\n" ++
       "          GenApi.ArticlePageResponse&lt;Accept.Html{}&gt;, article_filter(address, id),\n" ++
@@ -740,13 +729,6 @@ def journal_fr() -> Book.Chapter:
       "  \"favorited\": false\n" ++
       "}</code></pre>\n" ++
       "<h3>Exposer des opérations en outils MCP</h3>\n" ++
-      "<p>Les opérations marquées <code>x-bwf-mcp: true</code> dans <code>openapi.yaml</code> (<code>GET /article/{slug}</code>, <code>QUERY /articles</code> et <code>POST /articles</code>) sont compilées automatiquement en outils Model Context Protocol et montées par <code>GenRoutes.endpoints(locale)</code> dans <code>main.bend</code> :</p>\n" ++
-      "<pre><code data-language=\"bend\">Router.dispatch_with_form_theme(\n" ++
-      "  ~Config.field_error,\n" ++
-      "  body =&gt; default_layout(locale, body),\n" ++
-      "  error_views(),\n" ++
-      "  GenRoutes.endpoints(locale),\n" ++
-      "  config,\n" ++
-      "  request)</code></pre>\n" ++
+      "<p>Dans <code>openapi.yaml</code>, le Journal marque <code>GET /article/{slug}</code>, <code>QUERY /articles</code> et <code>POST /articles</code> avec <code>x-bwf-mcp: true</code>. Le routeur généré expose ces trois outils sur <code>/mcp</code>.</p>\n" ++
       "<p>Tout client MCP découvre les schémas d’outils du Journal et exécute exactement les mêmes contrôleurs typés, avec les mêmes règles de validation et de session qu’en HTTP. Suite : lisez <a href=\"/fr/chapitres/architecture\">Architecture</a> pour la vue d’ensemble, <a href=\"/fr/chapitres/json\">API JSON et MCP</a> pour le transport MCP, ou <a href=\"/fr/chapitres/deploiement\">Déploiement</a> pour livrer un binaire autonome.</p>"}}
   ]}

@@ -26,7 +26,7 @@ cd ../my-site &&
 ../bwf/scripts/bwf dev
 ```
 
-The first launch downloads BWF’s pinned Bend compiler and builds its development tools. Wait for `server.listening`, then open [localhost:18088](http://127.0.0.1:18088/) and edit `routes/get.bend`. The starter runs without a PostgreSQL server.
+The first launch downloads BWF’s pinned Bend compiler and builds its development tools. Wait for `server.listening`, then open [localhost:18088](http://127.0.0.1:18088/) and edit `routes/get.bend`. Edit `routes/layout.bend` to change the shared document. The starter runs without a PostgreSQL server.
 
 ## BendHub
 
