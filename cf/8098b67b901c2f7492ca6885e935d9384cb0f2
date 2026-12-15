@@ -1,0 +1,21 @@
+static/singularity/explorer.mjs
+  s_e1ce72f538072f::t_d68a92a054031a 38,60,135
+tests/guide_explorer_browser.js
+  s_e1ce72f538072f::t_d91688b6e10fd4 45-48
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "cf8098b67b901c2f7492ca6885e935d9384cb0f2",
+  "prompts": {},
+  "sessions": {
+    "s_e1ce72f538072f": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27b5b-b031-75c1-afe4-7f186136da4b",
+        "model": "unknown"
+      },
+      "human_author": "vcombey <vincent.combey@gmail.com>"
+    }
+  }
+}
