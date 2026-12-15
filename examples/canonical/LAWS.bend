@@ -2,6 +2,7 @@ import Base
 import ./Gen/Api.bend as GenApi
 
 import bend-web-framework@0.1.1.0/Accept.bend as Accept
+import bend-web-framework@0.1.1.0/Action.bend as Action
 import bend-web-framework@0.1.1.0/Contract.bend as Contract
 import bend-web-framework@0.1.1.0/Controller.bend as Controller
 import bend-web-framework@0.1.1.0/Html.bend as Html
@@ -14,7 +15,6 @@ import bend-web-framework@0.1.1.0/Url.bend as Url
 
 import ./Model/Article/Draft.bend as Draft
 import ./routes/article/_slug/comments/_comment/delete.bend as CommentRemove
-import ./routes/editor/_slug/post.bend as ArticleUpdate
 import ./components/Feed.bend as Feed
 
 # Article and account input
@@ -121,20 +121,28 @@ law last_allowed_feed_page_has_no_next_link:
 
 # Response decisions, given the result reported by the database
 
+# Exercise the generated UPDATE ... RETURNING handler with a known SQL result.
+def update_response(slug: GenApi.ArticleSlug, row: Maybe<&2, String>) -> IO(GenApi.ArticleEditResponse):
+  -R = GenApi.ArticleEditResponse
+  Action.run(R, do Action.Task<R, R>:
+    _ : String <- GenApi.require_ArticleEdit(String, IO.pure(Sql.Outcome(Maybe<&2, String>), Done{row}))
+    return GenApi.ArticleEdit303{Contract.To{GenApi.target_article(slug)}})
+
 law absent_article_update_yields_not_found:
   for slug: GenApi.ArticleSlug
-  {ArticleUpdate.article_saved(slug, None{}) == GenApi.ArticleEdit404{"Article not found or not owned by you"} : GenApi.ArticleEditResponse}
+  {update_response(slug, None{})
+    == IO.pure(GenApi.ArticleEditResponse, GenApi.ArticleEdit404{}) : IO(GenApi.ArticleEditResponse)}
 
 law article_update_redirects_to_saved_slug:
   for slug: GenApi.ArticleSlug
-  {ArticleUpdate.article_saved(slug, Some{GenApi.encode_ArticleSlug(slug)})
-    == GenApi.ArticleEdit303{Contract.To{GenApi.ToArticle{slug}}} : GenApi.ArticleEditResponse}
+  {update_response(slug, Some{GenApi.encode_ArticleSlug(slug)})
+    == IO.pure(GenApi.ArticleEditResponse, GenApi.ArticleEdit303{Contract.To{GenApi.ToArticle{slug}}}) : IO(GenApi.ArticleEditResponse)}
 
 law zero_deleted_comments_yields_not_found:
   for fragment: Bool
   for slug: GenApi.ArticleSlug
   {CommentRemove.comment_response(Sql.Integer{"0"}, fragment, slug)
-    == GenApi.DeleteComment404{"Article or comment not found"} : GenApi.DeleteCommentResponse}
+    == GenApi.DeleteComment404{} : GenApi.DeleteCommentResponse}
 
 law htmx_comment_delete_returns_no_content:
   for slug: GenApi.ArticleSlug
