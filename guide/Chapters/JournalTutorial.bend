@@ -315,12 +315,13 @@ def journal() -> Book.Chapter:
       "        GenDb.any_change(~GenDb.table.ArticleComment{}, ~Sql.Id&lt;\"articles\"&gt;, ~comment_matches, article, comments)\n" ++
       "    case _ _ _: True{}\n" ++
       "\n" ++
-      "def article_filter(address: String, article: Sql.Id&lt;\"articles\"&gt;) -&gt; Refresh.Filter:\n" ++
+      "def article_filter(slug: GenApi.ArticleSlug, article: Sql.Id&lt;\"articles\"&gt;) -&gt; Refresh.Filter:\n" ++
+      "  GenApi.ArticleSlug{address, _} = slug\n" ++
       "  GenDb.watch_lists([GenDb.table.Article{}, GenDb.table.ArticleComment{},\n" ++
       "    GenDb.table.ArticleFavorite{}, GenDb.table.User{}, GenDb.table.Follow{}],\n" ++
       "    should_refresh(address, article))\n" ++
       "\n" ++
-      "def html(context: Controller.Context, +address: String) -&gt; Action.Task&lt;GenApi.ArticlePageResponse&lt;Accept.Html{}&gt;&gt;:\n" ++
+      "def html(viewer: Maybe&lt;&amp;2, Sql.Id&lt;\"users\"&gt;&gt;, +address: GenApi.ArticleSlug) -&gt; Action.Task&lt;GenApi.ArticlePageResponse&lt;Accept.Html{}&gt;&gt;:\n" ++
       "  -R = GenApi.ArticlePageResponse&lt;Accept.Html{}&gt;\n" ++
       "  do Action.Task:\n" ++
       "    id &lt;- sql \"\"\"\n" ++
@@ -329,7 +330,7 @@ def journal() -> Book.Chapter:
       "    \"\"\"\n" ++
       "    Action.Task{do IO&lt;Result&lt;&amp;1, &amp;1, R, R&gt;&gt;:\n" ++
       "      reply : R &lt;- Live.autoRefreshWith(R,\n" ++
-      "        article_filter(address, id), GenApi.ArticlePageUnchanged{}, load(context, Accept.Html{}, address))\n" ++
+      "        article_filter(address, id), GenApi.ArticlePageUnchanged{}, load_view(viewer, Accept.Html{}, address, None{}))\n" ++
       "      return Done{reply}}</code></pre>\n" ++
       "<h3>Markdown body and htmx comment form in <code>routes/article/_slug/get.bend</code></h3>\n" ++
       "<pre><code data-language=\"bend\">&lt;div class=\"prose prose-neutral dark:prose-invert whitespace-pre-wrap wrap-anywhere\"\n" ++
@@ -694,12 +695,13 @@ def journal_fr() -> Book.Chapter:
       "        GenDb.any_change(~GenDb.table.ArticleComment{}, ~Sql.Id&lt;\"articles\"&gt;, ~comment_matches, article, comments)\n" ++
       "    case _ _ _: True{}\n" ++
       "\n" ++
-      "def article_filter(address: String, article: Sql.Id&lt;\"articles\"&gt;) -&gt; Refresh.Filter:\n" ++
+      "def article_filter(slug: GenApi.ArticleSlug, article: Sql.Id&lt;\"articles\"&gt;) -&gt; Refresh.Filter:\n" ++
+      "  GenApi.ArticleSlug{address, _} = slug\n" ++
       "  GenDb.watch_lists([GenDb.table.Article{}, GenDb.table.ArticleComment{},\n" ++
       "    GenDb.table.ArticleFavorite{}, GenDb.table.User{}, GenDb.table.Follow{}],\n" ++
       "    should_refresh(address, article))\n" ++
       "\n" ++
-      "def html(context: Controller.Context, +address: String) -&gt; Action.Task&lt;GenApi.ArticlePageResponse&lt;Accept.Html{}&gt;&gt;:\n" ++
+      "def html(viewer: Maybe&lt;&amp;2, Sql.Id&lt;\"users\"&gt;&gt;, +address: GenApi.ArticleSlug) -&gt; Action.Task&lt;GenApi.ArticlePageResponse&lt;Accept.Html{}&gt;&gt;:\n" ++
       "  -R = GenApi.ArticlePageResponse&lt;Accept.Html{}&gt;\n" ++
       "  do Action.Task:\n" ++
       "    id &lt;- sql \"\"\"\n" ++
@@ -708,7 +710,7 @@ def journal_fr() -> Book.Chapter:
       "    \"\"\"\n" ++
       "    Action.Task{do IO&lt;Result&lt;&amp;1, &amp;1, R, R&gt;&gt;:\n" ++
       "      reply : R &lt;- Live.autoRefreshWith(R,\n" ++
-      "        article_filter(address, id), GenApi.ArticlePageUnchanged{}, load(context, Accept.Html{}, address))\n" ++
+      "        article_filter(address, id), GenApi.ArticlePageUnchanged{}, load_view(viewer, Accept.Html{}, address, None{}))\n" ++
       "      return Done{reply}}</code></pre>\n" ++
       "<h3>Corps Markdown et formulaire htmx dans <code>routes/article/_slug/get.bend</code></h3>\n" ++
       "<pre><code data-language=\"bend\">&lt;div class=\"prose prose-neutral dark:prose-invert whitespace-pre-wrap wrap-anywhere\"\n" ++

@@ -31,7 +31,7 @@ def auto_refresh_en() -> Book.Chapter:
       "  GenApi.ArticlePageResponse&lt;Accept.Html{}&gt;,\n" ++
       "  article_filter(address, id),\n" ++
       "  GenApi.ArticlePageUnchanged{},\n" ++
-      "  load(context, Accept.Html{}, address))</code></pre>\n" ++
+      "  load_view(viewer, Accept.Html{}, address, None{}))</code></pre>\n" ++
       "<p>Because Auto Refresh wraps only the HTML branch, your JSON API branch on the same route stays completely unaffected.</p>"}},
     Book.Section{"filters", "Typed Table Filters (GenDb.watch_lists)", Html.Trusted{
       "<p>Start by watching the relevant tables and returning <code>True{}</code> for every batch:</p>\n" ++
@@ -108,7 +108,7 @@ def auto_refresh_fr() -> Book.Chapter:
       "  GenApi.ArticlePageResponse&lt;Accept.Html{}&gt;,\n" ++
       "  article_filter(address, id),\n" ++
       "  GenApi.ArticlePageUnchanged{},\n" ++
-      "  load(context, Accept.Html{}, address))</code></pre>\n" ++
+      "  load_view(viewer, Accept.Html{}, address, None{}))</code></pre>\n" ++
       "<p>Comme seule la branche HTML est enveloppée, la branche JSON d’une même route reste totalement indépendante.</p>"}},
     Book.Section{"filters", "Filtres typés sur les tables (GenDb.watch_lists)", Html.Trusted{
       "<p>Commencez par déclarer les tables concernées en acceptant chaque lot :</p>\n" ++

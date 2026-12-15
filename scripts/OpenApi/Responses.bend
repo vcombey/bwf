@@ -194,12 +194,15 @@ def add(+op: String, +spec: Json.Json, +form: P.Form, +request: Json.Json, +live
   +family = P.default_string(spec,"x-bwf-response-type",Names.first_upper(op))
   +access = P.default_string(spec,"x-bwf-access",Text.choose(String,url,"session","public"))
   +htmx = Maybe.default(&2, Json.Json, Json.field(spec,"x-bwf-htmx"), Json.Boolean{live})
+  +format = Maybe.default(&2, Json.Json, Json.field(spec,"x-bwf-negotiate"), Json.Boolean{False{}})
   +responses = Doc.get(spec,"responses")
   +codes = List.sort(~String,~String.is_le,S.keys(S.fields(responses)))
   do S.Job<List<&2,Json.Json>>:
     S.require(String.eq(Names.identifier(family),family),"Invalid response type " ++ family)
     S.require(S.contains(["public","session","signed-in","visitor"],access) && (Bool.not(is_form) || S.contains(["session","signed-in"],access) || (live && Bool.not(url) && String.eq(access,"public"))),op ++ ": unsupported x-bwf-access " ++ access)
     S.require(Equal.equal(htmx,Json.Boolean{Doc.truth(htmx)}),op ++ ": x-bwf-htmx must be a boolean")
+    S.require(Equal.equal(format,Json.Boolean{Doc.truth(format)}),op ++ ": x-bwf-negotiate must be a boolean")
+    S.require(Bool.not(live && Doc.truth(format)),op ++ ": live validation already selects the format from the 200 and 422 responses")
     +detailed : Json.Json = Maybe.default(&2,Json.Json,Json.field(spec,"x-bwf-form-errors"),Json.Boolean{live})
     S.require(Equal.equal(detailed,Json.Boolean{Doc.truth(detailed)}) && (Bool.not(Doc.truth(detailed)) || is_form && Bool.not(List.is_empty(&2,Json.Json,Doc.items(params)))),op ++ ": x-bwf-form-errors requires a form with fields")
     +body : Json.Json <- request_body(form,request,op,access,Doc.truth(detailed),live)
@@ -222,4 +225,6 @@ def add(+op: String, +spec: Json.Json, +form: P.Form, +request: Json.Json, +live
           ("form",Json.Boolean{url}),("jsonBody",Json.Boolean{Doc.exists(Doc.get(input,"application/json"))})]},
       _ => S.Job.pure(Json.Json,body))
     Types.register("families",family,Json.Arr{choices},"Conflicting response type ")
-    return [Json.Str{family ++ "Response"},Json.Str{access},htmx,entity,Json.Boolean{negotiated(choices)}]
+    # A redirect and a 204 can depend on Accept without a format-dependent body.
+    +indexed : Bool = negotiated(choices)
+    return [Json.Str{family ++ "Response"},Json.Str{access},htmx,entity,Json.Boolean{indexed},Json.Boolean{indexed || Doc.truth(format)}]

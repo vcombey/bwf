@@ -60,7 +60,7 @@ def article_response(response: GenApi.ArticlePageResponse<Accept.Html{}>) -> Gen
 def rejected_page(context: Controller.SignedIn, slug: GenApi.ArticleSlug, form: Html.Html) -> IO(GenApi.CommentResponse):
   Controller.SignedIn{_, user, _} = context
   do IO<GenApi.CommentResponse>:
-    page : GenApi.ArticlePageResponse<Accept.Html{}> <- Show.load_view(Some{user}, Accept.Html{}, GenApi.encode_ArticleSlug(slug), Some{form})
+    page : GenApi.ArticlePageResponse<Accept.Html{}> <- Show.load_view(Some{user}, Accept.Html{}, slug, Some{form})
     return article_response(page)
 
 def action(context: Controller.SignedIn, fragment: Bool, address: GenApi.ArticleSlug, input: GenApi.CommentForm) -> Action.Task<GenApi.CommentResponse>:

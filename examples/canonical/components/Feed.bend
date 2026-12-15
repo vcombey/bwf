@@ -131,15 +131,12 @@ def cards(rows: List<&2, GenApi.ArticleSummary>, +signed_in: Bool, fuel: Nat) ->
     case row <> rest 1n+n: <>{card(row, signed_in)}{cards(rest, signed_in, n)}</>
     case _ _: <></>
 
-def page_url_at(destination: GenApi.Destination, +page: Maybe<&2, GenApi.PageNumber>) -> String:
+def page_url(destination: GenApi.Destination, +page: Maybe<&2, GenApi.PageNumber>) -> String:
   match destination:
     case GenApi.ToHome{tag, filter, _}: url("/?{tag}&feed={filter}&{page}")
     case GenApi.ToProfile{username, _}: url("/profile/{username}?{page}")
     case GenApi.ToProfileFavorites{username, _}: url("/profile/{username}/favorites?{page}")
     case other: GenApi.location(other)
-
-def page_url(destination: GenApi.Destination, number: GenApi.PageNumber) -> String:
-  page_url_at(destination, Some{number})
 
 def page_link(destination: GenApi.Destination, page: U32, number: Result<&2, &2, String, GenApi.PageNumber>, label: String) -> Html.Html:
   match number:
@@ -151,7 +148,7 @@ def page_link(destination: GenApi.Destination, page: U32, number: Result<&2, &2,
             hx-target="#article-feed"
             hx-swap="outerHTML"
             hx-push-url="true"
-            href={page_url(destination, n)}
+            href={page_url(destination, Some{n})}
           >
             {label}
           </a>

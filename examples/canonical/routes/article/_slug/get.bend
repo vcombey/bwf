@@ -164,7 +164,8 @@ def should_refresh(address: String, article: Sql.Id<"articles">,
         GenDb.any_change(~GenDb.table.ArticleComment{}, ~Sql.Id<"articles">, ~comment_matches, article, comments)
     case _ _ _: True{}
 
-def article_filter(address: String, article: Sql.Id<"articles">) -> Refresh.Filter:
+def article_filter(slug: GenApi.ArticleSlug, article: Sql.Id<"articles">) -> Refresh.Filter:
+  GenApi.ArticleSlug{address, _} = slug
   GenDb.watch_lists([GenDb.table.Article{}, GenDb.table.ArticleComment{}, GenDb.table.ArticleFavorite{}, GenDb.table.User{}, GenDb.table.Follow{}],
     should_refresh(address, article))
 
@@ -193,7 +194,7 @@ def present(format: Accept.Representation, +view: GenApi.ArticleView, +viewer: M
       do Action.Task<GenApi.ArticlePageResponse<Accept.Json{}>, GenApi.ArticlePageResponse<Accept.Json{}>>:
         return GenApi.ArticlePage200{article}
 
-def load_view(+viewer: Maybe<&2, Sql.Id<"users">>, format: Accept.Representation, +address: String, rejected: Maybe<&2, Html.Html>) -> Action.Task<GenApi.ArticlePageResponse<format>>:
+def load_view(+viewer: Maybe<&2, Sql.Id<"users">>, format: Accept.Representation, +address: GenApi.ArticleSlug, rejected: Maybe<&2, Html.Html>) -> Action.Task<GenApi.ArticlePageResponse<format>>:
   do Action.Task:
     view <- sql as GenApi.ArticleView """
       SELECT
@@ -229,11 +230,7 @@ def load_view(+viewer: Maybe<&2, Sql.Id<"users">>, format: Accept.Representation
     """
     present(format, view, viewer, rejected)
 
-def load(context: Controller.Context, format: Accept.Representation, address: String) -> IO(GenApi.ArticlePageResponse<format>):
-  Controller.Context{_, session} = context
-  load_view(Session.user_id(session), format, address, None{})
-
-def html(context: Controller.Context, +address: String) -> Action.Task<GenApi.ArticlePageResponse<Accept.Html{}>>:
+def html(viewer: Maybe<&2, Sql.Id<"users">>, +address: GenApi.ArticleSlug) -> Action.Task<GenApi.ArticlePageResponse<Accept.Html{}>>:
   -R = GenApi.ArticlePageResponse<Accept.Html{}>
   do Action.Task:
     id <- sql """
@@ -245,13 +242,11 @@ def html(context: Controller.Context, +address: String) -> Action.Task<GenApi.Ar
     """
     Action.Task{do IO<Result<&1, &1, R, R>>:
       reply : R <- Live.autoRefreshWith(R,
-        article_filter(address, id), GenApi.ArticlePageUnchanged{}, load(context, Accept.Html{}, address))
+        article_filter(address, id), GenApi.ArticlePageUnchanged{}, load_view(viewer, Accept.Html{}, address, None{}))
       return Done{reply}}
 
-def by_address(context: Controller.Context, format: Accept.Representation, address: String) -> IO(GenApi.ArticlePageResponse<format>):
-  match format:
-    case Accept.Html{}: html(context, address)
-    case Accept.Json{}: load(context, Accept.Json{}, address)
-
 def action(context: Controller.Context, format: Accept.Representation, slug: GenApi.ArticleSlug) -> IO(GenApi.ArticlePageResponse<format>):
-  by_address(context, format, GenApi.encode_ArticleSlug(slug))
+  Controller.Context{_, session} = context
+  match format:
+    case Accept.Html{}: html(Session.user_id(session), slug)
+    case Accept.Json{}: load_view(Session.user_id(session), Accept.Json{}, slug, None{})

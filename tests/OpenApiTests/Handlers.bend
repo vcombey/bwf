@@ -47,6 +47,13 @@ def query_methods(+root: String) -> IO(Unit):
     method_case(root, "3.2.1", "\"additionalOperations\":{\"QUERY\":" ++ op ++ "}", "Use the fixed OpenAPI field")
     method_case(root, "3.3.0", direct, "Expected OpenAPI")
 
+def bodyless_negotiation(+root: String) -> IO(Unit):
+  +op : String = "\"delete\":{\"operationId\":\"remove\",\"responses\":{\"204\":{\"description\":\"Deleted\"}},\"x-bwf-negotiate\":"
+  do IO<Unit>:
+    method_case(root, "3.2.1", op ++ "true}", "@representation:Contract.Representation -> IO(RemoveResponse)")
+    method_case(root, "3.2.1", op ++ "false}", "Controller.Config -> IO(RemoveResponse)")
+    method_case(root, "3.2.1", op ++ "\"true\"}", "x-bwf-negotiate must be a boolean")
+
 def sync_form(+root: String, +dir: String, folder: String, source: String, +live: Bool) -> IO(Unit):
   +file = dir ++ "/routes/" ++ folder ++ "/post.bend"
   do IO<Unit>:
@@ -103,6 +110,7 @@ def handlers(+root: String, +tmp: String) -> IO(Unit):
       "operationId: edit\n      parameters: [{name: id, in: path, required: true, schema: {type: string}}, {name: q, in: query, schema: {type: string}}]"),True{})
     sync_form(root,tmp ++ "/ordinary","edit",Probe.replace(form,"operationId: edit","operationId: edit\n      x-bwf-live-validation: false"),False{})
     query_methods(root)
+    bodyless_negotiation(root)
     schema_comments(root, fixtures ++ "/service.json")
     Host.command("cp", [fixtures ++ "/service.json", tmp ++ "/service.json"])
     +template : String <- Host.read(fixtures ++ "/Handler.template.bend")

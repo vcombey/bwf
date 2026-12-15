@@ -64,15 +64,6 @@ paths:
         '200': {$ref: '#/components/responses/Page'}
         '500': {$ref: '#/components/responses/500'}
         '303': {$ref: '#/components/responses/Redirect'}
-  /articles/new:
-    get:
-      operationId: newArticle
-      tags: [Articles]
-      summary: Open the article editor from /articles/new
-      description: Show the same new-article form as GET /editor.
-      x-bwf-access: signed-in
-      x-bwf-response-type: MemberPage
-      responses: *MemberPageResponses
   /settings:
     get:
       operationId: settings
@@ -170,7 +161,7 @@ paths:
       x-bwf-mcp: true
       x-bwf-access: session
       x-bwf-response-type: ArticlePage
-      responses: &ArticlePageResponses
+      responses:
         '200':
           description: The article as a page or a JSON object, selected by Accept.
           content:
@@ -189,35 +180,19 @@ paths:
       operationId: deleteArticle
       tags: [Articles]
       summary: Delete an article
-      description: Remove an article owned by the signed-in author and redirect to the home feed.
+      description: Delete an owned article. Browsers return to the feed. JSON clients receive no content.
       x-bwf-access: signed-in
       x-bwf-response-type: ArticleWrite
-      responses: &ArticleWriteResponses
+      x-bwf-negotiate: true
+      responses:
+        '204': {description: Article deleted for a JSON client.}
+        '406': {description: No acceptable representation.}
         '303': {$ref: '#/components/responses/Redirect'}
         '400': {$ref: '#/components/responses/400'}
         '403': {$ref: '#/components/responses/403'}
         '422': {$ref: '#/components/responses/422'}
         '500': {$ref: '#/components/responses/500'}
         '404': {$ref: '#/components/responses/404'}
-  /articles/{address}:
-    parameters:
-      - {$ref: '#/components/parameters/address'}
-    get:
-      operationId: articleAlias
-      tags: [Articles]
-      summary: Read an article from /articles/{address}
-      description: Show the article at the alternate plural URL. The address new is reserved for the editor.
-      x-bwf-access: session
-      x-bwf-response-type: ArticlePage
-      responses: *ArticlePageResponses
-    delete:
-      operationId: deleteArticleAlias
-      tags: [Articles]
-      summary: Delete an article from the plural URL
-      description: Delete an owned article using its plural URL.
-      x-bwf-access: signed-in
-      x-bwf-response-type: ArticleWrite
-      responses: *ArticleWriteResponses
   /editor/{slug}:
     parameters:
       - {$ref: '#/components/parameters/slug'}
@@ -468,12 +443,6 @@ components:
       name: username
       required: true
       schema: {$ref: '#/components/schemas/Username'}
-    address:
-      description: Article identifier accepted by the plural URL.
-      in: path
-      name: address
-      required: true
-      schema: {$ref: '#/components/schemas/ArticleAddress'}
     page:
       description: Zero-based page index. Omit it to start on the first page.
       in: query
@@ -650,7 +619,7 @@ components:
     PublishedArticle:
       type: object
       properties:
-        slug: {type: string}
+        slug: {$ref: '#/components/schemas/ArticleSlug'}
       required: [slug]
       additionalProperties: false
     ArticleSlug:
@@ -667,13 +636,6 @@ components:
       not:
         type: string
         enum: [., ..]
-    ArticleAddress:
-      description: Nonempty identifier accepted at the plural article URL. The segments `.`, `..` and `new` are reserved.
-      type: string
-      minLength: 1
-      not:
-        type: string
-        enum: [., .., new]
     PageNumber:
       description: Zero-based index of a page in an article feed.
       type: integer

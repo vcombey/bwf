@@ -115,8 +115,13 @@ def authorization_en() -> Book.Chapter:
       "<pre><code data-language=\"bend\">Controller.SignedIn{_, author, _} = context</code></pre>\n" ++
       "<p>In Journal, <code>bwf_sessions.user_id</code> references <code>users.id</code>. Both <code>author</code> and <code>Controller.signed_in_user(context)</code> have type <code>Sql.Id&lt;&quot;users&quot;&gt;</code>. Pass the ID directly to TypedSQL.</p>"}},
     Book.Section{"sql-write", "Enforcing Ownership at the SQL Write Boundary", Html.Trusted{
-      "<p>The same <code>DELETE</code> checks both the slug and the signed-in author. With no matching row, the action stops at 404. Only a successful deletion reaches the redirect.</p>\n" ++
-      "<pre><code data-language=\"typedsql\">def by_address(context: Controller.SignedIn, slug: String) -&gt; Action.Task&lt;GenApi.ArticleWriteResponse&gt;:\n" ++
+      "<p>The same <code>DELETE</code> checks both the slug and the signed-in author. With no matching row, the action stops at 404. With <code>x-bwf-negotiate: true</code>, BWF checks <code>Accept</code> before the write. A successful deletion redirects HTML clients to the feed and returns an empty 204 to JSON clients.</p>\n" ++
+      "<pre><code data-language=\"typedsql\">def deleted(format: Accept.Representation) -&gt; GenApi.ArticleWriteResponse:\n" ++
+      "  match format:\n" ++
+      "    case Accept.Html{}: GenApi.ArticleWrite303{GenApi.redirect_to(GenApi.target_home(None{}, None{}, None{}))}\n" ++
+      "    case Accept.Json{}: GenApi.ArticleWrite204{}\n" ++
+      "\n" ++
+      "def action(context: Controller.SignedIn, format: Accept.Representation, slug: GenApi.ArticleSlug) -&gt; Action.Task&lt;GenApi.ArticleWriteResponse&gt;:\n" ++
       "  Controller.SignedIn{_, author, _} = context\n" ++
       "  do Action.Task:\n" ++
       "    _ &lt;- sql \"\"\"\n" ++
@@ -124,7 +129,7 @@ def authorization_en() -> Book.Chapter:
       "      WHERE slug = ${slug} AND author_id = ${author}\n" ++
       "      RETURNING id\n" ++
       "    \"\"\"\n" ++
-      "    return redirect(url(\"/\"))</code></pre>\n"}},
+      "    return deleted(format)</code></pre>\n"}},
     Book.Section{"disclosure", "Choosing Between 403 and 404", Html.Trusted{
       "<table><thead><tr><th scope=\"col\">Policy</th><th scope=\"col\">Status</th><th scope=\"col\">When to use</th></tr></thead><tbody>\n" ++
       "<tr><td><strong>Non-disclosure</strong></td><td><code>404 Not Found</code></td><td>Private resources where confirming existence to unauthorized callers leaks information</td></tr>\n" ++
@@ -148,8 +153,13 @@ def authorization_fr() -> Book.Chapter:
       "<pre><code data-language=\"bend\">Controller.SignedIn{_, author, _} = context</code></pre>\n" ++
       "<p>Dans Journal, <code>bwf_sessions.user_id</code> référence <code>users.id</code>. La variable <code>author</code> et le résultat de <code>Controller.signed_in_user(context)</code> ont le type <code>Sql.Id&lt;&quot;users&quot;&gt;</code>. Passez cet identifiant directement à TypedSQL.</p>"}},
     Book.Section{"sql-write", "Appliquer les droits directement dans l’écriture SQL", Html.Trusted{
-      "<p>Le <code>DELETE</code> vérifie le slug et l’auteur connecté dans la même requête. Si aucune ligne ne correspond, l’action s’arrête avec une 404. Seule la suppression effective déclenche la redirection.</p>\n" ++
-      "<pre><code data-language=\"typedsql\">def by_address(context: Controller.SignedIn, slug: String) -&gt; Action.Task&lt;GenApi.ArticleWriteResponse&gt;:\n" ++
+      "<p>Le <code>DELETE</code> vérifie le slug et l’auteur connecté dans la même requête. Si aucune ligne ne correspond, l’action s’arrête avec une 404. Avec <code>x-bwf-negotiate: true</code>, BWF vérifie <code>Accept</code> avant la suppression. En cas de succès, les clients HTML sont redirigés vers l’accueil et les clients JSON reçoivent une réponse 204 vide.</p>\n" ++
+      "<pre><code data-language=\"typedsql\">def deleted(format: Accept.Representation) -&gt; GenApi.ArticleWriteResponse:\n" ++
+      "  match format:\n" ++
+      "    case Accept.Html{}: GenApi.ArticleWrite303{GenApi.redirect_to(GenApi.target_home(None{}, None{}, None{}))}\n" ++
+      "    case Accept.Json{}: GenApi.ArticleWrite204{}\n" ++
+      "\n" ++
+      "def action(context: Controller.SignedIn, format: Accept.Representation, slug: GenApi.ArticleSlug) -&gt; Action.Task&lt;GenApi.ArticleWriteResponse&gt;:\n" ++
       "  Controller.SignedIn{_, author, _} = context\n" ++
       "  do Action.Task:\n" ++
       "    _ &lt;- sql \"\"\"\n" ++
@@ -157,7 +167,7 @@ def authorization_fr() -> Book.Chapter:
       "      WHERE slug = ${slug} AND author_id = ${author}\n" ++
       "      RETURNING id\n" ++
       "    \"\"\"\n" ++
-      "    return redirect(url(\"/\"))</code></pre>\n"}},
+      "    return deleted(format)</code></pre>\n"}},
     Book.Section{"disclosure", "Choisir entre 403 et 404", Html.Trusted{
       "<table><thead><tr><th scope=\"col\">Politique</th><th scope=\"col\">Statut</th><th scope=\"col\">Cas d’usage</th></tr></thead><tbody>\n" ++
       "<tr><td><strong>Non-divulgation</strong></td><td><code>404 Not Found</code></td><td>Ressources privées dont confirmer l’existence à un tiers constitue déjà une fuite d’information</td></tr>\n" ++
@@ -176,12 +186,16 @@ def json_api_en() -> Book.Chapter:
       "<p>Define schemas in OpenAPI 3.0 or 3.1. BWF generates decoders for incoming JSON and encoders preserving exact public field names:</p>\n" ++
       "<pre><code data-language=\"yaml\">components:\n" ++
       "  schemas:\n" ++
+      "    ArticleSlug:\n" ++
+      "      type: string\n" ++
+      "      minLength: 1\n" ++
+      "      not: {type: string, enum: [., ..]}\n" ++
       "    PublishedArticle:\n" ++
       "      type: object\n" ++
       "      additionalProperties: false\n" ++
       "      required: [slug]\n" ++
       "      properties:\n" ++
-      "        slug: { type: string }\n" ++
+      "        slug: {$ref: '#/components/schemas/ArticleSlug'}\n" ++
       "        subtitle: { type: [string, \"null\"] }</code></pre>\n" ++
       "<ul>\n" ++
       "<li><strong>Omission vs <code>null</code>:</strong> optional nullable fields preserve the distinction between an omitted key (<code>{}</code>), explicit <code>null</code> (<code>{\"subtitle\": null}</code>), and a string value.</li>\n" ++
@@ -192,7 +206,7 @@ def json_api_en() -> Book.Chapter:
       "<p>An operation can declare both <code>text/html</code> and <code>application/json</code> responses on the same URL. BWF inspects the <code>Accept</code> header before calling your action, sets <code>Vary: Accept</code>, and passes <code>format: Accept.Representation</code>:</p>\n" ++
       "<pre><code data-language=\"bend\">def created(format: Accept.Representation, result: Sql.Outcome(GenApi.ArticleSlug)) -&gt; GenApi.ArticlePublicationResponse:\n" ++
       "  match format result:\n" ++
-      "    case Accept.Json{} Done{slug}: GenApi.ArticlePublication201{GenApi.PublishedArticle{GenApi.encode_ArticleSlug(slug)}}\n" ++
+      "    case Accept.Json{} Done{slug}: GenApi.ArticlePublication201{GenApi.PublishedArticle{slug}}\n" ++
       "    case Accept.Html{} Done{slug}: GenApi.ArticlePublication303{Contract.To{GenApi.target_article(slug)}}\n" ++
       "    case _ Fail{_}:                GenApi.ArticlePublication500{}</code></pre>\n" ++
       "<p>Browsers receive HTML pages and 303 redirects; API clients sending <code>Accept: application/json</code> receive typed JSON.</p>"}},
@@ -231,12 +245,16 @@ def json_api_fr() -> Book.Chapter:
       "<p>Définissez vos schémas en OpenAPI 3.0 ou 3.1. BWF génère les décodeurs entrants et les encodeurs en conservant les noms de champs publics :</p>\n" ++
       "<pre><code data-language=\"yaml\">components:\n" ++
       "  schemas:\n" ++
+      "    ArticleSlug:\n" ++
+      "      type: string\n" ++
+      "      minLength: 1\n" ++
+      "      not: {type: string, enum: [., ..]}\n" ++
       "    PublishedArticle:\n" ++
       "      type: object\n" ++
       "      additionalProperties: false\n" ++
       "      required: [slug]\n" ++
       "      properties:\n" ++
-      "        slug: { type: string }\n" ++
+      "        slug: {$ref: '#/components/schemas/ArticleSlug'}\n" ++
       "        subtitle: { type: [string, \"null\"] }</code></pre>\n" ++
       "<ul>\n" ++
       "<li><strong>Omission vs <code>null</code> :</strong> un champ facultatif nullable distingue la clé absente (<code>{}</code>), le <code>null</code> explicite (<code>{\"subtitle\": null}</code>) et une valeur présente.</li>\n" ++
@@ -247,7 +265,7 @@ def json_api_fr() -> Book.Chapter:
       "<p>Une même opération peut déclarer <code>text/html</code> et <code>application/json</code>. BWF lit l’en-tête <code>Accept</code> avant d’appeler l’action, ajoute <code>Vary: Accept</code> et transmet <code>format: Accept.Representation</code> :</p>\n" ++
       "<pre><code data-language=\"bend\">def created(format: Accept.Representation, result: Sql.Outcome(GenApi.ArticleSlug)) -&gt; GenApi.ArticlePublicationResponse:\n" ++
       "  match format result:\n" ++
-      "    case Accept.Json{} Done{slug}: GenApi.ArticlePublication201{GenApi.PublishedArticle{GenApi.encode_ArticleSlug(slug)}}\n" ++
+      "    case Accept.Json{} Done{slug}: GenApi.ArticlePublication201{GenApi.PublishedArticle{slug}}\n" ++
       "    case Accept.Html{} Done{slug}: GenApi.ArticlePublication303{Contract.To{GenApi.target_article(slug)}}\n" ++
       "    case _ Fail{_}:                GenApi.ArticlePublication500{}</code></pre>\n" ++
       "<p>Les navigateurs reçoivent des pages HTML et redirections 303 ; les clients API envoyant <code>Accept: application/json</code> reçoivent le JSON typé.</p>"}},

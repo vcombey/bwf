@@ -76,9 +76,6 @@ law password_limits_length_to_256_characters:
 
 # Generated routes and feed navigation
 
-law article_new_is_reserved_on_plural_route:
-  {GenApi.valid_ArticleAddress("new") == False{} : Bool}
-
 law article_slug_cannot_be_a_dot_segment:
   {(GenApi.valid_ArticleSlug(".") || GenApi.valid_ArticleSlug("..")) == False{} : Bool}
 

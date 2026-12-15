@@ -57,10 +57,16 @@ Les tableaux de scalaires utilisent plusieurs occurrences de la même clé. Une 
 
 ## Ce que fait Bwf avant d’appeler l’action
 
-1. Le routeur choisit le chemin le plus spécifique, puis la méthode HTTP. Une URL inconnue donne 404. Une méthode refusée donne 405 avec l’en-tête `Allow`. Pour réserver un chemin tel que `/articles/new`, le Journal exclut `new` du domaine de la capture qui occupe le même segment.
+1. Le routeur choisit le chemin le plus spécifique, puis la méthode HTTP. Une URL inconnue donne 404. Une méthode refusée donne 405 avec l’en-tête `Allow`. Dans Journal, `/editor` ouvre le formulaire de création et `/editor/{slug}` celui de modification.
 2. Bwf décode les captures et la query. Un paramètre de query scalaire répété ou invalide donne 400. L’accueil reçoit directement `GenApi.HomeQuery`, avec un numéro de page facultatif et un filtre de flux énuméré.
 3. L’extension OpenAPI `x-bwf-access` choisit le contexte de l’action. `public` fournit la configuration. `visitor` permet de personnaliser l’accueil si un cookie est présent. `session` fournit une session. `signed-in` exige un utilisateur connecté. La sonde `/healthz` et le document OpenAPI restent accessibles quand PostgreSQL est arrêté.
 4. Pour un formulaire, Bwf vérifie le type de contenu, la session et le CSRF avant de transmettre les champs décodés. Un jeton invalide donne 403. Sur une action protégée, un visiteur avec un jeton valide est redirigé vers la connexion. Un formulaire incompatible avec son schéma donne 422. Les règles métier, par exemple vérifier que l’utilisateur possède l’article, restent dans l’action. [Session et CSRF](../src/Bwf/Controller.bend) · [Adaptation du contrat](../src/Bwf/Contract.bend)
+
+## Choisir le statut selon le format
+
+Dans Journal, `GET /article/{slug}` déclare deux représentations du même statut 200. BWF transmet donc automatiquement le paramètre `format` à l’action.
+
+Pour `DELETE /article/{slug}`, les deux succès sont sans corps. L’opération déclare `x-bwf-negotiate: true` pour recevoir le même paramètre après le contexte. BWF lit `Accept` avant d’exécuter la requête SQL. Si aucun des deux formats ne convient, il renvoie 406 sans supprimer l’article. Sinon, après une suppression réussie, l’action redirige vers l’accueil en HTML (303) ou renvoie une réponse vide en JSON (204).
 
 ## Exposer une opération en MCP
 

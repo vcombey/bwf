@@ -204,7 +204,7 @@ async page => {
   await page.goto(base + '/settings');
   check(await settings.locator('[name=bio]').inputValue() === 'testing' &&
     await settings.locator('[name=image]').inputValue() === 'https://example.test/me', 'Settings normalization');
-  await page.goto(base + '/articles/new');
+  await page.goto(base + '/editor');
   const token = await editor.locator('input[name="_csrf"]').inputValue();
   const fields = {_csrf: token, title: 'a', description: 'Kept description', body: 'Kept body'};
   check(await editor.evaluate(form => {

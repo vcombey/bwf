@@ -12,15 +12,11 @@ import bend-web-framework@0.1.2.0/Text.bend as Text
 import ../../../Model/Account/Following.bend as Following
 import ../../../components/Feed.bend as Feed
 
-def show_avatar(visible: Bool, image: String) -> Html.Html:
-  match visible:
-    case True{}: <ui-avatar data-slot="avatar" aria-hidden="true">
-      <img data-slot="avatar-image" src={image} alt="" referrerpolicy="no-referrer" />
-    </ui-avatar>
-    case False{}: <></>
-
 def avatar(+image: String) -> Html.Html:
-  show_avatar(String.starts_with(image, "https://") || String.starts_with(image, "http://"), image)
+  Text.choose(Html.Html, String.starts_with(image, "https://") || String.starts_with(image, "http://"),
+    <ui-avatar data-slot="avatar" aria-hidden="true">
+      <img data-slot="avatar-image" src={image} alt="" referrerpolicy="no-referrer" />
+    </ui-avatar>, <></>)
 
 def profile_page(+destination: GenApi.Destination, +username: GenApi.Username, profile: GenApi.Profile, rows: List<&2, GenApi.ArticleSummary>, +signed_in: Bool, page: U32) -> Html.Html:
   GenApi.Profile{name, bio, image, following, owner} = profile

@@ -91,7 +91,7 @@ def offline(+guest: C.Client) -> IO(Unit):
     error_pages(guest)
     method : C.Reply <- C.request(guest, "PUT", "/login", [], "405")
     Probe.expect(allowed(C.header(method, "allow")), "Invalid Allow header")
-    +redirect : C.Reply <- C.get(guest, "/articles/new", "303")
+    +redirect : C.Reply <- C.get(guest, "/editor", "303")
     no_cookie(redirect)
     Probe.expect(String.eq(C.header(redirect, "location"), "/login"), "Expected login redirect")
     unavailable : C.Reply <- C.request_with_headers(guest, "GET", "/article/unknown", [], ["Accept: application/xml"], "406")
@@ -119,7 +119,8 @@ def register(+alice: C.Client, +name: String, +email: String) -> IO(Unit):
     _ : C.Reply <- C.get(alice, "/healthz", "200")
     _ : C.Reply <- C.get(alice, "/does-not-exist", "404")
     _ : C.Reply <- C.request(alice, "DELETE", "/articles", [], "405")
-    _ : C.Reply <- C.request(alice, "POST", "/articles/new", [], "405")
+    _ : C.Reply <- C.request(alice, "POST", "/editor", [], "405")
+    _ : C.Reply <- C.get(alice, "/articles/new", "404")
     +login : C.Reply <- C.get(alice, "/login", "200")
     layout(C.body(login), "Sign in")
     +anonymous : String <- C.saved(alice, "cookie")
@@ -149,7 +150,7 @@ def register(+alice: C.Client, +name: String, +email: String) -> IO(Unit):
     success : C.Reply <- C.post(alice, "/register", ["username=" ++ name, "email=" ++ email, password()], "303")
     changed : String <- C.saved(alice, "cookie")
     Probe.expect(String.is_empty(C.body(success)) && Bool.not(String.eq(changed, anonymous)), "Registration must rotate the session")
-    +page : String <- C.page(alice, "/articles/new")
+    +page : String <- C.page(alice, "/editor")
     layout(page, "Write an article")
     +new : String <- C.saved(alice, "csrf")
     Probe.expect(Bool.not(String.eq(new, csrf)), "Registration must rotate CSRF")
@@ -173,7 +174,7 @@ def uuid_parts(parts: List<&2, String>) -> Bool:
         Nat.is_eq(String.length(e), 12n) && hex_chars(a ++ b ++ c ++ d ++ e)
     case _: False{}
 
-def negotiation(+client: C.Client, +article: String, alias: String) -> IO(Unit):
+def negotiation(+client: C.Client, +article: String) -> IO(Unit):
   do IO<Unit>:
     +html : C.Reply <- C.request_with_headers(client, "GET", article, [], ["Accept: */*"], "200")
     Probe.expect(String.eq(C.header(html, "vary"), "Accept-Language, Accept") && String.starts_with(C.header(html, "content-type"), "text/html"),
@@ -188,14 +189,15 @@ def negotiation(+client: C.Client, +article: String, alias: String) -> IO(Unit):
     C.contains(C.body(json), "\"favoritesCount\":0", True{})
     C.contains(C.body(json), "\"tagList\":[\"bend\",\"postgres\"]", True{})
     C.contains(C.body(json), "<!doctype html>", False{})
-    alternate : C.Reply <- C.request_with_headers(client, "GET", alias, [], ["Accept: application/json"], "200")
-    Probe.expect(String.eq(C.body(alternate), C.body(json)), "Expected the article alias to negotiate the same JSON")
+    +old_path : String = "/articles/" ++ String.drop(article, String.length("/article/"))
+    _ : C.Reply <- C.get(client, old_path, "404")
+    _ : C.Reply <- C.delete(client, old_path, "404")
     +head : C.Reply <- C.request_with_headers(client, "HEAD", article, [], ["Accept: application/json"], "200")
     Probe.expect(String.is_empty(C.body(head)) && String.eq(C.header(head, "content-length"), C.header(json, "content-length")) &&
       String.starts_with(C.header(head, "content-type"), "application/json"), "Expected HEAD metadata for the JSON representation")
     rejected : C.Reply <- C.request_with_headers(client, "GET", article, [], ["Accept: application/xml"], "406")
     Probe.expect(String.eq(C.header(rejected, "vary"), "Accept"), "Expected Vary on a negotiation failure")
-    IO.print("PASS article HTML and typed JSON negotiation, alias, HEAD and 406")
+    IO.print("PASS article HTML and typed JSON negotiation, HEAD, 406 and retired aliases")
 
 def publish(+alice: C.Client) -> IO(String):
   do IO<String>:
@@ -212,7 +214,7 @@ def publish(+alice: C.Client) -> IO(String):
     layout(home, "Bwf / Journal")
     C.contains(home, "<a href=\"" ++ article ++ "\">", True{})
     C.contains(home, "&lt;script&gt;", True{})
-    negotiation(alice, article, "/articles/" ++ String.drop(article, String.length("/article/")))
+    negotiation(alice, article)
     return article
 
 def has(client: C.Client, path: String, fragment: String, expected: Bool) -> IO(Unit):
@@ -245,9 +247,13 @@ def remove(xs: List<&2, String>, +client: C.Client) -> IO(Unit):
     case Nil{}:
       do IO<Unit>:
         return Unit{}
-    case page <> rest:
+    case +page <> rest:
       do IO<Unit>:
-        _ : C.Reply <- C.delete(client, "/articles/" ++ String.drop(page, 9n), "303")
+        token : String <- C.saved(client, "csrf")
+        +deleted : C.Reply <- C.request_with_headers(client, "DELETE", page, [], ["X-CSRF-Token: " ++ token, "Accept: application/json"], "204")
+        Probe.expect(String.is_empty(C.body(deleted)) && String.is_empty(C.header(deleted, "location")) &&
+          String.contains(C.header(deleted, "vary"), "Accept"), "JSON DELETE must return an empty 204 without redirect")
+        _ : C.Reply <- C.get(client, page, "404")
         remove(rest, client)
 
 def social(+alice: C.Client, +bob: C.Client, +article: String, +username: String, +fan: String, +email: String) -> IO(Unit):
@@ -265,7 +271,7 @@ def social(+alice: C.Client, +bob: C.Client, +article: String, +username: String
     _ : C.Reply <- C.post(bob, "/login", ["email=" ++ email, "password=x"], "401")
     _ : C.Reply <- C.post(bob, "/login", ["email=missing_" ++ email, password()], "401")
     _ : C.Reply <- C.post(bob, "/register", ["username=" ++ fan, "email=" ++ fan ++ "@example.test", password()], "303")
-    _ : C.Reply <- C.get(bob, "/articles/new", "200")
+    _ : C.Reply <- C.get(bob, "/editor", "200")
     has(bob, article, "Edit article", False{})
     token : String <- C.saved(bob, "csrf")
     +json_error : C.Reply <- C.request_with_headers(bob, "DELETE", article, [],
@@ -353,20 +359,25 @@ def settings(+alice: C.Client, +username: String, +email: String, +article: Stri
     _ : C.Reply <- C.get(alice, article, "200")
     _ : C.Reply <- C.request(alice, "DELETE", article, [], "403")
     _ : C.Reply <- C.request_with_headers(alice, "DELETE", article, [], ["X-CSRF-Token: invalid"], "403")
-    _ : C.Reply <- C.delete(alice, article, "303")
+    delete_token : String <- C.saved(alice, "csrf")
+    _ : C.Reply <- C.request_with_headers(alice, "DELETE", article, [], ["X-CSRF-Token: " ++ delete_token, "Accept: application/xml"], "406")
+    _ : C.Reply <- C.get(alice, article, "200")
+    +deleted : C.Reply <- C.delete(alice, article, "303")
+    Probe.expect(String.eq(C.header(deleted, "location"), "/") && String.contains(C.header(deleted, "vary"), "Accept"),
+      "Browser DELETE must redirect to the feed")
     missing : C.Reply <- C.get(alice, article, "404")
     layout(C.body(missing), "Page not found · Journal")
     absent : C.Reply <- C.request_with_headers(alice, "GET", article, [], ["Accept: application/json"], "404")
     Probe.expect(String.eq(C.body(absent), "{\"statusCode\":404,\"message\":\"Not found\"}"), "Expected JSON for a missing article")
     old : String <- C.saved(alice, "cookie")
     _ : C.Reply <- C.post(alice, "/logout", [], "303")
-    _ : C.Reply <- C.get(alice, "/articles/new", "303")
+    _ : C.Reply <- C.get(alice, "/editor", "303")
     Host.write(C.folder(alice) ++ ".cookie", old)
-    _ : C.Reply <- C.get(alice, "/articles/new", "303")
+    _ : C.Reply <- C.get(alice, "/editor", "303")
     _ : C.Reply <- C.get(alice, "/login", "200")
     _ : C.Reply <- C.post(alice, "/login", ["email=" ++ email, "password=wrong password"], "401")
     _ : C.Reply <- C.post(alice, "/login", ["email=" ++ email, "password=new password 123"], "303")
-    _ : C.Reply <- C.get(alice, "/articles/new", "200")
+    _ : C.Reply <- C.get(alice, "/editor", "200")
     IO.print("PASS registration, session rotation and revocation, article CRUD, CSRF, ownership, XSS, profiles, follows, favorites, comments, settings and pagination")
 
 def search_articles(client: C.Client, name: String, slug: String) -> IO(Unit):

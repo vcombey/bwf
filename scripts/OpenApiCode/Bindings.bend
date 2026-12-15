@@ -133,12 +133,12 @@ def live_name(entity: Body) -> String:
     case _: ""
 
 def adapter(+method: String, +symbol: String, +reply: String, +policy: Access, +entity: Body, +path: List<&2, Params.Parameter>,
-            +htmx: Bool, +negotiated: Bool, +query: Bool, +headers: Bool, +options: Json.Json, +fields: List<&2,Params.Parameter>, closed: Bool) -> Adapter:
+            +htmx: Bool, +indexed: Bool, +negotiated: Bool, +query: Bool, +headers: Bool, +options: Json.Json, +fields: List<&2,Params.Parameter>, closed: Bool) -> Adapter:
   +live = Doc.exists(Doc.get(options,"live"))
   +name = Routes.uppercase_first(symbol)
   +has_path = Bool.not(List.is_empty(&2, Params.Parameter, path))
   +path_type = Text.choose(String, has_path, name ++ "Path", "Unit")
-  +response_type = reply ++ Text.choose(String, negotiated, "<representation>", "")
+  +response_type = reply ++ Text.choose(String, indexed, "<representation>", "")
   +kinds = args(True{}, policy, path, htmx, negotiated, query, headers, entity, name)
   +vars = args(False{}, policy, path, htmx, negotiated, query, headers, entity, name)
   +parameters = String.join(kinds, " -> ")
@@ -149,7 +149,7 @@ def adapter(+method: String, +symbol: String, +reply: String, +policy: Access, +
   +signature = Text.choose(String,live,name ++ "FormHandler",parameters ++ " -> IO(" ++ response_type ++ ")")
   +live_type = String.join(List.append(&2,String,extra,[Live.signature(name,model,context(policy),reply)])," -> ")
   +decl = Text.choose(String,live,"def " ++ name ++ "FormHandler() -> Type:\n  " ++ live_type ++ "\n\n" ++ Live.controller(name,model,context(policy),reply,extra),"")
-  encode = Text.choose(String, negotiated, "result => render_" ++ reply ++ "(representation, result)", "render_" ++ reply)
+  encode = Text.choose(String, indexed, "result => render_" ++ reply ++ "(representation, result)", "render_" ++ reply)
   call = "wrap(" ++ page_context(policy) ++ ", wire, Contract.finish(" ++ response_type ++ ", handler(" ++ arguments ++ "), " ++ encode ++ "))"
   +mutating = List.contains(~String, ~String.eq, ["POST", "PUT", "PATCH", "DELETE"], method)
   with_headers = decode_part(headers, name ++ "RequestHeaders", "Http.request_headers(wire)", "headers",

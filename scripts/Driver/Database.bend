@@ -29,9 +29,10 @@ def spawn_project(+root: String) -> IO(Channel.Channel):
 
 def validated(row: Json.Json) -> IO(String):
   match row:
-    case Json.Arr{Json.Str{+url} <> Json.Str{logs} <> Json.Str{error} <> Nil{}}:
+    case Json.Arr{Json.Str{+url} <> Json.Str{+logs} <> Json.Str{error} <> Nil{}}:
       do IO<String>:
-        IO.write(logs)
+        # Keep the program's stdout intact when bwf test starts a build database.
+        Lex.select(IO(Unit),String.is_empty(logs),_ => do IO<Unit>: return Unit{},_ => IO.print_err(String.trim_end(logs)))
         Lex.select(IO(String),String.is_empty(url),_ => IO.die(String,1,error),_ => do IO<String>: return url)
     case _: IO.die(String,1,"Build database supervisor disconnected")
 

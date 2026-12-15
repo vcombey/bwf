@@ -59,9 +59,6 @@ def Laws.password_limits_length_to_256_characters(password, too_long):
   %too_long : {(Nat.is_ge(String.length(password), 8n) && _) == False{} : Bool}
   and_false(Nat.is_ge(String.length(password), 8n))
 
-def Laws.article_new_is_reserved_on_plural_route():
-  {==}
-
 def Laws.article_slug_cannot_be_a_dot_segment():
   {==}
 

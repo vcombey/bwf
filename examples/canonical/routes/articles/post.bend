@@ -30,7 +30,7 @@ def editor(locale: GenMessages.Locale, form: GenApi.CreateArticleView<Draft.Busi
 
 def created(format: Accept.Representation, result: Sql.Outcome(GenApi.ArticleSlug)) -> GenApi.ArticlePublicationResponse:
   match format result:
-    case Accept.Json{} Done{slug}: GenApi.ArticlePublication201{GenApi.PublishedArticle{GenApi.encode_ArticleSlug(slug)}}
+    case Accept.Json{} Done{slug}: GenApi.ArticlePublication201{GenApi.PublishedArticle{slug}}
     case Accept.Html{} Done{slug}: GenApi.ArticlePublication303{Contract.To{GenApi.target_article(slug)}}
     case _ Fail{_}: GenApi.ArticlePublication500{}
 
