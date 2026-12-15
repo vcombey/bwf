@@ -3,8 +3,11 @@ import os
 from pathlib import Path
 import subprocess
 import tempfile
+import sys
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+from release import bundle_package
 PACKAGE = "bend-web-framework@0.1.1.0"
 HASH = "0x990b7e5cd2245e914e209c90a6bf1234"
 
@@ -42,6 +45,17 @@ def main() -> String:
             print("Retrying cold BendHub fetch", flush=True)
         assert "&lt;BWF&gt;" in run.stdout, run.stdout
         assert (cache / "names" / PACKAGE).read_text().strip() == HASH
+        marker = Path("names") / PACKAGE
+        bundle_package(cache, marker, tmp / "bundle")
+        assert (tmp / "bundle" / HASH / "manifest").is_file()
+        (cache / HASH / "Html.bend").write_text("tampered")
+        try:
+            bundle_package(cache, marker, tmp / "invalid")
+        except ValueError as error:
+            assert "Unexpected BendHub manifest" in str(error)
+        else:
+            raise AssertionError("Accepted a modified BendHub package")
+        env["BEND_LIB"] = str(tmp / "bundle")
         env["BEND_HUB"] = "http://127.0.0.1:1"
         app = tmp / "demo"
         subprocess.run([cli, "new", app], env=env, cwd=tmp, check=True)
