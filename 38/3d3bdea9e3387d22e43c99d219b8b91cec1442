@@ -1,0 +1,19 @@
+tests/cli.py
+  s_2facb77d9d214f::t_f08c59130bde81 30-37
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "383d3bdea9e3387d22e43c99d219b8b91cec1442",
+  "prompts": {},
+  "sessions": {
+    "s_2facb77d9d214f": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a273ab-7c67-7480-8807-92bfc9419da4",
+        "model": "unknown"
+      },
+      "human_author": "vcombey <vincent.combey@gmail.com>"
+    }
+  }
+}
