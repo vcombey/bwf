@@ -10,7 +10,7 @@ import bend-web-framework@0.1.1.0/Text.bend as Text
 
 import ../Model/Account/Following.bend as Following
 import ../Model/Account/Identity.bend as Identity
-import ./Feed.bend as Feed
+import ../components/Feed.bend as Feed
 
 def feed_link(signed_in: Bool) -> Html.Html:
   match signed_in:

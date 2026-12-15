@@ -281,7 +281,7 @@ async function journalInputs(root: string) {
   const css = readFileSync(join(root, "tailwind/app.css"), "utf8");
   const imported = readFileSync(join(root, "examples/canonical/tailwind/journal.css"), "utf8");
   if (process.cwd() !== root || css.trim() !== '@import "tailwindcss" source(none);\n@import "../examples/canonical/tailwind/journal.css";' ||
-      imported.trim() !== '@import "@ui-sdk/core/web.css" layer(components);\n@plugin "@tailwindcss/typography";\n@source "../routes";\n@source "../main.bend";') return;
+      imported.trim() !== '@import "@ui-sdk/core/web.css" layer(components);\n@plugin "@tailwindcss/typography";\n@source "../routes";\n@source "../components";\n@source "../main.bend";') return;
   const sources = ["package-lock.json", "tailwind/app.css", "examples/canonical/tailwind/journal.css",
     "src/Bwf/bwf-auto-refresh.mjs","src/Bwf/bwf-htmx.mjs","src/Bwf/bwf-layout.mjs","src/Bwf/swagger-ui-init.js",
     "node_modules/marked/lib/marked.esm.js","node_modules/dompurify/dist/purify.es.mjs",
@@ -299,7 +299,7 @@ async function journalInputs(root: string) {
   }
   const { Scanner } = await import("@tailwindcss/oxide");
   const base = join(root, "examples/canonical/tailwind");
-  const scan = new Scanner({ sources: ["../routes", "../main.bend"].map(pattern => ({base,pattern,negated:false})) });
+  const scan = new Scanner({ sources: ["../routes", "../components", "../main.bend"].map(pattern => ({base,pattern,negated:false})) });
   const tokens = scan.scan();
   if (!tokens.length) return;
   const hash = createHash("sha256").update(identity);

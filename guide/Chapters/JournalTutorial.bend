@@ -25,7 +25,8 @@ def journal() -> Book.Chapter:
       "<tr><td><code>main.bend</code></td><td>Calls <code>GenRoutes.dispatch_localized</code></td></tr>\n" ++
       "<tr><td><code>routes/layout.bend</code></td><td>Shared document, translated navigation and browser assets</td></tr>\n" ++
       "<tr><td><code>routes/not_found.bend</code>, <code>routes/error.bend</code></td><td>404 inside the Journal layout and standalone 500</td></tr>\n" ++
-      "<tr><td><code>routes/</code></td><td>One <code>.bend</code> file per HTTP verb (<code>get.bend</code>, <code>post.bend</code>, <code>delete.bend</code>, …) with Typed SQL and inline HTML together, plus shared companion helpers like <code>routes/Feed.bend</code></td></tr>\n" ++
+      "<tr><td><code>routes/</code></td><td>One <code>.bend</code> file per HTTP verb (<code>get.bend</code>, <code>post.bend</code>, <code>delete.bend</code>, …) with Typed SQL and inline HTML</td></tr>\n" ++
+      "<tr><td><code>components/</code></td><td>The home and profile pages both use <code>components/Feed.bend</code> to render article cards and pagination.</td></tr>\n" ++
       "<tr><td><code>Model/</code></td><td>Shared domain helpers (<code>Draft.title</code>, validation, viewer identity)</td></tr>\n" ++
       "<tr><td><code>static/</code></td><td>Tailwind stylesheet, UI components, and client Markdown renderer (<code>journal.mjs</code>)</td></tr>\n" ++
       "</tbody></table>\n" ++
@@ -191,7 +192,7 @@ def journal() -> Book.Chapter:
       "<li>When <code>${viewer}</code> is <code>None{}</code> (signed-out visitor), PostgreSQL receives <code>NULL</code> and both <code>EXISTS</code> expressions cleanly evaluate to <code>false</code>.</li>\n" ++
       "<li>For htmx pagination clicks (<code>fragment = True{}</code>), the action returns <code>GenApi.Feed200Fragment{Feed.list(...)}</code> and skips the popular-tags query.</li>\n" ++
       "</ul>\n" ++
-      "<h3>Rendering cards and checked URLs in <code>routes/Feed.bend</code></h3>\n" ++
+      "<h3>Rendering cards and checked URLs in <code>components/Feed.bend</code></h3>\n" ++
       "<pre><code data-language=\"bend\">def card(article: GenApi.ArticleSummary, signed_in: Bool) -&gt; Html.Html:\n" ++
       "  GenApi.ArticleSummary{+slug, title, description, username, tags, favorites_count, favorited, published} = article\n" ++
       "  &lt;article class=\"grid gap-2 py-4 wrap-anywhere\"&gt;\n" ++
@@ -401,7 +402,8 @@ def journal_fr() -> Book.Chapter:
       "<tr><td><code>main.bend</code></td><td>Appelle <code>GenRoutes.dispatch_localized</code></td></tr>\n" ++
       "<tr><td><code>routes/layout.bend</code></td><td>Document partagé, navigation traduite et ressources du navigateur</td></tr>\n" ++
       "<tr><td><code>routes/not_found.bend</code>, <code>routes/error.bend</code></td><td>404 dans le layout du Journal et 500 autonome</td></tr>\n" ++
-      "<tr><td><code>routes/</code></td><td>Un fichier <code>.bend</code> par verbe HTTP (<code>get.bend</code>, <code>post.bend</code>, <code>delete.bend</code>…) mêlant Typed SQL et HTML en ligne, plus des helpers partagés comme <code>routes/Feed.bend</code></td></tr>\n" ++
+      "<tr><td><code>routes/</code></td><td>Un fichier <code>.bend</code> par verbe HTTP (<code>get.bend</code>, <code>post.bend</code>, <code>delete.bend</code>…) mêlant Typed SQL et HTML en ligne</td></tr>\n" ++
+      "<tr><td><code>components/</code></td><td>Les pages d’accueil et de profil utilisent <code>components/Feed.bend</code> pour afficher les cartes d’articles et la pagination.</td></tr>\n" ++
       "<tr><td><code>Model/</code></td><td>Logique domaine partagée (<code>Draft.title</code>, validation, identité du lecteur)</td></tr>\n" ++
       "<tr><td><code>static/</code></td><td>Feuille Tailwind, composants UI et rendu Markdown navigateur (<code>journal.mjs</code>)</td></tr>\n" ++
       "</tbody></table>\n" ++
@@ -567,7 +569,7 @@ def journal_fr() -> Book.Chapter:
       "<li>Quand <code>${viewer}</code> vaut <code>None{}</code> (visiteur non connecté), PostgreSQL reçoit <code>NULL</code> et les deux expressions <code>EXISTS</code> renvoient <code>false</code>.</li>\n" ++
       "<li>Lors d’une pagination htmx (<code>fragment = True{}</code>), l’action renvoie <code>GenApi.Feed200Fragment{Feed.list(...)}</code> et évite la requête des tags populaires.</li>\n" ++
       "</ul>\n" ++
-      "<h3>Cartes et URLs vérifiées dans <code>routes/Feed.bend</code></h3>\n" ++
+      "<h3>Cartes et URLs vérifiées dans <code>components/Feed.bend</code></h3>\n" ++
       "<pre><code data-language=\"bend\">def card(article: GenApi.ArticleSummary, signed_in: Bool) -&gt; Html.Html:\n" ++
       "  GenApi.ArticleSummary{+slug, title, description, username, tags, favorites_count, favorited, published} = article\n" ++
       "  &lt;article class=\"grid gap-2 py-4 wrap-anywhere\"&gt;\n" ++

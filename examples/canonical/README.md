@@ -45,6 +45,9 @@ on GET and on full-page validation errors. Previews return the form alone.
 the locale from `Accept-Language` once per request.
 See the [validation contract](../../docs/form-validation.md).
 
+The home, profile and article routes import [Feed](components/Feed.bend)
+for shared HTML such as article cards, tags and follow buttons.
+
 The [shared layout](routes/layout.bend) supplies the document, assets and
 translated navigation. Unknown URLs use [not_found](routes/not_found.bend)
 inside that layout. The [500 page](routes/error.bend) returns a standalone

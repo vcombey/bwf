@@ -398,7 +398,7 @@ def controllers_en() -> Book.Chapter:
       "<p>If an action, layout or error page requests a locale, the generated call becomes <code>GenRoutes.dispatch(locale, config, request)</code>. To customize field errors, pass a function of type <code>String -&gt; Html.Html</code> first. Journal lets the router select the locale from <code>Accept-Language</code>.</p>\n" ++
       "<pre><code data-language=\"bend\">GenRoutes.dispatch_localized(~Config.field_error, config, request)</code></pre>\n" ++
       "<ul>\n" ++
-      "<li>Each folder can define <a href=\"/chapitres/vues-html#layouts\">a layout and error pages</a> in <code>layout.bend</code>, <code>not_found.bend</code> and <code>error.bend</code>. Other helper modules such as <code>routes/Feed.bend</code> need no HTTP operation.</li>\n" ++
+      "<li>Each folder can define <a href=\"/chapitres/vues-html#layouts\">a layout and error pages</a> in <code>layout.bend</code>, <code>not_found.bend</code> and <code>error.bend</code>.</li>\n" ++
       "<li>When any operation sets <code>x-bwf-mcp: true</code>, the generated router mounts <code>/mcp</code> ahead of the HTTP routes.</li>\n" ++
       "</ul>"}},
     Book.Section{"access", "Access Contexts (x-bwf-access)", Html.Trusted{
@@ -451,7 +451,7 @@ def controllers_en() -> Book.Chapter:
       "<p>Generated action signatures always follow this fixed parameter order (run <code>bwf sync</code> on a new route to scaffold the exact signature):</p>\n" ++
       "<pre><code data-language=\"bend\">(access_context, [format], [fragment], path_captures..., [query], [request_body])</code></pre>\n" ++
       "<h3>Missing or orphan verb file in <code>routes/</code></h3>\n" ++
-      "<p>Every verb file (<code>get.bend</code>, <code>post.bend</code>, <code>delete.bend</code>, …) under <code>routes/</code> must match an operation in <code>openapi.yaml</code>. Run <code>bwf sync</code> to scaffold missing routes and list orphan verb files; put shared helpers in non-verb files like <code>routes/Feed.bend</code>.</p>\n" ++
+      "<p>Every verb file (<code>get.bend</code>, <code>post.bend</code>, <code>delete.bend</code>, …) under <code>routes/</code> must match an operation in <code>openapi.yaml</code>. Run <code>bwf sync</code> to scaffold missing routes and list orphan verb files. Keep shared HTML in <code>components/</code>. For example, <code>routes/get.bend</code> imports <code>../components/Feed.bend</code>.</p>\n" ++
       "<h3><code>x-bwf-access: signed-in</code> does not check resource ownership</h3>\n" ++
       "<p><code>Controller.SignedIn</code> proves who the caller is, not what they own. Enforce ownership explicitly in your action or SQL <code>WHERE</code> clause (see <a href=\"/chapitres/autorisation\">Authorization</a>).</p>"}}
   ]}
@@ -495,7 +495,7 @@ def controllers_fr() -> Book.Chapter:
       "<p>Si une action, un layout ou une page d’erreur demande la locale, l’appel devient <code>GenRoutes.dispatch(locale, config, request)</code>. Pour personnaliser les erreurs de champ, passez en premier une fonction de type <code>String -&gt; Html.Html</code>. Le Journal laisse le routeur choisir la langue à partir de <code>Accept-Language</code>.</p>\n" ++
       "<pre><code data-language=\"bend\">GenRoutes.dispatch_localized(~Config.field_error, config, request)</code></pre>\n" ++
       "<ul>\n" ++
-      "<li>Chaque dossier peut définir <a href=\"/fr/chapitres/vues-html#layouts\">un layout et des pages d’erreur</a> dans <code>layout.bend</code>, <code>not_found.bend</code> et <code>error.bend</code>. Les autres modules utilitaires comme <code>routes/Feed.bend</code> ne nécessitent aucune opération HTTP.</li>\n" ++
+      "<li>Chaque dossier peut définir <a href=\"/fr/chapitres/vues-html#layouts\">un layout et des pages d’erreur</a> dans <code>layout.bend</code>, <code>not_found.bend</code> et <code>error.bend</code>.</li>\n" ++
       "<li>Dès qu’une opération porte <code>x-bwf-mcp: true</code>, le routeur généré monte <code>/mcp</code> avant les routes HTTP.</li>\n" ++
       "</ul>"}},
     Book.Section{"access", "Contextes d’accès (x-bwf-access)", Html.Trusted{
@@ -548,7 +548,7 @@ def controllers_fr() -> Book.Chapter:
       "<p>Les signatures d’action suivent toujours cet ordre fixe (lancez <code>bwf sync</code> sur une nouvelle route pour générer la signature exacte) :</p>\n" ++
       "<pre><code data-language=\"bend\">(contexte_acces, [format], [fragment], captures_de_chemin..., [query], [corps])</code></pre>\n" ++
       "<h3>Fichier verbe manquant ou orphelin dans <code>routes/</code></h3>\n" ++
-      "<p>Chaque fichier verbe (<code>get.bend</code>, <code>post.bend</code>, <code>delete.bend</code>…) dans <code>routes/</code> doit correspondre à une opération d’<code>openapi.yaml</code>. Lancez <code>bwf sync</code> pour créer les fichiers manquants et repérer les orphelins ; placez les helpers partagés dans un fichier non-verbe comme <code>routes/Feed.bend</code>.</p>\n" ++
+      "<p>Chaque fichier verbe (<code>get.bend</code>, <code>post.bend</code>, <code>delete.bend</code>…) dans <code>routes/</code> doit correspondre à une opération d’<code>openapi.yaml</code>. Lancez <code>bwf sync</code> pour créer les fichiers manquants et repérer les orphelins. Placez le HTML partagé dans <code>components/</code>. Par exemple, <code>routes/get.bend</code> importe <code>../components/Feed.bend</code>.</p>\n" ++
       "<h3><code>x-bwf-access: signed-in</code> ne vérifie pas la propriété</h3>\n" ++
       "<p><code>Controller.SignedIn</code> garantit l’identité de l’appelant, pas ses droits sur la ressource. Vérifiez la propriété dans l’action ou dans la clause SQL <code>WHERE</code> (voir <a href=\"/fr/chapitres/autorisation\">Autorisation</a>).</p>"}}
   ]}

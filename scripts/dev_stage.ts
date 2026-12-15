@@ -18,7 +18,7 @@ function snapshot({root,entry}: Request): Inputs | undefined {
   if (process.cwd() !== root || entry !== join(root,"main.bend")) return;
   const paths = readdirSync(root).filter(n => /\.(bend|ya?ml|json|sql)$/.test(n)).map(n => join(root,n));
   for (const dir of ["scripts","src","libs","examples/canonical","tailwind","locales","Web",
-    "routes","Controller","View","Model","Migrations","Application"]) {
+    "routes","components","Controller","View","Model","Migrations","Application"]) {
     const folder = join(root,dir);
     if (existsSync(folder)) paths.push(...files(folder).filter(file => !file.startsWith(join(root,"examples/canonical/Gen") + "/")));
   }

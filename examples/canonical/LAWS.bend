@@ -15,7 +15,7 @@ import bend-web-framework@0.1.1.0/Url.bend as Url
 import ./Model/Article/Draft.bend as Draft
 import ./routes/article/_slug/comments/_comment/delete.bend as CommentRemove
 import ./routes/editor/_slug/post.bend as ArticleUpdate
-import ./routes/Feed.bend as Feed
+import ./components/Feed.bend as Feed
 
 # Article and account input
 

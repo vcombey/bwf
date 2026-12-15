@@ -22,6 +22,10 @@ async page => {
   const archive = await page.locator('[download]').getAttribute('href')
   check(new URL(archive, explorer).href === new URL('static/singularity/journal.tar.gz', home).href, 'Invalid download prefix')
 
+  await page.goto(explorer.href + '#routes/Feed.bend:1')
+  await page.waitForURL(explorer.href + '#components/Feed.bend:1')
+  await selected.filter({ hasText: 'import Base' }).waitFor()
+  check(await active.getAttribute('data-path') === 'components/Feed.bend', 'Missing shared feed component')
   await page.locator('#files').getByText('routes', { exact: true }).click()
   await page.locator('#files').getByText('register', { exact: true }).click()
   await page.locator('[data-path="routes/register/post.bend"]').click()
