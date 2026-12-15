@@ -1,0 +1,33 @@
+docs/adr/0019-layouts-et-pages-erreur-par-dossier.md
+  s_56386e69c17de4::t_df01a95e346d52 9,21
+docs/controller.md
+  s_56386e69c17de4::t_0bfa80cce5fed0 159,161
+guide/Chapters/CoreViews.bend
+  s_56386e69c17de4::t_9c41396f17c811 85,197
+scripts/OpenApi/App.bend
+  s_56386e69c17de4::t_22e8306e641abf 150-151
+scripts/OpenApi/Layouts.bend
+  s_56386e69c17de4::t_6ea1a04eb542e7 11,75-76,88-94,98,106,141-146,148,150-157,160-175,179-180,185,187,193-195,200,212-213,215,217
+scripts/OpenApiCode/Module.bend
+  s_56386e69c17de4::t_56c017b1205fe7 154-161
+src/Bwf/PageRouter.bend
+  s_56386e69c17de4::t_4b33037d3a4ce7 17-24
+tests/route_layouts.py
+  s_56386e69c17de4::t_918dd2d1feea4b 45-46,50-60,75-115,147-148,153-154,166-167,171-172,198-201,204-216,218-220,232-234,237,240-245
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "60374d89bf68f12566c1a525bf0f75ff30bdc823",
+  "prompts": {},
+  "sessions": {
+    "s_56386e69c17de4": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2742e-6eab-7853-a941-4a694bb5e4aa",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "vcombey <vincent.combey@gmail.com>"
+    }
+  }
+}
