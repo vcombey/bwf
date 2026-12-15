@@ -22,7 +22,7 @@ def journal() -> Book.Chapter:
       "<table><thead><tr><th scope=\"col\">Path</th><th scope=\"col\">Role</th></tr></thead><tbody>\n" ++
       "<tr><td><code>Migrations/007_journal_schema.sql</code></td><td>PostgreSQL tables, constraints, indexes, and SQL helper functions</td></tr>\n" ++
       "<tr><td><code>openapi.yaml</code></td><td>HTTP routes, access levels, request/response schemas, and MCP flags</td></tr>\n" ++
-      "<tr><td><code>main.bend</code></td><td>Selects the locale and calls <code>GenRoutes.dispatch_with_form_theme</code></td></tr>\n" ++
+      "<tr><td><code>main.bend</code></td><td>Calls <code>GenRoutes.dispatch_localized</code></td></tr>\n" ++
       "<tr><td><code>routes/layout.bend</code></td><td>Shared document, translated navigation and browser assets</td></tr>\n" ++
       "<tr><td><code>routes/not_found.bend</code>, <code>routes/error.bend</code></td><td>404 inside the Journal layout and standalone 500</td></tr>\n" ++
       "<tr><td><code>routes/</code></td><td>One <code>.bend</code> file per HTTP verb (<code>get.bend</code>, <code>post.bend</code>, <code>delete.bend</code>, …) with Typed SQL and inline HTML together, plus shared companion helpers like <code>routes/Feed.bend</code></td></tr>\n" ++
@@ -158,15 +158,12 @@ def journal() -> Book.Chapter:
       "DELETE /article/{slug}                      → routes/article/_slug/delete.bend\n" ++
       "POST   /articles                            → routes/articles/post.bend\n" ++
       "DELETE /article/{slug}/comments/{comment}   → routes/article/_slug/comments/_comment/delete.bend</code></pre>\n" ++
-      "<p>After adding operations to <code>openapi.yaml</code>, run <code>../../scripts/bwf sync</code> in <code>examples/canonical/</code>. BWF creates missing actions and checks their signatures at build time. In <code>main.bend</code>, the Journal passes the locale and the field error renderer to the generated router.</p>\n" ++
+      "<p>After adding operations to <code>openapi.yaml</code>, run <code>../../scripts/bwf sync</code> in <code>examples/canonical/</code>. BWF creates missing actions and checks their signatures at build time. In <code>main.bend</code>, the Journal passes the field error renderer to the generated router.</p>\n" ++
       "<pre><code data-language=\"bend\">import ./Gen/Routes.bend as GenRoutes\n" ++
       "\n" ++
-      "def localized_app(config: Controller.Config, +request: Http.Request) -&gt; IO(Http.Response):\n" ++
-      "  +locale = I18n.for_request(~GenMessages.Locale, ~GenMessages.locale_from_code, GenMessages.default_locale(), request)\n" ++
-      "  do IO&lt;Http.Response&gt;:\n" ++
-      "    response : Http.Response &lt;- GenRoutes.dispatch_with_form_theme(~Config.field_error, locale, config, request)\n" ++
-      "    return localized(response)</code></pre>\n" ++
-      "<p><code>localized</code> adds <code>Vary: Accept-Language</code> to HTML responses. In <code>routes/layout.bend</code>, change the navigation label and reload two pages. Both use the same <code>layout</code> function. Open <code>/unknown/path</code> to see <code>not_found()</code> inside that navigation.</p>\n" ++
+      "def app(config: Controller.Config, request: Http.Request) -&gt; IO(Http.Response):\n" ++
+      "  GenRoutes.dispatch_localized(~Config.field_error, config, request)</code></pre>\n" ++
+      "<p><code>dispatch_localized</code> reads <code>Accept-Language</code> and adds <code>Vary: Accept-Language</code> to HTML responses. In <code>routes/layout.bend</code>, change the navigation label and reload two pages. Both use the same <code>layout</code> function. Open <code>/unknown/path</code> to see <code>not_found()</code> inside that navigation.</p>\n" ++
       "<p>Because <code>GET /docs</code> serves the exact OpenAPI document compiled into the router, interactive documentation at <code>http://127.0.0.1:18088/docs</code> can never drift from the implementation:</p>\n" ++
       "<figure class=\"guide-shot\">\n" ++
       "  <img src=\"/static/guide-journal/swagger.png\" alt=\"Swagger UI at /docs listing the Bwf Journal OpenAPI 3.2 endpoints\" loading=\"lazy\" />\n" ++
@@ -265,25 +262,26 @@ def journal() -> Book.Chapter:
       "  body = GenApi.encode_ArticleFormBody(markdown)\n" ++
       "  tags = Draft.tags(topics)\n" ++
       "  -R = GenApi.ArticlePublicationResponse\n" ++
-      "  -Saved = Maybe&lt;&amp;2, String&gt;\n" ++
-      "  attempt = GenApi.attempt_ArticlePublication(Saved)\n" ++
       "  Action.run(R, do Action.Task&lt;R, R&gt;:\n" ++
-      "    saved : Saved &lt;- attempt(sql \"\"\"\n" ++
+      "    slug : String &lt;- Action.require(R, String, sql \"\"\"\n" ++
       "      INSERT INTO articles (slug, author_id, title, description, body, tags)\n" ++
       "      VALUES (journal_slug(${title}), ${author}, ${title}, ${description}, ${body}, journal_tags(${tags}))\n" ++
       "      RETURNING slug\n" ++
-      "    \"\"\")\n" ++
-      "    return article_saved(format, saved))</code></pre>\n" ++
-      "<p>For browsers (<code>Accept.Html{}</code>), <code>article_saved</code> returns <code>GenApi.ArticlePublication303{Contract.To{GenApi.target_article(slug)}}</code>. For JSON clients (<code>Accept.Json{}</code>), the exact same controller returns <code>201 Created</code> with <code>{\"slug\": \"...\"}</code>.</p>\n" ++
+      "    \"\"\", GenApi.ArticlePublication500{\"Article insert did not return a slug\"}, GenApi.ArticlePublication500{\"Request failed\"})\n" ++
+      "    return created(format, GenApi.make_ArticleSlug(slug)))</code></pre>\n" ++
+      "<p>For browsers (<code>Accept.Html{}</code>), <code>created</code> returns <code>GenApi.ArticlePublication303{Contract.To{GenApi.target_article(slug)}}</code>. For JSON clients (<code>Accept.Json{}</code>), the exact same controller returns <code>201 Created</code> with <code>{\"slug\": \"...\"}</code>.</p>\n" ++
       "<h3>Enforcing ownership in SQL (<code>routes/editor/_slug/post.bend</code>)</h3>\n" ++
       "<p>Editing an article never regenerates its slug, and enforces authorship directly in the <code>WHERE</code> clause so no separate read-then-check race is possible:</p>\n" ++
-      "<pre><code data-language=\"typedsql\">article &lt;- sql \"\"\"\n" ++
-      "  UPDATE articles SET title = ${title}, description = ${description}, body = ${body},\n" ++
-      "    tags = journal_tags(${tags}), updated_at = now()\n" ++
-      "  WHERE slug = ${slug} AND author_id = ${author}\n" ++
-      "  RETURNING slug\n" ++
-      "\"\"\"</code></pre>\n" ++
-      "<p>If another signed-in user posts to <code>/editor/{slug}</code>, zero rows match and <code>article_saved</code> returns <code>GenApi.ArticleEdit404</code>. See <a href=\"/chapitres/autorisation#sql-write\">Authorization</a> and <a href=\"/chapitres/formulaires\">Forms</a>.</p>"}},
+      "<pre><code data-language=\"typedsql\">  -R = GenApi.ArticleEditResponse\n" ++
+      "  Action.run(R, do Action.Task&lt;R, R&gt;:\n" ++
+      "    _ : String &lt;- Action.require(R, String, sql \"\"\"\n" ++
+      "      UPDATE articles SET title = ${title}, description = ${description}, body = ${body},\n" ++
+      "        tags = journal_tags(${tags}), updated_at = now()\n" ++
+      "      WHERE slug = ${slug} AND author_id = ${author}\n" ++
+      "      RETURNING slug\n" ++
+      "    \"\"\", GenApi.ArticleEdit404{\"Article not found or not owned by you\"}, GenApi.ArticleEdit500{\"Request failed\"})\n" ++
+      "    return GenApi.ArticleEdit303{Contract.To{GenApi.target_article(address)}})</code></pre>\n" ++
+      "<p>If another signed-in user posts to <code>/editor/{slug}</code>, zero rows match and <code>Action.require</code> returns <code>GenApi.ArticleEdit404</code>. See <a href=\"/chapitres/autorisation#sql-write\">Authorization</a> and <a href=\"/chapitres/formulaires\">Forms</a>.</p>"}},
 
     Book.Section{"live", "7. Comments, Markdown &amp; Live Auto Refresh", Html.Trusted{
       "<p>The article page (<code>GET /article/{slug}</code>) combines three BWF features: <code>Action.run</code> for short-circuiting <code>404</code>/<code>500</code> outcomes, client-side Markdown rendering, and PostgreSQL-backed <strong>Auto Refresh</strong> so comments, edits, and favorite counts stream to open tabs without losing unsent form input.</p>\n" ++
@@ -306,17 +304,16 @@ def journal() -> Book.Chapter:
       "    should_refresh(address, article))\n" ++
       "\n" ++
       "def html(context: Controller.Context, +address: String) -&gt; IO(GenApi.ArticlePageResponse&lt;Accept.Html{}&gt;):\n" ++
-      "  Action.run(GenApi.ArticlePageResponse&lt;Accept.Html{}&gt;,\n" ++
-      "    do Action.Task&lt;GenApi.ArticlePageResponse&lt;Accept.Html{}&gt;, GenApi.ArticlePageResponse&lt;Accept.Html{}&gt;&gt;:\n" ++
-      "      id &lt;- sql \"\"\"\n" ++
-      "        SELECT id FROM articles WHERE slug = ${address} OR legacy_id = ${address} OR id::text = ${address}\n" ++
-      "        ORDER BY (slug = ${address}) DESC LIMIT 1\n" ++
-      "      \"\"\"\n" ++
-      "      Action.Task{do IO&lt;Result&lt;&amp;1, &amp;1, GenApi.ArticlePageResponse&lt;Accept.Html{}&gt;, GenApi.ArticlePageResponse&lt;Accept.Html{}&gt;&gt;&gt;:\n" ++
-      "        reply : GenApi.ArticlePageResponse&lt;Accept.Html{}&gt; &lt;- Live.autoRefreshWith(\n" ++
-      "          GenApi.ArticlePageResponse&lt;Accept.Html{}&gt;, article_filter(address, id),\n" ++
-      "          GenApi.ArticlePageUnchanged{}, load(context, Accept.Html{}, address))\n" ++
-      "        return Done{reply}})</code></pre>\n" ++
+      "  -R = GenApi.ArticlePageResponse&lt;Accept.Html{}&gt;\n" ++
+      "  Action.run(R, do Action.Task&lt;R, R&gt;:\n" ++
+      "    id &lt;- sql \"\"\"\n" ++
+      "      SELECT id FROM articles WHERE slug = ${address} OR legacy_id = ${address} OR id::text = ${address}\n" ++
+      "      ORDER BY (slug = ${address}) DESC LIMIT 1\n" ++
+      "    \"\"\"\n" ++
+      "    Action.Task{do IO&lt;Result&lt;&amp;1, &amp;1, R, R&gt;&gt;:\n" ++
+      "      reply : R &lt;- Live.autoRefreshWith(R,\n" ++
+      "        article_filter(address, id), GenApi.ArticlePageUnchanged{}, load(context, Accept.Html{}, address))\n" ++
+      "      return Done{reply}})</code></pre>\n" ++
       "<h3>Markdown body and htmx comment form in <code>routes/article/_slug/get.bend</code></h3>\n" ++
       "<pre><code data-language=\"bend\">&lt;div class=\"prose prose-neutral dark:prose-invert whitespace-pre-wrap wrap-anywhere\"\n" ++
       "     hx-disable=\"true\" data-markdown=\"true\"&gt;{body}&lt;/div&gt;\n" ++
@@ -387,7 +384,7 @@ def journal_fr() -> Book.Chapter:
       "<table><thead><tr><th scope=\"col\">Chemin</th><th scope=\"col\">Rôle</th></tr></thead><tbody>\n" ++
       "<tr><td><code>Migrations/007_journal_schema.sql</code></td><td>Tables PostgreSQL, contraintes, index et fonctions SQL utilitaires</td></tr>\n" ++
       "<tr><td><code>openapi.yaml</code></td><td>Routes HTTP, niveaux d’accès, schémas de requêtes/réponses et marqueurs MCP</td></tr>\n" ++
-      "<tr><td><code>main.bend</code></td><td>Choisit la locale et appelle <code>GenRoutes.dispatch_with_form_theme</code></td></tr>\n" ++
+      "<tr><td><code>main.bend</code></td><td>Appelle <code>GenRoutes.dispatch_localized</code></td></tr>\n" ++
       "<tr><td><code>routes/layout.bend</code></td><td>Document partagé, navigation traduite et ressources du navigateur</td></tr>\n" ++
       "<tr><td><code>routes/not_found.bend</code>, <code>routes/error.bend</code></td><td>404 dans le layout du Journal et 500 autonome</td></tr>\n" ++
       "<tr><td><code>routes/</code></td><td>Un fichier <code>.bend</code> par verbe HTTP (<code>get.bend</code>, <code>post.bend</code>, <code>delete.bend</code>…) mêlant Typed SQL et HTML en ligne, plus des helpers partagés comme <code>routes/Feed.bend</code></td></tr>\n" ++
@@ -523,15 +520,12 @@ def journal_fr() -> Book.Chapter:
       "DELETE /article/{slug}                      → routes/article/_slug/delete.bend\n" ++
       "POST   /articles                            → routes/articles/post.bend\n" ++
       "DELETE /article/{slug}/comments/{comment}   → routes/article/_slug/comments/_comment/delete.bend</code></pre>\n" ++
-      "<p>Après avoir ajouté les opérations dans <code>openapi.yaml</code>, lancez <code>../../scripts/bwf sync</code> depuis <code>examples/canonical/</code>. BWF crée les actions manquantes et vérifie leurs signatures à la compilation. Dans <code>main.bend</code>, le Journal transmet la locale et le rendu des erreurs de champ au routeur généré.</p>\n" ++
+      "<p>Après avoir ajouté les opérations dans <code>openapi.yaml</code>, lancez <code>../../scripts/bwf sync</code> depuis <code>examples/canonical/</code>. BWF crée les actions manquantes et vérifie leurs signatures à la compilation. Dans <code>main.bend</code>, le Journal transmet le rendu des erreurs de champ au routeur généré.</p>\n" ++
       "<pre><code data-language=\"bend\">import ./Gen/Routes.bend as GenRoutes\n" ++
       "\n" ++
-      "def localized_app(config: Controller.Config, +request: Http.Request) -&gt; IO(Http.Response):\n" ++
-      "  +locale = I18n.for_request(~GenMessages.Locale, ~GenMessages.locale_from_code, GenMessages.default_locale(), request)\n" ++
-      "  do IO&lt;Http.Response&gt;:\n" ++
-      "    response : Http.Response &lt;- GenRoutes.dispatch_with_form_theme(~Config.field_error, locale, config, request)\n" ++
-      "    return localized(response)</code></pre>\n" ++
-      "<p><code>localized</code> ajoute <code>Vary: Accept-Language</code> aux réponses HTML. Dans <code>routes/layout.bend</code>, modifiez le libellé du menu et rechargez deux pages. Elles utilisent la même fonction <code>layout</code>. Ouvrez <code>/unknown/path</code> pour voir la page de <code>not_found()</code> avec ce menu.</p>\n" ++
+      "def app(config: Controller.Config, request: Http.Request) -&gt; IO(Http.Response):\n" ++
+      "  GenRoutes.dispatch_localized(~Config.field_error, config, request)</code></pre>\n" ++
+      "<p><code>dispatch_localized</code> lit <code>Accept-Language</code> et ajoute <code>Vary: Accept-Language</code> aux réponses HTML. Dans <code>routes/layout.bend</code>, modifiez le libellé du menu et rechargez deux pages. Elles utilisent la même fonction <code>layout</code>. Ouvrez <code>/unknown/path</code> pour voir la page de <code>not_found()</code> avec ce menu.</p>\n" ++
       "<p>Comme <code>GET /docs</code> expose le document OpenAPI compilé dans le routeur, la documentation interactive sur <code>http://127.0.0.1:18088/docs</code> reste toujours synchronisée avec le code :</p>\n" ++
       "<figure class=\"guide-shot\">\n" ++
       "  <img src=\"/static/guide-journal/swagger.png\" alt=\"Interface Swagger UI sur /docs listant les routes OpenAPI 3.2 du Bwf Journal\" loading=\"lazy\" />\n" ++
@@ -630,25 +624,26 @@ def journal_fr() -> Book.Chapter:
       "  body = GenApi.encode_ArticleFormBody(markdown)\n" ++
       "  tags = Draft.tags(topics)\n" ++
       "  -R = GenApi.ArticlePublicationResponse\n" ++
-      "  -Saved = Maybe&lt;&amp;2, String&gt;\n" ++
-      "  attempt = GenApi.attempt_ArticlePublication(Saved)\n" ++
       "  Action.run(R, do Action.Task&lt;R, R&gt;:\n" ++
-      "    saved : Saved &lt;- attempt(sql \"\"\"\n" ++
+      "    slug : String &lt;- Action.require(R, String, sql \"\"\"\n" ++
       "      INSERT INTO articles (slug, author_id, title, description, body, tags)\n" ++
       "      VALUES (journal_slug(${title}), ${author}, ${title}, ${description}, ${body}, journal_tags(${tags}))\n" ++
       "      RETURNING slug\n" ++
-      "    \"\"\")\n" ++
-      "    return article_saved(format, saved))</code></pre>\n" ++
-      "<p>Pour les navigateurs (<code>Accept.Html{}</code>), <code>article_saved</code> renvoie <code>GenApi.ArticlePublication303{Contract.To{GenApi.target_article(slug)}}</code>. Pour les clients JSON (<code>Accept.Json{}</code>), le même contrôleur renvoie <code>201 Created</code> avec <code>{\"slug\": \"...\"}</code>.</p>\n" ++
+      "    \"\"\", GenApi.ArticlePublication500{\"Article insert did not return a slug\"}, GenApi.ArticlePublication500{\"Request failed\"})\n" ++
+      "    return created(format, GenApi.make_ArticleSlug(slug)))</code></pre>\n" ++
+      "<p>Pour les navigateurs (<code>Accept.Html{}</code>), <code>created</code> renvoie <code>GenApi.ArticlePublication303{Contract.To{GenApi.target_article(slug)}}</code>. Pour les clients JSON (<code>Accept.Json{}</code>), le même contrôleur renvoie <code>201 Created</code> avec <code>{\"slug\": \"...\"}</code>.</p>\n" ++
       "<h3>Contrôler la propriété directement en SQL (<code>routes/editor/_slug/post.bend</code>)</h3>\n" ++
       "<p>Modifier un article ne change jamais son slug et vérifie l’auteur directement dans la clause <code>WHERE</code>, sans lecture préalable séparée :</p>\n" ++
-      "<pre><code data-language=\"typedsql\">article &lt;- sql \"\"\"\n" ++
-      "  UPDATE articles SET title = ${title}, description = ${description}, body = ${body},\n" ++
-      "    tags = journal_tags(${tags}), updated_at = now()\n" ++
-      "  WHERE slug = ${slug} AND author_id = ${author}\n" ++
-      "  RETURNING slug\n" ++
-      "\"\"\"</code></pre>\n" ++
-      "<p>Si un autre utilisateur connecté soumet <code>/editor/{slug}</code>, aucune ligne n’est mise à jour et <code>article_saved</code> renvoie <code>GenApi.ArticleEdit404</code>. Voir <a href=\"/fr/chapitres/autorisation#sql-write\">Autorisation</a> et <a href=\"/fr/chapitres/formulaires\">Formulaires</a>.</p>"}},
+      "<pre><code data-language=\"typedsql\">  -R = GenApi.ArticleEditResponse\n" ++
+      "  Action.run(R, do Action.Task&lt;R, R&gt;:\n" ++
+      "    _ : String &lt;- Action.require(R, String, sql \"\"\"\n" ++
+      "      UPDATE articles SET title = ${title}, description = ${description}, body = ${body},\n" ++
+      "        tags = journal_tags(${tags}), updated_at = now()\n" ++
+      "      WHERE slug = ${slug} AND author_id = ${author}\n" ++
+      "      RETURNING slug\n" ++
+      "    \"\"\", GenApi.ArticleEdit404{\"Article not found or not owned by you\"}, GenApi.ArticleEdit500{\"Request failed\"})\n" ++
+      "    return GenApi.ArticleEdit303{Contract.To{GenApi.target_article(address)}})</code></pre>\n" ++
+      "<p>Si un autre utilisateur connecté soumet <code>/editor/{slug}</code>, aucune ligne n’est mise à jour et <code>Action.require</code> renvoie <code>GenApi.ArticleEdit404</code>. Voir <a href=\"/fr/chapitres/autorisation#sql-write\">Autorisation</a> et <a href=\"/fr/chapitres/formulaires\">Formulaires</a>.</p>"}},
 
     Book.Section{"live", "7. Commentaires, Markdown et Auto Refresh en direct", Html.Trusted{
       "<p>La page article (<code>GET /article/{slug}</code>) combine trois mécanismes BWF : <code>Action.run</code> pour court-circuiter les erreurs <code>404</code>/<code>500</code>, le rendu Markdown dans le navigateur et <strong>Auto Refresh</strong> piloté par PostgreSQL pour synchroniser commentaires, éditions et favoris sans effacer un brouillon en cours de saisie.</p>\n" ++
@@ -671,17 +666,16 @@ def journal_fr() -> Book.Chapter:
       "    should_refresh(address, article))\n" ++
       "\n" ++
       "def html(context: Controller.Context, +address: String) -&gt; IO(GenApi.ArticlePageResponse&lt;Accept.Html{}&gt;):\n" ++
-      "  Action.run(GenApi.ArticlePageResponse&lt;Accept.Html{}&gt;,\n" ++
-      "    do Action.Task&lt;GenApi.ArticlePageResponse&lt;Accept.Html{}&gt;, GenApi.ArticlePageResponse&lt;Accept.Html{}&gt;&gt;:\n" ++
-      "      id &lt;- sql \"\"\"\n" ++
-      "        SELECT id FROM articles WHERE slug = ${address} OR legacy_id = ${address} OR id::text = ${address}\n" ++
-      "        ORDER BY (slug = ${address}) DESC LIMIT 1\n" ++
-      "      \"\"\"\n" ++
-      "      Action.Task{do IO&lt;Result&lt;&amp;1, &amp;1, GenApi.ArticlePageResponse&lt;Accept.Html{}&gt;, GenApi.ArticlePageResponse&lt;Accept.Html{}&gt;&gt;&gt;:\n" ++
-      "        reply : GenApi.ArticlePageResponse&lt;Accept.Html{}&gt; &lt;- Live.autoRefreshWith(\n" ++
-      "          GenApi.ArticlePageResponse&lt;Accept.Html{}&gt;, article_filter(address, id),\n" ++
-      "          GenApi.ArticlePageUnchanged{}, load(context, Accept.Html{}, address))\n" ++
-      "        return Done{reply}})</code></pre>\n" ++
+      "  -R = GenApi.ArticlePageResponse&lt;Accept.Html{}&gt;\n" ++
+      "  Action.run(R, do Action.Task&lt;R, R&gt;:\n" ++
+      "    id &lt;- sql \"\"\"\n" ++
+      "      SELECT id FROM articles WHERE slug = ${address} OR legacy_id = ${address} OR id::text = ${address}\n" ++
+      "      ORDER BY (slug = ${address}) DESC LIMIT 1\n" ++
+      "    \"\"\"\n" ++
+      "    Action.Task{do IO&lt;Result&lt;&amp;1, &amp;1, R, R&gt;&gt;:\n" ++
+      "      reply : R &lt;- Live.autoRefreshWith(R,\n" ++
+      "        article_filter(address, id), GenApi.ArticlePageUnchanged{}, load(context, Accept.Html{}, address))\n" ++
+      "      return Done{reply}})</code></pre>\n" ++
       "<h3>Corps Markdown et formulaire htmx dans <code>routes/article/_slug/get.bend</code></h3>\n" ++
       "<pre><code data-language=\"bend\">&lt;div class=\"prose prose-neutral dark:prose-invert whitespace-pre-wrap wrap-anywhere\"\n" ++
       "     hx-disable=\"true\" data-markdown=\"true\"&gt;{body}&lt;/div&gt;\n" ++

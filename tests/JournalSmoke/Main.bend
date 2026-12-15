@@ -133,6 +133,10 @@ def register(+alice: C.Client, +name: String, +email: String) -> IO(Unit):
     unchanged : String <- C.saved(alice, "cookie")
     Probe.expect(String.eq(C.header(redirect, "location"), "/login") && String.eq(unchanged, anonymous), "Expected anonymous redirect")
     _ : C.Reply <- C.request(alice, "POST", "/register", ["email=" ++ email, password()], "403")
+    +register_page : C.Reply <- C.request_with_headers(alice, "GET", "/register", [], ["Accept-Language: fr-CA"], "200")
+    C.contains(C.body(register_page), "<title>Créer un compte</title>", True{})
+    C.contains(C.body(register_page), "data-bwf-layout=", True{})
+    C.contains(C.header(register_page, "vary"), "Accept-Language", True{})
     +account : List<&2,String> = ["_csrf=" ++ csrf, "username=" ++ name, "email=" ++ email, password()]
     _ : C.Reply <- C.request_with_headers(alice, "POST", "/register", account, ["BWF-Validate: *", "BWF-Validate: username"], "400")
     +preview : C.Reply <- C.request_with_headers(alice, "POST", "/register", account, ["BWF-Validate: *"], "200")
@@ -252,7 +256,10 @@ def social(+alice: C.Client, +bob: C.Client, +article: String, +username: String
   +favorites = "/profile/" ++ fan ++ "/favorites"
   do IO<Unit>:
     _ : C.Reply <- C.get(bob, "/login", "200")
-    _ : C.Reply <- C.post(bob, "/register", ["username=duplicate_" ++ username, "email=" ++ email, password()], "422")
+    +rejected : C.Reply <- C.post(bob, "/register", ["username=duplicate_" ++ username, "email=" ++ email, password()], "422")
+    layout(C.body(rejected), "Create an account")
+    C.contains(C.body(rejected), "Already have an account?", True{})
+    C.contains(C.body(rejected), "data-bwf-layout=", True{})
     _ : C.Reply <- C.post(bob, "/login", ["email=invalid", password()], "422")
     _ : C.Reply <- C.post(bob, "/login", ["email=" ++ email, "password="], "422")
     _ : C.Reply <- C.post(bob, "/login", ["email=" ++ email, "password=x"], "401")

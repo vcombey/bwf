@@ -110,16 +110,6 @@ def registration_form(+locale: GenMessages.Locale, form: GenApi.RegisterView<Acc
     </section>
   </form>
 
-def registration_page(+locale: GenMessages.Locale, form: GenApi.RegisterView<Account.BusinessError>) -> Html.Html:
-  <>
-    <head><title>{GenMessages.registration_title(locale)}</title></head>
-    <section class="mx-auto grid w-full max-w-sm gap-4">
-      <h1 class="text-3xl font-semibold">{GenMessages.registration_title(locale)}</h1>
-      <p><a href={url("/login")}>{GenMessages.already_registered(locale)}</a></p>
-      {registration_form(locale,form)}
-    </section>
-  </>
-
 def action(locale: GenMessages.Locale, context: Controller.Context) -> IO(GenApi.AccountPageResponse):
   do IO<GenApi.AccountPageResponse>:
-    return GenApi.AccountPage200{registration_page(locale,GenApi.empty_Register(~Account.BusinessError))}
+    return GenApi.AccountPage200{registration_form(locale, GenApi.empty_Register(~Account.BusinessError))}

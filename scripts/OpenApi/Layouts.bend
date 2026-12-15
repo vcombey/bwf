@@ -215,4 +215,9 @@ def source(folders: List<&2, Folder>, +targets: List<&2, Target>, +locale: Bool,
     "  +pattern = pattern\n  +request = request\n  PageRouter.wrap(scopes(" ++ args ++ "Http.request_method(request) ++ \" \" ++ pattern, reader), pattern, request, action)\n" ++
     "\ndef dispatch_with_form_theme(~theme: String -> Html.Html, " ++ param ++ request ++
     "  PageRouter.dispatch(~theme, " ++ handlers ++ ", [" ++ String.join(patterns(targets), ", ") ++ "],\n    scopes(" ++ args ++ "\"\", None{}), config, request)\n" ++
-    "\ndef dispatch(" ++ param ++ request ++ "  dispatch_with_form_theme(~Form.inline_error, " ++ args ++ "config, request)\n"
+    "\ndef dispatch(" ++ param ++ request ++ "  dispatch_with_form_theme(~Form.inline_error, " ++ args ++ "config, request)\n" ++
+    Text.choose(String, locale,
+      "\ndef dispatch_localized(~theme: String -> Html.Html, config: Controller.Config, +request: Http.Request) -> IO(Http.Response):\n" ++
+      "  locale = I18n.for_request(~Messages.Locale, ~Messages.locale_from_code, Messages.default_locale(), request)\n" ++
+      "  do IO<Http.Response>:\n    response : Http.Response <- dispatch_with_form_theme(~theme, locale, config, request)\n" ++
+      "    return PageRouter.vary_language(response)\n", "")

@@ -113,6 +113,12 @@ def fallback(+response: Controller.Response, scopes: List<&1, Scope>, patterns: 
       compose(scopes, pattern, request, response)
     case _: do IO<Controller.Response>: return response
 
+def vary_language(response: Http.Response) -> Http.Response:
+  Http.Response{status, +headers, body} = response
+  +kind = Text.value_or(Text.lookup(headers, "Content-Type"), "")
+  Http.Response{status, Text.choose(List<&2, Text.Field>, String.starts_with(kind, "text/html"),
+    Controller.response_header(Text.Field{"Vary", "Accept-Language"}, headers), headers), body}
+
 def dispatch(~theme: String -> Html.Html, endpoints: List<&1, Router.Endpoint>, patterns: List<&2, String>,
              scopes: List<&1, Scope>, config: Controller.Config, +request: Http.Request) -> IO(Http.Response):
   parts = String.split(Http.request_path(request), '/')

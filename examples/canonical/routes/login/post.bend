@@ -31,12 +31,10 @@ def action(context: Controller.Context, input: GenApi.Credentials) -> IO(GenApi.
   email = Validation.normalize_email(GenApi.encode_Email(address))
   -R = GenApi.LoginResponse
   -User = Sql.BwfRowPair(Sql.Id<"users">, String)
-  attempt = GenApi.attempt_Login(Maybe<&2, User>)
   Action.run(R, do Action.Task<R, R>:
-    row : Maybe<&2, User> <- attempt(sql """
+    user : User <- Action.require(R, User, sql """
       SELECT id, password_hash
       FROM users
       WHERE email = ${email}
-    """)
-    user : User <- Action.found(R, User, row, invalid_credentials())
+    """, invalid_credentials(), GenApi.Login500{"Request failed"})
     verify(context, GenApi.encode_CredentialsPassword(password), user))

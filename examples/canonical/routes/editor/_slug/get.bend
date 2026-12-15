@@ -31,9 +31,8 @@ def action(locale: GenMessages.Locale, context: Controller.SignedIn, address: Ge
     ) LIMIT 1
   """
   -R = GenApi.EditorPageResponse
-  require = Action.require(R, GenDb.Article)
   Action.run(R, do Action.Task<R, R>:
-    +article : GenDb.Article <- require(query,
+    +article : GenDb.Article <- Action.require(R, GenDb.Article, query,
       GenApi.EditorPage404{"Article not found or not owned by you"}, GenApi.EditorPage500{"Request failed"})
     tags : String = String.join(tag_names(GenDb.Article.tags(article)), ",")
     return GenApi.EditorPage200{Editor.page(locale, Some{slug},

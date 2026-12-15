@@ -85,12 +85,28 @@ def task(action: String, +reply: String, types: List<&2,Json.Json>, +key: String
   Lex.select(Block,String.ends_with(reply,".Error") && Doc.contains(types,reply),_ => Layout{key,action,api},
     _ => response(Text.split_first(String.drop(reply,1n+String.length(api)),'<'),api,key))
 
-def block(parts: String & String, +types: List<&2,Json.Json>, at: Nat, bound: Bool) -> Block:
+# A local erased type binding such as -R = Api.FeedResponse can name the
+# task's early response. Only consider bindings in the surrounding block.
+def local_type(+name: String, lines: List<&2,String>, +depth: Nat) -> String:
+  match lines:
+    case Nil{}: name
+    case +line <> +rest:
+      +level = indent(line)
+      +text = compact(line)
+      Lex.select(String,String.is_empty(text) || Nat.is_gt(level,depth), _ => local_type(name,rest,depth), _ =>
+        Lex.select(String,Nat.is_eq(level,0n), _ => name, _ =>
+          +prefix = "-" ++ name ++ "="
+          Lex.select(String,String.starts_with(text,prefix), _ => String.drop(text,String.length(prefix)),
+            _ => local_type(name,rest,level))))
+
+def block(parts: String & String, +types: List<&2,Json.Json>, at: Nat, bound: Bool, lines: List<&2,String>, depth: Nat) -> Block:
   (+name, args) = parts
   +id = Nat.show(at)
   Lex.select(Block,Doc.contains(types,name) && String.ends_with(name,".Session"), _ => Session{id}, _ =>
     Lex.select(Block,bound && String.ends_with(name,".Task") && Doc.contains(types,name),
-      _ => task(first(Text.split_first(name,'.')),first(Text.split_first(args,',')),types,id),_ => Plain{}))
+      _ => +reply = first(Text.split_first(args,','))
+        resolved = Lex.select(String,String.contains(reply,"."), _ => reply, _ => local_type(reply,lines,depth))
+        task(first(Text.split_first(name,'.')),resolved,types,id),_ => Plain{}))
 
 def monad(text: String, boundary: Bool) -> String:
   match text:
@@ -117,7 +133,7 @@ def previous(lines: List<&2,String>, +offset: Nat, +depth: Nat, +types: List<&2,
         _ => previous(rest,at,depth,types,bound,line <> following), _ =>
           Lex.select(Block,String.starts_with(line,"def ") || String.starts_with(line,"@unsafe def "), _ => Plain{}, _ =>
             Lex.select(Block,String.is_empty(name), _ => previous(rest,at,indent(line),types,bound,line <> following),
-              _ => block(Text.split_first(header(name,following),'<'),types,at,bound))))
+              _ => block(Text.split_first(header(name,following),'<'),types,at,bound,rest,indent(line)))))
 
 def lines(reversed: List<&2,String>, at: Nat, types: List<&2,Json.Json>, bound: Bool) -> Block:
   match reversed:

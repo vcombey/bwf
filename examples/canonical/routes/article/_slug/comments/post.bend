@@ -2,6 +2,7 @@ import Base
 import ../../../../Gen/Api.bend as GenApi
 import ../../../../Gen/Messages.bend as GenMessages
 
+import bend-web-framework@0.1.1.0/Action.bend as Action
 import bend-web-framework@0.1.1.0/Accept.bend as Accept
 import bend-web-framework@0.1.1.0/Contract.bend as Contract
 import bend-web-framework@0.1.1.0/Controller.bend as Controller
@@ -42,12 +43,11 @@ def editor(locale: GenMessages.Locale, slug: GenApi.ArticleSlug, form: GenApi.Co
   Show.comment_submission(slug, Form.value(~GenApi.CommentFormBodyError, ~Draft.Blank, field),
     feedback(locale, Form.status(~GenApi.CommentFormBodyError, ~Draft.Blank, field)))
 
-def comment_response(result: Sql.Outcome(Sql.Integer), live: Bool, slug: GenApi.ArticleSlug) -> GenApi.CommentResponse:
+def comment_response(result: Sql.Integer, live: Bool, slug: GenApi.ArticleSlug) -> GenApi.CommentResponse:
   match result live:
-    case Fail{_} _: GenApi.Comment500{"Request failed"}
-    case Done{Sql.Integer{"0"}} _: GenApi.Comment404{"Article or comment not found"}
-    case Done{_} True{}: GenApi.Comment204{}
-    case Done{_} False{}: GenApi.Comment303{Contract.To{GenApi.target_article(slug)}}
+    case Sql.Integer{"0"} _: GenApi.Comment404{"Article or comment not found"}
+    case _ True{}: GenApi.Comment204{}
+    case _ False{}: GenApi.Comment303{Contract.To{GenApi.target_article(slug)}}
 
 def article_response(response: GenApi.ArticlePageResponse<Accept.Html{}>) -> GenApi.CommentResponse:
   match response:
@@ -68,9 +68,10 @@ def action(context: Controller.SignedIn, fragment: Bool, target: GenApi.ArticleS
   body = GenApi.encode_CommentFormBody(content)
   +slug = target
   address = GenApi.encode_ArticleSlug(slug)
-  do IO<GenApi.CommentResponse>:
+  -R = GenApi.CommentResponse
+  Action.run(R, do Action.Task<R, R>:
     result <- sql """
       INSERT INTO article_comments (article_id, author_id, body)
       SELECT id, ${user}, ${body} FROM articles WHERE slug = ${address}
     """
-    return comment_response(result, fragment, slug)
+    return comment_response(result, fragment, slug))

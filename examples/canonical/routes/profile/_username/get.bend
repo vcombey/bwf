@@ -48,9 +48,18 @@ def rendered(fragment: Bool, +username: GenApi.Username, items: List<&2, GenApi.
     case True{}: GenApi.ProfilePage200Fragment{Feed.list(feed_destination(favorites, username), items, Maybe.is_some(&2, Sql.Id<"users">, viewer), page)}
     case False{}: GenApi.ProfilePage200{profile_page(feed_destination(favorites, username), username, profile, items, Maybe.is_some(&2, Sql.Id<"users">, viewer), page)}
 
-def load_feed(+viewer: Maybe<&2, Sql.Id<"users">>, +name: String, +favorites: Bool, page: U32) -> IO(Sql.Outcome(List<&2, GenApi.ArticleSummary>)):
+def load(+viewer: Maybe<&2, Sql.Id<"users">>, fragment: Bool, +username: GenApi.Username, number: Maybe<&2, GenApi.PageNumber>, +favorites: Bool) -> IO(GenApi.ProfilePageResponse):
+  +page = Feed.page_index(number)
+  +name = GenApi.encode_Username(username)
   offset = {Sql.Integer{U32.show(U32.mul(page, 10))} : Sql.Integer}
-  do IO<Sql.Outcome(List<&2, GenApi.ArticleSummary>)>:
+  -R = GenApi.ProfilePageResponse
+  Action.run(R, do Action.Task<R, R>:
+    person <- sql as GenApi.Profile """
+      SELECT u.username, COALESCE(u.bio, '') AS bio, COALESCE(u.image, '') AS image,
+        EXISTS (SELECT FROM follows f WHERE f.followed = u.id AND f.follower = ${viewer}) AS following,
+        COALESCE(u.id = ${viewer}, false) AS owner
+      FROM users u WHERE u.username = ${name} LIMIT 1
+    """
     rows <- sql as GenApi.ArticleSummary """
       SELECT a.slug, a.title, a.description, u.username,
         COALESCE(array_remove(a.tags, NULL::text), '{}'::text[]) AS tags,
@@ -64,23 +73,6 @@ def load_feed(+viewer: Maybe<&2, Sql.Id<"users">>, +name: String, +favorites: Bo
            WHERE f.article_id = a.id AND fan.username = ${name}))
       ORDER BY a.created_at DESC, a.id DESC LIMIT 11 OFFSET ${offset}::bigint
     """
-    return rows
-
-def load_profile(+viewer: Maybe<&2, Sql.Id<"users">>, username: GenApi.Username) -> IO(Sql.Outcome(Maybe<&2, GenApi.Profile>)):
-  do IO<Sql.Outcome(Maybe<&2, GenApi.Profile>)>:
-    person <- sql as GenApi.Profile """
-      SELECT u.username, COALESCE(u.bio, '') AS bio, COALESCE(u.image, '') AS image,
-        EXISTS (SELECT FROM follows f WHERE f.followed = u.id AND f.follower = ${viewer}) AS following,
-        COALESCE(u.id = ${viewer}, false) AS owner
-      FROM users u WHERE u.username = ${GenApi.encode_Username(username)} LIMIT 1
-    """
-    return person
-
-def load(+viewer: Maybe<&2, Sql.Id<"users">>, fragment: Bool, +username: GenApi.Username, number: Maybe<&2, GenApi.PageNumber>, +favorites: Bool) -> IO(GenApi.ProfilePageResponse):
-  +page = Feed.page_index(number)
-  Action.run(GenApi.ProfilePageResponse, do Action.Task<GenApi.ProfilePageResponse, GenApi.ProfilePageResponse>:
-    person : GenApi.Profile <- GenApi.require_ProfilePage(GenApi.Profile, load_profile(viewer, username))
-    rows : List<&2, GenApi.ArticleSummary> <- GenApi.attempt_ProfilePage(List<&2, GenApi.ArticleSummary>, load_feed(viewer, GenApi.encode_Username(username), favorites, page))
     return rendered(fragment, username, rows, person, viewer, favorites, page))
 
 def display(context: Controller.Context, fragment: Bool, username: GenApi.Username, number: Maybe<&2, GenApi.PageNumber>, favorites: Bool) -> IO(GenApi.ProfilePageResponse):

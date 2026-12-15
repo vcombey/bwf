@@ -30,16 +30,14 @@ def action(context: Controller.SignedIn, target: GenApi.ArticleSlug, input: GenA
   +address = target
   slug = GenApi.encode_ArticleSlug(address)
   -R = GenApi.ArticleEditResponse
-  -Saved = Maybe<&2, String>
-  attempt = GenApi.attempt_ArticleEdit(Saved)
   Action.run(R, do Action.Task<R, R>:
-    saved : Saved <- attempt(sql """
+    _ : String <- Action.require(R, String, sql """
       UPDATE articles SET title = ${title}, description = ${description}, body = ${body},
         tags = journal_tags(${tags}), updated_at = now()
       WHERE slug = ${slug} AND author_id = ${author}
       RETURNING slug
-    """)
-    return article_saved(address, saved))
+    """, GenApi.ArticleEdit404{"Article not found or not owned by you"}, GenApi.ArticleEdit500{"Request failed"})
+    return GenApi.ArticleEdit303{Contract.To{GenApi.target_article(address)}})
 ```
 
 `bwf sync` génère les squelettes typés manquants sous `routes/` à partir d’`openapi.yaml` sans jamais écraser les fichiers existants. `bwf check` signale un fichier manquant, un fichier verbe orphelin sous `routes/` ou une signature incompatible avec le contrat. Les vues et les contrôleurs importent le même contrat pour utiliser les URL et les types générés, et tout fichier `.bend` peut contenir directement du HTML en ligne. [Contrat du Journal](../examples/canonical/openapi.yaml) · [Action de mise à jour](../examples/canonical/routes/editor/_slug/post.bend)
@@ -75,9 +73,9 @@ Le Journal expose `searchArticles`, `article` et `createArticle`. Pour recherche
 
 `GenApi.ArticleWrite303{Contract.To{GenApi.ToArticle{slug}}}` construit une redirection 303 vers la page de l’article. `ToArticle` est généré depuis le GET du contrat et exige son type de slug. Les opérations POST ne fournissent aucun constructeur de destination de redirection.
 
-Dans [le projet de départ](../templates/application/main.bend), `GenRoutes.dispatch(config, request)` exécute l’action puis applique les layouts de la route aux pages HTML. Si une action, un layout ou une page d’erreur demande la locale, appelez `GenRoutes.dispatch(locale, config, request)`. Le [Journal](../examples/canonical/main.bend) personnalise aussi les erreurs de champ avec `GenRoutes.dispatch_with_form_theme(~Config.field_error, locale, config, request)`.
+Dans [le projet de départ](../templates/application/main.bend), `GenRoutes.dispatch(config, request)` exécute l’action puis applique les layouts de la route aux pages HTML. Si une action, un layout ou une page d’erreur demande la locale, appelez `GenRoutes.dispatch(locale, config, request)`. Le [Journal](../examples/canonical/main.bend) appelle `GenRoutes.dispatch_localized(~Config.field_error, config, request)`. Le routeur choisit la langue à partir de `Accept-Language` et ajoute `Vary: Accept-Language` aux réponses HTML. Pour imposer la langue, utilisez `GenRoutes.dispatch_with_form_theme(~Config.field_error, locale, config, request)`.
 
-Définissez le document commun dans [`routes/layout.bend`](../examples/canonical/routes/layout.bend). Un autre `layout.bend` sous `routes/admin/` peut entourer les pages d’administration d’un menu. Un layout peut demander les paramètres typés du chemin jusqu’à son dossier et la session déjà vérifiée. Le générateur refuse un layout qui exige `Controller.SignedIn` au-dessus d’une route publique.
+Définissez le document commun dans [`routes/layout.bend`](../examples/canonical/routes/layout.bend). Le [layout d’inscription](../examples/canonical/routes/register/layout.bend) ajoute le titre et le lien de connexion au formulaire initial et à la page de validation 422. Les fragments de validation contiennent uniquement le formulaire. Un layout peut demander les paramètres typés du chemin jusqu’à son dossier et la session déjà vérifiée. Le générateur refuse un layout qui exige `Controller.SignedIn` au-dessus d’une route publique.
 
 Les fragments, les redirections et les réponses JSON évitent les layouts. Bwf ajoute les champs CSRF aux formulaires locaux. Pour monter manuellement les routes, les fonctions de `Router` et `GenRoutes.endpoints` restent disponibles.
 
@@ -124,10 +122,10 @@ Dans un bloc `do Action.Task` passé à `Action.run`, liez la lecture directemen
 
 ```bend
 def headline(slug: String) -> IO(GenApi.ArticlePageResponse<Accept.Html{}>):
-  Action.run(GenApi.ArticlePageResponse<Accept.Html{}>,
-    do Action.Task<GenApi.ArticlePageResponse<Accept.Html{}>, GenApi.ArticlePageResponse<Accept.Html{}>>:
-      title <- sql """SELECT title FROM articles WHERE slug = ${slug} LIMIT 1"""
-      return GenApi.ArticlePage200{<h1>{title}</h1>})
+  -R = GenApi.ArticlePageResponse<Accept.Html{}>
+  Action.run(R, do Action.Task<R, R>:
+    title <- sql """SELECT title FROM articles WHERE slug = ${slug} LIMIT 1"""
+    return GenApi.ArticlePage200{<h1>{title}</h1>})
 ```
 
 Ici, une ligne donne le titre, une absence arrête l’action avec sa 404 et un échec SQL avec sa 500. Dans un layout, renvoyez directement `Action.Task<ErrorPage.Error, Html.Html>`. La même lecture y donne un `Maybe` et une panne SQL interrompt le rendu avec `ErrorPage.Internal{}`.

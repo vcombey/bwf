@@ -126,30 +126,28 @@ def article_filter(address: String, article: Sql.Id<"articles">) -> Refresh.Filt
   GenDb.watch_lists([GenDb.table.Article{}, GenDb.table.ArticleComment{}, GenDb.table.ArticleFavorite{}, GenDb.table.User{}, GenDb.table.Follow{}],
     should_refresh(address, article))
 
-def load_comments(key: String, viewer: Maybe<&2, Sql.Id<"users">>) -> IO(Sql.Outcome(List<&2, GenApi.Comment>)):
-  do IO<Sql.Outcome(List<&2, GenApi.Comment>)>:
-    comments <- sql as GenApi.Comment """
-      SELECT COALESCE(c.id::text, '') AS id, u.username, c.body, COALESCE(to_char(c.created_at, 'Mon DD, YYYY'), '') AS published,
-        COALESCE(c.author_id = ${viewer}, false) AS owner
-      FROM article_comments c JOIN users u ON u.id = c.author_id JOIN articles a ON a.id = c.article_id
-      WHERE a.slug = ${key} ORDER BY c.id DESC
-    """
-    return comments
-
-def present(format: Accept.Representation, +slug: GenApi.ArticleSlug, view: GenApi.ArticleView, +viewer: Maybe<&2, Sql.Id<"users">>, rejected: Maybe<&2, Html.Html>) -> Action.Task<GenApi.ArticlePageResponse<format>, GenApi.ArticlePageResponse<format>>:
+def present(format: Accept.Representation, +view: GenApi.ArticleView, +viewer: Maybe<&2, Sql.Id<"users">>, rejected: Maybe<&2, Html.Html>) -> Action.Task<GenApi.ArticlePageResponse<format>, GenApi.ArticlePageResponse<format>>:
   match format:
     case Accept.Html{}:
+      GenApi.ArticleView{GenApi.Article{+slug, _, _, _, _, _, _, _}, _, _} = view
+      key = GenApi.encode_ArticleSlug(slug)
       do Action.Task<GenApi.ArticlePageResponse<Accept.Html{}>, GenApi.ArticlePageResponse<Accept.Html{}>>:
-        comments : List<&2, GenApi.Comment> <- GenApi.attempt_ArticlePage(Accept.Html{}, List<&2, GenApi.Comment>, load_comments(GenApi.encode_ArticleSlug(slug), viewer))
+        comments <- sql as GenApi.Comment """
+          SELECT COALESCE(c.id::text, '') AS id, u.username, c.body, COALESCE(to_char(c.created_at, 'Mon DD, YYYY'), '') AS published,
+            COALESCE(c.author_id = ${viewer}, false) AS owner
+          FROM article_comments c JOIN users u ON u.id = c.author_id JOIN articles a ON a.id = c.article_id
+          WHERE a.slug = ${key} ORDER BY c.id DESC
+        """
         return GenApi.ArticlePage200{content(slug, view, comments, Maybe.is_some(&2, Sql.Id<"users">, viewer), rejected)}
     case Accept.Json{}:
       GenApi.ArticleView{article, _, _} = view
       do Action.Task<GenApi.ArticlePageResponse<Accept.Json{}>, GenApi.ArticlePageResponse<Accept.Json{}>>:
         return GenApi.ArticlePage200{article}
 
-def load_article(+viewer: Maybe<&2, Sql.Id<"users">>, +address: String) -> IO(Sql.Outcome(Maybe<&2, GenApi.ArticleView>)):
-  do IO<Sql.Outcome(Maybe<&2, GenApi.ArticleView>)>:
-    article <- sql as GenApi.ArticleView """
+def load_view(+viewer: Maybe<&2, Sql.Id<"users">>, format: Accept.Representation, +address: String, rejected: Maybe<&2, Html.Html>) -> IO(GenApi.ArticlePageResponse<format>):
+  -R = GenApi.ArticlePageResponse<format>
+  Action.run(R, do Action.Task<R, R>:
+    view <- sql as GenApi.ArticleView """
       SELECT a.slug AS "article.slug", a.title AS "article.title", a.description AS "article.description",
         a.body AS "article.body", u.username AS "article.author.username",
         EXISTS (SELECT FROM follows f WHERE f.followed = a.author_id AND f.follower = ${viewer}) AS "article.author.following",
@@ -164,29 +162,21 @@ def load_article(+viewer: Maybe<&2, Sql.Id<"users">>, +address: String) -> IO(Sq
                         THEN ${address}::text::uuid END
       ORDER BY (a.slug = ${address}) DESC LIMIT 1
     """
-    return article
-
-def render_article(format: Accept.Representation, +view: GenApi.ArticleView, viewer: Maybe<&2, Sql.Id<"users">>, rejected: Maybe<&2, Html.Html>) -> Action.Task<GenApi.ArticlePageResponse<format>, GenApi.ArticlePageResponse<format>>:
-  GenApi.ArticleView{GenApi.Article{slug, _, _, _, _, _, _, _}, _, _} = view
-  present(format, slug, view, viewer, rejected)
-
-def load_view(+viewer: Maybe<&2, Sql.Id<"users">>, format: Accept.Representation, address: String, rejected: Maybe<&2, Html.Html>) -> IO(GenApi.ArticlePageResponse<format>):
-  Action.run(GenApi.ArticlePageResponse<format>, do Action.Task<GenApi.ArticlePageResponse<format>, GenApi.ArticlePageResponse<format>>:
-    view : GenApi.ArticleView <- GenApi.require_ArticlePage(format, GenApi.ArticleView, load_article(viewer, address))
-    render_article(format, view, viewer, rejected))
+    present(format, view, viewer, rejected))
 
 def load(context: Controller.Context, format: Accept.Representation, address: String) -> IO(GenApi.ArticlePageResponse<format>):
   Controller.Context{_, session} = context
   load_view(Identity.viewer(Session.user_id(session)), format, address, None{})
 
 def html(context: Controller.Context, +address: String) -> IO(GenApi.ArticlePageResponse<Accept.Html{}>):
-  Action.run(GenApi.ArticlePageResponse<Accept.Html{}>, do Action.Task<GenApi.ArticlePageResponse<Accept.Html{}>, GenApi.ArticlePageResponse<Accept.Html{}>>:
+  -R = GenApi.ArticlePageResponse<Accept.Html{}>
+  Action.run(R, do Action.Task<R, R>:
     id <- sql """
       SELECT id FROM articles WHERE slug = ${address} OR legacy_id = ${address} OR id::text = ${address}
       ORDER BY (slug = ${address}) DESC LIMIT 1
     """
-    Action.Task{do IO<Result<&1, &1, GenApi.ArticlePageResponse<Accept.Html{}>, GenApi.ArticlePageResponse<Accept.Html{}>>>:
-      reply : GenApi.ArticlePageResponse<Accept.Html{}> <- Live.autoRefreshWith(GenApi.ArticlePageResponse<Accept.Html{}>,
+    Action.Task{do IO<Result<&1, &1, R, R>>:
+      reply : R <- Live.autoRefreshWith(R,
         article_filter(address, id), GenApi.ArticlePageUnchanged{}, load(context, Accept.Html{}, address))
       return Done{reply}})
 

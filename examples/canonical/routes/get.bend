@@ -1,6 +1,7 @@
 import Base
 import ../Gen/Api.bend as GenApi
 
+import bend-web-framework@0.1.1.0/Action.bend as Action
 import bend-web-framework@0.1.1.0/AutoRefresh.bend as Live
 import bend-web-framework@0.1.1.0/Contract.bend as Contract
 import bend-web-framework@0.1.1.0/Html.bend as Html
@@ -40,28 +41,18 @@ def home_page(+destination: GenApi.Destination, rows: List<&2, GenApi.ArticleSum
     </div>
   </>
 
-def rendered(+destination: GenApi.Destination, rows: Sql.Outcome(List<&2, GenApi.ArticleSummary>), tags: Sql.Outcome(List<&2, String>), signed: Bool, label: String, page: U32) -> GenApi.FeedResponse:
-  match rows tags:
-    case Done{items} Done{topics}: GenApi.Feed200{home_page(destination, items, topics, signed, label, page)}
-    case _ _: GenApi.Feed500{"Request failed"}
-
-def feed_response(+destination: GenApi.Destination, fragment: Bool, rows: Sql.Outcome(List<&2, GenApi.ArticleSummary>), signed: Bool, label: String, page: U32) -> IO(GenApi.FeedResponse):
+def feed_response(destination: GenApi.Destination, fragment: Bool, rows: List<&2, GenApi.ArticleSummary>, signed: Bool, label: String, page: U32) -> Action.Task<GenApi.FeedResponse, GenApi.FeedResponse>:
   match fragment:
     case True{}:
-      match rows:
-        case Done{items}:
-          do IO<GenApi.FeedResponse>:
-            return GenApi.Feed200Fragment{Feed.list(destination, items, signed, page)}
-        case Fail{_}:
-          do IO<GenApi.FeedResponse>:
-            return GenApi.Feed500{"Request failed"}
+      do Action.Task<GenApi.FeedResponse, GenApi.FeedResponse>:
+        return GenApi.Feed200Fragment{Feed.list(destination, rows, signed, page)}
     case False{}:
-      do IO<GenApi.FeedResponse>:
+      do Action.Task<GenApi.FeedResponse, GenApi.FeedResponse>:
         tags <- sql """
           SELECT COALESCE(tag, '') FROM articles CROSS JOIN LATERAL unnest(tags) AS tag
           WHERE tag <> '' GROUP BY tag ORDER BY count(*) DESC, tag LIMIT 40
         """
-        return rendered(destination, rows, tags, signed, label, page)
+        return GenApi.Feed200{home_page(destination, rows, tags, signed, label, page)}
 
 def is_following(feed: Maybe<&2, GenApi.FeedFilter>) -> Bool:
   match feed:
@@ -77,7 +68,8 @@ def display(+viewer: Maybe<&2, Sql.Id<"users">>, fragment: Bool, query: GenApi.H
   selected_feed = Text.choose(Maybe<&2, GenApi.FeedFilter>, following, Some{GenApi.Following{}}, None{})
   label = Text.choose(String, String.is_empty(tag), "", "#" ++ tag)
   offset = {Sql.Integer{U32.show(U32.mul(page, 10))} : Sql.Integer}
-  do IO<GenApi.FeedResponse>:
+  -R = GenApi.FeedResponse
+  Action.run(R, do Action.Task<R, R>:
     rows <- sql as GenApi.ArticleSummary """
       SELECT a.slug, a.title, a.description, u.username,
         COALESCE(array_remove(a.tags, NULL::text), '{}'::text[]) AS tags,
@@ -91,7 +83,7 @@ def display(+viewer: Maybe<&2, Sql.Id<"users">>, fragment: Bool, query: GenApi.H
       ORDER BY a.created_at DESC, a.id DESC LIMIT 11 OFFSET ${offset}::bigint
     """
     feed_response(GenApi.target_home(topic, selected_feed, None{}),
-      fragment, rows, signed, label, page)
+      fragment, rows, signed, label, page))
 
 def action(visitor: Contract.Visitor, fragment: Bool, query: GenApi.HomeQuery) -> IO(GenApi.FeedResponse):
   Contract.Visitor{_, user} = visitor

@@ -395,8 +395,8 @@ def controllers_en() -> Book.Chapter:
       "\n" ++
       "def app(config: Controller.Config, request: Http.Request) -&gt; IO(Http.Response):\n" ++
       "  GenRoutes.dispatch(config, request)</code></pre>\n" ++
-      "<p>If an action, layout or error page requests a locale, the generated call becomes <code>GenRoutes.dispatch(locale, config, request)</code>. To customize field errors, pass a function of type <code>String -&gt; Html.Html</code> first. The Journal uses this form after resolving <code>Accept-Language</code>.</p>\n" ++
-      "<pre><code data-language=\"bend\">GenRoutes.dispatch_with_form_theme(~Config.field_error, locale, config, request)</code></pre>\n" ++
+      "<p>If an action, layout or error page requests a locale, the generated call becomes <code>GenRoutes.dispatch(locale, config, request)</code>. To customize field errors, pass a function of type <code>String -&gt; Html.Html</code> first. Journal lets the router select the locale from <code>Accept-Language</code>.</p>\n" ++
+      "<pre><code data-language=\"bend\">GenRoutes.dispatch_localized(~Config.field_error, config, request)</code></pre>\n" ++
       "<ul>\n" ++
       "<li>Each folder can define <a href=\"/chapitres/vues-html#layouts\">a layout and error pages</a> in <code>layout.bend</code>, <code>not_found.bend</code> and <code>error.bend</code>. Other helper modules such as <code>routes/Feed.bend</code> need no HTTP operation.</li>\n" ++
       "<li>When any operation sets <code>x-bwf-mcp: true</code>, the generated router mounts <code>/mcp</code> ahead of the HTTP routes.</li>\n" ++
@@ -417,12 +417,11 @@ def controllers_en() -> Book.Chapter:
     Book.Section{"task", "Chaining SQL Reads with Action.Task", Html.Trusted{
       "<p>Inside <code>do Action.Task</code>, bind a query directly to use the error responses generated for the operation. This abbreviated HTML handler uses the Journal’s <code>ArticlePage</code> contract.</p>\n" ++
       "<pre><code data-language=\"typedsql\">def headline(slug: String) -&gt; IO(GenApi.ArticlePageResponse&lt;Accept.Html{}&gt;):\n" ++
-      "  Action.run(GenApi.ArticlePageResponse&lt;Accept.Html{}&gt;,\n" ++
-      "    do Action.Task&lt;GenApi.ArticlePageResponse&lt;Accept.Html{}&gt;, GenApi.ArticlePageResponse&lt;Accept.Html{}&gt;&gt;:\n" ++
-      "      title &lt;- sql \"\"\"SELECT title FROM articles WHERE slug = ${slug} LIMIT 1\"\"\"\n" ++
-      "      return GenApi.ArticlePage200{&lt;h1&gt;{title}&lt;/h1&gt;})</code></pre>\n" ++
+      "  -R = GenApi.ArticlePageResponse&lt;Accept.Html{}&gt;\n" ++
+      "  Action.run(R, do Action.Task&lt;R, R&gt;:\n" ++
+      "    title &lt;- sql \"\"\"SELECT title FROM articles WHERE slug = ${slug} LIMIT 1\"\"\"\n" ++
+      "    return GenApi.ArticlePage200{&lt;h1&gt;{title}&lt;/h1&gt;})</code></pre>\n" ++
       "<p>With <code>LIMIT 1</code>, a match gives <code>title</code> type <code>String</code>. A missing row stops the action with its declared 404. A SQL failure stops it with its 500. Both responses must have compatible generated helpers. To handle absence yourself, use the explicit helpers below.</p>\n" ++
-      "    return GenApi.ArticlePage200{article_content(article, comments)})</code></pre>\n" ++
       "<ul>\n" ++
       "<li><code>require_*</code> takes <code>IO(Sql.Outcome(Maybe&lt;&amp;2, T&gt;))</code>: returns <code>404</code> on <code>Done{None{}}</code> and <code>500</code> on <code>Fail{_}</code>.</li>\n" ++
       "<li><code>attempt_*</code> takes <code>IO(Sql.Outcome(T))</code>: treats <code>None{}</code> and <code>[]</code> as valid values and returns <code>500</code> on <code>Fail{_}</code>.</li>\n" ++
@@ -493,8 +492,8 @@ def controllers_fr() -> Book.Chapter:
       "\n" ++
       "def app(config: Controller.Config, request: Http.Request) -&gt; IO(Http.Response):\n" ++
       "  GenRoutes.dispatch(config, request)</code></pre>\n" ++
-      "<p>Si une action, un layout ou une page d’erreur demande la locale, l’appel devient <code>GenRoutes.dispatch(locale, config, request)</code>. Pour personnaliser les erreurs de champ, passez en premier une fonction de type <code>String -&gt; Html.Html</code>. Le Journal utilise cette forme après avoir lu <code>Accept-Language</code>.</p>\n" ++
-      "<pre><code data-language=\"bend\">GenRoutes.dispatch_with_form_theme(~Config.field_error, locale, config, request)</code></pre>\n" ++
+      "<p>Si une action, un layout ou une page d’erreur demande la locale, l’appel devient <code>GenRoutes.dispatch(locale, config, request)</code>. Pour personnaliser les erreurs de champ, passez en premier une fonction de type <code>String -&gt; Html.Html</code>. Le Journal laisse le routeur choisir la langue à partir de <code>Accept-Language</code>.</p>\n" ++
+      "<pre><code data-language=\"bend\">GenRoutes.dispatch_localized(~Config.field_error, config, request)</code></pre>\n" ++
       "<ul>\n" ++
       "<li>Chaque dossier peut définir <a href=\"/fr/chapitres/vues-html#layouts\">un layout et des pages d’erreur</a> dans <code>layout.bend</code>, <code>not_found.bend</code> et <code>error.bend</code>. Les autres modules utilitaires comme <code>routes/Feed.bend</code> ne nécessitent aucune opération HTTP.</li>\n" ++
       "<li>Dès qu’une opération porte <code>x-bwf-mcp: true</code>, le routeur généré monte <code>/mcp</code> avant les routes HTTP.</li>\n" ++
@@ -515,12 +514,11 @@ def controllers_fr() -> Book.Chapter:
     Book.Section{"task", "Enchaîner des lectures SQL avec Action.Task", Html.Trusted{
       "<p>Dans <code>do Action.Task</code>, liez directement le résultat de la requête pour utiliser les réponses d’erreur générées pour l’opération. Cette version courte de la page HTML utilise le contrat <code>ArticlePage</code> du Journal.</p>\n" ++
       "<pre><code data-language=\"typedsql\">def headline(slug: String) -&gt; IO(GenApi.ArticlePageResponse&lt;Accept.Html{}&gt;):\n" ++
-      "  Action.run(GenApi.ArticlePageResponse&lt;Accept.Html{}&gt;,\n" ++
-      "    do Action.Task&lt;GenApi.ArticlePageResponse&lt;Accept.Html{}&gt;, GenApi.ArticlePageResponse&lt;Accept.Html{}&gt;&gt;:\n" ++
-      "      title &lt;- sql \"\"\"SELECT title FROM articles WHERE slug = ${slug} LIMIT 1\"\"\"\n" ++
-      "      return GenApi.ArticlePage200{&lt;h1&gt;{title}&lt;/h1&gt;})</code></pre>\n" ++
+      "  -R = GenApi.ArticlePageResponse&lt;Accept.Html{}&gt;\n" ++
+      "  Action.run(R, do Action.Task&lt;R, R&gt;:\n" ++
+      "    title &lt;- sql \"\"\"SELECT title FROM articles WHERE slug = ${slug} LIMIT 1\"\"\"\n" ++
+      "    return GenApi.ArticlePage200{&lt;h1&gt;{title}&lt;/h1&gt;})</code></pre>\n" ++
       "<p>Avec <code>LIMIT 1</code>, une ligne fournit un <code>title</code> de type <code>String</code>. Une ligne absente arrête l’action avec sa 404 et un échec SQL avec sa 500. Le contrat doit permettre de générer les deux fonctions correspondantes. Pour traiter vous-même l’absence, utilisez les fonctions explicites ci-dessous.</p>\n" ++
-      "    return GenApi.ArticlePage200{article_content(article, comments)})</code></pre>\n" ++
       "<ul>\n" ++
       "<li><code>require_*</code> attend <code>IO(Sql.Outcome(Maybe&lt;&amp;2, T&gt;))</code> : renvoie le <code>404</code> déclaré sur <code>Done{None{}}</code> et le <code>500</code> sur <code>Fail{_}</code>.</li>\n" ++
       "<li><code>attempt_*</code> attend <code>IO(Sql.Outcome(T))</code> : conserve <code>None{}</code> et <code>[]</code> comme succès et renvoie le <code>500</code> sur <code>Fail{_}</code>.</li>\n" ++

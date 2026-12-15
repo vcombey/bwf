@@ -22,7 +22,8 @@ def favorite_result(selected: String) -> Api.FavoriteResponse:
     case _: Api.Favorite500{"Unexpected value"}
 
 def favorite(keep: Bool) -> IO(Api.FavoriteResponse):
-  Action.run(Api.FavoriteResponse, do Action.Task<Api.FavoriteResponse, Api.FavoriteResponse>:
+  -R = Api.FavoriteResponse
+  Action.run(R, do Action.Task<R, R>:
     value <- sql """SELECT NULL::text"""
     selected <- sql """SELECT COALESCE(${value}::text, 'ok') WHERE ${keep} LIMIT 1"""
     return favorite_result(selected))

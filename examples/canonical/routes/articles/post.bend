@@ -34,11 +34,6 @@ def created(format: Accept.Representation, result: Sql.Outcome(GenApi.ArticleSlu
     case Accept.Html{} Done{slug}: GenApi.ArticlePublication303{Contract.To{GenApi.target_article(slug)}}
     case _ Fail{_}: GenApi.ArticlePublication500{"Request failed"}
 
-def article_saved(format: Accept.Representation, result: Maybe<&2, String>) -> GenApi.ArticlePublicationResponse:
-  match result:
-    case Some{slug}: created(format, GenApi.make_ArticleSlug(slug))
-    case None{}: GenApi.ArticlePublication500{"Article insert did not return a slug"}
-
 def action(context: Controller.SignedIn, format: Accept.Representation, input: GenApi.ArticleForm) -> IO(GenApi.ArticlePublicationResponse):
   Controller.SignedIn{_, raw_user, _} = context
   GenApi.ArticleForm{headline, summary, markdown, topics} = input
@@ -48,12 +43,10 @@ def action(context: Controller.SignedIn, format: Accept.Representation, input: G
   body = GenApi.encode_ArticleFormBody(markdown)
   tags = Draft.tags(topics)
   -R = GenApi.ArticlePublicationResponse
-  -Saved = Maybe<&2, String>
-  attempt = GenApi.attempt_ArticlePublication(Saved)
   Action.run(R, do Action.Task<R, R>:
-    saved : Saved <- attempt(sql """
+    slug : String <- Action.require(R, String, sql """
       INSERT INTO articles (slug, author_id, title, description, body, tags)
       VALUES (journal_slug(${title}), ${author}, ${title}, ${description}, ${body}, journal_tags(${tags}))
       RETURNING slug
-    """)
-    return article_saved(format, saved))
+    """, GenApi.ArticlePublication500{"Article insert did not return a slug"}, GenApi.ArticlePublication500{"Request failed"})
+    return created(format, GenApi.make_ArticleSlug(slug)))

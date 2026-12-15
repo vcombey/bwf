@@ -37,9 +37,12 @@ catalog or migrations to change their declarations.
 
 For [registration](routes/register/post.bend), the generated adapter checks
 the schema and calls `validate` before `action`. The [GET module](routes/register/get.bend)
-owns the HTML and chooses typed messages for HTML and JSON. [main.bend](main.bend)
-selects the locale once and calls
-`GenRoutes.dispatch_with_form_theme(~Config.field_error, locale, config, request)`.
+renders the form and chooses typed messages for HTML and JSON. The
+[registration layout](routes/register/layout.bend) adds the page title and sign-in link
+on GET and on full-page validation errors. Previews return the form alone.
+[main.bend](main.bend) calls
+`GenRoutes.dispatch_localized(~Config.field_error, config, request)` to select
+the locale from `Accept-Language` once per request.
 See the [validation contract](../../docs/form-validation.md).
 
 The [shared layout](routes/layout.bend) supplies the document, assets and

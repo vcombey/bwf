@@ -20,11 +20,6 @@ def editor(locale: GenMessages.Locale, slug: GenApi.ArticleSlug, form: GenApi.Up
   GenApi.UpdateArticleView{title, description, body, tags} = form
   Editor.page(locale, Some{slug}, title, description, body, tags)
 
-def article_saved(slug: GenApi.ArticleSlug, saved: Maybe<&2, String>) -> GenApi.ArticleEditResponse:
-  match saved:
-    case None{}: GenApi.ArticleEdit404{"Article not found or not owned by you"}
-    case Some{_}: GenApi.ArticleEdit303{Contract.To{GenApi.target_article(slug)}}
-
 def action(context: Controller.SignedIn, target: GenApi.ArticleSlug, input: GenApi.ArticleForm) -> IO(GenApi.ArticleEditResponse):
   Controller.SignedIn{_, raw_user, _} = context
   GenApi.ArticleForm{headline, summary, markdown, topics} = input
@@ -36,13 +31,11 @@ def action(context: Controller.SignedIn, target: GenApi.ArticleSlug, input: GenA
   +address = target
   slug = GenApi.encode_ArticleSlug(address)
   -R = GenApi.ArticleEditResponse
-  -Saved = Maybe<&2, String>
-  attempt = GenApi.attempt_ArticleEdit(Saved)
   Action.run(R, do Action.Task<R, R>:
-    saved : Saved <- attempt(sql """
+    _ : String <- Action.require(R, String, sql """
       UPDATE articles SET title = ${title}, description = ${description}, body = ${body},
         tags = journal_tags(${tags}), updated_at = now()
       WHERE slug = ${slug} AND author_id = ${author}
       RETURNING slug
-    """)
-    return article_saved(address, saved))
+    """, GenApi.ArticleEdit404{"Article not found or not owned by you"}, GenApi.ArticleEdit500{"Request failed"})
+    return GenApi.ArticleEdit303{Contract.To{GenApi.target_article(address)}})
