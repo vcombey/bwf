@@ -13,28 +13,15 @@ def action(config: Controller.Config, filters: GenApi.ArticleSearch) -> Action.T
   until : Maybe<&2, Sql.Integer> = Maybe.map(&2, U32, Sql.Integer, n => Sql.Integer{U32.show(n)}, until_unix)
   do Action.Task:
     rows <- sql as GenApi.ArticleHit """
-      SELECT
-        a.slug,
-        a.title,
-        u.username AS author
-      FROM
-        articles a
-        JOIN users u ON u.id = a.author_id
+      SELECT a.slug, a.title, u.username AS author
+      FROM articles a
+      JOIN users u ON u.id = a.author_id
       WHERE
-        (
-          cardinality(${authors}::text[]) = 0
-          OR u.username = ANY (${authors}::text[])
-        )
+        (cardinality(${authors}::text[]) = 0 OR u.username = ANY (${authors}::text[]))
         AND a.tags @> ${tags}::text[]
-        AND a.created_at >= COALESCE(
-          to_timestamp(${since}::bigint),
-          '-infinity'::timestamptz
-        )
+        AND a.created_at >= COALESCE(to_timestamp(${since}::bigint), '-infinity'::timestamptz)
         AND a.created_at < COALESCE(to_timestamp(${until}::bigint), 'infinity'::timestamptz)
-      ORDER BY
-        a.created_at DESC,
-        a.id DESC
-      LIMIT
-        50
+      ORDER BY a.created_at DESC, a.id DESC
+      LIMIT 50
     """
     return GenApi.SearchArticles200{GenApi.SearchArticles200Payload{rows}}

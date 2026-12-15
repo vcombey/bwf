@@ -14,13 +14,6 @@ def action(context: Controller.SignedIn, live: Bool, name: GenApi.Username) -> A
       DELETE FROM follows
       WHERE
         follower = ${Identity.user_id(context)}
-        AND followed = (
-          SELECT
-            id
-          FROM
-            users
-          WHERE
-            username = ${username}
-        )
+        AND followed = (SELECT id FROM users WHERE username = ${username})
     """
     return Follow.response(live, username)

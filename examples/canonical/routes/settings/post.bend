@@ -36,18 +36,9 @@ def write(context: Controller.SignedIn, profile: GenApi.AccountSettings, hash: S
       WHERE
         id = ${user}
         AND NOT EXISTS (
-          SELECT
-          FROM
-            users
-          WHERE
-            id <> ${user}
-            AND (
-              username = ${username}
-              OR email = ${email}
-            )
+          SELECT FROM users WHERE id <> ${user} AND (username = ${username} OR email = ${email})
         )
-      RETURNING
-        username
+      RETURNING username
     """
     return saved(account)
 

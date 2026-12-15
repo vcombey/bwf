@@ -53,6 +53,10 @@ if [ -n "$BWF_PROJECT_ROOT" ] && [ -f "$BWF_PROJECT_ROOT/.bwf-project" ]; then
     fi
 fi
 case ${1:-} in
+    fmt|format)
+        shift
+        bwf_require bun "Reinstall the BWF bundle or install Bun for a source checkout."
+        exec bun --no-env-file "$root/scripts/format.mjs" "$@" ;;
     dev)
         shift
         json=0 verbose=0 next=

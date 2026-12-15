@@ -17,16 +17,8 @@ def action(context: Controller.SignedIn, live: Bool, name: GenApi.Username) -> A
   +user = Identity.user_id(context)
   do Action.Task:
     _ <- sql """
-      INSERT INTO
-        follows (follower, followed)
-      SELECT
-        ${user},
-        id
-      FROM
-        users
-      WHERE
-        username = ${username}
-        AND id <> ${user}
+      INSERT INTO follows (follower, followed)
+      SELECT ${user}, id FROM users WHERE username = ${username} AND id <> ${user}
       ON CONFLICT DO NOTHING
     """
     return response(live, username)

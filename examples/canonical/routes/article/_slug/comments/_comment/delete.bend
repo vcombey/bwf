@@ -22,13 +22,6 @@ def action(context: Controller.SignedIn, live: Bool, address: GenApi.ArticleSlug
       WHERE
         id::text = ${comment}
         AND author_id = ${Identity.user_id(context)}
-        AND article_id = (
-          SELECT
-            id
-          FROM
-            articles
-          WHERE
-            slug = ${slug}
-        )
+        AND article_id = (SELECT id FROM articles WHERE slug = ${slug})
     """
     return comment_response(result, live, slug)

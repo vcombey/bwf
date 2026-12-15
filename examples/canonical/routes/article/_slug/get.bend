@@ -182,14 +182,11 @@ def present(format: Accept.Representation, +view: GenApi.ArticleView, +viewer: M
             c.body,
             COALESCE(to_char(c.created_at, 'Mon DD, YYYY'), '') AS published,
             COALESCE(c.author_id = ${viewer}, false) AS owner
-          FROM
-            article_comments c
-            JOIN users u ON u.id = c.author_id
-            JOIN articles a ON a.id = c.article_id
-          WHERE
-            a.slug = ${slug}
-          ORDER BY
-            c.id DESC
+          FROM article_comments c
+          JOIN users u ON u.id = c.author_id
+          JOIN articles a ON a.id = c.article_id
+          WHERE a.slug = ${slug}
+          ORDER BY c.id DESC
         """
         return GenApi.ArticlePage200{content(slug, view, comments, Maybe.is_some(&2, Sql.Id<"users">, viewer), rejected)}
     case Accept.Json{}:
@@ -207,48 +204,29 @@ def load_view(+viewer: Maybe<&2, Sql.Id<"users">>, format: Accept.Representation
         a.body AS "article.body",
         u.username AS "article.author.username",
         EXISTS (
-          SELECT
-          FROM
-            follows f
-          WHERE
-            f.followed = a.author_id
-            AND f.follower = ${viewer}
+          SELECT FROM follows f WHERE f.followed = a.author_id AND f.follower = ${viewer}
         ) AS "article.author.following",
         COALESCE(array_remove(a.tags, NULL::text), '{}'::text[]) AS "article.tagList",
         COALESCE(
-          (
-            SELECT
-              count(*)
-            FROM
-              article_favorites f
-            WHERE
-              f.article_id = a.id
-          ),
+          (SELECT count(*) FROM article_favorites f WHERE f.article_id = a.id),
           0
         ) AS "article.favoritesCount",
         EXISTS (
-          SELECT
-          FROM
-            article_favorites f
-          WHERE
-            f.article_id = a.id
-            AND f.user_id = ${viewer}
+          SELECT FROM article_favorites f WHERE f.article_id = a.id AND f.user_id = ${viewer}
         ) AS "article.favorited",
         COALESCE(to_char(a.created_at, 'Mon DD, YYYY'), '') AS published,
         COALESCE(a.author_id = ${viewer}, false) AS owner
-      FROM
-        articles a
-        JOIN users u ON u.id = a.author_id
+      FROM articles a
+      JOIN users u ON u.id = a.author_id
       WHERE
         a.slug = ${address}
         OR a.legacy_id = ${address}
         OR a.id = CASE
-          WHEN ${address}::text ~ '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$' THEN ${address}::text::uuid
+          WHEN ${address}::text ~ '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$' THEN
+            ${address}::text::uuid
         END
-      ORDER BY
-        (a.slug = ${address}) DESC
-      LIMIT
-        1
+      ORDER BY (a.slug = ${address}) DESC
+      LIMIT 1
     """
     present(format, view, viewer, rejected)
 
@@ -260,18 +238,11 @@ def html(context: Controller.Context, +address: String) -> Action.Task<GenApi.Ar
   -R = GenApi.ArticlePageResponse<Accept.Html{}>
   do Action.Task:
     id <- sql """
-      SELECT
-        id
-      FROM
-        articles
-      WHERE
-        slug = ${address}
-        OR legacy_id = ${address}
-        OR id::text = ${address}
-      ORDER BY
-        (slug = ${address}) DESC
-      LIMIT
-        1
+      SELECT id
+      FROM articles
+      WHERE slug = ${address} OR legacy_id = ${address} OR id::text = ${address}
+      ORDER BY (slug = ${address}) DESC
+      LIMIT 1
     """
     Action.Task{do IO<Result<&1, &1, R, R>>:
       reply : R <- Live.autoRefreshWith(R,

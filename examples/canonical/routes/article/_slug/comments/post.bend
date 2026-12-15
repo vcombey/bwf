@@ -68,15 +68,7 @@ def action(context: Controller.SignedIn, fragment: Bool, address: GenApi.Article
   +slug = address
   do Action.Task:
     result <- sql """
-      INSERT INTO
-        article_comments (article_id, author_id, body)
-      SELECT
-        id,
-        ${Identity.user_id(context)},
-        ${body}
-      FROM
-        articles
-      WHERE
-        slug = ${slug}
+      INSERT INTO article_comments (article_id, author_id, body)
+      SELECT id, ${Identity.user_id(context)}, ${body} FROM articles WHERE slug = ${slug}
     """
     return comment_response(result, fragment, slug)

@@ -2,6 +2,11 @@
 # Contributor bootstrap. The release installer needs none of the build tools.
 set -eu
 cd "$(dirname -- "$0")/.."
-if [ ! -f node_modules/htmx.org/dist/htmx.min.js ]; then npm ci; fi
+for package in htmx.org prettier prettier-plugin-sql-cst libpg-query; do
+    if [ ! -f "node_modules/$package/package.json" ]; then
+        npm ci
+        break
+    fi
+done
 archive=$(python3 scripts/release.py)
 exec scripts/install --archive "$archive" "$(cat build/release/cli-version)"

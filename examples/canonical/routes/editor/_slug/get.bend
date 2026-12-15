@@ -20,30 +20,24 @@ def action(locale: GenMessages.Locale, context: Controller.SignedIn, address: Ge
   +slug = address
   do Action.Task:
     +article <- sql as GenDb.Article """
-      SELECT
-        a.*
-      FROM
-        articles a
+      SELECT a.*
+      FROM articles a
       WHERE
         a.author_id = ${Identity.user_id(context)}
         AND a.id = (
-          SELECT
-            id
-          FROM
-            articles
+          SELECT id
+          FROM articles
           WHERE
             slug = ${slug}
             OR legacy_id = ${slug}
             OR id = CASE
-              WHEN ${slug}::text ~ '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$' THEN ${slug}::text::uuid
+              WHEN ${slug}::text ~ '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$' THEN
+                ${slug}::text::uuid
             END
-          ORDER BY
-            (slug = ${slug}) DESC
-          LIMIT
-            1
+          ORDER BY (slug = ${slug}) DESC
+          LIMIT 1
         )
-      LIMIT
-        1
+      LIMIT 1
     """
     tags : String = String.join(tag_names(GenDb.Article.tags(article)), ",")
     return GenApi.EditorPage200{Editor.page(locale, Some{slug},

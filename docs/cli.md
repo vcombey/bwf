@@ -73,6 +73,31 @@ Custom entries launched with `--entry` run once and control their own listener.
 A native build can run directly from the project root with
 `BWF_PORT=8080 ./build/app`. Keep the static directory beside the application.
 
+## Format Bend files
+
+Run `bwf fmt` anywhere in a project to format its `.bend` files in place.
+Pass files or directories relative to the current directory to narrow the scope.
+
+```sh
+bwf fmt routes main.bend
+bwf fmt --check
+```
+
+`--check` prints files that would change and leaves them untouched. It exits
+with 0 for clean files, 1 for differences and 2 for formatting errors. Directory
+walks skip hidden entries, symlinks, `Gen`, `generated`, `build`, `dist`, `vendor`
+and `node_modules`. A formatting error stops the batch before any writes.
+
+BWF uses [Bend’s formatter](https://github.com/bendlang/bend/tree/1ecc06bef25b00675a275423b7a2ba26e7275a46/tools/bend-fmt-lsp)
+for indentation and spacing, Prettier for inline HTML, and
+[prettier-plugin-sql-cst](https://github.com/nene/prettier-plugin-sql-cst)
+for PostgreSQL in `sql` and `statement` blocks. With `sqlWrap: "collapse"`,
+short queries fit on one line. Longer queries wrap at a target width of 100
+columns, including indentation and Bend expressions. The plugin's PostgreSQL
+parser is experimental. BWF checks SQL tokens and compares PostgreSQL parse
+trees locally before writing. HTML text and embedded expressions are preserved.
+No database connection is needed. Standalone SQL migrations are left alone.
+
 ## Versions and existing projects
 
 Commit `.bwf-project` alongside the sources. Its exact four-part version selects the tools
@@ -151,6 +176,11 @@ installer and generated Homebrew formula to a GitHub release after all four
 platforms pass. Publish the generated `bwf.rb` in the tap as `Formula/bwf.rb`
 before advertising `brew install vcombey/tap/bwf`. Use `brew upgrade bwf`
 for Homebrew installations.
+
+The offline archive includes the SQL formatting packages under `node_modules`.
+Review their licenses and corresponding source distribution before publishing
+a CLI release. `prettier-plugin-sql-cst` declares GPL-3.0-or-later and
+`sql-parser-cst` declares GPL-2.0-or-later. The lockfile pins both versions.
 
 To verify a local archive, run `python3 tests/cli.py build/release/*.tar.gz`
 with a single matching archive. Run `python3 tests/cli.py --native` for the

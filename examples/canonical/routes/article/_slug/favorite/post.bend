@@ -18,29 +18,12 @@ def action(context: Controller.SignedIn, live: Bool, address: GenApi.ArticleSlug
   do Action.Task:
     exists <- sql """
       WITH
-        article AS (
-          SELECT
-            id
-          FROM
-            articles
-          WHERE
-            slug = ${slug}
-        ),
+        article AS (SELECT id FROM articles WHERE slug = ${slug}),
         changed AS (
-          INSERT INTO
-            article_favorites (user_id, article_id)
-          SELECT
-            ${Identity.user_id(context)},
-            id
-          FROM
-            article
+          INSERT INTO article_favorites (user_id, article_id)
+          SELECT ${Identity.user_id(context)}, id FROM article
           ON CONFLICT DO NOTHING
         )
-      SELECT
-        EXISTS (
-          SELECT
-          FROM
-            article
-        )
+      SELECT EXISTS (SELECT FROM article)
     """
     return response(exists, live, slug)

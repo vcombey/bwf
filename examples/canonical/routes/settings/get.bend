@@ -88,14 +88,8 @@ def action(context: Controller.SignedIn) -> IO(GenApi.MemberPageResponse):
   +user = {Sql.Id{raw_user} : Sql.Id<"users">}
   do IO<GenApi.MemberPageResponse>:
     profile <- sql as GenApi.AccountSettings """
-      SELECT
-        username,
-        email,
-        COALESCE(bio, '') AS bio,
-        COALESCE(image, '') AS image
-      FROM
-        users
-      WHERE
-        id = ${user}
+      SELECT username, email, COALESCE(bio, '') AS bio, COALESCE(image, '') AS image
+      FROM users
+      WHERE id = ${user}
     """
     return page(profile)

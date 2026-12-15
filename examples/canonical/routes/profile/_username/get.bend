@@ -62,20 +62,12 @@ def load(+viewer: Maybe<&2, Sql.Id<"users">>, fragment: Bool, +username: GenApi.
         COALESCE(u.bio, '') AS bio,
         COALESCE(u.image, '') AS image,
         EXISTS (
-          SELECT
-          FROM
-            follows f
-          WHERE
-            f.followed = u.id
-            AND f.follower = ${viewer}
+          SELECT FROM follows f WHERE f.followed = u.id AND f.follower = ${viewer}
         ) AS following,
         COALESCE(u.id = ${viewer}, false) AS owner
-      FROM
-        users u
-      WHERE
-        u.username = ${username}
-      LIMIT
-        1
+      FROM users u
+      WHERE u.username = ${username}
+      LIMIT 1
     """
     rows <- sql as GenApi.ArticleSummary """
       SELECT
@@ -85,52 +77,28 @@ def load(+viewer: Maybe<&2, Sql.Id<"users">>, fragment: Bool, +username: GenApi.
         u.username,
         COALESCE(array_remove(a.tags, NULL::text), '{}'::text[]) AS tags,
         COALESCE(
-          (
-            SELECT
-              count(*)
-            FROM
-              article_favorites f
-            WHERE
-              f.article_id = a.id
-          ),
+          (SELECT count(*) FROM article_favorites f WHERE f.article_id = a.id),
           0
         ) AS "favoritesCount",
         EXISTS (
-          SELECT
-          FROM
-            article_favorites f
-          WHERE
-            f.article_id = a.id
-            AND f.user_id = ${viewer}
+          SELECT FROM article_favorites f WHERE f.article_id = a.id AND f.user_id = ${viewer}
         ) AS favorited,
         COALESCE(to_char(a.created_at, 'Mon DD, YYYY'), '') AS published
-      FROM
-        articles a
-        JOIN users u ON u.id = a.author_id
+      FROM articles a
+      JOIN users u ON u.id = a.author_id
       WHERE
-        (
-          NOT ${favorites}::boolean
-          AND u.username = ${username}
-        )
+        (NOT ${favorites}::boolean AND u.username = ${username})
         OR (
           ${favorites}::boolean
           AND EXISTS (
             SELECT
-            FROM
-              article_favorites f
-              JOIN users fan ON fan.id = f.user_id
-            WHERE
-              f.article_id = a.id
-              AND fan.username = ${username}
+            FROM article_favorites f
+            JOIN users fan ON fan.id = f.user_id
+            WHERE f.article_id = a.id AND fan.username = ${username}
           )
         )
-      ORDER BY
-        a.created_at DESC,
-        a.id DESC
-      LIMIT
-        11
-      OFFSET
-        ${offset}::bigint
+      ORDER BY a.created_at DESC, a.id DESC
+      LIMIT 11 OFFSET ${offset}::bigint
     """
     return rendered(fragment, username, rows, person, viewer, favorites, page)
 
