@@ -212,7 +212,8 @@ def submitted(fields: List<&2, Params.Parameter>, body: String, form: Bool, json
   Text.choose(String,form && Bool.not(String.eq(input,"fields")),Text.choose(String,json,
     "Text.choose(List<&2,Text.Field>,String.eq(String.to_lower(String.trim(Text.value_or(List.head(&2,String,String.split(Text.value_or(Http.header(wire,\"content-type\"),\"\"),';')),\"\"))),\"application/x-www-form-urlencoded\")," ++ input ++ ",fields)",input),"fields")
 
-def invoke(+name: String, +body: String, +context: String, +reply: String, +fields: List<&2, Params.Parameter>, +closed: Bool, +args: String, +options: Json.Json) -> String:
+def invoke(+name: String, +body: String, +context: String, +reply: String, +fields: List<&2, Params.Parameter>, +closed: Bool,
+           +args: String, +options: Json.Json, page_context: String) -> String:
   +handler = Text.choose(String,String.is_empty(args),"handler","handler(" ++ args ++ ")")
   +json = Doc.truth(Doc.get(options,"json"))
   +html = Doc.truth(Doc.get(options,"html"))
@@ -222,11 +223,11 @@ def invoke(+name: String, +body: String, +context: String, +reply: String, +fiel
   +public = String.eq(context,"Controller.Config")
   +signed = String.eq(context,"Controller.SignedIn")
   +finish = Text.choose(String,Doc.truth(Doc.get(options,"arrayErrors")),"finish_array_form","Contract.finish_form")
-  +run = finish ++ "(~" ++ reply ++ ",\n      submit_form(~" ++ context ++ ",~" ++ name ++ "Input,~" ++ name ++ "Values,~" ++ body ++ "Field,~" ++ body ++ ",~" ++ reply ++ ",\n" ++
-    "        " ++ Text.choose(String,public,"config","context") ++ ", wire, " ++ format ++ ", fragment, scope, prepare_" ++ name ++ "(" ++ source ++ ",scope,invalid), assemble_" ++ name ++ ", " ++ handler ++ "),fragment,render_" ++ reply ++ ")"
+  +run = "wrap(" ++ page_context ++ ", wire, " ++ finish ++ "(~" ++ reply ++ ",\n      submit_form(~" ++ context ++ ",~" ++ name ++ "Input,~" ++ name ++ "Values,~" ++ body ++ "Field,~" ++ body ++ ",~" ++ reply ++ ",\n" ++
+    "        " ++ Text.choose(String,public,"config","context") ++ ", wire, " ++ format ++ ", fragment, scope, prepare_" ++ name ++ "(" ++ source ++ ",scope,invalid), assemble_" ++ name ++ ", " ++ handler ++ "),fragment,render_" ++ reply ++ "))"
   +input = Text.choose(String,public,
     "Contract.public_validation(wire,wire_" ++ name ++ "()," ++ names ++ "," ++ boolean(closed) ++ ",",
-    "Contract.validation_input(config,wire," ++ boolean(Doc.truth(Doc.get(options,"form"))) ++ "," ++ boolean(Doc.truth(Doc.get(options,"jsonBody"))) ++ ",wire_" ++ name ++ "()," ++ names ++ "," ++ boolean(closed) ++ "," ++ Text.choose(String,signed,"session","context") ++ " => ")
-  +call = input ++ "+fields => invalid => +scope =>\n    " ++ Text.choose(String,signed,"Controller.require_user(session,context => " ++ run ++ ")",run) ++ ")"
+    "Contract.validation_input(config,wire," ++ boolean(Doc.truth(Doc.get(options,"form"))) ++ "," ++ boolean(Doc.truth(Doc.get(options,"jsonBody"))) ++ ",wire_" ++ name ++ "()," ++ names ++ "," ++ boolean(closed) ++ "," ++ Text.choose(String,signed,"session","+context") ++ " => ")
+  +call = input ++ "+fields => invalid => +scope =>\n    " ++ Text.choose(String,signed,"Controller.require_user(session,+context => " ++ run ++ ")",run) ++ ")"
   Text.choose(String,json && html,"Contract.with_representation(wire, +representation => Contract.negotiated_htmx(representation,wire,+fragment => " ++ call ++ "))",
     Text.choose(String,json,"Contract.only_json(wire,+fragment => " ++ call ++ ")", "+fragment = Contract.fragment_requested(wire)\n  Contract.htmx_response(fragment," ++ call ++ ")"))

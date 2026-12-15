@@ -1,5 +1,6 @@
 import Base
 import ./negotiation.json as Api
+import bend-web-framework@0.1.1.0/Router.bend as Router
 import bend-web-framework@0.1.1.0/Html.bend as Html
 import bend-web-framework@0.1.1.0/Accept.bend as Accept
 import bend-web-framework@0.1.1.0/Http.bend as Http
@@ -24,14 +25,14 @@ def preview_body(format: Accept.Representation, fragment: Bool, headers: Api.Pre
     case Accept.Json{} False{}: Api.Preview200{"JSON page", headers}
     case Accept.Json{} True{}: Api.Preview200{"incorrect JSON from fragment", headers}
 
-def preview(config: Controller.Config, format: Accept.Representation, fragment: Bool) -> IO(Api.PreviewResponse<format>):
+def preview(config: Controller.Config, format: Accept.Representation, fragment: Bool, id: Api.PreviewIdSegment) -> IO(Api.PreviewResponse<format>):
   do IO<Api.PreviewResponse<format>>:
     return preview_body(format, fragment, Api.Preview200Headers{Api.Preview200HeadersVaryValue{"Origin, accept", Unit{}}})
 
 def request(fields: List<&2, Text.Field>) -> IO(Http.Response):
   do IO<Http.Response>:
-    response : Controller.Response <- Api.run_preview(preview, Controller.Config{"", "/login", False{}}, Unit{},
-      Http.Request{"GET", "/preview", [], fields, ""})
+    response : Controller.Response <- Api.run_preview(preview, Controller.Config{"", "/login", False{}}, Api.PreviewPath{Api.PreviewIdSegment{"42", Unit{}}},
+      Http.Request{"GET", "/preview/42", [], fields, ""})
     return Controller.finish(~layout, response)
 
 def replay(parsed: Result<&2, &2, String, Http.Request>) -> IO(Http.Response):
@@ -117,8 +118,32 @@ def check_actions() -> IO(Unit):
     skipped : Http.Response <- can_be_missing()
     check_error(skipped, 200, "\"optional\"")
 
+def handler(+locale: String, op: Api.Operation) -> Api.Handler(op):
+  match op:
+    case Api.OnPreview{}: preview
+
+def wrap(+locale: String, pattern: String, ctx: Maybe<&2, Controller.Context>, wire: Http.Request, call: IO(Controller.Response)) -> IO(Controller.Response):
+  match ctx:
+    case None{}:
+      do IO<Controller.Response>:
+        response : Controller.Response <- call
+        return Controller.with_header(Text.Field{"X-Page", locale ++ pattern ++ " " ++ Http.request_path(wire)}, response)
+    case Some{_}: IO.die(Controller.Response, 1, "Unexpected session on a public route")
+
+def mounted(response: Http.Response) -> Bool:
+  Http.Response{_, headers, _} = response
+  String.eq(Text.value_or(Text.lookup(headers, "X-Page"), ""), "fr/preview/:id /preview/42")
+
+def check_mount() -> IO(Unit):
+  do IO<Unit>:
+    +result : Http.Response <- Router.dispatch(~layout, Api.mount_pages_with(~String, ~handler, ~wrap, "fr"),
+      Controller.Config{"", "/login", False{}}, Http.Request{"GET", "/preview/42", [], [], ""})
+    check(result, "text/html", document())
+    expect(mounted(result))
+
 def main() -> IO(Unit):
   do IO<Unit>:
+    check_mount()
     fragment : Http.Response <- request([Text.Field{"hx-request", "true"}])
     check(fragment, "text/html", "fragment")
     boosted : Http.Response <- request([Text.Field{"hx-request", "true"}, Text.Field{"hx-boosted", "true"}])
@@ -129,7 +154,7 @@ def main() -> IO(Unit):
     check(history, "text/html", document())
     json : Http.Response <- request([Text.Field{"accept", "application/json"}, Text.Field{"hx-request", "true"}])
     check(json, "application/json", "\"JSON page\"")
-    wire : String = RefreshStream.stored_request(Http.Request{"GET", "/preview", [],
+    wire : String = RefreshStream.stored_request(Http.Request{"GET", "/preview/42", [],
       [Text.Field{"hx-request", "true"}, Text.Field{"hx-boosted", "true"}], ""})
     live : Http.Response <- replay(Http.parse(wire))
     check(live, "text/html", document())
