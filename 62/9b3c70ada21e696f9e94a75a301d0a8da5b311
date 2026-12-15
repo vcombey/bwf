@@ -1,0 +1,73 @@
+docs/cli.md
+  s_56386e69c17de4::t_c5e6aa14f6e209 76-100,180-184
+examples/canonical/Model/Account/Registration.bend
+  s_56386e69c17de4::t_2c1e611da399a9 35
+examples/canonical/routes/article/_slug/comments/_comment/delete.bend
+  s_56386e69c17de4::t_d6eeebe59f13ca 25
+examples/canonical/routes/article/_slug/comments/post.bend
+  s_56386e69c17de4::t_4080edf790c7c7 71-72
+examples/canonical/routes/article/_slug/favorite/delete.bend
+  s_56386e69c17de4::t_997028a49a9a90 15,18,20
+examples/canonical/routes/article/_slug/favorite/post.bend
+  s_56386e69c17de4::t_eddd6c2b3bf068 21,23-24,27
+examples/canonical/routes/article/_slug/get.bend
+  s_56386e69c17de4::t_fe48d02691bc1a 185-189,207,211,215,219-220,225-226,228-229,241-245
+examples/canonical/routes/articles/post.bend
+  s_56386e69c17de4::t_6feebd3d40edd4 43,46,51,53
+examples/canonical/routes/articles/query.bend
+  s_56386e69c17de4::t_270ac4f640a7ab 16-18,20,22,24-25
+examples/canonical/routes/editor/_slug/get.bend
+  s_56386e69c17de4::t_41f33286a5bbf1 23-24,28-29,34-35,37-38,40
+examples/canonical/routes/editor/_slug/post.bend
+  s_56386e69c17de4::t_28543a5d905c84 32,34-35
+examples/canonical/routes/get.bend
+  s_56386e69c17de4::t_a37d67ba577ae0 52-58,85,89,92-93,95,99,102-103
+examples/canonical/routes/login/post.bend
+  s_56386e69c17de4::t_148d8dc9a55c25 36
+examples/canonical/routes/profile/_username/follow/delete.bend
+  s_56386e69c17de4::t_cef7f765eabb61 17
+examples/canonical/routes/profile/_username/follow/post.bend
+  s_56386e69c17de4::t_6674c2b0239f07 20-21
+examples/canonical/routes/profile/_username/get.bend
+  s_56386e69c17de4::t_f578b2c1741321 65,68-70,80,84,87-88,90,95-97,100-101
+examples/canonical/routes/register/post.bend
+  s_56386e69c17de4::t_952b0f8cbc7c77 32,44-45,47
+examples/canonical/routes/settings/get.bend
+  s_56386e69c17de4::t_60fdb86e529d57 91-93
+examples/canonical/routes/settings/post.bend
+  s_56386e69c17de4::t_b403ca42eb0154 39,41
+package-lock.json
+  s_56386e69c17de4::t_973245c91f6b65 11,14-15,370-375,891-899,1270-1294,1305-1310
+package.json
+  s_56386e69c17de4::t_5ecd1096a49582 24,27-28
+scripts/Driver/Options.bend
+  s_56386e69c17de4::t_082e500da65a99 9
+scripts/Format/Main.bend
+  s_56386e69c17de4::t_596163bb129a33 1-55
+scripts/Format/formatter.ts
+  s_56386e69c17de4::t_e95ff16f7ba4b9 1-357
+scripts/bwf
+  s_56386e69c17de4::t_02f1c49ee9797c 56-59
+scripts/format.mjs
+  s_56386e69c17de4::t_b7346a708354de 1-223
+scripts/setup
+  s_56386e69c17de4::t_2d5fc3c7ff9dfb 5-10
+tests/cli.py
+  s_56386e69c17de4::t_5a84455e8dd283 68-111,119
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "629b3c70ada21e696f9e94a75a301d0a8da5b311",
+  "prompts": {},
+  "sessions": {
+    "s_56386e69c17de4": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2742e-6eab-7853-a941-4a694bb5e4aa",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "vcombey <vincent.combey@gmail.com>"
+    }
+  }
+}
