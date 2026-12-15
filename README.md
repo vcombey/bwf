@@ -13,20 +13,26 @@ Build full-stack web apps in Bend. BWF checks your routes, views, and PostgreSQL
 
 ## Start a project
 
-On macOS or Linux, install Git, Node.js 22 (22.12 or later) with npm, Bun, Clang, and the libyaml development headers. [System packages and troubleshooting](https://vcombey.github.io/bwf/chapitres/installation/)
-
-Run this block from a terminal in a directory where you want to create the sibling folders `bwf` and `my-site`.
+On macOS or Linux (ARM64 or x86_64), run `./scripts/setup` once from the
+framework checkout with the [build prerequisites](docs/cli.md). Add
+`~/.local/bin` to your PATH if needed. The installed command works from
+any directory, even after you move the checkout.
 
 ```sh
-git clone https://github.com/vcombey/bwf.git &&
-cd bwf &&
-npm ci &&
-./scripts/bwf new ../my-site &&
-cd ../my-site &&
-../bwf/scripts/bwf dev
+bwf new my-site
+cd my-site
+bwf dev
 ```
 
-The first launch downloads BWF’s pinned Bend compiler and builds its development tools. Wait for `server.listening`, then open [localhost:18088](http://127.0.0.1:18088/) and edit `routes/get.bend`. Edit `routes/layout.bend` to change the shared document. The starter runs without a PostgreSQL server.
+Open the URL printed after startup and edit `routes/get.bend`.
+Change the shared document in `routes/layout.bend`. BWF tries
+`127.0.0.1:18088` first and keeps the selected port through reloads.
+Use `bwf dev --port 8080` to require port 8080. The starter works without
+PostgreSQL. Run `bwf doctor` to check your installation.
+
+Already have a site that imports `Bwf.Controller`? Run `bwf migrate-project`
+in that project to preview the changes. See [migrating an existing site](docs/cli.md#migrate-an-existing-site)
+for the versioned imports, generated routes and explicit server startup.
 
 ## BendHub
 

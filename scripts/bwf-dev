@@ -20,5 +20,17 @@ if [ "$package" = 1 ] || [ "$entry" -ef "$app/main.bend" ] || [ "$app" != "$root
     BEND_LIB=$store
     export BEND_LIB
 fi
+if [ "$entry" -ef "$app/main.bend" ]; then
+    compiler="$root/.bwf/toolchains/2.0.41/bin/bend"
+    if [ "$target" = js ]; then
+        compiler=$("$root/scripts/bend-tool" Dialect bun-base "$compiler" 2.0.41)
+    fi
+    checker=
+    if [ "$stock" != 1 ]; then
+        checker=$("$root/scripts/bend-tool" Dialect checker "$compiler" "$root/scripts/bend-dev-checker.patch" 2.0.41)
+    fi
+    BWF_DEV_BEND=$(bun --no-env-file "$root/scripts/dev-bend.mjs" "$compiler" "$checker")
+    export BWF_DEV_BEND
+fi
 cd "$app"
 exec "$root/scripts/bend-tool" DevSession "$root" "$entry" "$output" "$target" "$fresh" "$package" "$stock" 3>&1 >&2

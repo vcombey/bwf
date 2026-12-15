@@ -275,7 +275,7 @@ def forms_en() -> Book.Chapter:
     Book.Section{"markup", "Inspect generated controls", Html.Trusted{
       "<pre><code data-language=\"html\">&lt;input name=\"password\" type=\"password\" autocomplete=\"new-password\" required pattern=\"[\\s\\S]{8,256}\" maxlength=\"512\"&gt;</code></pre>\n" ++
       "<p>The pattern counts Unicode code points. HTML <code>maxlength</code> counts UTF-16 units, so BWF allows room for 256 characters that each take two units. The server still rejects 257 code points.</p>\n" ++
-      "<p>BSX adds <code>required</code> for a required string with a positive minimum length. Run <code>scripts/bwf check</code> to catch misspelled field names, missing controls and conflicting bounds.</p>\n" ++
+      "<p>BSX adds <code>required</code> for a required string with a positive minimum length. Run <code>bwf check</code> to catch misspelled field names, missing controls and conflicting bounds.</p>\n" ++
       "<p>For a GET form, named controls become query parameters. For POST, BWF uses the request body and responses to select the controller signature.</p>\n" ++
       "<table><thead><tr><th scope=\"col\">POST options</th><th scope=\"col\">Controller input</th></tr></thead><tbody>\n" ++
       "<tr><td>Form or JSON with HTML or validation JSON for 200 and 422 responses and no custom headers on either response</td><td><a href=\"/chapitres/validation#contract\">Live validation with validate and action</a></td></tr>\n" ++
@@ -345,7 +345,7 @@ def forms_fr() -> Book.Chapter:
     Book.Section{"markup", "Inspecter les contrôles générés", Html.Trusted{
       "<pre><code data-language=\"html\">&lt;input name=\"password\" type=\"password\" autocomplete=\"new-password\" required pattern=\"[\\s\\S]{8,256}\" maxlength=\"512\"&gt;</code></pre>\n" ++
       "<p>Le motif compte les points de code Unicode. L’attribut HTML <code>maxlength</code> compte les unités UTF-16. BWF laisse donc la place à 256 caractères de deux unités chacun. Le serveur refuse toujours 257 points de code.</p>\n" ++
-      "<p>BSX ajoute <code>required</code> à une chaîne obligatoire de longueur minimale positive. Lancez <code>scripts/bwf check</code> pour repérer les noms incorrects, les contrôles manquants et les bornes contradictoires.</p>\n" ++
+      "<p>BSX ajoute <code>required</code> à une chaîne obligatoire de longueur minimale positive. Lancez <code>bwf check</code> pour repérer les noms incorrects, les contrôles manquants et les bornes contradictoires.</p>\n" ++
       "<p>Pour un formulaire GET, les contrôles nommés deviennent des paramètres de requête. Pour un POST, BWF déduit la signature du contrôleur à partir du corps de la requête et des réponses.</p>\n" ++
       "<table><thead><tr><th scope=\"col\">Options du POST</th><th scope=\"col\">Entrée du contrôleur</th></tr></thead><tbody>\n" ++
       "<tr><td>Formulaire ou JSON avec réponses 200 et 422 en HTML ou JSON de validation, sans en-tête personnalisé sur ces réponses</td><td><a href=\"/fr/chapitres/validation#contract\">Validation en cours de saisie avec validate et action</a></td></tr>\n" ++

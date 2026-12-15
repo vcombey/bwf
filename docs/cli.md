@@ -1,0 +1,140 @@
+# Installing and using BWF
+
+## Build a local installation
+
+On macOS or Linux, install Python 3, Node.js 22.12+ with npm, Bun 1.4.1,
+Clang, libyaml and its development headers, curl and tar. On macOS use the
+Homebrew libyaml package. From a BWF checkout run:
+
+```sh
+./scripts/setup
+export PATH="$HOME/.local/bin:$PATH"
+bwf --version
+```
+
+The setup script builds a platform archive and verifies its SHA-256 before
+installing it. For a clean dependency tree, run `npm ci` before packaging.
+The executable in `~/.local/bin` points to an installation under
+`~/.bwf/versions`. It works independently of the source checkout. Set
+`BWF_HOME` and `BWF_BIN` to use different directories. The installer refuses
+to overwrite unrelated commands. The contributor helper `scripts/install-cli`
+still links directly to a checkout for testing changes to BWF itself.
+
+## Start a site
+
+```sh
+bwf new my-site
+cd my-site
+bwf doctor
+bwf dev
+```
+
+The bundle includes Bun, Bend, libyaml, browser assets, the published BWF
+library and precompiled development tools. The first page uses no PostgreSQL.
+Run `bwf check`, `bwf test`, `bwf build --target js` or `bwf static` without
+installing project dependencies. Native compilation (`bwf build` by default)
+also requires a system C toolchain. PostgreSQL tools are needed for migrations.
+Set `BWF_OFFLINE=1` to disable release downloads and point BendHub resolution
+at an unavailable local address. User code and additional external packages
+can have their own network requirements.
+
+From the project root or any descendant, `bwf dev` starts at 127.0.0.1:18088,
+then tries the next port on an address conflict. The watcher keeps the socket
+when the application restarts. `--port 9000` takes priority over `BWF_PORT`.
+Either setting requires that exact port. On a terminal, follow the displayed
+URL. Use `--verbose` for compiler details and `--json` for server events.
+Redirected stdout remains JSON Lines. Diagnostics go to stderr.
+
+The managed session applies to the normal application entry point. The
+starter explicitly reads BWF_PORT and calls the server with 127.0.0.1.
+Custom entries launched with `--entry` run once and control their own listener.
+A native build can run directly from the project root with
+`BWF_PORT=8080 ./build/app`. Keep the static directory beside the application.
+
+## Versions and existing projects
+
+Commit `.bwf-project` alongside the sources. Its exact four-part version selects the tools
+for ordinary commands. A missing version is fetched from its CLI release.
+A global update leaves project pins unchanged.
+
+| Command | Result |
+| --- | --- |
+| `bwf doctor` | Check the selected installation and database requirements |
+| `bwf migrate-project` | Preview legacy starter imports and the version pin |
+| `bwf migrate-project --apply` | Apply the previewed import and marker changes |
+| `bwf upgrade` | Preview the latest CLI release if it belongs to the same major and minor series |
+| `bwf upgrade 0.1.1.0 --apply` | Install that version if missing and update project imports and pin |
+| `bwf self-update` | Install the latest released launcher for a script installation |
+
+## Migrate an existing site
+
+Back up the application or commit your changes first. In the directory
+containing `.bwf-project`, inspect the preview before applying it.
+
+```sh
+bwf migrate-project
+bwf migrate-project --apply
+bwf check
+bwf dev
+```
+
+The migration updates the project marker and recognized starter imports.
+It preserves your local aliases. The examples below use the aliases from
+a new site with BWF 0.1.1.0.
+
+| File | Current syntax |
+| --- | --- |
+| Main module | `import ./Gen/Routes.bend as GenRoutes` |
+| Home route | `import ../Gen/Api.bend as GenApi` |
+| Controller dependency | `import bend-web-framework@0.1.1.0/Controller.bend as Controller` |
+| HTMX assets in the layout | `{@Htmx.assets()}` |
+
+BWF generates the modules in `Gen/` from `openapi.yaml` and the routes.
+Keep `Gen/` out of Git. A regular interpolation such as `{title}` escapes
+text. Use `{@Htmx.assets()}` for the HTML returned by the framework.
+
+### Explicit startup
+
+The migration keeps custom startup code. To adopt the current starter's
+typed environment helpers, copy [Env.bend](../templates/application/Env.bend)
+beside `main.bend`, import it with `import ./Env.bend as Env`, and keep your
+own handler and configuration. The [starter](../templates/application/main.bend)
+uses these definitions.
+
+```bend
+def app(config: Controller.Config, request: Http.Request) -> IO(Http.Response):
+  GenRoutes.dispatch(config, request)
+
+def main() -> IO(Unit):
+  do IO<Unit>:
+    port : U32 <- Env.port("BWF_PORT", 18088)
+    config : Controller.Config = Controller.Config{"", "/", False{}}
+    Server.serve_with(~Controller.Config, ~app, config, "127.0.0.1", port)
+```
+
+`Env.port` uses the default when the variable is absent and rejects values
+outside 1–65535. `Env.bool` accepts true, false, 1 and 0. `Env.string` takes
+a default and `Env.required` rejects missing or empty values.
+
+Existing sites can add [the starter layout test](../templates/application/tests/main.bend)
+as `tests/main.bend` and run `bwf test`. The migration leaves the site's
+README, test suite and database alone. Use `bwf migrate` for SQL migrations.
+
+## Distributing a release
+
+The CLI workflow builds macOS and Linux archives on ARM64 and x86_64.
+A manual workflow run tests and uploads artifacts only. A matching
+`cli-vX.Y.Z.W` tag also publishes the archives, checksums, launcher binaries,
+installer and generated Homebrew formula to a GitHub release after all four
+platforms pass. Publish the generated `bwf.rb` in the tap as `Formula/bwf.rb`
+before advertising `brew install vcombey/tap/bwf`. Use `brew upgrade bwf`
+for Homebrew installations.
+
+For a published CLI release, download its installer and inspect it before
+running it with the exact version. The installer fetches the matching
+platform archive and checksum. Until the first CLI release is published,
+use the local setup command above.
+
+To verify a local archive, run `python3 tests/cli.py build/release/*.tar.gz`
+with a single matching archive. Run `python3 tests/cli.py --native` for the
+checkout including the native development server and standalone binary.

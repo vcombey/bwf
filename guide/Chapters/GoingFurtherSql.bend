@@ -12,7 +12,7 @@ def typed_sql_en() -> Book.Chapter:
       "<ul>\n" ++
       "<li><strong>Real PostgreSQL type inference:</strong> parameters, casts, expressions, and column nullability are checked by the same engine that runs them in production.</li>\n" ++
       "<li><strong>Zero manual row decoders:</strong> BWF generates parameter encoders and result decoders into scalars, tuples, or named records.</li>\n" ++
-      "<li><strong>Compile-time error detection:</strong> misspelled columns, mismatched parameter types, or missing aliases fail during <code>scripts/bwf check</code>.</li>\n" ++
+      "<li><strong>Compile-time error detection:</strong> misspelled columns, mismatched parameter types, or missing aliases fail during <code>bwf check</code>.</li>\n" ++
       "</ul>"}},
     Book.Section{"queries", "Basic Queries & Bound Parameters", Html.Trusted{
       "<p>Write a query inside <code>do IO&lt;...&gt;</code> with <code>sql \"\"\"...\"\"\"</code> and interpolate Bend variables using <code>${var}</code>:</p>\n" ++
@@ -86,7 +86,7 @@ def typed_sql_en() -> Book.Chapter:
       "<p>Expressions like <code>COALESCE(bio, '')</code> or <code>EXISTS(...)</code> have generic SQL column names. Always add <code>AS field_name</code> matching the target Bend record field.</p>\n" ++
       "<h3><code>Sql.Id</code> table mismatch</h3>\n" ++
       "<p>Passing a <code>Sql.Id&lt;\"articles\"&gt;</code> into a column referencing <code>users(id)</code> fails typechecking. Ensure each ID carries the referenced table tag.</p>\n" ++
-      "<h3><code>initdb</code> / <code>pg_ctl</code> not found during <code>scripts/bwf check</code></h3>\n" ++
+      "<h3><code>initdb</code> / <code>pg_ctl</code> not found during <code>bwf check</code></h3>\n" ++
       "<p>Export <code>BWF_PG_BIN=\"$(pg_config --bindir)\"</code> so BWF can start its temporary compile-time PostgreSQL instance.</p>"}}
   ]}
 
@@ -99,7 +99,7 @@ def typed_sql_fr() -> Book.Chapter:
       "<ul>\n" ++
       "<li><strong>Inférence PostgreSQL réelle :</strong> paramètres, casts, expressions et nullabilité sont vérifiés par le moteur qui exécutera la requête en production.</li>\n" ++
       "<li><strong>Zéro décodeur manuel :</strong> BWF génère les encodeurs de paramètres et décodeurs vers scalaires, tuples ou records nommés.</li>\n" ++
-      "<li><strong>Erreurs détectées au build :</strong> colonne mal orthographiée, type de paramètre incompatible ou alias manquant échouent dès <code>scripts/bwf check</code>.</li>\n" ++
+      "<li><strong>Erreurs détectées au build :</strong> colonne mal orthographiée, type de paramètre incompatible ou alias manquant échouent dès <code>bwf check</code>.</li>\n" ++
       "</ul>"}},
     Book.Section{"queries", "Requêtes de base et paramètres liés", Html.Trusted{
       "<p>Dans un bloc <code>do IO&lt;...&gt;</code>, écrivez votre requête avec <code>sql \"\"\"...\"\"\"</code> et interpolez les variables Bend avec <code>${var}</code> :</p>\n" ++
@@ -173,7 +173,7 @@ def typed_sql_fr() -> Book.Chapter:
       "<p>Des expressions comme <code>COALESCE(bio, '')</code> ou <code>EXISTS(...)</code> n’ont pas de nom de colonne exploitable. Ajoutez toujours un <code>AS nom_du_champ</code> correspondant au record cible.</p>\n" ++
       "<h3>Type <code>Sql.Id</code> incompatible</h3>\n" ++
       "<p>Passer un <code>Sql.Id&lt;\"articles\"&gt;</code> à une colonne référençant <code>users(id)</code> échoue à la compilation. Vérifiez le tag de table de chaque identifiant.</p>\n" ++
-      "<h3><code>initdb</code> / <code>pg_ctl</code> introuvable lors de <code>scripts/bwf check</code></h3>\n" ++
+      "<h3><code>initdb</code> / <code>pg_ctl</code> introuvable lors de <code>bwf check</code></h3>\n" ++
       "<p>Exportez <code>BWF_PG_BIN=\"$(pg_config --bindir)\"</code> afin que BWF puisse lancer son instance PostgreSQL temporaire de compilation.</p>"}}
   ]}
 

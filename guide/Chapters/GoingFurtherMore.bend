@@ -32,7 +32,7 @@ def pagination_en() -> Book.Chapter:
       "<pre><code data-language=\"bend\">&lt;a href={url(\"/?tag={selected_tag}&amp;page={next_page}\")}\n" ++
       "   hx-boost=\"true\" hx-target=\"#article-feed\"\n" ++
       "   hx-swap=\"outerHTML\" hx-push-url=\"true\"&gt;Next&lt;/a&gt;</code></pre>\n" ++
-      "<p>If a new filter parameter is later added to the OpenAPI route, <code>scripts/bwf check</code> highlights every pagination helper that needs to propagate it.</p>"}}
+      "<p>If a new filter parameter is later added to the OpenAPI route, <code>bwf check</code> highlights every pagination helper that needs to propagate it.</p>"}}
   ]}
 
 def pagination_fr() -> Book.Chapter:
@@ -64,7 +64,7 @@ def pagination_fr() -> Book.Chapter:
       "<pre><code data-language=\"bend\">&lt;a href={url(\"/?tag={selected_tag}&amp;page={next_page}\")}\n" ++
       "   hx-boost=\"true\" hx-target=\"#article-feed\"\n" ++
       "   hx-swap=\"outerHTML\" hx-push-url=\"true\"&gt;Suivant&lt;/a&gt;</code></pre>\n" ++
-      "<p>Si vous ajoutez plus tard un nouveau filtre dans <code>openapi.yaml</code>, <code>scripts/bwf check</code> signale tous les helpers de pagination à mettre à jour.</p>"}}
+      "<p>Si vous ajoutez plus tard un nouveau filtre dans <code>openapi.yaml</code>, <code>bwf check</code> signale tous les helpers de pagination à mettre à jour.</p>"}}
   ]}
 
 def i18n_en() -> Book.Chapter:
@@ -112,7 +112,7 @@ def i18n_en() -> Book.Chapter:
       "<p><code>I18n.preferred</code> respects RFC quality weights and falls back from regional tags (e.g. <code>fr-CA</code> → <code>fr</code>) to the catalog default when no tag matches.</p>"}},
     Book.Section{"troubleshooting", "Troubleshooting", Html.Trusted{
       "<h3>Build fails on a missing key or mismatched placeholder</h3>\n" ++
-      "<p>Every locale in <code>locales</code> must define the exact same keys and the same <code>.input</code> variable names and types as the <code>default</code> locale. Run <code>scripts/bwf check</code> to verify.</p>\n" ++
+      "<p>Every locale in <code>locales</code> must define the exact same keys and the same <code>.input</code> variable names and types as the <code>default</code> locale. Run <code>bwf check</code> to verify.</p>\n" ++
       "<h3>Unsupported MessageFormat 2 syntax</h3>\n" ++
       "<p>BWF supports <code>:string</code>, <code>:integer</code>, exact matches, and single-selector CLDR plural rules. Date formatters, inline markup tags, and multi-variable selectors are rejected at build time.</p>"}}
   ]}
@@ -162,7 +162,7 @@ def i18n_fr() -> Book.Chapter:
       "<p><code>I18n.preferred</code> respecte les poids de priorité HTTP et replie les tags régionaux (ex. <code>fr-CA</code> → <code>fr</code>) vers la langue par défaut si aucune ne correspond.</p>"}},
     Book.Section{"troubleshooting", "Dépannage", Html.Trusted{
       "<h3>Le build échoue sur une clé ou un paramètre manquant</h3>\n" ++
-      "<p>Chaque langue de <code>locales</code> doit reprendre exactement les clés, noms et types <code>.input</code> de la langue <code>default</code>. Vérifiez avec <code>scripts/bwf check</code>.</p>\n" ++
+      "<p>Chaque langue de <code>locales</code> doit reprendre exactement les clés, noms et types <code>.input</code> de la langue <code>default</code>. Vérifiez avec <code>bwf check</code>.</p>\n" ++
       "<h3>Syntaxe MessageFormat 2 non prise en charge</h3>\n" ++
       "<p>BWF prend en charge <code>:string</code>, <code>:integer</code>, les correspondances exactes et les pluriels CLDR sur un sélecteur. Les dates, le balisage et les sélections multiples sont refusés à la compilation.</p>"}}
   ]}
@@ -173,21 +173,22 @@ def testing_en() -> Book.Chapter:
     Book.Section{"introduction", "Introduction & Design", Html.Trusted{
       "<p>BWF pushes structural checks (broken links, mismatched route parameters, invalid SQL columns, missing translations) into the compiler so your test suite can focus on real behavior: business rules, persistence, authorization across two sessions, and browser interactions.</p>\n" ++
       "<table><thead><tr><th scope=\"col\">Layer</th><th scope=\"col\">Command</th><th scope=\"col\">What it proves</th></tr></thead><tbody>\n" ++
-      "<tr><td><strong>Compile checks</strong></td><td><code>scripts/bwf check</code></td><td>OpenAPI routes &amp; <code>routes/</code> files, HTML links &amp; form controls, Typed SQL queries, i18n catalogs, and Bend types</td></tr>\n" ++
+      "<tr><td><strong>Compile checks</strong></td><td><code>bwf check</code></td><td>OpenAPI routes &amp; <code>routes/</code> files, HTML links &amp; form controls, Typed SQL queries, i18n catalogs, and Bend types</td></tr>\n" ++
+      "<tr><td><strong>Application</strong></td><td><code>bwf test</code></td><td>Runs <code>tests/main.bend</code>. The starter checks that the layout renders the page content.</td></tr>\n" ++
       "<tr><td><strong>Targeted suites</strong></td><td><code>tests/run-bend OpenApiTests urls</code></td><td>Fast isolated checks on URL builders, handlers, codecs, and SQL analysis</td></tr>\n" ++
-      "<tr><td><strong>Full integration</strong></td><td><code>scripts/bwf test</code></td><td>End-to-end HTTP transport, PostgreSQL writes, sessions, CSRF, and auth</td></tr>\n" ++
+      "<tr><td><strong>Framework integration (BWF checkout)</strong></td><td><code>scripts/bwf test</code></td><td>End-to-end HTTP transport, PostgreSQL writes, sessions, CSRF, and auth</td></tr>\n" ++
       "<tr><td><strong>Browser tests</strong></td><td>Playwright scripts under <code>tests/*_browser.js</code></td><td>htmx swaps, form error preservation, and Auto Refresh WebSocket morphing</td></tr>\n" ++
       "</tbody></table>"}},
     Book.Section{"check", "Fast Compile-Time Verification", Html.Trusted{
-      "<p>Run <code>scripts/bwf check</code> for the full project, or target a single module during refactoring:</p>\n" ++
-      "<pre><code data-language=\"shell\">scripts/bwf check\n" ++
-      "scripts/bwf check --entry examples/canonical/routes/login/get.bend</code></pre>"}},
+      "<p>Run <code>bwf check</code> for the full project, or target a single module during refactoring:</p>\n" ++
+      "<pre><code data-language=\"shell\">bwf check\n" ++
+      "bwf check --entry main.bend</code></pre>"}},
     Book.Section{"integration", "Running Integration Tests Against a Test Database", Html.Trusted{
       "<p>Point <code>DATABASE_URL</code> at a dedicated test database (never your development or production database), migrate it, and run the suite:</p>\n" ++
       "<pre><code data-language=\"shell\">export DATABASE_URL=\"postgres://localhost/bwf_test\"\n" ++
-      "scripts/bwf migrate\n" ++
-      "scripts/bwf test</code></pre>\n" ++
-      "<p>Targeted framework suites can also be run individually:</p>\n" ++
+      "bwf migrate\n" ++
+      "bwf test</code></pre>\n" ++
+      "<p>From the BWF repository root, run individual framework suites with these commands.</p>\n" ++
       "<pre><code data-language=\"shell\">tests/run-bend OpenApiTests urls\n" ++
       "tests/run-bend OpenApiTests handlers</code></pre>"}},
     Book.Section{"checklist", "What to Assert in Application Tests", Html.Trusted{
@@ -204,21 +205,22 @@ def testing_fr() -> Book.Chapter:
     Book.Section{"introduction", "Introduction et philosophie", Html.Trusted{
       "<p>BWF déplace les vérifications structurelles (liens cassés, paramètres de route incompatibles, colonnes SQL invalides, clés i18n manquantes) dans le compilateur afin que vos tests se concentrent sur le comportement réel : règles métier, persistance, autorisations à deux sessions et interactions navigateur.</p>\n" ++
       "<table><thead><tr><th scope=\"col\">Niveau</th><th scope=\"col\">Commande</th><th scope=\"col\">Ce qu’il prouve</th></tr></thead><tbody>\n" ++
-      "<tr><td><strong>Compilation</strong></td><td><code>scripts/bwf check</code></td><td>Routes OpenAPI et fichiers <code>routes/</code>, liens HTML et champs de formulaires, requêtes Typed SQL, catalogues i18n et types Bend</td></tr>\n" ++
+      "<tr><td><strong>Compilation</strong></td><td><code>bwf check</code></td><td>Routes OpenAPI et fichiers <code>routes/</code>, liens HTML et champs de formulaires, requêtes Typed SQL, catalogues i18n et types Bend</td></tr>\n" ++
+      "<tr><td><strong>Application</strong></td><td><code>bwf test</code></td><td>Exécute <code>tests/main.bend</code>. Le projet initial vérifie que le layout affiche le contenu de la page.</td></tr>\n" ++
       "<tr><td><strong>Suites ciblées</strong></td><td><code>tests/run-bend OpenApiTests urls</code></td><td>Vérifications rapides sur URL, handlers, codecs et analyse SQL</td></tr>\n" ++
-      "<tr><td><strong>Intégration complète</strong></td><td><code>scripts/bwf test</code></td><td>Transport HTTP réel, écritures PostgreSQL, sessions, CSRF et authentification</td></tr>\n" ++
+      "<tr><td><strong>Intégration du framework (dépôt BWF)</strong></td><td><code>scripts/bwf test</code></td><td>Transport HTTP réel, écritures PostgreSQL, sessions, CSRF et authentification</td></tr>\n" ++
       "<tr><td><strong>Tests navigateur</strong></td><td>Scripts Playwright <code>tests/*_browser.js</code></td><td>Swaps htmx, conservation des saisies sur erreur 422 et WebSocket Auto Refresh</td></tr>\n" ++
       "</tbody></table>"}},
     Book.Section{"check", "Vérification rapide à la compilation", Html.Trusted{
-      "<p>Lancez <code>scripts/bwf check</code> sur tout le projet ou ciblez un module précis pendant un refactoring :</p>\n" ++
-      "<pre><code data-language=\"shell\">scripts/bwf check\n" ++
-      "scripts/bwf check --entry examples/canonical/routes/login/get.bend</code></pre>"}},
+      "<p>Lancez <code>bwf check</code> sur tout le projet ou ciblez un module précis pendant un refactoring :</p>\n" ++
+      "<pre><code data-language=\"shell\">bwf check\n" ++
+      "bwf check --entry main.bend</code></pre>"}},
     Book.Section{"integration", "Exécuter la suite d’intégration sur une base de test", Html.Trusted{
       "<p>Pointez <code>DATABASE_URL</code> vers une base de test dédiée (jamais votre base de dev ou de prod), appliquez les migrations et lancez la suite :</p>\n" ++
       "<pre><code data-language=\"shell\">export DATABASE_URL=\"postgres://localhost/bwf_test\"\n" ++
-      "scripts/bwf migrate\n" ++
-      "scripts/bwf test</code></pre>\n" ++
-      "<p>Vous pouvez aussi exécuter des suites ciblées indépendamment :</p>\n" ++
+      "bwf migrate\n" ++
+      "bwf test</code></pre>\n" ++
+      "<p>Ces commandes lancent des suites ciblées depuis la racine du dépôt BWF.</p>\n" ++
       "<pre><code data-language=\"shell\">tests/run-bend OpenApiTests urls\n" ++
       "tests/run-bend OpenApiTests handlers</code></pre>"}},
     Book.Section{"checklist", "Quoi vérifier dans vos tests applicatifs", Html.Trusted{

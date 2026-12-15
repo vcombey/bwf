@@ -6,7 +6,9 @@ import ../../libs/json/Json.bend as Json
 
 def help() -> String:
   "Usage: bwf {dev,check,build,serve,sync,migrate,test,install-compiler,guide,static} [options]\n" ++
-  "       bwf new DIRECTORY\n\n" ++
+  "       bwf new DIRECTORY | doctor | --version | self-update\n" ++
+  "       bwf upgrade [VERSION] [--apply] | migrate-project [--apply]\n\n" ++
+  "dev: --port N (strict, overrides BWF_PORT), --json, --verbose\n" ++
   "--entry PATH              Bend entry point\n--output PATH             Compiled artifact or static output directory\n" ++
   "--base-path PATH          Mount static URLs under a prefix, e.g. /bwf\n" ++
   "--target {js,native}      Compiler backend (dev and static default to js)\n--fresh                   Force native recompilation\n" ++

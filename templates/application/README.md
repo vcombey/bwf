@@ -1,27 +1,25 @@
 # __BWF_PROJECT_NAME__
 
-Run the development server from this directory with the launcher from your
-sibling `bwf` checkout.
+Run the development server from this directory or one of its subdirectories.
 
 ```sh
-../bwf/scripts/bwf dev
+bwf dev
 ```
 
-Open [localhost:18088](http://127.0.0.1:18088/). Set `BWF_PORT` to choose
-another HTTP port.
+Open the URL printed by the server. BWF starts at port 18088 and tries the
+next port if necessary. To require one particular port, run
+`bwf dev --port 8080` or set `BWF_PORT`. The URL stays the same through reloads.
 
-If you installed `bwf` on your `PATH`, you can run `bwf dev` from this directory.
+Edit `routes/get.bend` to change the home page. Edit `routes/layout.bend` to change
+the shared layout. Application configuration and server startup are in `main.bend`. The local `Env` module
+reads required strings, strings with defaults, booleans and ports.
 
-`openapi.yaml` describes the routes, and `routes/` holds one `.bend` file per
-HTTP verb (`GET /` uses `routes/get.bend`, `GET /articles/{slug}` uses
-`routes/articles/_slug/get.bend`), with HTML right inside the route files. Run
-`../bwf/scripts/bwf sync` to scaffold missing routes from `openapi.yaml`. Bwf
-wires the router internally at build time. `routes/layout.bend` defines the shared HTML
-layout and `static/site.css` styles it. Add database migrations to `Migrations/`
-as the application grows. Install the PostgreSQL server tools and restart `dev`
-after adding the first SQL migration. Use `BWF_DEV_DATABASE=1` to start
-PostgreSQL before adding the first migration.
+`openapi.yaml` describes the routes. Run `bwf sync` to create missing route
+files. Use `bwf check` to check the project and `bwf test` to run
+`tests/main.bend`. The starter needs no database. After adding the first SQL
+migration in `Migrations/`, install PostgreSQL server tools and restart development.
 
-To export the home page as HTML, run `../bwf/scripts/bwf static`. The output is in
-`build/site/`. For a GitHub Pages project site, pass
-`--base-path /your-repository`.
+Commit `.bwf-project` with the application. Use `bwf doctor` for installation
+diagnostics and `bwf upgrade` to preview an upgrade. To export static HTML,
+run `bwf static`. The output is in `build/site/`. Use `--base-path /your-repository`
+for a deployment under a URL prefix.

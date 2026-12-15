@@ -1,4 +1,7 @@
 // Own the development server while the Bend watcher is alive.
+#include <arpa/inet.h>
+#include <netinet/in.h>
+#include <sys/socket.h>
 #include <poll.h>
 #include <signal.h>
 #include <spawn.h>
@@ -8,6 +11,51 @@
 extern char **environ;
 extern void bwf_wait_for_edit(void);
 static pid_t server_pid;
+static int listener = -1;
+
+// Bind once. The watcher keeps its copy while the application is replaced.
+// Only the server (never the compiler or the database) receives descriptor 4.
+static Term reserve_listener_run(Env e, Term *fields, IoWork *w) {
+  const char *requested = getenv("BWF_PORT");
+  unsigned port = 18088;
+  if (requested) {
+    unsigned long value = strtoul(requested, NULL, 10);
+    if (!value || value > 65535 || requested[strspn(requested, "0123456789")])
+      return io_fail(e, EINVAL, "BWF_PORT must be an integer from 1 to 65535");
+    port = (unsigned)value;
+  }
+  struct sockaddr_in addr = {0};
+  addr.sin_family = AF_INET;
+  addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+  for (;; ++port) {
+    // With SO_REUSEADDR two processes can both bind before either listens.
+    // Treat either conflict as a lost race and start with a fresh socket.
+    listener = socket(AF_INET, SOCK_STREAM, 0);
+    if (listener < 0) return io_fail(e, errno, strerror(errno));
+    int one = 1;
+    if (setsockopt(listener, SOL_SOCKET, SO_REUSEADDR, &one, sizeof(one)) ||
+        fcntl(listener, F_SETFD, FD_CLOEXEC) ||
+        fcntl(listener, F_SETFL, fcntl(listener, F_GETFL) | O_NONBLOCK))
+      return io_fail(e, errno, strerror(errno));
+    addr.sin_port = htons(port);
+    if (!bind(listener, (struct sockaddr *)&addr, sizeof(addr)) && !listen(listener, 512)) break;
+    int error = errno;
+    close(listener);
+    listener = -1;
+    if (error != EADDRINUSE) return io_fail(e, error, strerror(error));
+    if (requested || port == 65535) {
+      fprintf(stderr, "Port %u is already in use. Unset BWF_PORT and run bwf dev without --port for automatic selection.\n", port);
+      return io_fail(e, EADDRINUSE, "Cannot reserve the development port");
+    }
+  }
+  if (!requested && port != 18088)
+    fprintf(stderr, "Bwf dev: port 18088 is busy, using %u instead.\n", port);
+  char value[8];
+  snprintf(value, sizeof(value), "%u", port);
+  if (setenv("BWF_PORT", value, 1) || setenv("BWF_DEV_LISTENER", "4", 1))
+    return io_fail(e, errno, strerror(errno));
+  return io_done(e, term_pak(CID(Unit), 0));
+}
 
 static Term wait_for_edit_run(Env e, Term *fields, IoWork *w) {
   bwf_wait_for_edit();
@@ -48,6 +96,7 @@ Term restart_server_run(Env e, Term *fields, IoWork *w) {
     if (!err) {
       err = posix_spawn_file_actions_addopen(&actions, STDIN_FILENO, "/dev/null", O_RDONLY, 0);
       if (!err) err = posix_spawn_file_actions_adddup2(&actions, (int)fields[2], STDOUT_FILENO);
+      if (!err) err = posix_spawn_file_actions_adddup2(&actions, listener, 4);
       if (!err) {
         char *args[] = {program, an ? arg : NULL, NULL};
         pid_t pid;
@@ -75,6 +124,7 @@ Term monitor_server_run(Env e, Term *fields, IoWork *w) {
 
 static void __attribute__((constructor)) register_dev_server(void) {
   atexit(stop_server);
+  io_eff(CID(reserve_listener), reserve_listener_run);
   io_eff(CID(restart_server), restart_server_run);
   io_eff(CID(monitor_server), monitor_server_run);
   io_eff(CID(wait_for_edit), wait_for_edit_run);

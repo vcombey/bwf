@@ -136,6 +136,14 @@ Une valeur qui permet de retrouver les événements produits pendant le traiteme
 
 ## Développement
 
+### Version de Bwf du projet
+
+La version de Bwf choisie pour développer et construire une application. Deux projets sur une même machine peuvent utiliser des versions différentes de Bwf.
+
+### Session de développement
+
+La période pendant laquelle Bwf suit les modifications d’une application et les rend accessibles à une même URL locale. Une session peut couvrir plusieurs redémarrages du serveur et plusieurs changements de **version servie**.
+
 ### Module généré
 
 Un module Bend que Bwf construit à la compilation à partir des sources de l’application. Les imports `Gen/Api.bend`, `Gen/Routes.bend`, `Gen/Messages.bend` et `Gen/Db.bend` donnent accès aux déclarations issues du **contrat OpenAPI**, des **liaisons de route**, du **catalogue de messages** et du schéma de la base migrée.
@@ -146,7 +154,7 @@ La version de l’application qui répond aux nouvelles requêtes HTTP. Si une s
 
 ### Rechargement à chaud
 
-La prise en compte d’une sauvegarde dans une session de développement qui a déjà servi une première version de l’application. La session reste ouverte même si le serveur redémarre.
+La prise en compte d’une sauvegarde dans une **session de développement** qui a déjà servi une première version de l’application. La session reste ouverte même si le serveur redémarre.
 
 ### Délai de rechargement en développement
 

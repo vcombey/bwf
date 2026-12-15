@@ -69,7 +69,7 @@ def matches(expect: Expect, response: Maybe<&2, String>, path: String) -> Bool:
 def failure(lines: List<&2, String>) -> Bool:
   match lines:
     case Nil{}: False{}
-    case +line <> rest: (String.starts_with(line, "Bwf dev:") && Bool.not(String.starts_with(line, "Bwf dev: started "))) || failure(rest)
+    case +line <> rest: (String.starts_with(line, "Bwf dev: compilation failed") || String.starts_with(line, "Development server exited")) || failure(rest)
 
 type Observation is Data:
   Observed{at: Nat, log: String}
@@ -81,7 +81,7 @@ def await_response(+s: O.Server, +offset: Nat, +path: String, +expect: Expect, +
     text : String <- Host.read(log)
     +recent : String = String.drop(text, offset)
     Probe.expect(Bool.not(failure(String.lines(recent))), recent)
-    ok : Bool <- Lex.select(IO(Bool), String.contains(recent, "Bwf dev: started "), _ =>
+    ok : Bool <- Lex.select(IO(Bool), String.contains(recent, "server.listening"), _ =>
       do IO<Bool>:
         value : Maybe<&2, String> <- O.fetch(base, path)
         return matches(expect, value, path), _ => do IO<Bool>: return False{})

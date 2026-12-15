@@ -1,16 +1,12 @@
-# Locate an application owned by the caller, with the framework as the legacy default.
+# The framework checkout is an application only from inside that checkout.
 bwf_project_root() {
     directory=$1
     while [ "$directory" != / ]; do
-        if [ "$directory" = "$2" ]; then
-            break
-        fi
-        if [ -f "$directory/.bwf-project" ]; then
+        if [ -f "$directory/.bwf-project" ] || { [ "$directory" = "$2" ] && [ -f "$2/main.bend" ]; }; then
             printf '%s\n' "$directory"
             return
         fi
         directory=${directory%/*}
         directory=${directory:-/}
     done
-    printf '%s\n' "$2"
 }

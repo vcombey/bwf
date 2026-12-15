@@ -5,6 +5,16 @@ BWF_FRAMEWORK_ROOT=$root
 export BWF_FRAMEWORK_ROOT
 tool=$1
 shift
+# Release bundles already contain one verified host executable per tool.
+case $tool in
+    *[!A-Za-z0-9]*) echo "Invalid tool name" >&2; exit 2 ;;
+esac
+if [ -d "$root/runtime/tools" ]; then
+    runner="$root/runtime/tools/$tool"
+    if [ ! -x "$runner" ]; then echo "Missing $tool. Reinstall BWF." >&2; exit 1; fi
+    if [ "$#" -eq 1 ] && [ "$1" = --binary ]; then printf '%s\n' "$runner"; exit 0; fi
+    exec "$runner" "$@"
+fi
 # DevSession resolves these at startup. Skip hashing the pinned compiler
 # again on each save, but use normal resolution if a binary disappeared.
 case "$tool" in

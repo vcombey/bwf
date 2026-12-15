@@ -15,6 +15,9 @@ def Stamps() -> Data:
 type Watch is Data:
   Watch{observed: Maybe<&2, Stamps>, served: Stamps, fresh: Bool, running: Bool}
 
+def reserve_listener() -> IO(Result<&1, &1, U32 & String, Unit>):
+  import "./server.c"
+
 def restart_server(program: String, argument: String, output: U32) -> IO(Result<&1, &1, U32 & String, Unit>):
   import "./server.c"
 
@@ -136,6 +139,7 @@ def compiled(reply: File & String, +project: Project, +current: Stamps, served: 
         return (file, None{})
     case (file, "assets"):
       do IO<Next>:
+        IO.print_err("Bwf assets: ready")
         return (file, Some{Watch{Some{current}, current, fresh, running}})
     case (file, "built"):
       do IO<Next>:
@@ -155,6 +159,12 @@ def build(reply: File & String, project: Project, fresh: Bool) -> IO(File & Stri
       do IO<File & String>:
         return reply
 
+def changed_file(subsequent: Bool, project: Project, changes: List<&2, String>) -> IO(Unit):
+  match subsequent project changes:
+    case True{} Project{root, _, _, _, _, _} path <> _:
+      IO.print_err("Bwf edit: " ++ String.drop(path, 1n+String.length(root)))
+    case _ _ _: do IO<Unit>: return Unit{}
+
 def step(unchanged: Bool, +project: Project, +state: Watch, +current: Stamps, file: File) -> IO(Next):
   match unchanged:
     case True{}:
@@ -166,6 +176,7 @@ def step(unchanged: Bool, +project: Project, +state: Watch, +current: Stamps, fi
       +changes = Snapshot.changes(served, current)
       +subsequent = Bool.not(List.is_empty(&2, Snapshot.Stamp, served))
       do IO<Next>:
+        changed_file(subsequent,project,changes)
         assets : File & String <- phase(benchmark(project), file, "ASSETS " ++ flag(subsequent && stylesheet(project, changes)), "build_assets")
         response : File & String <- build(assets, project, fresh)
         compiled(response, project, current, served, fresh, running, subsequent && List.any(~&2, ~String, ~sql_file, changes))
@@ -196,6 +207,7 @@ def run(args: List<String>) -> IO(Unit):
   match args:
     case _ <> root <> entry <> mode <> program <> argument <> output <> Nil{}:
       do IO<Unit>:
+        IO.try(Unit, reserve_listener())
         setting : String <- Host.environment("BWF_BENCH_PHASES", "")
         file : File <- IO.try(File, File.open("/dev/stdin", "r"))
         watch((file, Some{Watch{None{}, [], String.eq(mode, "fresh"), False{}}}),

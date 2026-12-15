@@ -86,7 +86,8 @@ def js(+root: String, +mode: String, source: String, +out: String, tmp: String, 
     compiler : String <- Lex.select(IO(String),String.eq(mode,"cached-development"),_ => do IO<String>: return "",_ =>
       Host.run(root ++ "/scripts/bend-tool",["Dialect","bun-base",root ++ "/.bwf/toolchains/2.0.41/bin/bend","2.0.41"]))
     dialect : Nat <- Profile.mark(tick,"bun_base")
-    emit(String.trim(compiler),mode,source,target,loc)
+    selected : String <- Host.environment("BWF_DEV_BEND",String.trim(compiler))
+    emit(selected,mode,source,target,loc)
     emitted_at : Nat <- Profile.mark(dialect,"worker")
     Host.command(root ++ "/scripts/bend-tool",["JsBuild",root,target,out])
     _ : Nat <- Profile.mark(emitted_at,"bundle")
@@ -128,10 +129,11 @@ def tools(+bin: String, +compiler: String, root: String, mode: String) -> IO(Str
 
 def cache(+cfg: Config) -> IO(Cache):
   Config{+root,entry,_,mode,_,_,store} = cfg
-  +compiler = root ++ "/.bwf/toolchains/2.0.41/bin/bend"
   do IO<Cache>:
+    +compiler : String <- Host.environment("BWF_DEV_BEND",root ++ "/.bwf/toolchains/2.0.41/bin/bend")
     +bin : String <- Binary.path(root,"NativeBuild")
-    +key : String <- tools(bin,compiler,root,mode)
+    +key0 : String <- tools(bin,compiler,root,mode)
+    +key : String = Text.choose(String,managed(mode) && Bool.not(String.is_empty(key0)),key0 ++ compiler,key0)
     +key2 : String = Lex.select(String,String.is_empty(key) || String.is_empty(store),_ => key,_ => key ++ ":bend-package")
     +pg : String <- Lex.select(IO(String),String.eq(entry,root ++ "/main.bend") && Bool.not(String.is_empty(key2) || managed(mode)),_ =>
       cached(root ++ "/scripts/bend-tool",["BuildPostgres","locate",""]),_ => do IO<String>: return "")

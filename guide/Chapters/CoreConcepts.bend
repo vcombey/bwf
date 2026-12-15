@@ -11,7 +11,7 @@ def migrations_en() -> Book.Chapter:
       "<p>This gives you two immediate advantages:</p>\n" ++
       "<ul>\n" ++
       "<li><strong>Full PostgreSQL expressiveness:</strong> check constraints, partial indexes, <code>GENERATED ALWAYS AS IDENTITY</code>, triggers, SQL functions, and backfills are written directly in SQL with zero abstraction leak.</li>\n" ++
-      "<li><strong>One schema for build and runtime:</strong> during <code>scripts/bwf check</code> and <code>build</code>, BWF replays these exact migration files into a disposable PostgreSQL instance so <a href=\"/chapitres/sql-type\">Typed SQL</a> and <code>Gen/Db.bend</code> models are checked against the real schema.</li>\n" ++
+      "<li><strong>One schema for build and runtime:</strong> during <code>bwf check</code> and <code>build</code>, BWF replays these exact migration files into a disposable PostgreSQL instance so <a href=\"/chapitres/sql-type\">Typed SQL</a> and <code>Gen/Db.bend</code> models are checked against the real schema.</li>\n" ++
       "</ul>"}},
     Book.Section{"writing", "Writing Migrations", Html.Trusted{
       "<p>Place numbered <code>.sql</code> files in your application’s <code>Migrations/</code> directory (for example <code>001_accounts.sql</code>, <code>002_articles.sql</code>). BWF executes them in lexicographical order inside a transaction.</p>\n" ++
@@ -37,10 +37,10 @@ def migrations_en() -> Book.Chapter:
       "ALTER TABLE articles ADD COLUMN summary text;</code></pre>\n" ++
       "<p>If you add a <code>NOT NULL</code> column or a strict constraint to a populated table, backfill existing rows first inside the migration (or add the column nullable, backfill, then apply <code>SET NOT NULL</code>).</p>"}},
     Book.Section{"running", "Applying Migrations & Ledger", Html.Trusted{
-      "<p>In development, <code>scripts/bwf dev</code> automatically creates the local PostgreSQL cluster in <code>.bwf/postgres</code> and applies any pending migrations on startup.</p>\n" ++
+      "<p>In development, <code>bwf dev</code> automatically creates the local PostgreSQL cluster in <code>.bwf/postgres</code> and applies any pending migrations on startup.</p>\n" ++
       "<p>Against an explicit database (staging, production, or a test database), set <code>DATABASE_URL</code> and run:</p>\n" ++
-      "<pre><code data-language=\"shell\">scripts/bwf migrate</code></pre>\n" ++
-      "<p>BWF records every applied file’s name and content checksum in the <code>bwf_migrations</code> ledger table. Running <code>scripts/bwf migrate</code> again is idempotent: already-applied files are skipped.</p>\n" ++
+      "<pre><code data-language=\"shell\">bwf migrate</code></pre>\n" ++
+      "<p>BWF records every applied file’s name and content checksum in the <code>bwf_migrations</code> ledger table. Running <code>bwf migrate</code> again is idempotent: already-applied files are skipped.</p>\n" ++
       "<p>After applying application migrations, <code>bwf migrate</code> also installs the <code>bwf_table_changed</code> triggers used by <a href=\"/chapitres/auto-refresh\">Auto Refresh</a>.</p>\n" ++
       "<p>Inspect applied migrations with <code>psql</code>:</p>\n" ++
       "<pre><code data-language=\"shell\">psql \"$DATABASE_URL\" -c 'SELECT name FROM bwf_migrations ORDER BY name'</code></pre>"}},
@@ -55,7 +55,7 @@ def migrations_en() -> Book.Chapter:
       "<h3>Checksum mismatch on an applied migration</h3>\n" ++
       "<p>BWF compares the checksum stored in <code>bwf_migrations</code> against each file on disk. If an already-applied migration was edited, revert it and put the change in a new numbered file instead.</p>\n" ++
       "<h3>Typed SQL fails to see a new column</h3>\n" ++
-      "<p>Verify the file lives in the project’s <code>Migrations/</code> directory with a <code>.sql</code> extension, then run <code>scripts/bwf check</code>. BWF rebuilds its compile-time schema from the migration files automatically.</p>"}}
+      "<p>Verify the file lives in the project’s <code>Migrations/</code> directory with a <code>.sql</code> extension, then run <code>bwf check</code>. BWF rebuilds its compile-time schema from the migration files automatically.</p>"}}
   ]}
 
 def migrations_fr() -> Book.Chapter:
@@ -66,7 +66,7 @@ def migrations_fr() -> Book.Chapter:
       "<p>Ce choix apporte deux bénéfices directs :</p>\n" ++
       "<ul>\n" ++
       "<li><strong>Toute la puissance de PostgreSQL :</strong> contraintes <code>CHECK</code>, index partiels, <code>GENERATED ALWAYS AS IDENTITY</code>, fonctions SQL, triggers et backfills s’écrivent directement en SQL, sans couche intermédiaire.</li>\n" ++
-      "<li><strong>Un seul schéma pour la compilation et l’exécution :</strong> lors de <code>scripts/bwf check</code> et <code>build</code>, BWF rejoue exactement ces migrations dans un PostgreSQL temporaire pour vérifier <a href=\"/fr/chapitres/sql-type\">Typed SQL</a> et générer <code>Gen/Db.bend</code>.</li>\n" ++
+      "<li><strong>Un seul schéma pour la compilation et l’exécution :</strong> lors de <code>bwf check</code> et <code>build</code>, BWF rejoue exactement ces migrations dans un PostgreSQL temporaire pour vérifier <a href=\"/fr/chapitres/sql-type\">Typed SQL</a> et générer <code>Gen/Db.bend</code>.</li>\n" ++
       "</ul>"}},
     Book.Section{"writing", "Écrire des migrations", Html.Trusted{
       "<p>Placez des fichiers <code>.sql</code> numérotés dans le dossier <code>Migrations/</code> de votre application (par ex. <code>001_accounts.sql</code>, <code>002_articles.sql</code>). BWF les applique dans l’ordre lexicographique, chacun dans une transaction.</p>\n" ++
@@ -92,10 +92,10 @@ def migrations_fr() -> Book.Chapter:
       "ALTER TABLE articles ADD COLUMN summary text;</code></pre>\n" ++
       "<p>Si vous ajoutez une colonne <code>NOT NULL</code> ou une contrainte stricte sur une table déjà peuplée, effectuez d’abord le backfill dans la migration avant de poser <code>SET NOT NULL</code>.</p>"}},
     Book.Section{"running", "Appliquer les migrations et consulter le journal", Html.Trusted{
-      "<p>En développement, <code>scripts/bwf dev</code> crée automatiquement le cluster PostgreSQL local dans <code>.bwf/postgres</code> et applique les migrations en attente au démarrage.</p>\n" ++
+      "<p>En développement, <code>bwf dev</code> crée automatiquement le cluster PostgreSQL local dans <code>.bwf/postgres</code> et applique les migrations en attente au démarrage.</p>\n" ++
       "<p>Sur une base dédiée (staging, production ou base de test), définissez <code>DATABASE_URL</code> et lancez :</p>\n" ++
-      "<pre><code data-language=\"shell\">scripts/bwf migrate</code></pre>\n" ++
-      "<p>BWF enregistre le nom et l’empreinte de chaque fichier appliqué dans la table <code>bwf_migrations</code>. Relancer <code>scripts/bwf migrate</code> est idempotent : les fichiers déjà joués sont ignorés.</p>\n" ++
+      "<pre><code data-language=\"shell\">bwf migrate</code></pre>\n" ++
+      "<p>BWF enregistre le nom et l’empreinte de chaque fichier appliqué dans la table <code>bwf_migrations</code>. Relancer <code>bwf migrate</code> est idempotent : les fichiers déjà joués sont ignorés.</p>\n" ++
       "<p>Après vos migrations applicatives, <code>bwf migrate</code> installe également les triggers <code>bwf_table_changed</code> utilisés par <a href=\"/fr/chapitres/auto-refresh\">Auto Refresh</a>.</p>\n" ++
       "<p>Inspectez les migrations appliquées avec <code>psql</code> :</p>\n" ++
       "<pre><code data-language=\"shell\">psql \"$DATABASE_URL\" -c 'SELECT name FROM bwf_migrations ORDER BY name'</code></pre>"}},
@@ -110,7 +110,7 @@ def migrations_fr() -> Book.Chapter:
       "<h3>Empreinte modifiée sur une migration déjà appliquée</h3>\n" ++
       "<p>BWF compare l’empreinte enregistrée dans <code>bwf_migrations</code> au contenu actuel du fichier. Si une migration déjà appliquée a été modifiée, rétablissez-la et placez la correction dans un nouveau fichier numéroté.</p>\n" ++
       "<h3>Typed SQL ne voit pas une nouvelle colonne</h3>\n" ++
-      "<p>Vérifiez que le fichier se trouve dans le dossier <code>Migrations/</code> du projet avec l’extension <code>.sql</code>, puis lancez <code>scripts/bwf check</code>. BWF reconstruit automatiquement son schéma de compilation depuis les migrations.</p>"}}
+      "<p>Vérifiez que le fichier se trouve dans le dossier <code>Migrations/</code> du projet avec l’extension <code>.sql</code>, puis lancez <code>bwf check</code>. BWF reconstruit automatiquement son schéma de compilation depuis les migrations.</p>"}}
   ]}
 
 def routing_en() -> Book.Chapter:
@@ -118,7 +118,7 @@ def routing_en() -> Book.Chapter:
     "Declare routes once in OpenAPI so BWF generates the router, parameter decoders, typed URL builders, and controller signatures.", [
     Book.Section{"introduction", "Introduction & Design", Html.Trusted{
       "<p>A route always has two sides that must stay in sync: the server decoding incoming HTTP requests, and the views or redirects building URLs. In BWF, both sides are generated at build time from a single <code>openapi.yaml</code> file.</p>\n" ++
-      "<p>Instead of string-based URL formatting that silently breaks after a refactor, renaming a path segment or adding a required parameter makes every broken view link and controller action fail at compile time during <code>scripts/bwf check</code>. Meanwhile, the same contract produces interactive Swagger documentation and optional MCP tools.</p>"}},
+      "<p>Instead of string-based URL formatting that silently breaks after a refactor, renaming a path segment or adding a required parameter makes every broken view link and controller action fail at compile time during <code>bwf check</code>. Meanwhile, the same contract produces interactive Swagger documentation and optional MCP tools.</p>"}},
     Book.Section{"declaring", "Declaring a Route", Html.Trusted{
       "<p>Add paths under <code>paths</code> in <code>openapi.yaml</code>. Every operation must have a unique <code>operationId</code>:</p>\n" ++
       "<pre><code data-language=\"yaml\">paths:\n" ++
@@ -137,7 +137,7 @@ def routing_en() -> Book.Chapter:
       "<pre><code data-language=\"bend\">import ./Gen/Api.bend as GenApi</code></pre>\n" ++
       "<p>From <code>operationId: health</code> on <code>GET /healthz</code>, BWF:</p>\n" ++
       "<ul>\n" ++
-      "<li>Maps the operation to <code>routes/healthz/get.bend</code> exporting <code>def action(...)</code> (run <code>scripts/bwf sync</code> to scaffold it).</li>\n" ++
+      "<li>Maps the operation to <code>routes/healthz/get.bend</code> exporting <code>def action(...)</code> (run <code>bwf sync</code> to scaffold it).</li>\n" ++
       "<li>Generates <code>GenApi.HealthResponse</code> and <code>GenApi.Health200</code> — the typed response variants.</li>\n" ++
       "</ul>\n" ++
       "<p>In any <code>.bend</code> module importing <code>Gen/Api.bend</code>, <code>url(\"/healthz\")</code> is checked against this route at compile time.</p>"}},
@@ -231,7 +231,7 @@ def routing_en() -> Book.Chapter:
       "</tbody></table>"}},
     Book.Section{"troubleshooting", "Troubleshooting", Html.Trusted{
       "<h3>Unknown operation in <code>url(\"...\")</code></h3>\n" ++
-      "<p><code>scripts/bwf check</code> fails if the path, HTTP method, or parameter name does not match <code>openapi.yaml</code>. Confirm the view imports <code>Gen/Api.bend</code> and check that <code>&lt;form method=\"post\"&gt;</code> targets a declared <code>post</code> operation.</p>\n" ++
+      "<p><code>bwf check</code> fails if the path, HTTP method, or parameter name does not match <code>openapi.yaml</code>. Confirm the view imports <code>Gen/Api.bend</code> and check that <code>&lt;form method=\"post\"&gt;</code> targets a declared <code>post</code> operation.</p>\n" ++
       "<h3>Type error passing a <code>String</code> to <code>url(\"/article/{slug}\")</code></h3>\n" ++
       "<p>Constrained path parameters generate a nominal type (like <code>GenApi.ArticleSlug</code>). Convert runtime strings with <code>GenApi.make_ArticleSlug(raw)</code> and handle <code>Done</code> / <code>Fail</code>.</p>"}}
   ]}
@@ -241,7 +241,7 @@ def routing_fr() -> Book.Chapter:
     "Déclarer vos routes une fois dans OpenAPI pour générer le routeur, les décodeurs, les constructeurs d’URL typés et les signatures des contrôleurs.", [
     Book.Section{"introduction", "Introduction et philosophie", Html.Trusted{
       "<p>Une route a toujours deux faces qui doivent rester synchronisées : le serveur qui décode les requêtes entrantes, et les vues ou redirections qui fabriquent les URL. Dans BWF, les deux sont générés à la compilation depuis un unique fichier <code>openapi.yaml</code>.</p>\n" ++
-      "<p>Plutôt que des chaînes d’URL qui cassent silencieusement après un renommage, changer un segment de chemin ou ajouter un paramètre obligatoire fait échouer chaque lien et chaque contrôleur concerné dès <code>scripts/bwf check</code>. Ce même contrat sert aussi à publier Swagger UI et, si besoin, des outils MCP.</p>"}},
+      "<p>Plutôt que des chaînes d’URL qui cassent silencieusement après un renommage, changer un segment de chemin ou ajouter un paramètre obligatoire fait échouer chaque lien et chaque contrôleur concerné dès <code>bwf check</code>. Ce même contrat sert aussi à publier Swagger UI et, si besoin, des outils MCP.</p>"}},
     Book.Section{"declaring", "Déclarer une route", Html.Trusted{
       "<p>Déclarez vos chemins sous <code>paths</code> dans <code>openapi.yaml</code>. Chaque opération porte un <code>operationId</code> unique :</p>\n" ++
       "<pre><code data-language=\"yaml\">paths:\n" ++
@@ -260,7 +260,7 @@ def routing_fr() -> Book.Chapter:
       "<pre><code data-language=\"bend\">import ./Gen/Api.bend as GenApi</code></pre>\n" ++
       "<p>À partir de <code>operationId: health</code> sur <code>GET /healthz</code>, BWF :</p>\n" ++
       "<ul>\n" ++
-      "<li>Associe l’opération au fichier <code>routes/healthz/get.bend</code> exportant <code>def action(...)</code> (lancez <code>scripts/bwf sync</code> pour le générer).</li>\n" ++
+      "<li>Associe l’opération au fichier <code>routes/healthz/get.bend</code> exportant <code>def action(...)</code> (lancez <code>bwf sync</code> pour le générer).</li>\n" ++
       "<li>Génère <code>GenApi.HealthResponse</code> et <code>GenApi.Health200</code> — les variantes de réponse typées.</li>\n" ++
       "</ul>\n" ++
       "<p>Dans tout module <code>.bend</code> qui importe <code>Gen/Api.bend</code>, <code>url(\"/healthz\")</code> est vérifié par rapport à cette route à la compilation.</p>"}},
@@ -354,7 +354,7 @@ def routing_fr() -> Book.Chapter:
       "</tbody></table>"}},
     Book.Section{"troubleshooting", "Dépannage", Html.Trusted{
       "<h3>Opération inconnue dans <code>url(\"...\")</code></h3>\n" ++
-      "<p><code>scripts/bwf check</code> échoue si le chemin, la méthode ou un paramètre ne correspond pas à <code>openapi.yaml</code>. Vérifiez l’import <code>Gen/Api.bend</code> et que <code>&lt;form method=\"post\"&gt;</code> cible bien une opération <code>post</code>.</p>\n" ++
+      "<p><code>bwf check</code> échoue si le chemin, la méthode ou un paramètre ne correspond pas à <code>openapi.yaml</code>. Vérifiez l’import <code>Gen/Api.bend</code> et que <code>&lt;form method=\"post\"&gt;</code> cible bien une opération <code>post</code>.</p>\n" ++
       "<h3>Erreur de type en passant un <code>String</code> à <code>url(\"/article/{slug}\")</code></h3>\n" ++
       "<p>Les captures contraintes génèrent un type nominal (comme <code>GenApi.ArticleSlug</code>). Convertissez les chaînes d’exécution avec <code>GenApi.make_ArticleSlug(raw)</code> et traitez <code>Done</code> / <code>Fail</code>.</p>"}}
   ]}
@@ -387,7 +387,7 @@ def controllers_en() -> Book.Chapter:
       "GET    /article/{slug}  → routes/article/_slug/get.bend\n" ++
       "DELETE /article/{slug}  → routes/article/_slug/delete.bend\n" ++
       "POST   /articles        → routes/articles/post.bend</code></pre>\n" ++
-      "<p>Run <code>scripts/bwf sync</code> to create missing actions without changing existing files. In <code>main.bend</code>, call the generated router. It imports the layouts and error pages at build time.</p>\n" ++
+      "<p>Run <code>bwf sync</code> to create missing actions without changing existing files. In <code>main.bend</code>, call the generated router. It imports the layouts and error pages at build time.</p>\n" ++
       "<pre><code data-language=\"bend\">import Base\n" ++
       "import bend-web-framework@0.1.1.0/Controller.bend as Controller\n" ++
       "import bend-web-framework@0.1.1.0/Http.bend as Http\n" ++
@@ -448,10 +448,10 @@ def controllers_en() -> Book.Chapter:
       "</ul>"}},
     Book.Section{"troubleshooting", "Troubleshooting", Html.Trusted{
       "<h3>Action signature mismatch in <code>routes/</code></h3>\n" ++
-      "<p>Generated action signatures always follow this fixed parameter order (run <code>scripts/bwf sync</code> on a new route to scaffold the exact signature):</p>\n" ++
+      "<p>Generated action signatures always follow this fixed parameter order (run <code>bwf sync</code> on a new route to scaffold the exact signature):</p>\n" ++
       "<pre><code data-language=\"bend\">(access_context, [format], [fragment], path_captures..., [query], [request_body])</code></pre>\n" ++
       "<h3>Missing or orphan verb file in <code>routes/</code></h3>\n" ++
-      "<p>Every verb file (<code>get.bend</code>, <code>post.bend</code>, <code>delete.bend</code>, …) under <code>routes/</code> must match an operation in <code>openapi.yaml</code>. Run <code>scripts/bwf sync</code> to scaffold missing routes and list orphan verb files; put shared helpers in non-verb files like <code>routes/Feed.bend</code>.</p>\n" ++
+      "<p>Every verb file (<code>get.bend</code>, <code>post.bend</code>, <code>delete.bend</code>, …) under <code>routes/</code> must match an operation in <code>openapi.yaml</code>. Run <code>bwf sync</code> to scaffold missing routes and list orphan verb files; put shared helpers in non-verb files like <code>routes/Feed.bend</code>.</p>\n" ++
       "<h3><code>x-bwf-access: signed-in</code> does not check resource ownership</h3>\n" ++
       "<p><code>Controller.SignedIn</code> proves who the caller is, not what they own. Enforce ownership explicitly in your action or SQL <code>WHERE</code> clause (see <a href=\"/chapitres/autorisation\">Authorization</a>).</p>"}}
   ]}
@@ -484,7 +484,7 @@ def controllers_fr() -> Book.Chapter:
       "GET    /article/{slug}  → routes/article/_slug/get.bend\n" ++
       "DELETE /article/{slug}  → routes/article/_slug/delete.bend\n" ++
       "POST   /articles        → routes/articles/post.bend</code></pre>\n" ++
-      "<p>Lancez <code>scripts/bwf sync</code> pour créer les actions manquantes sans modifier les fichiers existants. Dans <code>main.bend</code>, appelez le routeur généré. Il importe les layouts et les pages d’erreur à la compilation.</p>\n" ++
+      "<p>Lancez <code>bwf sync</code> pour créer les actions manquantes sans modifier les fichiers existants. Dans <code>main.bend</code>, appelez le routeur généré. Il importe les layouts et les pages d’erreur à la compilation.</p>\n" ++
       "<pre><code data-language=\"bend\">import Base\n" ++
       "import bend-web-framework@0.1.1.0/Controller.bend as Controller\n" ++
       "import bend-web-framework@0.1.1.0/Http.bend as Http\n" ++
@@ -545,10 +545,10 @@ def controllers_fr() -> Book.Chapter:
       "</ul>"}},
     Book.Section{"troubleshooting", "Dépannage", Html.Trusted{
       "<h3>Erreur de signature dans <code>routes/</code></h3>\n" ++
-      "<p>Les signatures d’action suivent toujours cet ordre fixe (lancez <code>scripts/bwf sync</code> sur une nouvelle route pour générer la signature exacte) :</p>\n" ++
+      "<p>Les signatures d’action suivent toujours cet ordre fixe (lancez <code>bwf sync</code> sur une nouvelle route pour générer la signature exacte) :</p>\n" ++
       "<pre><code data-language=\"bend\">(contexte_acces, [format], [fragment], captures_de_chemin..., [query], [corps])</code></pre>\n" ++
       "<h3>Fichier verbe manquant ou orphelin dans <code>routes/</code></h3>\n" ++
-      "<p>Chaque fichier verbe (<code>get.bend</code>, <code>post.bend</code>, <code>delete.bend</code>…) dans <code>routes/</code> doit correspondre à une opération d’<code>openapi.yaml</code>. Lancez <code>scripts/bwf sync</code> pour créer les fichiers manquants et repérer les orphelins ; placez les helpers partagés dans un fichier non-verbe comme <code>routes/Feed.bend</code>.</p>\n" ++
+      "<p>Chaque fichier verbe (<code>get.bend</code>, <code>post.bend</code>, <code>delete.bend</code>…) dans <code>routes/</code> doit correspondre à une opération d’<code>openapi.yaml</code>. Lancez <code>bwf sync</code> pour créer les fichiers manquants et repérer les orphelins ; placez les helpers partagés dans un fichier non-verbe comme <code>routes/Feed.bend</code>.</p>\n" ++
       "<h3><code>x-bwf-access: signed-in</code> ne vérifie pas la propriété</h3>\n" ++
       "<p><code>Controller.SignedIn</code> garantit l’identité de l’appelant, pas ses droits sur la ressource. Vérifiez la propriété dans l’action ou dans la clause SQL <code>WHERE</code> (voir <a href=\"/fr/chapitres/autorisation\">Autorisation</a>).</p>"}}
   ]}

@@ -29,7 +29,7 @@ function createProject(directory) {
     throw error;
   }
   console.log('Created ' + destination);
-  console.log('See README.md in the new project for the launch command.');
+  console.log("\n  cd '" + directory.replaceAll("'", "'\\''") + "'\n  bwf dev");
 }
 
 const args = process.argv.slice(2);
