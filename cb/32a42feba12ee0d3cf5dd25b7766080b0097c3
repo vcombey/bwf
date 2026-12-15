@@ -1,0 +1,103 @@
+GLOSSARY.md
+  s_2facb77d9d214f::t_4d0121599dcaea 139-146,157
+README.md
+  s_2facb77d9d214f::t_879d751bed5210 16-19,22-24,27-35
+docs/adr/0020-adresse-de-la-session-de-developpement.md
+  s_2facb77d9d214f::t_aed215dc61fc04 1-15
+docs/adr/0021-version-de-bwf-par-projet.md
+  s_2facb77d9d214f::t_140f0fc212a876 1-13
+docs/cli.md
+  s_2facb77d9d214f::t_0a99575a900791 1-140
+examples/canonical/.bwf-project
+  s_2facb77d9d214f::t_08caa9a3900c72 2
+examples/canonical/README.md
+  s_2facb77d9d214f::t_c102bb9edfafe6 3-5,9,13-20
+guide/Chapters/CoreConcepts.bend
+  s_2facb77d9d214f::t_b393624e7b3cc5 14,40,42-43,58,69,95,97-98,113,121,140,234,244,263,357,390,451,454,487,548,551
+guide/Chapters/CoreViews.bend
+  s_2facb77d9d214f::t_641cce13afda6a 278,348
+guide/Chapters/Frontend.bend
+  s_2facb77d9d214f::t_920c36c8060d64 16,93,358,392
+guide/Chapters/GettingStarted.bend
+  s_2facb77d9d214f::t_c58bace8433b0a 8,10-12,14,23-30,33-34,40,47,49-53,62-69,72-73,79,142-147,209-214
+guide/Chapters/GoingFurtherMore.bend
+  s_2facb77d9d214f::t_a73a38cdb6c520 35,67,115,165,176-177,179,183-185,189-191,208-209,211,215-217,221-223
+guide/Chapters/GoingFurtherSql.bend
+  s_2facb77d9d214f::t_83aa3b41188ac8 15,89,102,176
+guide/Chapters/JournalTutorial.bend
+  s_2facb77d9d214f::t_a99116e25161ba 10,12,14-15,18,32,161,372,374,376-377,380,394,523
+guide/Chapters/Production.bend
+  s_2facb77d9d214f::t_9e045f80870870 13-14,16,21,50-51,53,58,87,120
+scripts/Compiler/Build.bend
+  s_2facb77d9d214f::t_2e3e84cc11ff63 89-90,133,135-136
+scripts/DevSession/Main.bend
+  s_2facb77d9d214f::t_5d2086105d60bd 194
+scripts/DevWatch/Main.bend
+  s_2facb77d9d214f::t_7ed16b99baff23 18-20,142,162-167,179,210
+scripts/DevWatch/server.c
+  s_2facb77d9d214f::t_f34427fe99561f 2-4,14-58,99,127
+scripts/Driver/Options.bend
+  s_2facb77d9d214f::t_a0045ce703a67b 9-11
+scripts/JsBuild/Main.bend
+  s_2facb77d9d214f::t_b5e90335ab48d7 66-67,79-97
+scripts/Tooling/Checker.bend
+  s_2facb77d9d214f::t_f548aa05b939f2 6,13-19
+scripts/bend-tool
+  s_2facb77d9d214f::t_7df148e28d07cd 8-17
+scripts/bwf
+  s_2facb77d9d214f::t_fba06b9510388f 12-18,20,24-54,56-105
+scripts/bwf-dev
+  s_2facb77d9d214f::t_273b52a5cd64f1 23-34
+scripts/bwf-preflight
+  s_2facb77d9d214f::t_b9d8c316ed29e2 57,76,79,82-84
+scripts/bwf-project-root
+  s_2facb77d9d214f::t_d8658581902bb8 1,5
+scripts/dev-bend.mjs
+  s_2facb77d9d214f::t_7783d1ee74b3cc 1-64
+scripts/homebrew.py
+  s_2facb77d9d214f::t_a3c39af90a2adb 1-32
+scripts/install
+  s_2facb77d9d214f::t_e21faa60c48664 1-82
+scripts/launcher.c
+  s_2facb77d9d214f::t_b67c6d3715ab35 1-22
+scripts/manage.mjs
+  s_2facb77d9d214f::t_f23e9e0bb9d553 1-133
+scripts/new-project.mjs
+  s_2facb77d9d214f::t_a15b4bc3d0028d 32
+scripts/release.py
+  s_2facb77d9d214f::t_31b67cbae2db0a 1-113
+scripts/setup
+  s_2facb77d9d214f::t_f73af71a95923a 1-7
+scripts/terminal.mjs
+  s_2facb77d9d214f::t_222fee9c4c248a 1-52
+templates/application/.bwf-project
+  s_2facb77d9d214f::t_a3ee2df430a8a4 3
+templates/application/Env.bend
+  s_2facb77d9d214f::t_248d143fc47ca2 1-51
+templates/application/README.md
+  s_2facb77d9d214f::t_92bee91c078f13 3,6,9-11,13-15,17-20,22-25
+templates/application/main.bend
+  s_2facb77d9d214f::t_7b3ea139a4cf51 7,14-16
+templates/application/tests/main.bend
+  s_2facb77d9d214f::t_cea1a9541fcb2e 1-12
+tests/DevReload/Bench.bend
+  s_2facb77d9d214f::t_71f78f7adef03f 72,84
+tests/cli.py
+  s_2facb77d9d214f::t_c5a718e6cd652d 1-174
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "cb32a42feba12ee0d3cf5dd25b7766080b0097c3",
+  "prompts": {},
+  "sessions": {
+    "s_2facb77d9d214f": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a273ab-7c67-7480-8807-92bfc9419da4",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "vcombey <vincent.combey@gmail.com>"
+    }
+  }
+}
