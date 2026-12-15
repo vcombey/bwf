@@ -97,6 +97,9 @@ def exercise(tmp):
     for invalid in ('0', '65536', '-1', 'abc', ''):
         assert '65535' in invoke(one, 'dev', '--port', invalid, ok=False)
     with socket.socket() as occupied:
+        # Match the watcher so a previous run's TIME_WAIT connections do
+        # not prevent the fixture from actually listening on the default port.
+        occupied.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         try:
             occupied.bind(('127.0.0.1', 18088))
             occupied.listen()
@@ -106,7 +109,7 @@ def exercise(tmp):
                 raise
         with dev(one/'routes', '--json') as first, dev(two) as second:
             port, other = listening(first), listening(second)
-            assert port != other and min(port, other) > 18088
+            assert port != other and min(port, other) > 18088, (port, other)
             check_page(port, 'one')
             check_page(other, 'two')
             assert 'already in use' in invoke(one,'dev','--port',str(port),ok=False)
