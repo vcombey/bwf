@@ -1,5 +1,27 @@
 # Installing and using BWF
 
+## Install a release
+
+On macOS and Linux (ARM64 or x86_64), install the launcher with Homebrew.
+The first invocation downloads and verifies the runtime for your platform.
+
+```sh
+brew install vcombey/tap/bwf
+bwf --version
+```
+
+Without Homebrew, download the installer from the
+[CLI release](https://github.com/vcombey/bwf/releases/tag/cli-v0.1.1.0)
+into a fresh directory. Review it before running it.
+
+```sh
+curl -fL https://github.com/vcombey/bwf/releases/download/cli-v0.1.1.0/install -o install
+less install
+sh install 0.1.1.0
+export PATH="$HOME/.local/bin:$PATH"
+bwf --version
+```
+
 ## Build a local installation
 
 On macOS or Linux, install Python 3, Node.js 22.12+ with npm, Bun 1.4.1,
@@ -129,11 +151,6 @@ installer and generated Homebrew formula to a GitHub release after all four
 platforms pass. Publish the generated `bwf.rb` in the tap as `Formula/bwf.rb`
 before advertising `brew install vcombey/tap/bwf`. Use `brew upgrade bwf`
 for Homebrew installations.
-
-For a published CLI release, download its installer and inspect it before
-running it with the exact version. The installer fetches the matching
-platform archive and checksum. Until the first CLI release is published,
-use the local setup command above.
 
 To verify a local archive, run `python3 tests/cli.py build/release/*.tar.gz`
 with a single matching archive. Run `python3 tests/cli.py --native` for the

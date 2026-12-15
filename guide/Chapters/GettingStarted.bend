@@ -8,6 +8,8 @@ def installation_en() -> Book.Chapter:
     "Install the bwf command and start a project without PostgreSQL.", [
     Book.Section{"prerequisites", "Prerequisites", Html.Trusted{
       "<p>The macOS and Linux bundle includes Bend, Bun, libyaml and the tools needed to serve the first page. Install Clang for native builds. Install the PostgreSQL server tools when the project has SQL migrations.</p>"}},
+    Book.Section{"install-cli", "Install BWF", Html.Trusted{
+      "<p>On macOS or Linux (ARM64 or x86_64), install the launcher with Homebrew. The first invocation downloads the runtime. You can also use the <a href=\"https://github.com/vcombey/bwf/blob/main/docs/cli.md#install-a-release\">standalone installer</a>.</p><pre><code data-language=\"shell\">brew install vcombey/tap/bwf\nbwf --version</code></pre>"}},
     Book.Section{"setup", "Install a local build", Html.Trusted{
       "<p>To build the CLI from the framework checkout, install Python 3, Node.js 22.12 or newer with npm, Bun 1.4.1, Clang and the libyaml development files. Add <code>~/.local/bin</code> to <code>PATH</code> if needed.</p><pre><code data-language=\"shell\">./scripts/setup\nbwf --version</code></pre>"}},
     Book.Section{"first-server", "Run a starter app", Html.Trusted{
@@ -47,6 +49,8 @@ def installation_fr() -> Book.Chapter:
     "Installez la commande bwf et démarrez un projet sans PostgreSQL.", [
     Book.Section{"prerequisites", "Prérequis", Html.Trusted{
       "<p>La distribution pour macOS et Linux fournit Bend, Bun, libyaml et les outils de compilation de la première page. Installez Clang pour la cible native. Ajoutez les outils serveur PostgreSQL si le projet contient des migrations SQL.</p>"}},
+    Book.Section{"install-cli", "Installer BWF", Html.Trusted{
+      "<p>Sur macOS ou Linux (ARM64 ou x86_64), installez la commande avec Homebrew. Le premier lancement télécharge les outils nécessaires. Vous pouvez aussi utiliser le <a href=\"https://github.com/vcombey/bwf/blob/main/docs/cli.md#install-a-release\">script d’installation autonome</a>.</p><pre><code data-language=\"shell\">brew install vcombey/tap/bwf\nbwf --version</code></pre>"}},
     Book.Section{"setup", "Installer une version locale", Html.Trusted{
       "<p>Pour construire la commande depuis le dépôt du framework, installez Python 3, Node.js 22.12 ou ultérieur avec npm, Bun 1.4.1, Clang et les fichiers de développement de libyaml. Ajoutez <code>~/.local/bin</code> au <code>PATH</code> si nécessaire.</p><pre><code data-language=\"shell\">./scripts/setup\nbwf --version</code></pre>"}},
     Book.Section{"first-server", "Démarrer un projet", Html.Trusted{
