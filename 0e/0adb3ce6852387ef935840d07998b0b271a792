@@ -1,0 +1,81 @@
+docs/adr/0007-reponses-erreur-du-framework.md
+  s_d1c1d6a173fed6::t_89a4fe4cdfccbb 3-4
+docs/controller.md
+  s_56386e69c17de4::t_35d695a9e9b350 117
+docs/route-layouts.md
+  s_56386e69c17de4::t_45807d77e90de6 1-42
+examples/canonical/main.bend
+  s_56386e69c17de4::t_14a2b27435a46b 24
+examples/canonical/routes/error.bend
+  s_56386e69c17de4::t_6c19af874f0863 1-22
+examples/canonical/routes/layout.bend
+  s_56386e69c17de4::t_6ad89162abed29 1-39
+examples/canonical/routes/not_found.bend
+  s_56386e69c17de4::t_8f894d851804fd 1-13
+guide/Chapters/CoreViews.bend
+  s_56386e69c17de4::t_70950a6ef27990 72,107,110,184,219,222
+scripts/DevModule/Main.bend
+  s_56386e69c17de4::t_0b21f79ee06180 35-36
+scripts/Driver/Tests.bend
+  s_56386e69c17de4::t_98a07c8964db8e 60,86
+scripts/OpenApi/App.bend
+  s_56386e69c17de4::t_5e02089b54e126 3,16,58-63,69-71,74-78,107,117-119,133,144-152,156,173,187,202,210,214,243-247,255,257-262
+scripts/OpenApi/Layouts.bend
+  s_56386e69c17de4::t_15a83b25f87d6e 1-185
+scripts/OpenApi/Sync.bend
+  s_56386e69c17de4::t_917a756cfcf703 136,178
+scripts/OpenApiCode/Replies.bend
+  s_56386e69c17de4::t_81cfa2dce6eedc 111,122-132,137-138,141
+scripts/OpenApiCode/Routes.bend
+  s_56386e69c17de4::t_3586ecac51368c 3,185-201,207
+scripts/SqlSyntax/Graph.bend
+  s_56386e69c17de4::t_6c705f8e714721 9,103-115,127-133
+scripts/Stage/Sources.bend
+  s_56386e69c17de4::t_e8d3f092f68dd5 12-14,16
+scripts/new-project.mjs
+  s_56386e69c17de4::t_43d841c365c5dd 23
+src/Bwf/Layout.bend
+  s_56386e69c17de4::t_5312e2ae0a9b67 10,71,73-74
+src/Bwf/PageRouter.bend
+  s_56386e69c17de4::t_02c559881e4dec 1-115
+templates/application/README.md
+  s_56386e69c17de4::t_8e3b95a93d9d68 19
+templates/application/main.bend
+  s_56386e69c17de4::t_1d936adb417b41 10
+templates/application/routes/layout.bend
+  s_56386e69c17de4::t_5ba781e1cc2819 1-17
+tests/JournalSmoke/Main.bend
+  s_56386e69c17de4::t_01f5a8fafa97fd 17
+tests/Layout.bend
+  s_56386e69c17de4::t_d8aadd97d0b75c 50,67,86
+tests/route_layouts.py
+  s_56386e69c17de4::t_f5edcb3275ebc7 1-179
+GLOSSARY.md
+  s_56386e69c17de4::t_8703c187e8f9ef 33-40,43-47
+docs/adr/0019-layouts-et-pages-erreur-par-dossier.md
+  s_56386e69c17de4::t_aa2df6ac3693b9 1-23
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "0e0adb3ce6852387ef935840d07998b0b271a792",
+  "prompts": {},
+  "sessions": {
+    "s_56386e69c17de4": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2742e-6eab-7853-a941-4a694bb5e4aa",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "vcombey <vincent.combey@gmail.com>"
+    },
+    "s_d1c1d6a173fed6": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a276a9-f868-7bf1-8693-8e8e797b7ab2",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "vcombey <vincent.combey@gmail.com>"
+    }
+  }
+}
