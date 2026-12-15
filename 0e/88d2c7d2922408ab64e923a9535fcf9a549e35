@@ -1,0 +1,21 @@
+scripts/release.py
+  s_2facb77d9d214f::t_cc21bb32549bbe 50-62,65-76,79-80
+tests/bendhub.py
+  s_2facb77d9d214f::t_75032a13f40633 6,9-10,48-58
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "0e88d2c7d2922408ab64e923a9535fcf9a549e35",
+  "prompts": {},
+  "sessions": {
+    "s_2facb77d9d214f": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a273ab-7c67-7480-8807-92bfc9419da4",
+        "model": "unknown"
+      },
+      "human_author": "vcombey <vincent.combey@gmail.com>"
+    }
+  }
+}
