@@ -21,7 +21,7 @@ type SourceQuery is Data:
 
 type Context is Data:
   Context{path: String, name: String, source: String, syntax: String, definitions: List<&2, Declarations.Function>,
-          sessions: List<&2,Json.Json>, records: Json.Json}
+          types: List<&2,Json.Json>, records: Json.Json}
 
 type Binding is Data:
   Binding{session: String, name: String, kind: String}
@@ -30,10 +30,14 @@ type State is Data:
   State{blocks: List<&2,P.Query>, offset: Nat, index: Nat, pieces: List<&2,String>, definitions: List<&2,String>,
         locations: List<&2,Sigma<&2,&2,String,_ => Json.Json>>, inferred: List<&2,Binding>}
 
+type Call is Data:
+  Call{block: Scope.Block, mode: Emit.Execution, name: String, record: String, suffix: String,
+       kind: String, before: String, query: String, padding: String}
+
 type Step is Data:
   Finished{output: Json.Json}
   Invalid{message: String}
-  Generate{query: SourceQuery, next: State, scope: String, binding: String, record: String, at: String, args: List<&2,P.Parameter>}
+  Generate{query: SourceQuery, next: State, call: Call, at: String, args: List<&2,P.Parameter>}
 
 def fields(bindings: List<&2,Binding>, +session: String) -> List<&2,Text.Field>:
   match bindings:
@@ -74,15 +78,19 @@ def before_arrow(text: String) -> String:
   +trim = trim_horizontal(text)
   trim_horizontal(String.take(trim,Nat.sub(String.length(trim),2n)))
 
-def prepend_record(+before: String, +name: String, suffix: String, +record: String, bound: Bool) -> String:
-  Lex.select(String,bound, _ =>
-    before_arrow(before) ++ " : " ++ name ++ ".result_" ++ suffix ++
-      Text.choose(String,String.is_empty(record),"","(~" ++ record ++ ")") ++ " <- ", _ => before)
+def lift(block: Scope.Block, kind: String, query: String, required: Bool) -> String:
+  match block:
+    case Scope.Layout{_,action,+page}:
+      action ++ ".attempt(" ++ page ++ ".Error, " ++ kind ++ ", " ++ query ++ ", " ++ page ++ ".Internal{})"
+    case Scope.Action{_,api,family,+format}:
+      api ++ Text.choose(String,required,".require_",".attempt_") ++ family ++ "(" ++
+        Text.choose(String,String.is_empty(format),"",format ++ ", ") ++ kind ++ ", " ++ query ++ ")"
+    case _: query
 
-def exec_mode(form: P.Form, db: String, scope: String) -> Emit.Execution:
-  match form db scope:
+def exec_mode(form: P.Form, db: String, block: Scope.Block) -> Emit.Execution:
+  match form db block:
     case P.Statement{} _ _: Emit.Statement{}
-    case _ SNil{} SCon{_,_}: Emit.Session{}
+    case _ SNil{} Scope.Session{_}: Emit.Session{}
     case _ SNil{} _: Emit.Application{}
     case _ _ _: Emit.Database{}
 
@@ -106,11 +114,6 @@ def captures(name: String, r: Maybe<&2,Row>) -> List<&2,String>:
     case None{}: []
     case Some{Row{ctor,fields}}: Projection.captures(name,ctor,fields)
 
-def session_key(mode: Emit.Execution, key: String) -> String:
-  match mode:
-    case Emit.Session{}: key
-    case _: ""
-
 def possible(value: Result<&2,&2,String,Step>, context: String) -> Step:
   match value:
     case Done{step}: step
@@ -121,29 +124,34 @@ def context_vars(definition: Scope.Def, syntax: String, start: Nat, known: List<
   Scope.add_unique(Scope.locals(String.lines(between(syntax,end,start)),List.append(&2,Text.Field,known,scope)),[])
 
 def query(context: Context, state: State, block: P.Query, rest: List<&2,P.Query>) -> Step:
-  Context{+path,+module,+source,+syntax,defs,sessions,records} = context
+  Context{+path,+module,+source,+syntax,defs,types,records} = context
   State{_,previous,+index,pieces,code,sites,+known} = state
   P.Query{+start,+end,P.Body{+tokens,+args,_},+db,+form,+record_name} = block
   +bind = P.bound_name(form)
   +place = SourceText.at(path,source,start)
-  +scope = Scope.session(syntax,start,sessions)
-  +mode = exec_mode(form,db,scope)
+  +bound = Bool.not(String.is_empty(bind))
+  +enclosing = Scope.enclosing(syntax,start,types,bound)
+  +scope = Scope.key(enclosing)
+  +mode = exec_mode(form,db,enclosing)
   +parameters = context_vars(Scope.definition(defs,start),syntax,start,fields(known,scope))
   +suffix = Nat.show(index)
   +label = module ++ ".query_" ++ suffix
   +shapes = hints(args,parameters)
-  before = prepend_record(between(source,previous,start),module,suffix,record_name,Bool.not(String.is_empty(bind)))
+  +kind = module ++ ".result_" ++ suffix ++ Text.choose(String,String.is_empty(record_name),"","(~" ++ record_name ++ ")")
+  +prefix = between(source,previous,start)
+  before = Lex.select(String,bound,_ => before_arrow(prefix) ++ " : " ++ kind ++ " <- ",_ => prefix)
   possible(do Result<&2,&2,String,Step>:
     +layout : Maybe<&2,Row> <- row(record_name,Doc.get(records,record_name))
     +inputs : List<&2,String> = List.append(&2,String,captures(record_name,layout),
       List.append(&2,String,Text.choose(List<&2,String>,String.is_empty(db),[],[db]),expressions(args)))
     +replacement : String = label ++ "(" ++ String.join(inputs,", ") ++ ")"
     padding : String = String.repeat("\n",Nat.sub(newline_count(between(source,start,end)),newline_count(replacement)))
-    next : State = State{rest,end,Nat.add(index,1n),(before ++ replacement ++ padding) <> pieces,code,
+    call : Call = Call{enclosing,mode,bind,record_name,suffix,kind,before,replacement,padding}
+    next : State = State{rest,end,Nat.add(index,1n),pieces,code,
       (label,Json.Arr{[Json.Str{place},Json.Arr{positions(args,path,source)}]}) <> sites,known}
     request : SourceQuery = SourceQuery{Build{suffix,mode,Compile.constraints(Compile.nonspace(tokens)),shapes,record(record_name,layout)},
       Arrays.rewrite(tokens,Compile.array_flags(shapes))}
-    return Generate{request,next,session_key(mode,scope),bind,record_name,place,args},place)
+    return Generate{request,next,call,place,args},place)
 
 def source_text(ctx: Context) -> String:
   match ctx:
@@ -168,12 +176,30 @@ def substitute(kind: String, +record: String) -> String:
       Lex.select(String,String.starts_with(SCon{c,tail},"Record"), _ => record ++ substitute(String.drop(tail,5n),record),
         _ => SCon{c,substitute(tail,record)})
 
-def insert(state: State, +scope: String, +name: String, +record: String, generated: Emit.Code) -> State:
+def binding_scope(block: Scope.Block, mode: Emit.Execution) -> String:
+  match block mode:
+    case Scope.Session{id} Emit.Session{}: id
+    case Scope.Session{_} _: ""
+    case +other _: Scope.key(other)
+
+def requires_row(block: Scope.Block, row: String) -> Bool:
+  match block:
+    case Scope.Action{_,_,_,_}: Bool.not(String.is_empty(row))
+    case _: False{}
+
+def insert(state: State, call: Call, generated: Emit.Code) -> State:
   State{blocks,offset,index,pieces,code,sites,+known} = state
-  Emit.Code{source,+kind} = generated
-  inferred = Text.choose(List<&2,Binding>,String.is_empty(scope) || String.is_empty(name),known,
+  Call{+block,+mode,+name,+record,suffix,result,before,query,padding} = call
+  Emit.Code{source,value,+row} = generated
+  +required = requires_row(block,row)
+  +kind = Text.choose(String,required,row,value)
+  +scope = binding_scope(block,mode)
+  +raw = String.is_empty(scope)
+  header = Emit.result_declaration(mode,suffix,record,kind,Bool.not(raw))
+  piece = before ++ lift(block,result,query,required) ++ padding
+  inferred = Text.choose(List<&2,Binding>,raw || String.is_empty(name),known,
     Binding{scope,name,Text.choose(String,String.is_empty(record),kind,substitute(kind,record))} <> known)
-  State{blocks,offset,index,pieces,source <> code,sites,inferred}
+  State{blocks,offset,index,piece <> pieces,(header ++ source) <> code,sites,inferred}
 
 def first_token(pair: String & Lex.Cursor) -> String:
   (token,_) = pair
@@ -203,7 +229,7 @@ def failed(ctx: Context, +error: String, place: String, args: List<&2,P.Paramete
 def context(+input: Json.Json) -> Context:
   +syntax = Doc.text(Doc.get(input, "syntax"))
   Context{Doc.text(Doc.get(input,"path")),Doc.text(Doc.get(input,"name")),Doc.text(Doc.get(input,"source")),
-    syntax, Declarations.functions(Lex.Cursor{syntax, 0n}, []),Doc.items(Doc.get(input,"sessions")),
+    Declarations.mask(Lex.Cursor{syntax,0n}), Declarations.functions(Lex.Cursor{syntax, 0n}, []),Doc.items(Doc.get(input,"sessions")),
     Doc.get(input,"records")}
 
 def begin(scanned: P.Queries, +ctx: Context, imports: String) -> Step:

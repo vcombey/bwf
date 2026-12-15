@@ -363,16 +363,16 @@ def lower_loop(step: Lower.Step, +ctx: Lower.Context, +version: U32) -> IO(Reply
     case Lower.Finished{value}:
       do IO<Reply>:
         return Done{value}
-    case Lower.Generate{+query,next,scope,name,record,at,args}:
+    case Lower.Generate{+query,next,call,at,args}:
       do IO<Reply>:
         result : BuildResult <- Cache.lookup(ctx,query,version,_ => compile_query(query,version))
-        lower_loop(continue_lower(result,ctx,next,scope,name,record,at,args),ctx,version)
+        lower_loop(continue_lower(result,ctx,next,call,at,args),ctx,version)
 
-def continue_lower(result: BuildResult, +ctx: Lower.Context, state: Lower.State, scope: String, name: String,
-                   record: String, at: String, args: List<&2,P.Parameter>) -> Lower.Step:
+def continue_lower(result: BuildResult, +ctx: Lower.Context, state: Lower.State, call: Lower.Call,
+                   at: String, args: List<&2,P.Parameter>) -> Lower.Step:
   match result:
     case Fail{(_,message)}: Lower.failed(ctx,message,at,args)
-    case Done{code}: Lower.advance(ctx,Lower.insert(state,scope,name,record,code))
+    case Done{code}: Lower.advance(ctx,Lower.insert(state,call,code))
 
 def dispatch(request: Json.Json, version: U32) -> IO(Reply):
   match request:

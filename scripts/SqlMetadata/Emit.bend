@@ -25,11 +25,11 @@ def in_session(execution: Execution) -> Bool:
     case _: False{}
 
 type Selection is Data:
-  Selection{row: String, type_parameter: String, parameters: String, arguments: String, decoded: String}
+  Selection{row: String, parameters: String, arguments: String, decoded: String}
 
 def row_kind(layout: Selection) -> String:
   match layout:
-    case Selection{row, _, _, _, _}: row
+    case Selection{row, _, _, _}: row
 
 def nested_pair(values: List<&2, String>) -> String:
   match values:
@@ -49,12 +49,12 @@ def pick(order: List<&2, U32>, +items: List<&2, String>) -> List<&2, String>:
     case n <> tail: Text.value_or(List.get(&2, String, items, U32.to_nat(n)), "") <> pick(tail, items)
 
 def make_row(kind: String, fields: String) -> Selection:
-  Selection{"Record", "~Record: Data", "~Record: Data, ~make_row: " ++ kind ++ " -> " ++ Decode.outcome("Record") ++ ", ",
+  Selection{"Record", "~Record: Data, ~make_row: " ++ kind ++ " -> " ++ Decode.outcome("Record") ++ ", ",
     "~Record, ~make_row, ", "make_row(" ++ fields ++ ")"}
 
 def select_row(order: Maybe<&2, List<&2, U32>>, kinds: List<&2, String>, values: List<&2, String>) -> Selection:
   match order:
-    case None{}: Selection{nested_kind(kinds), "", "", "", "return " ++ nested_pair(values)}
+    case None{}: Selection{nested_kind(kinds), "", "", "return " ++ nested_pair(values)}
     case Some{+indices}:
       make_row(String.join(pick(indices, kinds), " -> "), String.join(pick(indices, values), ", "))
 
@@ -65,12 +65,12 @@ def row_value(fields: Bool, mode: Mode, row: String) -> String:
     case True{} Optional{}: "Maybe<&2, " ++ row ++ ">"
     case True{} _: "List<&2, " ++ row ++ ">"
 
-def result_declaration(execution: Execution, +suffix: String, type_parameter: String, +value: String) -> String:
+def result_declaration(execution: Execution, suffix: String, record: String, +value: String, lifted: Bool) -> String:
   match execution:
     case Statement{}: ""
-    case _:
-      "def result_" ++ suffix ++ "(" ++ type_parameter ++ ") -> Data:\n  " ++
-      Text.choose(String, in_session(execution), value, Decode.outcome(value)) ++ "\n\n"
+    case +mode:
+      "def result_" ++ suffix ++ "(" ++ Text.choose(String,String.is_empty(record),"","~Record: Data") ++ ") -> Data:\n  " ++
+      Text.choose(String, lifted || in_session(mode), value, Decode.outcome(value)) ++ "\n\n"
 
 def decode_row(cells: List<&2, String>, +suffix: String, +row: String, parameters: String,
                 checks: List<&2, String>, decoded: String) -> String:
@@ -159,23 +159,30 @@ def action(+execution: Execution, suffix: String, parameters: String, arguments:
     case _: statement(in_session(execution), suffix, parameters, arguments, value, args, values, sql, shape)
 
 type Code is Data:
-  Code{source: String, kind: String}
+  Code{source: String, kind: String, optional_row: String}
+
+# A nullable column in a guaranteed row also yields Maybe. Only cardinality
+# determines whether an action should require the row.
+def optional_row(mode: Mode, fields: Bool, row: String) -> String:
+  match mode fields:
+    case Optional{} True{}: row
+    case _ _: ""
 
 def generated(+suffix: String, +execution: Execution, +mode: Mode, affected: Bool, sql: String, +value: String,
               layout: Selection, call: Encode.Arguments, columns: Decode.Columns) -> Code:
-  Selection{+row, type_parameter, +parameters, +arguments, decoded} = layout
+  Selection{+row, +parameters, +arguments, decoded} = layout
   Encode.Arguments{oids, args, values, types, named, encoders} = call
   Decode.Columns{kinds, checks, _, +cells, descriptions, decoders} = columns
   +result = Decode.outcome(value)
   +fields = Bool.not(List.is_empty(&2, String, kinds))
   shape = expected(oids, descriptions, cardinality(affected, mode), types, named)
-  source = encoders ++ decoders ++ result_declaration(execution, suffix, type_parameter, value) ++
+  source = encoders ++ decoders ++
     decode_row(cells, suffix, row, parameters, checks, decoded) ++
     collect(fields, mode, suffix, row, parameters, arguments, value, result) ++
     "def rows_" ++ suffix ++ "(" ++ parameters ++ "rows: Sql.Rows) -> " ++ result ++ ":\n" ++
     row_body(fields, mode, suffix, row, arguments, result) ++
     action(execution, suffix, parameters, arguments, value, result, args, String.join(values, ", "), Codecs.literal(sql), shape)
-  Code{source,value}
+  Code{source,value,optional_row(mode,fields,row)}
 
 def emit_columns(suffix: String, execution: Execution, +mode: Mode, affected: Bool, sql: String,
                  order: Maybe<&2, List<&2, U32>>, call: Encode.Arguments, +columns: Decode.Columns) -> Code:
