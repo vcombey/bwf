@@ -1,0 +1,19 @@
+examples/canonical/LAWS.bend
+  s_8279156a5de3e8::t_61e767a42b7a18 5,124-130,133-134,138-139,145
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "fe2428bf14c6627459d264f2842c542e9b1218d9",
+  "prompts": {},
+  "sessions": {
+    "s_8279156a5de3e8": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27b13-44f1-7e91-b7c3-b3891fe4466a",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "vcombey <vincent.combey@gmail.com>"
+    }
+  }
+}
