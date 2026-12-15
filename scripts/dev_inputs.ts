@@ -280,7 +280,7 @@ async function journalInputs(root: string) {
   if (process.cwd() !== root || css.trim() !== '@import "tailwindcss" source(none);\n@import "../examples/canonical/tailwind/journal.css";' ||
       imported.trim() !== '@import "@ui-sdk/core/web.css" layer(components);\n@plugin "@tailwindcss/typography";\n@source "../routes";\n@source "../main.bend";') return;
   const sources = ["package-lock.json", "tailwind/app.css", "examples/canonical/tailwind/journal.css",
-    "src/Bwf/bwf-auto-refresh.mjs","src/Bwf/bwf-htmx.mjs","src/Bwf/swagger-ui-init.js",
+    "src/Bwf/bwf-auto-refresh.mjs","src/Bwf/bwf-htmx.mjs","src/Bwf/bwf-layout.mjs","src/Bwf/swagger-ui-init.js",
     "node_modules/marked/lib/marked.esm.js","node_modules/dompurify/dist/purify.es.mjs",
     "node_modules/htmx.org/dist/htmx.min.js","node_modules/morphdom/dist/morphdom-esm.js",
     "node_modules/@ui-sdk/web/LICENSE", "node_modules/.bin/tailwindcss",
@@ -310,7 +310,7 @@ async function journalInputs(root: string) {
 }
 
 function outputs() {
-  return ["app.css","marked.mjs","purify.mjs","htmx.min.js","morphdom.mjs","bwf-htmx.mjs","bwf-auto-refresh.mjs",
+  return ["app.css","marked.mjs","purify.mjs","htmx.min.js","morphdom.mjs","bwf-htmx.mjs","bwf-layout.mjs","bwf-auto-refresh.mjs",
     ...files("static/swagger-ui").map(s => s.slice(7)), ...files("static/ui-sdk").map(s => s.slice(7))]
     .map(name => stamp("static/" + name)).join("\n");
 }

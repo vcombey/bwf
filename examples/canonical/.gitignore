@@ -6,6 +6,7 @@
 /static/app.css
 /static/bwf-auto-refresh.mjs
 /static/bwf-htmx.mjs
+/static/bwf-layout.mjs
 /static/htmx.min.js
 /static/marked.mjs
 /static/morphdom.mjs

@@ -64,7 +64,7 @@ def stylesheet(+path: String) -> IO(String):
 def publish(+root: String, +directory: String, css: String, +framework: String) -> IO(Unit):
   +output = root ++ "/static"
   do IO<Unit>:
-    Host.command("cp", ["--", root ++ "/node_modules/htmx.org/dist/htmx.min.js", framework ++ "/src/Bwf/bwf-htmx.mjs", directory])
+    Host.command("cp", ["--", root ++ "/node_modules/htmx.org/dist/htmx.min.js", framework ++ "/src/Bwf/bwf-htmx.mjs", framework ++ "/src/Bwf/bwf-layout.mjs", directory])
     Host.command("cp", ["--", root ++ "/node_modules/morphdom/dist/morphdom-esm.js", directory ++ "/morphdom.mjs"])
     Host.command("cp", ["--", framework ++ "/src/Bwf/bwf-auto-refresh.mjs", directory ++ "/bwf-auto-refresh.mjs"])
     Host.write(directory ++ "/app.css", css)
@@ -73,7 +73,7 @@ def publish(+root: String, +directory: String, css: String, +framework: String) 
     Host.command("mv", ["-f", "--", directory ++ "/app.css", output ++ "/app.css"])
     Host.command("mv", ["-f", "--", directory ++ "/marked.mjs", output ++ "/marked.mjs"])
     Host.command("mv", ["-f", "--", directory ++ "/purify.mjs", output ++ "/purify.mjs"])
-    Host.command("mv", ["-f", "--", directory ++ "/htmx.min.js", directory ++ "/bwf-htmx.mjs", output])
+    Host.command("mv", ["-f", "--", directory ++ "/htmx.min.js", directory ++ "/bwf-htmx.mjs", directory ++ "/bwf-layout.mjs", output])
     Host.command("mv", ["-f", "--", directory ++ "/morphdom.mjs", output ++ "/morphdom.mjs"])
     Host.command("mv", ["-f", "--", directory ++ "/bwf-auto-refresh.mjs", output ++ "/bwf-auto-refresh.mjs"])
     Host.command("rmdir", ["--", directory])
@@ -128,9 +128,9 @@ def publish_htmx(+root: String, +framework: String) -> IO(Unit):
   do IO<Unit>:
     Host.command("mkdir", ["-p", "--", output])
     +temporary : String <- IO.try(String, Host.temporary_directory(output ++ "/.htmx-"))
-    Host.command("cp", ["--", dependencies ++ "/htmx.org/dist/htmx.min.js", framework ++ "/src/Bwf/bwf-htmx.mjs", temporary])
+    Host.command("cp", ["--", dependencies ++ "/htmx.org/dist/htmx.min.js", framework ++ "/src/Bwf/bwf-htmx.mjs", framework ++ "/src/Bwf/bwf-layout.mjs", temporary])
     Host.command("cp", ["--", dependencies ++ "/morphdom/dist/morphdom-esm.js", temporary ++ "/morphdom.mjs"])
-    Host.command("mv", ["-f", "--", temporary ++ "/htmx.min.js", temporary ++ "/bwf-htmx.mjs", temporary ++ "/morphdom.mjs", output])
+    Host.command("mv", ["-f", "--", temporary ++ "/htmx.min.js", temporary ++ "/bwf-htmx.mjs", temporary ++ "/bwf-layout.mjs", temporary ++ "/morphdom.mjs", output])
     Host.command("rmdir", ["--", temporary])
 
 
