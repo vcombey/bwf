@@ -1,4 +1,5 @@
 import Base
+import ./Gen/Api.bend as GenApi
 import ./Gen/Routes.bend as GenRoutes
 import ./Gen/Messages.bend as GenMessages
 import bend-web-framework@0.1.1.0/Router.bend as Router
@@ -18,8 +19,22 @@ def send(body: String, extra: List<&2,Text.Field>, expected: U32, part: String) 
       Controller.Config{"","/",False{}},Http.Request{"POST","/save",[],headers,body})
     check(response,expected,part)
 
+def wrap(+locale: GenMessages.Locale, pattern: String, ctx: Maybe<&2,Controller.Context>, wire: Http.Request, call: IO(Controller.Response)) -> IO(Controller.Response):
+  do IO<Controller.Response>:
+    response : Controller.Response <- call
+    return Controller.with_header(Text.Field{"X-Form", pattern}, response)
+
+def check_wrapped(response: Http.Response) -> IO(Unit):
+  Http.Response{status,headers,_} = response
+  Text.choose(IO(Unit),U32.is_eq(status,422) && String.eq(Text.value_or(Text.lookup(headers,"X-Form"),""),"/save"),
+    IO.pure(Unit,Unit{}),IO.die(Unit,1,"Expected the validation response to pass through the page wrapper"))
+
 def main() -> IO(Unit):
   do IO<Unit>:
+    invalid : Http.Response <- Router.dispatch(~(x => x),
+      GenApi.mount_pages_with(~GenMessages.Locale, ~GenRoutes.handler, ~wrap, GenMessages.Fr{}),
+      Controller.Config{"","/",False{}},Http.Request{"POST","/save",[],[Text.Field{"content-type","application/json"}],"{\"title\":\"a\"}"})
+    check_wrapped(invalid)
     send("{\"title\":\"a\"}",[Text.Field{"bwf-validate","title"}],200,"\"code\":\"invalid_title\"")
     send("{\"title\":34}",[],422,"Titre invalide")
     send("{\"title\":\"valid\"}",[Text.Field{"bwf-validate","*"}],200,"\"valid\":true")

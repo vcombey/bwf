@@ -2,9 +2,10 @@
   "openapi": "3.1.0",
   "info": {"title": "Negotiation", "version": "1"},
   "paths": {
-    "/preview": {
+    "/preview/{id}": {
       "get": {
         "operationId": "preview",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
         "x-bwf-htmx": true,
         "responses": {
           "200": {

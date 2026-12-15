@@ -111,11 +111,11 @@ def column_value(column: Column, target: Maybe<&2, Destination>, source: String,
     case Variant{} Some{Destination{variant, _, _}} _: variant
     case Location{} Some{Destination{_, location, _}} _: location
     case Helper{} Some{Destination{_, _, helper}} _: helper
-    case Handler{} _ Bindings.Adapter{body, _, _, _}: body
-    case Tag{} _ Bindings.Adapter{_, tag, _, _}: tag
-    case Branch{} _ Bindings.Adapter{_, _, branch, _}: branch
-    case Endpoint{} _ Bindings.Adapter{_, _, _, endpoint}: endpoint
-    case Tool{} _ Bindings.Adapter{_, _, _, endpoint}: tool(mcp, endpoint)
+    case Handler{} _ Bindings.Adapter{body, _, _, _, _}: body
+    case Tag{} _ Bindings.Adapter{_, tag, _, _, _}: tag
+    case Branch{} _ Bindings.Adapter{_, _, branch, _, _}: branch
+    case Endpoint{} _ Bindings.Adapter{_, _, _, endpoint, _}: endpoint
+    case Tool{} _ Bindings.Adapter{_, _, _, _, endpoint}: tool(mcp, endpoint)
     case _ _ _: ""
 
 def select(op: Operation, column: Column) -> String:
@@ -150,10 +150,15 @@ def bindings(+ops: List<&2, Operation>, title: String, version: String) -> Strin
     case Nil{}: ""
     case _:
       +handlers = String.join(collect(ops, Handler{}), "\n\n")
+      +mount : String = "(~L: Data, ~handler: @+l: L -> @op: Operation -> Handler(op)"
+      "def pass_page(ctx: Maybe<&2, Controller.Context>, wire: Http.Request, call: IO(Controller.Response)) -> IO(Controller.Response):\n  call\n\n" ++
+      "def signed_in_context(config: Controller.Config, user: Controller.SignedIn) -> Controller.Context:\n" ++
+      "  Controller.SignedIn{_, _, session} = user\n  Controller.Context{config, session}\n\n" ++
       Text.choose(String,String.contains(handlers,"BoundForm<"),Live.support() ++ "\n\n","") ++ handlers ++ "\n\ntype Operation is Data:\n" ++ String.join(collect(ops, Tag{}), "\n") ++
       "\n\ndef Handler(op: Operation) -> Type:\n  match op:\n" ++ String.join(collect(ops, Branch{}), "\n") ++
-      "\n\ndef mount_with(~L: Data, ~handler: @+l: L -> @op: Operation -> Handler(op), +locale: L) -> List<&1, Router.Endpoint>:\n  [" ++
-      String.join(collect(ops, Endpoint{}), ",\n   ") ++ "]\n\ndef mount(~handler: @op: Operation -> Handler(op)) -> List<&1, Router.Endpoint>:\n  mount_with(~Unit,~(+_ => handler),Unit{})" ++ mcp_bindings(collect(ops, Tool{}), title, version)
+      "\n\ndef mount_pages_with" ++ mount ++ ", ~wrap: @+l: L -> String -> " ++ Bindings.wrapper() ++ ", +locale: L) -> List<&1, Router.Endpoint>:\n  [" ++
+      String.join(collect(ops, Endpoint{}), ",\n   ") ++ "]\n\ndef mount_with" ++ mount ++ ", +locale: L) -> List<&1, Router.Endpoint>:\n" ++
+      "  mount_pages_with(~L, ~handler, ~(+_ => _ => pass_page), locale)\n\ndef mount(~handler: @op: Operation -> Handler(op)) -> List<&1, Router.Endpoint>:\n  mount_with(~Unit,~(+_ => handler),Unit{})" ++ mcp_bindings(collect(ops, Tool{}), title, version)
 
 def records(items: List<&2, Json.Json>) -> Result<&2, &2, String, List<&2, String>>:
   match items:
