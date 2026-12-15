@@ -227,11 +227,8 @@ def json_api_en() -> Book.Chapter:
       "      summary: Publish a new article\n" ++
       "      x-bwf-access: signed-in\n" ++
       "      x-bwf-mcp: true</code></pre>\n" ++
-      "<p>When you mount your routes via <code>import ./Gen/Routes.bend as GenRoutes</code> in <code>main.bend</code>, <code>GenRoutes.endpoints()</code> automatically mounts <code>/mcp</code> ahead of the HTTP routes whenever any operation declares <code>x-bwf-mcp: true</code>:</p>\n" ++
-      "<pre><code data-language=\"bend\">Router.dispatch(\n" ++
-      "  ~layout,\n" ++
-      "  GenRoutes.endpoints(),\n" ++
-      "  config, request)</code></pre>\n" ++
+      "<p>With <code>x-bwf-mcp: true</code> on at least one operation, the generated router mounts <code>/mcp</code> before the HTTP routes. In <code>main.bend</code>, import <code>./Gen/Routes.bend as GenRoutes</code> and call the same entry point for both.</p>\n" ++
+      "<pre><code data-language=\"bend\">GenRoutes.dispatch(config, request)</code></pre>\n" ++
       "<p>(If you assemble an OpenAPI router manually without <code>import Gen/Routes.bend</code>, prepend <code>GenApi.mount_mcp(~handler) &lt;&gt; GenApi.mount(~handler)</code>.)</p>\n" ++
       "<ul>\n" ++
       "<li><strong>Endpoint &amp; protocol:</strong> Streamable HTTP at <code>/mcp</code> (revision <code>2025-06-18</code>).</li>\n" ++
@@ -285,11 +282,8 @@ def json_api_fr() -> Book.Chapter:
       "      summary: Publier un nouvel article\n" ++
       "      x-bwf-access: signed-in\n" ++
       "      x-bwf-mcp: true</code></pre>\n" ++
-      "<p>Lorsque vous montez vos routes via <code>import ./Gen/Routes.bend as GenRoutes</code> dans <code>main.bend</code>, <code>GenRoutes.endpoints()</code> monte automatiquement <code>/mcp</code> devant les routes HTTP dès qu’une opération déclare <code>x-bwf-mcp: true</code> :</p>\n" ++
-      "<pre><code data-language=\"bend\">Router.dispatch(\n" ++
-      "  ~layout,\n" ++
-      "  GenRoutes.endpoints(),\n" ++
-      "  config, request)</code></pre>\n" ++
+      "<p>Si au moins une opération porte <code>x-bwf-mcp: true</code>, le routeur généré monte <code>/mcp</code> avant les routes HTTP. Dans <code>main.bend</code>, importez <code>./Gen/Routes.bend as GenRoutes</code> et utilisez le même point d’entrée pour les deux.</p>\n" ++
+      "<pre><code data-language=\"bend\">GenRoutes.dispatch(config, request)</code></pre>\n" ++
       "<p>(Si vous assemblez un routeur OpenAPI manuellement sans <code>import Gen/Routes.bend</code>, utilisez <code>GenApi.mount_mcp(~handler) &lt;&gt; GenApi.mount(~handler)</code>.)</p>\n" ++
       "<ul>\n" ++
       "<li><strong>Point d’entrée et protocole :</strong> Streamable HTTP sur <code>/mcp</code> (révision <code>2025-06-18</code>).</li>\n" ++

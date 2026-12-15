@@ -29,7 +29,8 @@ def typed_sql_en() -> Book.Chapter:
       "<li>Inside controllers, <code>sql \"\"\"...\"\"\"</code> uses the application pool automatically. Outside controllers (scripts or standalone tests), pass an explicit database string with <code>sql(database) \"\"\"...\"\"\"</code>.</li>\n" ++
       "</ul>"}},
     Book.Section{"cardinality", "Cardinality & Nullability", Html.Trusted{
-      "<p>Every query returns <code>Sql.Outcome(R)</code> (alias for <code>Result&lt;&amp;2, &amp;2, String, R&gt;</code>), where <code>Fail{err}</code> represents runtime database failures and <code>Done{value}</code> holds the typed result. BWF infers <code>R</code> from your SQL and schema:</p>\n" ++
+      "<p>In <code>do IO</code>, a query returns <code>Sql.Outcome(R)</code> (alias for <code>Result&lt;&amp;2, &amp;2, String, R&gt;</code>), where <code>Fail{err}</code> represents runtime database failures and <code>Done{value}</code> holds the typed result. BWF infers <code>R</code> from your SQL and schema:</p>\n" ++
+      "<p>Binding <code>row &lt;- sql \"\"\"…\"\"\"</code> directly in <code>do Action.Task</code> handles SQL failures for you. An <a href=\"/chapitres/controleurs#task\">action</a> requires a row for a query that returns at most one. A <a href=\"/chapitres/vues-html#layout-sql\">layout</a> receives <code>Maybe</code> for the same query.</p>\n" ++
       "<table><thead><tr><th scope=\"col\">Query shape</th><th scope=\"col\">Example</th><th scope=\"col\">Inferred <code>R</code></th></tr></thead><tbody>\n" ++
       "<tr><td>Exactly 1 row</td><td><code>SELECT count(*) FROM articles</code></td><td><code>T</code></td></tr>\n" ++
       "<tr><td>At most 1 row</td><td><code>LIMIT 1</code>, primary key or <code>UNIQUE</code> lookup</td><td><code>Maybe&lt;&amp;2, T&gt;</code></td></tr>\n" ++
@@ -115,7 +116,8 @@ def typed_sql_fr() -> Book.Chapter:
       "<li>Dans un contrôleur, <code>sql \"\"\"...\"\"\"</code> utilise automatiquement le pool de l’application. Hors contrôleur (scripts ou tests autonomes), passez la chaîne de connexion avec <code>sql(database) \"\"\"...\"\"\"</code>.</li>\n" ++
       "</ul>"}},
     Book.Section{"cardinality", "Cardinalité et nullabilité", Html.Trusted{
-      "<p>Toute requête renvoie <code>Sql.Outcome(R)</code> (alias de <code>Result&lt;&amp;2, &amp;2, String, R&gt;</code>), où <code>Fail{err}</code> couvre les erreurs d’exécution et <code>Done{val}</code> contient le résultat typé. BWF infère <code>R</code> depuis le SQL et le schéma :</p>\n" ++
+      "<p>Dans <code>do IO</code>, une requête renvoie <code>Sql.Outcome(R)</code> (alias de <code>Result&lt;&amp;2, &amp;2, String, R&gt;</code>), où <code>Fail{err}</code> couvre les erreurs d’exécution et <code>Done{val}</code> contient le résultat typé. BWF infère <code>R</code> depuis le SQL et le schéma :</p>\n" ++
+      "<p>Une liaison directe <code>row &lt;- sql \"\"\"…\"\"\"</code> dans <code>do Action.Task</code> prend en charge les pannes SQL. Une <a href=\"/fr/chapitres/controleurs#task\">action</a> exige une ligne si la requête en renvoie au plus une. Un <a href=\"/fr/chapitres/vues-html#layout-sql\">layout</a> reçoit un <code>Maybe</code> pour cette même requête.</p>\n" ++
       "<table><thead><tr><th scope=\"col\">Forme de la requête</th><th scope=\"col\">Exemple</th><th scope=\"col\">Type <code>R</code> inféré</th></tr></thead><tbody>\n" ++
       "<tr><td>Exactement 1 ligne</td><td><code>SELECT count(*) FROM articles</code></td><td><code>T</code></td></tr>\n" ++
       "<tr><td>Au plus 1 ligne</td><td><code>LIMIT 1</code>, recherche par clé primaire ou colonne <code>UNIQUE</code></td><td><code>Maybe&lt;&amp;2, T&gt;</code></td></tr>\n" ++

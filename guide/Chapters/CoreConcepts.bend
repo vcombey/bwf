@@ -387,19 +387,19 @@ def controllers_en() -> Book.Chapter:
       "GET    /article/{slug}  → routes/article/_slug/get.bend\n" ++
       "DELETE /article/{slug}  → routes/article/_slug/delete.bend\n" ++
       "POST   /articles        → routes/articles/post.bend</code></pre>\n" ++
-      "<p>Run <code>scripts/bwf sync</code> to scaffold any missing route files with their generated signatures (without overwriting existing files). In <code>main.bend</code>, import <code>./Gen/Routes.bend as GenRoutes</code> and pass <code>GenRoutes.endpoints()</code> to <code>Router.dispatch</code>:</p>\n" ++
+      "<p>Run <code>scripts/bwf sync</code> to create missing actions without changing existing files. In <code>main.bend</code>, call the generated router. It imports the layouts and error pages at build time.</p>\n" ++
       "<pre><code data-language=\"bend\">import Base\n" ++
       "import bend-web-framework@0.1.1.0/Controller.bend as Controller\n" ++
       "import bend-web-framework@0.1.1.0/Http.bend as Http\n" ++
-      "import bend-web-framework@0.1.1.0/Router.bend as Router\n" ++
       "import ./Gen/Routes.bend as GenRoutes\n" ++
       "\n" ++
       "def app(config: Controller.Config, request: Http.Request) -&gt; IO(Http.Response):\n" ++
-      "  Router.dispatch(~layout, GenRoutes.endpoints(), config, request)</code></pre>\n" ++
+      "  GenRoutes.dispatch(config, request)</code></pre>\n" ++
+      "<p>If an action, layout or error page requests a locale, the generated call becomes <code>GenRoutes.dispatch(locale, config, request)</code>. To customize field errors, pass a function of type <code>String -&gt; Html.Html</code> first. The Journal uses this form after resolving <code>Accept-Language</code>.</p>\n" ++
+      "<pre><code data-language=\"bend\">GenRoutes.dispatch_with_form_theme(~Config.field_error, locale, config, request)</code></pre>\n" ++
       "<ul>\n" ++
-      "<li><strong>Companion files:</strong> non-verb files inside <code>routes/</code> (such as <code>routes/Feed.bend</code>) are allowed for shared helpers or HTML components and are ignored by orphan route detection.</li>\n" ++
-      "<li><strong>Automatic MCP mounting:</strong> when any operation sets <code>x-bwf-mcp: true</code>, <code>GenRoutes.endpoints()</code> mounts <code>/mcp</code> automatically ahead of the HTTP routes.</li>\n" ++
-      "<li><strong>Custom errors &amp; form theme:</strong> use <code>Router.dispatch_with_errors</code> or <code>Router.dispatch_with_form_theme</code> in <code>main.bend</code>.</li>\n" ++
+      "<li>Each folder can define <a href=\"/chapitres/vues-html#layouts\">a layout and error pages</a> in <code>layout.bend</code>, <code>not_found.bend</code> and <code>error.bend</code>. Other helper modules such as <code>routes/Feed.bend</code> need no HTTP operation.</li>\n" ++
+      "<li>When any operation sets <code>x-bwf-mcp: true</code>, the generated router mounts <code>/mcp</code> ahead of the HTTP routes.</li>\n" ++
       "</ul>"}},
     Book.Section{"access", "Access Contexts (x-bwf-access)", Html.Trusted{
       "<p>The first parameter of an action is determined by <code>x-bwf-access</code> in <code>openapi.yaml</code>:</p>\n" ++
@@ -415,13 +415,13 @@ def controllers_en() -> Book.Chapter:
       "  +author = {Sql.Id{raw_user} : Sql.Id&lt;\"users\"&gt;}\n" ++
       "  # ...</code></pre>"}},
     Book.Section{"task", "Chaining SQL Reads with Action.Task", Html.Trusted{
-      "<p>Actions that run multiple database reads can avoid deeply nested <code>match</code> blocks by using <code>Action.run</code> and the generated <code>GenApi.require_&lt;Family&gt;</code> / <code>GenApi.attempt_&lt;Family&gt;</code> helpers:</p>\n" ++
-      "<pre><code data-language=\"bend\">import bend-web-framework@0.1.1.0/Action.bend as Action\n" ++
-      "\n" ++
-      "def load_page(viewer: Maybe&lt;&amp;2, Sql.Id&lt;\"users\"&gt;&gt;, slug: String) -&gt; IO(GenApi.ArticlePageResponse):\n" ++
-      "  Action.run(GenApi.ArticlePageResponse, do Action.Task&lt;GenApi.ArticlePageResponse, GenApi.ArticlePageResponse&gt;:\n" ++
-      "    article  : GenApi.ArticleView       &lt;- GenApi.require_ArticlePage(GenApi.ArticleView, load_article(viewer, slug))\n" ++
-      "    comments : List&lt;&amp;2, GenApi.Comment&gt; &lt;- GenApi.attempt_ArticlePage(List&lt;&amp;2, GenApi.Comment&gt;, load_comments(slug, viewer))\n" ++
+      "<p>Inside <code>do Action.Task</code>, bind a query directly to use the error responses generated for the operation. This abbreviated HTML handler uses the Journal’s <code>ArticlePage</code> contract.</p>\n" ++
+      "<pre><code data-language=\"typedsql\">def headline(slug: String) -&gt; IO(GenApi.ArticlePageResponse&lt;Accept.Html{}&gt;):\n" ++
+      "  Action.run(GenApi.ArticlePageResponse&lt;Accept.Html{}&gt;,\n" ++
+      "    do Action.Task&lt;GenApi.ArticlePageResponse&lt;Accept.Html{}&gt;, GenApi.ArticlePageResponse&lt;Accept.Html{}&gt;&gt;:\n" ++
+      "      title &lt;- sql \"\"\"SELECT title FROM articles WHERE slug = ${slug} LIMIT 1\"\"\"\n" ++
+      "      return GenApi.ArticlePage200{&lt;h1&gt;{title}&lt;/h1&gt;})</code></pre>\n" ++
+      "<p>With <code>LIMIT 1</code>, a match gives <code>title</code> type <code>String</code>. A missing row stops the action with its declared 404. A SQL failure stops it with its 500. Both responses must have compatible generated helpers. To handle absence yourself, use the explicit helpers below.</p>\n" ++
       "    return GenApi.ArticlePage200{article_content(article, comments)})</code></pre>\n" ++
       "<ul>\n" ++
       "<li><code>require_*</code> takes <code>IO(Sql.Outcome(Maybe&lt;&amp;2, T&gt;))</code>: returns <code>404</code> on <code>Done{None{}}</code> and <code>500</code> on <code>Fail{_}</code>.</li>\n" ++
@@ -485,19 +485,19 @@ def controllers_fr() -> Book.Chapter:
       "GET    /article/{slug}  → routes/article/_slug/get.bend\n" ++
       "DELETE /article/{slug}  → routes/article/_slug/delete.bend\n" ++
       "POST   /articles        → routes/articles/post.bend</code></pre>\n" ++
-      "<p>Lancez <code>scripts/bwf sync</code> pour créer les squelettes des fichiers manquants avec les signatures générées (sans écraser les fichiers existants). Dans <code>main.bend</code>, importez <code>./Gen/Routes.bend as GenRoutes</code> et passez <code>GenRoutes.endpoints()</code> à <code>Router.dispatch</code> :</p>\n" ++
+      "<p>Lancez <code>scripts/bwf sync</code> pour créer les actions manquantes sans modifier les fichiers existants. Dans <code>main.bend</code>, appelez le routeur généré. Il importe les layouts et les pages d’erreur à la compilation.</p>\n" ++
       "<pre><code data-language=\"bend\">import Base\n" ++
       "import bend-web-framework@0.1.1.0/Controller.bend as Controller\n" ++
       "import bend-web-framework@0.1.1.0/Http.bend as Http\n" ++
-      "import bend-web-framework@0.1.1.0/Router.bend as Router\n" ++
       "import ./Gen/Routes.bend as GenRoutes\n" ++
       "\n" ++
       "def app(config: Controller.Config, request: Http.Request) -&gt; IO(Http.Response):\n" ++
-      "  Router.dispatch(~layout, GenRoutes.endpoints(), config, request)</code></pre>\n" ++
+      "  GenRoutes.dispatch(config, request)</code></pre>\n" ++
+      "<p>Si une action, un layout ou une page d’erreur demande la locale, l’appel devient <code>GenRoutes.dispatch(locale, config, request)</code>. Pour personnaliser les erreurs de champ, passez en premier une fonction de type <code>String -&gt; Html.Html</code>. Le Journal utilise cette forme après avoir lu <code>Accept-Language</code>.</p>\n" ++
+      "<pre><code data-language=\"bend\">GenRoutes.dispatch_with_form_theme(~Config.field_error, locale, config, request)</code></pre>\n" ++
       "<ul>\n" ++
-      "<li><strong>Fichiers compagnons :</strong> les fichiers hors verbes HTTP dans <code>routes/</code> (comme <code>routes/Feed.bend</code>) permettent de partager des composants HTML ou des helpers et sont ignorés par la détection de routes orphelines.</li>\n" ++
-      "<li><strong>Montage MCP automatique :</strong> dès qu’une opération porte <code>x-bwf-mcp: true</code>, <code>GenRoutes.endpoints()</code> monte automatiquement <code>/mcp</code> devant les routes HTTP.</li>\n" ++
-      "<li><strong>Pages d’erreur et thème de formulaire :</strong> utilisez <code>Router.dispatch_with_errors</code> ou <code>Router.dispatch_with_form_theme</code> dans <code>main.bend</code>.</li>\n" ++
+      "<li>Chaque dossier peut définir <a href=\"/fr/chapitres/vues-html#layouts\">un layout et des pages d’erreur</a> dans <code>layout.bend</code>, <code>not_found.bend</code> et <code>error.bend</code>. Les autres modules utilitaires comme <code>routes/Feed.bend</code> ne nécessitent aucune opération HTTP.</li>\n" ++
+      "<li>Dès qu’une opération porte <code>x-bwf-mcp: true</code>, le routeur généré monte <code>/mcp</code> avant les routes HTTP.</li>\n" ++
       "</ul>"}},
     Book.Section{"access", "Contextes d’accès (x-bwf-access)", Html.Trusted{
       "<p>Le premier argument d’une action dépend de <code>x-bwf-access</code> dans <code>openapi.yaml</code> :</p>\n" ++
@@ -513,13 +513,13 @@ def controllers_fr() -> Book.Chapter:
       "  +author = {Sql.Id{raw_user} : Sql.Id&lt;\"users\"&gt;}\n" ++
       "  # ...</code></pre>"}},
     Book.Section{"task", "Enchaîner des lectures SQL avec Action.Task", Html.Trusted{
-      "<p>Pour enchaîner plusieurs requêtes sans imbriquer des <code>match</code>, utilisez <code>Action.run</code> avec les helpers générés <code>GenApi.require_&lt;Famille&gt;</code> et <code>GenApi.attempt_&lt;Famille&gt;</code> :</p>\n" ++
-      "<pre><code data-language=\"bend\">import bend-web-framework@0.1.1.0/Action.bend as Action\n" ++
-      "\n" ++
-      "def load_page(viewer: Maybe&lt;&amp;2, Sql.Id&lt;\"users\"&gt;&gt;, slug: String) -&gt; IO(GenApi.ArticlePageResponse):\n" ++
-      "  Action.run(GenApi.ArticlePageResponse, do Action.Task&lt;GenApi.ArticlePageResponse, GenApi.ArticlePageResponse&gt;:\n" ++
-      "    article  : GenApi.ArticleView       &lt;- GenApi.require_ArticlePage(GenApi.ArticleView, load_article(viewer, slug))\n" ++
-      "    comments : List&lt;&amp;2, GenApi.Comment&gt; &lt;- GenApi.attempt_ArticlePage(List&lt;&amp;2, GenApi.Comment&gt;, load_comments(slug, viewer))\n" ++
+      "<p>Dans <code>do Action.Task</code>, liez directement le résultat de la requête pour utiliser les réponses d’erreur générées pour l’opération. Cette version courte de la page HTML utilise le contrat <code>ArticlePage</code> du Journal.</p>\n" ++
+      "<pre><code data-language=\"typedsql\">def headline(slug: String) -&gt; IO(GenApi.ArticlePageResponse&lt;Accept.Html{}&gt;):\n" ++
+      "  Action.run(GenApi.ArticlePageResponse&lt;Accept.Html{}&gt;,\n" ++
+      "    do Action.Task&lt;GenApi.ArticlePageResponse&lt;Accept.Html{}&gt;, GenApi.ArticlePageResponse&lt;Accept.Html{}&gt;&gt;:\n" ++
+      "      title &lt;- sql \"\"\"SELECT title FROM articles WHERE slug = ${slug} LIMIT 1\"\"\"\n" ++
+      "      return GenApi.ArticlePage200{&lt;h1&gt;{title}&lt;/h1&gt;})</code></pre>\n" ++
+      "<p>Avec <code>LIMIT 1</code>, une ligne fournit un <code>title</code> de type <code>String</code>. Une ligne absente arrête l’action avec sa 404 et un échec SQL avec sa 500. Le contrat doit permettre de générer les deux fonctions correspondantes. Pour traiter vous-même l’absence, utilisez les fonctions explicites ci-dessous.</p>\n" ++
       "    return GenApi.ArticlePage200{article_content(article, comments)})</code></pre>\n" ++
       "<ul>\n" ++
       "<li><code>require_*</code> attend <code>IO(Sql.Outcome(Maybe&lt;&amp;2, T&gt;))</code> : renvoie le <code>404</code> déclaré sur <code>Done{None{}}</code> et le <code>500</code> sur <code>Fail{_}</code>.</li>\n" ++

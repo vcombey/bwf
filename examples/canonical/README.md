@@ -38,7 +38,14 @@ catalog or migrations to change their declarations.
 For [registration](routes/register/post.bend), the generated adapter checks
 the schema and calls `validate` before `action`. The [GET module](routes/register/get.bend)
 owns the HTML and chooses typed messages for HTML and JSON. [main.bend](main.bend)
-selects the locale once for the layout and routes. See the [validation contract](../../docs/form-validation.md).
+selects the locale once and calls
+`GenRoutes.dispatch_with_form_theme(~Config.field_error, locale, config, request)`.
+See the [validation contract](../../docs/form-validation.md).
+
+The [shared layout](routes/layout.bend) supplies the document, assets and
+translated navigation. Unknown URLs use [not_found](routes/not_found.bend)
+inside that layout. The [500 page](routes/error.bend) returns a standalone
+document. To customize one section, add these files in its route folder.
 
 To inspect just one saved OpenAPI contract, run this command.
 

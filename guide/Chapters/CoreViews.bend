@@ -44,16 +44,33 @@ def views_en() -> Book.Chapter:
       "    case first &lt;&gt; rest: render_comments(first &lt;&gt; rest)</code></pre>\n" ++
       "<div class=\"note\"><p>Check for an empty list <strong>before</strong> entering recursion so the empty-state message does not also render after the last item.</p></div>"}},
     Book.Section{"layouts", "Layouts, &lt;head&gt; Merging & Standalone Pages", Html.Trusted{
-      "<p>Define your shared layout in <code>main.bend</code> and pass it to <code>Router.dispatch(~layout, GenRoutes.endpoints(), config, request)</code>. Every page response passes its body to this layout:</p>\n" ++
-      "<pre><code data-language=\"bend\">def layout(body: Html.Html) -&gt; Html.Html:\n" ++
-      "  &lt;html lang=\"en\"&gt;\n" ++
+      "<p>Write the shared document in <code>routes/layout.bend</code>. The generated router passes the page to <code>layout</code> after the action runs. If no layout provides a document, BWF supplies a basic HTML page.</p>\n" ++
+      "<pre><code data-language=\"bend\">import Base\n" ++
+      "import bend-web-framework@0.1.1.0/Html.bend as Html\n" ++
+      "import bend-web-framework@0.1.1.0/Text.bend as Text\n" ++
+      "import bend-web-framework@0.1.1.0/Htmx.bend as Htmx\n" ++
+      "import bend-web-framework@0.1.1.0/Static.bend as Static\n" ++
+      "\n" ++
+      "def layout(body: Html.Html) -&gt; Html.Html:\n" ++
+      "  &lt;html lang=\"en\" hx-boost=\"true\"&gt;\n" ++
       "    &lt;head&gt;\n" ++
       "      &lt;meta charset=\"utf-8\" /&gt;\n" ++
+      "      &lt;meta name=\"viewport\" content=\"width=device-width, initial-scale=1\" /&gt;\n" ++
+      "      {@Htmx.assets()}\n" ++
       "      &lt;title&gt;My App&lt;/title&gt;\n" ++
-      "      &lt;link rel=\"stylesheet\" href={Static.asset_path(\"app.css\")} /&gt;\n" ++
+      "      &lt;link rel=\"stylesheet\" href={Static.asset_path(\"site.css\")} /&gt;\n" ++
       "    &lt;/head&gt;\n" ++
       "    &lt;body&gt;&lt;main&gt;{body}&lt;/main&gt;&lt;/body&gt;\n" ++
       "  &lt;/html&gt;</code></pre>\n" ++
+      "<h3>Nested layouts</h3>\n" ++
+      "<p>In <code>routes/admin/layout.bend</code>, wrap the pages under <code>/admin</code> in a section. BWF places the whole section inside the shared document.</p>\n" ++
+      "<pre><code data-language=\"bend\">def layout(body: Html.Html) -&gt; Html.Html:\n" ++
+      "  &lt;section&gt;\n" ++
+      "    &lt;nav&gt;Administration&lt;/nav&gt;\n" ++
+      "    {body}\n" ++
+      "  &lt;/section&gt;</code></pre>\n" ++
+      "<p>A layout can request the locale, typed path parameters up to its folder and the existing session. For <code>routes/article/_slug/layout.bend</code>, use <code>slug: GenApi.ArticleSlug</code> when that is the OpenAPI type. A <code>Controller.SignedIn</code> parameter requires every route below it to use <code>signed-in</code>.</p>\n" ++
+      "<p>With boosted links, the browser keeps common layouts while their path parameters stay the same. Changing the slug replaces the article layout. Auto Refresh still requires an explicit subscription.</p>\n" ++
       "<h3>Per-page &lt;title&gt; and &lt;meta&gt; tags</h3>\n" ++
       "<p>Return a root <code>&lt;head&gt;</code> alongside your page content inside a fragment. BWF appends those tags to the layout’s <code>&lt;head&gt;</code>, and the view’s last <code>&lt;title&gt;</code> overrides the layout default:</p>\n" ++
       "<pre><code data-language=\"bend\">def article_page(title: String, description: String, body: String) -&gt; Html.Html:\n" ++
@@ -65,16 +82,32 @@ def views_en() -> Book.Chapter:
       "    &lt;article&gt;&lt;h1&gt;{title}&lt;/h1&gt;&lt;p&gt;{body}&lt;/p&gt;&lt;/article&gt;\n" ++
       "  &lt;/&gt;</code></pre>\n" ++
       "<h3>Bypassing the layout (standalone page)</h3>\n" ++
-      "<p>If a view returns a single root <code>&lt;html&gt;</code> element, BWF skips the shared layout, renders the document directly, and prepends <code>&lt;!doctype html&gt;</code>.</p>"}},
-    Book.Section{"errors", "Custom Error Pages", Html.Trusted{
-      "<p>By default, BWF renders built-in HTML pages for framework-level <code>404</code> and <code>500</code> errors (and JSON <code>{\"statusCode\", \"message\"}</code> when <code>Accept</code> prefers JSON). Supply your own error views in <code>main.bend</code> with <code>Router.dispatch_with_errors</code>:</p>\n" ++
-      "<pre><code data-language=\"bend\">import bend-web-framework@0.1.1.0/ErrorPage.bend as ErrorPage\n" ++
+      "<p>A page or layout with a single <code>&lt;html&gt;</code> root skips all parent layouts. For example, <code>routes/login/layout.bend</code> can provide its own document. Following a link between different document roots loads a new document. Fragments, JSON responses and redirects bypass layouts entirely.</p>"}},
+    Book.Section{"layout-sql", "SQL in a layout", Html.Trusted{
+      "<p>To show the latest title above the page, return the task directly. The router runs it for you. This example uses the Journal’s <code>articles</code> table.</p>\n" ++
+      "<pre><code data-language=\"typedsql\">import Base\n" ++
+      "import bend-web-framework@0.1.1.0/Action.bend as Action\n" ++
+      "import bend-web-framework@0.1.1.0/ErrorPage.bend as ErrorPage\n" ++
+      "import bend-web-framework@0.1.1.0/Html.bend as Html\n" ++
+      "import bend-web-framework@0.1.1.0/Sql.bend as Sql\n" ++
+      "import bend-web-framework@0.1.1.0/Text.bend as Text\n" ++
       "\n" ++
-      "Router.dispatch_with_errors(\n" ++
-      "  ~layout,\n" ++
-      "  ErrorPage.Views{Some{not_found()}, Some{unavailable()}},\n" ++
-      "  GenRoutes.endpoints(), config, request)</code></pre>\n" ++
-      "<p>Pass <code>None{}</code> for any status you want BWF to keep rendering with its default view. A custom <code>500</code> page can return a standalone <code>&lt;html&gt;</code> document so it stays independent of layout dependencies.</p>"}},
+      "def layout(body: Html.Html) -&gt; Action.Task&lt;ErrorPage.Error, Html.Html&gt;:\n" ++
+      "  do Action.Task&lt;ErrorPage.Error, Html.Html&gt;:\n" ++
+      "    latest &lt;- sql \"\"\"SELECT title FROM articles ORDER BY created_at DESC, id DESC LIMIT 1\"\"\"\n" ++
+      "    title : String = Text.value_or(latest, \"Journal\")\n" ++
+      "    return &lt;section&gt;&lt;header&gt;{title}&lt;/header&gt;{body}&lt;/section&gt;</code></pre>\n" ++
+      "<p>An empty table gives <code>None{}</code> and displays “Journal”. A SQL failure stops the task, logs the error and triggers a 500. For effects that produce HTML directly, a layout may also return <code>IO(Html.Html)</code>.</p>"}},
+    Book.Section{"errors", "Custom Error Pages", Html.Trusted{
+      "<p>Define pure functions in <code>routes/admin/not_found.bend</code> and <code>routes/admin/error.bend</code>, respectively. Each file imports <code>Html</code>.</p>\n" ++
+      "<pre><code data-language=\"bend\">def not_found() -&gt; Html.Html:\n" ++
+      "  &lt;h1&gt;Page not found&lt;/h1&gt;</code></pre>\n" ++
+      "<pre><code data-language=\"bend\">def error() -&gt; Html.Html:\n" ++
+      "  &lt;h1&gt;Service unavailable&lt;/h1&gt;</code></pre>\n" ++
+      "<p>For <code>/admin/unknown</code>, BWF looks for a 404 in the closest recognized folder, then its parents. It uses the layouts of the folder that supplies the view. If the admin layout fails, the 500 search starts in its parent to avoid running it again. A failed root layout gets a built-in standalone 500.</p>\n" ++
+      "<p>Framework errors follow <code>Accept</code>. A client that prefers JSON gets <code>statusCode</code> and <code>message</code>. If no matching HTML view is available, BWF supplies a default page for HTML clients.</p>\n" ++
+      "<h3>Requesting the local 404 from an action</h3>\n" ++
+      "<p>For a <code>Home</code> response family, declare an exact 404 with only <code>text/html</code> and no response headers. The generated <code>GenApi.Home404Page{}</code> selects the local view. Use <code>GenApi.Home404{view}</code> to supply your own content.</p>"}},
     Book.Section{"troubleshooting", "Troubleshooting", Html.Trusted{
       "<h3>Braces in literal text inside HTML</h3>\n" ++
       "<p>Because <code>{...}</code> starts a Bend expression, wrap literal text containing braces or special characters in a Bend string expression: <code>{\"{\" ++ \"id\" ++ \"}\"}</code>.</p>\n" ++
@@ -123,16 +156,33 @@ def views_fr() -> Book.Chapter:
       "    case first &lt;&gt; rest: render_comments(first &lt;&gt; rest)</code></pre>\n" ++
       "<div class=\"note\"><p>Testez la liste vide <strong>avant</strong> d’entrer dans la récursion, sinon le message d’état vide apparaîtra aussi sous le dernier élément.</p></div>"}},
     Book.Section{"layouts", "Layouts, fusion du &lt;head&gt; et pages autonomes", Html.Trusted{
-      "<p>Définissez votre layout commun dans <code>main.bend</code> et passez-le à <code>Router.dispatch(~layout, GenRoutes.endpoints(), config, request)</code>. Chaque réponse de page lui transmet son contenu :</p>\n" ++
-      "<pre><code data-language=\"bend\">def layout(body: Html.Html) -&gt; Html.Html:\n" ++
-      "  &lt;html lang=\"fr\"&gt;\n" ++
+      "<p>Définissez le document commun dans <code>routes/layout.bend</code>. Le routeur généré transmet la page à <code>layout</code> après l’exécution de l’action. Si aucun layout ne fournit de document, BWF crée une page HTML minimale.</p>\n" ++
+      "<pre><code data-language=\"bend\">import Base\n" ++
+      "import bend-web-framework@0.1.1.0/Html.bend as Html\n" ++
+      "import bend-web-framework@0.1.1.0/Text.bend as Text\n" ++
+      "import bend-web-framework@0.1.1.0/Htmx.bend as Htmx\n" ++
+      "import bend-web-framework@0.1.1.0/Static.bend as Static\n" ++
+      "\n" ++
+      "def layout(body: Html.Html) -&gt; Html.Html:\n" ++
+      "  &lt;html lang=\"fr\" hx-boost=\"true\"&gt;\n" ++
       "    &lt;head&gt;\n" ++
       "      &lt;meta charset=\"utf-8\" /&gt;\n" ++
-      "      &lt;title&gt;Mon App&lt;/title&gt;\n" ++
-      "      &lt;link rel=\"stylesheet\" href={Static.asset_path(\"app.css\")} /&gt;\n" ++
+      "      &lt;meta name=\"viewport\" content=\"width=device-width, initial-scale=1\" /&gt;\n" ++
+      "      {@Htmx.assets()}\n" ++
+      "      &lt;title&gt;Mon application&lt;/title&gt;\n" ++
+      "      &lt;link rel=\"stylesheet\" href={Static.asset_path(\"site.css\")} /&gt;\n" ++
       "    &lt;/head&gt;\n" ++
       "    &lt;body&gt;&lt;main&gt;{body}&lt;/main&gt;&lt;/body&gt;\n" ++
       "  &lt;/html&gt;</code></pre>\n" ++
+      "<h3>Layouts imbriqués</h3>\n" ++
+      "<p>Dans <code>routes/admin/layout.bend</code>, regroupez les pages de <code>/admin</code> dans une section. BWF place cette section dans le document commun.</p>\n" ++
+      "<pre><code data-language=\"bend\">def layout(body: Html.Html) -&gt; Html.Html:\n" ++
+      "  &lt;section&gt;\n" ++
+      "    &lt;nav&gt;Administration&lt;/nav&gt;\n" ++
+      "    {body}\n" ++
+      "  &lt;/section&gt;</code></pre>\n" ++
+      "<p>Un layout peut demander la locale, les paramètres typés du chemin jusqu’à son dossier et la session existante. Dans <code>routes/article/_slug/layout.bend</code>, utilisez <code>slug: GenApi.ArticleSlug</code> si OpenAPI déclare ce type. Avec un paramètre <code>Controller.SignedIn</code>, toutes les routes du dossier et de ses sous-dossiers doivent avoir l’accès <code>signed-in</code>.</p>\n" ++
+      "<p>Avec les liens boostés, le navigateur conserve les layouts communs tant que leurs paramètres de chemin restent identiques. Changer de slug remplace le layout de l’article. Auto Refresh demande toujours un abonnement explicite.</p>\n" ++
       "<h3>Personnaliser &lt;title&gt; et &lt;meta&gt; par page</h3>\n" ++
       "<p>Placez une balise <code>&lt;head&gt;</code> à la racine de la vue à côté du contenu dans un fragment. BWF ajoute ces balises après celles du layout, et le dernier <code>&lt;title&gt;</code> de la vue remplace le titre par défaut :</p>\n" ++
       "<pre><code data-language=\"bend\">def article_page(title: String, description: String, body: String) -&gt; Html.Html:\n" ++
@@ -144,16 +194,32 @@ def views_fr() -> Book.Chapter:
       "    &lt;article&gt;&lt;h1&gt;{title}&lt;/h1&gt;&lt;p&gt;{body}&lt;/p&gt;&lt;/article&gt;\n" ++
       "  &lt;/&gt;</code></pre>\n" ++
       "<h3>Rendre une page autonome sans layout</h3>\n" ++
-      "<p>Si une vue renvoie un unique élément racine <code>&lt;html&gt;</code>, BWF n’applique pas le layout commun, rend le document tel quel et ajoute <code>&lt;!doctype html&gt;</code>.</p>"}},
-    Book.Section{"errors", "Pages d’erreur personnalisées", Html.Trusted{
-      "<p>Par défaut, BWF fournit des pages HTML intégrées pour les erreurs <code>404</code> et <code>500</code> du framework (et du JSON <code>{\"statusCode\", \"message\"}</code> si <code>Accept</code> préfère JSON). Remplacez-les dans <code>main.bend</code> avec <code>Router.dispatch_with_errors</code> :</p>\n" ++
-      "<pre><code data-language=\"bend\">import bend-web-framework@0.1.1.0/ErrorPage.bend as ErrorPage\n" ++
+      "<p>Une page ou un layout avec une unique racine <code>&lt;html&gt;</code> ignore les layouts parents. Ainsi, <code>routes/login/layout.bend</code> peut définir son propre document. Un lien entre deux racines différentes charge un nouveau document. Les fragments, les réponses JSON et les redirections évitent tous les layouts.</p>"}},
+    Book.Section{"layout-sql", "Lire des données SQL dans un layout", Html.Trusted{
+      "<p>Pour afficher le dernier titre au-dessus de la page, renvoyez directement la tâche. Le routeur l’exécute. Cet exemple utilise la table <code>articles</code> du Journal.</p>\n" ++
+      "<pre><code data-language=\"typedsql\">import Base\n" ++
+      "import bend-web-framework@0.1.1.0/Action.bend as Action\n" ++
+      "import bend-web-framework@0.1.1.0/ErrorPage.bend as ErrorPage\n" ++
+      "import bend-web-framework@0.1.1.0/Html.bend as Html\n" ++
+      "import bend-web-framework@0.1.1.0/Sql.bend as Sql\n" ++
+      "import bend-web-framework@0.1.1.0/Text.bend as Text\n" ++
       "\n" ++
-      "Router.dispatch_with_errors(\n" ++
-      "  ~layout,\n" ++
-      "  ErrorPage.Views{Some{not_found()}, Some{unavailable()}},\n" ++
-      "  GenRoutes.endpoints(), config, request)</code></pre>\n" ++
-      "<p>Passez <code>None{}</code> pour conserver la page intégrée d’un statut. Une page <code>500</code> personnalisée peut renvoyer un document <code>&lt;html&gt;</code> autonome pour rester indépendante du layout.</p>"}},
+      "def layout(body: Html.Html) -&gt; Action.Task&lt;ErrorPage.Error, Html.Html&gt;:\n" ++
+      "  do Action.Task&lt;ErrorPage.Error, Html.Html&gt;:\n" ++
+      "    latest &lt;- sql \"\"\"SELECT title FROM articles ORDER BY created_at DESC, id DESC LIMIT 1\"\"\"\n" ++
+      "    title : String = Text.value_or(latest, \"Journal\")\n" ++
+      "    return &lt;section&gt;&lt;header&gt;{title}&lt;/header&gt;{body}&lt;/section&gt;</code></pre>\n" ++
+      "<p>Une table vide donne <code>None{}</code> et affiche « Journal ». Une panne SQL interrompt la tâche. BWF la journalise et déclenche une 500. Un layout peut aussi renvoyer <code>IO(Html.Html)</code> pour des effets qui produisent directement du HTML.</p>"}},
+    Book.Section{"errors", "Pages d’erreur personnalisées", Html.Trusted{
+      "<p>Définissez ces fonctions pures dans <code>routes/admin/not_found.bend</code> et <code>routes/admin/error.bend</code>, respectivement. Chaque fichier importe <code>Html</code>.</p>\n" ++
+      "<pre><code data-language=\"bend\">def not_found() -&gt; Html.Html:\n" ++
+      "  &lt;h1&gt;Page introuvable&lt;/h1&gt;</code></pre>\n" ++
+      "<pre><code data-language=\"bend\">def error() -&gt; Html.Html:\n" ++
+      "  &lt;h1&gt;Service indisponible&lt;/h1&gt;</code></pre>\n" ++
+      "<p>Pour <code>/admin/unknown</code>, BWF cherche une 404 dans le dossier reconnu le plus proche, puis chez ses parents. La page hérite des layouts du dossier qui fournit la vue. Si le layout d’administration échoue, la recherche de la 500 commence chez son parent pour éviter de le relancer. Une panne du layout racine déclenche la 500 autonome de BWF.</p>\n" ++
+      "<p>Les erreurs du framework respectent <code>Accept</code>. Un client qui préfère JSON reçoit <code>statusCode</code> et <code>message</code>. Si aucune vue HTML ne convient, BWF fournit une page par défaut aux clients HTML.</p>\n" ++
+      "<h3>Demander la 404 locale depuis une action</h3>\n" ++
+      "<p>Pour une famille de réponses <code>Home</code>, déclarez un statut 404 explicite avec uniquement <code>text/html</code> et sans en-têtes de réponse. Le constructeur généré <code>GenApi.Home404Page{}</code> sélectionne la vue locale. Utilisez <code>GenApi.Home404{view}</code> pour fournir votre propre contenu.</p>"}},
     Book.Section{"troubleshooting", "Dépannage", Html.Trusted{
       "<h3>Accolades littérales dans du texte HTML</h3>\n" ++
       "<p>Comme <code>{...}</code> ouvre une expression Bend, placez le texte contenant des accolades dans une chaîne Bend : <code>{\"{\" ++ \"id\" ++ \"}\"}</code>.</p>\n" ++
@@ -375,7 +441,7 @@ def validation_en() -> Book.Chapter:
     Book.Section{"messages", "Translate typed errors", Html.Trusted{
       "<p>Resolve <code>Accept-Language</code> once in <code>main.bend</code>. The generated locale and message types come from <code>messages.mf2.json</code>. Add each key in every locale with the same typed arguments.</p>\n" ++
       "<pre><code data-language=\"bend\">+locale = I18n.for_request(~GenMessages.Locale, ~GenMessages.locale_from_code, GenMessages.default_locale(), request)\n" ++
-      "routes = GenRoutes.endpoints(locale)</code></pre>\n" ++
+      "GenRoutes.dispatch_with_form_theme(~Config.field_error, locale, config, request)</code></pre>\n" ++
       "<pre><code data-language=\"bend\">def username_message(error: Form.Reason&lt;GenApi.AccountUsernameError, Account.UsernameError&gt;) -&gt; GenMessages.Message:\n  match error:\n    case Form.Broken{Form.Missing{}}: GenMessages.RequiredField{}\n    case Form.Broken{Form.Duplicate{}}: GenMessages.DuplicateField{}\n    case Form.Broken{Form.Malformed{}}: GenMessages.UsernameInvalid{}\n    case Form.Broken{Form.Constraint{GenApi.AccountUsernameMalformed{}}}: GenMessages.UsernameInvalid{}\n    case Form.Broken{Form.Constraint{GenApi.AccountUsernameTooShort{n}}}: GenMessages.TooShort{n}\n    case Form.Broken{Form.Constraint{GenApi.AccountUsernameTooLong{n}}}: GenMessages.TooLong{n}\n    case Form.Denied{Account.InvalidName{}}: GenMessages.UsernameInvalid{}\n    case Form.Denied{Account.Taken{}}: GenMessages.UsernameTaken{}\n    case Form.Denied{Account.CannotCheck{}}: GenMessages.CheckFailed{}</code></pre>\n" ++
       "<p>The HTML view and JSON response use the same mapping. An unknown constructor, a missing translation or an incomplete match fails the build. The JSON code is the catalog key and stays the same across languages.</p>\n" ++
       "<pre><code data-language=\"bend\">def message(issue: GenApi.RegisterIssue&lt;Account.BusinessError&gt;) -&gt; GenMessages.Message:\n  match issue:\n    case GenApi.RegisterUsernameIssue{reason}: username_message(reason)\n    case GenApi.RegisterEmailIssue{reason}: email_message(reason)\n    case GenApi.RegisterPasswordIssue{reason}: password_message(reason)</code></pre>\n" ++
@@ -494,7 +560,7 @@ def validation_fr() -> Book.Chapter:
     Book.Section{"messages", "Traduire les erreurs typées", Html.Trusted{
       "<p>Résolvez <code>Accept-Language</code> une fois dans <code>main.bend</code>. Le catalogue <code>messages.mf2.json</code> fournit les types de langue et de message. Ajoutez chaque clé dans toutes les langues avec les mêmes arguments typés.</p>\n" ++
       "<pre><code data-language=\"bend\">+locale = I18n.for_request(~GenMessages.Locale, ~GenMessages.locale_from_code, GenMessages.default_locale(), request)\n" ++
-      "routes = GenRoutes.endpoints(locale)</code></pre>\n" ++
+      "GenRoutes.dispatch_with_form_theme(~Config.field_error, locale, config, request)</code></pre>\n" ++
       "<pre><code data-language=\"bend\">def username_message(error: Form.Reason&lt;GenApi.AccountUsernameError, Account.UsernameError&gt;) -&gt; GenMessages.Message:\n  match error:\n    case Form.Broken{Form.Missing{}}: GenMessages.RequiredField{}\n    case Form.Broken{Form.Duplicate{}}: GenMessages.DuplicateField{}\n    case Form.Broken{Form.Malformed{}}: GenMessages.UsernameInvalid{}\n    case Form.Broken{Form.Constraint{GenApi.AccountUsernameMalformed{}}}: GenMessages.UsernameInvalid{}\n    case Form.Broken{Form.Constraint{GenApi.AccountUsernameTooShort{n}}}: GenMessages.TooShort{n}\n    case Form.Broken{Form.Constraint{GenApi.AccountUsernameTooLong{n}}}: GenMessages.TooLong{n}\n    case Form.Denied{Account.InvalidName{}}: GenMessages.UsernameInvalid{}\n    case Form.Denied{Account.Taken{}}: GenMessages.UsernameTaken{}\n    case Form.Denied{Account.CannotCheck{}}: GenMessages.CheckFailed{}</code></pre>\n" ++
       "<p>Le HTML et le JSON partagent la même correspondance. Un constructeur inconnu, une traduction absente ou un motif oublié font échouer la compilation. Le code JSON reprend la clé du catalogue et reste identique dans toutes les langues.</p>\n" ++
       "<pre><code data-language=\"bend\">def message(issue: GenApi.RegisterIssue&lt;Account.BusinessError&gt;) -&gt; GenMessages.Message:\n  match issue:\n    case GenApi.RegisterUsernameIssue{reason}: username_message(reason)\n    case GenApi.RegisterEmailIssue{reason}: email_message(reason)\n    case GenApi.RegisterPasswordIssue{reason}: password_message(reason)</code></pre>\n" ++
