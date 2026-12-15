@@ -1,4 +1,4 @@
-import {layoutKeys, editing} from './bwf-layout.mjs';
+import {layoutKeys, updateElement} from './bwf-layout.mjs';
 import morphdom from './morphdom.mjs';
 
 const scopes = new Map();
@@ -47,7 +47,7 @@ function patch(scope, html) {
   morphdom(target, next, {
     getNodeKey,
     onBeforeElUpdated(from, to) {
-      if (editing(from) || from.isEqualNode(to)) return false;
+      if (from.isEqualNode(to) || !updateElement(from, to, Boolean(getNodeKey))) return false;
       // A nested subscription owns its rendered content while its source is stable.
       const nested = scopes.get(from);
       if (from !== target && nested?.kind === 'outer' && from.id === to.id) return false;

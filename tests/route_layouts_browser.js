@@ -15,6 +15,7 @@ async page => {
       <section data-bwf-layout="projects">
         ${name === 'next' ? '<nav>New data before the layout</nav>' : ''}
         <nav data-bwf-layout="project/${project}">
+        <details><summary>Menu</summary><span>${name}</span></details>
         <input id="filter"><output>${name}</output>
         <main data-bwf-page><input id="draft"><a href="/layouts/next">Next</a>
           <a href="/layouts/other">Other</a><a href="/layouts/legacy-two">Legacy</a><a href="/layouts/live-two">Live</a>
@@ -24,6 +25,7 @@ async page => {
           <form action="/layouts/logout" method="post"><button>Logout</button></form></main>
       </nav></section>
     </body></html>`;
+  const openMenu = () => page.evaluate(() => document.querySelector('details[open] span')?.textContent);
   const requests = [];
   let nextRoot = 'app';
   await page.route(origin + '/layouts/**', route => {
@@ -50,6 +52,7 @@ async page => {
 
   await page.goto(origin + '/layouts/first');
   const nav = await page.locator('nav[data-bwf-layout]').elementHandle();
+  await page.click('summary');
   await page.fill('#global', 'shared');
   await page.fill('#filter', 'search');
   await page.fill('#draft', 'private');
@@ -65,6 +68,7 @@ async page => {
   check(await nav.evaluate(node => node === document.querySelector('nav[data-bwf-layout]')), 'Replaced common layout');
   check(await page.inputValue('#global') === 'shared' && await page.inputValue('#filter') === 'search',
     'Lost layout inputs');
+  check(await openMenu() === 'next', 'Navigation lost menu state or content');
   check(await page.inputValue('#draft') === '', 'Leaked previous page input');
   check(await page.textContent('output') === 'next' && await page.title() === 'next', 'Stale layout data');
 
@@ -84,6 +88,7 @@ async page => {
   const section = await page.locator('section').elementHandle();
   await page.click('text=Other');
   await page.waitForURL(origin + '/layouts/other');
+  check(!await page.locator('details').evaluate(node => node.open), 'Navigation reused menu across projects');
   check(await section.evaluate(node => node.isConnected), 'Replaced parent on parameter change');
   check(await nav.evaluate(node => !node.isConnected) && await page.inputValue('#filter') === '',
     'Reused child or its keyed input across a parameter change');
@@ -119,14 +124,17 @@ async page => {
   for (let i = 0; i < 100 && !refresh; i++) await page.waitForTimeout(20);
   check(refresh, 'Live navigation lost subscription');
   const liveNav = await page.locator('nav[data-bwf-layout]').elementHandle();
+  await page.click('summary');
   await page.fill('#filter', 'local');
   await page.fill('#draft', 'draft');
   refresh(render('live-update'));
   await page.waitForFunction(() => document.title === 'live-update');
+  check(await openMenu() === 'live-update', 'Live update lost menu state or content');
   check(await liveNav.evaluate(node => node.isConnected) && await page.inputValue('#filter') === 'local' &&
     await page.inputValue('#draft') === 'draft', 'Live update lost drafts');
   refresh(render('live-other', 'b'));
   await page.waitForFunction(() => document.title === 'live-other');
+  check(!await page.locator('details').evaluate(node => node.open), 'Live update reused menu across projects');
   check(await liveNav.evaluate(node => !node.isConnected) && await page.inputValue('#filter') === '',
     'Live update leaked state across project identities');
 

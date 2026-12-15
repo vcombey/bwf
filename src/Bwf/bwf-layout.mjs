@@ -19,7 +19,15 @@ export function layoutKeys(current, next) {
   return node => keys.get(node);
 }
 
-export function editing(el) {
+// Keep local disclosure state while still updating the menu contents.
+export function updateElement(from, to, inLayout = true) {
+  if (inLayout && from instanceof HTMLDetailsElement && !from.closest('[data-bwf-page]')) {
+    to.toggleAttribute('open', from.open);
+  }
+  return !editing(from);
+}
+
+function editing(el) {
   if (el instanceof HTMLInputElement) {
     if (el.type === 'hidden') return false;
     if (el.type === 'file') return true;

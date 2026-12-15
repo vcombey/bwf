@@ -1,4 +1,4 @@
-import {layoutKeys, editing} from './bwf-layout.mjs';
+import {layoutKeys, updateElement} from './bwf-layout.mjs';
 import morphdom from './morphdom.mjs';
 
 const textInputTypes = new Set(['text', 'search', 'email', 'tel', 'url', 'password']);
@@ -172,7 +172,7 @@ function installLayouts() {
       morphdom(target, body, {
         childrenOnly: true,
         getNodeKey: layoutKeys(target, body),
-        onBeforeElUpdated(from) { return !editing(from); },
+        onBeforeElUpdated: updateElement,
       });
       return [target];
     },
