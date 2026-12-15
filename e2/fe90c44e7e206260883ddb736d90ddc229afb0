@@ -1,0 +1,53 @@
+docs/controller.md
+  s_cba24217a714be::t_e68f8e004c2fb4 163
+examples/canonical/LAWS.bend
+  s_cba24217a714be::t_9a165b86a17c1f 18
+examples/canonical/README.md
+  s_cba24217a714be::t_02fc76b742e486 48-50
+examples/canonical/routes/article/_slug/get.bend
+  s_cba24217a714be::t_409c02b36e0d7c 16
+examples/canonical/routes/get.bend
+  s_cba24217a714be::t_5587f2d8017453 13
+examples/canonical/routes/profile/_username/get.bend
+  s_cba24217a714be::t_46307fe25e43a6 14
+examples/canonical/tailwind/journal.css
+  s_cba24217a714be::t_ff19e8d155ae2f 4
+guide/Chapters/CoreConcepts.bend
+  s_cba24217a714be::t_2c3fa59d7414f8 401,454,498,551
+guide/Chapters/Frontend.bend
+  s_cba24217a714be::t_45bfd29e00f6e8 354,357,389,392
+guide/Chapters/GettingStarted.bend
+  s_cba24217a714be::t_6a0e80902d4c8a 118-119,186-187
+guide/Chapters/JournalTutorial.bend
+  s_cba24217a714be::t_6501c1f4f072dc 28-29,195,387-388,554
+guide/export-journal.mjs
+  s_cba24217a714be::t_d651071966d6b5 27
+scripts/DevWatch/Snapshot.bend
+  s_cba24217a714be::t_38e33ec0fd1b6e 30
+scripts/dev_inputs.ts
+  s_cba24217a714be::t_e954fff195be33 284,302
+scripts/dev_stage.ts
+  s_cba24217a714be::t_916fdff36f7cde 21
+tests/DevReload/Main.bend
+  s_cba24217a714be::t_2af94471ed2cff 88
+static/singularity/explorer.mjs
+  s_cba24217a714be::t_eff5d09321c9b9 156-159
+tests/guide_explorer_browser.js
+  s_cba24217a714be::t_0ed3fd66af26b7 25-28
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e2fe90c44e7e206260883ddb736d90ddc229afb0",
+  "prompts": {},
+  "sessions": {
+    "s_cba24217a714be": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27b44-989a-7312-8d73-d3825b97b5f4",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "vcombey <vincent.combey@gmail.com>"
+    }
+  }
+}
