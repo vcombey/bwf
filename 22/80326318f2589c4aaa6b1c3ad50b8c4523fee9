@@ -1,0 +1,55 @@
+examples/canonical/Model/Account/Registration.bend
+  s_020a99d03c1ea9::t_45a738d9edb91c 35
+examples/canonical/routes/article/_slug/comments/_comment/delete.bend
+  s_020a99d03c1ea9::t_91535136cf3b3b 26
+examples/canonical/routes/article/_slug/comments/post.bend
+  s_020a99d03c1ea9::t_f8f653191f6dec 74-75
+examples/canonical/routes/article/_slug/delete.bend
+  s_020a99d03c1ea9::t_d6c56556eb5598 15
+examples/canonical/routes/article/_slug/favorite/delete.bend
+  s_020a99d03c1ea9::t_2860d6975c4f7f 18,21,23
+examples/canonical/routes/article/_slug/favorite/post.bend
+  s_020a99d03c1ea9::t_2f6155d5bf777d 23,25-26,29
+examples/canonical/routes/article/_slug/get.bend
+  s_020a99d03c1ea9::t_7b893d6829fd6b 185-189,208,212,216,220-221,226-227,229-230,242-246
+examples/canonical/routes/articles/post.bend
+  s_020a99d03c1ea9::t_ad91f28dcbadac 44,47,52,54
+examples/canonical/routes/articles/query.bend
+  s_020a99d03c1ea9::t_96ae67d6ee953c 17-19,21,23,25-26
+examples/canonical/routes/editor/_slug/get.bend
+  s_020a99d03c1ea9::t_690a974f9fc023 24-25,29-30,35-36,38-39,41
+examples/canonical/routes/editor/_slug/post.bend
+  s_020a99d03c1ea9::t_e80b757a70d8eb 41,43-44
+examples/canonical/routes/get.bend
+  s_020a99d03c1ea9::t_794a7ae9560bf8 52-58,86,90,93-94,96,100,103-104
+examples/canonical/routes/login/post.bend
+  s_020a99d03c1ea9::t_88db683839cc95 36
+examples/canonical/routes/profile/_username/follow/delete.bend
+  s_020a99d03c1ea9::t_6845deb92a1d8a 18
+examples/canonical/routes/profile/_username/follow/post.bend
+  s_020a99d03c1ea9::t_0517811588e1af 21-22
+examples/canonical/routes/profile/_username/get.bend
+  s_020a99d03c1ea9::t_ed9201f8180135 66,69-71,81,85,88-89,91,96-98,101-102
+examples/canonical/routes/register/post.bend
+  s_020a99d03c1ea9::t_da0d2a318cd21f 32,44-45,47
+examples/canonical/routes/settings/get.bend
+  s_020a99d03c1ea9::t_916608df1ffc84 91-93
+examples/canonical/routes/settings/post.bend
+  s_020a99d03c1ea9::t_a78b589bdb0709 39,41
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "2280326318f2589c4aaa6b1c3ad50b8c4523fee9",
+  "prompts": {},
+  "sessions": {
+    "s_020a99d03c1ea9": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27b08-b13d-70d1-a23a-67d6686b944e",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "vcombey <vincent.combey@gmail.com>"
+    }
+  }
+}
