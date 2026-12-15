@@ -1,0 +1,113 @@
+.github/workflows/cli.yml
+  s_2facb77d9d214f::t_d05edb547fa0ae 1-64
+GLOSSARY.md
+  s_56386e69c17de4::t_61a7e225a4fdd7 127-134,145
+README.md
+  s_2facb77d9d214f::t_8c886dd3a8a51c 16-19,22-24,27-34
+docs/adr/0019-version-de-bwf-par-projet.md
+  s_2facb77d9d214f::t_795ab220a8aab0 1-13
+docs/adr/0020-adresse-de-la-session-de-developpement.md
+  s_2facb77d9d214f::t_e8d75ce150f0f7 1-15
+docs/cli.md
+  s_2facb77d9d214f::t_02105906fc6dc4 1-140
+examples/canonical/.bwf-project
+  s_2facb77d9d214f::t_e812dca3804a61 2
+examples/canonical/README.md
+  s_2facb77d9d214f::t_160b82bae79373 3-5,9,13-20
+guide/Chapters/CoreConcepts.bend
+  s_2facb77d9d214f::t_7d5db1041e51d1 14,40,42-43,58,69,95,97-98,113,121,140,234,244,263,357,390,452,455,488,550,553
+guide/Chapters/CoreViews.bend
+  s_2facb77d9d214f::t_0aa6822634e116 212,282
+guide/Chapters/Frontend.bend
+  s_2facb77d9d214f::t_bf7b781b203b8e 16,93,358,392
+guide/Chapters/GettingStarted.bend
+  s_2facb77d9d214f::t_8d753c691b6fa6 8,10-12,14,23-30,33-34,40,47,49-53,62-69,72-73,79,139-144,203-208
+guide/Chapters/GoingFurtherMore.bend
+  s_2facb77d9d214f::t_90fcb0a801f8d3 35,67,115,165,176-177,179,183-185,189-191,208-209,211,215-217,221-223
+guide/Chapters/GoingFurtherSql.bend
+  s_2facb77d9d214f::t_5dee797464ffbb 15,88,101,174
+guide/Chapters/JournalTutorial.bend
+  s_2facb77d9d214f::t_6d19e61a0656f3 10,12,14-15,18,30,159,384,386,388-389,392,404,533
+guide/Chapters/Production.bend
+  s_2facb77d9d214f::t_d629c6d83d1ed0 13-14,16,21,50-51,53,58,87,120
+scripts/Compiler/Build.bend
+  s_2facb77d9d214f::t_92ac5dd0aa4f9c 89-90,133,135-136
+scripts/DevSession/Main.bend
+  s_2facb77d9d214f::t_a8d927b86c3018 194
+scripts/DevWatch/Main.bend
+  s_2facb77d9d214f::t_90c41c89a1fa78 18-20,142,162-167,179,210
+scripts/DevWatch/server.c
+  s_2facb77d9d214f::t_59ed9f2a12f436 2-4,14-58,99,127
+scripts/Driver/Options.bend
+  s_2facb77d9d214f::t_290a76bdb4e355 9-11
+scripts/JsBuild/Main.bend
+  s_2facb77d9d214f::t_dff1ba39d7915e 66-67,79-97
+scripts/Tooling/Checker.bend
+  s_2facb77d9d214f::t_a0b53b47fee045 6,13-19
+scripts/bend-tool
+  s_2facb77d9d214f::t_969e8f47501a48 8-17
+scripts/bwf
+  s_2facb77d9d214f::t_275d6453fcbff6 12-18,20,24-54,56-105
+scripts/bwf-dev
+  s_2facb77d9d214f::t_6a8d638de3516a 23-34
+scripts/bwf-preflight
+  s_2facb77d9d214f::t_46cda105182094 57,76,79,82-84
+scripts/bwf-project-root
+  s_2facb77d9d214f::t_dde060b2309e23 1,5
+scripts/dev-bend.mjs
+  s_2facb77d9d214f::t_b6868de6d54e38 1-64
+scripts/install
+  s_2facb77d9d214f::t_8cff22f6082e2b 1-82
+scripts/launcher.c
+  s_2facb77d9d214f::t_deb4b9e3307498 1-22
+scripts/manage.mjs
+  s_2facb77d9d214f::t_9137be3341ae92 1-133
+scripts/new-project.mjs
+  s_2facb77d9d214f::t_9e3918a7c79353 32
+scripts/release.py
+  s_2facb77d9d214f::t_7faaaeb8216295 1-113
+scripts/setup
+  s_2facb77d9d214f::t_d67dc75bb2b968 1-7
+scripts/terminal.mjs
+  s_2facb77d9d214f::t_bd59f54ffe4d29 1-52
+templates/application/.bwf-project
+  s_2facb77d9d214f::t_f489b8bbfb4ee2 3
+templates/application/Env.bend
+  s_2facb77d9d214f::t_7ef74b889935c1 1-51
+templates/application/README.md
+  s_2facb77d9d214f::t_031b9da2e4cbf6 3,6,9-11,13-15,17-20,22-25
+templates/application/main.bend
+  s_2facb77d9d214f::t_d8d3f8da4eb162 12,31-33
+templates/application/tests/main.bend
+  s_2facb77d9d214f::t_99f785eceafeae 1-12
+tests/DevReload/Bench.bend
+  s_2facb77d9d214f::t_a63cfc4072a305 72,84
+tests/cli.py
+  s_2facb77d9d214f::t_e9c68ca81c190c 1-174
+scripts/homebrew.py
+  s_2facb77d9d214f::t_a920d0fae67dfd 1-32
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "79225af8b797eb03073d9eade3adc4b416217de0",
+  "prompts": {},
+  "sessions": {
+    "s_2facb77d9d214f": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a273ab-7c67-7480-8807-92bfc9419da4",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "vcombey <vincent.combey@gmail.com>"
+    },
+    "s_56386e69c17de4": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2742e-6eab-7853-a941-4a694bb5e4aa",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "vcombey <vincent.combey@gmail.com>"
+    }
+  }
+}
