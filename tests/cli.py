@@ -75,16 +75,19 @@ def exercise(tmp):
         assert 'Offline' in invoke(one, '--version', ok=False)
         (one/'.bwf-project').write_bytes(before)
     # Unversioned starter. Preview must leave the old files byte-identical.
-    main = one/'routes/layout.bend'
+    main, layout = one/'main.bend', one/'routes/layout.bend'
     (one/'.bwf-project').write_text('database=optional\n')
     original = main.read_text()
-    legacy = original.replace('bend-web-framework@0.1.1.0/Html.bend','Bwf.Html').replace('{@Htmx.assets()}', '{Htmx.assets()}')
+    legacy = original.replace('bend-web-framework@0.1.1.0/Controller.bend','Bwf.Controller')
+    document = layout.read_text()
+    old_document = document.replace('bend-web-framework@0.1.1.0/Html.bend','Bwf.Html').replace('{@Htmx.assets()}', '{Htmx.assets()}')
+    layout.write_text(old_document)
     main.write_text(legacy)
     assert 'migrate-project' in invoke(one, 'dev', ok=False)
     assert 'Preview only' in invoke(one,'migrate-project')
-    assert main.read_text() == legacy
+    assert main.read_text() == legacy and layout.read_text() == old_document
     invoke(one, 'migrate-project', '--apply')
-    assert main.read_text() == original
+    assert main.read_text() == original and layout.read_text() == document
     invoke(one,'check')
     assert 'PASS layout' in invoke(one,'test')
     invoke(one,'build','--target','js')
