@@ -153,8 +153,9 @@ HTML result in markup. The view compiler infers return types from local sources.
 Run `python3 scripts/bendhub.py` from the repository root to prepare a flat
 package, print its hash and check C and JavaScript emission. Only the release
 step flattens the module tree. The application compiler passes package imports
-directly to Bend. The release includes the MIT license and the effects referenced
-by the library. It excludes the CLI, browser assets and application code.
+directly to Bend except for the session modules described below. The release
+includes the MIT license and the effects referenced by the library. It excludes
+the CLI, browser assets and application code.
 
 Use `--install .bwf/bend-lib` for an offline preview by hash. A local change to
 `libs/` or `src/Bwf/` does not change a published version. To cut a new release,
@@ -170,6 +171,20 @@ the build. Bend verifies every file before populating its package cache.
 The compiler launcher defaults to `BUN_CONFIG_MAX_HTTP_REQUESTS=8` for the first download
 and honors an existing value. Use the same setting with standalone Bend if
 a connection stalls while fetching the package.
+
+### Session identity
+
+When an application imports session APIs and has migrations, BWF checks the
+migrated schema even if the entry has no SQL block. A validated single-column
+UUID foreign key from `bwf_sessions.user_id` to one table selects the same
+`Sql.Id<table>` as TypedSQL. Without a unique target, the ID stays a `String`.
+Pass the typed ID directly to `Contract.SignIn`. Remove any manual `Sql.Id`
+construction around the value read from `Controller.SignedIn`.
+
+BWF generates the key codec and stages the dependent framework modules under
+`BwfSession/` in the isolated build tree. Both the router and the application
+use these modules. The package cache and the imports saved in `Gen/` stay
+portable. Use `bwf check` to check against the application's migrations.
 
 ### Development typechecking
 

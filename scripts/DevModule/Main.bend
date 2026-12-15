@@ -4,6 +4,7 @@ import ../HtmlSyntax/Imports.bend as Imports
 import ../HtmlSyntax/Project.bend as Html
 import ../HtmlSyntax/Render.bend as R
 import ../Stage/Main.bend as Stage
+import ../Stage/Session.bend as Session
 import ../Stage/Sources.bend as S
 import ../SqlSyntax/Declarations.bend as D
 import ../SqlSyntax/Graph.bend as G
@@ -77,7 +78,8 @@ def prepare(+input: Json.Json, +path: String, +root: String, +source: String) ->
     body : String <- Lex.select(IO(String),Doc.exists(imported),_ =>
       render(path,source,Imports.fields(aliases),forms,imported,root),_ => do IO<String>: return source)
     code : String <- Stage.bend_urls(root,path,body,aliases,forms,False{})
-    adapted : String <- Source.adapted(path,String.join(S.lines(String.lines(code)),"\n"),modules)
+    prefix : String = Doc.text(Doc.get(input,"sessionPrefix"))
+    adapted : String <- Source.adapted(path,Session.specialize(String.join(S.lines(String.lines(code)),"\n"),prefix),modules)
     Host.write(Doc.text(Doc.get(input,"output")),adapted)
 
 def refresh(file: String) -> IO(Unit):

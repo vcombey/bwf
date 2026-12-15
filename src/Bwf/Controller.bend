@@ -21,7 +21,7 @@ type Context is Data:
   Context{config: Config, session: Session.Session}
 
 type SignedIn is Data:
-  SignedIn{database: String, user_id: String, session: Session.Session}
+  SignedIn{database: String, user_id: Session.UserId, session: Session.Session}
 
 type Response is Data:
   Page{body: Html.Html, headers: List<&2, Text.Field>, csrf: Maybe<&2, String>}
@@ -199,7 +199,7 @@ def signed_in_database(context: SignedIn) -> String:
   SignedIn{db, user, session} = context
   db
 
-def signed_in_user(context: SignedIn) -> String:
+def signed_in_user(context: SignedIn) -> Session.UserId:
   SignedIn{db, user, session} = context
   user
 
@@ -269,7 +269,7 @@ def existing_session(+config: Config, request: Http.Request, missing: Response, 
     result : Result<&2, &2, String, Maybe<&2, Session.Session>> <- Session.load(database(config), request)
     existing_loaded(result, config, missing, next)
 
-def identified(user: Maybe<&2, String>, config: Config, session: Session.Session, next: SignedIn -> IO(Response)) -> IO(Response):
+def identified(user: Maybe<&2, Session.UserId>, config: Config, session: Session.Session, next: SignedIn -> IO(Response)) -> IO(Response):
   match user:
     case None{}:
       do IO<Response>:
@@ -309,7 +309,7 @@ def signed_in(result: Result<&2, &2, String, Session.Session>, secure: Bool, res
     case Done{+rotated}:
       with_header(Session.cookie_header(rotated, secure), with_csrf(Some{Session.csrf_token(rotated)}, response))
 
-def sign_in(context: Context, user_id: String, response: Response) -> IO(Response):
+def sign_in(context: Context, user_id: Session.UserId, response: Response) -> IO(Response):
   Context{+config, session} = context
   do IO<Response>:
     result : Result<&2, &2, String, Session.Session> <- Auth.login(database(config), session, user_id)

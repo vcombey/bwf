@@ -13,7 +13,7 @@ import ./Session.bend as Session
 # A redirect takes a GET destination. Session changes are applied by the framework.
 type Redirect<-D: Data> is Data:
   To{destination: D}
-  SignIn{context: Controller.Context, user: String, destination: D}
+  SignIn{context: Controller.Context, user: Session.UserId, destination: D}
   SignOut{context: Controller.Context, destination: D}
 
 def redirect(~D: Data, ~location: D -> String, value: Redirect<D>) -> IO(Controller.Response):
@@ -96,7 +96,7 @@ def decoded(~A: Data, result: Result<&2, &2, String, A>, status: U32, next: A ->
         return Controller.text(status, reason)
 
 type Visitor is Data:
-  Visitor{config: Controller.Config, user: Maybe<&2, String>}
+  Visitor{config: Controller.Config, user: Maybe<&2, Session.UserId>}
 
 def visitor(context: Controller.Context) -> Visitor:
   Controller.Context{config, session} = context

@@ -3,9 +3,13 @@ import ../../libs/sql/Sql.bend as Sql
 import ../../libs/http/Text.bend as Text
 import ../../libs/http/Http.bend as Http
 import ./Cookie.bend as Cookie
+import ./SessionKey.bend as Key
+
+def UserId() -> Data:
+  Key.Id
 
 type Session is Data:
-  Session{token: String, csrf: String, user: Maybe<&2, String>}
+  Session{token: String, csrf: String, user: Maybe<&2, UserId>}
 
 # Eight independently sampled words; separators make the encoding injective.
 def random_token(fuel: Nat) -> IO(String):
@@ -39,7 +43,7 @@ def loaded(result: Result<&2, &2, String, Sql.Rows>) -> Result<&2, &2, String, M
   match result:
     case Fail{e}: Fail{e}
     case Done{Nil{}}: Done{None{}}
-    case Done{[ [Some{token}, Some{csrf}, user] ]}: Done{Some{Session{token, csrf, user}}}
+    case Done{[ [Some{token}, Some{csrf}, user] ]}: Done{Some{Session{token, csrf, Maybe.map(&2, String, UserId, Key.decode, user)}}}
     case Done{_}: Fail{"Invalid session row"}
 
 def load_token(database: String, token: Maybe<&2, String>) -> IO(Result<&2, &2, String, Maybe<&2, Session>>):
@@ -80,7 +84,7 @@ def csrf_token(session: Session) -> String:
   Session{token, csrf, user} = session
   csrf
 
-def user_id(session: Session) -> Maybe<&2, String>:
+def user_id(session: Session) -> Maybe<&2, UserId>:
   Session{token, csrf, user} = session
   user
 

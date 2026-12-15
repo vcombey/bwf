@@ -6,6 +6,7 @@ import ../Stage/Sources.bend as S
 import ../OpenApi/Imports.bend as ApiImports
 import ../Tooling/Document.bend as Doc
 import ../Tooling/Host.bend as Host
+import ../Tooling/Project.bend as Project
 import ../Tooling/Paths.bend as Paths
 import ../Tooling/Syntax.bend as Lex
 import ../../libs/http/Text.bend as Text
@@ -68,8 +69,36 @@ def plan(+root: String, +entry: String, +dir: String, +scratch: String, +modern:
       JF.write(scratch ++ "/contracts",Json.Obj{contracts(original,libs)})
       IO.print(Result.default(&2,&2,String,String,Json.render(Json.Arr{[Json.Str{S.output(S.staged(dir,base,entry))},Json.Boolean{db},Json.Boolean{api}]}),"")))
 
+def session_import(paths: List<&2,String>) -> Bool:
+  match paths:
+    case Nil{}: False{}
+    case +path <> rest:
+      (String.starts_with(path,"bend-web-framework@0.1.1.0/") &&
+        List.contains(~String,~String.eq,["Session.bend","Controller.bend","Contract.bend","Auth.bend"],Paths.basename(path))) ||
+        session_import(rest)
+
+# A controller can read its session without containing a single SQL block.
+# Only consult PostgreSQL for such entries when the application has migrations.
+def sessions(nodes: List<&2,G.Node>) -> Bool:
+  match nodes:
+    case Nil{}: False{}
+    case G.Node{_,_,_,_,G.Imports{_,aliases}} <> rest:
+      session_import(Views.imports(aliases)) || sessions(rest)
+
+def sql_file(name: String) -> Bool:
+  String.ends_with(name,".sql")
+
+def database(+root: String, +nodes: List<&2,G.Node>, features: Uses) -> IO(Uses):
+  Uses{+db,+api,+generated} = features
+  Lex.select(IO(Uses), db || Bool.not(sessions(nodes)), _ => do IO<Uses>: return Uses{db,api,generated}, _ =>
+    do IO<Uses>:
+      dir : String <- Project.migrations(root)
+      entries : List<&2,String> <- Host.directory_names(dir)
+      return Uses{List.any(~&2,~String,~sql_file,entries),api,generated})
+
 def run(+root: String, entry: String, dir: String, scratch: String, modern: String, store: String) -> IO(Unit):
   do IO<Unit>:
     +path : String <- Host.canonical_path(entry)
     +nodes : List<&2,G.Node> <- G.walk_with([path],[],[],root)
-    plan(root,path,dir,scratch,String.eq(modern,"modern"),store,nodes,uses(nodes,False{},False{},False{}))
+    features : Uses <- database(root,nodes,uses(nodes,False{},False{},False{}))
+    plan(root,path,dir,scratch,String.eq(modern,"modern"),store,nodes,features)

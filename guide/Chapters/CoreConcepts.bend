@@ -405,14 +405,13 @@ def controllers_en() -> Book.Chapter:
       "<p>The first parameter of an action is determined by <code>x-bwf-access</code> in <code>openapi.yaml</code>:</p>\n" ++
       "<table><thead><tr><th scope=\"col\"><code>x-bwf-access</code></th><th scope=\"col\">First argument</th><th scope=\"col\">Behavior</th></tr></thead><tbody>\n" ++
       "<tr><td><code>public</code></td><td><code>Controller.Config</code></td><td>No session or DB lookup; stays reachable even if PostgreSQL is down</td></tr>\n" ++
-      "<tr><td><code>visitor</code></td><td><code>Contract.Visitor</code></td><td>Provides <code>user: Maybe&lt;&amp;2, String&gt;</code> if a valid session cookie is present; does not create a session</td></tr>\n" ++
+      "<tr><td><code>visitor</code></td><td><code>Contract.Visitor</code></td><td>Provides <code>user: Maybe&lt;&amp;2, Sql.Id&lt;&quot;users&quot;&gt;&gt;</code> if a valid session cookie is present; does not create a session</td></tr>\n" ++
       "<tr><td><code>session</code></td><td><code>Controller.Context</code></td><td>Ensures an active session and CSRF token (used for login/register forms)</td></tr>\n" ++
       "<tr><td><code>signed-in</code></td><td><code>Controller.SignedIn</code></td><td>Requires an authenticated user; redirects anonymous requests to <code>login_path</code></td></tr>\n" ++
       "</tbody></table>\n" ++
       "<p>Extract the authenticated user ID from <code>Controller.SignedIn</code>:</p>\n" ++
       "<pre><code data-language=\"bend\">def action(context: Controller.SignedIn, format: Accept.Representation, input: GenApi.ArticleForm) -&gt; IO(GenApi.ArticlePublicationResponse):\n" ++
-      "  Controller.SignedIn{_, raw_user, _} = context\n" ++
-      "  +author = {Sql.Id{raw_user} : Sql.Id&lt;\"users\"&gt;}\n" ++
+      "  Controller.SignedIn{_, author, _} = context\n" ++
       "  # ...</code></pre>"}},
     Book.Section{"task", "Chaining SQL Reads with Action.Task", Html.Trusted{
       "<p>Inside <code>do Action.Task</code>, bind a query directly to use the error responses generated for the operation. This abbreviated HTML handler uses the Journal’s <code>ArticlePage</code> contract.</p>\n" ++
@@ -502,14 +501,13 @@ def controllers_fr() -> Book.Chapter:
       "<p>Le premier argument d’une action dépend de <code>x-bwf-access</code> dans <code>openapi.yaml</code> :</p>\n" ++
       "<table><thead><tr><th scope=\"col\"><code>x-bwf-access</code></th><th scope=\"col\">Premier argument</th><th scope=\"col\">Comportement</th></tr></thead><tbody>\n" ++
       "<tr><td><code>public</code></td><td><code>Controller.Config</code></td><td>Aucun accès session ni base ; reste joignable même si PostgreSQL est arrêté</td></tr>\n" ++
-      "<tr><td><code>visitor</code></td><td><code>Contract.Visitor</code></td><td>Fournit <code>user: Maybe&lt;&amp;2, String&gt;</code> si un cookie valide est présent, sans créer de session</td></tr>\n" ++
+      "<tr><td><code>visitor</code></td><td><code>Contract.Visitor</code></td><td>Fournit <code>user: Maybe&lt;&amp;2, Sql.Id&lt;&quot;users&quot;&gt;&gt;</code> si un cookie valide est présent, sans créer de session</td></tr>\n" ++
       "<tr><td><code>session</code></td><td><code>Controller.Context</code></td><td>Garantit une session active et un jeton CSRF (formulaires connexion/inscription)</td></tr>\n" ++
       "<tr><td><code>signed-in</code></td><td><code>Controller.SignedIn</code></td><td>Exige un utilisateur connecté ; redirige les anonymes vers <code>login_path</code></td></tr>\n" ++
       "</tbody></table>\n" ++
       "<p>Extraire l’identifiant utilisateur depuis <code>Controller.SignedIn</code> :</p>\n" ++
       "<pre><code data-language=\"bend\">def action(context: Controller.SignedIn, format: Accept.Representation, input: GenApi.ArticleForm) -&gt; IO(GenApi.ArticlePublicationResponse):\n" ++
-      "  Controller.SignedIn{_, raw_user, _} = context\n" ++
-      "  +author = {Sql.Id{raw_user} : Sql.Id&lt;\"users\"&gt;}\n" ++
+      "  Controller.SignedIn{_, author, _} = context\n" ++
       "  # ...</code></pre>"}},
     Book.Section{"task", "Enchaîner des lectures SQL avec Action.Task", Html.Trusted{
       "<p>Dans <code>do Action.Task</code>, liez directement le résultat de la requête pour utiliser les réponses d’erreur générées pour l’opération. Cette version courte de la page HTML utilise le contrat <code>ArticlePage</code> du Journal.</p>\n" ++

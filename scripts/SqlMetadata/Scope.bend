@@ -227,4 +227,5 @@ def hint(+expression: String, vars: List<&2,Text.Field>) -> Compile.Hint:
   +tight = compact(kind)
   Compile.Hint{String.starts_with(kind,"List<"), String.starts_with(kind,"Maybe<"),
     String.contains(tight,"List<Maybe<") || String.contains(tight,"List<&2,Maybe<"),
-    String.is_empty(kind) || String.contains(kind,"Id<")}
+    String.is_empty(kind) || String.contains(kind,"Id<") || String.ends_with(tight,".UserId") ||
+      (String.starts_with(tight,"Maybe<") && String.ends_with(tight,".UserId>"))}

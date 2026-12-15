@@ -63,7 +63,9 @@ function capture(request: Request, inputs: Inputs, url: string, api: boolean): S
   for (const [path,old,,,aliases] of rows) {
     if (!path.endsWith(".bend") || blocked.has(path) || !/^(examples\/canonical\/)?routes\//.test(relative(root,path))) continue;
     const imported = views[path]?.[0].functions.filter((n:string) => n.includes("."));
-    candidates.set(path,{root,path,old,aliases,imported,forms});
+    const sessionPrefix = existsSync(join(plan.stage,"BwfSession/SessionKey.bend"))
+      ? relative(dirname(path),join(root,"BwfSession")) + "/" : "";
+    candidates.set(path,{root,path,old,aliases,imported,forms,sessionPrefix});
   }
   if (!candidates.size || changed(inputs,snapshot(request)) !== "") return;
   const tree = new Map(files(plan.stage).map(path => [relative(plan.stage,path),readFileSync(path)]));

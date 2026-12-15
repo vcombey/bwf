@@ -23,7 +23,7 @@ export function toolchains(root: string) {
 export function resolveTools(root: string, tmp: string) {
   let identity = "";
   try {
-    const sources = ["scripts","libs"].flatMap(dir => files(join(root,dir)))
+    const sources = ["scripts","libs","src/Bwf"].flatMap(dir => files(join(root,dir)))
       .filter(path => /\.(bend|c|ts|js|json)$/.test(path));
     identity = [...sources,...toolchains(root)].sort().map(stamp).join("\n");
   } catch { /* Untrackable input. Discard previous results. */ }
