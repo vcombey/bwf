@@ -42,12 +42,22 @@ def error() -> Html.Html:
               schema: {type: string}
             application/json:
               schema: {type: string}
-  /admin/{name}:
-    parameters:
+  /admin/{name}/more:
+    parameters: &memberParameters
       - name: name
         in: path
         required: true
-        schema: {type: string}
+        schema: {$ref: '#/components/schemas/MemberName'}
+    get:
+      operationId: more
+      responses:
+        '200':
+          description: Member details
+          content:
+            text/html:
+              schema: {type: string}
+  /admin/{name}:
+    parameters: *memberParameters
     get:
       operationId: member
       x-bwf-access: public
@@ -62,6 +72,47 @@ def error() -> Html.Html:
           content:
             text/html:
               schema: {type: string}
+""")
+    # Two independent OpenAPI operations can share a folder and use
+    # different codecs. Its menu requires neither parameter.
+    with (app / "openapi.yaml").open("a") as f:
+        for suffix, kind in (("stats", "integer"), ("members", "string")):
+            f.write(f"""
+  /teams/{{id}}/{suffix}:
+    get:
+      operationId: {suffix}
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {{type: {kind}}}
+      responses:
+        '200':
+          description: Page
+          content:
+            text/html:
+              schema: {{type: string}}
+""")
+    with (app / "openapi.yaml").open("a") as f:
+        f.write("""
+components:
+  schemas:
+    MemberName:
+      type: string
+      minLength: 1
+      not:
+        type: string
+        enum: [., ..]
+""")
+    teams = routes / "teams/_id"
+    teams.mkdir(parents=True)
+    (teams / "layout.bend").write_text(IMPORTS + """
+def layout(body: Html.Html) -> Html.Html:
+  <aside>Team menu{body}</aside>
+""")
+    (teams / "not_found.bend").write_text(IMPORTS + """
+def not_found() -> Html.Html:
+  <p>Team missing</p>
 """)
     (routes / "mixed").mkdir()
     (routes / "mixed/get.bend").write_text(IMPORTS + """
@@ -93,14 +144,14 @@ def render(name: String, body: Html.Html) -> Action.Task<ErrorPage.Error, Html.H
     case "fail": Action.Task{do IO<Result<&1, &1, ErrorPage.Error, Html.Html>>: return Fail{ErrorPage.Internal{}}}
     case other: do Action.Task<ErrorPage.Error, Html.Html>: return <main><small>{other}</small>{body}</main>
 
-def layout(name: Api.MemberNameSegment, body: Html.Html) -> Action.Task<ErrorPage.Error, Html.Html>:
-  render(Api.encode_MemberNameSegment(name), body)
+def layout(name: Api.MemberName, body: Html.Html) -> Action.Task<ErrorPage.Error, Html.Html>:
+  render(Api.encode_MemberName(name), body)
 """)
     (member / "not_found.bend").write_text(IMPORTS + """
 import ../../../Gen/Api.bend as Api
 
-def not_found(name: Api.MemberNameSegment) -> Html.Html:
-  <p>Missing {Api.encode_MemberNameSegment(name)}</p>
+def not_found(name: Api.MemberName) -> Html.Html:
+  <p>Missing {Api.encode_MemberName(name)}</p>
 """)
     (member / "get.bend").write_text(IMPORTS + """
 import ../../../Gen/Api.bend as Api
@@ -112,11 +163,13 @@ def respond(name: String) -> IO(Api.MemberResponse):
     case "login": do IO<Api.MemberResponse>: return Api.Member200{<html><body>Login only</body></html>}
     case _: do IO<Api.MemberResponse>: return Api.Member200{<><head><title>Member</title></head><p>Page</p></>}
 
-def action(config: Controller.Config, name: Api.MemberNameSegment) -> IO(Api.MemberResponse):
-  respond(Api.encode_MemberNameSegment(name))
+def action(config: Controller.Config, name: Api.MemberName) -> IO(Api.MemberResponse):
+  respond(Api.encode_MemberName(name))
 """)
     (app / "probe.bend").write_text("""import Base
 import ./main.bend as App
+import ./Gen/Routes.bend as GenRoutes
+import bend-web-framework@0.1.1.0/Router.bend as Router
 import bend-web-framework@0.1.1.0/Controller.bend as Controller
 import bend-web-framework@0.1.1.0/Http.bend as Http
 import bend-web-framework@0.1.1.0/Text.bend as Text
@@ -142,12 +195,29 @@ def main() -> IO(Unit):
     get("/admin/unknown/extra", "application/json")
     get("/mixed", "text/html")
     get("/mixed", "application/json")
+    legacy : Http.Response <- Router.dispatch(~(body => body), GenRoutes.endpoints(), Controller.Config{"", "/", False{}},
+      Http.Request{"GET", "/admin/gone", [], [Text.Field{"Accept", "application/json"}], ""})
+    show(legacy)
+    get("/teams/acme/members/unknown", "text/html")
 """)
     run([BWF, "sync"], cwd=app, env=env, check=True)
-    result = run([BWF, "test", "--entry", "probe.bend", "--target", os.getenv("BWF_TEST_TARGET", "js"),
-                  "--output", "build/probe.js"], cwd=app, env=env, text=True, stdout=-1, check=True)
+    target = os.getenv("BWF_TEST_TARGET", "js")
+
+    def probe():
+        if target == "native":
+            binary = app / "build/probe"
+            run([BWF, "build", "--entry", "probe.bend", "--target", target, "--output", binary],
+                cwd=app, env=env, check=True)
+            command = [binary]
+        else:
+            command = [BWF, "test", "--entry", "probe.bend", "--target", target]
+        return run(command, cwd=app, env=env, text=True, stdout=-1, check=True)
+
+    result = probe()
     lines = [line for line in result.stdout.splitlines() if line.startswith(("200 ", "404 ", "500 "))]
-    home, page, gone, login, fail, missing, global404, json, mixed, api = lines
+    home, page, gone, login, fail, missing, global404, json, mixed, api, legacy, team = lines
+    assert "Team menu" in team and "Team missing" in team and team.startswith("404 "), team
+    assert legacy.startswith("404 <!doctype html>") and "Page not found" in legacy, legacy
     assert "Global missing" in mixed and mixed.startswith("404 ") and api == '404 "missing"'
     assert home.startswith("200 <!doctype html>") and "Shared navigation" in home
     assert page.count("<title>") == 1 and "<title>Member</title>" in page
@@ -159,14 +229,20 @@ def main() -> IO(Unit):
     assert missing.startswith("404 ") and "Missing unknown" in missing and "Admin" in missing
     assert "Global missing" in global404 and "Admin" not in global404
     assert json.startswith('404 {"statusCode":404') and "<html" not in json
-    (routes / "layout.bend").write_text(IMPORTS + """
+    # A database outage while rendering the root must not recurse through
+    # the same layout. Exercise real TypedSQL, without a running app pool.
+    (routes / "layout.bend").write_text(IMPORTS + '''
 import bend-web-framework@0.1.1.0/Action.bend as Action
 import bend-web-framework@0.1.1.0/ErrorPage.bend as ErrorPage
+import bend-web-framework@0.1.1.0/Sql.bend as Sql
 
 def layout(body: Html.Html) -> Action.Task<ErrorPage.Error, Html.Html>:
-  Action.Task{do IO<Result<&1, &1, ErrorPage.Error, Html.Html>>: return Fail{ErrorPage.Internal{}}}
-""")
-    broken = run(result.args, cwd=app, env=env, text=True, stdout=-1, check=True)
+  db : String = "host=127.0.0.1 port=1 dbname=postgres connect_timeout=1"
+  do Action.Task<ErrorPage.Error, Html.Html>:
+    title <- sql(db) """SELECT 'Navigation'::text"""
+    return <nav>{title}{body}</nav>
+''')
+    broken = probe()
     assert "Parent failure" in next(line for line in broken.stdout.splitlines() if line.startswith("500 "))
     (admin / "layout.bend").write_text(IMPORTS + """
 import bend-web-framework@0.1.1.0/Controller.bend as Controller

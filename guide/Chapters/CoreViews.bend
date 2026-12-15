@@ -82,7 +82,7 @@ def views_en() -> Book.Chapter:
       "    &lt;article&gt;&lt;h1&gt;{title}&lt;/h1&gt;&lt;p&gt;{body}&lt;/p&gt;&lt;/article&gt;\n" ++
       "  &lt;/&gt;</code></pre>\n" ++
       "<h3>Bypassing the layout (standalone page)</h3>\n" ++
-      "<p>A page or layout with a single <code>&lt;html&gt;</code> root skips all parent layouts. For example, <code>routes/login/layout.bend</code> can provide its own document. Following a link between different document roots loads a new document. Fragments, JSON responses and redirects bypass layouts entirely.</p>"}},
+      "<p>A page or layout with a single <code>&lt;html&gt;</code> root skips all parent layouts. For example, <code>routes/login/layout.bend</code> can provide its own document. Following a link between different document roots loads a new document. To switch roots after a boosted POST, return a 303 redirect. A direct HTML response keeps the current document’s scripts. Fragments, JSON responses and redirects bypass layouts entirely.</p>"}},
     Book.Section{"layout-sql", "SQL in a layout", Html.Trusted{
       "<p>To show the latest title above the page, return the task directly. The router runs it for you. This example uses the Journal’s <code>articles</code> table.</p>\n" ++
       "<pre><code data-language=\"typedsql\">import Base\n" ++
@@ -194,7 +194,7 @@ def views_fr() -> Book.Chapter:
       "    &lt;article&gt;&lt;h1&gt;{title}&lt;/h1&gt;&lt;p&gt;{body}&lt;/p&gt;&lt;/article&gt;\n" ++
       "  &lt;/&gt;</code></pre>\n" ++
       "<h3>Rendre une page autonome sans layout</h3>\n" ++
-      "<p>Une page ou un layout avec une unique racine <code>&lt;html&gt;</code> ignore les layouts parents. Ainsi, <code>routes/login/layout.bend</code> peut définir son propre document. Un lien entre deux racines différentes charge un nouveau document. Les fragments, les réponses JSON et les redirections évitent tous les layouts.</p>"}},
+      "<p>Une page ou un layout avec une unique racine <code>&lt;html&gt;</code> ignore les layouts parents. Ainsi, <code>routes/login/layout.bend</code> peut définir son propre document. Un lien entre deux racines différentes charge un nouveau document. Pour changer de racine après un POST boosté, renvoyez une redirection 303. Une réponse HTML directe conserve les scripts du document courant. Les fragments, les réponses JSON et les redirections évitent tous les layouts.</p>"}},
     Book.Section{"layout-sql", "Lire des données SQL dans un layout", Html.Trusted{
       "<p>Pour afficher le dernier titre au-dessus de la page, renvoyez directement la tâche. Le routeur l’exécute. Cet exemple utilise la table <code>articles</code> du Journal.</p>\n" ++
       "<pre><code data-language=\"typedsql\">import Base\n" ++

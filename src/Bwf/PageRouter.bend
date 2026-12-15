@@ -14,6 +14,14 @@ import ./Router.bend as Router
 type Scope is Type:
   Scope{pattern: String, build: String -> List<&2, Text.Field> -> Maybe<&1, Layout.Layer>}
 
+def selected(active: Bool, yes: Unit -> Maybe<&1, Layout.Layer>, no: Unit -> Maybe<&1, Layout.Layer>) -> Maybe<&1, Layout.Layer>:
+  match active:
+    case True{}: yes(Unit{})
+    case False{}: no(Unit{})
+
+def choose(actual: String, expected: String, yes: Unit -> Maybe<&1, Layout.Layer>, no: Unit -> Maybe<&1, Layout.Layer>) -> Maybe<&1, Layout.Layer>:
+  selected(String.eq(actual, expected), yes, no)
+
 def signed_in(reader: Maybe<&2, Controller.Context>) -> Maybe<&2, Controller.SignedIn>:
   match reader:
     case Some{Controller.Context{config, Session.Session{token, csrf, Some{+user}}}}:

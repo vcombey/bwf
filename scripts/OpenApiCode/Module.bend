@@ -151,7 +151,14 @@ def bindings(+ops: List<&2, Operation>, title: String, version: String) -> Strin
     case _:
       +handlers = String.join(collect(ops, Handler{}), "\n\n")
       +mount : String = "(~L: Data, ~handler: @+l: L -> @op: Operation -> Handler(op)"
-      "def pass_page(ctx: Maybe<&2, Controller.Context>, wire: Http.Request, call: IO(Controller.Response)) -> IO(Controller.Response):\n  call\n\n" ++
+      # Explicit routers do not run Layout.apply. Materialize the requested
+      # HTML here, before Controller can negotiate it as a framework error.
+      "def explicit_page(response: Controller.Response) -> Controller.Response:\n  match response:\n" ++
+      "    case Controller.WithStatus{status, Controller.FrameworkError{kind, fields, csrf}}:\n" ++
+      "      Controller.WithStatus{status, Controller.Page{ErrorPage.view(ErrorPage.defaults(), kind), fields, csrf}}\n" ++
+      "    case other: other\n\n" ++
+      "def pass_page(ctx: Maybe<&2, Controller.Context>, wire: Http.Request, call: IO(Controller.Response)) -> IO(Controller.Response):\n" ++
+      "  do IO<Controller.Response>:\n    response : Controller.Response <- call\n    return explicit_page(response)\n\n" ++
       "def signed_in_context(config: Controller.Config, user: Controller.SignedIn) -> Controller.Context:\n" ++
       "  Controller.SignedIn{_, _, session} = user\n  Controller.Context{config, session}\n\n" ++
       Text.choose(String,String.contains(handlers,"BoundForm<"),Live.support() ++ "\n\n","") ++ handlers ++ "\n\ntype Operation is Data:\n" ++ String.join(collect(ops, Tag{}), "\n") ++

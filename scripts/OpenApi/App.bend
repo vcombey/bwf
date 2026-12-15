@@ -147,8 +147,8 @@ def verbs(files: List<&2, String>) -> List<&2, String>:
 def targets(items: List<&2, Action>) -> List<&2, Layouts.Target>:
   match items:
     case Nil{}: []
-    case Action{_, name, _, route, file, _, _, _, access} <> rest:
-      Layouts.Target{name, Layouts.pattern(route), file, access} <> targets(rest)
+    case Action{_, name, method, route, file, _, _, _, access} <> rest:
+      Layouts.Target{name, String.to_upper(method), Layouts.pattern(route), file, access} <> targets(rest)
 
 def expected_files(items: List<&2, Action>) -> List<&2, String>:
   match items:
