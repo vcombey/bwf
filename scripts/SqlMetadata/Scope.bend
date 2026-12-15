@@ -56,9 +56,41 @@ def add_unique(vars: List<&2,Text.Field>, +seen: List<&2,String>) -> List<&2,Tex
 def indent(+line: String) -> Nat:
   Nat.sub(String.length(line),String.length(String.trim_start(line)))
 
-def monad_name(pair: String & Lex.Cursor) -> String:
-  (name,end) = pair
-  Text.choose(String,String.starts_with(String.trim_start(Lex.text(end)),"<"),name,"")
+def compact(text: String) -> String:
+  match text:
+    case SNil{}: ""
+    case SCon{+c,+rest}: Lex.select(String,Char.is_space(c), _ => compact(rest), _ => SCon{c,compact(rest)})
+
+type Block is Data:
+  Plain{}
+  Session{key: String}
+  Layout{key: String, action: String, page: String}
+  Action{key: String, api: String, family: String, format: String}
+
+def key(block: Block) -> String:
+  match block:
+    case Session{id}: id
+    case Layout{id,_,_}: id
+    case Action{id,_,_,_}: id
+    case _: ""
+
+def response(reply: String & String, api: String, key: String) -> Block:
+  (+name,+index) = reply
+  family = String.take(name,Nat.sub(String.length(name),8n))
+  format = String.take(index,Nat.sub(String.length(index),1n))
+  Text.choose(Block,String.ends_with(name,"Response"),Action{key,api,family,format},Plain{})
+
+def task(action: String, +reply: String, types: List<&2,Json.Json>, +key: String) -> Block:
+  +api = first(Text.split_first(reply,'.'))
+  Lex.select(Block,String.ends_with(reply,".Error") && Doc.contains(types,reply),_ => Layout{key,action,api},
+    _ => response(Text.split_first(String.drop(reply,1n+String.length(api)),'<'),api,key))
+
+def block(parts: String & String, +types: List<&2,Json.Json>, at: Nat, bound: Bool) -> Block:
+  (+name, args) = parts
+  +id = Nat.show(at)
+  Lex.select(Block,Doc.contains(types,name) && String.ends_with(name,".Session"), _ => Session{id}, _ =>
+    Lex.select(Block,bound && String.ends_with(name,".Task") && Doc.contains(types,name),
+      _ => task(first(Text.split_first(name,'.')),first(Text.split_first(args,',')),types,id),_ => Plain{}))
 
 def monad(text: String, boundary: Bool) -> String:
   match text:
@@ -66,33 +98,34 @@ def monad(text: String, boundary: Bool) -> String:
     case SCon{+c,+tail}:
       +s : String = SCon{c,tail}
       Lex.select(String,boundary && (String.starts_with(s,"do ") || String.starts_with(s,"do\t")),
-        _ => monad_name(Lex.token(Lex.Cursor{String.trim_start(String.drop(s,2n)),0n},Lex.Qualified{})),
-        _ => monad(tail,Char.is_eq(c,' ') || Char.is_eq(c,'=')))
+        _ => compact(String.drop(s,2n)),
+        _ => monad(tail,Bool.not(Lex.in_class(Lex.Qualified{},c))))
 
-def previous(lines: List<&2,String>, +offset: Nat, +depth: Nat, +sessions: List<&2,Json.Json>) -> String:
+def header(+name: String, following: List<&2,String>) -> String:
+  # A do block may wrap between the opening angle and the response type.
+  Lex.select(String,String.contains(name,",") || Bool.not(String.contains(name,".Task")), _ => name,
+    _ => name ++ compact(first(Text.split_first(String.join(following," "),','))))
+
+def previous(lines: List<&2,String>, +offset: Nat, +depth: Nat, +types: List<&2,Json.Json>, +bound: Bool,
+             +following: List<&2,String>) -> Block:
   match lines:
-    case Nil{}: ""
+    case Nil{}: Plain{}
     case +line <> +rest:
       +at = Nat.sub(offset,Nat.add(String.length(line),1n))
       +name = monad(line,True{})
-      Lex.select(String,String.is_empty(String.trim(line)) || Nat.is_ge(indent(line),depth),
-        _ => previous(rest,at,depth,sessions), _ =>
-          Lex.select(String,String.starts_with(line,"def ") || String.starts_with(line,"@unsafe def "), _ => "", _ =>
-            Lex.select(String,String.is_empty(name), _ => previous(rest,at,depth,sessions),
-              _ => Text.choose(String,Doc.contains(sessions,name),Nat.show(at),""))))
+      Lex.select(Block,String.is_empty(String.trim(line)) || Nat.is_ge(indent(line),depth),
+        _ => previous(rest,at,depth,types,bound,line <> following), _ =>
+          Lex.select(Block,String.starts_with(line,"def ") || String.starts_with(line,"@unsafe def "), _ => Plain{}, _ =>
+            Lex.select(Block,String.is_empty(name), _ => previous(rest,at,indent(line),types,bound,line <> following),
+              _ => block(Text.split_first(header(name,following),'<'),types,at,bound))))
 
-def session_lines(reversed: List<&2,String>, +at: Nat, sessions: List<&2,Json.Json>) -> String:
+def lines(reversed: List<&2,String>, at: Nat, types: List<&2,Json.Json>, bound: Bool) -> Block:
   match reversed:
-    case +prefix <> rest: previous(rest,Nat.sub(at,String.length(prefix)),indent(prefix),sessions)
-    case _: ""
+    case +prefix <> rest: previous(rest,Nat.sub(at,String.length(prefix)),indent(prefix),types,bound,[])
+    case _: Plain{}
 
-def session(syntax: String, +at: Nat, sessions: List<&2,Json.Json>) -> String:
-  session_lines(List.reverse(&2,String,String.lines(String.take(syntax,at))),at,sessions)
-
-def compact(text: String) -> String:
-  match text:
-    case SNil{}: ""
-    case SCon{+c,+rest}: Lex.select(String,Char.is_space(c), _ => compact(rest), _ => SCon{c,compact(rest)})
+def enclosing(syntax: String, +at: Nat, types: List<&2,Json.Json>, bound: Bool) -> Block:
+  lines(List.reverse(&2,String,String.lines(String.take(syntax,at))),at,types,bound)
 
 def nullable_value(text: String, boundary: Bool) -> Bool:
   match text:

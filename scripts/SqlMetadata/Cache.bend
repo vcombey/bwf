@@ -50,8 +50,8 @@ def file(ctx: Lower.Context, q: Lower.SourceQuery, directory: String) -> String:
 
 def decode(result: Result<&2,&2,String,Json.Json>, expected: String) -> Maybe<&2,Emit.Code>:
   match result:
-    case Done{Json.Arr{Json.Str{actual} <> Json.Str{source} <> Json.Str{kind} <> Nil{}}}:
-      Text.choose(Maybe<&2,Emit.Code>,String.eq(actual,expected),Some{Emit.Code{source,kind}},None{})
+    case Done{Json.Arr{Json.Str{actual} <> Json.Str{source} <> Json.Str{kind} <> Json.Str{row} <> Nil{}}}:
+      Text.choose(Maybe<&2,Emit.Code>,String.eq(actual,expected),Some{Emit.Code{source,kind,row}},None{})
     case _: None{}
 
 def read(+path: String, expected: String) -> IO(Maybe<&2,Emit.Code>):
@@ -64,10 +64,10 @@ def read(+path: String, expected: String) -> IO(Maybe<&2,Emit.Code>):
 
 def store(result: Compile.ResultOf(Emit.Code), path: String, identity: String) -> IO(Compile.ResultOf(Emit.Code)):
   match result:
-    case Done{Emit.Code{+source,+kind}}:
+    case Done{Emit.Code{+source,+kind,+row}}:
       do IO<Compile.ResultOf(Emit.Code)>:
-        Host.write(path ++ ".used",JsonIO.encode(Json.Arr{[Json.Str{identity},Json.Str{source},Json.Str{kind}]}))
-        return Done{Emit.Code{source,kind}}
+        Host.write(path ++ ".used",JsonIO.encode(Json.Arr{[Json.Str{identity},Json.Str{source},Json.Str{kind},Json.Str{row}]}))
+        return Done{Emit.Code{source,kind,row}}
     case Fail{err}: do IO<Compile.ResultOf(Emit.Code)>: return Fail{err}
 
 def use(previous: Maybe<&2,Emit.Code>, path: String, identity: String,

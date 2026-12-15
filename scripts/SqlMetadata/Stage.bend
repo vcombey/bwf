@@ -17,17 +17,21 @@ def Reply() -> Type:
 def get(+input: Json.Json, name: String) -> String:
   Doc.text(Doc.get(input, name))
 
-def sessions(xs: Fields, +sql: String) -> List<&2, Json.Json>:
+def imported_types(xs: Fields, +root: String) -> List<&2, Json.Json>:
   match xs:
     case Nil{}: []
-    case (alias, Json.Str{+path}) <> rest:
-      +tail = sessions(rest, sql)
-      Text.choose(List<&2, Json.Json>, String.eq(sql, path) || String.eq(path,"bend-web-framework@0.1.1.0/Sql.bend"), Json.Str{alias ++ ".Session"} <> tail, tail)
-    case _ <> rest: sessions(rest, sql)
+    case (+alias, Json.Str{+path}) <> rest:
+      +tail = imported_types(rest, root)
+      +package : String = "bend-web-framework@0.1.1.0/"
+      +kind = Text.choose(String, String.eq(path,root ++ "/libs/sql/Sql.bend") || String.eq(path,package ++ "Sql.bend"), ".Session",
+        Text.choose(String, String.eq(path,root ++ "/src/Bwf/Action.bend") || String.eq(path,package ++ "Action.bend"), ".Task",
+          Text.choose(String, String.eq(path,root ++ "/src/Bwf/ErrorPage.bend") || String.eq(path,package ++ "ErrorPage.bend"), ".Error","")))
+      Text.choose(List<&2, Json.Json>, String.is_empty(kind), tail, Json.Str{alias ++ kind} <> tail)
+    case _ <> rest: imported_types(rest, root)
 
-def session_types(aliases: Json.Json, root: String) -> List<&2, Json.Json>:
+def scope_types(aliases: Json.Json, root: String) -> List<&2, Json.Json>:
   match aliases:
-    case Json.Obj{xs}: sessions(xs, root ++ "/libs/sql/Sql.bend")
+    case Json.Obj{xs}: imported_types(xs, root)
     case _: []
 
 def headers() -> String:
@@ -36,8 +40,8 @@ def headers() -> String:
 
 def context(+data: Json.Json, name: String) -> Lower.Context:
   +syntax = get(data, "syntax")
-  Lower.Context{get(data, "path"), name, get(data, "source"), syntax, D.functions(Lex.Cursor{syntax, 0n}, []),
-    session_types(Doc.get(data, "aliases"), get(data, "root")), Doc.get(data, "projections")}
+  Lower.Context{get(data, "path"), name, get(data, "source"), D.mask(Lex.Cursor{syntax,0n}), D.functions(Lex.Cursor{syntax, 0n}, []),
+    scope_types(Doc.get(data, "aliases"), get(data, "root")), Doc.get(data, "projections")}
 
 def write(output: Reply, target: String) -> IO(Reply):
   match output:

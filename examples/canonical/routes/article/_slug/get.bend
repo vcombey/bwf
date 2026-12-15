@@ -181,12 +181,10 @@ def load(context: Controller.Context, format: Accept.Representation, address: St
 
 def html(context: Controller.Context, +address: String) -> IO(GenApi.ArticlePageResponse<Accept.Html{}>):
   Action.run(GenApi.ArticlePageResponse<Accept.Html{}>, do Action.Task<GenApi.ArticlePageResponse<Accept.Html{}>, GenApi.ArticlePageResponse<Accept.Html{}>>:
-    id : Sql.Id<"articles"> <- GenApi.require_ArticlePage(Accept.Html{}, Sql.Id<"articles">, do IO<Sql.Outcome(Maybe<&2, Sql.Id<"articles">>)>:
-      result <- sql """
-        SELECT id FROM articles WHERE slug = ${address} OR legacy_id = ${address} OR id::text = ${address}
-        ORDER BY (slug = ${address}) DESC LIMIT 1
-      """
-      return result)
+    id <- sql """
+      SELECT id FROM articles WHERE slug = ${address} OR legacy_id = ${address} OR id::text = ${address}
+      ORDER BY (slug = ${address}) DESC LIMIT 1
+    """
     Action.Task{do IO<Result<&1, &1, GenApi.ArticlePageResponse<Accept.Html{}>, GenApi.ArticlePageResponse<Accept.Html{}>>>:
       reply : GenApi.ArticlePageResponse<Accept.Html{}> <- Live.autoRefreshWith(GenApi.ArticlePageResponse<Accept.Html{}>,
         article_filter(address, id), GenApi.ArticlePageUnchanged{}, load(context, Accept.Html{}, address))
