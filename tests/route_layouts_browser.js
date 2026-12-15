@@ -5,6 +5,7 @@ async page => {
   const render = (name, project = 'a', root = 'app') => `<!doctype html>
     <html hx-boost="true" ${root ? 'data-bwf-root="' + root + '"' : ''}><head>
       <title>${name}</title>
+      <script>window.loadedRoot = "${root}"</script>
       <meta name="htmx-config" content='{"historyRestoreAsHxRequest":false,"allowScriptTags":false,"defaultSettleDelay":0}'>
       <script defer src="/static/htmx.min.js"></script>
       <script type="module" src="/static/bwf-htmx.mjs"></script>
@@ -21,6 +22,7 @@ async page => {
           <a href="/layouts/other">Other</a><a href="/layouts/legacy-two">Legacy</a><a href="/layouts/live-two">Live</a>
           <button hx-get="/layouts/other" hx-target="body" hx-swap="none ignoreTitle:true">Check</button>
           <button hx-get="/layouts/login" hx-target="output" hx-select="output" hx-swap="innerHTML ignoreTitle:true">Fragment</button>
+          <a href="/layouts/login">Login</a>
           <form action="/layouts/save" method="post"><button>Save</button></form>
           <form action="/layouts/logout" method="post"><button>Logout</button></form></main>
       </nav></section>
@@ -49,6 +51,12 @@ async page => {
   await page.click('text=Save');
   await page.waitForFunction(() => document.title === 'save');
   check(requests.join(',') === 'POST save xhr', 'Fetched a POST-only route again');
+  check(await page.evaluate(() => window.loadedRoot === 'app' && document.documentElement.dataset.bwfRoot === 'app'),
+    'POST-only response changed the identity of the running document');
+  await page.click('text=Login');
+  await page.waitForURL(origin + '/layouts/login');
+  check(requests.join(',') === 'POST save xhr,GET login xhr,GET login document' &&
+    await page.evaluate(() => window.loadedRoot === 'auth'), 'GET after POST did not load the new root scripts');
 
   await page.goto(origin + '/layouts/first');
   const nav = await page.locator('nav[data-bwf-layout]').elementHandle();

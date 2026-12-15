@@ -183,7 +183,10 @@ else document.addEventListener('DOMContentLoaded', installLayouts, {once: true})
 
 const layoutHead = 'link[rel="stylesheet"], meta[name="description"], meta[name="theme-color"]';
 const csrfMeta = 'meta[name="bwf-csrf"]';
-const rootAttributes = ['lang', 'dir', 'hx-boost', 'data-bwf-root'];
+// The root identifies the scripts loaded by the browser. A POST-only response
+// can update the body, but cannot load a new document without replaying the
+// mutation. Use HX-Location to switch roots immediately via a GET.
+const rootAttributes = ['lang', 'dir', 'hx-boost'];
 const bodyAttributes = ['class', 'hx-history'];
 
 function copyAttributes(current, incoming, attributes) {
@@ -223,7 +226,7 @@ function applyPageLayout(page, fromHistory = false) {
 // Session tokens stay in the live document and never enter this snapshot.
 document.addEventListener('htmx:historyItemCreated', ({detail}) => {
   const snapshot = document.implementation.createHTMLDocument('');
-  copyAttributes(snapshot.documentElement, document.documentElement, rootAttributes);
+  copyAttributes(snapshot.documentElement, document.documentElement, [...rootAttributes, 'data-bwf-root']);
   copyAttributes(snapshot.body, document.body, bodyAttributes);
   snapshot.head.replaceChildren(...Array.from(document.head.querySelectorAll(layoutHead), el => el.cloneNode()));
   detail.item.bwfLayout = snapshot.documentElement.outerHTML;
