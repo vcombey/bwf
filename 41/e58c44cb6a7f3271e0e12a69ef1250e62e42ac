@@ -1,0 +1,69 @@
+examples/canonical/LAWS.bend
+  s_020a99d03c1ea9::t_54d7a865313e31 23
+examples/canonical/Model/Account/Following.bend
+  s_020a99d03c1ea9::t_4d7c0d9ed331cf 17-18
+examples/canonical/Model/Account/Registration.bend
+  s_020a99d03c1ea9::t_56efeecccb2f6a 24,26,32,40-47,49,54,59-60
+examples/canonical/routes/Feed.bend
+  s_020a99d03c1ea9::t_499b0cc9aa49d0 13-24,28-32,34-48,50-60,66-70,72-85,87-99,113-119,149-157
+examples/canonical/routes/article/_slug/comments/_comment/delete.bend
+  s_020a99d03c1ea9::t_8da14b85aac594 25-35
+examples/canonical/routes/article/_slug/comments/post.bend
+  s_020a99d03c1ea9::t_15907ac566b249 38-40,76-85
+examples/canonical/routes/article/_slug/delete.bend
+  s_020a99d03c1ea9::t_fc85c3c6ac924b 15-20
+examples/canonical/routes/article/_slug/favorite/delete.bend
+  s_020a99d03c1ea9::t_6f97278cf808b3 18-43
+examples/canonical/routes/article/_slug/favorite/post.bend
+  s_020a99d03c1ea9::t_ff3bde965f12f6 23-47
+examples/canonical/routes/article/_slug/get.bend
+  s_020a99d03c1ea9::t_16cda3dc53ab15 24-32,39-50,64-70,78-86,89-91,95-97,104-105,119-123,127-133,137,159-161,179-183,185-192,204-217,219-237,240-252,264-275
+examples/canonical/routes/articles/post.bend
+  s_020a99d03c1ea9::t_dde4974df83780 48-60
+examples/canonical/routes/articles/query.bend
+  s_020a99d03c1ea9::t_32cb0525d62ae9 17-28,30-33,35-39
+examples/canonical/routes/editor/_slug/get.bend
+  s_020a99d03c1ea9::t_482cbf9d8bd143 25-48
+examples/canonical/routes/editor/_slug/post.bend
+  s_020a99d03c1ea9::t_5881c74ec9b480 36-47
+examples/canonical/routes/editor/get.bend
+  s_020a99d03c1ea9::t_c4fdf389027908 48,52-58,64-65,69-77,81-92,97-101,106-115,119-121,134-136,139-141,143-145
+examples/canonical/routes/get.bend
+  s_020a99d03c1ea9::t_d44194605aae6b 52-65,86-90,92-110,112-137
+examples/canonical/routes/layout.bend
+  s_020a99d03c1ea9::t_c02387627e861a 18,20-23,27-31,34-47
+examples/canonical/routes/login/get.bend
+  s_020a99d03c1ea9::t_12703efcc203cb 17-28,31-33,35-48,51-53
+examples/canonical/routes/login/post.bend
+  s_020a99d03c1ea9::t_604c0e8ae2364c 36-42
+examples/canonical/routes/profile/_username/follow/delete.bend
+  s_020a99d03c1ea9::t_e8f6e77ad9fed5 18-28
+examples/canonical/routes/profile/_username/follow/post.bend
+  s_020a99d03c1ea9::t_53961fe3bd6446 22-31
+examples/canonical/routes/profile/_username/get.bend
+  s_020a99d03c1ea9::t_6f0b80629c339f 18-20,38-40,62-73,75-80,83-87,89-107,109-135
+examples/canonical/routes/register/get.bend
+  s_020a99d03c1ea9::t_3a6730ffde5fd4 42,55-61,70-76,85-91,96,100-119,122-142,145-147,149-162,166-170
+examples/canonical/routes/register/post.bend
+  s_020a99d03c1ea9::t_156a05e6985deb 13,15,17-18,21,32-39,43,51-57,59,62,64-65
+examples/canonical/routes/settings/get.bend
+  s_020a99d03c1ea9::t_c6ab6ca5f49881 18-23,26-31,34-36,40-45,48-50,52-66,70-72,75-77,91-99
+examples/canonical/routes/settings/post.bend
+  s_020a99d03c1ea9::t_1731481f1e7b5c 29-34,36-50
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "41e58c44cb6a7f3271e0e12a69ef1250e62e42ac",
+  "prompts": {},
+  "sessions": {
+    "s_020a99d03c1ea9": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27b08-b13d-70d1-a23a-67d6686b944e",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "vcombey <vincent.combey@gmail.com>"
+    }
+  }
+}
