@@ -27,7 +27,14 @@ class Output:
 
     def until(self, pattern, timeout=60):
         deadline = time.monotonic() + timeout
-        while pattern.encode() not in self.pending:
+        while True:
+            # A pipe can split a JSON event anywhere and coalesce later events.
+            start = self.pending.find(pattern.encode())
+            if start >= 0:
+                end = self.pending.find(b'\n', start)
+                if end >= 0:
+                    lines, self.pending = self.pending[:end+1], self.pending[end+1:]
+                    return lines.decode()
             remaining = deadline - time.monotonic()
             if remaining <= 0 or not select.select([self.fd], [], [], remaining)[0]:
                 raise AssertionError((pattern, self.pending[-1800:]))
@@ -35,8 +42,6 @@ class Output:
             if not block:
                 raise AssertionError(('server stopped', self.pending[-1800:]))
             self.pending += block
-        lines, self.pending = self.pending, b''
-        return lines.decode()
 
 @contextmanager
 def dev(project, *args, terminal=False, **extra):
