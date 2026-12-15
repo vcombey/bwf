@@ -47,21 +47,37 @@ def toolchains(out):
             os.link(out/'.bwf/toolchains'/BEND/'bin/bend', dest/'bin/bend')
     cache = ROOT/'.bwf/bend-lib'
     marker = Path('names')/PACKAGE
-    if not (cache/marker).exists():
-        subprocess.run([compiler,'templates/application/Env.bend','--check-only'], cwd=ROOT, stdout=sys.stderr,
-                       env=dict(os.environ, BEND_LIB=str(cache), BUN_CONFIG_MAX_HTTP_REQUESTS='8'), check=True)
+    if not (cache/marker).exists() or not (cache/IDENTITY/'Url.bend').exists():
+        for attempt in range(3):
+            result = subprocess.run([compiler,'templates/application/Env.bend','--check-only'], cwd=ROOT,
+                                    env=dict(os.environ, BEND_LIB=str(cache), BUN_CONFIG_MAX_HTTP_REQUESTS='8'),
+                                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+            print(result.stdout, file=sys.stderr)
+            if result.returncode == 0:
+                break
+            if attempt == 2 or 'a file at https://hub.bend-lang.com/' not in result.stdout:
+                result.check_returncode()
+    bundle_package(cache, marker, out/'.bwf/bend-lib')
+
+def bundle_package(cache, marker, dest):
     if (cache/marker).read_text().strip() != IDENTITY:
         raise ValueError('Unexpected BendHub release')
-    manifest = (cache/IDENTITY/'manifest').read_bytes()
+    # Bend checks the manifest but only caches its files. Reconstruct the
+    # publisher's sorted manifest from the actual bytes going into the bundle.
+    source = cache/IDENTITY
+    rows = []
+    for file in sorted(source.rglob('*')):
+        if not file.is_file() or file == source/'manifest':
+            continue
+        path = file.relative_to(source)
+        target = dest/IDENTITY/path
+        copy(file, target)
+        rows.append(f'{hashlib.sha256(target.read_bytes()).hexdigest()} {path}\n')
+    manifest = ''.join(rows).encode()
     if '0x'+hashlib.sha256(manifest).hexdigest()[:32] != IDENTITY:
         raise ValueError('Unexpected BendHub manifest')
-    for row in manifest.decode().splitlines():
-        digest, path = row.split(' ',1)
-        if hashlib.sha256((cache/IDENTITY/path).read_bytes()).hexdigest() != digest:
-            raise ValueError(f'Invalid BendHub file {path}')
-        copy(cache/IDENTITY/path, out/'.bwf/bend-lib'/IDENTITY/path)
-    for file in (marker, Path(IDENTITY)/'manifest'):
-        copy(cache/file, out/'.bwf/bend-lib'/file)
+    (dest/IDENTITY/'manifest').write_bytes(manifest)
+    copy(cache/marker, dest/marker)
 
 def bundle(out):
     if run('bun','--version') != BUN:
