@@ -1,0 +1,25 @@
+src/Bwf/bwf-auto-refresh.mjs
+  s_56386e69c17de4::t_86f209b74f818f 1,50
+src/Bwf/bwf-htmx.mjs
+  s_56386e69c17de4::t_2ea988996528c4 1,175
+src/Bwf/bwf-layout.mjs
+  s_56386e69c17de4::t_ec98ecd46c7bba 22-30
+tests/route_layouts_browser.js
+  s_56386e69c17de4::t_5e9c0684d960fe 18,28,55,71,91,127,132,137
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "e5e05aca4af95577f8250c93f327dda817317b72",
+  "prompts": {},
+  "sessions": {
+    "s_56386e69c17de4": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2742e-6eab-7853-a941-4a694bb5e4aa",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "vcombey <vincent.combey@gmail.com>"
+    }
+  }
+}
