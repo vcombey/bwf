@@ -1,0 +1,65 @@
+docs/controller.md
+  s_8279156a5de3e8::t_17ec94d125d407 23,37,44-45
+examples/canonical/routes/article/_slug/comments/_comment/delete.bend
+  s_8279156a5de3e8::t_b80437f0d9db2a 16,23
+examples/canonical/routes/article/_slug/comments/post.bend
+  s_8279156a5de3e8::t_a782d622408141 61,63,67,73
+examples/canonical/routes/article/_slug/delete.bend
+  s_8279156a5de3e8::t_1667dea9ce2da6 8,12
+examples/canonical/routes/article/_slug/favorite/delete.bend
+  s_8279156a5de3e8::t_4f7ec0a67248a0 10,18
+examples/canonical/routes/article/_slug/favorite/post.bend
+  s_8279156a5de3e8::t_1bb88d839c47e6 15,23
+examples/canonical/routes/article/_slug/get.bend
+  s_8279156a5de3e8::t_582b1180ba9469 234
+examples/canonical/routes/articles/post.bend
+  s_8279156a5de3e8::t_7244d2a9df1aff 38,47
+examples/canonical/routes/editor/_slug/get.bend
+  s_8279156a5de3e8::t_2c264573918bcf 19,26
+examples/canonical/routes/editor/_slug/post.bend
+  s_8279156a5de3e8::t_444411dc7bd3a6 22,34
+examples/canonical/routes/get.bend
+  s_8279156a5de3e8::t_cdb75cdad6597f 108
+examples/canonical/routes/login/post.bend
+  s_8279156a5de3e8::t_bb436eecb4466e 19
+examples/canonical/routes/profile/_username/follow/delete.bend
+  s_8279156a5de3e8::t_fb8219720f5d5d 10,16
+examples/canonical/routes/profile/_username/follow/post.bend
+  s_e1ce72f538072f::t_1d552557cf8305 14
+examples/canonical/routes/profile/_username/get.bend
+  s_8279156a5de3e8::t_e421ac5653df57 106
+examples/canonical/routes/register/post.bend
+  s_8279156a5de3e8::t_e050af2656244d 26
+examples/canonical/routes/settings/get.bend
+  s_8279156a5de3e8::t_4968a3d8fb8b3a 87
+examples/canonical/routes/settings/post.bend
+  s_8279156a5de3e8::t_f10b9c7f1e2744 24
+guide/Chapters/CommonFeatures.bend
+  s_8279156a5de3e8::t_9bfb32c88771be 44-45,93-94,115-116,120,124,148-149,153,157
+guide/Chapters/JournalTutorial.bend
+  s_8279156a5de3e8::t_76b29221544b40 30,258,268,282,296,409,637,647,661,675
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6ef3645baa6ffa9dc17b10a2d2f763f9b50991e7",
+  "prompts": {},
+  "sessions": {
+    "s_8279156a5de3e8": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27b13-44f1-7e91-b7c3-b3891fe4466a",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "vcombey <vincent.combey@gmail.com>"
+    },
+    "s_e1ce72f538072f": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27b5b-b031-75c1-afe4-7f186136da4b",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "vcombey <vincent.combey@gmail.com>"
+    }
+  }
+}
