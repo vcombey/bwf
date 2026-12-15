@@ -81,7 +81,7 @@ def settings_page(profile: GenApi.AccountSettings) -> Html.Html:
 def page(account: Sql.Outcome(Maybe<&2, GenApi.AccountSettings>)) -> GenApi.MemberPageResponse:
   match account:
     case Done{Some{profile}}: GenApi.MemberPage200{settings_page(profile)}
-    case _: GenApi.MemberPage500{"Request failed"}
+    case _: GenApi.MemberPage500{}
 
 def action(context: Controller.SignedIn) -> IO(GenApi.MemberPageResponse):
   Controller.SignedIn{_, raw_user, _} = context

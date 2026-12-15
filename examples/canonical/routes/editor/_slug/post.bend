@@ -3,12 +3,11 @@ import ../../../Gen/Api.bend as GenApi
 import ../../../Gen/Messages.bend as GenMessages
 
 import bend-web-framework@0.1.1.0/Action.bend as Action
-import bend-web-framework@0.1.1.0/Contract.bend as Contract
 import bend-web-framework@0.1.1.0/Controller.bend as Controller
 import bend-web-framework@0.1.1.0/Form.bend as Form
 import bend-web-framework@0.1.1.0/Html.bend as Html
-import bend-web-framework@0.1.1.0/Sql.bend as Sql
 
+import ../../../Model/Account/Identity.bend as Identity
 import ../../../Model/Article/Draft.bend as Draft
 import ../get.bend as Editor
 
@@ -20,19 +19,11 @@ def editor(locale: GenMessages.Locale, slug: GenApi.ArticleSlug, form: GenApi.Up
   GenApi.UpdateArticleView{title, description, body, tags} = form
   Editor.page(locale, Some{slug}, title, description, body, tags)
 
-def article_saved(slug: GenApi.ArticleSlug, updated: Maybe<&2, String>) -> GenApi.ArticleEditResponse:
-  match updated:
-    case None{}: GenApi.ArticleEdit404{"Article not found or not owned by you"}
-    case Some{_}: GenApi.ArticleEdit303{Contract.To{GenApi.target_article(slug)}}
-
-def action(context: Controller.SignedIn, address: GenApi.ArticleSlug, input: GenApi.ArticleForm) -> IO(GenApi.ArticleEditResponse):
-  Controller.SignedIn{_, raw_user, _} = context
+def action(context: Controller.SignedIn, address: GenApi.ArticleSlug, input: GenApi.ArticleForm) -> Action.Task<GenApi.ArticleEditResponse>:
   GenApi.ArticleForm{title, description, body, tags} = input
   +slug = address
-  +author = {Sql.Id{raw_user} : Sql.Id<"users">}
-  -R = GenApi.ArticleEditResponse
-  Action.run(R, do Action.Task<R, R>:
-    updated : Maybe<&2, String> <- Action.attempt(R, Maybe<&2, String>, sql """
+  do Action.Task:
+    _ <- sql """
       UPDATE articles
       SET
         title = ${title},
@@ -42,8 +33,8 @@ def action(context: Controller.SignedIn, address: GenApi.ArticleSlug, input: Gen
         updated_at = now()
       WHERE
         slug = ${slug}
-        AND author_id = ${author}
+        AND author_id = ${Identity.user_id(context)}
       RETURNING
         slug
-    """, GenApi.ArticleEdit500{"Request failed"})
-    return article_saved(slug, updated))
+    """
+    return redirect(url("/article/{slug}"))

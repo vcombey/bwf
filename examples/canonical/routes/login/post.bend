@@ -26,12 +26,12 @@ def verify(context: Controller.Context, password: String, user: Sql.BwfRowPair(S
     ok : Bool <- Auth.verify(password, hash)
     return Done{authenticated(ok, context, id)}}
 
-def action(context: Controller.Context, input: GenApi.Credentials) -> IO(GenApi.LoginResponse):
+def action(context: Controller.Context, input: GenApi.Credentials) -> Action.Task<GenApi.LoginResponse>:
   GenApi.Credentials{address, password} = input
   email = Validation.normalize_email(GenApi.encode_Email(address))
   -R = GenApi.LoginResponse
   -User = Sql.BwfRowPair(Sql.Id<"users">, String)
-  Action.run(R, do Action.Task<R, R>:
+  do Action.Task:
     user : User <- Action.require(R, User, sql """
       SELECT
         id,
@@ -40,5 +40,5 @@ def action(context: Controller.Context, input: GenApi.Credentials) -> IO(GenApi.
         users
       WHERE
         email = ${email}
-    """, invalid_credentials(), GenApi.Login500{"Request failed"})
-    verify(context, GenApi.encode_CredentialsPassword(password), user))
+    """, invalid_credentials(), GenApi.Login500{})
+    verify(context, GenApi.encode_CredentialsPassword(password), user)

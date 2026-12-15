@@ -792,7 +792,17 @@ components:
           schema: {type: string}
     '404':
       description: Not Found
-      content:
+      x-bwf-error-page: true
+      content: &ErrorContent
+        text/html:
+          schema: {type: string}
+        application/json:
+          schema:
+            type: object
+            required: [statusCode, message]
+            properties:
+              statusCode: {type: integer}
+              message: {type: string}
         text/plain:
           schema: {type: string}
     '409':
@@ -807,6 +817,5 @@ components:
           schema: {type: string}
     '500':
       description: Internal Server Error
-      content:
-        text/plain:
-          schema: {type: string}
+      x-bwf-error-page: true
+      content: *ErrorContent

@@ -3,6 +3,7 @@ import ../Tooling/Profile.bend as Profile
 import ../Tooling/Binary.bend as Binary
 import ../Tooling/Hash.bend as Hash
 import ./Sources.bend as S
+import ./Actions.bend as Actions
 import ./Parameters.bend as Parameters
 import ./Projections.bend as Projections
 import ./Dialect.bend as Dialect
@@ -53,16 +54,24 @@ def masked_queries(queries: SqlParser.Queries, source: String, fallback: String)
 def masked_syntax(+source: String, fallback: String) -> String:
   masked_queries(SqlParser.source_scan(source, Lex.Cursor{source, 0n}, []), source, fallback)
 
+def short_task(+imports: Json.Json, root: String, source: String) -> Bool:
+  +action = Doc.text(Doc.get(imports,"Action"))
+  (String.eq(action,root ++ "/src/Bwf/Action.bend") || String.eq(action,"bend-web-framework@0.1.1.0/Action.bend")) &&
+    String.contains(source,"do Action.Task:")
+
 def lower(files: List<&2,S.FileInfo>, +layout: Layout, +sources: Json.Json, +models: Json.Json, +index: Json.Json, pending: Prepared, cache: Projections.Cache) -> Db.Session<Prepared>:
   match files:
     case Nil{}: Db.Session.pure(Prepared,pending)
     case S.FileInfo{_,_,_,Nil{},_} <> rest: lower(rest,layout,sources,models,index,pending,cache)
     case S.FileInfo{+path,text,+syntax,+blocks,+imports} <> rest:
-      Layout{project,dir,base,libs,+generated,_} = layout
+      Layout{+project,dir,base,libs,+generated,forms} = layout
       +parent = Host.parent(S.staged(dir,base,path))
       +found = Json.field(generated,path)
-      +body = Doc.text(Maybe.default(&2,Json.Json,found,Json.Str{text}))
-      +clean = Lex.select(String,Maybe.is_some(&2,Json.Json,found),_ => masked_syntax(body,syntax),_ => syntax)
+      +raw = Doc.text(Maybe.default(&2,Json.Json,found,Json.Str{text}))
+      +mask = Lex.select(String,Maybe.is_some(&2,Json.Json,found),_ => masked_syntax(raw,syntax),_ => syntax)
+      +task = short_task(imports,project,raw)
+      +body = Lex.select(String,task,_ => Actions.lower(raw,mask,HtmlImports.routes(HtmlImports.fields(imports),forms,Json.Null{})),_ => raw)
+      +clean = Lex.select(String,task,_ => masked_syntax(body,mask),_ => mask)
       +prepared = Projections.records(blocks,Projections.Input{clean,imports,sources,models},cache,[])
       request : Json.Json = Json.Obj{[("path",Json.Str{path}),("source",Json.Str{body}),("syntax",Json.Str{clean}),("root",Json.Str{project}),
         ("directory",Json.Str{parent}),("libs",Json.Str{libs}),("projections",Projections.values(prepared)),("parameters",Json.Obj{Parameters.imported(Parameters.entries(imports),index)}),("aliases",imports)]}
@@ -173,8 +182,12 @@ def rewritten_bend(result: Urls.ResultOf(String), +path: String, +code: String, 
         return rewritten
     case Fail{Urls.At{pos, msg}}: url_error(path, code, pos, msg, sql_prefixed)
 
-def bend_urls(+path: String, +code: String, imports: Json.Json, forms: Json.Json, +sql_prefixed: Bool) -> IO(String):
+def bend_urls(root: String, +path: String, +raw: String, +imports: Json.Json, forms: Json.Json, +sql_prefixed: Bool) -> IO(String):
   +routes = HtmlImports.routes(HtmlImports.fields(imports), forms, Json.Null{})
+  # SQL modules were expanded before query inference. The same pass also
+  # serves SQL-free modules during an incremental development rebuild.
+  +code = Lex.select(String,Bool.not(sql_prefixed) && short_task(imports,root,raw),
+    _ => Actions.lower(raw,raw,routes),_ => raw)
   Lex.select(IO(String), String.ends_with(path, ".bend") && Bool.not(Forms.no_routes(routes)),
     _ => rewritten_bend(Urls.rewrite_module(code, routes), path, code, sql_prefixed),
     _ =>
@@ -198,7 +211,7 @@ def write(files: List<&2,S.FileInfo>, +layout: Layout, +lowered: Json.Json, +ass
       do IO<Unit>:
         return Unit{}
     case S.FileInfo{+path,+source,_,_,+imports} <> rest:
-      Layout{root,dir,base,+libs,+generated,+forms} = layout
+      Layout{+root,dir,base,+libs,+generated,+forms} = layout
       +target = S.output(S.staged(dir,base,path))
       +parent = Host.parent(target)
       +sql_file = Json.field(lowered,path)
@@ -206,7 +219,7 @@ def write(files: List<&2,S.FileInfo>, +layout: Layout, +lowered: Json.Json, +ass
         exists : Bool <- Host.is_file(target)
         Lex.select(IO(Unit),exists,_ => IO.die(Unit,1,"Multiple sources produce " ++ S.output(path)),_ => do IO<Unit>: return Unit{})
         +code : String <- Lex.select(IO(String),String.ends_with(path,".css"),_ => stylesheet(asset,path),_ =>
-          bend_urls(path,
+          bend_urls(root,path,
             Doc.text(Maybe.default(&2,Json.Json,sql_file,
               Maybe.default(&2,Json.Json,Json.field(generated,path),Json.Str{source}))),
             imports, forms, Maybe.is_some(&2,Json.Json,sql_file)))

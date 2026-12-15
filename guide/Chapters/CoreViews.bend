@@ -106,6 +106,27 @@ def views_en() -> Book.Chapter:
       "  &lt;h1&gt;Service unavailable&lt;/h1&gt;</code></pre>\n" ++
       "<p>For <code>/admin/unknown</code>, BWF looks for a 404 in the closest recognized folder, then its parents. It uses the layouts of the folder that supplies the view. If the admin layout fails, the 500 search starts in its parent to avoid running it again. If the root layout fails, BWF renders the root error view on its own or uses the built-in 500.</p>\n" ++
       "<p>Framework errors follow <code>Accept</code>. A client that prefers JSON gets <code>statusCode</code> and <code>message</code>. If no matching HTML view is available, BWF supplies a default page for HTML clients.</p>\n" ++
+      "<h3>Negotiating an action error</h3>\n" ++
+      "<p>Add these entries under <code>components.responses</code> and reference them from the operation. BWF checks the three media types and the JSON schema. These 404 and 500 responses accept no custom headers. A failed <code>DELETE</code> can return the local HTML page or the JSON error even when its success response is a 303 redirect.</p>\n" ++
+      "<pre><code data-language=\"yaml\">'404':\n" ++
+      "  description: Not Found\n" ++
+      "  x-bwf-error-page: true\n" ++
+      "  content: &amp;ErrorContent\n" ++
+      "    text/html:\n" ++
+      "      schema: {type: string}\n" ++
+      "    application/json:\n" ++
+      "      schema:\n" ++
+      "        type: object\n" ++
+      "        required: [statusCode, message]\n" ++
+      "        properties:\n" ++
+      "          statusCode: {type: integer}\n" ++
+      "          message: {type: string}\n" ++
+      "    text/plain:\n" ++
+      "      schema: {type: string}\n" ++
+      "'500':\n" ++
+      "  description: Internal Server Error\n" ++
+      "  x-bwf-error-page: true\n" ++
+      "  content: *ErrorContent</code></pre>\n" ++
       "<h3>Requesting the local 404 from an action</h3>\n" ++
       "<p>For a <code>Home</code> response family, declare an exact 404 with only <code>text/html</code> and no response headers. The generated <code>GenApi.Home404Page{}</code> selects the local view. Use <code>GenApi.Home404{view}</code> to supply your own content. If the same 404 also offers JSON, use <code>GenApi.Home404Page{Unit{}}</code> for HTML and provide the typed payload for JSON. Pass any declared headers as the last argument.</p>"}},
     Book.Section{"troubleshooting", "Troubleshooting", Html.Trusted{
@@ -218,6 +239,27 @@ def views_fr() -> Book.Chapter:
       "  &lt;h1&gt;Service indisponible&lt;/h1&gt;</code></pre>\n" ++
       "<p>Pour <code>/admin/unknown</code>, BWF cherche une 404 dans le dossier reconnu le plus proche, puis chez ses parents. La page hérite des layouts du dossier qui fournit la vue. Si le layout d’administration échoue, la recherche de la 500 commence chez son parent pour éviter de le relancer. Si le layout racine échoue, BWF affiche la vue d’erreur racine seule ou sa propre 500.</p>\n" ++
       "<p>Les erreurs du framework respectent <code>Accept</code>. Un client qui préfère JSON reçoit <code>statusCode</code> et <code>message</code>. Si aucune vue HTML ne convient, BWF fournit une page par défaut aux clients HTML.</p>\n" ++
+      "<h3>Négocier le format d’une erreur d’action</h3>\n" ++
+      "<p>Placez ces entrées sous <code>components.responses</code> et référencez-les dans l’opération. BWF vérifie les trois types de contenu et le schéma JSON. Ces réponses 404 et 500 ne prennent aucun en-tête personnalisé. Un <code>DELETE</code> peut renvoyer la page HTML locale ou l’erreur JSON même si son succès est une redirection 303.</p>\n" ++
+      "<pre><code data-language=\"yaml\">'404':\n" ++
+      "  description: Not Found\n" ++
+      "  x-bwf-error-page: true\n" ++
+      "  content: &amp;ErrorContent\n" ++
+      "    text/html:\n" ++
+      "      schema: {type: string}\n" ++
+      "    application/json:\n" ++
+      "      schema:\n" ++
+      "        type: object\n" ++
+      "        required: [statusCode, message]\n" ++
+      "        properties:\n" ++
+      "          statusCode: {type: integer}\n" ++
+      "          message: {type: string}\n" ++
+      "    text/plain:\n" ++
+      "      schema: {type: string}\n" ++
+      "'500':\n" ++
+      "  description: Internal Server Error\n" ++
+      "  x-bwf-error-page: true\n" ++
+      "  content: *ErrorContent</code></pre>\n" ++
       "<h3>Demander la 404 locale depuis une action</h3>\n" ++
       "<p>Pour une famille de réponses <code>Home</code>, déclarez un statut 404 explicite avec uniquement <code>text/html</code> et sans en-têtes de réponse. Le constructeur généré <code>GenApi.Home404Page{}</code> sélectionne la vue locale. Utilisez <code>GenApi.Home404{view}</code> pour fournir votre propre contenu. Si la 404 propose aussi JSON, utilisez <code>GenApi.Home404Page{Unit{}}</code> pour le HTML et fournissez la valeur typée pour JSON. Passez les éventuels en-têtes déclarés en dernier argument.</p>"}},
     Book.Section{"troubleshooting", "Dépannage", Html.Trusted{

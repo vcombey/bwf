@@ -31,6 +31,30 @@ def error() -> Html.Html:
 """)
     with (app / "openapi.yaml").open("a") as f:
         f.write("""
+  /failure:
+    get:
+      operationId: failure
+      responses:
+        '200':
+          description: Read a value
+          content:
+            text/html:
+              schema: {type: string}
+        '500':
+          description: Query failed
+          x-bwf-error-page: true
+          content:
+            text/plain:
+              schema: {type: string}
+            text/html:
+              schema: {type: string}
+            application/json:
+              schema:
+                type: object
+                required: [statusCode, message]
+                properties:
+                  statusCode: {type: integer}
+                  message: {type: string}
   /mixed:
     get:
       operationId: mixed
@@ -114,6 +138,22 @@ def layout(body: Html.Html) -> Html.Html:
 def not_found() -> Html.Html:
   <p>Team missing</p>
 """)
+    failure = routes / "failure"
+    failure.mkdir()
+    (failure / "get.bend").write_text(IMPORTS + '''
+import ../../Gen/Api.bend as Api
+import bend-web-framework@0.1.1.0/Controller.bend as Controller
+import bend-web-framework@0.1.1.0/Action.bend as Action
+import bend-web-framework@0.1.1.0/Sql.bend as Sql
+
+def action(
+  config: Controller.Config
+) -> Action.Task<Api.FailureResponse>:
+  db : String = "host=127.0.0.1 port=1 dbname=postgres connect_timeout=1"
+  do Action.Task:
+    title <- sql(db) """SELECT 'do Action.Task:'::text"""
+    return Api.Failure200{<p>{title}</p>} # unreachable
+''')
     (routes / "mixed").mkdir()
     (routes / "mixed/get.bend").write_text(IMPORTS + """
 import ../../Gen/Api.bend as Api
@@ -157,14 +197,17 @@ def not_found(name: Api.MemberName) -> Html.Html:
 import ../../../Gen/Api.bend as Api
 import bend-web-framework@0.1.1.0/Controller.bend as Controller
 
-def respond(name: String) -> IO(Api.MemberResponse):
-  match name:
-    case "gone": do IO<Api.MemberResponse>: return Api.Member404Page{}
-    case "login": do IO<Api.MemberResponse>: return Api.Member200{<html><body>Login only</body></html>}
-    case _: do IO<Api.MemberResponse>: return Api.Member200{<><head><title>Member</title></head><p>Page</p></>}
+import bend-web-framework@0.1.1.0/Action.bend as Action
 
-def action(config: Controller.Config, name: Api.MemberName) -> IO(Api.MemberResponse):
-  respond(Api.encode_MemberName(name))
+def respond(name: String) -> Api.MemberResponse:
+  match name:
+    case "gone": Api.Member404Page{}
+    case "login": Api.Member200{<html><body>Login only</body></html>}
+    case _: Api.Member200{<><head><title>Member</title></head><p>Page</p></>}
+
+def action(config: Controller.Config, name: Api.MemberName) -> Action.Task<Api.MemberResponse>:
+  do Action.Task:
+    return respond(Api.encode_MemberName(name))
 """)
     (app / "probe.bend").write_text("""import Base
 import ./main.bend as App
@@ -199,6 +242,9 @@ def main() -> IO(Unit):
       Http.Request{"GET", "/admin/gone", [], [Text.Field{"Accept", "application/json"}], ""})
     show(legacy)
     get("/teams/acme/members/unknown", "text/html")
+    get("/failure", "text/html")
+    get("/failure", "application/json")
+    get("/failure", "text/plain")
 """)
     run([BWF, "sync"], cwd=app, env=env, check=True)
     target = os.getenv("BWF_TEST_TARGET", "js")
@@ -215,7 +261,10 @@ def main() -> IO(Unit):
 
     result = probe()
     lines = [line for line in result.stdout.splitlines() if line.startswith(("200 ", "404 ", "500 "))]
-    home, page, gone, login, fail, missing, global404, json, mixed, api, legacy, team = lines
+    home, page, gone, login, fail, missing, global404, json, mixed, api, legacy, team, html500, json500, plain500 = lines
+    assert html500.startswith("500 ") and "Parent failure" in html500 and "Shared navigation" in html500, html500
+    assert json500 == '500 {"statusCode":500,"message":"Request failed"}', json500
+    assert plain500 == "500 Request failed", plain500
     assert "Team menu" in team and "Team missing" in team and team.startswith("404 "), team
     assert legacy.startswith("404 <!doctype html>") and "Page not found" in legacy, legacy
     assert "Global missing" in mixed and mixed.startswith("404 ") and api == '404 "missing"'
@@ -244,6 +293,18 @@ def layout(body: Html.Html) -> Action.Task<ErrorPage.Error, Html.Html>:
 ''')
     broken = probe()
     assert "Parent failure" in next(line for line in broken.stdout.splitlines() if line.startswith("500 "))
+    controller = member / "get.bend"
+    valid = controller.read_text()
+    controller.write_text(valid.replace("return respond(Api.encode_MemberName(name))", 'return redirect(url("/unknown"))'))
+    bad_url = run([BWF, "check"], cwd=app, env=env, capture_output=True, text=True)
+    assert bad_url.returncode and "Unknown OpenAPI route GET /unknown" in bad_url.stderr + bad_url.stdout
+    controller.write_text(valid)
+    spec = app / "openapi.yaml"
+    original = spec.read_text()
+    spec.write_text(original.replace("statusCode: {type: integer}", "statusCode: {type: string}"))
+    invalid = run([BWF, "check"], cwd=app, env=env, capture_output=True, text=True)
+    assert invalid.returncode and "x-bwf-error-page" in invalid.stderr + invalid.stdout
+    spec.write_text(original)
     (admin / "layout.bend").write_text(IMPORTS + """
 import bend-web-framework@0.1.1.0/Controller.bend as Controller
 

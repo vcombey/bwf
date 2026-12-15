@@ -12,13 +12,13 @@ import ../../Model/Account/Validation.bend as Validation
 def redirect_profile(result: Sql.Outcome(GenApi.Username)) -> GenApi.SettingsResponse:
   match result:
     case Done{username}: GenApi.Settings303{Contract.To{GenApi.target_profile(username, None{})}}
-    case Fail{_}: GenApi.Settings500{"Request failed"}
+    case Fail{_}: GenApi.Settings500{}
 
 def saved(account: Sql.Outcome(Maybe<&2, String>)) -> GenApi.SettingsResponse:
   match account:
     case Done{Some{username}}: redirect_profile(GenApi.make_Username(username))
     case Done{None{}}: GenApi.Settings409{"Username or email is already in use"}
-    case Fail{_}: GenApi.Settings500{"Request failed"}
+    case Fail{_}: GenApi.Settings500{}
 
 def write(context: Controller.SignedIn, profile: GenApi.AccountSettings, hash: String) -> IO(GenApi.SettingsResponse):
   Controller.SignedIn{_, raw_user, _} = context
@@ -55,7 +55,7 @@ def write_hash(context: Controller.SignedIn, profile: GenApi.AccountSettings, re
   match result:
     case Fail{_}:
       do IO<GenApi.SettingsResponse>:
-        return GenApi.Settings500{"Request failed"}
+        return GenApi.Settings500{}
     case Done{hash}: write(context, profile, hash)
 
 def trimmed(~A: Data, ~encode: A -> String, value: Maybe<&2, A>) -> String:

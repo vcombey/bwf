@@ -19,7 +19,7 @@ def verify_task(empty: Result<&1, &1, ErrorPage.Error, Maybe<&2, String>>,
 def favorite_result(selected: String) -> Api.FavoriteResponse:
   match selected:
     case "ok": Api.Favorite204{}
-    case _: Api.Favorite500{"Unexpected value"}
+    case _: Api.Favorite500{}
 
 def favorite(keep: Bool) -> IO(Api.FavoriteResponse):
   -R = Api.FavoriteResponse
@@ -30,7 +30,7 @@ def favorite(keep: Bool) -> IO(Api.FavoriteResponse):
 
 def verify_favorite(found: Api.FavoriteResponse, missing: Api.FavoriteResponse) -> IO(Unit):
   match found missing:
-    case Api.Favorite204{} Api.Favorite404{"Not found"}:
+    case Api.Favorite204{} Api.Favorite404{}:
       IO.print("PASS TypedSQL requires optional rows in an action and preserves nullable columns")
     case _ _: IO.die(Unit, 1, "Unexpected SQL action result")
 
@@ -47,7 +47,7 @@ def article(format: Accept.Representation, number: String) -> IO(Api.ArticlePage
 
 def verify_article(missing: Api.ArticlePageResponse<Accept.Html{}>, failed: Api.ArticlePageResponse<Accept.Json{}>) -> IO(Unit):
   match missing failed:
-    case Api.ArticlePage404{"Not found"} Api.ArticlePage500{"Request failed"}:
+    case Api.ArticlePage404{} Api.ArticlePage500{}:
       IO.print("PASS indexed SQL actions distinguish missing records from database failures")
     case _ _: IO.die(Unit, 1, "Unexpected indexed SQL response")
 

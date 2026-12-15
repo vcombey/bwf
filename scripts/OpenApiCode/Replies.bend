@@ -58,6 +58,9 @@ type Body is Data:
 
 def body(+media: String, +code: String, typ: String, encoder: String) -> Body:
   match media:
+    case "error-page":
+      kind = Text.choose(String,String.eq(code,"404"),"NotFound","Internal")
+      Body{"","","Controller.FrameworkError{ErrorPage." ++ kind ++ "{}, [], None{}}"}
     case "redirect": Body{"target: Contract.Redirect<Destination>", "v", "Contract.redirect(~Destination, ~location, v)"}
     case "": Body{"", "", "Contract.empty(" ++ code ++ ")"}
     case "text/html":
@@ -109,6 +112,7 @@ def default_body(media: String, tag: String, body: String) -> String:
   match media:
     case "text/plain": tag ++ "{ErrorPage.message(" ++ body ++ ")}"
     case "text/html": tag ++ "Page{}"
+    case "error-page": tag ++ "{}"
     case "": tag ++ "{}"
     case _: ""
 

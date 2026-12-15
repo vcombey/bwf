@@ -76,7 +76,7 @@ def prepare(+input: Json.Json, +path: String, +root: String, +source: String) ->
   do IO<Unit>:
     body : String <- Lex.select(IO(String),Doc.exists(imported),_ =>
       render(path,source,Imports.fields(aliases),forms,imported,root),_ => do IO<String>: return source)
-    code : String <- Stage.bend_urls(path,body,aliases,forms,False{})
+    code : String <- Stage.bend_urls(root,path,body,aliases,forms,False{})
     adapted : String <- Source.adapted(path,String.join(S.lines(String.lines(code)),"\n"),modules)
     Host.write(Doc.text(Doc.get(input,"output")),adapted)
 

@@ -416,11 +416,11 @@ def controllers_en() -> Book.Chapter:
       "  # ...</code></pre>"}},
     Book.Section{"task", "Chaining SQL Reads with Action.Task", Html.Trusted{
       "<p>Inside <code>do Action.Task</code>, bind a query directly to use the error responses generated for the operation. This abbreviated HTML handler uses the Journal’s <code>ArticlePage</code> contract.</p>\n" ++
-      "<pre><code data-language=\"typedsql\">def headline(slug: String) -&gt; IO(GenApi.ArticlePageResponse&lt;Accept.Html{}&gt;):\n" ++
-      "  -R = GenApi.ArticlePageResponse&lt;Accept.Html{}&gt;\n" ++
-      "  Action.run(R, do Action.Task&lt;R, R&gt;:\n" ++
+      "<pre><code data-language=\"typedsql\">def headline(slug: String) -&gt; Action.Task&lt;GenApi.ArticlePageResponse&lt;Accept.Html{}&gt;&gt;:\n" ++
+      "  do Action.Task:\n" ++
       "    title &lt;- sql \"\"\"SELECT title FROM articles WHERE slug = ${slug} LIMIT 1\"\"\"\n" ++
-      "    return GenApi.ArticlePage200{&lt;h1&gt;{title}&lt;/h1&gt;})</code></pre>\n" ++
+      "    return GenApi.ArticlePage200{&lt;h1&gt;{title}&lt;/h1&gt;}</code></pre>\n" ++
+      "<p>Import <code>Action.bend</code> as <code>Action</code>. BWF infers the response type from the signature and calls <code>Action.run</code> for the final block. With <code>x-bwf-error-page: true</code> on a 404 or 500, <code>Accept</code> selects the local HTML view, a JSON object with <code>statusCode</code> and <code>message</code>, or plain text.</p>\n" ++
       "<p>With <code>LIMIT 1</code>, a match gives <code>title</code> type <code>String</code>. A missing row stops the action with its declared 404. A SQL failure stops it with its 500. Both responses must have compatible generated helpers. To handle absence yourself, use the explicit helpers below.</p>\n" ++
       "<ul>\n" ++
       "<li><code>require_*</code> takes <code>IO(Sql.Outcome(Maybe&lt;&amp;2, T&gt;))</code>: returns <code>404</code> on <code>Done{None{}}</code> and <code>500</code> on <code>Fail{_}</code>.</li>\n" ++
@@ -513,11 +513,11 @@ def controllers_fr() -> Book.Chapter:
       "  # ...</code></pre>"}},
     Book.Section{"task", "Enchaîner des lectures SQL avec Action.Task", Html.Trusted{
       "<p>Dans <code>do Action.Task</code>, liez directement le résultat de la requête pour utiliser les réponses d’erreur générées pour l’opération. Cette version courte de la page HTML utilise le contrat <code>ArticlePage</code> du Journal.</p>\n" ++
-      "<pre><code data-language=\"typedsql\">def headline(slug: String) -&gt; IO(GenApi.ArticlePageResponse&lt;Accept.Html{}&gt;):\n" ++
-      "  -R = GenApi.ArticlePageResponse&lt;Accept.Html{}&gt;\n" ++
-      "  Action.run(R, do Action.Task&lt;R, R&gt;:\n" ++
+      "<pre><code data-language=\"typedsql\">def headline(slug: String) -&gt; Action.Task&lt;GenApi.ArticlePageResponse&lt;Accept.Html{}&gt;&gt;:\n" ++
+      "  do Action.Task:\n" ++
       "    title &lt;- sql \"\"\"SELECT title FROM articles WHERE slug = ${slug} LIMIT 1\"\"\"\n" ++
-      "    return GenApi.ArticlePage200{&lt;h1&gt;{title}&lt;/h1&gt;})</code></pre>\n" ++
+      "    return GenApi.ArticlePage200{&lt;h1&gt;{title}&lt;/h1&gt;}</code></pre>\n" ++
+      "<p>Importez <code>Action.bend</code> avec l’alias <code>Action</code>. BWF déduit le type de réponse de la signature et appelle <code>Action.run</code> pour le dernier bloc. Avec <code>x-bwf-error-page: true</code> sur une 404 ou une 500, <code>Accept</code> sélectionne la vue HTML locale, un objet JSON avec <code>statusCode</code> et <code>message</code>, ou du texte brut.</p>\n" ++
       "<p>Avec <code>LIMIT 1</code>, une ligne fournit un <code>title</code> de type <code>String</code>. Une ligne absente arrête l’action avec sa 404 et un échec SQL avec sa 500. Le contrat doit permettre de générer les deux fonctions correspondantes. Pour traiter vous-même l’absence, utilisez les fonctions explicites ci-dessous.</p>\n" ++
       "<ul>\n" ++
       "<li><code>require_*</code> attend <code>IO(Sql.Outcome(Maybe&lt;&amp;2, T&gt;))</code> : renvoie le <code>404</code> déclaré sur <code>Done{None{}}</code> et le <code>500</code> sur <code>Fail{_}</code>.</li>\n" ++

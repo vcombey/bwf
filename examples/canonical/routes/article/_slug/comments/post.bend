@@ -11,6 +11,7 @@ import bend-web-framework@0.1.1.0/Html.bend as Html
 import bend-web-framework@0.1.1.0/Sql.bend as Sql
 import bend-web-framework@0.1.1.0/Text.bend as Text
 
+import ../../../../Model/Account/Identity.bend as Identity
 import ../../../../Model/Article/Draft.bend as Draft
 import ../get.bend as Show
 
@@ -47,39 +48,35 @@ def editor(locale: GenMessages.Locale, slug: GenApi.ArticleSlug, form: GenApi.Co
 
 def comment_response(result: Sql.Integer, live: Bool, slug: GenApi.ArticleSlug) -> GenApi.CommentResponse:
   match result live:
-    case Sql.Integer{"0"} _: GenApi.Comment404{"Article or comment not found"}
+    case Sql.Integer{"0"} _: GenApi.Comment404{}
     case _ True{}: GenApi.Comment204{}
     case _ False{}: GenApi.Comment303{Contract.To{GenApi.target_article(slug)}}
 
 def article_response(response: GenApi.ArticlePageResponse<Accept.Html{}>) -> GenApi.CommentResponse:
   match response:
     case GenApi.ArticlePage200{body}: GenApi.Comment422{body}
-    case GenApi.ArticlePage404{message}: GenApi.Comment404{message}
-    case _: GenApi.Comment500{"Request failed"}
+    case GenApi.ArticlePage404{}: GenApi.Comment404{}
+    case _: GenApi.Comment500{}
 
 def rejected_page(context: Controller.SignedIn, slug: GenApi.ArticleSlug, form: Html.Html) -> IO(GenApi.CommentResponse):
-  Controller.SignedIn{_, user, _} = context
   do IO<GenApi.CommentResponse>:
-    page : GenApi.ArticlePageResponse<Accept.Html{}> <- Show.load_view(Some{Sql.Id{user}}, Accept.Html{}, GenApi.encode_ArticleSlug(slug), Some{form})
+    page : GenApi.ArticlePageResponse<Accept.Html{}> <- Show.load_view(Some{Identity.user_id(context)}, Accept.Html{}, GenApi.encode_ArticleSlug(slug), Some{form})
     return article_response(page)
 
-def action(context: Controller.SignedIn, fragment: Bool, address: GenApi.ArticleSlug, input: GenApi.CommentForm) -> IO(GenApi.CommentResponse):
-  Controller.SignedIn{_, raw_user, _} = context
+def action(context: Controller.SignedIn, fragment: Bool, address: GenApi.ArticleSlug, input: GenApi.CommentForm) -> Action.Task<GenApi.CommentResponse>:
   GenApi.CommentForm{body} = input
   +slug = address
-  user = {Sql.Id{raw_user} : Sql.Id<"users">}
-  -R = GenApi.CommentResponse
-  Action.run(R, do Action.Task<R, R>:
+  do Action.Task:
     result <- sql """
       INSERT INTO
         article_comments (article_id, author_id, body)
       SELECT
         id,
-        ${user},
+        ${Identity.user_id(context)},
         ${body}
       FROM
         articles
       WHERE
         slug = ${slug}
     """
-    return comment_response(result, fragment, slug))
+    return comment_response(result, fragment, slug)

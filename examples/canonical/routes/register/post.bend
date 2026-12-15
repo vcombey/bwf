@@ -16,13 +16,13 @@ def conflict(row: Sql.Outcome(Maybe<&2, Sql.Id<"users">>)) -> GenApi.RegisterRes
   match row:
     case Done{Some{_}}: Fail{Form.Business{GenApi.RegistrationFieldUsername{}, Account.Taken{}}}
     case Done{None{}}: Fail{Form.Business{GenApi.RegistrationFieldEmail{}, Account.EmailTaken{}}}
-    case Fail{_}: Done{GenApi.Register500{"Request failed"}}
+    case Fail{_}: Done{GenApi.Register500{}}
 
 def registered(result: Sql.Outcome(Maybe<&2, Sql.Id<"users">>), context: Controller.Context, username: GenApi.AccountUsername) -> IO(GenApi.RegisterResult(Account.BusinessError)):
   match result:
     case Fail{_}:
       do IO<GenApi.RegisterResult(Account.BusinessError)>:
-        return Done{GenApi.Register500{"Request failed"}}
+        return Done{GenApi.Register500{}}
     case Done{Some{Sql.Id{id}}}:
       do IO<GenApi.RegisterResult(Account.BusinessError)>:
         return Done{GenApi.Register303{Contract.SignIn{context, id, GenApi.target_home(None{}, None{}, None{})}}}
@@ -44,7 +44,7 @@ def store_account(result: Result<&1, &1, U32 & String, String>, context: Control
   match result:
     case Fail{_}:
       do IO<GenApi.RegisterResult(Account.BusinessError)>:
-        return Done{GenApi.Register500{"Request failed"}}
+        return Done{GenApi.Register500{}}
     case Done{hash}:
       do IO<GenApi.RegisterResult(Account.BusinessError)>:
         row <- sql """

@@ -253,34 +253,52 @@ def journal() -> Book.Chapter:
       "<pre><code data-language=\"bend\">def validate(context: Controller.SignedIn, input: GenApi.CreateArticleInput) -&gt; IO(GenApi.CreateArticleValidation(Draft.BusinessError)):\n" ++
       "  GenApi.fields_CreateArticle(~Draft.BusinessError, input, Draft.title, Draft.description, Draft.body,\n" ++
       "    Form.keep(~Maybe&lt;&amp;2, GenApi.ArticleFormTags&gt;, ~Empty))</code></pre>\n" ++
-      "<pre><code data-language=\"typedsql\">def action(context: Controller.SignedIn, format: Accept.Representation, input: GenApi.ArticleForm) -&gt; IO(GenApi.ArticlePublicationResponse):\n" ++
-      "  Controller.SignedIn{_, raw_user, _} = context\n" ++
+      "<pre><code data-language=\"typedsql\">def action(context: Controller.SignedIn, format: Accept.Representation, input: GenApi.ArticleForm) -&gt; Action.Task&lt;GenApi.ArticlePublicationResponse&gt;:\n" ++
       "  GenApi.ArticleForm{+title, description, body, tags} = input\n" ++
-      "  +author = {Sql.Id{raw_user} : Sql.Id&lt;\"users\"&gt;}\n" ++
       "  -R = GenApi.ArticlePublicationResponse\n" ++
-      "  Action.run(R, do Action.Task&lt;R, R&gt;:\n" ++
+      "  do Action.Task:\n" ++
       "    slug : String &lt;- Action.require(R, String, sql \"\"\"\n" ++
-      "      INSERT INTO articles (slug, author_id, title, description, body, tags)\n" ++
-      "      VALUES (journal_slug(${title}), ${author}, ${title}, ${description}, ${body}, journal_tags(COALESCE(${tags}, '')))\n" ++
-      "      RETURNING slug\n" ++
-      "    \"\"\", GenApi.ArticlePublication500{\"Article insert did not return a slug\"}, GenApi.ArticlePublication500{\"Request failed\"})\n" ++
-      "    return created(format, GenApi.make_ArticleSlug(slug)))</code></pre>\n" ++
+      "      INSERT INTO\n" ++
+      "        articles (slug, author_id, title, description, body, tags)\n" ++
+      "      VALUES\n" ++
+      "        (\n" ++
+      "          journal_slug (${title}),\n" ++
+      "          ${Identity.user_id(context)},\n" ++
+      "          ${title},\n" ++
+      "          ${description},\n" ++
+      "          ${body},\n" ++
+      "          journal_tags (COALESCE(${tags}, ''))\n" ++
+      "        )\n" ++
+      "      RETURNING\n" ++
+      "        slug\n" ++
+      "    \"\"\", GenApi.ArticlePublication500{}, GenApi.ArticlePublication500{})\n" ++
+      "    return created(format, GenApi.make_ArticleSlug(slug))</code></pre>\n" ++
       "<p>For browsers (<code>Accept.Html{}</code>), <code>created</code> returns <code>GenApi.ArticlePublication303{Contract.To{GenApi.target_article(slug)}}</code>. For JSON clients (<code>Accept.Json{}</code>), the exact same controller returns <code>201 Created</code> with <code>{\"slug\": \"...\"}</code>.</p>\n" ++
       "<h3>Enforcing ownership in SQL (<code>routes/editor/_slug/post.bend</code>)</h3>\n" ++
       "<p>Editing an article never regenerates its slug, and enforces authorship directly in the <code>WHERE</code> clause so no separate read-then-check race is possible:</p>\n" ++
-      "<pre><code data-language=\"typedsql\">  -R = GenApi.ArticleEditResponse\n" ++
-      "  Action.run(R, do Action.Task&lt;R, R&gt;:\n" ++
-      "    updated : Maybe&lt;&amp;2, String&gt; &lt;- Action.attempt(R, Maybe&lt;&amp;2, String&gt;, sql \"\"\"\n" ++
-      "      UPDATE articles SET title = ${title}, description = ${description}, body = ${body},\n" ++
-      "        tags = journal_tags(COALESCE(${tags}, '')), updated_at = now()\n" ++
-      "      WHERE slug = ${slug} AND author_id = ${author}\n" ++
-      "      RETURNING slug\n" ++
-      "    \"\"\", GenApi.ArticleEdit500{\"Request failed\"})\n" ++
-      "    return article_saved(slug, updated))</code></pre>\n" ++
-      "<p>If another signed-in user posts to <code>/editor/{slug}</code>, zero rows match and <code>article_saved</code> returns <code>GenApi.ArticleEdit404</code>. See <a href=\"/chapitres/autorisation#sql-write\">Authorization</a> and <a href=\"/chapitres/formulaires\">Forms</a>.</p>"}},
+      "<pre><code data-language=\"typedsql\">def action(context: Controller.SignedIn, address: GenApi.ArticleSlug, input: GenApi.ArticleForm) -&gt; Action.Task&lt;GenApi.ArticleEditResponse&gt;:\n" ++
+      "  GenApi.ArticleForm{title, description, body, tags} = input\n" ++
+      "  +slug = address\n" ++
+      "  do Action.Task:\n" ++
+      "    _ &lt;- sql \"\"\"\n" ++
+      "      UPDATE articles\n" ++
+      "      SET\n" ++
+      "        title = ${title},\n" ++
+      "        description = ${description},\n" ++
+      "        body = ${body},\n" ++
+      "        tags = journal_tags (COALESCE(${tags}, '')),\n" ++
+      "        updated_at = now()\n" ++
+      "      WHERE\n" ++
+      "        slug = ${slug}\n" ++
+      "        AND author_id = ${Identity.user_id(context)}\n" ++
+      "      RETURNING\n" ++
+      "        slug\n" ++
+      "    \"\"\"\n" ++
+      "    return redirect(url(\"/article/{slug}\"))</code></pre>\n" ++
+      "<p>Journal declares <code>x-bwf-error-page: true</code> on its shared 404 and 500 responses. If the article is missing or belongs to another author, the update returns no rows. The browser gets <code>not_found.bend</code> with the Journal layout. A JSON client gets <code>{\"statusCode\":404,\"message\":\"Not found\"}</code>. A database failure uses <code>error.bend</code> for HTML and a generic message for JSON.</p>\n"}},
 
     Book.Section{"live", "7. Comments, Markdown &amp; Live Auto Refresh", Html.Trusted{
-      "<p>The article page (<code>GET /article/{slug}</code>) combines three BWF features: <code>Action.run</code> for short-circuiting <code>404</code>/<code>500</code> outcomes, client-side Markdown rendering, and PostgreSQL-backed <strong>Auto Refresh</strong> so comments, edits, and favorite counts stream to open tabs without losing unsent form input.</p>\n" ++
+      "<p>The article page (<code>GET /article/{slug}</code>) combines three BWF features: <code>Action.Task</code> for short-circuiting <code>404</code>/<code>500</code> outcomes, client-side Markdown rendering, and PostgreSQL-backed <strong>Auto Refresh</strong> so comments, edits, and favorite counts stream to open tabs without losing unsent form input.</p>\n" ++
       "<h3>Typed refresh filter in <code>routes/article/_slug/get.bend</code></h3>\n" ++
       "<pre><code data-language=\"bend\">def should_refresh(address: String, article: Sql.Id&lt;\"articles\"&gt;,\n" ++
       "                   articles: GenDb.change_list(GenDb.table.Article{}),\n" ++
@@ -299,9 +317,9 @@ def journal() -> Book.Chapter:
       "    GenDb.table.ArticleFavorite{}, GenDb.table.User{}, GenDb.table.Follow{}],\n" ++
       "    should_refresh(address, article))\n" ++
       "\n" ++
-      "def html(context: Controller.Context, +address: String) -&gt; IO(GenApi.ArticlePageResponse&lt;Accept.Html{}&gt;):\n" ++
+      "def html(context: Controller.Context, +address: String) -&gt; Action.Task&lt;GenApi.ArticlePageResponse&lt;Accept.Html{}&gt;&gt;:\n" ++
       "  -R = GenApi.ArticlePageResponse&lt;Accept.Html{}&gt;\n" ++
-      "  Action.run(R, do Action.Task&lt;R, R&gt;:\n" ++
+      "  do Action.Task:\n" ++
       "    id &lt;- sql \"\"\"\n" ++
       "      SELECT id FROM articles WHERE slug = ${address} OR legacy_id = ${address} OR id::text = ${address}\n" ++
       "      ORDER BY (slug = ${address}) DESC LIMIT 1\n" ++
@@ -309,7 +327,7 @@ def journal() -> Book.Chapter:
       "    Action.Task{do IO&lt;Result&lt;&amp;1, &amp;1, R, R&gt;&gt;:\n" ++
       "      reply : R &lt;- Live.autoRefreshWith(R,\n" ++
       "        article_filter(address, id), GenApi.ArticlePageUnchanged{}, load(context, Accept.Html{}, address))\n" ++
-      "      return Done{reply}})</code></pre>\n" ++
+      "      return Done{reply}}</code></pre>\n" ++
       "<h3>Markdown body and htmx comment form in <code>routes/article/_slug/get.bend</code></h3>\n" ++
       "<pre><code data-language=\"bend\">&lt;div class=\"prose prose-neutral dark:prose-invert whitespace-pre-wrap wrap-anywhere\"\n" ++
       "     hx-disable=\"true\" data-markdown=\"true\"&gt;{body}&lt;/div&gt;\n" ++
@@ -611,34 +629,52 @@ def journal_fr() -> Book.Chapter:
       "<pre><code data-language=\"bend\">def validate(context: Controller.SignedIn, input: GenApi.CreateArticleInput) -&gt; IO(GenApi.CreateArticleValidation(Draft.BusinessError)):\n" ++
       "  GenApi.fields_CreateArticle(~Draft.BusinessError, input, Draft.title, Draft.description, Draft.body,\n" ++
       "    Form.keep(~Maybe&lt;&amp;2, GenApi.ArticleFormTags&gt;, ~Empty))</code></pre>\n" ++
-      "<pre><code data-language=\"typedsql\">def action(context: Controller.SignedIn, format: Accept.Representation, input: GenApi.ArticleForm) -&gt; IO(GenApi.ArticlePublicationResponse):\n" ++
-      "  Controller.SignedIn{_, raw_user, _} = context\n" ++
+      "<pre><code data-language=\"typedsql\">def action(context: Controller.SignedIn, format: Accept.Representation, input: GenApi.ArticleForm) -&gt; Action.Task&lt;GenApi.ArticlePublicationResponse&gt;:\n" ++
       "  GenApi.ArticleForm{+title, description, body, tags} = input\n" ++
-      "  +author = {Sql.Id{raw_user} : Sql.Id&lt;\"users\"&gt;}\n" ++
       "  -R = GenApi.ArticlePublicationResponse\n" ++
-      "  Action.run(R, do Action.Task&lt;R, R&gt;:\n" ++
+      "  do Action.Task:\n" ++
       "    slug : String &lt;- Action.require(R, String, sql \"\"\"\n" ++
-      "      INSERT INTO articles (slug, author_id, title, description, body, tags)\n" ++
-      "      VALUES (journal_slug(${title}), ${author}, ${title}, ${description}, ${body}, journal_tags(COALESCE(${tags}, '')))\n" ++
-      "      RETURNING slug\n" ++
-      "    \"\"\", GenApi.ArticlePublication500{\"Article insert did not return a slug\"}, GenApi.ArticlePublication500{\"Request failed\"})\n" ++
-      "    return created(format, GenApi.make_ArticleSlug(slug)))</code></pre>\n" ++
+      "      INSERT INTO\n" ++
+      "        articles (slug, author_id, title, description, body, tags)\n" ++
+      "      VALUES\n" ++
+      "        (\n" ++
+      "          journal_slug (${title}),\n" ++
+      "          ${Identity.user_id(context)},\n" ++
+      "          ${title},\n" ++
+      "          ${description},\n" ++
+      "          ${body},\n" ++
+      "          journal_tags (COALESCE(${tags}, ''))\n" ++
+      "        )\n" ++
+      "      RETURNING\n" ++
+      "        slug\n" ++
+      "    \"\"\", GenApi.ArticlePublication500{}, GenApi.ArticlePublication500{})\n" ++
+      "    return created(format, GenApi.make_ArticleSlug(slug))</code></pre>\n" ++
       "<p>Pour les navigateurs (<code>Accept.Html{}</code>), <code>created</code> renvoie <code>GenApi.ArticlePublication303{Contract.To{GenApi.target_article(slug)}}</code>. Pour les clients JSON (<code>Accept.Json{}</code>), le même contrôleur renvoie <code>201 Created</code> avec <code>{\"slug\": \"...\"}</code>.</p>\n" ++
       "<h3>Contrôler la propriété directement en SQL (<code>routes/editor/_slug/post.bend</code>)</h3>\n" ++
       "<p>Modifier un article ne change jamais son slug et vérifie l’auteur directement dans la clause <code>WHERE</code>, sans lecture préalable séparée :</p>\n" ++
-      "<pre><code data-language=\"typedsql\">  -R = GenApi.ArticleEditResponse\n" ++
-      "  Action.run(R, do Action.Task&lt;R, R&gt;:\n" ++
-      "    updated : Maybe&lt;&amp;2, String&gt; &lt;- Action.attempt(R, Maybe&lt;&amp;2, String&gt;, sql \"\"\"\n" ++
-      "      UPDATE articles SET title = ${title}, description = ${description}, body = ${body},\n" ++
-      "        tags = journal_tags(COALESCE(${tags}, '')), updated_at = now()\n" ++
-      "      WHERE slug = ${slug} AND author_id = ${author}\n" ++
-      "      RETURNING slug\n" ++
-      "    \"\"\", GenApi.ArticleEdit500{\"Request failed\"})\n" ++
-      "    return article_saved(slug, updated))</code></pre>\n" ++
-      "<p>Si un autre utilisateur connecté soumet <code>/editor/{slug}</code>, aucune ligne n’est mise à jour et <code>article_saved</code> renvoie <code>GenApi.ArticleEdit404</code>. Voir <a href=\"/fr/chapitres/autorisation#sql-write\">Autorisation</a> et <a href=\"/fr/chapitres/formulaires\">Formulaires</a>.</p>"}},
+      "<pre><code data-language=\"typedsql\">def action(context: Controller.SignedIn, address: GenApi.ArticleSlug, input: GenApi.ArticleForm) -&gt; Action.Task&lt;GenApi.ArticleEditResponse&gt;:\n" ++
+      "  GenApi.ArticleForm{title, description, body, tags} = input\n" ++
+      "  +slug = address\n" ++
+      "  do Action.Task:\n" ++
+      "    _ &lt;- sql \"\"\"\n" ++
+      "      UPDATE articles\n" ++
+      "      SET\n" ++
+      "        title = ${title},\n" ++
+      "        description = ${description},\n" ++
+      "        body = ${body},\n" ++
+      "        tags = journal_tags (COALESCE(${tags}, '')),\n" ++
+      "        updated_at = now()\n" ++
+      "      WHERE\n" ++
+      "        slug = ${slug}\n" ++
+      "        AND author_id = ${Identity.user_id(context)}\n" ++
+      "      RETURNING\n" ++
+      "        slug\n" ++
+      "    \"\"\"\n" ++
+      "    return redirect(url(\"/article/{slug}\"))</code></pre>\n" ++
+      "<p>Journal déclare <code>x-bwf-error-page: true</code> sur ses réponses 404 et 500 communes. Si l’article est absent ou appartient à un autre auteur, la mise à jour ne renvoie aucune ligne. Le navigateur reçoit <code>not_found.bend</code> dans le layout du Journal. Un client JSON reçoit <code>{\"statusCode\":404,\"message\":\"Not found\"}</code>. En cas de panne SQL, BWF utilise <code>error.bend</code> en HTML et un message générique en JSON.</p>\n"}},
 
     Book.Section{"live", "7. Commentaires, Markdown et Auto Refresh en direct", Html.Trusted{
-      "<p>La page article (<code>GET /article/{slug}</code>) combine trois mécanismes BWF : <code>Action.run</code> pour court-circuiter les erreurs <code>404</code>/<code>500</code>, le rendu Markdown dans le navigateur et <strong>Auto Refresh</strong> piloté par PostgreSQL pour synchroniser commentaires, éditions et favoris sans effacer un brouillon en cours de saisie.</p>\n" ++
+      "<p>La page article (<code>GET /article/{slug}</code>) combine trois mécanismes BWF : <code>Action.Task</code> pour court-circuiter les erreurs <code>404</code>/<code>500</code>, le rendu Markdown dans le navigateur et <strong>Auto Refresh</strong> piloté par PostgreSQL pour synchroniser commentaires, éditions et favoris sans effacer un brouillon en cours de saisie.</p>\n" ++
       "<h3>Filtre de rafraîchissement typé dans <code>routes/article/_slug/get.bend</code></h3>\n" ++
       "<pre><code data-language=\"bend\">def should_refresh(address: String, article: Sql.Id&lt;\"articles\"&gt;,\n" ++
       "                   articles: GenDb.change_list(GenDb.table.Article{}),\n" ++
@@ -657,9 +693,9 @@ def journal_fr() -> Book.Chapter:
       "    GenDb.table.ArticleFavorite{}, GenDb.table.User{}, GenDb.table.Follow{}],\n" ++
       "    should_refresh(address, article))\n" ++
       "\n" ++
-      "def html(context: Controller.Context, +address: String) -&gt; IO(GenApi.ArticlePageResponse&lt;Accept.Html{}&gt;):\n" ++
+      "def html(context: Controller.Context, +address: String) -&gt; Action.Task&lt;GenApi.ArticlePageResponse&lt;Accept.Html{}&gt;&gt;:\n" ++
       "  -R = GenApi.ArticlePageResponse&lt;Accept.Html{}&gt;\n" ++
-      "  Action.run(R, do Action.Task&lt;R, R&gt;:\n" ++
+      "  do Action.Task:\n" ++
       "    id &lt;- sql \"\"\"\n" ++
       "      SELECT id FROM articles WHERE slug = ${address} OR legacy_id = ${address} OR id::text = ${address}\n" ++
       "      ORDER BY (slug = ${address}) DESC LIMIT 1\n" ++
@@ -667,7 +703,7 @@ def journal_fr() -> Book.Chapter:
       "    Action.Task{do IO&lt;Result&lt;&amp;1, &amp;1, R, R&gt;&gt;:\n" ++
       "      reply : R &lt;- Live.autoRefreshWith(R,\n" ++
       "        article_filter(address, id), GenApi.ArticlePageUnchanged{}, load(context, Accept.Html{}, address))\n" ++
-      "      return Done{reply}})</code></pre>\n" ++
+      "      return Done{reply}}</code></pre>\n" ++
       "<h3>Corps Markdown et formulaire htmx dans <code>routes/article/_slug/get.bend</code></h3>\n" ++
       "<pre><code data-language=\"bend\">&lt;div class=\"prose prose-neutral dark:prose-invert whitespace-pre-wrap wrap-anywhere\"\n" ++
       "     hx-disable=\"true\" data-markdown=\"true\"&gt;{body}&lt;/div&gt;\n" ++

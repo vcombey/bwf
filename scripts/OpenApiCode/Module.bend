@@ -130,12 +130,13 @@ def collect(ops: List<&2, Operation>, +column: Column) -> List<&2, String>:
       +tail = collect(rest, column)
       Text.choose(List<&2, String>, String.is_empty(value), tail, value <> tail)
 
-def destinations(+ops: List<&2, Operation>, redirects: Bool) -> Result<&2, &2, String, String>:
+def destinations(+ops: List<&2, Operation>, +redirects: Bool) -> Result<&2, &2, String, String>:
   +variants = collect(ops, Variant{})
   Lex.select(Result<&2, &2, String, String>, List.is_empty(&2, String, variants),
     _ => Text.choose(Result<&2, &2, String, String>, redirects, Fail{"A 303 redirect needs a GET destination in the contract"}, Done{""}),
     _ => Done{"type Destination is Data:\n" ++ String.join(variants, "\n") ++
       "\n\ndef location(target: Destination) -> String:\n  match target:\n" ++ String.join(collect(ops, Location{}), "\n") ++
+      Text.choose(String,redirects,"\n\ndef redirect_to(target: Destination) -> Contract.Redirect<Destination>:\n  Contract.To{target}","") ++
       "\n\n" ++ String.join(collect(ops, Helper{}), "\n\n")})
 
 def mcp_bindings(tools: List<&2, String>, title: String, version: String) -> String:

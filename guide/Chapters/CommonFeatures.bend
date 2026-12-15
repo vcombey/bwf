@@ -27,7 +27,7 @@ def authentication_en() -> Book.Chapter:
       "      WHERE email = ${email}\n" ++
       "    \"\"\"\n" ++
       "    match user:\n" ++
-      "      case Fail{_}: return GenApi.Login500{\"Request failed\"}\n" ++
+      "      case Fail{_}: return GenApi.Login500{}\n" ++
       "      case Done{None{}}: return GenApi.Login401{\"Invalid credentials\"}\n" ++
       "      case Done{Some{(id, hash)}}:\n" ++
       "        ok : Bool &lt;- Auth.verify(password, hash)\n" ++
@@ -77,7 +77,7 @@ def authentication_fr() -> Book.Chapter:
       "      WHERE email = ${email}\n" ++
       "    \"\"\"\n" ++
       "    match user:\n" ++
-      "      case Fail{_}: return GenApi.Login500{\"Request failed\"}\n" ++
+      "      case Fail{_}: return GenApi.Login500{}\n" ++
       "      case Done{None{}}: return GenApi.Login401{\"Identifiants invalides\"}\n" ++
       "      case Done{Some{(id, hash)}}:\n" ++
       "        ok : Bool &lt;- Auth.verify(password, hash)\n" ++
@@ -120,22 +120,15 @@ def authorization_en() -> Book.Chapter:
       "# Or via the helper:\n" ++
       "actor_id = Controller.signed_in_user(context)</code></pre>"}},
     Book.Section{"sql-write", "Enforcing Ownership at the SQL Write Boundary", Html.Trusted{
-      "<p>Instead of running a separate <code>SELECT</code> to check ownership before an <code>UPDATE</code> or <code>DELETE</code> (which creates a race window), put both the resource identifier and the actor predicate directly in the write statement:</p>\n" ++
-      "<pre><code data-language=\"typedsql\">updated &lt;- sql \"\"\"\n" ++
-      "  UPDATE articles\n" ++
-      "  SET title = ${title},\n" ++
-      "      description = ${description},\n" ++
-      "      body = ${body},\n" ++
-      "      updated_at = now()\n" ++
-      "  WHERE slug = ${slug}\n" ++
-      "    AND author_id = ${author}\n" ++
-      "  RETURNING slug\n" ++
-      "\"\"\"</code></pre>\n" ++
-      "<p>Because <code>RETURNING slug</code> yields <code>Maybe&lt;&amp;2, String&gt;</code>, you handle both “not found” and “not owned” in one atomic step:</p>\n" ++
-      "<pre><code data-language=\"bend\">match updated:\n" ++
-      "  case Done{Some{saved}}: GenApi.ArticleWrite303{Contract.To{GenApi.target_article(saved)}}\n" ++
-      "  case Done{None{}}:      GenApi.ArticleWrite404{\"Article not found or not owned by you\"}\n" ++
-      "  case Fail{_}:           GenApi.ArticleWrite500{\"Request failed\"}</code></pre>"}},
+      "<p>The same <code>DELETE</code> checks both the slug and the signed-in author. With no matching row, the action stops at 404. Only a successful deletion reaches the redirect.</p>\n" ++
+      "<pre><code data-language=\"typedsql\">def by_address(context: Controller.SignedIn, slug: String) -&gt; Action.Task&lt;GenApi.ArticleWriteResponse&gt;:\n" ++
+      "  do Action.Task:\n" ++
+      "    _ &lt;- sql \"\"\"\n" ++
+      "      DELETE FROM articles\n" ++
+      "      WHERE slug = ${slug} AND author_id = ${Identity.user_id(context)}\n" ++
+      "      RETURNING id\n" ++
+      "    \"\"\"\n" ++
+      "    return redirect(url(\"/\"))</code></pre>\n"}},
     Book.Section{"disclosure", "Choosing Between 403 and 404", Html.Trusted{
       "<table><thead><tr><th scope=\"col\">Policy</th><th scope=\"col\">Status</th><th scope=\"col\">When to use</th></tr></thead><tbody>\n" ++
       "<tr><td><strong>Non-disclosure</strong></td><td><code>404 Not Found</code></td><td>Private resources where confirming existence to unauthorized callers leaks information</td></tr>\n" ++
@@ -162,22 +155,15 @@ def authorization_fr() -> Book.Chapter:
       "# Ou via le helper :\n" ++
       "actor_id = Controller.signed_in_user(context)</code></pre>"}},
     Book.Section{"sql-write", "Appliquer les droits directement dans l’écriture SQL", Html.Trusted{
-      "<p>Plutôt que d’effectuer un <code>SELECT</code> préalable puis un <code>UPDATE</code> ou <code>DELETE</code> (ce qui laisse une fenêtre de concurrence), placez l’identifiant de la ressource et celui de l’acteur dans la même requête d’écriture :</p>\n" ++
-      "<pre><code data-language=\"typedsql\">updated &lt;- sql \"\"\"\n" ++
-      "  UPDATE articles\n" ++
-      "  SET title = ${title},\n" ++
-      "      description = ${description},\n" ++
-      "      body = ${body},\n" ++
-      "      updated_at = now()\n" ++
-      "  WHERE slug = ${slug}\n" ++
-      "    AND author_id = ${author}\n" ++
-      "  RETURNING slug\n" ++
-      "\"\"\"</code></pre>\n" ++
-      "<p>Comme <code>RETURNING slug</code> renvoie <code>Maybe&lt;&amp;2, String&gt;</code>, les cas « introuvable » et « non autorisé » sont traités en une seule opération atomique :</p>\n" ++
-      "<pre><code data-language=\"bend\">match updated:\n" ++
-      "  case Done{Some{saved}}: GenApi.ArticleWrite303{Contract.To{GenApi.target_article(saved)}}\n" ++
-      "  case Done{None{}}:      GenApi.ArticleWrite404{\"Article introuvable ou non autorisé\"}\n" ++
-      "  case Fail{_}:           GenApi.ArticleWrite500{\"Request failed\"}</code></pre>"}},
+      "<p>Le <code>DELETE</code> vérifie le slug et l’auteur connecté dans la même requête. Si aucune ligne ne correspond, l’action s’arrête avec une 404. Seule la suppression effective déclenche la redirection.</p>\n" ++
+      "<pre><code data-language=\"typedsql\">def by_address(context: Controller.SignedIn, slug: String) -&gt; Action.Task&lt;GenApi.ArticleWriteResponse&gt;:\n" ++
+      "  do Action.Task:\n" ++
+      "    _ &lt;- sql \"\"\"\n" ++
+      "      DELETE FROM articles\n" ++
+      "      WHERE slug = ${slug} AND author_id = ${Identity.user_id(context)}\n" ++
+      "      RETURNING id\n" ++
+      "    \"\"\"\n" ++
+      "    return redirect(url(\"/\"))</code></pre>\n"}},
     Book.Section{"disclosure", "Choisir entre 403 et 404", Html.Trusted{
       "<table><thead><tr><th scope=\"col\">Politique</th><th scope=\"col\">Statut</th><th scope=\"col\">Cas d’usage</th></tr></thead><tbody>\n" ++
       "<tr><td><strong>Non-divulgation</strong></td><td><code>404 Not Found</code></td><td>Ressources privées dont confirmer l’existence à un tiers constitue déjà une fuite d’information</td></tr>\n" ++
@@ -214,7 +200,7 @@ def json_api_en() -> Book.Chapter:
       "  match format result:\n" ++
       "    case Accept.Json{} Done{slug}: GenApi.ArticlePublication201{GenApi.PublishedArticle{GenApi.encode_ArticleSlug(slug)}}\n" ++
       "    case Accept.Html{} Done{slug}: GenApi.ArticlePublication303{Contract.To{GenApi.target_article(slug)}}\n" ++
-      "    case _ Fail{_}:                GenApi.ArticlePublication500{\"Request failed\"}</code></pre>\n" ++
+      "    case _ Fail{_}:                GenApi.ArticlePublication500{}</code></pre>\n" ++
       "<p>Browsers receive HTML pages and 303 redirects; API clients sending <code>Accept: application/json</code> receive typed JSON.</p>"}},
     Book.Section{"swagger", "Publishing the OpenAPI Document & Swagger UI", Html.Trusted{
       "<p>Your compiled contract is available at runtime as <code>GenApi.document_json()</code>, so published docs can never drift from the running binary. BWF also ships <code>SwaggerUi</code> to render interactive documentation directly from that contract.</p>"}},
@@ -269,7 +255,7 @@ def json_api_fr() -> Book.Chapter:
       "  match format result:\n" ++
       "    case Accept.Json{} Done{slug}: GenApi.ArticlePublication201{GenApi.PublishedArticle{GenApi.encode_ArticleSlug(slug)}}\n" ++
       "    case Accept.Html{} Done{slug}: GenApi.ArticlePublication303{Contract.To{GenApi.target_article(slug)}}\n" ++
-      "    case _ Fail{_}:                GenApi.ArticlePublication500{\"Request failed\"}</code></pre>\n" ++
+      "    case _ Fail{_}:                GenApi.ArticlePublication500{}</code></pre>\n" ++
       "<p>Les navigateurs reçoivent des pages HTML et redirections 303 ; les clients API envoyant <code>Accept: application/json</code> reçoivent le JSON typé.</p>"}},
     Book.Section{"swagger", "Publier le contrat OpenAPI et Swagger UI", Html.Trusted{
       "<p>Le contrat compilé reste accessible à l’exécution via <code>GenApi.document_json()</code>, garantissant que la documentation publiée ne diverge jamais du binaire. BWF inclut aussi <code>SwaggerUi</code> pour afficher la documentation interactive directement depuis ce contrat.</p>"}},

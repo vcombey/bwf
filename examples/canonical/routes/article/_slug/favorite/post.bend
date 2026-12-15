@@ -4,20 +4,18 @@ import ../../../../Gen/Api.bend as GenApi
 import bend-web-framework@0.1.1.0/Action.bend as Action
 import bend-web-framework@0.1.1.0/Contract.bend as Contract
 import bend-web-framework@0.1.1.0/Controller.bend as Controller
-import bend-web-framework@0.1.1.0/Sql.bend as Sql
+
+import ../../../../Model/Account/Identity.bend as Identity
 
 def response(exists: Bool, live: Bool, slug: GenApi.ArticleSlug) -> GenApi.FavoriteResponse:
   match exists live:
-    case False{} _: GenApi.Favorite404{"Article not found"}
+    case False{} _: GenApi.Favorite404{}
     case True{} True{}: GenApi.Favorite204{}
     case True{} False{}: GenApi.Favorite303{Contract.To{GenApi.target_article(slug)}}
 
-def action(context: Controller.SignedIn, live: Bool, address: GenApi.ArticleSlug) -> IO(GenApi.FavoriteResponse):
-  Controller.SignedIn{_, raw_user, _} = context
+def action(context: Controller.SignedIn, live: Bool, address: GenApi.ArticleSlug) -> Action.Task<GenApi.FavoriteResponse>:
   +slug = address
-  +user = {Sql.Id{raw_user} : Sql.Id<"users">}
-  -R = GenApi.FavoriteResponse
-  Action.run(R, do Action.Task<R, R>:
+  do Action.Task:
     exists <- sql """
       WITH
         article AS (
@@ -32,7 +30,7 @@ def action(context: Controller.SignedIn, live: Bool, address: GenApi.ArticleSlug
           INSERT INTO
             article_favorites (user_id, article_id)
           SELECT
-            ${user},
+            ${Identity.user_id(context)},
             id
           FROM
             article
@@ -45,4 +43,4 @@ def action(context: Controller.SignedIn, live: Bool, address: GenApi.ArticleSlug
             article
         )
     """
-    return response(exists, live, slug))
+    return response(exists, live, slug)

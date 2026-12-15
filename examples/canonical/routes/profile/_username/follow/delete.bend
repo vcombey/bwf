@@ -3,20 +3,17 @@ import ../../../../Gen/Api.bend as GenApi
 
 import bend-web-framework@0.1.1.0/Action.bend as Action
 import bend-web-framework@0.1.1.0/Controller.bend as Controller
-import bend-web-framework@0.1.1.0/Sql.bend as Sql
 
+import ../../../../Model/Account/Identity.bend as Identity
 import ./post.bend as Follow
 
-def action(context: Controller.SignedIn, live: Bool, name: GenApi.Username) -> IO(GenApi.SocialResponse):
-  Controller.SignedIn{_, raw_user, _} = context
+def action(context: Controller.SignedIn, live: Bool, name: GenApi.Username) -> Action.Task<GenApi.SocialResponse>:
   +username = name
-  +user = {Sql.Id{raw_user} : Sql.Id<"users">}
-  -R = GenApi.SocialResponse
-  Action.run(R, do Action.Task<R, R>:
+  do Action.Task:
     _ <- sql """
       DELETE FROM follows
       WHERE
-        follower = ${user}
+        follower = ${Identity.user_id(context)}
         AND followed = (
           SELECT
             id
@@ -26,4 +23,4 @@ def action(context: Controller.SignedIn, live: Bool, name: GenApi.Username) -> I
             username = ${username}
         )
     """
-    return Follow.response(live, username))
+    return Follow.response(live, username)

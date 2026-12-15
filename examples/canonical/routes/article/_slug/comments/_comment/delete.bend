@@ -6,23 +6,22 @@ import bend-web-framework@0.1.1.0/Contract.bend as Contract
 import bend-web-framework@0.1.1.0/Controller.bend as Controller
 import bend-web-framework@0.1.1.0/Sql.bend as Sql
 
+import ../../../../../Model/Account/Identity.bend as Identity
+
 def comment_response(result: Sql.Integer, live: Bool, slug: GenApi.ArticleSlug) -> GenApi.DeleteCommentResponse:
   match result live:
-    case Sql.Integer{"0"} _: GenApi.DeleteComment404{"Article or comment not found"}
+    case Sql.Integer{"0"} _: GenApi.DeleteComment404{}
     case _ True{}: GenApi.DeleteComment204{}
     case _ False{}: GenApi.DeleteComment303{Contract.To{GenApi.target_article(slug)}}
 
-def action(context: Controller.SignedIn, live: Bool, address: GenApi.ArticleSlug, comment: GenApi.DeleteCommentCommentSegment) -> IO(GenApi.DeleteCommentResponse):
-  Controller.SignedIn{_, raw_user, _} = context
+def action(context: Controller.SignedIn, live: Bool, address: GenApi.ArticleSlug, comment: GenApi.DeleteCommentCommentSegment) -> Action.Task<GenApi.DeleteCommentResponse>:
   +slug = address
-  +user = {Sql.Id{raw_user} : Sql.Id<"users">}
-  -R = GenApi.DeleteCommentResponse
-  Action.run(R, do Action.Task<R, R>:
+  do Action.Task:
     result <- sql """
       DELETE FROM article_comments
       WHERE
         id::text = ${comment}
-        AND author_id = ${user}
+        AND author_id = ${Identity.user_id(context)}
         AND article_id = (
           SELECT
             id
@@ -32,4 +31,4 @@ def action(context: Controller.SignedIn, live: Bool, address: GenApi.ArticleSlug
             slug = ${slug}
         )
     """
-    return comment_response(result, live, slug))
+    return comment_response(result, live, slug)

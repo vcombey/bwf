@@ -52,11 +52,10 @@ def rendered(fragment: Bool, +username: GenApi.Username, items: List<&2, GenApi.
     case True{}: GenApi.ProfilePage200Fragment{Feed.list(feed_destination(favorites, username), items, Maybe.is_some(&2, Sql.Id<"users">, viewer), page)}
     case False{}: GenApi.ProfilePage200{profile_page(feed_destination(favorites, username), username, profile, items, Maybe.is_some(&2, Sql.Id<"users">, viewer), page)}
 
-def load(+viewer: Maybe<&2, Sql.Id<"users">>, fragment: Bool, +username: GenApi.Username, number: Maybe<&2, GenApi.PageNumber>, +favorites: Bool) -> IO(GenApi.ProfilePageResponse):
+def load(+viewer: Maybe<&2, Sql.Id<"users">>, fragment: Bool, +username: GenApi.Username, number: Maybe<&2, GenApi.PageNumber>, +favorites: Bool) -> Action.Task<GenApi.ProfilePageResponse>:
   +page = Feed.page_index(number)
   offset = {Sql.Integer{U32.show(U32.mul(page, 10))} : Sql.Integer}
-  -R = GenApi.ProfilePageResponse
-  Action.run(R, do Action.Task<R, R>:
+  do Action.Task:
     person <- sql as GenApi.Profile """
       SELECT
         u.username,
@@ -133,7 +132,7 @@ def load(+viewer: Maybe<&2, Sql.Id<"users">>, fragment: Bool, +username: GenApi.
       OFFSET
         ${offset}::bigint
     """
-    return rendered(fragment, username, rows, person, viewer, favorites, page))
+    return rendered(fragment, username, rows, person, viewer, favorites, page)
 
 def display(context: Controller.Context, fragment: Bool, username: GenApi.Username, number: Maybe<&2, GenApi.PageNumber>, favorites: Bool) -> IO(GenApi.ProfilePageResponse):
   Controller.Context{_, session} = context

@@ -197,9 +197,8 @@ def present(format: Accept.Representation, +view: GenApi.ArticleView, +viewer: M
       do Action.Task<GenApi.ArticlePageResponse<Accept.Json{}>, GenApi.ArticlePageResponse<Accept.Json{}>>:
         return GenApi.ArticlePage200{article}
 
-def load_view(+viewer: Maybe<&2, Sql.Id<"users">>, format: Accept.Representation, +address: String, rejected: Maybe<&2, Html.Html>) -> IO(GenApi.ArticlePageResponse<format>):
-  -R = GenApi.ArticlePageResponse<format>
-  Action.run(R, do Action.Task<R, R>:
+def load_view(+viewer: Maybe<&2, Sql.Id<"users">>, format: Accept.Representation, +address: String, rejected: Maybe<&2, Html.Html>) -> Action.Task<GenApi.ArticlePageResponse<format>>:
+  do Action.Task:
     view <- sql as GenApi.ArticleView """
       SELECT
         a.slug AS "article.slug",
@@ -251,15 +250,15 @@ def load_view(+viewer: Maybe<&2, Sql.Id<"users">>, format: Accept.Representation
       LIMIT
         1
     """
-    present(format, view, viewer, rejected))
+    present(format, view, viewer, rejected)
 
 def load(context: Controller.Context, format: Accept.Representation, address: String) -> IO(GenApi.ArticlePageResponse<format>):
   Controller.Context{_, session} = context
   load_view(Identity.viewer(Session.user_id(session)), format, address, None{})
 
-def html(context: Controller.Context, +address: String) -> IO(GenApi.ArticlePageResponse<Accept.Html{}>):
+def html(context: Controller.Context, +address: String) -> Action.Task<GenApi.ArticlePageResponse<Accept.Html{}>>:
   -R = GenApi.ArticlePageResponse<Accept.Html{}>
-  Action.run(R, do Action.Task<R, R>:
+  do Action.Task:
     id <- sql """
       SELECT
         id
@@ -277,7 +276,7 @@ def html(context: Controller.Context, +address: String) -> IO(GenApi.ArticlePage
     Action.Task{do IO<Result<&1, &1, R, R>>:
       reply : R <- Live.autoRefreshWith(R,
         article_filter(address, id), GenApi.ArticlePageUnchanged{}, load(context, Accept.Html{}, address))
-      return Done{reply}})
+      return Done{reply}}
 
 def by_address(context: Controller.Context, format: Accept.Representation, address: String) -> IO(GenApi.ArticlePageResponse<format>):
   match format:

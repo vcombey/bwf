@@ -71,7 +71,7 @@ def is_following(feed: Maybe<&2, GenApi.FeedFilter>) -> Bool:
     case Some{GenApi.Following{}}: True{}
     case None{}: False{}
 
-def display(+viewer: Maybe<&2, Sql.Id<"users">>, fragment: Bool, query: GenApi.HomeQuery) -> IO(GenApi.FeedResponse):
+def display(+viewer: Maybe<&2, Sql.Id<"users">>, fragment: Bool, query: GenApi.HomeQuery) -> Action.Task<GenApi.FeedResponse>:
   GenApi.HomeQuery{+topic, feed, number} = query
   +page = Feed.page_index(number)
   +tag = Text.value_or(topic, "")
@@ -80,8 +80,7 @@ def display(+viewer: Maybe<&2, Sql.Id<"users">>, fragment: Bool, query: GenApi.H
   selected_feed = Text.choose(Maybe<&2, GenApi.FeedFilter>, following, Some{GenApi.Following{}}, None{})
   label = Text.choose(String, String.is_empty(tag), "", "#" ++ tag)
   offset = {Sql.Integer{U32.show(U32.mul(page, 10))} : Sql.Integer}
-  -R = GenApi.FeedResponse
-  Action.run(R, do Action.Task<R, R>:
+  do Action.Task:
     rows <- sql as GenApi.ArticleSummary """
       SELECT
         a.slug,
@@ -137,7 +136,7 @@ def display(+viewer: Maybe<&2, Sql.Id<"users">>, fragment: Bool, query: GenApi.H
         ${offset}::bigint
     """
     feed_response(GenApi.target_home(topic, selected_feed, None{}),
-      fragment, rows, signed, label, page))
+      fragment, rows, signed, label, page)
 
 def action(visitor: Contract.Visitor, fragment: Bool, query: GenApi.HomeQuery) -> IO(GenApi.FeedResponse):
   Contract.Visitor{_, user} = visitor

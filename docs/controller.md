@@ -19,25 +19,25 @@ def validate(context: Controller.SignedIn, slug: GenApi.ArticleSlug, input: GenA
   GenApi.fields_UpdateArticle(~Draft.BusinessError, input, Draft.title, Draft.description, Draft.body,
     Form.keep(~Maybe<&2, GenApi.ArticleFormTags>, ~Empty))
 
-def action(context: Controller.SignedIn, target: GenApi.ArticleSlug, input: GenApi.ArticleForm) -> IO(GenApi.ArticleEditResponse):
-  Controller.SignedIn{_, raw_user, _} = context
-  GenApi.ArticleForm{headline, summary, markdown, topics} = input
-  +author = {Sql.Id{raw_user} : Sql.Id<"users">}
-  +title = GenApi.encode_ArticleFormTitle(headline)
-  description = GenApi.encode_ArticleFormDescription(summary)
-  body = GenApi.encode_ArticleFormBody(markdown)
-  tags = Draft.tags(topics)
-  +address = target
-  slug = GenApi.encode_ArticleSlug(address)
-  -R = GenApi.ArticleEditResponse
-  Action.run(R, do Action.Task<R, R>:
-    _ : String <- Action.require(R, String, sql """
-      UPDATE articles SET title = ${title}, description = ${description}, body = ${body},
-        tags = journal_tags(${tags}), updated_at = now()
-      WHERE slug = ${slug} AND author_id = ${author}
-      RETURNING slug
-    """, GenApi.ArticleEdit404{"Article not found or not owned by you"}, GenApi.ArticleEdit500{"Request failed"})
-    return GenApi.ArticleEdit303{Contract.To{GenApi.target_article(address)}})
+def action(context: Controller.SignedIn, address: GenApi.ArticleSlug, input: GenApi.ArticleForm) -> Action.Task<GenApi.ArticleEditResponse>:
+  GenApi.ArticleForm{title, description, body, tags} = input
+  +slug = address
+  do Action.Task:
+    _ <- sql """
+      UPDATE articles
+      SET
+        title = ${title},
+        description = ${description},
+        body = ${body},
+        tags = journal_tags (COALESCE(${tags}, '')),
+        updated_at = now()
+      WHERE
+        slug = ${slug}
+        AND author_id = ${Identity.user_id(context)}
+      RETURNING
+        slug
+    """
+    return redirect(url("/article/{slug}"))
 ```
 
 `bwf sync` génère les squelettes typés manquants sous `routes/` à partir d’`openapi.yaml` sans jamais écraser les fichiers existants. `bwf check` signale un fichier manquant, un fichier verbe orphelin sous `routes/` ou une signature incompatible avec le contrat. Les vues et les contrôleurs importent le même contrat pour utiliser les URL et les types générés, et tout fichier `.bend` peut contenir directement du HTML en ligne. [Contrat du Journal](../examples/canonical/openapi.yaml) · [Action de mise à jour](../examples/canonical/routes/editor/_slug/post.bend)
@@ -112,32 +112,57 @@ Le Journal définit une [404](../examples/canonical/routes/not_found.bend) avec 
 
 Pour une URL inconnue, Bwf cherche `not_found.bend` dans le dossier reconnu le plus proche puis remonte vers la racine. La vue hérite des layouts de son dossier. Si un layout échoue, la recherche de `error.bend` commence au dossier parent pour éviter de relancer le layout en échec. Bwf dispose de ses propres pages de secours. [ADR sur les layouts](adr/0019-layouts-et-pages-erreur-par-dossier.md)
 
-Une action peut demander la page locale avec `GenApi.Home404Page{}` si sa famille de réponses `Home` déclare un statut 404 explicite, uniquement en `text/html`, sans en-têtes de réponse. `GenApi.Home404{view}` permet de fournir un contenu spécifique. Si le même statut propose aussi JSON, utilisez `GenApi.Home404Page{Unit{}}` pour le HTML et passez la valeur JSON typée pour JSON. Ajoutez les en-têtes déclarés en dernier argument.
+Dans Journal, les réponses 404 et 500 utilisent `x-bwf-error-page: true`. Déclarez les trois formats sur une réponse exacte sans en-têtes personnalisés. Le générateur vérifie le contenu à la compilation. Le format de l’erreur dépend de `Accept` même si le succès est une redirection. Par exemple, une suppression sans ligne correspondante produit la page `not_found.bend` en HTML ou `{"statusCode":404,"message":"Not found"}` en JSON.
+
+```yaml
+'404':
+  description: Not Found
+  x-bwf-error-page: true
+  content: &ErrorContent
+    text/html:
+      schema: {type: string}
+    application/json:
+      schema:
+        type: object
+        required: [statusCode, message]
+        properties:
+          statusCode: {type: integer}
+          message: {type: string}
+    text/plain:
+      schema: {type: string}
+'500':
+  description: Internal Server Error
+  x-bwf-error-page: true
+  content: *ErrorContent
+```
+
+Sans cette extension, chaque réponse conserve les formats déclarés dans OpenAPI. Une action peut demander la page locale avec `GenApi.Home404Page{}` si sa famille de réponses `Home` déclare un statut 404 explicite, uniquement en `text/html`, sans en-têtes de réponse. `GenApi.Home404{view}` permet de fournir un contenu spécifique. Si le même statut propose aussi JSON, utilisez `GenApi.Home404Page{Unit{}}` pour le HTML et passez la valeur JSON typée pour JSON. Ajoutez les en-têtes déclarés en dernier argument.
 
 Si `Accept` préfère JSON, Bwf renvoie un objet avec `statusCode` et `message`. Si le client refuse HTML et JSON, Bwf renvoie le message en `text/plain` quand ce format est accepté, puis un corps vide dans les autres cas. Toutes les variantes conservent le statut et portent `Vary: Accept`. Les réponses produites par une action suivent les formats d’OpenAPI. Vous pouvez réutiliser les mêmes vues HTML dans les constructeurs déclarés avec `text/html`. [ADR sur les réponses d’erreur](adr/0007-reponses-erreur-du-framework.md)
 
 ### Exécuter une requête SQL dans une action
 
-Dans un bloc `do Action.Task` passé à `Action.run`, liez la lecture directement pour utiliser les réponses d’erreur de l’opération.
+Importez `Action.bend as Action` et déclarez la réponse une seule fois dans `Action.Task<…>`. Terminez la fonction par un bloc `do Action.Task:`. BWF développe cette syntaxe en `Action.run` et produit une fonction de type `IO(…)` pour le routeur. Les tâches explicites à deux paramètres restent disponibles pour les fonctions intermédiaires.
+
+Dans ce bloc, `return redirect(url("/article/{slug}"))` construit la destination GET typée de la réponse 303. BWF vérifie le chemin et les paramètres dans OpenAPI. Une URL libre ne peut pas servir de destination.
 
 ```bend
-def headline(slug: String) -> IO(GenApi.ArticlePageResponse<Accept.Html{}>):
-  -R = GenApi.ArticlePageResponse<Accept.Html{}>
-  Action.run(R, do Action.Task<R, R>:
+def headline(slug: String) -> Action.Task<GenApi.ArticlePageResponse<Accept.Html{}>>:
+  do Action.Task:
     title <- sql """SELECT title FROM articles WHERE slug = ${slug} LIMIT 1"""
-    return GenApi.ArticlePage200{<h1>{title}</h1>})
+    return GenApi.ArticlePage200{<h1>{title}</h1>}
 ```
 
 Ici, une ligne donne le titre, une absence arrête l’action avec sa 404 et un échec SQL avec sa 500. Dans un layout, renvoyez directement `Action.Task<ErrorPage.Error, Html.Html>`. La même lecture y donne un `Maybe` et une panne SQL interrompt le rendu avec `ErrorPage.Internal{}`.
 
-OpenAPI génère `attempt_<famille>` à partir d’une réponse `500` compatible et `require_<famille>` lorsque le `404` est également déclaré. Les raccourcis générés prennent en charge les réponses exactes sans en-têtes déclarés, avec un corps `text/plain`, `text/html` ou vide.
+OpenAPI génère `attempt_<famille>` à partir d’une réponse `500` compatible et `require_<famille>` lorsque le `404` est également déclaré. Les raccourcis générés prennent en charge les réponses exactes sans en-têtes déclarés, avec `x-bwf-error-page: true`, un corps `text/plain`, `text/html` ou vide.
 
 - `attempt` extrait la valeur d’une requête réussie. `None{}` et `[]` restent des valeurs valides. Un échec SQL produit la réponse `500` déclarée. Bwf journalise la catégorie de l’erreur sans le message brut du pilote.
 - `require` traite une lecture facultative dont l’action a besoin. `Some{value}` fournit la valeur à la suite de l’action. `None{}` produit le `404` déclaré et une erreur SQL produit le `500` déclaré.
 
 En dehors des liaisons directes dans une tâche ou une session SQL, l’expression `sql """…"""` décrit une opération de type `IO(Sql.Outcome(A))`. Vous pouvez la nommer avec `query = sql """…"""` ou la passer directement à `attempt`. Dans les deux cas, Bwf exécute la requête lorsque l’action atteint cette étape. Si une étape précédente interrompt l’action, la requête ne part pas. [Enregistrement d’un article](../examples/canonical/routes/editor/_slug/post.bend)
 
-Pour un schéma d’erreur spécifique, importez `Action` et passez vos propres réponses typées à `Action.attempt` ou à `Action.require`. [Ouverture de l’éditeur](../examples/canonical/routes/editor/_slug/get.bend) · [Lecture d’un profil](../examples/canonical/routes/profile/_username/get.bend)
+Pour un schéma d’erreur spécifique, importez `Action` et passez vos propres réponses typées à `Action.attempt` ou à `Action.require`. [Connexion avec une 401 personnalisée](../examples/canonical/routes/login/post.bend)
 
 ## Liens et formulaires dans une vue
 

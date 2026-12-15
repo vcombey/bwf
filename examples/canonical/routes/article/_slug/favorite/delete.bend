@@ -3,16 +3,13 @@ import ../../../../Gen/Api.bend as GenApi
 
 import bend-web-framework@0.1.1.0/Action.bend as Action
 import bend-web-framework@0.1.1.0/Controller.bend as Controller
-import bend-web-framework@0.1.1.0/Sql.bend as Sql
 
+import ../../../../Model/Account/Identity.bend as Identity
 import ./post.bend as Favorite
 
-def action(context: Controller.SignedIn, live: Bool, address: GenApi.ArticleSlug) -> IO(GenApi.FavoriteResponse):
-  Controller.SignedIn{_, raw_user, _} = context
+def action(context: Controller.SignedIn, live: Bool, address: GenApi.ArticleSlug) -> Action.Task<GenApi.FavoriteResponse>:
   +slug = address
-  +user = {Sql.Id{raw_user} : Sql.Id<"users">}
-  -R = GenApi.FavoriteResponse
-  Action.run(R, do Action.Task<R, R>:
+  do Action.Task:
     exists <- sql """
       WITH
         article AS (
@@ -26,7 +23,7 @@ def action(context: Controller.SignedIn, live: Bool, address: GenApi.ArticleSlug
         changed AS (
           DELETE FROM article_favorites
           WHERE
-            user_id = ${user}
+            user_id = ${Identity.user_id(context)}
             AND article_id = (
               SELECT
                 id
@@ -41,4 +38,4 @@ def action(context: Controller.SignedIn, live: Bool, address: GenApi.ArticleSlug
             article
         )
     """
-    return Favorite.response(exists, live, slug))
+    return Favorite.response(exists, live, slug)
