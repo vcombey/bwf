@@ -1,0 +1,93 @@
+.github/workflows/pages.yml
+  s_cdc151d703afae::t_30719fc66ef5ed 46-52
+docs/adr/0022-fixtures-de-developpement-et-de-test.md
+  s_cdc151d703afae::t_c77c994e3959cf 1-15
+examples/canonical/.bwf-project
+  s_cdc151d703afae::t_c0006f55f3e193 2
+examples/canonical/Fixtures.sql
+  s_cdc151d703afae::t_486dd213abd229 1-65
+examples/canonical/Migrations/000_journal_schema.sql
+  s_cdc151d703afae::t_867e11d13cef71 1-66
+examples/canonical/README.md
+  s_cdc151d703afae::t_31fca2c99e22e9 22-29
+guide/export-journal.mjs
+  s_cdc151d703afae::t_4c10154f6aefba 27
+scripts/DevSession/Main.bend
+  s_cdc151d703afae::t_281973617a88ba 33
+scripts/DevWatch/Main.bend
+  s_cdc151d703afae::t_8433316d8c2351 194-198
+scripts/DevWatch/server.c
+  s_cdc151d703afae::t_95158fe900b066 5,115-137,141-147,149-156
+scripts/DevWatch/snapshot.c
+  s_cdc151d703afae::t_7e11a404a7cfa7 97-99
+scripts/Driver/Options.bend
+  s_cdc151d703afae::t_1b2a943701c1bf 9
+scripts/Migrate/Main.bend
+  s_cdc151d703afae::t_5db92e23ac5df9 50-59,66,69,92,98,102-104
+scripts/SqlMetadata/Postgres.bend
+  s_cdc151d703afae::t_72d2d8c7d67ea7 15-18
+scripts/SqlMetadata/libpq.c
+  s_cdc151d703afae::t_0a1aeaa9006dd4 238-263,265-267
+scripts/bwf-dev
+  s_cdc151d703afae::t_f1ee6a7845c9d2 35-37
+scripts/bwf-migrate
+  s_cdc151d703afae::t_159be8e26cf539 18-21
+scripts/fixtures.sql
+  s_cdc151d703afae::t_bb814f04c79adf 1-53
+templates/application/.bwf-project
+  s_cdc151d703afae::t_8be9ea9630f211 3
+templates/application/Fixtures.sql
+  s_cdc151d703afae::t_43d461f12a0bb1 1-3
+templates/application/README.md
+  s_cdc151d703afae::t_17b9b0891f124a 22-25
+tests/DevReload/Main.bend
+  s_cdc151d703afae::t_860fce7aa1cd9a 129,131,152
+GLOSSARY.md
+  s_ae454b73dd6abf::t_b8ed354be22d50 139-150
+docs/cli.md
+  s_ae454b73dd6abf::t_f34e73555cba7b 14,18,20,113,116-155,170
+docs/development.md
+  s_ae454b73dd6abf::t_79e9fd3b109c26 89-90,332,334-338
+examples/canonical/routes/article/_slug/get.bend
+  s_ae454b73dd6abf::t_50d1768c9a7a88 140-141,212,223
+examples/canonical/routes/editor/_slug/get.bend
+  s_ae454b73dd6abf::t_9e5bb87de79748 25
+guide/Chapters/CoreConcepts.bend
+  s_ae454b73dd6abf::t_ce843dc02b705f 47-59,115-127
+guide/Chapters/JournalTutorial.bend
+  s_ae454b73dd6abf::t_4394aabc9e66c2 23,33,42,61,325,400,410,419,438,702
+guide/Landing.bend
+  s_ae454b73dd6abf::t_633ce5cc580321 74
+scripts/bwf
+  s_ae454b73dd6abf::t_294e112b7af3f4 56-58,111-117
+scripts/database.mjs
+  s_ae454b73dd6abf::t_15281a7f23b404 1-168
+scripts/manage.mjs
+  s_ae454b73dd6abf::t_43b9b54db3d0ed 95-96
+tests/database.py
+  s_ae454b73dd6abf::t_e678e37215b171 1-95
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f899cfd9392b3d2f546058b87dc435c3b6be8eeb",
+  "prompts": {},
+  "sessions": {
+    "s_ae454b73dd6abf": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27f62-df1a-7433-97ce-4b2eaae15f12",
+        "model": "unknown"
+      },
+      "human_author": "vcombey <vincent.combey@gmail.com>"
+    },
+    "s_cdc151d703afae": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27f60-e7e5-7b20-833d-87593de02976",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "vcombey <vincent.combey@gmail.com>"
+    }
+  }
+}
