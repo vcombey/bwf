@@ -126,9 +126,9 @@ def schema(+s: O.Server, +app: String, action: Source) -> IO(Unit):
     Host.command("mkdir", [app ++ "/Application"])
     Host.command("mv", [app ++ "/Migrations", app ++ "/Application/Migrations"])
     save : Nat <- IO.now()
-    Host.write(app ++ "/Application/Migrations/008_reload_column.sql", "ALTER TABLE articles ADD COLUMN reload_body text NOT NULL DEFAULT '';")
+    Host.write(app ++ "/Application/Migrations/001_reload_column.sql", "ALTER TABLE articles ADD COLUMN reload_body text NOT NULL DEFAULT '';")
     _ : Nat <- O.wait_page(s, "/healthz", "schema ready", save, 90000n)
-    O.applied(log, "008_reload_column.sql")
+    O.applied(log, "001_reload_column.sql")
     IO.print("PASS SQL edit rejected against old schema and served after moving and updating migrations")
 
 def verify(+tmp: String, +server: O.Server, +ctrl: Bool, +cache: Bool, start: Nat) -> IO(Unit):
@@ -149,7 +149,7 @@ def verify(+tmp: String, +server: O.Server, +ctrl: Bool, +cache: Bool, start: Na
     hash : String <- Lex.select(IO(String), ctrl, _ => edits(server, action, ["edited A", "edited B", "edited C", "ok"], True{}, compiled, []),
       _ => do IO<String>: return compiled)
     Lex.select(IO(Unit), cache, _ => repair(server, view, hash, ctrl), _ => do IO<Unit>: return Unit{})
-    O.applied(log, "007_journal_schema.sql")
+    O.applied(log, "000_journal_schema.sql")
     Lex.select(IO(Unit), ctrl && cache, _ => dependencies(server, app), _ => do IO<Unit>: return Unit{})
     Lex.select(IO(Unit), ctrl, _ => schema(server, app, action), _ => do IO<Unit>: return Unit{})
 

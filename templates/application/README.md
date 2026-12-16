@@ -19,6 +19,10 @@ files. Use `bwf check` to check the project and `bwf test` to run
 `tests/main.bend`. The starter needs no database. After adding the first SQL
 migration in `Migrations/`, install PostgreSQL server tools and restart development.
 
+Add sample rows to `Fixtures.sql` at the project root. BWF loads them on
+first database creation and in isolated tests. Use `bwf db check` to validate
+them. `bwf db reset` replaces local data with the current fixtures.
+
 Commit `.bwf-project` with the application. Use `bwf doctor` for installation
 diagnostics and `bwf upgrade` to preview an upgrade. To export static HTML,
 run `bwf static`. The output is in `build/site/`. Use `--base-path /your-repository`

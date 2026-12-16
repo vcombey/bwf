@@ -137,12 +137,8 @@ def id_text(value: Sql.Id<"articles">) -> String:
   Sql.Id{id} = value
   id
 
-def matches_address(key: String, article: GenDb.Article) -> Bool:
-  +address = key
-  +row = article
-  id = id_text(GenDb.Article.id(row))
-  String.eq(address, id) || String.eq(address, GenDb.Article.slug(row)) ||
-    Maybe.default(&2, Bool, Maybe.map(&2, String, Bool, value => String.eq(address, value), GenDb.Article.legacy_id(row)), False{})
+def matches_address(address: String, article: GenDb.Article) -> Bool:
+  String.eq(address, GenDb.Article.slug(article))
 
 def comment_matches(article: Sql.Id<"articles">, row: GenDb.ArticleComment) -> Bool:
   Sql.Id{id} = article
@@ -213,14 +209,7 @@ def load_view(+viewer: Maybe<&2, Sql.Id<"users">>, format: Accept.Representation
         COALESCE(a.author_id = ${viewer}, false) AS owner
       FROM articles a
       JOIN users u ON u.id = a.author_id
-      WHERE
-        a.slug = ${address}
-        OR a.legacy_id = ${address}
-        OR a.id = CASE
-          WHEN ${address}::text ~ '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$' THEN
-            ${address}::text::uuid
-        END
-      ORDER BY (a.slug = ${address}) DESC
+      WHERE a.slug = ${address}
       LIMIT 1
     """
     present(format, view, viewer, rejected)
@@ -231,9 +220,7 @@ def html(viewer: Maybe<&2, Sql.Id<"users">>, +address: GenApi.ArticleSlug) -> Ac
     id <- sql """
       SELECT id
       FROM articles
-      WHERE slug = ${address} OR legacy_id = ${address} OR id::text = ${address}
-      ORDER BY (slug = ${address}) DESC
-      LIMIT 1
+      WHERE slug = ${address}
     """
     Action.Task{do IO<Result<&1, &1, R, R>>:
       reply : R <- Live.autoRefreshWith(R,

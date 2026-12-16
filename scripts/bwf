@@ -53,6 +53,9 @@ if [ -n "$BWF_PROJECT_ROOT" ] && [ -f "$BWF_PROJECT_ROOT/.bwf-project" ]; then
     fi
 fi
 case ${1:-} in
+    db)
+        shift
+        exec bun --no-env-file "$root/scripts/database.mjs" "$@" ;;
     fmt|format)
         shift
         bwf_require bun "Reinstall the BWF bundle or install Bun for a source checkout."
@@ -104,6 +107,13 @@ case ${1:-} in
                 set -- "$@" --entry tests/main.bend
                 if [ -z "$target" ]; then set -- "$@" --target js; fi
                 if [ -z "$out" ] && [ -z "$target" ]; then set -- "$@" --output "$BWF_PROJECT_ROOT/build/tests.js"; fi
+            fi
+        fi
+        if [ "${2:-}" != --help ] && [ "${2:-}" != -h ]; then
+            unset BWF_DEV_DATABASE
+            bwf_dev_database "$BWF_PROJECT_ROOT"
+            if [ "$BWF_DEV_DATABASE" = 1 ]; then
+                exec bun --no-env-file "$root/scripts/database.mjs" --test "$@"
             fi
         fi ;;
     static) bwf_preflight "$@" ;;

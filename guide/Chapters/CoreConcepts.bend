@@ -44,6 +44,19 @@ def migrations_en() -> Book.Chapter:
       "<p>After applying application migrations, <code>bwf migrate</code> also installs the <code>bwf_table_changed</code> triggers used by <a href=\"/chapitres/auto-refresh\">Auto Refresh</a>.</p>\n" ++
       "<p>Inspect applied migrations with <code>psql</code>:</p>\n" ++
       "<pre><code data-language=\"shell\">psql \"$DATABASE_URL\" -c 'SELECT name FROM bwf_migrations ORDER BY name'</code></pre>"}},
+    Book.Section{"fixtures", "Development fixtures", Html.Trusted{
+      "<p>Put sample rows in the optional <code>Fixtures.sql</code> at the project root. <code>bwf dev</code> loads them after migrations when it creates the local database. Restarts preserve your edits.</p>\n" ++
+      "<pre><code data-language=\"sql\">INSERT INTO users (username, email, password_hash)\n" ++
+      "VALUES ('ada', 'ada@example.test', '!');</code></pre>\n" ++
+      "<table><thead><tr><th>Command</th><th>Effect</th></tr></thead><tbody>\n" ++
+      "<tr><td><code>bwf db check</code></td><td>Check migrations and fixtures in a temporary database.</td></tr>\n" ++
+      "<tr><td><code>bwf db reset</code></td><td>Replace all local data with the fixtures.</td></tr>\n" ++
+      "<tr><td><code>bwf db reset --no-fixtures</code></td><td>Recreate the local database using only migrations.</td></tr>\n" ++
+      "<tr><td><code>bwf db console</code></td><td>Open psql on the development database.</td></tr>\n" ++
+      "<tr><td><code>bwf db dump</code></td><td>Replace Fixtures.sql with the local rows after validation.</td></tr>\n" ++
+      "</tbody></table>\n" ++
+      "<p>Each <code>bwf test</code> run with an isolated database loads the fixtures. <code>bwf check</code>, <code>bwf build</code> and <code>bwf migrate</code> ignore them.</p>\n" ++
+      "<p>Add <code>fixtures.exclude=api_keys,oauth_tokens</code> to <code>.bwf-project</code> to skip those tables. Review exports for private data before sharing. BWF already skips sessions and its internal tables.</p>\n"}},
     Book.Section{"generated-models", "Generated Table Models (Gen/Db.bend)", Html.Trusted{
       "<p>From the migrated schema, BWF generates typed table descriptors and row records in <code>Gen/Db.bend</code>. These are used directly by Typed SQL and Auto Refresh filters:</p>\n" ++
       "<ul>\n" ++
@@ -99,6 +112,19 @@ def migrations_fr() -> Book.Chapter:
       "<p>Après vos migrations applicatives, <code>bwf migrate</code> installe également les triggers <code>bwf_table_changed</code> utilisés par <a href=\"/fr/chapitres/auto-refresh\">Auto Refresh</a>.</p>\n" ++
       "<p>Inspectez les migrations appliquées avec <code>psql</code> :</p>\n" ++
       "<pre><code data-language=\"shell\">psql \"$DATABASE_URL\" -c 'SELECT name FROM bwf_migrations ORDER BY name'</code></pre>"}},
+    Book.Section{"fixtures", "Fixtures de développement", Html.Trusted{
+      "<p>Placez vos données d’exemple dans le fichier facultatif <code>Fixtures.sql</code> à la racine du projet. <code>bwf dev</code> les charge après les migrations à la création de la base locale. Les démarrages suivants conservent vos modifications.</p>\n" ++
+      "<pre><code data-language=\"sql\">INSERT INTO users (username, email, password_hash)\n" ++
+      "VALUES ('ada', 'ada@example.test', '!');</code></pre>\n" ++
+      "<table><thead><tr><th>Commande</th><th>Effet</th></tr></thead><tbody>\n" ++
+      "<tr><td><code>bwf db check</code></td><td>Vérifie les migrations et les fixtures dans une base temporaire.</td></tr>\n" ++
+      "<tr><td><code>bwf db reset</code></td><td>Remplace toutes les données locales par les fixtures.</td></tr>\n" ++
+      "<tr><td><code>bwf db reset --no-fixtures</code></td><td>Recrée la base locale avec les migrations seules.</td></tr>\n" ++
+      "<tr><td><code>bwf db console</code></td><td>Ouvre psql sur la base de développement.</td></tr>\n" ++
+      "<tr><td><code>bwf db dump</code></td><td>Remplace Fixtures.sql par les données locales après vérification.</td></tr>\n" ++
+      "</tbody></table>\n" ++
+      "<p>Chaque exécution de <code>bwf test</code> avec une base isolée charge les fixtures. <code>bwf check</code>, <code>bwf build</code> et <code>bwf migrate</code> les ignorent.</p>\n" ++
+      "<p>Dans <code>.bwf-project</code>, ajoutez <code>fixtures.exclude=api_keys,oauth_tokens</code> pour exclure ces tables. Vérifiez les données privées avant de partager un export. BWF exclut déjà les sessions et ses tables internes.</p>\n"}},
     Book.Section{"generated-models", "Modèles de table générés (Gen/Db.bend)", Html.Trusted{
       "<p>À partir du schéma migré, BWF génère des descripteurs de tables et des records typés dans <code>Gen/Db.bend</code>, directement utilisables par Typed SQL et les filtres Auto Refresh :</p>\n" ++
       "<ul>\n" ++

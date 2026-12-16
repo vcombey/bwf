@@ -12,6 +12,10 @@ def Description() -> Data:
 def open_connection() -> IO(Result<&1, &1, U32 & String, U32>):
   import "./libpq.c"
 
+# Load local fixtures on the migration connection, with source diagnostics.
+def load_fixtures(sql: String) -> IO(Result<&1, &1, U32 & String, Unit>):
+  import "./libpq.c"
+
 def query(sql: String) -> IO(Result<&1, &1, U32 & String, Rows>):
   import "./libpq.c"
 

@@ -86,8 +86,8 @@ tests/run-bend DevBench --target both --samples 12 --csv build/recompile.csv
 ```
 
 `scripts/bwf build` produces the optimized native executable by default.
-`scripts/bwf test --target js` runs the Bun integration tests against the
-dedicated test database named in `DATABASE_URL`. The reload benchmark creates
+`scripts/bwf test --target js` runs the Bun integration tests against a
+temporary database initialized with Journal fixtures. The reload benchmark creates
 its own Journal copy and database and checks the HTTP response after each save. The fixtures share the installed compiler and content-addressed Bwf tools. Each run builds the application from scratch.
 
 ## Static entry points
@@ -329,25 +329,13 @@ views and TypedSQL queries. For example, its settings query selects into
 nested article model, the queries build a JSONB value and the generated codec
 validates it before the controller passes the typed record to the view.
 
-## Isolated database in this checkout
+## Local databases in this checkout
 
-The initial validation created `.bwf/postgres` with PostgreSQL 18.4 and trust
-access **over a local Unix socket only**, with no TCP listener. Reuse it with:
-
-```sh
-export DATABASE_URL="host=$PWD/.bwf/postgres-socket port=55491 dbname=postgres connect_timeout=3"
-# If stopped, use the PostgreSQL version that created the cluster:
-pg_ctl -D .bwf/postgres -l .bwf/postgres.log \
-  -o "-k $PWD/.bwf/postgres-socket -p 55491 -h ''" start
-scripts/bwf migrate
-scripts/bwf build
-scripts/bwf test
-```
-
-If creating a fresh environment, use your own PostgreSQL installation and a
-dedicated database. No database download or system installation is implicit.
-The test data remains in the isolated database for inspection. Stop only this
-cluster with `pg_ctl -D .bwf/postgres stop`; do not stop other project services.
+Run `scripts/bwf dev` to start Journal and `scripts/bwf db console` to inspect
+the local data. `scripts/bwf db check` validates the migrations and fixtures in a
+separate cluster. Run `python3 -B tests/database.py` to exercise the database
+commands in a disposable project, including a reset during development.
+See the [database command reference](cli.md#local-databases-and-fixtures).
 
 ## SQL contracts
 

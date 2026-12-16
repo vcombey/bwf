@@ -92,7 +92,8 @@ async function upgrade(legacy) {
   const changes = [];
   for (const path of sources(project)) {
     const before = read(path);
-    const after = updated(before,target,legacy);
+    // The database CLI release uses the already published 0.1.2.0 library.
+    const after = updated(before, target === '0.1.3.0' ? '0.1.2.0' : target, legacy);
     if (before !== after) changes.push({path,before,after});
   }
   const next = pin ? settings.replace(/^version=.*$/m,'version='+target) : settings.trimEnd()+'\nversion='+target+'\n';

@@ -2,6 +2,7 @@
 #include <arpa/inet.h>
 #include <netinet/in.h>
 #include <sys/socket.h>
+#include <sys/stat.h>
 #include <poll.h>
 #include <signal.h>
 #include <spawn.h>
@@ -111,10 +112,48 @@ Term restart_server_run(Env e, Term *fields, IoWork *w) {
   return err ? io_fail(e, 1, strerror(err)) : io_done(e, term_pak(CID(Unit), 0));
 }
 
+static bool file_changed(const char *path, struct stat *previous) {
+  struct stat info;
+  if (stat(path, &info)) memset(&info, 0, sizeof(info));
+  bool changed = info.st_ino != previous->st_ino || info.st_size != previous->st_size;
+#ifdef __APPLE__
+  changed |= memcmp(&previous->st_mtimespec, &info.st_mtimespec, sizeof(struct timespec)) != 0;
+#else
+  changed |= memcmp(&previous->st_mtim, &info.st_mtim, sizeof(struct timespec)) != 0;
+#endif
+  *previous = info;
+  return changed;
+}
+
+// Leave the listener reserved while the development database changes names.
+static bool resetting(void) {
+  FILE *file = fopen(".bwf/db-reset.pid", "r");
+  if (!file) return false;
+  int pid = 0;
+  int parsed = fscanf(file, "%d", &pid);
+  fclose(file);
+  return parsed == 1 && pid > 1 && kill(pid, 0) == 0;
+}
+
 Term monitor_server_run(Env e, Term *fields, IoWork *w) {
   struct pollfd owner = {STDIN_FILENO, POLLIN, 0};
   if (poll(&owner, 1, 0) > 0 && owner.revents & (POLLIN | POLLHUP | POLLERR | POLLNVAL)) return 1;
+  static struct stat fixtures, generation;
+  static bool initialized;
+  const char *path = getenv("BWF_FIXTURE_PATH");
+  if (path && file_changed(path, &fixtures) && initialized)
+    fprintf(stderr, "Fixtures.sql changed. Run bwf db reset to replace local data with these fixtures.\n");
+  bool reset = file_changed(".bwf/db-generation", &generation) && initialized;
+  initialized = true;
   if (server_pid <= 0) return 0;
+  if (reset || resetting()) {
+    stop_server();
+    while (resetting()) {
+      if (poll(&owner, 1, 50) > 0) return 1;
+    }
+    file_changed(".bwf/db-generation", &generation);
+    return UINT32_MAX;
+  }
   int status;
   pid_t pid = reap_server(&status, WNOHANG);
   if (pid == 0) return 0;

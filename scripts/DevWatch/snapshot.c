@@ -94,7 +94,9 @@ static Term bwf_walk(Env e, const char *path, Term stamps, bool recursive) {
     if (!strcmp(entry->d_name, ".") || !strcmp(entry->d_name, "..") || !strcmp(entry->d_name, ".bwf") || !strcmp(entry->d_name, "Gen")) continue;
     char *child = NULL;
     if (asprintf(&child, "%s/%s", path, entry->d_name) < 0) continue;
-    stamps = bwf_walk(e, child, stamps, descend);
+    // The runtime watcher reports fixture changes separately from schema edits.
+    if (strcmp(child + length, "/Fixtures.sql") || !getenv("BWF_FIXTURE_PATH"))
+      stamps = bwf_walk(e, child, stamps, descend);
     free(child);
   }
   closedir(directory);

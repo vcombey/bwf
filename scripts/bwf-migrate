@@ -15,4 +15,7 @@ case $# in
         ;;
     1) set -- "$1" "" ;;
 esac
-exec "$root/scripts/bend-tool" Migrate "$@" "$root/scripts/refresh_triggers.sql"
+if [ "${3:-}" = --initialize ] && [ -f "$app/Fixtures.sql" ]; then
+    exec "$root/scripts/bend-tool" Migrate "$1" "$2" "$root/scripts/refresh_triggers.sql" "$app/Fixtures.sql"
+fi
+exec "$root/scripts/bend-tool" Migrate "$1" "$2" "$root/scripts/refresh_triggers.sql"

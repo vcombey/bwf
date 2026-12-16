@@ -22,22 +22,7 @@ def action(locale: GenMessages.Locale, context: Controller.SignedIn, address: Ge
     +article <- sql as GenDb.Article """
       SELECT a.*
       FROM articles a
-      WHERE
-        a.author_id = ${author}
-        AND a.id = (
-          SELECT id
-          FROM articles
-          WHERE
-            slug = ${slug}
-            OR legacy_id = ${slug}
-            OR id = CASE
-              WHEN ${slug}::text ~ '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$' THEN
-                ${slug}::text::uuid
-            END
-          ORDER BY (slug = ${slug}) DESC
-          LIMIT 1
-        )
-      LIMIT 1
+      WHERE a.slug = ${slug} AND a.author_id = ${author}
     """
     tags : String = String.join(tag_names(GenDb.Article.tags(article)), ",")
     return GenApi.EditorPage200{Editor.page(locale, Some{slug},

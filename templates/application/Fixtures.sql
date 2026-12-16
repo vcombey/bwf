@@ -1,0 +1,3 @@
+-- BWF loads this file after migrations on a fresh development or test database.
+-- Example, once a migration creates articles with a title column:
+-- INSERT INTO articles (title) VALUES ('First article');

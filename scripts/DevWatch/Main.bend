@@ -191,6 +191,11 @@ def check(+status: U32, +project: Project, +state: Watch, file: File) -> IO(Next
     case 1:
       do IO<Next>:
         return (file, None{})
+    case 4294967295:
+      do IO<Next>:
+        IO.print_err("Bwf dev: reconnecting to the local database")
+        start(project)
+        return (file, Some{state})
     case _: IO.die(Next, 1, "Development server exited with " ++ U32.show(U32.sub(status, 2)))
 
 @unsafe

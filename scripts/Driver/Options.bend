@@ -6,6 +6,7 @@ import ../../libs/json/Json.bend as Json
 
 def help() -> String:
   "Usage: bwf {dev,check,build,serve,sync,migrate,test,install-compiler,guide,static} [options]\n" ++
+  "       bwf db {check,reset [--no-fixtures],dump,console}\n" ++
   "       bwf fmt [--check] [FILE | DIRECTORY ...]\n" ++
   "       bwf new DIRECTORY | doctor | --version | self-update\n" ++
   "       bwf upgrade [VERSION] [--apply] | migrate-project [--apply]\n\n" ++

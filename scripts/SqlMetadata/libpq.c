@@ -235,7 +235,36 @@ Term first_cell_run(Env e, Term *fields, IoWork *w) {
   return out;
 }
 
+#ifdef CID(load_fixtures)
+static Term load_fixtures_run(Env e, Term *fields, IoWork *w) {
+  uint64_t length;
+  char *sql = io_cstr(e, fields[0], &length);
+  PGresult *result = io_nul(sql, length) ? NULL : metadata_exec(metadata_db, sql);
+  // PGRES_EMPTY_QUERY also covers the commented starter.
+  bool ok = result && (metadata_result(result) == 0 || metadata_ok(result));
+  if (!ok) {
+    const char *position = result ? metadata_error_field(result, 'P') : NULL;
+    long offset = position ? strtol(position, NULL, 10) : 0;
+    unsigned line = 1;
+    for (const unsigned char *p = (unsigned char *)sql; *p && offset > 1; ++p) {
+      if ((*p & 0xc0) != 0x80) --offset;
+      if (*p == '\n') ++line;
+    }
+    if (position) fprintf(stderr, "Fixtures.sql:%u\n", line);
+    else fprintf(stderr, "Fixtures.sql failed\n");
+    free(sql);
+    return metadata_failure(e, result, true);
+  }
+  free(sql);
+  metadata_clear(result);
+  return io_done(e, term_pak(CID(Unit), 0));
+}
+#endif
+
 static void __attribute__((constructor)) metadata_register(void) {
+#ifdef CID(load_fixtures)
+  io_eff(CID(load_fixtures), load_fixtures_run);
+#endif
   io_eff(CID(open_connection), open_connection_run);
 #ifdef CID(query)
   io_eff(CID(query), query_run);

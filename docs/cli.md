@@ -11,13 +11,13 @@ bwf --version
 ```
 
 Without Homebrew, download the installer from the
-[CLI release](https://github.com/vcombey/bwf/releases/tag/cli-v0.1.2.0)
+[CLI release](https://github.com/vcombey/bwf/releases/tag/cli-v0.1.3.0)
 into a fresh directory. Review it before running it.
 
 ```sh
-curl -fL https://github.com/vcombey/bwf/releases/download/cli-v0.1.2.0/install -o install
+curl -fL https://github.com/vcombey/bwf/releases/download/cli-v0.1.3.0/install -o install
 less install
-sh install 0.1.2.0
+sh install 0.1.3.0
 export PATH="$HOME/.local/bin:$PATH"
 bwf --version
 ```
@@ -110,8 +110,48 @@ A global update leaves project pins unchanged.
 | `bwf migrate-project` | Preview legacy starter imports and the version pin |
 | `bwf migrate-project --apply` | Apply the previewed import and marker changes |
 | `bwf upgrade` | Preview the latest CLI release if it belongs to the same major and minor series |
-| `bwf upgrade 0.1.2.0 --apply` | Install that version if missing and update project imports and pin |
+| `bwf upgrade 0.1.3.0 --apply` | Install that version if missing and update project imports and pin |
 | `bwf self-update` | Install the latest released launcher for a script installation |
+
+The 0.1.3.0 CLI uses the published `bend-web-framework@0.1.2.0` library.
+Update the launcher before upgrading a project. If an older launcher wrote
+`@0.1.3.0` imports, run `bwf upgrade 0.1.3.0 --apply` with the new launcher
+to align them.
+
+## Local databases and fixtures
+
+Place an optional `Fixtures.sql` beside `main.bend`. Write PostgreSQL statements
+without transaction control or psql commands. On first creation, `bwf dev`
+runs migrations and fixtures in one transaction. Later edits produce a hint.
+Restarting keeps the current data, including an intentionally empty database.
+
+| Command | Effect |
+| --- | --- |
+| `bwf db check` | Validate migrations and fixtures in a disposable cluster. |
+| `bwf db console` | Open psql on the project’s development database. |
+| `bwf db reset` | **Replace all local rows** after preparing a new database. |
+| `bwf db reset --no-fixtures` | Replace local data using migrations alone. |
+| `bwf db dump` | **Replace Fixtures.sql** after testing the export in isolation. |
+
+These commands ignore `DATABASE_URL`. Close other psql connections before a
+reset. The development server reconnects on its original port. A failed
+migration or fixture import leaves the old database in place.
+
+With database migrations, `bwf test` uses a fresh database per invocation,
+shared by its tests. `bwf check`, `bwf build` and `bwf migrate` skip fixtures.
+
+Only dump sample data. The export contains application values including any
+personal data and password hashes. BWF skips sessions, migration history and
+runtime tables. Exclude additional tables in `.bwf-project` before exporting.
+
+```ini
+fixtures.exclude=api_keys,oauth_tokens,private.audit_log
+```
+
+The export targets small datasets. It orders tables by foreign keys, preserves
+owned sequences and rejects cycles between tables. Keep a hand-written file
+for custom transformations or cyclic dependencies. Review the diff before
+committing it.
 
 ## Migrate an existing site
 
@@ -127,7 +167,7 @@ bwf dev
 
 The migration updates the project marker and recognized starter imports.
 It preserves your local aliases. The examples below use the aliases from
-a new site with BWF 0.1.2.0.
+a new site with BWF 0.1.3.0.
 
 | File | Current syntax |
 | --- | --- |

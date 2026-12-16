@@ -20,7 +20,7 @@ def journal() -> Book.Chapter:
       "<h3>Project layout</h3>\n" ++
       "<p>All paths in the rest of this tutorial live under <code>examples/canonical/</code>:</p>\n" ++
       "<table><thead><tr><th scope=\"col\">Path</th><th scope=\"col\">Role</th></tr></thead><tbody>\n" ++
-      "<tr><td><code>Migrations/007_journal_schema.sql</code></td><td>PostgreSQL tables, constraints, indexes, and SQL helper functions</td></tr>\n" ++
+      "<tr><td><code>Migrations/000_journal_schema.sql</code></td><td>PostgreSQL tables, constraints, indexes, and SQL helper functions</td></tr>\n" ++
       "<tr><td><code>openapi.yaml</code></td><td>HTTP routes, access levels, request/response schemas, and MCP flags</td></tr>\n" ++
       "<tr><td><code>main.bend</code></td><td>Calls <code>GenRoutes.dispatch_localized</code></td></tr>\n" ++
       "<tr><td><code>routes/layout.bend</code></td><td>Shared document, translated navigation and browser assets</td></tr>\n" ++
@@ -30,7 +30,7 @@ def journal() -> Book.Chapter:
       "<tr><td><code>Model/</code></td><td>Shared domain helpers (<code>Draft.title</code>, validation, follow relationships)</td></tr>\n" ++
       "<tr><td><code>static/</code></td><td>Tailwind stylesheet, UI components, and client Markdown renderer (<code>journal.mjs</code>)</td></tr>\n" ++
       "</tbody></table>\n" ++
-      "<p>Open the displayed URL. A fresh database starts with an empty feed; to verify hot recompilation, edit the <code>Journal</code> heading in <code>routes/get.bend</code>, save, and reload. Once articles are published, the home feed displays them alongside favorite counts and popular tags:</p>\n" ++
+      "<p>Open the displayed URL. <code>Fixtures.sql</code> provides five writers and twenty articles. Sign in locally as <code>camille@example.test</code> with <code>journal-demo</code> to edit a post. See <a href=\"/chapitres/migrations#fixtures\">Development fixtures</a> to reset the feed.</p>\n" ++
       "<figure class=\"guide-shot\">\n" ++
       "  <img src=\"/static/guide-journal/feed.png\" alt=\"Journal home feed showing published articles, favorite counters, Global and Following toggles, and Popular tags sidebar\" loading=\"lazy\" />\n" ++
       "  <figcaption>The Journal home feed at <code>/</code> after publishing three articles with tags and favorites.</figcaption>\n" ++
@@ -39,7 +39,7 @@ def journal() -> Book.Chapter:
     Book.Section{"schema", "2. Designing the Database Schema", Html.Trusted{
       "<p>BWF treats PostgreSQL migrations as the single source of truth for your data model. At compile time, BWF boots a scratch PostgreSQL instance, applies every file in <code>Migrations/</code>, verifies every <code>sql</code> block against the live catalog, and generates typed table modules in <code>Gen/Db.bend</code>.</p>\n" ++
       "<h3>Core tables and constraints</h3>\n" ++
-      "<p>In <code>Migrations/007_journal_schema.sql</code>, integrity rules—uniqueness, foreign keys, length checks, and self-follow guards—live directly in SQL:</p>\n" ++
+      "<p>In <code>Migrations/000_journal_schema.sql</code>, integrity rules—uniqueness, foreign keys, length checks, and self-follow guards—live directly in SQL:</p>\n" ++
       "<pre><code data-language=\"sql\">CREATE TABLE users (\n" ++
       "  id uuid PRIMARY KEY DEFAULT pg_catalog.gen_random_uuid(),\n" ++
       "  email text NOT NULL UNIQUE,\n" ++
@@ -58,8 +58,7 @@ def journal() -> Book.Chapter:
       "  slug text NOT NULL UNIQUE DEFAULT gen_random_uuid()::text,\n" ++
       "  description text NOT NULL DEFAULT '',\n" ++
       "  tags text[] NOT NULL DEFAULT '{}',\n" ++
-      "  updated_at timestamptz NOT NULL DEFAULT now(),\n" ++
-      "  legacy_id text UNIQUE\n" ++
+      "  updated_at timestamptz NOT NULL DEFAULT now()\n" ++
       ");\n" ++
       "CREATE INDEX articles_timeline ON articles (created_at DESC, id DESC);\n" ++
       "CREATE INDEX articles_tags ON articles USING gin (tags);\n" ++
@@ -323,8 +322,7 @@ def journal() -> Book.Chapter:
       "  -R = GenApi.ArticlePageResponse&lt;Accept.Html{}&gt;\n" ++
       "  do Action.Task:\n" ++
       "    id &lt;- sql \"\"\"\n" ++
-      "      SELECT id FROM articles WHERE slug = ${address} OR legacy_id = ${address} OR id::text = ${address}\n" ++
-      "      ORDER BY (slug = ${address}) DESC LIMIT 1\n" ++
+      "      SELECT id FROM articles WHERE slug = ${address}\n" ++
       "    \"\"\"\n" ++
       "    Action.Task{do IO&lt;Result&lt;&amp;1, &amp;1, R, R&gt;&gt;:\n" ++
       "      reply : R &lt;- Live.autoRefreshWith(R,\n" ++
@@ -399,7 +397,7 @@ def journal_fr() -> Book.Chapter:
       "<h3>Structure du projet</h3>\n" ++
       "<p>Tous les chemins mentionnés dans ce tutoriel partent de <code>examples/canonical/</code> :</p>\n" ++
       "<table><thead><tr><th scope=\"col\">Chemin</th><th scope=\"col\">Rôle</th></tr></thead><tbody>\n" ++
-      "<tr><td><code>Migrations/007_journal_schema.sql</code></td><td>Tables PostgreSQL, contraintes, index et fonctions SQL utilitaires</td></tr>\n" ++
+      "<tr><td><code>Migrations/000_journal_schema.sql</code></td><td>Tables PostgreSQL, contraintes, index et fonctions SQL utilitaires</td></tr>\n" ++
       "<tr><td><code>openapi.yaml</code></td><td>Routes HTTP, niveaux d’accès, schémas de requêtes/réponses et marqueurs MCP</td></tr>\n" ++
       "<tr><td><code>main.bend</code></td><td>Appelle <code>GenRoutes.dispatch_localized</code></td></tr>\n" ++
       "<tr><td><code>routes/layout.bend</code></td><td>Document partagé, navigation traduite et ressources du navigateur</td></tr>\n" ++
@@ -409,7 +407,7 @@ def journal_fr() -> Book.Chapter:
       "<tr><td><code>Model/</code></td><td>Logique domaine partagée (<code>Draft.title</code>, validation, abonnements)</td></tr>\n" ++
       "<tr><td><code>static/</code></td><td>Feuille Tailwind, composants UI et rendu Markdown navigateur (<code>journal.mjs</code>)</td></tr>\n" ++
       "</tbody></table>\n" ++
-      "<p>Ouvrez l’URL affichée. Une base neuve affiche un flux vide ; pour tester la recompilation à chaud, modifiez le titre <code>Journal</code> dans <code>routes/get.bend</code>, enregistrez et rechargez la page. Une fois des articles publiés, la page d’accueil les liste avec leurs favoris et les tags populaires :</p>\n" ++
+      "<p>Ouvrez l’URL affichée. <code>Fixtures.sql</code> fournit cinq auteurs et vingt articles. Pour modifier un article en local, connectez-vous avec <code>camille@example.test</code> et <code>journal-demo</code>. La section <a href=\"/fr/chapitres/migrations#fixtures\">Fixtures de développement</a> explique comment réinitialiser le flux.</p>\n" ++
       "<figure class=\"guide-shot\">\n" ++
       "  <img src=\"/static/guide-journal/feed.png\" alt=\"Flux d’accueil du Journal affichant les articles publiés, les compteurs de favoris, les onglets Global et Following et la colonne Popular tags\" loading=\"lazy\" />\n" ++
       "  <figcaption>Le flux d’accueil du Journal sur <code>/</code> après la publication de trois articles avec tags et favoris.</figcaption>\n" ++
@@ -418,7 +416,7 @@ def journal_fr() -> Book.Chapter:
     Book.Section{"schema", "2. Concevoir le schéma PostgreSQL", Html.Trusted{
       "<p>BWF fait des migrations PostgreSQL la source de vérité unique du modèle de données. À la compilation, BWF démarre un PostgreSQL éphémère, applique les fichiers de <code>Migrations/</code>, vérifie chaque bloc <code>sql</code> contre le catalogue réel et génère les modules de tables typés dans <code>Gen/Db.bend</code>.</p>\n" ++
       "<h3>Tables et contraintes principales</h3>\n" ++
-      "<p>Dans <code>Migrations/007_journal_schema.sql</code>, les invariants — unicité, clés étrangères, limites de taille et interdiction de se suivre soi-même — sont exprimés directement en SQL :</p>\n" ++
+      "<p>Dans <code>Migrations/000_journal_schema.sql</code>, les invariants — unicité, clés étrangères, limites de taille et interdiction de se suivre soi-même — sont exprimés directement en SQL :</p>\n" ++
       "<pre><code data-language=\"sql\">CREATE TABLE users (\n" ++
       "  id uuid PRIMARY KEY DEFAULT pg_catalog.gen_random_uuid(),\n" ++
       "  email text NOT NULL UNIQUE,\n" ++
@@ -437,8 +435,7 @@ def journal_fr() -> Book.Chapter:
       "  slug text NOT NULL UNIQUE DEFAULT gen_random_uuid()::text,\n" ++
       "  description text NOT NULL DEFAULT '',\n" ++
       "  tags text[] NOT NULL DEFAULT '{}',\n" ++
-      "  updated_at timestamptz NOT NULL DEFAULT now(),\n" ++
-      "  legacy_id text UNIQUE\n" ++
+      "  updated_at timestamptz NOT NULL DEFAULT now()\n" ++
       ");\n" ++
       "CREATE INDEX articles_timeline ON articles (created_at DESC, id DESC);\n" ++
       "CREATE INDEX articles_tags ON articles USING gin (tags);\n" ++
@@ -702,8 +699,7 @@ def journal_fr() -> Book.Chapter:
       "  -R = GenApi.ArticlePageResponse&lt;Accept.Html{}&gt;\n" ++
       "  do Action.Task:\n" ++
       "    id &lt;- sql \"\"\"\n" ++
-      "      SELECT id FROM articles WHERE slug = ${address} OR legacy_id = ${address} OR id::text = ${address}\n" ++
-      "      ORDER BY (slug = ${address}) DESC LIMIT 1\n" ++
+      "      SELECT id FROM articles WHERE slug = ${address}\n" ++
       "    \"\"\"\n" ++
       "    Action.Task{do IO&lt;Result&lt;&amp;1, &amp;1, R, R&gt;&gt;:\n" ++
       "      reply : R &lt;- Live.autoRefreshWith(R,\n" ++

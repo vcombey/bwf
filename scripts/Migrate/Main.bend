@@ -47,15 +47,26 @@ def refresh(path: String) -> IO(Unit):
         sql : String <- SourceText.read(SCon{head, tail}, "Invalid UTF-8 in refresh triggers")
         command(sql)
 
-def migrate(files: List<&2, String>, directory: String, correct: Bool, triggers: String) -> IO(Unit):
+def initialize(fresh: String, path: String) -> IO(Unit):
+  match fresh path:
+    case "t" SCon{head, tail}:
+      do IO<Unit>:
+        sql : String <- SourceText.read(SCon{head, tail}, "Invalid UTF-8 in Fixtures.sql")
+        IO.try(Unit, Pg.load_fixtures(sql))
+        IO.print("Loaded Fixtures.sql")
+    case _ _: do IO<Unit>: return Unit{}
+
+def migrate(files: List<&2, String>, directory: String, correct: Bool, triggers: String, fixtures: String) -> IO(Unit):
   match correct:
     case False{}: IO.die(Unit, 1, "Refusing to migrate a database outside the expected data directory")
     case True{}:
       do IO<Unit>:
         command("begin")
         command("select pg_advisory_xact_lock(728419321)")
+        fresh : String <- IO.try(String, Pg.first_cell("select to_regclass('bwf_migrations') is null", []))
         command("create table if not exists bwf_migrations(name text primary key, sha256 text not null)")
         apply_all(files, directory)
+        initialize(fresh, fixtures)
         refresh(triggers)
         command("commit")
 
@@ -78,18 +89,19 @@ def check_directory(expected: String) -> IO(Bool):
 def sql_file(name: String) -> Bool:
   String.ends_with(name, ".sql")
 
-def connect(+directory: String, expected: String, triggers: String) -> IO(Unit):
+def connect(+directory: String, expected: String, triggers: String, fixtures: String) -> IO(Unit):
   do IO<Unit>:
     names : List<&2, String> <- IO.try(List<&2, String>, directory_entries(directory))
     _ : U32 <- IO.try(U32, Pg.open_connection())
     command("set statement_timeout = '10s'")
     correct : Bool <- check_directory(expected)
-    migrate(List.sort(~String, ~String.is_le, List.filter(~String, ~sql_file, names)), directory, correct, triggers)
+    migrate(List.sort(~String, ~String.is_le, List.filter(~String, ~sql_file, names)), directory, correct, triggers, fixtures)
 
 def run(args: List<String>) -> IO(Unit):
   match args:
-    case _ <> directory <> expected <> Nil{}: connect(directory, expected, "")
-    case _ <> directory <> expected <> triggers <> Nil{}: connect(directory, expected, triggers)
+    case _ <> directory <> expected <> Nil{}: connect(directory, expected, "", "")
+    case _ <> directory <> expected <> triggers <> Nil{}: connect(directory, expected, triggers, "")
+    case _ <> directory <> expected <> triggers <> fixtures <> Nil{}: connect(directory, expected, triggers, fixtures)
     case _: IO.die(Unit, 1, "Expected migration directory and expected PostgreSQL data directory, with an optional refresh trigger script")
 
 def main() -> IO(Unit):

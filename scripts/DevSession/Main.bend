@@ -30,7 +30,7 @@ def migrate(+root: String, url: String) -> IO(List<String>):
   do IO<List<String>>:
     app : String <- P.root(root)
     migrations : String <- P.migrations(root)
-    return ["env","DATABASE_URL=" ++ url,root ++ "/scripts/bwf-migrate",migrations,app ++ "/.bwf/postgres"]
+    return ["env","DATABASE_URL=" ++ url,root ++ "/scripts/bwf-migrate",migrations,app ++ "/.bwf/postgres","--initialize"]
 
 def database_enabled() -> IO(Bool):
   do IO<Bool>:

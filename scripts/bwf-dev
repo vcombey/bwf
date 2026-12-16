@@ -32,5 +32,8 @@ if [ "$entry" -ef "$app/main.bend" ]; then
     BWF_DEV_BEND=$(bun --no-env-file "$root/scripts/dev-bend.mjs" "$compiler" "$checker")
     export BWF_DEV_BEND
 fi
+BWF_FIXTURE_PATH=Fixtures.sql
+if [ "$app" = "$root" ]; then BWF_FIXTURE_PATH=examples/canonical/Fixtures.sql; fi
+export BWF_FIXTURE_PATH
 cd "$app"
 exec "$root/scripts/bend-tool" DevSession "$root" "$entry" "$output" "$target" "$fresh" "$package" "$stock" 3>&1 >&2

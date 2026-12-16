@@ -136,6 +136,18 @@ Une valeur qui permet de retrouver les événements produits pendant le traiteme
 
 ## Développement
 
+### Fixtures
+
+Jeu de données d’exemple qui donne à l’application un état initial reproductible. Dans Journal, les fixtures peuvent par exemple décrire deux auteurs, leurs articles et les commentaires qu’ils ont échangés.
+
+### Base de développement
+
+La base locale d’une application qui conserve les données du développeur d’une **session de développement** à l’autre.
+
+### Réinitialisation de la base de développement
+
+Le remplacement du contenu de la **base de développement** par l’état initial de l’application, avec ou sans ses **fixtures**.
+
 ### Version de Bwf du projet
 
 La version de Bwf choisie pour développer et construire une application. Deux projets sur une même machine peuvent utiliser des versions différentes de Bwf.
