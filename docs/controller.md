@@ -66,7 +66,7 @@ Les tableaux de scalaires utilisent plusieurs occurrences de la même clé. Une 
 
 Dans Journal, `GET /article/{slug}` déclare deux représentations du même statut 200. BWF transmet donc automatiquement le paramètre `format` à l’action.
 
-Pour `DELETE /article/{slug}`, les deux succès sont sans corps. L’opération déclare `x-bwf-negotiate: true` pour recevoir le même paramètre après le contexte. BWF lit `Accept` avant d’exécuter la requête SQL. Si aucun des deux formats ne convient, il renvoie 406 sans supprimer l’article. Sinon, après une suppression réussie, l’action redirige vers l’accueil en HTML (303) ou renvoie une réponse vide en JSON (204).
+Pour `DELETE /article/{slug}`, les deux succès sont sans corps. Il suffit d’ajouter `format: Accept.Representation` juste après le contexte dans la signature de `action`. BWF reconnaît le type du paramètre, quel que soit son nom. BWF lit `Accept` avant d’exécuter la requête SQL. Si aucun des deux formats ne convient, il renvoie 406 sans supprimer l’article. Sinon, après une suppression réussie, l’action redirige vers l’accueil en HTML (303) ou renvoie une réponse vide en JSON (204).
 
 ## Exposer une opération en MCP
 

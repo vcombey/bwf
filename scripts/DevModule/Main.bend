@@ -3,6 +3,7 @@ import ../Dialect/Source.bend as Source
 import ../HtmlSyntax/Imports.bend as Imports
 import ../HtmlSyntax/Project.bend as Html
 import ../HtmlSyntax/Render.bend as R
+import ../OpenApi/Controller.bend as Controller
 import ../Stage/Main.bend as Stage
 import ../Stage/Session.bend as Session
 import ../Stage/Sources.bend as S
@@ -30,12 +31,18 @@ def form_route(+path: String, +source: String) -> Bool:
     (String.contains(source,"View<") || String.contains(source,".Locale") ||
      String.contains(source,"Issue<") || String.contains(source,"Validation(") || String.contains(source,"Result("))
 
+def same_format(before: Bool, after: Bool) -> Bool:
+  match before:
+    case True{}: after
+    case False{}: Bool.not(after)
+
 def compatible(scan: M.Scan, +path: String, +source: String, +old: String) -> Bool:
   match scan:
     case M.Scan{_,Nil{}}:
       # These signatures also determine imports and calls in the generated dispatcher.
       Bool.not(String.ends_with(path, "/layout.bend") || String.ends_with(path, "/not_found.bend") || String.ends_with(path, "/error.bend")) &&
       Bool.not(form_route(path,old) || form_route(path,source)) &&
+        same_format(Controller.wants_format(old),Controller.wants_format(source)) &&
         String.eq(String.join(imports(String.lines(source)),"\n"),String.join(imports(String.lines(old)),"\n"))
     case _: False{}
 

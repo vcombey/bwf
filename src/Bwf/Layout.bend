@@ -75,26 +75,26 @@ def view_at(current: Content, missing: Maybe<&1, Unit -> Html.Html>, failed: May
     case other _ _: other
 
 def rendered(result: Result<&1, &1, ErrorPage.Error, Html.Html>, key: String, head: List<&2, Html.Html>,
-             status: U32, fields: List<&2, Text.Field>, csrf: Maybe<&2, String>, headers: List<&2, Text.Field>) -> State:
+             status: U32, fields: List<&2, Text.Field>, csrf: Maybe<&2, String>, preference: Maybe<&2, Accept.Representation>) -> State:
   match result:
     case Done{view}: State{status, fields, csrf, split(view, Some{key}, head)}
-    case Fail{error}: error_page(Accept.preferred(headers), error, fields, csrf)
+    case Fail{error}: error_page(preference, error, fields, csrf)
 
 def wrap(current: Content, render: Maybe<&1, Html.Html -> Action.Task<ErrorPage.Error, Html.Html>>, key: String,
-         status: U32, fields: List<&2, Text.Field>, csrf: Maybe<&2, String>, headers: List<&2, Text.Field>) -> IO(State):
+         status: U32, fields: List<&2, Text.Field>, csrf: Maybe<&2, String>, preference: Maybe<&2, Accept.Representation>) -> IO(State):
   match current render:
     case Pending{head, body} Some{run}:
       do IO<State>:
         result : Result<&1, &1, ErrorPage.Error, Html.Html> <- Action.execute(ErrorPage.Error, Html.Html, run(body))
-        return rendered(result, key, head, status, fields, csrf, headers)
+        return rendered(result, key, head, status, fields, csrf, preference)
     case other _:
       do IO<State>:
         return State{status, fields, csrf, other}
 
-def step(state: State, layer: Layer, headers: List<&2, Text.Field>) -> IO(State):
+def step(state: State, layer: Layer, preference: Maybe<&2, Accept.Representation>) -> IO(State):
   State{status, fields, csrf, current} = state
   Layer{key, render, missing, failed} = layer
-  wrap(view_at(current, missing, failed), render, key, status, fields, csrf, headers)
+  wrap(view_at(current, missing, failed), render, key, status, fields, csrf, preference)
 
 def finish(state: State) -> Controller.Response:
   match state:
@@ -107,25 +107,30 @@ def finish(state: State) -> Controller.Response:
     case State{_, fields, csrf, Negotiated{error}}: Controller.FrameworkError{error, fields, csrf}
 
 # Each step consumes a layer even when its task fails. Only parents can handle that failure.
-def compose(layers: List<&1, Layer>, +headers: List<&2, Text.Field>, state: State) -> IO(Controller.Response):
+def compose(layers: List<&1, Layer>, +preference: Maybe<&2, Accept.Representation>, state: State) -> IO(Controller.Response):
   match layers:
     case Nil{}:
       do IO<Controller.Response>:
         return finish(state)
     case layer <> rest:
       do IO<Controller.Response>:
-        next : State <- step(state, layer, headers)
-        compose(rest, headers, next)
+        next : State <- step(state, layer, preference)
+        compose(rest, preference, next)
 
-def apply(layers: List<&1, Layer>, +headers: List<&2, Text.Field>, response: Controller.Response) -> IO(Controller.Response):
+def apply_preferred(layers: List<&1, Layer>, +preference: Maybe<&2, Accept.Representation>, response: Controller.Response) -> IO(Controller.Response):
   match response:
     # A generated action explicitly requested its contracted HTML error view.
     case Controller.WithStatus{status, Controller.FrameworkError{error, fields, csrf}}:
-      compose(layers, headers, State{status, fields, csrf, Searching{error}})
+      compose(layers, preference, State{status, fields, csrf, Searching{error}})
     case Controller.WithStatus{status, Controller.Page{view, fields, csrf}}:
-      compose(layers, headers, State{status, fields, csrf, split(view, None{}, [])})
-    case Controller.Page{view, fields, csrf}: compose(layers, headers, State{200, fields, csrf, split(view, None{}, [])})
-    case Controller.FrameworkError{error, fields, csrf}: compose(layers, headers, error_page(Accept.preferred(headers), error, fields, csrf))
+      compose(layers, preference, State{status, fields, csrf, split(view, None{}, [])})
+    case Controller.Page{view, fields, csrf}: compose(layers, preference, State{200, fields, csrf, split(view, None{}, [])})
+    case Controller.FrameworkError{error, fields, csrf}: compose(layers, preference, error_page(preference, error, fields, csrf))
     case other:
       do IO<Controller.Response>:
         return other
+
+# A missing HTML/JSON preference is valid for fixed responses. Keep it
+# available for framework errors without imposing a 406 on those routes.
+def apply(layers: List<&1, Layer>, headers: List<&2, Text.Field>, response: Controller.Response) -> IO(Controller.Response):
+  apply_preferred(layers, Accept.preferred(headers), response)

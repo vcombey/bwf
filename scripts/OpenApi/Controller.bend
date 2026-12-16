@@ -173,6 +173,38 @@ def lookup_import(lines: List<&2,String>, +alias: String) -> String:
     case Nil{}: ""
     case line <> rest: find_import(Source.import_line(line),alias,lookup_import(rest,alias))
 
+# Only the slot after the context can request negotiation. A path capture
+# called format or an unrelated schema called Representation must stay data.
+def representation_type(parts: String & String, source: String) -> Bool:
+  (alias,name) = parts
+  +module = lookup_import(String.lines(source),alias)
+  String.eq(name,"Representation") && String.starts_with(module,"bend-web-framework@") &&
+    (String.ends_with(module,"/Accept.bend") || String.ends_with(module,"/Contract.bend"))
+
+def representation(params: List<&2,Text.Field>, source: String) -> Bool:
+  match params:
+    case _ <> Text.Field{_,kind} <> _: representation_type(Text.split_first(kind,'.'),source)
+    case _: False{}
+
+def requests_format(fn: Maybe<&2,D.Function>, source: String) -> Bool:
+  match fn:
+    case Some{D.Function{_,_,_,_,+params}}:
+      representation(List.drop(&2,Text.Field,params,Text.choose(Nat,localized(params),1n,0n)),source)
+    case None{}: False{}
+
+def wants_format(+source: String) -> Bool:
+  Lex.select(Bool,String.contains(source,".Representation"),_ =>
+    requests_format(lookup(declarations(source),"action"),source),_ => False{})
+
+def action_format(+path: String) -> IO(Bool):
+  do IO<Bool>:
+    exists : Bool <- Host.is_file(path)
+    Lex.select(IO(Bool),exists,_ =>
+      do IO<Bool>:
+        +source : String <- SourceText.read(path,"Invalid UTF-8 in " ++ path)
+        return wants_format(source),
+      _ => do IO<Bool>: return False{})
+
 def qualified(parts: String & String, source: String, path: String, dir: String, +op: String) -> Link:
   (+alias,+name) = parts
   +target = lookup_import(String.lines(source),alias)

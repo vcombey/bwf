@@ -115,7 +115,7 @@ def authorization_en() -> Book.Chapter:
       "<pre><code data-language=\"bend\">Controller.SignedIn{_, author, _} = context</code></pre>\n" ++
       "<p>In Journal, <code>bwf_sessions.user_id</code> references <code>users.id</code>. Both <code>author</code> and <code>Controller.signed_in_user(context)</code> have type <code>Sql.Id&lt;&quot;users&quot;&gt;</code>. Pass the ID directly to TypedSQL.</p>"}},
     Book.Section{"sql-write", "Enforcing Ownership at the SQL Write Boundary", Html.Trusted{
-      "<p>The same <code>DELETE</code> checks both the slug and the signed-in author. With no matching row, the action stops at 404. With <code>x-bwf-negotiate: true</code>, BWF checks <code>Accept</code> before the write. A successful deletion redirects HTML clients to the feed and returns an empty 204 to JSON clients.</p>\n" ++
+      "<p>The same <code>DELETE</code> checks both the slug and the signed-in author. With no matching row, the action stops at 404. Adding <code>format: Accept.Representation</code> after the context tells BWF to check <code>Accept</code> before the write. If the client accepts neither HTML nor JSON, BWF returns 406 and keeps the article. A successful deletion redirects HTML clients to the feed and returns an empty 204 to JSON clients.</p>\n" ++
       "<pre><code data-language=\"typedsql\">def deleted(format: Accept.Representation) -&gt; GenApi.ArticleWriteResponse:\n" ++
       "  match format:\n" ++
       "    case Accept.Html{}: GenApi.ArticleWrite303{GenApi.redirect_to(GenApi.target_home(None{}, None{}, None{}))}\n" ++
@@ -153,7 +153,7 @@ def authorization_fr() -> Book.Chapter:
       "<pre><code data-language=\"bend\">Controller.SignedIn{_, author, _} = context</code></pre>\n" ++
       "<p>Dans Journal, <code>bwf_sessions.user_id</code> référence <code>users.id</code>. La variable <code>author</code> et le résultat de <code>Controller.signed_in_user(context)</code> ont le type <code>Sql.Id&lt;&quot;users&quot;&gt;</code>. Passez cet identifiant directement à TypedSQL.</p>"}},
     Book.Section{"sql-write", "Appliquer les droits directement dans l’écriture SQL", Html.Trusted{
-      "<p>Le <code>DELETE</code> vérifie le slug et l’auteur connecté dans la même requête. Si aucune ligne ne correspond, l’action s’arrête avec une 404. Avec <code>x-bwf-negotiate: true</code>, BWF vérifie <code>Accept</code> avant la suppression. En cas de succès, les clients HTML sont redirigés vers l’accueil et les clients JSON reçoivent une réponse 204 vide.</p>\n" ++
+      "<p>Le <code>DELETE</code> vérifie le slug et l’auteur connecté dans la même requête. Si aucune ligne ne correspond, l’action s’arrête avec une 404. Ajoute <code>format: Accept.Representation</code> après le contexte pour que BWF vérifie <code>Accept</code> avant la suppression. Si le client refuse le HTML et le JSON, BWF renvoie 406 et conserve l’article. En cas de succès, les clients HTML sont redirigés vers l’accueil et les clients JSON reçoivent une réponse 204 vide.</p>\n" ++
       "<pre><code data-language=\"typedsql\">def deleted(format: Accept.Representation) -&gt; GenApi.ArticleWriteResponse:\n" ++
       "  match format:\n" ++
       "    case Accept.Html{}: GenApi.ArticleWrite303{GenApi.redirect_to(GenApi.target_home(None{}, None{}, None{}))}\n" ++

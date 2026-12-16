@@ -183,7 +183,6 @@ paths:
       description: Delete an owned article. Browsers return to the feed. JSON clients receive no content.
       x-bwf-access: signed-in
       x-bwf-response-type: ArticleWrite
-      x-bwf-negotiate: true
       responses:
         '204': {description: Article deleted for a JSON client.}
         '406': {description: No acceptable representation.}

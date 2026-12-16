@@ -94,6 +94,8 @@ def offline(+guest: C.Client) -> IO(Unit):
     +redirect : C.Reply <- C.get(guest, "/editor", "303")
     no_cookie(redirect)
     Probe.expect(String.eq(C.header(redirect, "location"), "/login"), "Expected login redirect")
+    plain : C.Reply <- C.request_with_headers(guest, "GET", "/healthz", [], ["Accept: image/png"], "200")
+    Probe.expect(Bool.not(String.contains(C.header(plain, "vary"), "Accept")), "A fixed response must ignore the HTML/JSON preference")
     unavailable : C.Reply <- C.request_with_headers(guest, "GET", "/article/unknown", [], ["Accept: application/xml"], "406")
     Probe.expect(String.eq(C.header(unavailable, "vary"), "Accept"), "Expected negotiation before opening a database session")
     IO.print("PASS routing, HEAD and session-free endpoints with PostgreSQL unavailable")

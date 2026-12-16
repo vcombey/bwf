@@ -1,5 +1,6 @@
 import Base
 import ../Tooling/Host.bend as Host
+import ../Tooling/Paths.bend as Paths
 import ../Tooling/Worker.bend as W
 import ../OpenApiCode/JsonDocument.bend as Strict
 import ./Session.bend as S
@@ -28,6 +29,11 @@ def start(+root: String) -> IO(S.State):
 def clean(state: S.State, split: Bool) -> S.State:
   S.State{g,c,_} = state
   S.State{g,c,[("splitDocument",Json.Boolean{split})]}
+
+# Only a project's primary contract owns the adjacent routes directory.
+def application(state: S.State, +path: String) -> S.State:
+  +primary = S.contains(["openapi.yaml","openapi.yml","openapi.json"],Paths.basename(path))
+  S.store(state,"controllerRoot",Lex.select(Json.Json,primary,_ => Json.Str{Host.parent(path)},_ => Json.Null{}))
 
 def close(state: S.State) -> IO(Unit):
   S.State{g,c,_} = state
@@ -96,7 +102,7 @@ def sync(+root: String, +app: String) -> IO(Unit):
         parsed(path, Strict.parse(text)),
       _ => yaml(root, path, path))
     state : S.State <- start(root)
-    answer : S.State & S.ResultOf(Json.Json) <- S.Job.run(Json.Json, compile_doc(doc, Json.Obj{[]}), state)
+    answer : S.State & S.ResultOf(Json.Json) <- S.Job.run(Json.Json, compile_doc(doc, Json.Obj{[]}), application(state,path))
     sync_result(answer, path, doc)
 
 @unsafe
@@ -107,12 +113,13 @@ def stage(rows: Doc.Fields, state: S.State, +root: String, +tmp: String, sources
         close(state)
         JF.write(tmp ++ "/generated",Json.Obj{sources})
         JF.write(tmp ++ "/forms",Json.Obj{forms})
-    case (+path,Json.Arr{Json.Str{text} <> imports <> Nil{}}) <> rest:
+    case (+path,Json.Arr{Json.Str{text} <> imports <> formats <> Nil{}}) <> rest:
       do IO<Unit>:
         +input : String <- Imports.input(path)
         doc : Json.Json <- document(root,tmp ++ "/openapi-input",input,text)
         split : Bool <- Host.is_file(tmp ++ "/split-document")
-        answer : S.State & S.ResultOf(Json.Json) <- S.Job.run(Json.Json,compile_doc(doc,imports),clean(state,split))
+        context : S.State = S.store(application(clean(state,split),input),"formats",formats)
+        answer : S.State & S.ResultOf(Json.Json) <- S.Job.run(Json.Json,compile_doc(doc,imports),context)
         staged(answer,path,input,rest,root,tmp,sources,forms)
     case _: IO.die(Unit,1,"Invalid OpenAPI source manifest")
 
@@ -154,7 +161,7 @@ def editor_source(+root: String, +app: String, +path: String, +directory: String
         text : String <- SourceText.read(file,"Invalid UTF-8 in " ++ file)
         doc : Json.Json <- document(root,tmp ++ "/openapi-input",file,text)
         state : S.State <- start(root)
-        answer : S.State & S.ResultOf(Json.Json) <- S.Job.run(Json.Json,compile_doc(doc,Json.Obj{imports}),state)
+        answer : S.State & S.ResultOf(Json.Json) <- S.Job.run(Json.Json,compile_doc(doc,Json.Obj{imports}),application(state,file))
         publish(answer,file,target,tmp),_ => IO.die(Unit,1,"Expected a YAML or JSON contract inside the Bwf project"))
 
 def dispatch(cmd: W.Command) -> S.Job<Json.Json>:

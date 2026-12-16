@@ -1,4 +1,6 @@
 import Base
+import ./App.bend as App
+import ./Controller.bend as Controller
 import ./FormMode.bend as FormMode
 import ./Session.bend as S
 import ./Mcp.bend as Mcp
@@ -100,6 +102,18 @@ def signature(form: P.Form) -> List<&2,Json.Json>:
   P.Form{params,allowed,component} = form
   [params,Json.Boolean{Doc.exists(allowed)},Json.Str{component}]
 
+def action_format(root: Json.Json, file: Result<&2,&2,String,String>) -> S.Job<Bool>:
+  match root file:
+    case Json.Str{dir} Done{relative}:
+      +path = dir ++ "/" ++ relative
+      do S.Job<Bool>:
+        +known : Json.Json <- S.lookup("formats",path)
+        Lex.select(S.Job<Bool>,Doc.exists(known),_ => S.Job.pure(Bool,Doc.truth(known)),_ =>
+          S.Job{state => do IO<S.State & S.ResultOf(Bool)>:
+            enabled : Bool <- Controller.action_format(path)
+            return (state,Done{enabled})})
+    case _ _: S.Job.pure(Bool,False{})
+
 def record(params: P.Params, +path: String, +method: String, +op: String, +spec: Json.Json, +declarations: Doc.Fields) -> S.Job<Unit>:
   P.Params{+fields,+schemas,+query,headers} = params
   +parts = String.split(path,'/')
@@ -117,7 +131,9 @@ def record(params: P.Params, +path: String, +method: String, +op: String, +spec:
     +live : Json.Json = Maybe.default(&2,Json.Json,Json.field(spec,"x-bwf-live-validation"),Json.Boolean{FormMode.enabled(method,spec,document)})
     +form : P.Form <- P.form(body,op,Doc.truth(live))
     S.require(Equal.equal(live,Json.Boolean{Doc.truth(live)}) && (Bool.not(Doc.truth(live)) || (String.eq(method,"POST") && Bool.not(Doc.exists(Doc.get(Json.Obj{declarations},"header bwf-validate"))))),op ++ ": x-bwf-live-validation requires POST and reserves BWF-Validate")
-    reply : List<&2,Json.Json> <- Resp.add(op,spec,form,body,Doc.truth(live))
+    root : Json.Json <- S.table("controllerRoot")
+    format : Bool <- Lex.select(S.Job<Bool>,Doc.truth(live),_ => S.Job.pure(Bool,False{}),_ => action_format(root,App.route_file(path,method)))
+    reply : List<&2,Json.Json> <- Resp.add(op,spec,form,body,Doc.truth(live),format)
     mcp : Json.Json <- Mcp.project(spec,op,method,declarations,body)
     S.save("operations",op,Json.Arr{Json.Str{op} <> Json.Str{method} <> Json.Str{path} <> Json.Arr{caps} <> Json.Arr{query} <> Json.Arr{headers} <>
       List.append(&2,Json.Json,signature(form),List.append(&2,Json.Json,reply,[mcp]))})
