@@ -1,0 +1,51 @@
+docs/controller.md
+  s_8279156a5de3e8::t_73b8e3890e07e1 167,170-172,199-201
+examples/canonical/LAWS.bend
+  s_8279156a5de3e8::t_63f5651523e10e 137-142,144-145,147-150
+examples/canonical/PROOF.bend
+  s_8279156a5de3e8::t_885a1673211335 94-95,97
+examples/canonical/openapi.yaml
+  s_8279156a5de3e8::t_aeaac79a58f735 340,355,366,384,404,418,555-559,564
+examples/canonical/routes/article/_slug/comments/_comment/delete.bend
+  s_8279156a5de3e8::t_e4fea059fa2b59 7,10,13,16,18
+examples/canonical/routes/article/_slug/favorite/delete.bend
+  s_8279156a5de3e8::t_0faa2e6c92954f 7,10,17,19
+examples/canonical/routes/article/_slug/favorite/post.bend
+  s_8279156a5de3e8::t_ae10d09260373e 7,10,18,20
+examples/canonical/routes/article/_slug/get.bend
+  s_8279156a5de3e8::t_e6dfa4eba901f6 34-37,175
+examples/canonical/routes/profile/_username/follow/delete.bend
+  s_8279156a5de3e8::t_22997c0710b78d 7,16
+examples/canonical/routes/profile/_username/follow/post.bend
+  s_8279156a5de3e8::t_b9c9f60e8dfa41 7,15
+guide/Chapters/CommonFeatures.bend
+  s_8279156a5de3e8::t_4f8922096a8514 207-212,267-272
+guide/Chapters/CoreConcepts.bend
+  s_8279156a5de3e8::t_ee10617a6b704f 413,423,425,509,519,521
+guide/Chapters/JournalTutorial.bend
+  s_8279156a5de3e8::t_421f9c8595f0fe 261-262,265,270,272-275,349-350,640-641,644,649,651-654,728-729
+tests/JournalSmoke/Client.bend
+  s_8279156a5de3e8::t_72a371d691b7ea 97-99
+tests/JournalSmoke/Main.bend
+  s_8279156a5de3e8::t_74f51ff1f101db 261-274,321,329,333,335,339,342-343,349-351,420
+tests/OpenApiTests/Handlers.bend
+  s_8279156a5de3e8::t_dae3d57b5a951f 30,32,34-38,41-51,142
+tests/TypedSqlTasks.bend
+  s_8279156a5de3e8::t_d1b378f59ad443 37-50,73-76
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "934dc82436839d5c47bf6f82d0ca7fbde2a8c84b",
+  "prompts": {},
+  "sessions": {
+    "s_8279156a5de3e8": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27b13-44f1-7e91-b7c3-b3891fe4466a",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "vcombey <vincent.combey@gmail.com>"
+    }
+  }
+}
