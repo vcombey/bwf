@@ -337,14 +337,12 @@ paths:
       operationId: favorite
       tags: [Favorites]
       summary: Add an article to favorites
-      description: Save an article to the signed-in user's favorites. HTMX requests get a 204 response and the current view updates through Auto Refresh.
-      x-bwf-htmx: true
+      description: Save an article to the signed-in user's favorites.
       x-bwf-access: signed-in
       x-bwf-response-type: Favorite
       responses: &FavoriteResponses
         '204': {description: Change saved. Auto Refresh updates the current page.}
         '404': {$ref: '#/components/responses/404'}
-        '303': {$ref: '#/components/responses/Redirect'}
         '400': {$ref: '#/components/responses/400'}
         '403': {$ref: '#/components/responses/403'}
         '422': {$ref: '#/components/responses/422'}
@@ -354,8 +352,7 @@ paths:
       operationId: unfavorite
       tags: [Favorites]
       summary: Remove an article from favorites
-      description: Remove the article from the signed-in user's favorites. HTMX requests get a 204 response.
-      x-bwf-htmx: true
+      description: Remove the article from the signed-in user's favorites.
       x-bwf-access: signed-in
       x-bwf-response-type: Favorite
       responses: *FavoriteResponses
@@ -366,12 +363,11 @@ paths:
       operationId: comment
       tags: [Comments]
       summary: Post a comment
-      description: Add a comment to the article as the signed-in user. HTMX requests get a 204 response.
+      description: Add a comment to the article as the signed-in user.
       x-bwf-access: signed-in
       responses:
         '200': {$ref: '#/components/responses/Page'}
         '204': {description: Change saved. Auto Refresh updates the current page.}
-        '303': {$ref: '#/components/responses/Redirect'}
         '400': {$ref: '#/components/responses/400'}
         '403': {$ref: '#/components/responses/403'}
         '415': {description: Unsupported request body.}
@@ -385,17 +381,15 @@ paths:
   /article/{slug}/comments/{comment}:
     parameters:
       - {$ref: '#/components/parameters/slug'}
-      - {name: comment, in: path, required: true, schema: {type: string}}
+      - {name: comment, in: path, required: true, schema: {$ref: '#/components/schemas/CommentId'}}
     delete:
       operationId: deleteComment
       tags: [Comments]
       summary: Delete a comment
       description: Remove the specified comment from this article. Only its author can remove it.
-      x-bwf-htmx: true
       x-bwf-access: signed-in
       responses:
         '204': {description: Comment deleted. Auto Refresh updates the current page.}
-        '303': {$ref: '#/components/responses/Redirect'}
         '400': {$ref: '#/components/responses/400'}
         '403': {$ref: '#/components/responses/403'}
         '404': {$ref: '#/components/responses/404'}
@@ -407,13 +401,11 @@ paths:
       operationId: follow
       tags: [Profiles]
       summary: Follow a profile
-      description: Add this author to the signed-in user's following feed. HTMX requests get a 204 response.
-      x-bwf-htmx: true
+      description: Add this author to the signed-in user's following feed.
       x-bwf-access: signed-in
       x-bwf-response-type: Social
       responses: &SocialResponses
         '204': {description: Change saved. Auto Refresh updates the current page.}
-        '303': {$ref: '#/components/responses/Redirect'}
         '400': {$ref: '#/components/responses/400'}
         '403': {$ref: '#/components/responses/403'}
         '422': {$ref: '#/components/responses/422'}
@@ -423,8 +415,7 @@ paths:
       operationId: unfollow
       tags: [Profiles]
       summary: Unfollow a profile
-      description: Remove this author from the signed-in user's following feed. HTMX requests get a 204 response.
-      x-bwf-htmx: true
+      description: Remove this author from the signed-in user's following feed.
       x-bwf-access: signed-in
       x-bwf-response-type: Social
       responses: *SocialResponses
@@ -561,11 +552,16 @@ components:
         owner: {type: boolean, description: Whether this profile belongs to the signed-in reader.}
       required: [username, bio, image, following, owner]
       additionalProperties: false
+    CommentId:
+      type: integer
+      minimum: 1
+      maximum: 2147483647
+      description: Comment identifier used by the delete action.
     Comment:
       description: A comment posted on a Journal article.
       type: object
       properties:
-        id: {type: string, description: Comment identifier used by the delete action.}
+        id: {$ref: '#/components/schemas/CommentId'}
         username: {$ref: '#/components/schemas/Username'}
         body: {type: string, description: Text submitted by the comment author.}
         published: {type: string, description: Formatted date shown next to the comment.}

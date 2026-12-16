@@ -257,24 +257,22 @@ def journal() -> Book.Chapter:
       "<pre><code data-language=\"typedsql\">def action(context: Controller.SignedIn, format: Accept.Representation, input: GenApi.ArticleForm) -&gt; Action.Task&lt;GenApi.ArticlePublicationResponse&gt;:\n" ++
       "  Controller.SignedIn{_, author, _} = context\n" ++
       "  GenApi.ArticleForm{+title, description, body, tags} = input\n" ++
-      "  -R = GenApi.ArticlePublicationResponse\n" ++
       "  do Action.Task:\n" ++
-      "    slug : String &lt;- Action.require(R, String, sql \"\"\"\n" ++
-      "      INSERT INTO\n" ++
-      "        articles (slug, author_id, title, description, body, tags)\n" ++
+      "    article &lt;- sql as GenApi.PublishedArticle \"\"\"\n" ++
+      "      INSERT INTO articles (slug, author_id, title, description, body, tags)\n" ++
       "      VALUES\n" ++
       "        (\n" ++
-      "          journal_slug (${title}),\n" ++
+      "          journal_slug(${title}),\n" ++
       "          ${author},\n" ++
       "          ${title},\n" ++
       "          ${description},\n" ++
       "          ${body},\n" ++
-      "          journal_tags (COALESCE(${tags}, ''))\n" ++
+      "          journal_tags(COALESCE(${tags}, ''))\n" ++
       "        )\n" ++
-      "      RETURNING\n" ++
-      "        slug\n" ++
-      "    \"\"\", GenApi.ArticlePublication500{}, GenApi.ArticlePublication500{})\n" ++
-      "    return created(format, GenApi.make_ArticleSlug(slug))</code></pre>\n" ++
+      "      RETURNING slug\n" ++
+      "    \"\"\"\n" ++
+      "    return created(format, article)</code></pre>\n" ++
+      "<p>TypedSQL checks <code>RETURNING slug</code> against <code>PublishedArticle</code> and validates the slug as an <code>ArticleSlug</code>. The publication contract declares no 404. If the insert returns no row, the slug is invalid or the query fails, BWF returns 500 before calling <code>created</code>.</p>\n" ++
       "<p>For browsers (<code>Accept.Html{}</code>), <code>created</code> returns <code>GenApi.ArticlePublication303{Contract.To{GenApi.target_article(slug)}}</code>. For JSON clients (<code>Accept.Json{}</code>), the exact same controller returns <code>201 Created</code> with <code>{\"slug\": \"...\"}</code>.</p>\n" ++
       "<h3>Enforcing ownership in SQL (<code>routes/editor/_slug/post.bend</code>)</h3>\n" ++
       "<p>Editing an article never regenerates its slug, and enforces authorship directly in the <code>WHERE</code> clause so no separate read-then-check race is possible:</p>\n" ++
@@ -348,7 +346,8 @@ def journal() -> Book.Chapter:
       "        hx-delete={url(\"/article/{slug}/comments/{comment}\")}&gt;Delete comment&lt;/button&gt;</code></pre>\n" ++
       "<ul>\n" ++
       "<li><code>static/journal.mjs</code> parses elements marked <code>data-markdown=\"true\"</code> with <code>marked</code> and sanitizes the HTML with <code>DOMPurify</code>, re-running on every <code>bwf:refresh</code> event.</li>\n" ++
-      "<li>Posting or deleting a comment via htmx returns <code>204 No Content</code>. The attribute <code>data-bwf-clear-on-204=\"body\"</code> clears the sender's textarea while PostgreSQL triggers Auto Refresh to morph the updated comment list into every viewer's page.</li>\n" ++
+      "<li>Adding or removing a favorite, following or unfollowing an author, and posting or deleting a comment all return <code>204 No Content</code> on success, with or without htmx. These actions take no <code>fragment</code> argument. Auto Refresh requires JavaScript to update the page.</li>\n" ++
+      "<li>The attribute <code>data-bwf-clear-on-204=\"body\"</code> clears the sender's textarea while PostgreSQL triggers Auto Refresh to morph the updated comment list into every viewer's page.</li>\n" ++
       "<li><code>hx-delete={url(\"/article/{slug}/comments/{comment}\")}</code> is checked against <code>DELETE /article/{slug}/comments/{comment}</code> in <code>openapi.yaml</code> (handled by <code>routes/article/_slug/comments/_comment/delete.bend</code>) and automatically sends the session CSRF token.</li>\n" ++
       "</ul>\n" ++
       "<figure class=\"guide-shot\">\n" ++
@@ -637,24 +636,22 @@ def journal_fr() -> Book.Chapter:
       "<pre><code data-language=\"typedsql\">def action(context: Controller.SignedIn, format: Accept.Representation, input: GenApi.ArticleForm) -&gt; Action.Task&lt;GenApi.ArticlePublicationResponse&gt;:\n" ++
       "  Controller.SignedIn{_, author, _} = context\n" ++
       "  GenApi.ArticleForm{+title, description, body, tags} = input\n" ++
-      "  -R = GenApi.ArticlePublicationResponse\n" ++
       "  do Action.Task:\n" ++
-      "    slug : String &lt;- Action.require(R, String, sql \"\"\"\n" ++
-      "      INSERT INTO\n" ++
-      "        articles (slug, author_id, title, description, body, tags)\n" ++
+      "    article &lt;- sql as GenApi.PublishedArticle \"\"\"\n" ++
+      "      INSERT INTO articles (slug, author_id, title, description, body, tags)\n" ++
       "      VALUES\n" ++
       "        (\n" ++
-      "          journal_slug (${title}),\n" ++
+      "          journal_slug(${title}),\n" ++
       "          ${author},\n" ++
       "          ${title},\n" ++
       "          ${description},\n" ++
       "          ${body},\n" ++
-      "          journal_tags (COALESCE(${tags}, ''))\n" ++
+      "          journal_tags(COALESCE(${tags}, ''))\n" ++
       "        )\n" ++
-      "      RETURNING\n" ++
-      "        slug\n" ++
-      "    \"\"\", GenApi.ArticlePublication500{}, GenApi.ArticlePublication500{})\n" ++
-      "    return created(format, GenApi.make_ArticleSlug(slug))</code></pre>\n" ++
+      "      RETURNING slug\n" ++
+      "    \"\"\"\n" ++
+      "    return created(format, article)</code></pre>\n" ++
+      "<p>TypedSQL vérifie que <code>RETURNING slug</code> correspond à <code>PublishedArticle</code> et valide le slug selon le schéma <code>ArticleSlug</code>. Le contrat de publication ne déclare aucune 404. Si l’insertion ne renvoie aucune ligne, si le slug est invalide ou si la requête échoue, BWF renvoie une 500 avant d’appeler <code>created</code>.</p>\n" ++
       "<p>Pour les navigateurs (<code>Accept.Html{}</code>), <code>created</code> renvoie <code>GenApi.ArticlePublication303{Contract.To{GenApi.target_article(slug)}}</code>. Pour les clients JSON (<code>Accept.Json{}</code>), le même contrôleur renvoie <code>201 Created</code> avec <code>{\"slug\": \"...\"}</code>.</p>\n" ++
       "<h3>Contrôler la propriété directement en SQL (<code>routes/editor/_slug/post.bend</code>)</h3>\n" ++
       "<p>Modifier un article ne change jamais son slug et vérifie l’auteur directement dans la clause <code>WHERE</code>, sans lecture préalable séparée :</p>\n" ++
@@ -728,7 +725,8 @@ def journal_fr() -> Book.Chapter:
       "        hx-delete={url(\"/article/{slug}/comments/{comment}\")}&gt;Delete comment&lt;/button&gt;</code></pre>\n" ++
       "<ul>\n" ++
       "<li><code>static/journal.mjs</code> convertit les blocs <code>data-markdown=\"true\"</code> via <code>marked</code>, nettoie le HTML avec <code>DOMPurify</code> et se relance à chaque événement <code>bwf:refresh</code>.</li>\n" ++
-      "<li>Poster ou supprimer un commentaire en htmx renvoie <code>204 No Content</code>. L’attribut <code>data-bwf-clear-on-204=\"body\"</code> vide le champ de l’auteur tandis que PostgreSQL déclenche Auto Refresh pour mettre à jour la liste des commentaires chez tous les lecteurs.</li>\n" ++
+      "<li>Ajouter ou retirer un favori, suivre ou ne plus suivre un auteur, publier ou supprimer un commentaire renvoie toujours <code>204 No Content</code> en cas de succès, avec ou sans htmx. Ces actions ne prennent aucun paramètre <code>fragment</code>. Auto Refresh utilise JavaScript pour actualiser la page.</li>\n" ++
+      "<li>L’attribut <code>data-bwf-clear-on-204=\"body\"</code> vide le champ de l’auteur tandis que PostgreSQL déclenche Auto Refresh pour mettre à jour la liste des commentaires chez tous les lecteurs.</li>\n" ++
       "<li><code>hx-delete={url(\"/article/{slug}/comments/{comment}\")}</code> est vérifié par rapport à <code>DELETE /article/{slug}/comments/{comment}</code> dans <code>openapi.yaml</code> (géré par <code>routes/article/_slug/comments/_comment/delete.bend</code>) et envoie automatiquement le jeton CSRF de la session.</li>\n" ++
       "</ul>\n" ++
       "<figure class=\"guide-shot\">\n" ++

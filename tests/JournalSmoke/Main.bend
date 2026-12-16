@@ -258,6 +258,20 @@ def remove(xs: List<&2, String>, +client: C.Client) -> IO(Unit):
         _ : C.Reply <- C.get(client, page, "404")
         remove(rest, client)
 
+def publish_json(+client: C.Client) -> IO(Unit):
+  do IO<Unit>:
+    token : String <- C.saved(client, "csrf")
+    +created : C.Reply <- C.request_with_headers(client, "POST", "/articles",
+      ["_csrf=" ++ token, "title=JSON publication", "description=Example", "body=Example"], ["Accept: application/json"], "201")
+    body : Json.Json <- Probe.parse(Json.parse(C.body(created)))
+    +slug : String = Doc.text(Doc.get(body, "slug"))
+    Probe.expect(String.starts_with(C.header(created, "content-type"), "application/json") &&
+      String.starts_with(slug, "json-publication-"), "Expected a published article slug in the JSON response")
+    +path : String = "/article/" ++ slug
+    page : String <- C.page(client, path)
+    C.contains(page, "JSON publication", True{})
+    remove([path], client)
+
 def social(+alice: C.Client, +bob: C.Client, +article: String, +username: String, +fan: String, +email: String) -> IO(Unit):
   +editor = "/editor/" ++ String.drop(article, 9n)
   +profile = "/profile/" ++ username
@@ -304,7 +318,7 @@ def social(+alice: C.Client, +bob: C.Client, +article: String, +username: String
     has(alice, "/?tag=missing", article, False{})
     has(bob, "/?feed=following", article, False{})
     _ : C.Reply <- C.get(bob, profile, "200")
-    _ : C.Reply <- C.post(bob, profile ++ "/follow", [], "303")
+    _ : C.Reply <- C.post(bob, profile ++ "/follow", [], "204")
     has(bob, "/?feed=following", article, True{})
     +tag : String = "combined-" ++ username
     +more : List<&2, String> <- pages(11n, alice, tag)
@@ -312,25 +326,29 @@ def social(+alice: C.Client, +bob: C.Client, +article: String, +username: String
     C.contains(filtered, "/?tag=" ++ tag ++ "&amp;feed=following&amp;page=1", True{})
     has(bob, "/?tag=" ++ tag ++ "&feed=following&page=1", article, False{})
     remove(more, alice)
-    _ : C.Reply <- C.delete(bob, profile ++ "/follow", "303")
+    _ : C.Reply <- C.delete(bob, profile ++ "/follow", "204")
     has(bob, "/?feed=following", article, False{})
     missing : C.Reply <- C.post(bob, article ++ "-missing/favorite", [], "404")
     C.contains(C.body(missing), "<title>Page not found · Journal</title>", True{})
+    _ : C.Reply <- C.delete(bob, article ++ "-missing/favorite", "404")
     +csrf : String <- C.saved(bob, "csrf")
-    _ : C.Reply <- C.post(bob, article ++ "/favorite", [], "303")
+    _ : C.Reply <- C.post(bob, article ++ "/favorite", [], "204")
     _ : C.Reply <- C.request_with_headers(bob, "POST", article ++ "/favorite", ["_csrf=" ++ csrf], ["HX-Request: true"], "204")
     has(bob, article, "Remove favorite", True{})
     has(bob, favorites, article, True{})
-    _ : C.Reply <- C.delete(bob, article ++ "/favorite", "303")
+    _ : C.Reply <- C.delete(bob, article ++ "/favorite", "204")
     _ : C.Reply <- C.request_with_headers(bob, "DELETE", article ++ "/favorite", [], ["HX-Request: true", "X-CSRF-Token: " ++ csrf], "204")
     has(bob, favorites, article, False{})
-    _ : C.Reply <- C.post(bob, article ++ "/comments", ["body=A reader comment"], "303")
+    _ : C.Reply <- C.post(bob, article ++ "-missing/comments", ["body=A reader comment"], "404")
+    _ : C.Reply <- C.post(bob, article ++ "/comments", ["body=A reader comment"], "204")
     +comments : String <- C.page(bob, article)
     C.contains(comments, "A reader comment", True{})
     +prefix : String = article ++ "/comments/"
     +id : String <- first_value(C.values(comments, "hx-delete=\"" ++ prefix))
     _ : C.Reply <- C.delete(alice, prefix ++ id, "404")
-    _ : C.Reply <- C.delete(bob, prefix ++ id, "303")
+    _ : C.Reply <- C.delete(bob, article ++ "-missing/comments/" ++ id, "404")
+    _ : C.Reply <- C.delete(bob, prefix ++ id, "204")
+    _ : C.Reply <- C.delete(bob, prefix ++ id, "404")
     has(bob, article, "A reader comment", False{})
 def settings(+alice: C.Client, +username: String, +email: String, +article: String) -> IO(Unit):
   +new = username ++ "_edited"
@@ -399,6 +417,7 @@ def online(+alice: C.Client, +bob: C.Client, +id: String) -> IO(Unit):
   do IO<Unit>:
     C.initialize(bob)
     register(alice, name, email)
+    publish_json(alice)
     +article : String <- publish(alice)
     search_articles(alice, name, String.drop(article, String.length("/article/")))
     social(alice, bob, article, name, "fan_" ++ id, email)

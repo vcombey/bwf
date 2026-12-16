@@ -27,12 +27,27 @@ def schema_comments(+root: String, fixture: String) -> IO(Unit):
     reply : Json.Json <- Probe.parse(Json.parse(String.trim(output)))
     verify_comments(reply)
 
-def method_case(+root: String, +version: String, fields: String, +expected: String) -> IO(Unit):
+def method_output(+root: String, version: String, fields: String) -> IO(String):
   spec = "{\"openapi\":" ++ Json.quote(version) ++ ",\"info\":{\"title\":\"Test\",\"version\":\"1\"},\"paths\":{\"/articles\":{" ++ fields ++ "}}}"
-  do IO<Unit>:
+  do IO<String>:
     result : U32 & (String & String) <- Probe.command(root ++ "/scripts/bend-tool", ["OpenApi", "--worker", root], "[\"compile\"," ++ spec ++ "]\n")
-    +output : String <- Host.process_result(result)
+    Host.process_result(result)
+
+def method_case(root: String, +version: String, fields: String, +expected: String) -> IO(Unit):
+  do IO<Unit>:
+    +output : String <- method_output(root, version, fields)
     Probe.expect(String.contains(output, expected), version ++ ": expected " ++ expected ++ " in " ++ output)
+
+def required_rows(+root: String) -> IO(Unit):
+  +start : String = "\"post\":{\"operationId\":\"publish\",\"responses\":{\"500\":{\"description\":\"Failure\"}"
+  +custom : String = ",\"404\":{\"description\":\"Missing\",\"content\":{\"application/json\":{\"schema\":{\"type\":\"string\"}}"
+  do IO<Unit>:
+    method_case(root, "3.1.0", start ++ "}}", "query, Publish500{}, Publish500{}")
+    method_case(root, "3.1.0", start ++ ",\"404\":{\"description\":\"Missing\"}}}", "query, Publish404{}, Publish500{}")
+    +json : String <- method_output(root, "3.1.0", start ++ custom ++ "}}}}")
+    Probe.expect(String.contains(json, "def attempt_Publish") && Bool.not(String.contains(json, "def require_Publish")), "A custom JSON 404 needs an explicit response")
+    +mixed : String <- method_output(root, "3.1.0", start ++ custom ++ ",\"text/html\":{\"schema\":{\"type\":\"string\"}}}}}}")
+    Probe.expect(String.contains(mixed, "def attempt_Publish") && Bool.not(String.contains(mixed, "def require_Publish")), "A negotiated custom 404 needs an explicit response")
 
 def query_methods(+root: String) -> IO(Unit):
   +op : String = "{\"operationId\":\"searchArticles\",\"responses\":{\"200\":{\"description\":\"OK\"}}}"
@@ -124,6 +139,7 @@ def handlers(+root: String, +tmp: String) -> IO(Unit):
       "operationId: edit\n      parameters: [{name: id, in: path, required: true, schema: {type: string}}, {name: q, in: query, schema: {type: string}}]"),True{})
     sync_form(root,tmp ++ "/ordinary","edit",Probe.replace(form,"operationId: edit","operationId: edit\n      x-bwf-live-validation: false"),False{})
     query_methods(root)
+    required_rows(root)
     bodyless_negotiation(root,tmp ++ "/bodyless")
     schema_comments(root, fixtures ++ "/service.json")
     Host.command("cp", [fixtures ++ "/service.json", tmp ++ "/service.json"])

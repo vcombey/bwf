@@ -29,15 +29,15 @@ def declarations(xs: List<&2,Json.Json>, +col: Nat) -> List<&2,String>:
     case Nil{}: []
     case row <> rest: Doc.text(S.at(row,col)) <> declarations(rest,col)
 
-def default_error(rows: List<&2, Json.Json>, +code: String) -> String:
+def default_error(rows: List<&2, Json.Json>, +code: String, fallback: String) -> String:
   match rows:
-    case Nil{}: ""
+    case Nil{}: fallback
     case +row <> rest:
-      Text.choose(String, String.eq(Doc.text(S.at(row, 3n)), code), Doc.text(S.at(row, 4n)), default_error(rest, code))
+      Text.choose(String, String.eq(Doc.text(S.at(row, 3n)), code), Doc.text(S.at(row, 4n)), default_error(rest, code, fallback))
 
 def action_helpers(+family: String, +reply: String, indexed: Bool, +rows: List<&2, Json.Json>) -> String:
-  +failure = default_error(rows, "500")
-  +missing = default_error(rows, "404")
+  +failure = default_error(rows, "500", "")
+  +missing = default_error(rows, "404", failure)
   +params = Text.choose(String, indexed, "-representation: Contract.Representation, -A: Data, ", "-A: Data, ")
   +typ = "Action.Task<" ++ reply ++ ", A>"
   +args = reply ++ ", A, query, "

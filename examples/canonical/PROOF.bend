@@ -91,12 +91,10 @@ def Laws.absent_article_update_yields_not_found(slug):
 def Laws.article_update_redirects_to_saved_slug(slug):
   {==}
 
-def Laws.zero_deleted_comments_yields_not_found(fragment, slug):
-  match fragment:
-    case True{}: {==}
-    case False{}: {==}
+def Laws.zero_deleted_comments_yields_not_found():
+  {==}
 
-def Laws.htmx_comment_delete_returns_no_content(slug):
+def Laws.comment_delete_returns_no_content(id):
   {==}
 
 def Laws.json_is_never_an_htmx_fragment(request):

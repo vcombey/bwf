@@ -31,10 +31,10 @@ def edit_actions(+slug: GenApi.ArticleSlug, owner: Bool) -> Html.Html:
         </ui-button>
       </>
 
-def comment_delete_button(slug: GenApi.ArticleSlug, target: Result<&2, &2, String, GenApi.DeleteCommentCommentSegment>) -> Html.Html:
-  match target:
-    case Fail{_}: <></>
-    case Done{comment}:
+def comment_delete(slug: GenApi.ArticleSlug, comment: GenApi.CommentId, owner: Bool) -> Html.Html:
+  match owner:
+    case False{}: <></>
+    case True{}:
       <ui-button>
         <button
           data-slot="button"
@@ -47,11 +47,6 @@ def comment_delete_button(slug: GenApi.ArticleSlug, target: Result<&2, &2, Strin
           hx-delete={url("/article/{slug}/comments/{comment}")}
         >Delete comment</button>
       </ui-button>
-
-def comment_delete(slug: GenApi.ArticleSlug, id: String, owner: Bool) -> Html.Html:
-  match owner:
-    case False{}: <></>
-    case True{}: comment_delete_button(slug, GenApi.make_DeleteCommentCommentSegment(id))
 
 def render_comments(rows: List<&2, GenApi.Comment>, +slug: GenApi.ArticleSlug) -> Html.Html:
   match rows:
@@ -177,7 +172,7 @@ def present(format: Accept.Representation, +view: GenApi.ArticleView, +viewer: M
       do Action.Task<GenApi.ArticlePageResponse<Accept.Html{}>, GenApi.ArticlePageResponse<Accept.Html{}>>:
         comments <- sql as GenApi.Comment """
           SELECT
-            COALESCE(c.id::text, '') AS id,
+            c.id,
             u.username,
             c.body,
             COALESCE(to_char(c.created_at, 'Mon DD, YYYY'), '') AS published,

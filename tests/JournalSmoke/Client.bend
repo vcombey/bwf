@@ -94,6 +94,9 @@ def request_with_headers(+client: Client, +method: String, +path: String, fields
     hs : String <- Host.read(headers)
     text : String <- Lex.select(IO(String), head, _ => do IO<String>: return "", _ => Host.read(file))
     +response : Reply = Reply{hs, text}
+    Probe.expect(Bool.not(String.eq(status, "204")) ||
+      (String.is_empty(body(response)) && String.is_empty(header(response, "location")) && String.is_empty(header(response, "hx-location"))),
+      method ++ " " ++ path ++ " expected no body or redirect on 204")
     remember(state ++ ".cookie", first(Text.split_first(header(response, "set-cookie"), ';')))
     remember(state ++ ".csrf", Maybe.default(&2, String, List.head(&2, String, values(body(response), token_field())), ""))
     return response

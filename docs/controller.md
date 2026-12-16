@@ -164,10 +164,12 @@ def headline(slug: String) -> Action.Task<GenApi.ArticlePageResponse<Accept.Html
 
 Ici, une ligne donne le titre, une absence arrête l’action avec sa 404 et un échec SQL avec sa 500. Dans un layout, renvoyez directement `Action.Task<ErrorPage.Error, Html.Html>`. La même lecture y donne un `Maybe` et une panne SQL interrompt le rendu avec `ErrorPage.Internal{}`.
 
-OpenAPI génère `attempt_<famille>` à partir d’une réponse `500` compatible et `require_<famille>` lorsque le `404` est également déclaré. Les raccourcis générés prennent en charge les réponses exactes sans en-têtes déclarés, avec `x-bwf-error-page: true`, un corps `text/plain`, `text/html` ou vide.
+OpenAPI génère `attempt_<famille>` à partir d’une réponse `500` compatible. Il génère aussi `require_<famille>` si la réponse `404` est compatible ou absente du contrat. Ces fonctions prennent en charge les réponses exactes sans en-têtes déclarés, avec `x-bwf-error-page: true`, un corps `text/plain`, `text/html` ou vide.
 
 - `attempt` extrait la valeur d’une requête réussie. `None{}` et `[]` restent des valeurs valides. Un échec SQL produit la réponse `500` déclarée. Bwf journalise la catégorie de l’erreur sans le message brut du pilote.
-- `require` traite une lecture facultative dont l’action a besoin. `Some{value}` fournit la valeur à la suite de l’action. `None{}` produit le `404` déclaré et une erreur SQL produit le `500` déclaré.
+- `require` extrait la ligne dont l’action a besoin. `None{}` produit la `404` déclarée ou, si le contrat ne déclare aucune `404`, la `500`. Une erreur SQL produit la `500`.
+
+La [publication d’un article](../examples/canonical/routes/articles/post.bend) utilise `article <- sql as GenApi.PublishedArticle` avec `INSERT … RETURNING slug`. Le contrat ne déclare aucune `404`. Si PostgreSQL ne renvoie aucune ligne ou si le slug est invalide, BWF interrompt donc l’action avec une `500`.
 
 En dehors des liaisons directes dans une tâche ou une session SQL, l’expression `sql """…"""` décrit une opération de type `IO(Sql.Outcome(A))`. Vous pouvez la nommer avec `query = sql """…"""` ou la passer directement à `attempt`. Dans les deux cas, Bwf exécute la requête lorsque l’action atteint cette étape. Si une étape précédente interrompt l’action, la requête ne part pas. [Enregistrement d’un article](../examples/canonical/routes/editor/_slug/post.bend)
 
@@ -194,7 +196,9 @@ Pour rejoindre une autre racine après une mutation, renvoyez une redirection `3
 
 Sur une opération avec `x-bwf-htmx: true`, Bwf ajoute le paramètre `fragment: Bool` après le contexte ou après le format si l’opération négocie le contenu. Chaque statut HTML possède un constructeur de page et un constructeur de fragment. Pour le flux du Journal, `GenApi.Feed200{view}` applique le layout et `GenApi.Feed200Fragment{body}` rend directement la liste. Les deux passent par le traitement CSRF. L’action renvoie une page complète pour une navigation directe, un lien boosté vers la cible par défaut (`body`) ou une restauration d’historique. La pagination cible `#article-feed` et reçoit le fragment. Bwf ajoute `Vary: HX-Request, HX-History-Restore-Request, HX-Boosted, HX-Target` aux réponses de l’opération.
 
-Le bouton Favori est un formulaire POST (et un bouton `hx-delete` pour retirer le favori). Avec HTMX, le contrôleur renvoie 204 et Auto Refresh met à jour le rendu. L’attribut `hx-push-url="false"` conserve l’adresse du flux et sa position dans l’historique. En navigation classique, le même POST redirige vers l’article. Si une requête HTMX reçoit une redirection de connexion, Bwf envoie `HX-Location` afin d’ouvrir la page de connexion dans la fenêtre entière. [Flux du Journal](../examples/canonical/components/Feed.bend) · [Route Favori](../examples/canonical/routes/article/_slug/favorite/post.bend)
+Dans le Journal, ajouter ou retirer un favori, suivre ou ne plus suivre un auteur, publier ou supprimer un commentaire renvoie toujours `204 No Content` en cas de succès. Les six actions n’ont donc pas de paramètre `fragment`. L’interface utilise `hx-push-url="false"` pour conserver l’adresse et `hx-swap="none"` pour laisser Auto Refresh actualiser la page. Ces interactions nécessitent JavaScript pour afficher les changements sans rechargement. Un POST classique réussi ne redirige pas le navigateur.
+
+Si une requête HTMX reçoit une redirection de connexion, Bwf envoie `HX-Location` afin d’ouvrir la page de connexion dans la fenêtre entière. [Flux du Journal](../examples/canonical/components/Feed.bend) · [Route Favori](../examples/canonical/routes/article/_slug/favorite/post.bend)
 
 Sur un formulaire HTMX, `data-bwf-clear-on-204="body"` demande à Bwf de vider le champ texte nommé `body` après une réponse 204. Bwf compare sa valeur actuelle aux données envoyées par HTMX, ce qui préserve les changements saisis pendant la requête. [Route d’article](../examples/canonical/routes/article/_slug/get.bend)
 

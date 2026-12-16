@@ -8,7 +8,6 @@ import bend-web-framework@0.1.2.0/Contract.bend as Contract
 import bend-web-framework@0.1.2.0/Controller.bend as Controller
 import bend-web-framework@0.1.2.0/Form.bend as Form
 import bend-web-framework@0.1.2.0/Html.bend as Html
-import bend-web-framework@0.1.2.0/Sql.bend as Sql
 
 import ../../Model/Article/Draft.bend as Draft
 import ../editor/get.bend as Editor
@@ -28,18 +27,18 @@ def editor(locale: GenMessages.Locale, form: GenApi.CreateArticleView<Draft.Busi
   GenApi.CreateArticleView{title, description, body, tags} = form
   Editor.page(locale, None{}, title, description, body, tags)
 
-def created(format: Accept.Representation, result: Sql.Outcome(GenApi.ArticleSlug)) -> GenApi.ArticlePublicationResponse:
-  match format result:
-    case Accept.Json{} Done{slug}: GenApi.ArticlePublication201{GenApi.PublishedArticle{slug}}
-    case Accept.Html{} Done{slug}: GenApi.ArticlePublication303{Contract.To{GenApi.target_article(slug)}}
-    case _ Fail{_}: GenApi.ArticlePublication500{}
+def created(format: Accept.Representation, article: GenApi.PublishedArticle) -> GenApi.ArticlePublicationResponse:
+  match format:
+    case Accept.Json{}: GenApi.ArticlePublication201{article}
+    case Accept.Html{}:
+      GenApi.PublishedArticle{slug} = article
+      GenApi.ArticlePublication303{Contract.To{GenApi.target_article(slug)}}
 
 def action(context: Controller.SignedIn, format: Accept.Representation, input: GenApi.ArticleForm) -> Action.Task<GenApi.ArticlePublicationResponse>:
   Controller.SignedIn{_, author, _} = context
   GenApi.ArticleForm{+title, description, body, tags} = input
-  -R = GenApi.ArticlePublicationResponse
   do Action.Task:
-    slug : String <- Action.require(R, String, sql """
+    article <- sql as GenApi.PublishedArticle """
       INSERT INTO articles (slug, author_id, title, description, body, tags)
       VALUES
         (
@@ -51,5 +50,5 @@ def action(context: Controller.SignedIn, format: Accept.Representation, input: G
           journal_tags(COALESCE(${tags}, ''))
         )
       RETURNING slug
-    """, GenApi.ArticlePublication500{}, GenApi.ArticlePublication500{})
-    return created(format, GenApi.make_ArticleSlug(slug))
+    """
+    return created(format, article)

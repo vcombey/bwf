@@ -130,12 +130,14 @@ def sql_parameter(+name: String, kind: String, base: String) -> String:
 
 def definition(+name: String, +base: String, encode: String, decode: String, +checks: List<&2, String>, hint: String, +sql_kind: String) -> String:
   condition = Text.choose(String, List.is_empty(&2, String, checks), "True{}", String.join(checks, " && "))
+  # PostgreSQL sends integer cells as text, including values refined to U32.
+  from_sql = Text.choose(String, String.eq(base,"U32"), "decode_", "make_")
   Schema.refinement(name, base, "value", condition, "Invalid " ++ name ++ hint, "value") ++
     "\n\ndef encode_" ++ name ++ "(v: " ++ name ++ ") -> String:\n  " ++ name ++ "{value, _} = v\n  " ++ encode ++ "(value)" ++
     "\n\ndef decode_" ++ name ++ "(s: String) -> " ++ Routes.result(name) ++ ":\n  do " ++ Routes.result(name) ++
     ":\n    value : " ++ base ++ " <- " ++ decode ++ "(s)\n    make_" ++ name ++ "(value)" ++
     Text.choose(String, Bool.not(String.is_empty(sql_kind)),
-      "\n\ndef from_sql_" ++ sql_kind ++ "_" ++ name ++ "(value: String) -> " ++ Routes.result(name) ++ ":\n  make_" ++ name ++ "(value)", "")
+      "\n\ndef from_sql_" ++ sql_kind ++ "_" ++ name ++ "(value: String) -> " ++ Routes.result(name) ++ ":\n  " ++ from_sql ++ name ++ "(value)", "")
 
 # The generated name also keys the registry that detects conflicting component definitions.
 def generate(+name: String, named: Bool, +kind: String, +base: String, +encoder: String, +decoder: String,
@@ -147,7 +149,7 @@ def generate(+name: String, named: Bool, +kind: String, +base: String, +encoder:
   +allowed = filter(enum, kind, base, rules)
   item = Lex.select(Json.Json, List.is_empty(&2, String, enum),
     _ => Json.Str{definition(name, base, encoder, decoder, operands, length_hint(rules),
-      Text.choose(String,String.eq(kind,"string"),"text",Text.choose(String,String.eq(kind,"integer") && String.eq(base,"String"),"integer",""))) ++
+      Text.choose(String,String.eq(kind,"string"),"text",Text.choose(String,String.eq(kind,"integer"),"integer",""))) ++
       sql_parameter(name,kind,base) ++ Lex.select(String,bounded,_ => Refined.source(name,rules),_ => "")},
     _ => Json.Arr{json_strings(allowed)})
   Lex.select(Result<&2, &2, String, Json.Json>, custom,

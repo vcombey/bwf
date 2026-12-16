@@ -204,11 +204,12 @@ def json_api_en() -> Book.Chapter:
       "</ul>"}},
     Book.Section{"negotiation", "Content Negotiation (HTML + JSON on One Route)", Html.Trusted{
       "<p>An operation can declare both <code>text/html</code> and <code>application/json</code> responses on the same URL. BWF inspects the <code>Accept</code> header before calling your action, sets <code>Vary: Accept</code>, and passes <code>format: Accept.Representation</code>:</p>\n" ++
-      "<pre><code data-language=\"bend\">def created(format: Accept.Representation, result: Sql.Outcome(GenApi.ArticleSlug)) -&gt; GenApi.ArticlePublicationResponse:\n" ++
-      "  match format result:\n" ++
-      "    case Accept.Json{} Done{slug}: GenApi.ArticlePublication201{GenApi.PublishedArticle{slug}}\n" ++
-      "    case Accept.Html{} Done{slug}: GenApi.ArticlePublication303{Contract.To{GenApi.target_article(slug)}}\n" ++
-      "    case _ Fail{_}:                GenApi.ArticlePublication500{}</code></pre>\n" ++
+      "<pre><code data-language=\"bend\">def created(format: Accept.Representation, article: GenApi.PublishedArticle) -&gt; GenApi.ArticlePublicationResponse:\n" ++
+      "  match format:\n" ++
+      "    case Accept.Json{}: GenApi.ArticlePublication201{article}\n" ++
+      "    case Accept.Html{}:\n" ++
+      "      GenApi.PublishedArticle{slug} = article\n" ++
+      "      GenApi.ArticlePublication303{Contract.To{GenApi.target_article(slug)}}</code></pre>\n" ++
       "<p>Browsers receive HTML pages and 303 redirects; API clients sending <code>Accept: application/json</code> receive typed JSON.</p>"}},
     Book.Section{"swagger", "Publishing the OpenAPI Document & Swagger UI", Html.Trusted{
       "<p>Your compiled contract is available at runtime as <code>GenApi.document_json()</code>, so published docs can never drift from the running binary. BWF also ships <code>SwaggerUi</code> to render interactive documentation directly from that contract.</p>"}},
@@ -263,11 +264,12 @@ def json_api_fr() -> Book.Chapter:
       "</ul>"}},
     Book.Section{"negotiation", "Négociation de contenu (HTML + JSON sur une route)", Html.Trusted{
       "<p>Une même opération peut déclarer <code>text/html</code> et <code>application/json</code>. BWF lit l’en-tête <code>Accept</code> avant d’appeler l’action, ajoute <code>Vary: Accept</code> et transmet <code>format: Accept.Representation</code> :</p>\n" ++
-      "<pre><code data-language=\"bend\">def created(format: Accept.Representation, result: Sql.Outcome(GenApi.ArticleSlug)) -&gt; GenApi.ArticlePublicationResponse:\n" ++
-      "  match format result:\n" ++
-      "    case Accept.Json{} Done{slug}: GenApi.ArticlePublication201{GenApi.PublishedArticle{slug}}\n" ++
-      "    case Accept.Html{} Done{slug}: GenApi.ArticlePublication303{Contract.To{GenApi.target_article(slug)}}\n" ++
-      "    case _ Fail{_}:                GenApi.ArticlePublication500{}</code></pre>\n" ++
+      "<pre><code data-language=\"bend\">def created(format: Accept.Representation, article: GenApi.PublishedArticle) -&gt; GenApi.ArticlePublicationResponse:\n" ++
+      "  match format:\n" ++
+      "    case Accept.Json{}: GenApi.ArticlePublication201{article}\n" ++
+      "    case Accept.Html{}:\n" ++
+      "      GenApi.PublishedArticle{slug} = article\n" ++
+      "      GenApi.ArticlePublication303{Contract.To{GenApi.target_article(slug)}}</code></pre>\n" ++
       "<p>Les navigateurs reçoivent des pages HTML et redirections 303 ; les clients API envoyant <code>Accept: application/json</code> reçoivent le JSON typé.</p>"}},
     Book.Section{"swagger", "Publier le contrat OpenAPI et Swagger UI", Html.Trusted{
       "<p>Le contrat compilé reste accessible à l’exécution via <code>GenApi.document_json()</code>, garantissant que la documentation publiée ne diverge jamais du binaire. BWF inclut aussi <code>SwaggerUi</code> pour afficher la documentation interactive directement depuis ce contrat.</p>"}},

@@ -34,6 +34,20 @@ def verify_favorite(found: Api.FavoriteResponse, missing: Api.FavoriteResponse) 
       IO.print("PASS TypedSQL requires optional rows in an action and preserves nullable columns")
     case _ _: IO.die(Unit, 1, "Unexpected SQL action result")
 
+def publication(+slug: String) -> IO(Api.ArticlePublicationResponse):
+  -R = Api.ArticlePublicationResponse
+  Action.run(R, do Action.Task<R, R>:
+    article <- sql as Api.PublishedArticle """
+      SELECT COALESCE(${slug}::text, '') AS slug WHERE ${slug} <> 'missing' LIMIT 1
+    """
+    return Api.ArticlePublication201{article})
+
+def verify_publication(found: Api.ArticlePublicationResponse, missing: Api.ArticlePublicationResponse, invalid: Api.ArticlePublicationResponse) -> IO(Unit):
+  match found missing invalid:
+    case Api.ArticlePublication201{_} Api.ArticlePublication500{} Api.ArticlePublication500{}:
+      IO.print("PASS TypedSQL returns 500 for a missing required row without a 404 or an invalid projected slug")
+    case _ _ _: IO.die(Unit, 1, "Unexpected publication result")
+
 def article(format: Accept.Representation, number: String) -> IO(Api.ArticlePageResponse<format>):
   Action.run(Api.ArticlePageResponse<format>, do Action.Task<
     Api.ArticlePageResponse<format>, Api.ArticlePageResponse<format>>:
@@ -56,6 +70,10 @@ def action_queries() -> IO(Sql.Outcome(Unit)):
     found : Api.FavoriteResponse <- favorite(True{})
     missing : Api.FavoriteResponse <- favorite(False{})
     verify_favorite(found, missing)
+    published : Api.ArticlePublicationResponse <- publication("ok")
+    absent_row : Api.ArticlePublicationResponse <- publication("missing")
+    invalid : Api.ArticlePublicationResponse <- publication("..")
+    verify_publication(published, absent_row, invalid)
     absent : Api.ArticlePageResponse<Accept.Html{}> <- article(Accept.Html{}, "0")
     failure : Api.ArticlePageResponse<Accept.Json{}> <- article(Accept.Json{}, "invalid")
     verify_article(absent, failure)

@@ -4,11 +4,9 @@ import ../../../../Gen/Messages.bend as GenMessages
 
 import bend-web-framework@0.1.2.0/Action.bend as Action
 import bend-web-framework@0.1.2.0/Accept.bend as Accept
-import bend-web-framework@0.1.2.0/Contract.bend as Contract
 import bend-web-framework@0.1.2.0/Controller.bend as Controller
 import bend-web-framework@0.1.2.0/Form.bend as Form
 import bend-web-framework@0.1.2.0/Html.bend as Html
-import bend-web-framework@0.1.2.0/Sql.bend as Sql
 import bend-web-framework@0.1.2.0/Text.bend as Text
 
 import ../../../../Model/Article/Draft.bend as Draft
@@ -45,12 +43,6 @@ def editor(locale: GenMessages.Locale, slug: GenApi.ArticleSlug, form: GenApi.Co
   Show.comment_submission(slug, Form.value(~GenApi.CommentFormBodyError, ~Draft.Blank, field),
     feedback(locale, Form.status(~GenApi.CommentFormBodyError, ~Draft.Blank, field)))
 
-def comment_response(result: Sql.Integer, live: Bool, slug: GenApi.ArticleSlug) -> GenApi.CommentResponse:
-  match result live:
-    case Sql.Integer{"0"} _: GenApi.Comment404{}
-    case _ True{}: GenApi.Comment204{}
-    case _ False{}: GenApi.Comment303{Contract.To{GenApi.target_article(slug)}}
-
 def article_response(response: GenApi.ArticlePageResponse<Accept.Html{}>) -> GenApi.CommentResponse:
   match response:
     case GenApi.ArticlePage200{body}: GenApi.Comment422{body}
@@ -63,13 +55,13 @@ def rejected_page(context: Controller.SignedIn, slug: GenApi.ArticleSlug, form: 
     page : GenApi.ArticlePageResponse<Accept.Html{}> <- Show.load_view(Some{user}, Accept.Html{}, slug, Some{form})
     return article_response(page)
 
-def action(context: Controller.SignedIn, fragment: Bool, address: GenApi.ArticleSlug, input: GenApi.CommentForm) -> Action.Task<GenApi.CommentResponse>:
+def action(context: Controller.SignedIn, slug: GenApi.ArticleSlug, input: GenApi.CommentForm) -> Action.Task<GenApi.CommentResponse>:
   Controller.SignedIn{_, author, _} = context
   GenApi.CommentForm{body} = input
-  +slug = address
   do Action.Task:
-    result <- sql """
+    _ <- sql """
       INSERT INTO article_comments (article_id, author_id, body)
       SELECT id, ${author}, ${body} FROM articles WHERE slug = ${slug}
+      RETURNING id
     """
-    return comment_response(result, fragment, slug)
+    return GenApi.Comment204{}

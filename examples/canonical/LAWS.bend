@@ -14,7 +14,6 @@ import bend-web-framework@0.1.2.0/Text.bend as Text
 import bend-web-framework@0.1.2.0/Url.bend as Url
 
 import ./Model/Article/Draft.bend as Draft
-import ./routes/article/_slug/comments/_comment/delete.bend as CommentRemove
 import ./components/Feed.bend as Feed
 
 # Article and account input
@@ -135,15 +134,20 @@ law article_update_redirects_to_saved_slug:
   {update_response(slug, Some{GenApi.encode_ArticleSlug(slug)})
     == IO.pure(GenApi.ArticleEditResponse, GenApi.ArticleEdit303{Contract.To{GenApi.ToArticle{slug}}}) : IO(GenApi.ArticleEditResponse)}
 
-law zero_deleted_comments_yields_not_found:
-  for fragment: Bool
-  for slug: GenApi.ArticleSlug
-  {CommentRemove.comment_response(Sql.Integer{"0"}, fragment, slug)
-    == GenApi.DeleteComment404{} : GenApi.DeleteCommentResponse}
+def deleted_comment(row: Maybe<&2, Sql.Integer>) -> IO(GenApi.DeleteCommentResponse):
+  -R = GenApi.DeleteCommentResponse
+  Action.run(R, do Action.Task<R, R>:
+    _ : Sql.Integer <- GenApi.require_DeleteComment(Sql.Integer, IO.pure(Sql.Outcome(Maybe<&2, Sql.Integer>), Done{row}))
+    return GenApi.DeleteComment204{})
 
-law htmx_comment_delete_returns_no_content:
-  for slug: GenApi.ArticleSlug
-  {CommentRemove.comment_response(Sql.Integer{"1"}, True{}, slug) == GenApi.DeleteComment204{} : GenApi.DeleteCommentResponse}
+law zero_deleted_comments_yields_not_found:
+  {deleted_comment(None{})
+    == IO.pure(GenApi.DeleteCommentResponse, GenApi.DeleteComment404{}) : IO(GenApi.DeleteCommentResponse)}
+
+law comment_delete_returns_no_content:
+  for id: Sql.Integer
+  {deleted_comment(Some{id})
+    == IO.pure(GenApi.DeleteCommentResponse, GenApi.DeleteComment204{}) : IO(GenApi.DeleteCommentResponse)}
 
 law json_is_never_an_htmx_fragment:
   for request: Http.Request

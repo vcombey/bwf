@@ -102,11 +102,11 @@ def html_variants(enabled: Bool, tag: String, status: String, headers: String, +
         "Controller.WithStatus{" ++ code ++ ", Controller.render_fragment(body)}")
       [variant(Body{"body: Html.Html","body",render},tag ++ "Fragment",status,headers,False{}), page]
 
-def negotiated_variant(tag: String, status: String, headers: String, code: String, +typ: String, encoder: String, +fragment: Bool) -> Json.Json:
+def negotiated_variant(tag: String, status: String, headers: String, +code: String, +typ: String, encoder: String, +fragment: Bool) -> Json.Json:
   render = Text.choose(String,fragment,"Contract.fragment_at","Contract.html_at")
   expr = "Contract.negotiated(~Html.Html, ~" ++ typ ++ ", representation, " ++ code ++ ", body, " ++ render ++ ", " ++ encoder ++ ")"
   field = "body: Contract.NegotiatedBody(representation, Html.Html, " ++ typ ++ ")"
-  Json.Arr{List.append(&2,Json.Json,Doc.items(variant(Body{field,"body",expr},tag,status,headers,False{})),[Json.Boolean{True{}}])}
+  Json.Arr{List.append(&2,Json.Json,Doc.items(variant(Body{field,"body",expr},tag,status,headers,False{})),[Json.Boolean{True{}}, Json.Str{code}, Json.Str{""}])}
 
 def default_body(media: String, tag: String, body: String) -> String:
   match media:
@@ -117,10 +117,11 @@ def default_body(media: String, tag: String, body: String) -> String:
     case _: ""
 
 def default_error(tag: String, +code: String, media: String, header: String, +row: Json.Json) -> Json.Json:
-  standard = (String.eq(code, "404") || String.eq(code, "500")) && String.is_empty(header)
+  standard = String.eq(code, "404") || String.eq(code, "500")
   body = Text.choose(String, String.eq(code, "404"), "ErrorPage.NotFound{}", "ErrorPage.Internal{}")
-  +value = default_body(media, tag, body)
-  Text.choose(Json.Json, standard && Bool.not(String.is_empty(value)),
+  # Keep a declared error with no default distinct from an undeclared status.
+  value = Text.choose(String, String.is_empty(header), default_body(media, tag, body), "")
+  Text.choose(Json.Json, standard,
     Json.Arr{List.append(&2, Json.Json, Doc.items(row), [Json.Boolean{False{}}, Json.Str{code}, Json.Str{value}])}, row)
 
 def error_page(+tag: String, +code: String, header: String, +media: String, +typ: String, encoder: String, +rows: List<&2, Json.Json>) -> List<&2, Json.Json>:
