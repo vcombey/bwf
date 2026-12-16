@@ -1,4 +1,5 @@
 // Build the explorer and the standalone download from the same Journal checkout.
+import { journalIndex } from './journal-lsp.mjs'
 import { execFileSync } from 'node:child_process'
 import { lstatSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
@@ -33,7 +34,8 @@ for (const path of archive) {
   if (!lstatSync(join(journal, path)).isFile()) throw new Error('Expected a Journal source file at ' + path)
 }
 const files = Object.fromEntries(paths.map(path => [path, readFileSync(join(journal, path), 'utf8')]))
-writeFileSync(join(output, 'journal.json'), JSON.stringify(files))
+const navigation = await journalIndex(root, files)
+writeFileSync(join(output, 'journal.json'), JSON.stringify({ files, navigation }))
 execFileSync('tar', ['-czf', join(output, 'journal.tar.gz'), ...archive.map(path => 'canonical/' + path)], {
   cwd: dirname(journal), env: { ...process.env, COPYFILE_DISABLE: '1' },
 })

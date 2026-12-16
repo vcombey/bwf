@@ -13,72 +13,41 @@ function link(label, path, line, className) {
   return node
 }
 
-// Collect declarations before resolving uses, including forward references.
-function sourceIndex(files) {
+// Each link stores a source span, a destination, and its enclosing declaration.
+function sourceIndex(files, { paths, result }) {
   const index = new Map()
   for (const [path, source] of Object.entries(files)) {
     const lines = source.replace(/\n$/, '').split('\n')
-    const modules = new Map(), symbols = new Map(), tokens = []
-    index.set(path, { lines, tokens, symbols })
-    if (!path.endsWith('.bend')) continue
-    let sql = false, owner, parameters = new Set()
-    lines.forEach((line, i) => {
-      const mod = line.match(/^import (\.\S+) as (\w+)/)
-      if (mod) {
-        const target = new URL(mod[1], 'https://journal.invalid/' + path).pathname.slice(1)
-        if (Object.hasOwn(files, target)) modules.set(mod[2], target)
-        tokens[i] = [{ start: 7, name: mod[1], target: modules.has(mod[2]) && { path: target } }]
-        return
-      }
-      const declaration = !sql && line.match(/^(def|type|law) ([\w.]+)/)
-      if (declaration) {
-        owner = declaration[2]
-        parameters = new Set(Array.from(line.matchAll(/\b(\w+)\s*:(?!:)/g), match => match[1]))
-      }
-      const constructor = !sql && line.match(/^  ((?:\w+\.)*[A-Z]\w*)\{/)
-      const declared = declaration?.[2] ?? (constructor && symbols.get(owner)?.kind === 'type' ? constructor[1] : null)
-      const parts = tokens[i] = []
-      // Ignore quoted text, comments and embedded SQL, even when they contain call syntax.
-      for (const match of line.matchAll(/"""|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|#.*|\b[A-Za-z_]\w*(?:\.\w+)*/g)) {
-        const [name] = match, start = match.index
-        if (name === '"""') {
-          sql = !sql
-          parts.push({ start, name, sql })
-          continue
-        }
-        if (sql || !/^\w/.test(name)) continue
-        if (name === declared && start === (declaration ? declaration[1].length + 1 : 2)) {
-          const symbol = { path, line: i + 1, kind: declaration?.[1], uses: [] }
-          if (!symbols.has(name)) symbols.set(name, symbol)
-          if (symbol.kind === 'def') parts.push({ start, name, symbol })
-          continue
-        }
-        const dot = name.indexOf('.')
-        const qualified = dot >= 0 && modules.has(name.slice(0, dot))
-        const offset = qualified ? dot + 1 : 0
-        const member = name.slice(offset)
-        if (!qualified && !/(?:^|\.)[A-Z]/.test(member)) {
-          const after = line.slice(start + name.length).trimStart()
-          // Bend also passes functions as values, e.g. Url.required(T, decode_T, ...).
-          if (parameters.has(member) || !(line[start - 1] === '~' || /^[(),]/.test(after))) continue
-        }
-        parts.push({ start: start + offset, name: member, owner,
-          file: qualified ? modules.get(name.slice(0, dot)) : path })
-      }
-    })
+    const tokens = lines.map(() => [])
+    const defs = new Map()
+    index.set(path, { lines, tokens, defs })
+    if (!result[path]) continue
+    for (const [line, start, length] of result[path].defs) {
+      const name = lines[line - 1].slice(start, start + length)
+      const symbol = { uses: [] }
+      defs.set(line, symbol)
+      tokens[line - 1].push({ start, name, symbol })
+    }
   }
-  for (const [path, { tokens }] of index) {
-    tokens.forEach((parts, i) => {
-      for (const part of parts) {
-        if (!part.file) continue
-        const target = index.get(part.file).symbols?.get(part.name)
-        if (!target) continue
-        part.target = target
-        const last = target.uses.at(-1)
-        if (target.kind === 'def' && (last?.path !== path || last.line !== i + 1)) {
-          target.uses.push({ path, line: i + 1, owner: part.owner })
-        }
+  for (const path of paths) {
+    const { lines, tokens } = index.get(path)
+    for (const [line, start, length, file, at, owner, direct] of result[path].links) {
+      const target = { path: paths[file], line: at }
+      const name = lines[line - 1].slice(start, start + length)
+      tokens[line - 1].push({ start, name, target })
+      const uses = index.get(target.path).defs.get(at)?.uses
+      if (!uses || owner === undefined) continue
+      const last = uses.at(-1)
+      if (last?.path === path && last.line === line) last.direct ||= direct
+      else uses.push({ path, line, owner: result[path].owners[owner] ?? path, direct })
+    }
+    let sql = false
+    lines.forEach((line, i) => {
+      for (const match of line.matchAll(/"""/g)) {
+        sql = !sql
+        tokens[i].push({ start: match.index, name: match[0], sql })
       }
+      tokens[i].sort((a, b) => a.start - b.start)
     })
   }
   return index
@@ -93,7 +62,7 @@ function callerButton(name, uses, menu) {
     for (const use of uses) {
       const entry = link('', use.path, use.line)
       entry.append(element('span', use.owner))
-      entry.append(element('small', use.path + ':' + use.line))
+      entry.append(element('small', use.path + ':' + use.line + (use.direct ? ' · Call' : ' · Reference')))
       menu.append(entry)
     }
     const rect = button.getBoundingClientRect()
@@ -120,6 +89,7 @@ function renderSource(index, path, menu) {
     let end = 0
     for (const part of tokens[i] ?? []) {
       const { start, name, symbol, target } = part
+      if (start < end) continue
       const uses = symbol?.uses
       if (!target && !uses?.length && part.sql === undefined) continue
       tokenize(line.slice(end, start), sql ? 'sql' : language, content)
@@ -172,8 +142,8 @@ function fileTree(index) {
   return root
 }
 
-function explore(files) {
-  const index = sourceIndex(files)
+function explore({ files, navigation }) {
+  const index = sourceIndex(files, navigation)
   const pre = document.querySelector('pre')
   const code = pre.querySelector('code')
   const tree = document.querySelector('.source-tree')
