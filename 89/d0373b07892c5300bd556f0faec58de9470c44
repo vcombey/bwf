@@ -1,0 +1,57 @@
+docs/controller.md
+  s_8279156a5de3e8::t_8be0b7d1ba55b2 69
+docs/openapi-compatibility.md
+  s_8279156a5de3e8::t_bc57c8c5f03957 36
+guide/Chapters/CommonFeatures.bend
+  s_8279156a5de3e8::t_1d6ec92a018763 118,156
+scripts/OpenApi/Controller.bend
+  s_e1ce72f538072f::t_0719d58181e926 176-207
+scripts/OpenApi/Main.bend
+  s_e1ce72f538072f::t_f6272d2c7d8680 3,33-37,105,116,121-122,164
+scripts/OpenApi/Paths.bend
+  s_e1ce72f538072f::t_0cee62490d0c9b 2-3,105-116,134-136
+scripts/OpenApi/Responses.bend
+  s_e1ce72f538072f::t_1dc8322792af6f 189,227
+scripts/SqlSyntax/Plan.bend
+  s_e1ce72f538072f::t_82911cad04f0a1 7,41-43,47-56,80
+src/Bwf/Layout.bend
+  s_8279156a5de3e8::t_b051e9bd3dd731 78,81,84,89,94,97,110,117-118,120,124,126-128,132-136
+tests/JournalSmoke/Main.bend
+  s_8279156a5de3e8::t_fcd3c49461b452 97-98
+scripts/DevModule/Main.bend
+  s_01291c2b1c6e30::t_3d79d58dcaabac 6,34-38,45
+tests/OpenApiTests/Handlers.bend
+  s_01291c2b1c6e30::t_c3f68f9f3ff259 50-56,58-69,127
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "89d0373b07892c5300bd556f0faec58de9470c44",
+  "prompts": {},
+  "sessions": {
+    "s_01291c2b1c6e30": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27e1c-ea5a-7b23-97ec-dfa613a7f0ad",
+        "model": "unknown"
+      },
+      "human_author": "vcombey <vincent.combey@gmail.com>"
+    },
+    "s_8279156a5de3e8": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27b13-44f1-7e91-b7c3-b3891fe4466a",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "vcombey <vincent.combey@gmail.com>"
+    },
+    "s_e1ce72f538072f": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27b5b-b031-75c1-afe4-7f186136da4b",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "vcombey <vincent.combey@gmail.com>"
+    }
+  }
+}
