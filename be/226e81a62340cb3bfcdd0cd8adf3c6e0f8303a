@@ -1,0 +1,25 @@
+guide/export-journal.mjs
+  s_e1ce72f538072f::t_405e7601a78274 2,37-38
+guide/journal-lsp.mjs
+  s_e1ce72f538072f::t_98d7ca7f3d85d1 1-188
+static/singularity/explorer.mjs
+  s_e1ce72f538072f::t_28cc79a14c53f8 16-17,21-30,32-48,50,65,92,145-146
+tests/guide_explorer_browser.js
+  s_e1ce72f538072f::t_6b10dc9885a3e7 49-55,57-61,73
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "be226e81a62340cb3bfcdd0cd8adf3c6e0f8303a",
+  "prompts": {},
+  "sessions": {
+    "s_e1ce72f538072f": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27b5b-b031-75c1-afe4-7f186136da4b",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "vcombey <vincent.combey@gmail.com>"
+    }
+  }
+}
