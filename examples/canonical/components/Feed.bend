@@ -108,7 +108,7 @@ def page_index(number: Maybe<&2, Gen.PageNumber>) -> U32:
     case Some{Gen.PageNumber{n, _}}: n
 
 def card(article: Gen.ArticleSummary, signed_in: Bool) -> Html.Html:
-  Gen.ArticleSummary{+slug, title, description, username, tags, favorites_count, favorited, published} = article
+  Gen.ArticleSummary{+slug, Gen.ArticleTitle{title, _}, Gen.ArticleDescription{description, _}, username, tags, favorites_count, favorited, published} = article
   <article class="grid gap-2 py-4 wrap-anywhere">
     <header
       class="flex flex-wrap items-center justify-between gap-2 text-sm text-(--ui-muted-foreground)"

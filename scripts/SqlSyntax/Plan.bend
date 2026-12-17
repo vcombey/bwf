@@ -109,9 +109,30 @@ def database(+root: String, +nodes: List<&2,G.Node>, features: Uses) -> IO(Uses)
       entries : List<&2,String> <- Host.directory_names(dir)
       return Uses{sessions(dir,nodes) && List.any(~&2,~String,~sql_file,entries),api,generated})
 
+def schema_module(+path: String) -> Bool:
+  String.ends_with(path,"/Gen/Types.bend") || String.ends_with(path,"/Gen/Db.bend")
+
+# A standalone SQL entry must use the application's column types even when
+# none of its modules names Gen explicitly.
+def with_schema(+root: String, +nodes: List<&2,G.Node>, features: Uses) -> IO(List<&2,G.Node>):
+  Uses{db,_,_} = features
+  +paths = names(nodes)
+  Lex.select(IO(List<&2,G.Node>),db && Bool.not(List.any(~&2,~String,~(item => schema_module(item)),paths)),_ =>
+    do IO<List<&2,G.Node>>:
+      +app : String <- Project.root(root)
+      +entries : List<&2,String> <- Host.directory_names(app)
+      Lex.select(IO(List<&2,G.Node>),Bool.not(String.eq(app,root)) &&
+        (List.contains(~String,~String.eq,entries,"openapi.yaml") || List.contains(~String,~String.eq,entries,"openapi.yml") ||
+          List.contains(~String,~String.eq,entries,"openapi.json")),_ =>
+        do IO<List<&2,G.Node>>:
+          schema : List<&2,G.Node> <- G.walk_with([app ++ "/Gen/Types.bend"],paths,[],root)
+          return List.append(&2,G.Node,nodes,schema), _ => do IO<List<&2,G.Node>>: return nodes),
+    _ => do IO<List<&2,G.Node>>: return nodes)
+
 def run(+root: String, entry: String, dir: String, scratch: String, modern: String, store: String) -> IO(Unit):
   do IO<Unit>:
     +path : String <- Host.canonical_path(entry)
-    +nodes : List<&2,G.Node> <- G.walk_with([path],[],[],root)
+    +initial : List<&2,G.Node> <- G.walk_with([path],[],[],root)
+    +nodes : List<&2,G.Node> <- with_schema(root,initial,uses(initial,False{},False{},False{}))
     features : Uses <- database(root,nodes,uses(nodes,False{},False{},False{}))
     plan(root,path,dir,scratch,String.eq(modern,"modern"),store,nodes,features)

@@ -183,13 +183,21 @@ def target(oid: U32, found: Maybe<&2,String>, nominal: Bool, +member: String, sh
       Text.choose(Maybe<&2,String>,String.eq(element(oid),source),Some{"." ++ member},None{})
     case _: Text.choose(Maybe<&2,String>,nominal,found,None{})
 
+def input_codec(oid: U32, found: Maybe<&2,String>, selected: Maybe<&2,String>) -> IO(Codecs.Outcome):
+  match found:
+    case Some{"!conflict"}:
+      do IO<Codecs.Outcome>:
+        return Fail{(2,"The same SQL parameter is used for incompatible column types")}
+    case _: Codecs.codec(oid,selected)
+
 def inputs(oids: List<&2, U32>, hints: List<&2, Hint>, +index: U32, +keys: List<&2, Text.Field>, +variants: Json.Json)
            -> IO(ResultOf(List<&2, Encode.Parameter>)):
   match oids hints:
     case +oid <> rest Hint{_, outer, inner, nominal, u32, member} <> following:
-      +selected = target(oid,Text.lookup(keys, U32.show(index)),nominal,member,variants)
+      +found = Text.lookup(keys,U32.show(index))
+      +selected = target(oid,found,nominal,member,variants)
       do IO<ResultOf(List<&2, Encode.Parameter>)>:
-        codec : Codecs.Outcome <- Codecs.codec(oid, selected)
+        codec : Codecs.Outcome <- input_codec(oid,found,selected)
         proceed(Codecs.Codec, List<&2, Encode.Parameter>, codec, item =>
           do IO<ResultOf(List<&2, Encode.Parameter>)>:
             tail : ResultOf(List<&2, Encode.Parameter>) <- inputs(rest, following, U32.add(index, 1), keys,variants)

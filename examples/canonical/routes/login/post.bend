@@ -18,8 +18,8 @@ def authenticated(ok: Bool, context: Controller.Context, user: Gen.UserId) -> Ge
     case True{}:
       Gen.Login303{Contract.SignIn{context, user, url("/")}}
 
-def verify(context: Controller.Context, password: String, user: Sql.BwfRowPair(Gen.UserId, String)) -> Action.Task<Gen.LoginResponse, Gen.LoginResponse>:
-  (id, hash) = user
+def verify(context: Controller.Context, password: String, user: Sql.BwfRowPair(Gen.UserId, Gen.UserPasswordHash)) -> Action.Task<Gen.LoginResponse, Gen.LoginResponse>:
+  (id, Gen.UserPasswordHash{hash, _}) = user
   -R = Gen.LoginResponse
   Action.Task{do IO<Result<&1, &1, R, R>>:
     ok : Bool <- Auth.verify(password, hash)
@@ -27,9 +27,9 @@ def verify(context: Controller.Context, password: String, user: Sql.BwfRowPair(G
 
 def action(context: Controller.Context, input: Gen.Credentials) -> Action.Task<Gen.LoginResponse>:
   Gen.Credentials{address, password} = input
-  email = Validation.normalize_email(Gen.encode_Email(address))
+  email = {Gen.UserEmail{Validation.normalize_email(Gen.encode_Email(address)), Unit{}} : Gen.UserEmail}
   -R = Gen.LoginResponse
-  -User = Sql.BwfRowPair(Gen.UserId, String)
+  -User = Sql.BwfRowPair(Gen.UserId, Gen.UserPasswordHash)
   do Action.Task:
     user : User <- Action.require(R, User, sql """
       SELECT id, password_hash FROM users WHERE email = ${email}

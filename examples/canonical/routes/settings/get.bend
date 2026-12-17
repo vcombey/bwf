@@ -154,7 +154,7 @@ def settings_page(+locale: GenMessages.Locale, form: Gen.SaveSettingsView<Settin
 
 def page(locale: GenMessages.Locale, account: Sql.Outcome(Maybe<&2, Gen.AccountSettings>)) -> Gen.MemberPageResponse:
   match account:
-    case Done{Some{Gen.AccountSettings{Gen.Username{username, _}, email, bio, image}}}:
+    case Done{Some{Gen.AccountSettings{Gen.Username{username, _}, Gen.UserEmail{email, _}, bio, image}}}:
       Gen.MemberPage200{settings_page(locale, Gen.SaveSettingsView{
         Form.Field{[username], Form.Unseen{}}, Form.Field{[email], Form.Unseen{}}, Form.Field{[bio], Form.Unseen{}},
         Form.Field{[image], Form.Unseen{}}, Form.Secret{Form.Unseen{}}})}

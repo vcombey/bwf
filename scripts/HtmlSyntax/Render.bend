@@ -10,7 +10,7 @@ import ../../libs/json/Json.bend as Json
 import ../../libs/http/Text.bend as Text
 
 type View is Data:
-  View{source: String, funcs: List<&2, Json.Json>, scopes: List<&2, Json.Json>, routes: Json.Json, entities: Json.Json, owners: Doc.Fields, rewrite_urls: Bool}
+  View{source: String, funcs: List<&2, Json.Json>, scopes: List<&2, Json.Json>, routes: Json.Json, entities: Json.Json, owners: Doc.Fields, rewrite_urls: Bool, bindings: List<&2,Text.Field>}
 
 type Mode is Data:
   Code{begin: Nat, limit: Nat}
@@ -30,7 +30,7 @@ def ResultOf(-A: Data) -> Type:
 
 def source(view: View) -> String:
   match view:
-    case View{text, _, _, _, _, _, _}: text
+    case View{text, _, _, _, _, _, _,_}: text
 
 def section(+view: View, +begin: Nat, end: Nat) -> String:
   String.take(String.drop(source(view),begin), Nat.sub(end,begin))
@@ -40,7 +40,7 @@ def plain(code: String) -> ResultOf(Piece):
 
 def no_urls(view: View) -> View:
   match view:
-    case View{text, funcs, scopes, routes, entities, owners, _}: View{text, funcs, scopes, routes, entities, owners, False{}}
+    case View{text, funcs, scopes, routes, entities, owners, _,bindings}: View{text, funcs, scopes, routes, entities, owners, False{},bindings}
 
 def rewritten(result: Urls.ResultOf(String)) -> ResultOf(Piece):
   match result:
@@ -68,7 +68,7 @@ def raw(mode: Mode, +view: View, start: Nat, end: Nat) -> ResultOf(Piece):
   match mode:
     case Children{}: plain("")
     case Code{begin,limit}:
-      View{_,_,_,+routes,_,_,+active} = view
+      View{_,_,_,+routes,_,_,+active,_} = view
       +from = Nat.max(start,begin)
       +to = Nat.min(end,limit)
       +text = section(view, from, to)
@@ -77,7 +77,7 @@ def raw(mode: Mode, +view: View, start: Nat, end: Nat) -> ResultOf(Piece):
         _ => plain(text))
 
 def text_node(+view: View, start: Nat, end: Nat) -> ResultOf(Piece):
-  View{_,_,_,_,entities,_,_} = view
+  View{_,_,_,_,entities,_,_,_} = view
   +value = section(view,start,end)
   Lex.select(ResultOf(Piece), String.is_empty(String.trim(value)) && String.contains(value,"\n"),
     _ => plain(""), _ => plain("Html.BwfTextNode{" ++ String.quote(Entities.decode(value,entities)) ++ "}"))
@@ -112,7 +112,7 @@ def hole(piece: Piece, end: Nat) -> ResultOf(Piece):
 
 def child_expression(piece: Piece, view: View, position: Nat, explicit: Bool, +form: Json.Json) -> Piece:
   Piece{+value,calls} = piece
-  View{source,+funcs,scopes,_,_,_,_} = view
+  View{source,+funcs,scopes,_,_,_,_,_} = view
   +vars = Scope.variables(scopes,position,source,funcs)
   +html = explicit || Scope.expression(value,vars,funcs)
   +func = Scope.component(value,vars,funcs)
@@ -170,7 +170,7 @@ def tag_code(+name: String, +empty: Bool, fields: Fields, link: Forms.Link, chil
 
 def routes(view: View) -> Json.Json:
   match view:
-    case View{_,_,_,r,_,_,_}: r
+    case View{_,_,_,r,_,_,_,_}: r
 
 def checked(name: String, fields: Fields, form: Json.Json, view: View, pos: Nat) -> ResultOf(Forms.Link):
   Fields{attrs,_} = fields
@@ -180,9 +180,10 @@ def nested_form(+name: String, +parent: Json.Json, fields: Fields, link: Forms.L
   Fields{attrs,_} = fields
   Forms.Link{_,destination,+route} = link
   bound = Text.choose(Json.Json,Doc.truth(Doc.get(route,"live")),Json.Obj{Doc.put(Forms.route_fields(route),"destination",Json.Str{destination})},route)
-  +selected = Doc.get(Doc.get(parent,"controls"),Forms.literal_attr(Forms.lower(attrs),"name"))
+  +field = Forms.literal_attr(Forms.lower(attrs),"name")
+  +selected = Doc.get(Doc.get(parent,"controls"),field)
   Text.choose(Json.Json, String.eq(String.to_lower(name),"form"), bound,Text.choose(Json.Json,String.eq(String.to_lower(name),"select") && Doc.exists(parent),
-    Json.Obj{Doc.put(Forms.route_fields(parent),"selection",selected)},parent))
+    Json.Obj{Doc.put(Doc.put(Forms.route_fields(parent),"selection",selected),"selectionName",Json.Str{field})},parent))
 
 def direct_url(+text: String) -> Bool:
   +trimmed = String.trim(text)
@@ -239,7 +240,7 @@ def attr_value(children: List<&2,P.Node>, +view: View, +form: Json.Json, +tag: S
   match children:
     case Nil{}: plain(String.quote(name))
     case P.Static{+start,end} <> _:
-      View{text,_,_,_,entities,_,_} = view
+      View{text,_,_,_,entities,_,_,_} = view
       plain(String.quote(Entities.decode(String.take(String.drop(text,start),Nat.sub(end,start)),entities)))
     case P.Hole{_,+end,_,+nodes} <> _:
       Lex.select(ResultOf(Piece), typed_attr(tag, name, nodes, view),
@@ -306,9 +307,13 @@ def verify_children(route: Forms.Link, +view: View, +nodes: List<&2,P.Node>, fie
       checked : Forms.Link <- validated(Forms.cardinality(Doc.get(form,"controls"),form,names,Forms.present(Forms.lower(attrs),"id")),at)
       return Unit{}, _ => Done{Unit{}})
 
+def with_bindings(view: View, fields: List<&2,Text.Field>) -> View:
+  View{text,funcs,scopes,routes,entities,owners,rewrite,bindings} = view
+  View{text,funcs,scopes,routes,entities,owners,rewrite,List.append(&2,Text.Field,fields,bindings)}
+
 def with_owners(view: View, owners: Doc.Fields) -> View:
-  View{text,funcs,scopes,routes,entities,_,rewrite_urls} = view
-  View{text,funcs,scopes,routes,entities,owners,rewrite_urls}
+  View{text,funcs,scopes,routes,entities,_,rewrite_urls,bindings} = view
+  View{text,funcs,scopes,routes,entities,owners,rewrite_urls,bindings}
 
 def owner_id(attrs: List<&2,P.Node>, +key: String) -> Bool:
   match attrs:
@@ -345,8 +350,81 @@ def owner_view(mode: Mode, +tag: P.Node, +view: View) -> ResultOf(View):
         return with_owners(view,owned)
 
 def owner(view: View, +attrs: List<&2,Text.Field>, parent: Json.Json) -> Json.Json:
-  View{_,_,_,_,_,lookup,_} = view
+  View{_,_,_,_,_,lookup,_,_} = view
   Text.choose(Json.Json,Forms.present(attrs,"form"),Doc.get(Json.Obj{lookup},Forms.literal_attr(attrs,"form")),parent)
+
+# A column value in a typed form retains its Bend type until the HTML serialization step.
+# Components are checked in their caller's form, then emitted in their own module.
+def column_type(+tag: String, +attrs: List<&2,Text.Field>, +form: Json.Json) -> String:
+  +name = Text.choose(String,String.eq(tag,"option"),Doc.text(Doc.get(form,"selectionName")),Forms.literal_attr(attrs,"name"))
+  Text.choose(String,List.contains(~String,~String.eq,["input","button","option","textarea"],tag),
+    Doc.text(Doc.get(Doc.get(form,"columnTypes"),name)),"")
+
+# An editable field can redisplay rejected text. Only the complete Form.value
+# call for this field's error type is eligible. Bend checks its Field<X,E>.
+def complete_call(end: Maybe<&2,Lex.Cursor>) -> Bool:
+  match end:
+    case Some{cursor}: String.eq(Lex.text(cursor),"))")
+    case _: False{}
+
+type Control is Data:
+  Control{encoder: String, redisplay: String}
+
+def form_value(control: Control, +code: String) -> String:
+  Control{+encoder,+prefix} = control
+  Lex.select(String,Bool.not(String.is_empty(prefix)) && String.starts_with(code,prefix),_ =>
+    Text.choose(String,complete_call(Lex.balanced("(",")",1n,Lex.Cursor{String.drop(code,String.length(prefix)),0n})),code,encoder ++ code),
+    _ => encoder ++ code)
+
+def typed_attrs(attrs: List<&2,Text.Field>, +encoder: Control) -> List<&2,Text.Field>:
+  match attrs:
+    case Nil{}: []
+    case Text.Field{+name,+value} <> rest:
+      Text.Field{name,Text.choose(String,String.eq(String.to_lower(name),"value"),form_value(encoder,value),value)} <> typed_attrs(rest,encoder)
+
+def encoded(fields: Fields, encoder: Control) -> Fields:
+  Fields{attrs,calls} = fields
+  Fields{typed_attrs(attrs,encoder),calls}
+
+def mark(piece: Piece, at: Nat, key: String) -> Piece:
+  Piece{code,calls} = piece
+  Piece{code,Json.Arr{[Json.Number{Nat.show(at)},Json.Str{key}]} <> calls}
+
+def encoded_text(value: Piece, encoder: Control) -> Piece:
+  Piece{code,calls} = value
+  Piece{"Html.BwfTextNode{" ++ form_value(encoder,code) ++ "}",calls}
+
+@unsafe
+def typed_text(nodes: List<&2,P.Node>, view: View, +at: Nat, encoder: Control, expected: String, tag: String, fields: Fields, link: Forms.Link, +owner: Json.Json, key: String) -> ResultOf(Piece):
+  match nodes:
+    case P.Hole{_,end,False{},code} <> Nil{}:
+      do Result<&2,&2,Error,Piece>:
+        value : Piece <- expression(code,view,owner,end)
+        return mark(tag_code(tag,False{},fields,link,encoded_text(value,encoder),owner),at,key)
+    case _: Fail{At{at,expected}}
+
+def typed_field(+tag: String, +fields: Fields, +body: Piece, +nodes: List<&2,P.Node>, +view: View, +owner: Json.Json, +at: Nat, +link: Forms.Link, +empty: Bool) -> ResultOf(Piece):
+  View{_,_,_,_,_,_,_,+bindings} = view
+  +attrs = raw_fields(fields)
+  +lower = String.to_lower(tag)
+  +key = Text.value_or(Text.lookup(bindings,Nat.show(at)),column_type(lower,attrs,owner))
+  +has = Forms.present(attrs,"value")
+  +text = String.eq(lower,"textarea") && Bool.not(List.is_empty(&2,P.Node,nodes))
+  +implicit = String.eq(lower,"option") || String.eq(lower,"button") ||
+    List.contains(~String,~String.eq,["hidden","checkbox","radio","submit"],String.to_lower(Forms.literal_attr(attrs,"type")))
+  Lex.select(ResultOf(Piece),String.is_empty(key) || Bool.not(has || text || implicit),
+    _ => Done{tag_code(tag,empty,fields,link,body,owner)},_ =>
+      +alias = Text.value_or(Text.lookup(bindings,"alias"),"")
+      +form = Text.value_or(Text.lookup(bindings,"formAlias"),"")
+      +encoder : Control = Control{alias ++ ".encode_" ++ key,Text.choose(String,String.is_empty(form),"",
+        "(" ++ form ++ ".value(~" ++ alias ++ "." ++ key ++ "Error,")}
+      +expected = "Expected a typed value for " ++ key ++ ". Validate raw text with " ++ alias ++ ".decode_" ++ key ++ " first."
+      Lex.select(ResultOf(Piece),String.is_empty(alias), _ => Fail{At{at,"Import Gen/Types.bend to render " ++ key}},_ =>
+        Lex.select(ResultOf(Piece),text,
+          _ => typed_text(nodes,view,at,encoder,expected,tag,fields,link,owner,key),
+          _ => Lex.select(ResultOf(Piece),String.starts_with(Forms.field(attrs,"value",""),"("),
+            _ => Done{mark(tag_code(tag,empty,encoded(fields,encoder),link,body,owner),at,key)},
+            _ => Fail{At{at,expected}}))))
 
 def element(+view: View, +form: Json.Json, +name: String, +at: Nat, empty: Bool, attrs: List<&2,P.Node>, +children: List<&2,P.Node>) -> ResultOf(Piece):
   do Result<&2,&2,Error,Piece>:
@@ -355,7 +433,7 @@ def element(+view: View, +form: Json.Json, +name: String, +at: Nat, empty: Bool,
     +link : Forms.Link <- checked(name,fields,active,view,at)
     body : Piece <- render(children,Children{},view,nested_form(name,form,fields,link))
     _ : Unit <- Lex.select(ResultOf(Unit),String.eq(String.to_lower(name),"form"),_ => verify_children(link,view,children,fields,at),_ => Done{Unit{}})
-    return tag_code(name,empty,fields,link,body,active)
+    typed_field(name,fields,body,children,view,active,at,link,empty)
 
 def item(node: P.Node, +mode: Mode, +view: View, +form: Json.Json) -> ResultOf(Piece):
   match node:

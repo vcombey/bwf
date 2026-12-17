@@ -11,13 +11,13 @@ bwf --version
 ```
 
 Without Homebrew, download the installer from the
-[CLI release](https://github.com/vcombey/bwf/releases/tag/cli-v0.1.7.0)
+[CLI release](https://github.com/vcombey/bwf/releases/tag/cli-v0.1.8.0)
 into a fresh directory. Review it before running it.
 
 ```sh
-curl -fL https://github.com/vcombey/bwf/releases/download/cli-v0.1.7.0/install -o install
+curl -fL https://github.com/vcombey/bwf/releases/download/cli-v0.1.8.0/install -o install
 less install
-sh install 0.1.7.0
+sh install 0.1.8.0
 export PATH="$HOME/.local/bin:$PATH"
 bwf --version
 ```
@@ -110,10 +110,14 @@ A global update leaves project pins unchanged.
 | `bwf migrate-project` | Preview legacy starter imports and the version pin |
 | `bwf migrate-project --apply` | Apply the previewed import and marker changes |
 | `bwf upgrade` | Preview the latest CLI release if it belongs to the same major and minor series |
-| `bwf upgrade 0.1.7.0 --apply` | Install that version if missing and update project imports and pin |
+| `bwf upgrade 0.1.8.0 --apply` | Install that version if missing and update project imports and pin |
 | `bwf self-update` | Install the latest released launcher for a script installation |
 
-CLI versions 0.1.3.0 through 0.1.7.0 use the published `bend-web-framework@0.1.2.0` library.
+CLI versions 0.1.3.0 through 0.1.8.0 use the published `bend-web-framework@0.1.2.0` library.
+Version 0.1.8.0 gives each database column its own Bend type. When upgrading,
+check SQL parameters and form values against the [generated column types](development.md#sharing-a-column-type).
+Use the same type for a foreign key and its referenced column.
+
 Version 0.1.7.0 moves `Gen.bend` to `Gen/Types.bend`. Run `bwf upgrade` to preview
 the import changes. With `--apply`, BWF preserves aliases, removes the old
 generated file and updates its ignore rule. Run `bwf check` to generate the modules.
@@ -123,7 +127,7 @@ the OpenAPI path template, for example `Contract.To{url("/article/{slug}")}`.
 Version 0.1.5.0 generates a single `Gen.bend` for OpenAPI and database types.
 Version 0.1.4.0 supports `U32` and optional `U32` parameters for PostgreSQL `bigint`.
 Update the launcher before upgrading a project. If an older launcher wrote
-`@0.1.3.0` imports, run `bwf upgrade 0.1.7.0 --apply` with the new launcher
+`@0.1.3.0` imports, run `bwf upgrade 0.1.8.0 --apply` with the new launcher
 to align them.
 
 ## Local databases and fixtures
@@ -175,7 +179,7 @@ bwf dev
 
 The migration updates the project marker and recognized starter imports.
 It preserves your local aliases. The examples below use the aliases from
-a new site with BWF 0.1.7.0.
+a new site with BWF 0.1.8.0.
 
 | File | Current syntax |
 | --- | --- |

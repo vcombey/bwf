@@ -92,11 +92,21 @@ def query_form(xs: List<&2,Json.Json>) -> List<&2,Json.Json>:
     case Nil{}: []
     case +x <> rest: Json.Arr{[S.at(x,0n),S.at(x,5n)]} <> query_form(rest)
 
-def form_info(+op: String, +method: String, captures: List<&2,Json.Json>, +query: List<&2,Json.Json>, form: P.Form, +body: Bool, controls: Json.Json, live: Bool) -> Json.Json:
-  P.Form{params,allowed,_} = form
+# Keep column types out of the public HTML validation metadata.
+def column_types(items: List<&2,Json.Json>, +shared: Json.Json) -> Doc.Fields:
+  match items:
+    case Nil{}: []
+    case +param <> rest:
+      +kind = S.at(param,2n)
+      +tail = column_types(rest,shared)
+      Text.choose(Doc.Fields,Doc.truth(Doc.get(shared,Doc.text(kind))),(Doc.text(S.at(param,0n)),kind) <> tail,tail)
+
+def form_info(+op: String, +method: String, captures: List<&2,Json.Json>, +query: List<&2,Json.Json>, form: P.Form, +body: Bool, controls: Json.Json, live: Bool, shared: Json.Json) -> Json.Json:
+  P.Form{+params,allowed,_} = form
+  +fields = Text.choose(List<&2,Json.Json>,String.eq(method,"GET"),query,Doc.items(params))
   +checked = Text.choose(Json.Json,String.eq(method,"GET"),Json.Arr{Doc.map2(~String,~Json.Json,~P.str,List.sort(~String,~String.is_le,names(query)))},allowed)
   Json.Obj{[("name",Json.Str{op}),("alias",Json.Str{""}),("captures",Json.Arr{Doc.map2(~String,~Json.Json,~P.str,names(captures))}),("query",Json.Arr{query_form(query)}),
-    ("live",Json.Boolean{live}),("controls",controls),("allowed",Text.choose(Json.Json,String.eq(method,"POST") && Bool.not(body),Json.Arr{[]},checked)),("jsonBody",Json.Boolean{body && Bool.not(Doc.exists(params))})]}
+    ("columnTypes",Json.Obj{column_types(fields,shared)}),("live",Json.Boolean{live}),("controls",controls),("allowed",Text.choose(Json.Json,String.eq(method,"POST") && Bool.not(body),Json.Arr{[]},checked)),("jsonBody",Json.Boolean{body && Bool.not(Doc.exists(params))})]}
 
 def signature(form: P.Form) -> List<&2,Json.Json>:
   P.Form{params,allowed,component} = form
@@ -138,7 +148,8 @@ def record(params: P.Params, +path: String, +method: String, +op: String, +spec:
     S.save("operations",op,Json.Arr{Json.Str{op} <> Json.Str{method} <> Json.Str{path} <> Json.Arr{caps} <> Json.Arr{query} <> Json.Arr{headers} <>
       List.append(&2,Json.Json,signature(form),List.append(&2,Json.Json,reply,[mcp]))})
     controls : Json.Json <- S.table(Text.choose(String,String.eq(method,"GET"),"query-controls ","form-controls ") ++ op)
-    S.save("forms",method ++ " " ++ path,form_info(op,method,caps,query,form,Doc.exists(raw),controls,Doc.truth(live)))
+    shared : Json.Json <- S.table("sharedNames")
+    S.save("forms",method ++ " " ++ path,form_info(op,method,caps,query,form,Doc.exists(raw),controls,Doc.truth(live),shared))
 
 def present(v: Json.Json) -> Bool:
   match v:

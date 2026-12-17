@@ -11,6 +11,8 @@ import bend-web-framework@0.1.2.0/Session.bend as Session
 import bend-web-framework@0.1.2.0/Sql.bend as Sql
 import bend-web-framework@0.1.2.0/Text.bend as Text
 
+import bend-web-framework@0.1.2.0/Form.bend as Form
+import ../../../Model/Article/Draft.bend as Draft
 import ../../../components/Feed.bend as Feed
 
 def edit_actions(+slug: Gen.ArticleSlug, owner: Bool) -> Html.Html:
@@ -50,7 +52,7 @@ def comment_delete(slug: Gen.ArticleSlug, comment: Gen.ArticleCommentId, owner: 
 def render_comments(rows: List<&2, Gen.Comment>, +slug: Gen.ArticleSlug) -> Html.Html:
   match rows:
     case Nil{}: <></>
-    case Gen.Comment{id, +username, body, published, owner} <> rest:
+    case Gen.Comment{id, +username, Gen.ArticleCommentBody{body, _}, published, owner} <> rest:
       <>
         <article class="grid gap-2 py-4 wrap-anywhere">
           <section><p class="whitespace-pre-wrap">{body}</p></section>
@@ -67,7 +69,7 @@ def render_comments(rows: List<&2, Gen.Comment>, +slug: Gen.ArticleSlug) -> Html
         {render_comments(rest, slug)}
       </>
 
-def comment_submission(slug: Gen.ArticleSlug, text: String, error: Html.Html) -> Html.Html:
+def comment_submission(slug: Gen.ArticleSlug, field: Form.Field<Gen.CommentFormBodyError, Draft.Blank>, error: Html.Html) -> Html.Html:
   <form
     hx-push-url="false"
     hx-target="this"
@@ -82,7 +84,7 @@ def comment_submission(slug: Gen.ArticleSlug, text: String, error: Html.Html) ->
         <ui-field-label id="article-body-label" data-slot="field-label">
           <label for="article-body">Write a comment</label>
         </ui-field-label>
-        <ui-textarea><textarea data-slot="textarea" id="article-body" name="body" rows="3">{text}</textarea></ui-textarea>
+        <ui-textarea><textarea data-slot="textarea" id="article-body" name="body" rows="3">{Form.value(~Gen.CommentFormBodyError, ~Draft.Blank, field)}</textarea></ui-textarea>
         {error}
       </ui-field>
       <ui-button>
@@ -95,10 +97,10 @@ def comment_form(slug: Gen.ArticleSlug, signed: Bool) -> Html.Html:
   match signed:
     case False{}: <p>
       <a href={url("/login")}>Sign in</a> or <a href={url("/register")}>create an account</a> to leave a comment.</p>
-    case True{}: comment_submission(slug, "", <></>)
+    case True{}: comment_submission(slug, Form.Field{[], Form.Unseen{}}, <></>)
 
 def content(+slug: Gen.ArticleSlug, article: Gen.ArticleView, rows: List<&2, Gen.Comment>, +signed: Bool) -> Html.Html:
-  Gen.ArticleView{Gen.ArticleDetails{_, +title, +description, body, Gen.ArticleAuthor{+username, following}, tags, favorites_count, favorited}, published, +owner} = article
+  Gen.ArticleView{Gen.ArticleDetails{_, Gen.ArticleTitle{+title, _}, Gen.ArticleDescription{+description, _}, Gen.ArticleBody{body, _}, Gen.ArticleAuthor{+username, following}, tags, favorites_count, favorited}, published, +owner} = article
   <>
     <head>
       <title>{title}</title>

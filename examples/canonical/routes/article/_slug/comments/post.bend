@@ -39,7 +39,7 @@ def feedback(locale: GenMessages.Locale, status: Form.Status<Gen.CommentFormBody
 
 def editor(locale: GenMessages.Locale, slug: Gen.ArticleSlug, form: Gen.CommentView<BusinessError>) -> Html.Html:
   Gen.CommentView{+field} = form
-  Show.comment_submission(slug, Form.value(~Gen.CommentFormBodyError, ~Draft.Blank, field),
+  Show.comment_submission(slug, field,
     feedback(locale, Form.status(~Gen.CommentFormBodyError, ~Draft.Blank, field)))
 
 def action(context: Controller.SignedIn, slug: Gen.ArticleSlug, input: Gen.CommentForm) -> Action.Task<Gen.CommentResponse>:

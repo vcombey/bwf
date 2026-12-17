@@ -26,8 +26,9 @@ def kind(item: Codecs.Codec) -> String:
   match item:
     case Codecs.Codec{kind, _, _, _, _}: kind
 
-def json_null_flag(kind: String) -> String:
-  Text.choose(String, String.eq(kind, "Json.Json"), "True{}", "False{}")
+def json_null_flag(item: Codecs.Codec) -> String:
+  Codecs.Codec{name,_,ctor,_,_} = item
+  Text.choose(String, String.eq(name, "Json.Json") || String.starts_with(ctor,"#j"), "True{}", "False{}")
 
 def wire_kind(kind: String) -> String:
   match kind:
@@ -41,9 +42,9 @@ def json_decoder(item: Codecs.Codec) -> String:
   match item:
     case Codecs.Codec{+name, template, +ctor, _, None{}}:
       "Refresh.scalar(" ++ name ++ ", " ++ Text.choose(String,String.starts_with(ctor,"#i"),"Refresh.NumericCell{}",
-        Text.choose(String,String.starts_with(ctor,"#b"),"Refresh.BoolCell{}",wire_kind(name))) ++ ", cell => " ++ Decode.scalar_body(template) ++ ", v)"
+        Text.choose(String,String.starts_with(ctor,"#b"),"Refresh.BoolCell{}",Text.choose(String,String.starts_with(ctor,"#j"),"Refresh.JsonCell{}",wire_kind(name)))) ++ ", cell => " ++ Decode.scalar_body(template) ++ ", v)"
     case Codecs.Codec{_, _, _, _, Some{+inner}}:
-      "Refresh.array(~" ++ kind(inner) ++ ", ~(v => " ++ json_decoder(inner) ++ "), " ++ json_null_flag(kind(inner)) ++ ", v)"
+      "Refresh.array(~" ++ kind(inner) ++ ", ~(v => " ++ json_decoder(inner) ++ "), " ++ json_null_flag(inner) ++ ", v)"
 
 def field_result(answer: Codecs.Outcome, +label: String, nullable: String, qualified: String) -> Outcome(Field):
   match answer:
@@ -51,7 +52,7 @@ def field_result(answer: Codecs.Outcome, +label: String, nullable: String, quali
       +optional = String.eq(nullable, "t")
       +decode = json_decoder(item)
       Done{Field{label, Names.identifier(label), Encode.field(kind(item), optional),
-        Text.choose(String, optional, "Refresh.nullable(" ++ kind(item) ++ ", v => " ++ decode ++ ", " ++ json_null_flag(kind(item)) ++ ", v)", decode)}}
+        Text.choose(String, optional, "Refresh.nullable(" ++ kind(item) ++ ", v => " ++ decode ++ ", " ++ json_null_flag(item) ++ ", v)", decode)}}
     case Fail{(code, error)}: Fail{(code, "Gen/Db.bend: " ++ qualified ++ "." ++ Codecs.identifier(label) ++ ": " ++ error)}
 
 def invalid_catalog(-A: Type) -> IO(Outcome(A)):
@@ -239,6 +240,36 @@ def generate(bindings: Json.Json) -> IO(Outcome(Json.Json)):
     result : Outcome(Pg.Rows) <- Pg.query(
       tables() ++ " order by n.nspname, c.relname")
     checking(Pg.Rows, Json.Json, result, rows => collect(bindings, rows, []))
+
+# Native column types reuse the PostgreSQL decoder and encoder for the
+# underlying value. A foreign key shares its target's declaration.
+def native_type(+name: String, codec: Codecs.Codec) -> String:
+  match codec:
+    case Codecs.Codec{_,_,_,_,Some{inner}}: native_type(name,inner)
+    case Codecs.Codec{+base,decode,ctor,_,None{}}:
+      encode = Text.choose(String,String.eq(base,"Json.Json"),"  Result.default(&2,&2,String,String,Json.render(parameter), \"\")",Encode.unwrap(base,ctor))
+      "type " ++ name ++ " is Data:\n  " ++ name ++ "{value: " ++ base ++ "}\n\n" ++
+      "def encode_" ++ name ++ "(item: " ++ name ++ ") -> String:\n  " ++ name ++ "{parameter} = item\n" ++ encode ++ "\n\n" ++
+      Decode.field_header("db_cell_" ++ name,name) ++ "  do " ++ Decode.outcome(name) ++ ":\n    value : " ++ base ++ " <- " ++
+        Decode.scalar_body(decode) ++ "\n    return " ++ name ++ "{value}\n\n"
+
+def prepend_types(source: String, result: Outcome(Json.Json)) -> Outcome(Json.Json):
+  match result:
+    case Done{Json.Arr{Json.Str{code} <> tail}}: Done{Json.Arr{Json.Str{source ++ code} <> tail}}
+    case _: result
+
+@unsafe
+def shared(bindings: Json.Json, types: List<&2, Json.Json>) -> IO(Outcome(Json.Json)):
+  match types:
+    case Nil{}: generate(bindings)
+    case Json.Arr{Json.Str{name} <> Json.Str{oid} <> Nil{}} <> rest:
+      do IO<Outcome(Json.Json)>:
+        item : Codecs.Outcome <- Codecs.codec(Result.default(&2,&2,String,U32,Url.parse_u32(oid),0),None{})
+        checking(Codecs.Codec,Json.Json,item,codec =>
+          do IO<Outcome(Json.Json)>:
+            result : Outcome(Json.Json) <- shared(bindings,rest)
+            return prepend_types(native_type(name,codec),result))
+    case _: invalid_catalog(Json.Json)
 
 def describe(rows: Pg.Rows) -> List<&2, Json.Json>:
   match rows:

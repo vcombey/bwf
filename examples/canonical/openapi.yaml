@@ -485,15 +485,45 @@ components:
         application/x-www-form-urlencoded:
           schema: {$ref: '#/components/schemas/EmptyForm'}
   schemas:
+    ArticleTitle:
+      $ref: './Gen/Db.openapi.yaml#/components/schemas/ArticleTitle'
+    ArticleBody:
+      $ref: './Gen/Db.openapi.yaml#/components/schemas/ArticleBody'
+    ArticleDescription:
+      $ref: './Gen/Db.openapi.yaml#/components/schemas/ArticleDescription'
+    ArticleCommentBody:
+      $ref: './Gen/Db.openapi.yaml#/components/schemas/ArticleCommentBody'
+    UserEmail:
+      $ref: './Gen/Db.openapi.yaml#/components/schemas/UserEmail'
+    UserBio:
+      $ref: './Gen/Db.openapi.yaml#/components/schemas/UserBio'
+    UserImage:
+      $ref: './Gen/Db.openapi.yaml#/components/schemas/UserImage'
+    ArticleFormTitle:
+      $ref: '#/components/schemas/ArticleTitle'
+      minLength: 1
+      maxLength: 200
+    ArticleFormDescription:
+      $ref: '#/components/schemas/ArticleDescription'
+      minLength: 1
+      maxLength: 1000
+    ArticleFormBody:
+      $ref: '#/components/schemas/ArticleBody'
+      minLength: 1
+      maxLength: 20000
+    CommentFormBody:
+      $ref: '#/components/schemas/ArticleCommentBody'
+      minLength: 1
+      maxLength: 20000
     ArticleDetails:
       description: A published Journal article with favorite information for the signed-in reader.
       type: object
       properties:
         slug: {$ref: '#/components/schemas/ArticleSlug'}
-        title: {type: string, description: Headline shown on the article page and in article lists.}
-        description: {type: string, description: Short summary shown in article lists.}
+        title: {$ref: '#/components/schemas/ArticleTitle', description: Headline shown on the article page and in article lists.}
+        description: {$ref: '#/components/schemas/ArticleDescription', description: Short summary shown in article lists.}
         body:
-          type: string
+          $ref: '#/components/schemas/ArticleBody'
           description: Article content in Markdown.
         author:
           $ref: '#/components/schemas/ArticleAuthor'
@@ -516,8 +546,8 @@ components:
       type: object
       properties:
         slug: {$ref: '#/components/schemas/ArticleSlug'}
-        title: {type: string}
-        description: {type: string}
+        title: {$ref: '#/components/schemas/ArticleTitle'}
+        description: {$ref: '#/components/schemas/ArticleDescription'}
         username: {$ref: '#/components/schemas/Username'}
         tags: {type: array, items: {type: string}}
         favoritesCount: {$ref: '#/components/schemas/ArticleFavoritesCount'}
@@ -560,7 +590,7 @@ components:
       properties:
         id: {$ref: '#/components/schemas/CommentId'}
         username: {$ref: '#/components/schemas/Username'}
-        body: {type: string, description: Text submitted by the comment author.}
+        body: {$ref: '#/components/schemas/ArticleCommentBody', description: Text submitted by the comment author.}
         published: {type: string, description: Formatted date shown next to the comment.}
         owner: {type: boolean, description: Whether the signed-in reader wrote the comment.}
       required: [id, username, body, published, owner]
@@ -570,7 +600,7 @@ components:
       type: object
       properties:
         username: {$ref: '#/components/schemas/Username'}
-        email: {type: string, description: Private email address used to sign in.}
+        email: {$ref: '#/components/schemas/UserEmail', description: Private email address used to sign in.}
         bio: {type: string, description: Biography shown on the public profile.}
         image: {type: string, description: Profile image URL.}
       required: [username, email, bio, image]
@@ -587,7 +617,7 @@ components:
       type: object
       properties:
         slug: {$ref: '#/components/schemas/ArticleSlug'}
-        title: {type: string}
+        title: {$ref: '#/components/schemas/ArticleTitle'}
         author: {$ref: '#/components/schemas/Username'}
       required: [slug, title, author]
       additionalProperties: false
@@ -649,16 +679,16 @@ components:
       $ref: '#/components/schemas/Username'
       maxLength: 64
     Email:
-      type: string
+      $ref: '#/components/schemas/UserEmail'
       format: email
       pattern: '@'
       minLength: 1
       maxLength: 254
     Bio:
-      type: string
+      $ref: '#/components/schemas/UserBio'
       maxLength: 4000
     ProfileImage:
-      type: string
+      $ref: '#/components/schemas/UserImage'
       maxLength: 2048
     NewPassword:
       type: string
@@ -690,9 +720,9 @@ components:
       description: Article title, short description, Markdown content and optional comma-separated tags.
       type: object
       properties:
-        title: {type: string, minLength: 1, maxLength: 200}
-        description: {type: string, minLength: 1, maxLength: 1000}
-        body: {type: string, minLength: 1, maxLength: 20000}
+        title: {$ref: '#/components/schemas/ArticleFormTitle'}
+        description: {$ref: '#/components/schemas/ArticleFormDescription'}
+        body: {$ref: '#/components/schemas/ArticleFormBody'}
         tags: {type: string, maxLength: 1024}
       additionalProperties: false
       required: [title, description, body]
@@ -700,7 +730,7 @@ components:
       description: Text submitted for a new article comment.
       type: object
       properties:
-        body: {type: string, minLength: 1, maxLength: 20000}
+        body: {$ref: '#/components/schemas/CommentFormBody'}
       additionalProperties: false
       required: [body]
     EmptyForm:

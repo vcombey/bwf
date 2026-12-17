@@ -38,7 +38,6 @@ function catalog(rows) {
     if (models.has(model) && models.get(model) !== table) collision(model,models.get(model),table);
     models.set(model,table);
     const schema = scalar(oid,Number(size));
-    if (!schema) continue;
     const origin = table+"."+label;
     if (columns.has(name)) collision(name,columns.get(name).origin,origin);
     const column = {name,origin,table,id,oid,schema,key:pk==="t",fk};
@@ -62,7 +61,7 @@ function catalog(rows) {
 }
 
 function publish(dir, columns) {
-  const schemas = Object.fromEntries([...columns].map(([name,col]) => [name,
+  const schemas = Object.fromEntries([...columns].filter(([,col]) => col.schema).map(([name,col]) => [name,
     col.target === col ? col.schema : {$ref:local+col.target.name}]));
   const doc = {openapi:"3.1.0", info:{title:"PostgreSQL",version:"1"},paths:{},components:{schemas}};
   const file = join(dir,"Gen","Db.openapi.yaml");
@@ -111,7 +110,7 @@ function resolve(doc, {models,columns}, path) {
   const referenced = new Map();
   function use(ref) {
     const col = columns.get(ref.slice(prefix.length))?.target;
-    if (!col) throw Error("Unknown or unsupported PostgreSQL column for "+ref);
+    if (!col?.schema) throw Error("Unknown or unsupported PostgreSQL column for "+ref);
     const existing = referenced.get(col.name);
     if (existing && existing !== col) collision(col.name,existing.origin,col.origin);
     referenced.set(col.name,col);
@@ -122,7 +121,7 @@ function resolve(doc, {models,columns}, path) {
     const type = bendName(name);
     if (models.has(type)) collision(type,"PostgreSQL table "+models.get(type),origin);
   };
-  for (const col of columns.values()) if (col.key) use(prefix+col.name);
+  for (const col of columns.values()) if (col.schema) use(prefix+col.name);
   for (const [name,shape] of Object.entries(schemas)) {
     check(name,path+" "+local+name);
     if (!shape?.$ref?.startsWith(prefix)) continue;
@@ -171,7 +170,18 @@ function resolve(doc, {models,columns}, path) {
     schemas[name] = internal.get(name) ?? col.schema;
     if (col.oid === "2950" && col.key) ids[name] = col.table;
   }
-  for (const col of columns.values()) if (referenced.has(col.target.name)) bindings[col.id] = col.target.name;
+  const native = new Map();
+  // Native PostgreSQL codecs (arrays, timestamps, enums, JSON...) keep
+  // their representation and gain a nominal type, even without an HTTP schema.
+  for (const col of columns.values()) {
+    const {name,origin,schema} = col.target;
+    if (!schema) {
+      native.set(name,col.target.oid);
+      check(name,origin);
+      if (independent.has(name)) collision(name,origin,path+" "+local+independent.get(name));
+    }
+    bindings[col.id] = schema ? name : "@"+name;
+  }
   visit(doc,node => {
     if (node.$ref.startsWith(local)) {
       const name = node.$ref.slice(local.length);
@@ -182,7 +192,7 @@ function resolve(doc, {models,columns}, path) {
   doc["x-bwf-models"] = [...new Set([...exports,...referenced.keys(),...Object.keys(variants)])];
   const names = Object.fromEntries([...referenced.keys(),...Object.keys(variants)].map(name => [name,true]));
   const types = Object.fromEntries(Object.keys(names).map(name => [name, referenced.get(variants[name] ?? name).oid]));
-  return {doc,publicDocument,ids,names,shared:{bindings,variants,types}};
+  return {doc,publicDocument,ids,names,native:[...native],shared:{bindings,variants,types}};
 }
 
 try {
@@ -192,7 +202,7 @@ try {
   const db = catalog(metadata(tool,["schema"]));
   publish(dirname(path),db.columns);
   const result = resolve(doc,db,path);
-  const [source,fields] = metadata(tool,["models",result.shared.bindings]);
+  const [source,fields] = metadata(tool,["models",result.shared.bindings,result.native]);
   result.shared.fields = fields;
   result.models = source.split("\n").filter(line => !line.startsWith("import ")).join("\n");
   result.shared.path = join(dirname(path),"Gen","Types.bend");

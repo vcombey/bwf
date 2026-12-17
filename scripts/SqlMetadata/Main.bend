@@ -393,6 +393,7 @@ def dispatch(request: Json.Json, version: U32) -> IO(Reply):
       infer(Url.parse_u32(size), tree)
     case Json.Arr{Json.Str{"models"} <> Nil{}}: Models.generate(Json.Null{})
     case Json.Arr{Json.Str{"models"} <> bindings <> Nil{}}: Models.generate(bindings)
+    case Json.Arr{Json.Str{"models"} <> bindings <> Json.Arr{types} <> Nil{}}: Models.shared(bindings,types)
     case Json.Arr{Json.Str{"schema"} <> Nil{}}: Models.schema()
     case Json.Arr{Json.Str{"stage"} <> input <> Nil{}}: Stage.stage(input, ctx => step => lower_loop(step, ctx, version))
     case Json.Arr{Json.Str{"lower"} <> +input <> Nil{}}:

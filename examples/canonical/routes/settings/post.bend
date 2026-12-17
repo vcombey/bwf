@@ -33,9 +33,10 @@ def write(context: Controller.SignedIn, +username: Gen.AccountUsername, +email: 
     case Fail{_}:
       do IO<Gen.SettingsResponse>:
         return Gen.Settings500{}
-    case Done{hash}:
-      bio = trimmed(~Gen.Bio, ~Gen.encode_Bio, about)
-      image = trimmed(~Gen.ProfileImage, ~Gen.encode_ProfileImage, picture)
+    case Done{digest}:
+      hash = {Gen.UserPasswordHash{digest, Unit{}} : Gen.UserPasswordHash}
+      bio = {Gen.UserBio{trimmed(~Gen.Bio, ~Gen.encode_Bio, about), Unit{}} : Gen.UserBio}
+      image = {Gen.UserImage{trimmed(~Gen.ProfileImage, ~Gen.encode_ProfileImage, picture), Unit{}} : Gen.UserImage}
       do IO<Gen.SettingsResponse>:
         account <- sql """
           UPDATE users

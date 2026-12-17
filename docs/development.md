@@ -233,6 +233,13 @@ During a build or `bwf check`, Bwf writes the generated modules used by the appl
 
 ### Sharing a column type
 
+Each column in the generated database model has its own Bend type. For example,
+`Gen.Article.title(row)` returns a `Gen.ArticleTitle`. TypedSQL rejects a
+`Gen.ArticleBody` or a raw string in `SET title = ${title}`. Use
+`Gen.make_ArticleTitle(text)` to validate a new title. A compatible foreign key
+reuses the referenced column type. For arrays, the column type applies to the
+elements. Nullability remains explicit through `Maybe`.
+
 Bwf generates `Gen/Db.openapi.yaml` from the migrated database. Reference
 a column schema in the application contract to share its type with TypedSQL.
 
@@ -394,7 +401,11 @@ shape is ambiguous. Bend checks the generated encoder against that type.
 Bind a `U32` or `Maybe<&2, U32>` directly to a PostgreSQL `bigint` parameter,
 as in `to_timestamp(${from_unix}::bigint)`. TypedSQL sends `None{}` as SQL
 `NULL`. Only `bigint` covers the full unsigned 32-bit range among PostgreSQL
-integer types. Integer results still decode as `Sql.Integer`.
+integer types. Integer expressions without a column origin decode as
+`Sql.Integer`. A parameter bound to a known column in a `Gen` application
+requires that column’s type or a refinement declared in the contract.
+
+The underlying PostgreSQL codecs also work in standalone SQL queries.
 
 UUID primary and foreign keys produce `Sql.Id<"table">` when PostgreSQL
 describes their origin. Plain UUIDs use `Sql.Uuid`. Enums use a distinct

@@ -92,9 +92,27 @@ def array(result: Outcome, sql_type: String) -> Outcome:
       Codec{kind, _, _, _, _} = element
       Done{Codec{"List<&2, Maybe<&2, " ++ kind ++ ">>", "", "", sql_type, Some{element}}}
 
+# Arrays preserve the column identity on each element, including in ANY
+# and ARRAY expressions. The outer list and element nullability stay visible.
+def native(+prefix: String, +name: String, raw: Outcome) -> Outcome:
+  match raw:
+    case Fail{error}: Fail{error}
+    case Done{Codec{_,_,_,sql_type,Some{inner}}}: array(native(prefix,name,Done{inner}),sql_type)
+    case Done{Codec{+kind,_,_,sql_type,None{}}}:
+      +label = prefix ++ name
+      wire = Text.choose(String,String.eq(kind,"Json.Json"),"#j",
+        Text.choose(String,String.eq(kind,"Bool"),"#b",
+          Text.choose(String,String.eq(kind,"Sql.Decimal") || String.eq(kind,"Sql.Integer"),"#i","#s")))
+      Done{Codec{label,prefix ++ "db_cell_" ++ name ++ "(CELL)",wire ++ prefix ++ "encode_" ++ name,sql_type,None{}}}
+
 @unsafe
 def codec(+oid: U32, +id: Maybe<&2, String>) -> IO(Outcome):
-  codec_from(basic(oid, id), oid, id)
+  match id:
+    case Some{SCon{'.',SCon{'@',name}}}:
+      do IO<Outcome>:
+        raw : Outcome <- codec_from(ordinary(oid,None{}),oid,None{})
+        return native("Gen.",name,raw)
+    case _: codec_from(basic(oid, id), oid, id)
 
 @unsafe
 def codec_from(known: Maybe<&2, Codec>, +oid: U32, id: Maybe<&2, String>) -> IO(Outcome):
@@ -180,6 +198,10 @@ def column(+oid: U32, +table: U32, +number: U32) -> IO(Outcome):
 
 def linked(value: Json.Json, prefix: String, oid: U32, table: U32, number: U32) -> IO(Outcome):
   match value:
+    case Json.Str{SCon{'@',name}}:
+      do IO<Outcome>:
+        raw : Outcome <- codec(oid,None{})
+        return native(prefix,name,raw)
     case Json.Str{name}: do IO<Outcome>: return Done{shared(prefix,name,oid)}
     case _: column(oid,table,number)
 

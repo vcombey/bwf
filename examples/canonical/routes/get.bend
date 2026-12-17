@@ -67,6 +67,7 @@ def display(+viewer: Maybe<&2, Gen.UserId>, fragment: Bool, query: Gen.HomeQuery
   Gen.HomeQuery{+topic, feed, number} = query
   +page = Feed.page_index(number)
   +tag = Text.value_or(topic, "")
+  filter_tag = {Gen.ArticleTags{tag} : Gen.ArticleTags}
   +signed = Maybe.is_some(&2, Gen.UserId, viewer)
   +following = signed && is_following(feed)
   selected_feed = Text.choose(Maybe<&2, Gen.FeedFilter>, following, Some{Gen.Following{}}, None{})
@@ -91,7 +92,7 @@ def display(+viewer: Maybe<&2, Gen.UserId>, fragment: Bool, query: Gen.HomeQuery
       FROM articles a
       JOIN users u ON u.id = a.author_id
       WHERE
-        (${tag}::text = '' OR a.tags @> ARRAY[${tag}::text])
+        (${tag}::text = '' OR a.tags @> ARRAY[${filter_tag}::text])
         AND (
           NOT ${following}::boolean
           OR EXISTS (

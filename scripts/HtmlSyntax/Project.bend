@@ -15,6 +15,15 @@ type Module is Data:
 
 type Call is Data:
   Call{path: String, name: String, form: Json.Json}
+  FormKey{path: String, position: String, kind: String}
+
+def provider(xs: Doc.Fields) -> List<&2,Text.Field>:
+  match xs:
+    case (+name,Json.Str{+path}) <> rest:
+      +tail = provider(rest)
+      Text.choose(List<&2,Text.Field>,String.ends_with(path,"/Gen/Types.bend"),Text.Field{"alias",name} <> tail,
+        Text.choose(List<&2,Text.Field>,String.ends_with(path,"/Form.bend"),Text.Field{"formAlias",name} <> tail,tail))
+    case _: []
 
 def issue(-A: Type, path: String, source: String, at: Nat, message: String) -> IO(A):
   IO.die(A,1,Source.at(path,source,at) ++ ": " ++ message)
@@ -25,7 +34,7 @@ def parsed(result: P.Parsed, +path: String, +source: String, +meta: Json.Json, e
     case P.Parsed{nodes,_}:
       +routes = Doc.get(meta,"routes")
       +rewrite_urls = Bool.not(Forms.no_routes(routes)) && Bool.not(Urls.shadowed(source))
-      view : R.View = R.View{source,Doc.items(Doc.get(meta,"functions")),Doc.items(Doc.get(meta,"scopes")),routes,entities,[],rewrite_urls}
+      view : R.View = R.View{source,Doc.items(Doc.get(meta,"functions")),Doc.items(Doc.get(meta,"scopes")),routes,entities,[],rewrite_urls,provider(Forms.route_fields(Doc.get(meta,"imports")))}
       do IO<Module>:
         return Module{path,nodes,view,Doc.get(meta,"components"),Doc.get(meta,"imports")}
 
@@ -54,10 +63,13 @@ def target(parts: String & String, +path: String, imports: Json.Json, form: Json
     case SNil{}: Call{path,first,form}
     case _: Call{Doc.text(Doc.get(imports,first)),more,form}
 
-def calls(xs: List<&2,Json.Json>, +path: String, +imports: Json.Json) -> List<&2,Call>:
+def calls(xs: List<&2,Json.Json>, +path: String, +imports: Json.Json, +nested: Bool) -> List<&2,Call>:
   match xs:
     case Json.Arr{Json.Str{name} <> form <> Nil{}} <> rest:
-      target(Text.split_first(name,'.'),path,imports,form) <> calls(rest,path,imports)
+      target(Text.split_first(name,'.'),path,imports,form) <> calls(rest,path,imports,nested)
+    case Json.Arr{Json.Number{at} <> Json.Str{kind} <> Nil{}} <> rest:
+      +tail = calls(rest,path,imports,nested)
+      Text.choose(List<&2,Call>,nested,FormKey{path,at,kind} <> tail,tail)
     case _: []
 
 def render_result(result: R.ResultOf(R.Piece), path: String, view: R.View) -> IO(R.Piece):
@@ -67,9 +79,9 @@ def render_result(result: R.ResultOf(R.Piece), path: String, view: R.View) -> IO
       do IO<R.Piece>:
         return piece
 
-def references(piece: R.Piece, path: String, imports: Json.Json) -> List<&2,Call>:
+def references(piece: R.Piece, path: String, imports: Json.Json, nested: Bool) -> List<&2,Call>:
   R.Piece{_,refs} = piece
-  calls(refs,path,imports)
+  calls(refs,path,imports,nested)
 
 def code(piece: R.Piece) -> Json.Json:
   R.Piece{source,_} = piece
@@ -80,7 +92,7 @@ def scope(span: Json.Json, +path: String, nodes: List<&2,P.Node>, +view: R.View,
     case Json.Arr{start <> end <> Nil{}}:
       do IO<List<&2,Call>>:
         piece : R.Piece <- render_result(R.render(nodes,R.Code{Scope.offset(start),Scope.offset(end)},view,form),path,view)
-        return references(piece,path,imports)
+        return references(piece,path,imports,True{})
     case _:
       do IO<List<&2,Call>>:
         return []
@@ -92,37 +104,70 @@ def nested(module: Maybe<&2,Module>, name: String, form: Json.Json) -> IO(List<&
         return []
     case Some{Module{path,nodes,view,spans,imports}}: scope(Doc.get(spans,name),path,nodes,view,imports,form)
 
+type Checks is Data:
+  Checks{seen: List<&2,String>, bindings: Doc.Fields}
+
+def remember(state: Checks, +path: String, +at: String, +key: String) -> IO(Checks):
+  Checks{seen,+bindings} = state
+  +fields = Forms.route_fields(Doc.get(Json.Obj{bindings},path))
+  +old = Doc.text(Doc.get(Json.Obj{fields},at))
+  Lex.select(IO(Checks),String.is_empty(old) || String.eq(old,key),_ =>
+    do IO<Checks>:
+      return Checks{seen,Doc.put(bindings,path,Json.Obj{Doc.put(fields,at,Json.Str{key})})},
+    _ => IO.die(Checks,1,path ++ ": conflicting form control types " ++ old ++ " and " ++ key))
+
 @unsafe
-def check(todo: List<&2,Call>, +all: List<&2,Module>, +seen: List<&2,String>) -> IO(List<&2,String>):
+def check(todo: List<&2,Call>, +all: List<&2,Module>, state: Checks) -> IO(Checks):
   match todo:
-    case Nil{}:
-      do IO<List<&2,String>>:
-        return seen
+    case Nil{}: do IO<Checks>: return state
+    case FormKey{path,at,kind} <> rest:
+      do IO<Checks>:
+        next : Checks <- remember(state,path,at,kind)
+        check(rest,all,next)
     case Call{+path,+name,+form} <> +rest:
+      Checks{+seen,+bindings} = state
       key : Json.Json = Json.Arr{[Json.Str{path},Json.Str{name},form]}
       +id = Result.default(&2,&2,String,String,Json.render(key),"")
-      Lex.select(IO(List<&2,String>), List.contains(~String,~String.eq,seen,id), _ => check(rest,all,seen), _ =>
-        do IO<List<&2,String>>:
+      Lex.select(IO(Checks), List.contains(~String,~String.eq,seen,id), _ => check(rest,all,Checks{seen,bindings}), _ =>
+        do IO<Checks>:
           more : List<&2,Call> <- nested(find(all,path),name,form)
-          check(List.append(&2,Call,more,rest),all,id <> seen))
+          check(List.append(&2,Call,more,rest),all,Checks{id <> seen,bindings}))
 
-def compile(rows: List<&2,Module>, +all: List<&2,Module>, seen: List<&2,String>) -> IO(Doc.Fields):
+def bound_fields(xs: Doc.Fields) -> List<&2,Text.Field>:
+  match xs:
+    case Nil{}: []
+    case (at,kind) <> rest: Text.Field{at,Doc.text(kind)} <> bound_fields(rest)
+
+def render(+path: String, nodes: List<&2,P.Node>, +view: R.View) -> IO(R.Piece):
+  render_result(R.render(nodes,R.Code{0n,String.length(R.source(view))},view,Json.Null{}),path,view)
+
+# Only a component used inside another function's form needs a second render.
+def components(rows: List<&2,Module>, +bindings: Json.Json, +output: Doc.Fields) -> IO(Doc.Fields):
+  match rows:
+    case Nil{}: do IO<Doc.Fields>: return output
+    case Module{+path,nodes,view,_,_} <> +rest:
+      +items = Doc.get(bindings,path)
+      Lex.select(IO(Doc.Fields),Doc.exists(items),_ =>
+        do IO<Doc.Fields>:
+          piece : R.Piece <- render(path,nodes,R.with_bindings(view,bound_fields(Forms.route_fields(items))))
+          components(rest,bindings,Doc.put(output,path,code(piece))),_ => components(rest,bindings,output))
+
+def compile(rows: List<&2,Module>, +all: List<&2,Module>, state: Checks, output: Doc.Fields) -> IO(Doc.Fields):
   match rows:
     case Nil{}:
+      Checks{_,bindings} = state
+      components(all,Json.Obj{bindings},output)
+    case Module{+path,nodes,view,_,imports} <> rest:
       do IO<Doc.Fields>:
-        return []
-    case Module{+path,nodes,+view,_,imports} <> rest:
-      do IO<Doc.Fields>:
-        +piece : R.Piece <- render_result(R.render(nodes,R.Code{0n,String.length(R.source(view))},view,Json.Null{}),path,view)
-        next : List<&2,String> <- check(references(piece,path,imports),all,seen)
-        tail : Doc.Fields <- compile(rest,all,next)
-        return (path,code(piece)) <> tail
+        +piece : R.Piece <- render(path,nodes,view)
+        next : Checks <- check(references(piece,path,imports,False{}),all,state)
+        compile(rest,all,next,(path,code(piece)) <> output)
 
 def lower(input: Json.Json, entities: Json.Json) -> IO(Json.Json):
   match input:
     case Json.Obj{rows}:
       do IO<Json.Json>:
         +all : List<&2,Module> <- modules(rows,entities)
-        result : Doc.Fields <- compile(all,all,[])
+        result : Doc.Fields <- compile(all,all,Checks{[],[]},[])
         return Json.Obj{result}
     case _: IO.die(Json.Json,1,"Expected an HTML module graph")

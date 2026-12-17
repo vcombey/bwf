@@ -38,7 +38,8 @@ def store_account(result: Result<&1, &1, U32 & String, String>, context: Control
     case Fail{_}:
       do IO<Gen.RegisterResult(Account.BusinessError)>:
         return Done{Gen.Register500{}}
-    case Done{hash}:
+    case Done{digest}:
+      hash = {Gen.UserPasswordHash{digest, Unit{}} : Gen.UserPasswordHash}
       do IO<Gen.RegisterResult(Account.BusinessError)>:
         row <- sql """
           INSERT INTO users (username, email, password_hash)

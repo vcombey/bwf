@@ -95,9 +95,7 @@ def fields(+locale: GenMessages.Locale, +title: Form.Field<Gen.ArticleFormTitleE
     <ui-field data-slot="field">
       <ui-field-label id="editor-body-label" data-slot="field-label"><label for="editor-body">Body</label></ui-field-label>
       <ui-textarea>
-        <textarea data-slot="textarea" id="editor-body" name="body" rows="12">
-          {Form.value(~Gen.ArticleFormBodyError, ~Draft.Blank, body)}
-        </textarea>
+        <textarea data-slot="textarea" id="editor-body" name="body" rows="12">{Form.value(~Gen.ArticleFormBodyError, ~Draft.Blank, body)}</textarea>
       </ui-textarea>
       {feedback(~Gen.ArticleFormBodyError, ~Draft.Blank, ~body_message, locale, "body", body)}
     </ui-field>
