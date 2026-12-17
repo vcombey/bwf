@@ -11,13 +11,13 @@ bwf --version
 ```
 
 Without Homebrew, download the installer from the
-[CLI release](https://github.com/vcombey/bwf/releases/tag/cli-v0.1.3.0)
+[CLI release](https://github.com/vcombey/bwf/releases/tag/cli-v0.1.4.0)
 into a fresh directory. Review it before running it.
 
 ```sh
-curl -fL https://github.com/vcombey/bwf/releases/download/cli-v0.1.3.0/install -o install
+curl -fL https://github.com/vcombey/bwf/releases/download/cli-v0.1.4.0/install -o install
 less install
-sh install 0.1.3.0
+sh install 0.1.4.0
 export PATH="$HOME/.local/bin:$PATH"
 bwf --version
 ```
@@ -110,12 +110,13 @@ A global update leaves project pins unchanged.
 | `bwf migrate-project` | Preview legacy starter imports and the version pin |
 | `bwf migrate-project --apply` | Apply the previewed import and marker changes |
 | `bwf upgrade` | Preview the latest CLI release if it belongs to the same major and minor series |
-| `bwf upgrade 0.1.3.0 --apply` | Install that version if missing and update project imports and pin |
+| `bwf upgrade 0.1.4.0 --apply` | Install that version if missing and update project imports and pin |
 | `bwf self-update` | Install the latest released launcher for a script installation |
 
-The 0.1.3.0 CLI uses the published `bend-web-framework@0.1.2.0` library.
+CLI versions 0.1.3.0 and 0.1.4.0 use the published `bend-web-framework@0.1.2.0` library.
+Version 0.1.4.0 supports `U32` and optional `U32` parameters for PostgreSQL `bigint`.
 Update the launcher before upgrading a project. If an older launcher wrote
-`@0.1.3.0` imports, run `bwf upgrade 0.1.3.0 --apply` with the new launcher
+`@0.1.3.0` imports, run `bwf upgrade 0.1.4.0 --apply` with the new launcher
 to align them.
 
 ## Local databases and fixtures
@@ -167,7 +168,7 @@ bwf dev
 
 The migration updates the project marker and recognized starter imports.
 It preserves your local aliases. The examples below use the aliases from
-a new site with BWF 0.1.3.0.
+a new site with BWF 0.1.4.0.
 
 | File | Current syntax |
 | --- | --- |
@@ -219,8 +220,11 @@ for Homebrew installations.
 
 The offline archive includes the SQL formatting packages under `node_modules`.
 Review their licenses and corresponding source distribution before publishing
-a CLI release. `prettier-plugin-sql-cst` declares GPL-3.0-or-later and
-`sql-parser-cst` declares GPL-2.0-or-later. The lockfile pins both versions.
+a CLI release. The lockfile pins
+[prettier-plugin-sql-cst 0.27.0](https://github.com/nene/prettier-plugin-sql-cst/tree/357fa576e476b616bfce549d41b45fede43e22dc)
+(GPL-3.0-or-later) and
+[sql-parser-cst 0.48.0](https://github.com/nene/sql-parser-cst/tree/0eaf1fe23d636646dac0e6a50c6cc4888d6017ba)
+(GPL-2.0-or-later). Both links point to the source used for the npm release.
 
 To verify a local archive, run `python3 tests/cli.py build/release/*.tar.gz`
 with a single matching archive. Run `python3 tests/cli.py --native` for the
