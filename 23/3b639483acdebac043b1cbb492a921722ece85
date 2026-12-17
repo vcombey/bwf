@@ -1,0 +1,43 @@
+docs/controller.md
+  s_56386e69c17de4::t_454026a0545c43 54-56
+examples/canonical/routes/article/_slug/get.bend
+  s_56386e69c17de4::t_11407cf8dfe6aa 94-96,98,100,129,162,181,187,214,226,233
+guide/Chapters/CoreViews.bend
+  s_56386e69c17de4::t_62deebec7c8528 491,494-495,610,613-614
+scripts/OpenApi/App.bend
+  s_56386e69c17de4::t_777e4f45ff0e3c 197-215,269,281
+scripts/OpenApi/Controller.bend
+  s_56386e69c17de4::t_005826b66a79a5 116-119,136,287
+scripts/OpenApi/Layouts.bend
+  s_56386e69c17de4::t_69169a8e66f54f 202,211-219,223,225
+scripts/OpenApi/Sync.bend
+  s_56386e69c17de4::t_4ccd5a30b66baa 126-127
+scripts/OpenApiCode/Live.bend
+  s_56386e69c17de4::t_6fe2b4a470fea2 146,149,173-175,196-197
+scripts/OpenApiCode/Module.bend
+  s_56386e69c17de4::t_95d8e015826e5b 165
+src/Bwf/PageRouter.bend
+  s_56386e69c17de4::t_929262b5c045ed 6,108-225
+tests/JournalSmoke/Main.bend
+  s_56386e69c17de4::t_a41bbc09596232 342-357
+tests/Layout.bend
+  s_56386e69c17de4::t_3183908d32e932 9,89-111,114
+tests/form_contract_browser.js
+  s_56386e69c17de4::t_28cdbbaa4bf8ee 320-337
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "233b639483acdebac043b1cbb492a921722ece85",
+  "prompts": {},
+  "sessions": {
+    "s_56386e69c17de4": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2742e-6eab-7853-a941-4a694bb5e4aa",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "vcombey <vincent.combey@gmail.com>"
+    }
+  }
+}
