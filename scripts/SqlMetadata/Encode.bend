@@ -1,5 +1,6 @@
 import Base
 import ./Codecs.bend as Codecs
+import ../Tooling/Syntax.bend as Lex
 import ../../libs/http/Text.bend as Text
 
 type Encoder is Data:
@@ -14,8 +15,11 @@ def field(+kind: String, nullable: Bool) -> String:
 def unwrap(+kind: String, +ctor: String) -> String:
   match ctor:
     case SNil{}: Text.choose(String, String.eq(kind, "Bool"), "  Text.choose(String, parameter, \"t\", \"f\")", "  parameter")
-    case _: "  Sql." ++ ctor ++ "{value} = parameter\n  " ++
-      Text.choose(String, String.eq(ctor, "Bytes"), "\"\\\\x\" ++ value", "value")
+    case _:
+      Lex.select(String, String.starts_with(ctor, "#"), _ =>
+        "  " ++ String.drop(ctor,2n) ++ "(parameter)", _ =>
+        "  Sql." ++ ctor ++ "{value} = parameter\n  " ++
+      Text.choose(String, String.eq(ctor, "Bytes"), "\"\\\\x\" ++ value", "value"))
 
 def scalar_body(+kind: String, ctor: String) -> String & String:
   Text.choose(String & String, String.eq(kind, "Json.Json"),

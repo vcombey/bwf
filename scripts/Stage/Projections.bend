@@ -44,11 +44,12 @@ def imported(+path: String, text: String, +name: String, alias: String, member: 
 
 def resolve(parts: String & String, +name: String, input: Input, +cache: Cache) -> Resolved:
   (+alias,+member) = parts
-  Input{syntax,imports,sources,models} = input
+  Input{syntax,imports,sources,+models} = input
   +qualified = Bool.not(String.is_empty(member))
   +path = Doc.text(Doc.get(imports,alias))
   +source = Doc.get(sources,path)
-  Lex.select(Resolved,qualified && String.ends_with(path,"/Gen/Db.bend"),
+  +table = String.ends_with(path,"/Gen.bend") && Doc.exists(Doc.get(models,member))
+  Lex.select(Resolved,qualified && (table || String.ends_with(path,"/Gen/Db.bend")),
     _ => (cache,model(Json.field(models,member),name)),_ =>
     Lex.select(Resolved,qualified && Doc.exists(source),
       _ => imported(path,Doc.text(source),name,alias,member,cache),

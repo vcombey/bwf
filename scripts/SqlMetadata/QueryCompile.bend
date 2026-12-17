@@ -1,4 +1,6 @@
 import Base
+import ../Tooling/Document.bend as Doc
+import ../../libs/json/Json.bend as Json
 import ./Postgres.bend as Pg
 import ./Codecs.bend as Codecs
 import ./Decode.bend as Decode
@@ -124,12 +126,12 @@ def conversions(record: Maybe<&2, Record>) -> List<&2, Text.Field>:
     case None{}: []
 
 type Hint is Data:
-  Hint{array: Bool, nullable: Bool, nullable_items: Bool, nominal: Bool, u32: Bool}
+  Hint{array: Bool, nullable: Bool, nullable_items: Bool, nominal: Bool, u32: Bool, member: String}
 
 def array_flags(hints: List<&2, Hint>) -> List<&2, Bool>:
   match hints:
     case Nil{}: []
-    case Hint{array, _, _, _, _} <> rest: array <> array_flags(rest)
+    case Hint{array, _, _, _, _, _} <> rest: array <> array_flags(rest)
 
 def nonspace(content: List<&2, String>) -> List<&2, String>:
   match content:
@@ -159,18 +161,40 @@ def prepend(-A: Data, value: A, tail: ResultOf(List<&2, A>)) -> ResultOf(List<&2
     case Done{rest}: Done{value <> rest}
     case Fail{failure}: Fail{failure}
 
-def inputs(oids: List<&2, U32>, hints: List<&2, Hint>, +index: U32, +keys: List<&2, Text.Field>)
+def element(oid: U32) -> String:
+  match oid:
+    case 1000: "16"
+    case 1005: "21"
+    case 1007: "23"
+    case 1009: "25"
+    case 1014: "1042"
+    case 1015: "1043"
+    case 1016: "20"
+    case 2951: "2950"
+    case _: U32.show(oid)
+
+def target(oid: U32, found: Maybe<&2,String>, nominal: Bool, +member: String, shared: Json.Json) -> Maybe<&2,String>:
+  match found:
+    case Some{SCon{'.',+name}}:
+      +parent = Doc.text(Doc.get(Doc.get(shared,"variants"),member))
+      Some{"." ++ Text.choose(String,String.eq(parent,name),member,name)}
+    case None{}:
+      +source = Doc.text(Doc.get(Doc.get(shared,"types"),member))
+      Text.choose(Maybe<&2,String>,String.eq(element(oid),source),Some{"." ++ member},None{})
+    case _: Text.choose(Maybe<&2,String>,nominal,found,None{})
+
+def inputs(oids: List<&2, U32>, hints: List<&2, Hint>, +index: U32, +keys: List<&2, Text.Field>, +variants: Json.Json)
            -> IO(ResultOf(List<&2, Encode.Parameter>)):
   match oids hints:
-    case +oid <> rest Hint{_, outer, inner, nominal, u32} <> following:
-      selected = Text.choose(Maybe<&2, String>, nominal, Text.lookup(keys, U32.show(index)), None{})
+    case +oid <> rest Hint{_, outer, inner, nominal, u32, member} <> following:
+      +selected = target(oid,Text.lookup(keys, U32.show(index)),nominal,member,variants)
       do IO<ResultOf(List<&2, Encode.Parameter>)>:
         codec : Codecs.Outcome <- Codecs.codec(oid, selected)
         proceed(Codecs.Codec, List<&2, Encode.Parameter>, codec, item =>
           do IO<ResultOf(List<&2, Encode.Parameter>)>:
-            tail : ResultOf(List<&2, Encode.Parameter>) <- inputs(rest, following, U32.add(index, 1), keys)
+            tail : ResultOf(List<&2, Encode.Parameter>) <- inputs(rest, following, U32.add(index, 1), keys,variants)
             # Only bigint (OID 20) can represent every U32 among PostgreSQL integers.
-            return prepend(Encode.Parameter, Encode.Parameter{U32.show(oid), item, outer, inner, u32 && U32.is_eq(oid, 20)}, tail))
+            return prepend(Encode.Parameter, Encode.Parameter{U32.show(oid), item, outer, inner, u32 && U32.is_eq(oid, 20) && Bool.not(Maybe.is_some(&2,String,selected))}, tail))
     case _ _:
       do IO<ResultOf(List<&2, Encode.Parameter>)>:
         return Done{[]}
@@ -193,15 +217,15 @@ def output(mode: Maybe<&2, String>, +label: String, oid: String, +codec: Codecs.
     case Some{"array"}: Done{Decode.Column{label, oid, codec, nullable, True{}}}
     case _: Done{Decode.Column{label, oid, codec, nullable, False{}}}
 
-def outputs(columns: List<&2, Pg.Column>, facts: List<&2, Bool>, +adapters: List<&2, Text.Field>) -> IO(ResultOf(List<&2, Decode.Column>)):
+def outputs(columns: List<&2, Pg.Column>, facts: List<&2, Bool>, +adapters: List<&2, Text.Field>, +bindings: Json.Json) -> IO(ResultOf(List<&2, Decode.Column>)):
   match columns facts:
     case Pg.Column{+label, +oid, relation, index} <> rest optional <> following:
       do IO<ResultOf(List<&2, Decode.Column>)>:
-        codec : Codecs.Outcome <- Codecs.column(oid, relation, index)
+        codec : Codecs.Outcome <- Codecs.bound(bindings, "Gen.", oid, relation, index)
         proceed(Codecs.Codec, List<&2, Decode.Column>, codec, item =>
           proceed(Decode.Column, List<&2, Decode.Column>, output(Text.lookup(adapters, label), label, U32.show(oid), item, optional), column =>
             do IO<ResultOf(List<&2, Decode.Column>)>:
-              tail : ResultOf(List<&2, Decode.Column>) <- outputs(rest, following, adapters)
+              tail : ResultOf(List<&2, Decode.Column>) <- outputs(rest, following, adapters,bindings)
               return prepend(Decode.Column, column, tail)))
     case _ _:
       do IO<ResultOf(List<&2, Decode.Column>)>:

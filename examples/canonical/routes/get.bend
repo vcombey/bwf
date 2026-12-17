@@ -1,5 +1,5 @@
 import Base
-import ../Gen/Api.bend as GenApi
+import ../Gen.bend as Gen
 
 import bend-web-framework@0.1.2.0/Action.bend as Action
 import bend-web-framework@0.1.2.0/AutoRefresh.bend as Live
@@ -14,11 +14,11 @@ import ../components/Feed.bend as Feed
 def feed_link(signed_in: Bool) -> Html.Html:
   match signed_in:
     case True{}:
-      feed = {Some{GenApi.Following{}} : Maybe<&2, GenApi.FeedFilter>}
+      feed = {Some{Gen.Following{}} : Maybe<&2, Gen.FeedFilter>}
       <ui-button><a data-slot="button" href={url("/?{feed}")}>Following</a></ui-button>
     case False{}: <></>
 
-def home_page(+destination: GenApi.Destination, rows: List<&2, GenApi.ArticleSummary>, tags: List<&2, String>, +signed_in: Bool, active: String, page: U32) -> Html.Html:
+def home_page(+destination: Gen.Destination, rows: List<&2, Gen.ArticleSummary>, tags: List<&2, String>, +signed_in: Bool, active: String, page: U32) -> Html.Html:
   <>
     <header class="grid gap-2">
       <h1 class="text-3xl font-semibold">Journal</h1>
@@ -40,13 +40,13 @@ def home_page(+destination: GenApi.Destination, rows: List<&2, GenApi.ArticleSum
     </div>
   </>
 
-def feed_response(destination: GenApi.Destination, fragment: Bool, rows: List<&2, GenApi.ArticleSummary>, signed: Bool, label: String, page: U32) -> Action.Task<GenApi.FeedResponse, GenApi.FeedResponse>:
+def feed_response(destination: Gen.Destination, fragment: Bool, rows: List<&2, Gen.ArticleSummary>, signed: Bool, label: String, page: U32) -> Action.Task<Gen.FeedResponse, Gen.FeedResponse>:
   match fragment:
     case True{}:
-      do Action.Task<GenApi.FeedResponse, GenApi.FeedResponse>:
-        return GenApi.Feed200Fragment{Feed.list(destination, rows, signed, page)}
+      do Action.Task<Gen.FeedResponse, Gen.FeedResponse>:
+        return Gen.Feed200Fragment{Feed.list(destination, rows, signed, page)}
     case False{}:
-      do Action.Task<GenApi.FeedResponse, GenApi.FeedResponse>:
+      do Action.Task<Gen.FeedResponse, Gen.FeedResponse>:
         tags <- sql """
           SELECT COALESCE(tag, '')
           FROM articles
@@ -56,24 +56,24 @@ def feed_response(destination: GenApi.Destination, fragment: Bool, rows: List<&2
           ORDER BY count(*) DESC, tag
           LIMIT 40
         """
-        return GenApi.Feed200{home_page(destination, rows, tags, signed, label, page)}
+        return Gen.Feed200{home_page(destination, rows, tags, signed, label, page)}
 
-def is_following(feed: Maybe<&2, GenApi.FeedFilter>) -> Bool:
+def is_following(feed: Maybe<&2, Gen.FeedFilter>) -> Bool:
   match feed:
-    case Some{GenApi.Following{}}: True{}
+    case Some{Gen.Following{}}: True{}
     case None{}: False{}
 
-def display(+viewer: Maybe<&2, Sql.Id<"users">>, fragment: Bool, query: GenApi.HomeQuery) -> Action.Task<GenApi.FeedResponse>:
-  GenApi.HomeQuery{+topic, feed, number} = query
+def display(+viewer: Maybe<&2, Gen.UserId>, fragment: Bool, query: Gen.HomeQuery) -> Action.Task<Gen.FeedResponse>:
+  Gen.HomeQuery{+topic, feed, number} = query
   +page = Feed.page_index(number)
   +tag = Text.value_or(topic, "")
-  +signed = Maybe.is_some(&2, Sql.Id<"users">, viewer)
+  +signed = Maybe.is_some(&2, Gen.UserId, viewer)
   +following = signed && is_following(feed)
-  selected_feed = Text.choose(Maybe<&2, GenApi.FeedFilter>, following, Some{GenApi.Following{}}, None{})
+  selected_feed = Text.choose(Maybe<&2, Gen.FeedFilter>, following, Some{Gen.Following{}}, None{})
   label = Text.choose(String, String.is_empty(tag), "", "#" ++ tag)
   offset = {Sql.Integer{U32.show(U32.mul(page, 10))} : Sql.Integer}
   do Action.Task:
-    rows <- sql as GenApi.ArticleSummary """
+    rows <- sql as Gen.ArticleSummary """
       SELECT
         a.slug,
         a.title,
@@ -101,10 +101,10 @@ def display(+viewer: Maybe<&2, Sql.Id<"users">>, fragment: Bool, query: GenApi.H
       ORDER BY a.created_at DESC, a.id DESC
       LIMIT 11 OFFSET ${offset}::bigint
     """
-    feed_response(GenApi.target_home(topic, selected_feed, None{}),
+    feed_response(Gen.target_home(topic, selected_feed, None{}),
       fragment, rows, signed, label, page)
 
-def action(visitor: Contract.Visitor, fragment: Bool, query: GenApi.HomeQuery) -> IO(GenApi.FeedResponse):
+def action(visitor: Contract.Visitor, fragment: Bool, query: Gen.HomeQuery) -> IO(Gen.FeedResponse):
   Contract.Visitor{_, +viewer} = visitor
-  Live.autoRefreshWith(GenApi.FeedResponse, Following.refresh_filter(viewer), GenApi.FeedUnchanged{},
+  Live.autoRefreshWith(Gen.FeedResponse, Following.refresh_filter(viewer), Gen.FeedUnchanged{},
     display(viewer, fragment, query))

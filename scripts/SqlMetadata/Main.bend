@@ -1,4 +1,5 @@
 import Base
+import ../Tooling/Document.bend as Doc
 import ./Cache.bend as Cache
 import ./Postgres.bend as Pg
 import ./Infer.bend as Infer
@@ -283,16 +284,16 @@ def BuildResult() -> Type:
   Compile.ResultOf(Emit.Code)
 
 def finish_build(build: Lower.Build, sql: String, prepared: Pg.Description, shape: Shape) -> IO(BuildResult):
-  Lower.Build{suffix, execution, _, hints, +record} = build
+  Lower.Build{suffix, execution, _, hints, +record, +shared} = build
   (types, +fields) = prepared
   Shape{mode, +affected, nullability, keys} = shape
   Compile.proceed(Maybe<&2, List<&2, U32>>, Emit.Code, Compile.order(record, fields), order =>
     do IO<BuildResult>:
-      binds : Compile.ResultOf(List<&2, Encode.Parameter>) <- Compile.inputs(types, hints, 0, keys)
+      binds : Compile.ResultOf(List<&2, Encode.Parameter>) <- Compile.inputs(types, hints, 0, keys, shared)
       Compile.proceed(List<&2, Encode.Parameter>, Emit.Code, binds, args =>
         do IO<BuildResult>:
           results : Compile.ResultOf(List<&2, Decode.Column>) <- Compile.outputs(change_projection(affected, fields),
-            Text.choose(List<&2, Bool>, affected, [False{}], nullability), Compile.conversions(record))
+            Text.choose(List<&2, Bool>, affected, [False{}], nullability), Compile.conversions(record),Doc.get(shared,"bindings"))
           Compile.proceed(List<&2, Decode.Column>, Emit.Code, results, columns =>
             do IO<BuildResult>: return Done{Emit.emit(suffix, execution, Text.choose(Emit.Mode, affected, Emit.One{}, mode),
               affected, sql, order, args, columns)})))
@@ -307,12 +308,13 @@ def canonical(same: Bool, build: Lower.Build, sql: String, +after: Pg.Descriptio
       Infer.Facts{mode, nullable, keys, command} = facts
       finish_build(build, sql, after, Shape{Emit.parse_mode(mode), List.is_empty(&2, Pg.Column, fields) && mutation(command), nullable, keys})
 
-def expanded(parsed: Analyzed, build: Lower.Build, +before: Pg.Description) -> IO(BuildResult):
+def expanded(parsed: Analyzed, +build: Lower.Build, +before: Pg.Description) -> IO(BuildResult):
   Analyzed{+statement, tree} = parsed
+  Lower.Build{_,_,_,_,_,shared} = build
   (types, fields) = before
   +parsed_tree = Tree.query(tree)
   do IO<BuildResult>:
-    inferred : Compile.ResultOf(Infer.Facts) <- Infer.infer(parsed_tree, List.length(&2, Pg.Column, fields))
+    inferred : Compile.ResultOf(Infer.Facts) <- Infer.infer_bound(Doc.get(shared,"bindings"),parsed_tree, List.length(&2, Pg.Column, fields))
     Compile.proceed(Infer.Facts, Emit.Code, inferred, facts =>
       do IO<BuildResult>:
         second : Compile.ResultOf(Pg.Description) <- prepare(statement, types, True{})
@@ -343,7 +345,7 @@ def match_arity(matches: Bool, constraints: Bool, old_version: Bool, build: Lowe
         return Fail{(2, "SQL interpolations must be used as separate PostgreSQL values")}
 
 def described(+build: Lower.Build, sql: String, +prepared: Pg.Description, version: U32) -> IO(BuildResult):
-  Lower.Build{_, _, constraints, hints, _} = build
+  Lower.Build{_, _, constraints, hints, _, _} = build
   (types, _) = prepared
   match_arity(Nat.is_eq(List.length(&2, U32, types), List.length(&2, Compile.Hint, hints)), constraints,
     U32.is_lt(version, 140000), build, sql, prepared)
@@ -389,7 +391,9 @@ def dispatch(request: Json.Json, version: U32) -> IO(Reply):
       analyze(U32.is_ge(version, 140000), numbers(types), sql, Some{size})
     case Json.Arr{Json.Str{"infer"} <> Json.Str{tree} <> Json.Number{size} <> Nil{}}:
       infer(Url.parse_u32(size), tree)
-    case Json.Arr{Json.Str{"models"} <> Nil{}}: Models.generate()
+    case Json.Arr{Json.Str{"models"} <> Nil{}}: Models.generate(Json.Null{})
+    case Json.Arr{Json.Str{"models"} <> bindings <> Nil{}}: Models.generate(bindings)
+    case Json.Arr{Json.Str{"schema"} <> Nil{}}: Models.schema()
     case Json.Arr{Json.Str{"stage"} <> input <> Nil{}}: Stage.stage(input, ctx => step => lower_loop(step, ctx, version))
     case Json.Arr{Json.Str{"lower"} <> +input <> Nil{}}:
       +ctx = Lower.context(input)

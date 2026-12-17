@@ -10,7 +10,7 @@ Envoyer des événements métier au navigateur est une autre possibilité. Elle 
 
 ## Ce qui déclenche une mise à jour
 
-1. **Au premier GET**, le contrôleur entoure les lectures et le rendu HTML avec `autoRefreshWith`. Il déclare les tables à surveiller avec `GenDb.watch_lists`. Le serveur conserve le GET, cette liste et une empreinte du HTML pour ce lecteur.
+1. **Au premier GET**, le contrôleur entoure les lectures et le rendu HTML avec `autoRefreshWith`. Il déclare les tables à surveiller avec `Gen.watch_lists`. Le serveur conserve le GET, cette liste et une empreinte du HTML pour ce lecteur.
 2. **À l’ouverture de la WebSocket**, le navigateur présente l’identifiant d’abonnement et l’empreinte reçus dans le HTML. Si le premier rendu est encore à jour, BWF le reprend directement. Si une table déclarée a changé entre le rendu et le rattachement ou si l’écoute PostgreSQL a été interrompue, BWF refait le GET.
 3. **Au commit**, PostgreSQL informe BWF des tables modifiées. Pour chaque abonnement concerné, BWF rassemble les changements en attente. Un lot peut comprendre plusieurs commits ou seulement une partie des notifications d’un commit.
 4. **Au rejeu**, le GET repasse par le routeur et les contrôles d’accès avec les cookies de la connexion. Les lectures placées avant le bloc s’exécutent à nouveau. À l’entrée du bloc, le prédicat peut écarter un lot et économiser les requêtes de ce bloc. Une écriture sur une table absente de la déclaration ne déclenche même pas ce rejeu.
@@ -20,36 +20,36 @@ Le contrôleur choisit où commence le suivi. Il peut ainsi suivre la représent
 
 ## Ce que le prédicat peut décider
 
-Le premier argument de `GenDb.watch_lists` décrit quelles écritures peuvent rendre la vue périmée. Une table peut être déclarée même si le GET ne la lit pas. Inversement, ajouter un SELECT ou une jointure ne modifie aucun abonnement. Si une nouvelle table doit réveiller la vue, ajoutez-la à la déclaration. Le prédicat affine cette décision pour **le lecteur concerné**. Il accepte un lot dès qu’une écriture peut modifier sa vue. Avec `GenDb.watch_lists([GenDb.table.Article{}], _ => True{})`, chaque lot pertinent entraîne la relecture du bloc. Un HTML identique économise l’envoi, mais les requêtes et le rendu ont déjà eu lieu. Un filtre précis est surtout intéressant quand des lecteurs consultent des sélections différentes d’une table souvent modifiée.
+Le premier argument de `Gen.watch_lists` décrit quelles écritures peuvent rendre la vue périmée. Une table peut être déclarée même si le GET ne la lit pas. Inversement, ajouter un SELECT ou une jointure ne modifie aucun abonnement. Si une nouvelle table doit réveiller la vue, ajoutez-la à la déclaration. Le prédicat affine cette décision pour **le lecteur concerné**. Il accepte un lot dès qu’une écriture peut modifier sa vue. Avec `Gen.watch_lists([Gen.table.Article{}], _ => True{})`, chaque lot pertinent entraîne la relecture du bloc. Un HTML identique économise l’envoi, mais les requêtes et le rendu ont déjà eu lieu. Un filtre précis est surtout intéressant quand des lecteurs consultent des sélections différentes d’une table souvent modifiée.
 
 Le framework installe les triggers via `scripts/bwf migrate`, après les migrations de l’application. Sur une table ordinaire, le trigger conserve les lignes complètes dans `bwf_runtime.change_notifications`, dans la même transaction que l’écriture. Une insertion donne la nouvelle ligne, une suppression l’ancienne, une modification les deux. Un rollback annule aussi l’enregistrement. Au commit, `NOTIFY` transmet le nom de la table et une référence au contenu privé. Les triggers couvrent les tables applicatives même sans lecteur connecté. Le processus BWF charge les valeurs de ligne seulement si un abonnement actif a déclaré la table. Une écriture ultérieure peut purger les entrées de plus de 30 secondes. [Triggers installés par BWF](../scripts/refresh_triggers.sql)
 
 ### Quel type reçoit la fonction ?
 
-`GenDb.watch_lists(tables, should_refresh)` donne à la fonction **une liste de changements par table**, dans l’ordre de la déclaration. Avec les articles et les commentaires, le premier paramètre contient les opérations sur les articles, le second celles sur les commentaires. Si seuls des commentaires ont changé, la première liste vaut `[]`. Si les deux tables ont changé, le prédicat dispose des deux listes et prend une seule décision pour la vue.
+`Gen.watch_lists(tables, should_refresh)` donne à la fonction **une liste de changements par table**, dans l’ordre de la déclaration. Avec les articles et les commentaires, le premier paramètre contient les opérations sur les articles, le second celles sur les commentaires. Si seuls des commentaires ont changé, la première liste vaut `[]`. Si les deux tables ont changé, le prédicat dispose des deux listes et prend une seule décision pour la vue.
 
 Ce prédicat accepte toute écriture sur un article et seulement les insertions de commentaires.
 
 ```bend
-def has_insert(comments: GenDb.change_list(GenDb.table.ArticleComment{})) -> Bool:
+def has_insert(comments: Gen.change_list(Gen.table.ArticleComment{})) -> Bool:
   match comments:
     case Nil{}: False{}
     case Refresh.Insert{_} <> _: True{}
     case _ <> rest: has_insert(rest)
 
-def should_refresh(articles: GenDb.change_list(GenDb.table.Article{}),
-                   comments: GenDb.change_list(GenDb.table.ArticleComment{})) -> Bool:
+def should_refresh(articles: Gen.change_list(Gen.table.Article{}),
+                   comments: Gen.change_list(Gen.table.ArticleComment{})) -> Bool:
   match articles:
     case Nil{}: has_insert(comments)
     case _: True{}
 
 def filter() -> Refresh.Filter:
-  GenDb.watch_lists([GenDb.table.Article{}, GenDb.table.ArticleComment{}], should_refresh)
+  Gen.watch_lists([Gen.table.Article{}, Gen.table.ArticleComment{}], should_refresh)
 ```
 
-Dans `comments`, un élément a le type `Refresh.Change<"article_comments", GenDb.ArticleComment>`. On peut ouvrir directement `Refresh.Insert{new}`, `Refresh.Update{old, new}` ou `Refresh.Delete{old}`. Chaque ligne est un modèle complet généré depuis PostgreSQL. Par exemple, `GenDb.ArticleComment.article_id(old)` lit la clé étrangère avant une modification. Bend vérifie le nombre de paramètres et leur type. Inverser les tables demande aussi d’inverser les paramètres correspondants.
+Dans `comments`, un élément a le type `Refresh.Change<"article_comments", Gen.ArticleComment>`. On peut ouvrir directement `Refresh.Insert{new}`, `Refresh.Update{old, new}` ou `Refresh.Delete{old}`. Chaque ligne est un modèle complet généré depuis PostgreSQL. Par exemple, `Gen.ArticleComment.article_id(old)` lit la clé étrangère avant une modification. Bend vérifie le nombre de paramètres et leur type. Inverser les tables demande aussi d’inverser les paramètres correspondants.
 
-Les listes conservent chacune l’ordre des opérations du lot reçu. Si une décision dépend de l’entrelacement entre plusieurs tables, `GenDb.watch` fournit aussi le lot sous forme d’une seule liste de changements typés. [Génération des modèles et des signatures](../scripts/SqlMetadata/Models.bend)
+Les listes conservent chacune l’ordre des opérations du lot reçu. Si une décision dépend de l’entrelacement entre plusieurs tables, `Gen.watch` fournit aussi le lot sous forme d’une seule liste de changements typés. [Génération des modèles et des signatures](../scripts/SqlMetadata/Models.bend)
 
 Un filtre doit tenir compte des lignes qui entrent dans la sélection ou en sortent. Une réponse fausse à tort peut laisser un lecteur avec du HTML périmé. Quand BWF manque d’information pour appliquer le filtre, il recalcule le rendu. C’est notamment le cas pour une référence expirée sur une table déclarée, un décodage impossible, un lot dépassant 64 Kio ou une notification globale de table telle que `TRUNCATE`.
 
@@ -60,36 +60,37 @@ Supposons qu’un commentaire passe de l’article A à l’article B. Le commen
 Le contrôleur résout d’abord l’adresse de l’article. Dans la branche HTML, il entoure le chargement du détail avec ce bloc. [Contrôleur de l’article](../examples/canonical/routes/article/_slug/get.bend)
 
 ```bend
-Live.autoRefreshWith(GenApi.ArticlePageResponse<Accept.Html{}>,
-  article_filter(address, id), GenApi.ArticlePageUnchanged{},
-  load(context, Accept.Html{}, address))
+Live.autoRefreshWith(Gen.ArticlePageResponse<Accept.Html{}>,
+  article_filter(address, id), Gen.ArticlePageUnchanged{},
+  load_view(viewer, Accept.Html{}, address, None{}))
 ```
 
-Le type `GenApi.ArticlePageResponse<Accept.Html{}>` décrit la réponse de cette branche. Le prédicat `article_filter` décide si BWF doit exécuter `load`. Si le lot est écarté, le contrôleur renvoie la réponse typée `GenApi.ArticlePageUnchanged{}` et l’onglet garde son HTML.
+Le type `Gen.ArticlePageResponse<Accept.Html{}>` décrit la réponse de cette branche. Le prédicat `article_filter` décide si BWF doit exécuter `load_view`. Si le lot est écarté, le contrôleur renvoie la réponse typée `Gen.ArticlePageUnchanged{}` et l’onglet garde son HTML.
 
 Voici les cinq tables que la fiche article déclare. Le prédicat compare les articles à l’adresse ouverte et les commentaires à leur article parent. Pour les favoris, les utilisateurs et les relations de suivi, il accepte toute écriture. Une table absente de cette liste ne déclenche aucun rejeu de ce GET.
 
 ```bend
-def article_filter(address: String, article: Sql.Id<"articles">) -> Refresh.Filter:
-  GenDb.watch_lists([GenDb.table.Article{}, GenDb.table.ArticleComment{}, GenDb.table.ArticleFavorite{}, GenDb.table.User{}, GenDb.table.Follow{}],
+def article_filter(slug: Gen.ArticleSlug, article: Gen.ArticleId) -> Refresh.Filter:
+  Gen.ArticleSlug{address, _} = slug
+  Gen.watch_lists([Gen.table.Article{}, Gen.table.ArticleComment{}, Gen.table.ArticleFavorite{}, Gen.table.User{}, Gen.table.Follow{}],
     should_refresh(address, article))
 ```
 
 Le contrôleur a déjà résolu l’adresse et l’identifiant de l’article. Il les passe à `should_refresh(address, article)`. BWF fournit ensuite les cinq listes au prédicat. Quand les trois dernières sont vides, seules les lignes de cet article et de ses commentaires peuvent justifier une relecture.
 
 ```bend
-def should_refresh(address: String, article: Sql.Id<"articles">,
-                   articles: GenDb.change_list(GenDb.table.Article{}), comments: GenDb.change_list(GenDb.table.ArticleComment{}),
-                   favorites: GenDb.change_list(GenDb.table.ArticleFavorite{}), users: GenDb.change_list(GenDb.table.User{}),
-                   follows: GenDb.change_list(GenDb.table.Follow{})) -> Bool:
+def should_refresh(address: String, article: Gen.ArticleId,
+                   articles: Gen.change_list(Gen.table.Article{}), comments: Gen.change_list(Gen.table.ArticleComment{}),
+                   favorites: Gen.change_list(Gen.table.ArticleFavorite{}), users: Gen.change_list(Gen.table.User{}),
+                   follows: Gen.change_list(Gen.table.Follow{})) -> Bool:
   match favorites users follows:
     case Nil{} Nil{} Nil{}:
-      GenDb.any_change(~GenDb.table.Article{}, ~String, ~matches_address, address, articles) ||
-        GenDb.any_change(~GenDb.table.ArticleComment{}, ~Sql.Id<"articles">, ~comment_matches, article, comments)
+      Gen.any_change(~Gen.table.Article{}, ~String, ~(key => row => matches_address(key, Gen.Article.slug(row))), address, articles) ||
+        Gen.any_change(~Gen.table.ArticleComment{}, ~Gen.ArticleId, ~comment_matches, article, comments)
     case _ _ _: True{}
 ```
 
-Sur une mise à jour, `GenDb.any_change` teste les deux versions de la ligne. Pour le commentaire déplacé, la page de A correspond à l’ancienne valeur et la page de B à la nouvelle. Les deux relisent leurs données. Pour un article C sans rapport, le prédicat écarte ce changement avant le chargement du détail. Le même principe couvre le changement de slug d’un article consulté à son ancienne adresse.
+Sur une mise à jour, `Gen.any_change` teste les deux versions de la ligne. Pour le commentaire déplacé, la page de A correspond à l’ancienne valeur et la page de B à la nouvelle. Les deux relisent leurs données. Pour un article C sans rapport, le prédicat écarte ce changement avant le chargement du détail. Le même principe couvre le changement de slug d’un article consulté à son ancienne adresse.
 
 Le flux et les profils partagent un filtre plus simple. Une écriture sur `follows` peut modifier leur sélection ou le bouton de suivi si le lecteur est le `follower` de la ligne avant ou après l’écriture. Pour un visiteur anonyme, cette condition est toujours fausse. Le filtre déclare aussi `articles`, `users` et `article_favorites`. Les changements sur ces trois tables déclenchent un rendu. [Filtre du lecteur](../examples/canonical/Model/Account/Following.bend)
 
@@ -97,7 +98,7 @@ Le flux et les profils partagent un filtre plus simple. Une écriture sur `follo
 
 1. Exécutez `scripts/bwf migrate` pour installer les triggers dans les schémas de l’application.
 2. Démarrez le serveur avec `Server.serve_with_refresh` et chargez `AutoRefresh.assets()` dans le layout.
-3. Dans le contrôleur, entourez le calcul que vous voulez pouvoir rejouer avec `autoRefreshWith`. Fournissez le type de réponse, la déclaration `GenDb.watch_lists(tables, prédicat)`, la réponse en cas de lot écarté et le calcul du rendu. Pour une action qui renvoie directement `Controller.Response`, utilisez `Controller.unchanged()` comme réponse de repli.
+3. Dans le contrôleur, entourez le calcul que vous voulez pouvoir rejouer avec `autoRefreshWith`. Fournissez le type de réponse, la déclaration `Gen.watch_lists(tables, prédicat)`, la réponse en cas de lot écarté et le calcul du rendu. Pour une action qui renvoie directement `Controller.Response`, utilisez `Controller.unchanged()` comme réponse de repli.
 
 ## Pages et fragments HTMX
 

@@ -17,11 +17,11 @@ def installation_en() -> Book.Chapter:
       "<pre><code data-language=\"bend\">import Base\n" ++
       "import bend-web-framework@0.1.2.0/Controller.bend as Controller\n" ++
       "import bend-web-framework@0.1.2.0/Html.bend as Html\n" ++
-      "import ../Gen/Api.bend as GenApi\n\n" ++
-      "def action(context: Controller.Config) -&gt; IO(GenApi.HomeResponse):\n" ++
-      "  do IO&lt;GenApi.HomeResponse&gt;:\n" ++
-      "    return GenApi.Home200{&lt;h1&gt;Hello, Bend!&lt;/h1&gt;}</code></pre>\n" ++
-      "<p>Save and reload to see the new heading. The <code>GET /</code> operation in <code>openapi.yaml</code> points BWF to <code>routes/get.bend</code>. <code>GenApi.Home200</code> returns the page content, and <code>routes/layout.bend</code> supplies the shared layout.</p>"}},
+      "import ../Gen.bend as Gen\n\n" ++
+      "def action(context: Controller.Config) -&gt; IO(Gen.HomeResponse):\n" ++
+      "  do IO&lt;Gen.HomeResponse&gt;:\n" ++
+      "    return Gen.Home200{&lt;h1&gt;Hello, Bend!&lt;/h1&gt;}</code></pre>\n" ++
+      "<p>Save and reload to see the new heading. The <code>GET /</code> operation in <code>openapi.yaml</code> points BWF to <code>routes/get.bend</code>. <code>Gen.Home200</code> returns the page content, and <code>routes/layout.bend</code> supplies the shared layout.</p>"}},
     Book.Section{"startup", "Server startup", Html.Trusted{
       "<p>The starter imports <code>./Env.bend</code> and <code>./Gen/Routes.bend</code> in <code>main.bend</code>. The <code>app</code> function dispatches requests. The entry point reads the port and starts the server.</p>" ++
       "<pre><code data-language=\"bend\">def app(config: Controller.Config, request: Http.Request) -&gt; IO(Http.Response):\n  GenRoutes.dispatch(config, request)\n\ndef main() -&gt; IO(Unit):\n  do IO&lt;Unit&gt;:\n    port : U32 &lt;- Env.port(\"BWF_PORT\", 18088)\n    config : Controller.Config = Controller.Config{\"\", \"/\", False{}}\n    Server.serve_with(~Controller.Config, ~app, config, \"127.0.0.1\", port)</code></pre>" ++
@@ -58,11 +58,11 @@ def installation_fr() -> Book.Chapter:
       "<pre><code data-language=\"bend\">import Base\n" ++
       "import bend-web-framework@0.1.2.0/Controller.bend as Controller\n" ++
       "import bend-web-framework@0.1.2.0/Html.bend as Html\n" ++
-      "import ../Gen/Api.bend as GenApi\n\n" ++
-      "def action(context: Controller.Config) -&gt; IO(GenApi.HomeResponse):\n" ++
-      "  do IO&lt;GenApi.HomeResponse&gt;:\n" ++
-      "    return GenApi.Home200{&lt;h1&gt;Bonjour Bend !&lt;/h1&gt;}</code></pre>\n" ++
-      "<p>Enregistrez et rechargez la page pour voir le nouveau titre. L’opération <code>GET /</code> dans <code>openapi.yaml</code> indique à BWF d’utiliser <code>routes/get.bend</code>. <code>GenApi.Home200</code> renvoie le contenu de la page, et <code>routes/layout.bend</code> fournit le layout commun.</p>"}},
+      "import ../Gen.bend as Gen\n\n" ++
+      "def action(context: Controller.Config) -&gt; IO(Gen.HomeResponse):\n" ++
+      "  do IO&lt;Gen.HomeResponse&gt;:\n" ++
+      "    return Gen.Home200{&lt;h1&gt;Bonjour Bend !&lt;/h1&gt;}</code></pre>\n" ++
+      "<p>Enregistrez et rechargez la page pour voir le nouveau titre. L’opération <code>GET /</code> dans <code>openapi.yaml</code> indique à BWF d’utiliser <code>routes/get.bend</code>. <code>Gen.Home200</code> renvoie le contenu de la page, et <code>routes/layout.bend</code> fournit le layout commun.</p>"}},
     Book.Section{"startup", "Démarrage du serveur", Html.Trusted{
       "<p>Le projet généré importe <code>./Env.bend</code> et <code>./Gen/Routes.bend</code> dans <code>main.bend</code>. La fonction <code>app</code> transmet chaque requête au routeur. Le point d’entrée lit le port et lance le serveur.</p>" ++
       "<pre><code data-language=\"bend\">def app(config: Controller.Config, request: Http.Request) -&gt; IO(Http.Response):\n  GenRoutes.dispatch(config, request)\n\ndef main() -&gt; IO(Unit):\n  do IO&lt;Unit&gt;:\n    port : U32 &lt;- Env.port(\"BWF_PORT\", 18088)\n    config : Controller.Config = Controller.Config{\"\", \"/\", False{}}\n    Server.serve_with(~Controller.Config, ~app, config, \"127.0.0.1\", port)</code></pre>" ++
@@ -131,13 +131,13 @@ def architecture_en() -> Book.Chapter:
       "├── tailwind/             # Editable Tailwind CSS entry point\n" ++
       "└── static/               # Public assets served under /static/</code></pre>"}},
     Book.Section{"boundaries", "What Is Checked When", Html.Trusted{
-      "<p>BWF builds <code>Gen/Api.bend</code> from the OpenAPI contract, <code>Gen/Routes.bend</code> from the contract and controllers, <code>Gen/Db.bend</code> from the migrated database and <code>Gen/Messages.bend</code> from <code>messages.mf2.json</code>. After <code>bwf check</code>, inspect the imported modules in <code>Gen/</code>.</p>\n" ++
+      "<p>BWF builds <code>Gen.bend</code> from the OpenAPI contract and migrated database, <code>Gen/Routes.bend</code> from the contract and controllers, and <code>Gen/Messages.bend</code> from <code>messages.mf2.json</code>. After <code>bwf check</code>, inspect <code>Gen/Db.openapi.yaml</code> for the available database schemas.</p>\n" ++
       "<table><thead><tr><th scope=\"col\">Check</th><th scope=\"col\">When</th><th scope=\"col\">Mechanism</th></tr></thead><tbody>\n" ++
       "<tr><td>Missing or orphan route file in <code>routes/</code></td><td>Build time</td><td>Internal filesystem route binding (<code>import ./Gen/Routes.bend as GenRoutes</code>)</td></tr>\n" ++
       "<tr><td>Broken link / htmx URL or wrong parameter type</td><td>Build time</td><td><code>url(\"...\")</code> in HTML attributes &amp; plain Bend expressions</td></tr>\n" ++
       "<tr><td>Missing required or unknown HTML form field</td><td>Build time</td><td>Form control check on <code>&lt;form method=\"post\" action={url(...)}&gt;</code></td></tr>\n" ++
       "<tr><td>Invalid SQL column, type mismatch, missing alias</td><td>Build time</td><td>PostgreSQL <code>PREPARE</code> against migrated schema</td></tr>\n" ++
-      "<tr><td>Wrong HTTP status or JSON/HTML response body type</td><td>Build time</td><td>Dependent <code>GenApi.Handler(op)</code> signature for <code>action</code></td></tr>\n" ++
+      "<tr><td>Wrong HTTP status or JSON/HTML response body type</td><td>Build time</td><td>Dependent <code>Gen.Handler(op)</code> signature for <code>action</code></td></tr>\n" ++
       "<tr><td>Missing translation key or wrong placeholder type</td><td>Build time</td><td><code>.mf2.json</code> compiler</td></tr>\n" ++
       "<tr><td>Malformed HTTP input, expired session, CSRF token</td><td>Runtime (router)</td><td>Generated decoders &amp; session middleware</td></tr>\n" ++
       "<tr><td>Resource ownership, DB outages, unique conflicts</td><td>Runtime (action)</td><td>SQL predicates &amp; <code>Sql.Outcome</code> handling</td></tr>\n" ++
@@ -199,13 +199,13 @@ def architecture_fr() -> Book.Chapter:
       "├── tailwind/             # Point d’entrée Tailwind CSS éditable\n" ++
       "└── static/               # Assets publics servis sous /static/</code></pre>"}},
     Book.Section{"boundaries", "Ce qui est vérifié et à quel moment", Html.Trusted{
-      "<p>BWF génère <code>Gen/Api.bend</code> à partir du contrat OpenAPI, <code>Gen/Routes.bend</code> à partir du contrat et des contrôleurs, <code>Gen/Db.bend</code> à partir de la base migrée et <code>Gen/Messages.bend</code> à partir de <code>messages.mf2.json</code>. Après <code>bwf check</code>, consultez les modules importés dans <code>Gen/</code>.</p>\n" ++
+      "<p>BWF génère <code>Gen.bend</code> à partir du contrat OpenAPI et de la base migrée, <code>Gen/Routes.bend</code> à partir du contrat et des contrôleurs, et <code>Gen/Messages.bend</code> à partir de <code>messages.mf2.json</code>. Après <code>bwf check</code>, consultez les schémas disponibles dans <code>Gen/Db.openapi.yaml</code>.</p>\n" ++
       "<table><thead><tr><th scope=\"col\">Vérification</th><th scope=\"col\">Moment</th><th scope=\"col\">Mécanisme</th></tr></thead><tbody>\n" ++
       "<tr><td>Fichier de route manquant ou orphelin dans <code>routes/</code></td><td>Compilation</td><td>Liaison interne par système de fichiers (<code>import ./Gen/Routes.bend as GenRoutes</code>)</td></tr>\n" ++
       "<tr><td>URL de lien / htmx invalide ou paramètre de mauvais type</td><td>Compilation</td><td><code>url(\"...\")</code> en attributs HTML et expressions Bend</td></tr>\n" ++
       "<tr><td>Champ de formulaire requis manquant ou inconnu</td><td>Compilation</td><td>Vérification des contrôles sur <code>&lt;form method=\"post\" action={url(...)}&gt;</code></td></tr>\n" ++
       "<tr><td>Colonne SQL inconnue, type incompatible, alias manquant</td><td>Compilation</td><td><code>PREPARE</code> PostgreSQL sur le schéma migré</td></tr>\n" ++
-      "<tr><td>Statut HTTP non déclaré ou corps HTML/JSON invalide</td><td>Compilation</td><td>Signature dépendante <code>GenApi.Handler(op)</code> pour <code>action</code></td></tr>\n" ++
+      "<tr><td>Statut HTTP non déclaré ou corps HTML/JSON invalide</td><td>Compilation</td><td>Signature dépendante <code>Gen.Handler(op)</code> pour <code>action</code></td></tr>\n" ++
       "<tr><td>Clé de traduction manquante ou mauvais type de variable</td><td>Compilation</td><td>Compilateur <code>.mf2.json</code></td></tr>\n" ++
       "<tr><td>Entrée HTTP mal formée, session expirée, jeton CSRF</td><td>Exécution (routeur)</td><td>Décodeurs générés et gestion de session</td></tr>\n" ++
       "<tr><td>Propriété d’une ressource, panne base, conflit d’unicité</td><td>Exécution (action)</td><td>Clauses SQL et traitement de <code>Sql.Outcome</code></td></tr>\n" ++

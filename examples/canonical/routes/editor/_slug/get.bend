@@ -1,6 +1,5 @@
 import Base
-import ../../../Gen/Api.bend as GenApi
-import ../../../Gen/Db.bend as GenDb
+import ../../../Gen.bend as Gen
 import ../../../Gen/Messages.bend as GenMessages
 
 import bend-web-framework@0.1.2.0/Action.bend as Action
@@ -15,16 +14,16 @@ def tag_names(tags: List<&2, Maybe<&2, String>>) -> List<&2, String>:
     case None{} <> rest: tag_names(rest)
     case Some{tag} <> rest: tag <> tag_names(rest)
 
-def action(locale: GenMessages.Locale, context: Controller.SignedIn, address: GenApi.ArticleSlug) -> Action.Task<GenApi.EditorPageResponse>:
+def action(locale: GenMessages.Locale, context: Controller.SignedIn, address: Gen.ArticleSlug) -> Action.Task<Gen.EditorPageResponse>:
   Controller.SignedIn{_, author, _} = context
   +slug = address
   do Action.Task:
-    +article <- sql as GenDb.Article """
+    +article <- sql as Gen.Article """
       SELECT a.*
       FROM articles a
       WHERE a.slug = ${slug} AND a.author_id = ${author}
     """
-    tags : String = String.join(tag_names(GenDb.Article.tags(article)), ",")
-    return GenApi.EditorPage200{Editor.page(locale, Some{slug},
-      Form.Field{[GenDb.Article.title(article)], Form.Unseen{}}, Form.Field{[GenDb.Article.description(article)], Form.Unseen{}},
-      Form.Field{[GenDb.Article.body(article)], Form.Unseen{}}, Form.Field{[tags], Form.Unseen{}})}
+    tags : String = String.join(tag_names(Gen.Article.tags(article)), ",")
+    return Gen.EditorPage200{Editor.page(locale, Some{slug},
+      Form.Field{[Gen.Article.title(article)], Form.Unseen{}}, Form.Field{[Gen.Article.description(article)], Form.Unseen{}},
+      Form.Field{[Gen.Article.body(article)], Form.Unseen{}}, Form.Field{[tags], Form.Unseen{}})}

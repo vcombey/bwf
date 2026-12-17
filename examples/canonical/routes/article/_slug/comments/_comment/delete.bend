@@ -1,10 +1,10 @@
 import Base
-import ../../../../../Gen/Api.bend as GenApi
+import ../../../../../Gen.bend as Gen
 
 import bend-web-framework@0.1.2.0/Action.bend as Action
 import bend-web-framework@0.1.2.0/Controller.bend as Controller
 
-def action(context: Controller.SignedIn, slug: GenApi.ArticleSlug, comment: GenApi.CommentId) -> Action.Task<GenApi.DeleteCommentResponse>:
+def action(context: Controller.SignedIn, slug: Gen.ArticleSlug, comment: Gen.ArticleCommentId) -> Action.Task<Gen.DeleteCommentResponse>:
   Controller.SignedIn{_, author, _} = context
   do Action.Task:
     _ <- sql """
@@ -15,4 +15,4 @@ def action(context: Controller.SignedIn, slug: GenApi.ArticleSlug, comment: GenA
         AND article_id = (SELECT id FROM articles WHERE slug = ${slug})
       RETURNING id
     """
-    return GenApi.DeleteComment204{}
+    return Gen.DeleteComment204{}

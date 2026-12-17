@@ -15,7 +15,7 @@ async page => {
     .getAttribute('data-openapi').then(JSON.parse)
   const { minLength, maxLength } = spec.components.schemas.NewPassword
   const controller = await demo.getByLabel('Generated Bend type and article controller').textContent()
-  check(controller.includes('import ../../Gen/Api.bend as GenApi') && controller.includes('GenApi.ArticleForm'),
+  check(controller.includes('import ../../Gen.bend as Gen') && controller.includes('Gen.ArticleForm'),
     'Missing generated module import on the landing page')
   const schema = await demo.getByLabel('OpenAPI form schema').textContent()
   for (const [name, field] of Object.entries(spec.components.schemas.ArticleForm.properties)) {
@@ -46,7 +46,7 @@ async page => {
   for (const prefix of ['', 'fr/']) {
     await page.goto(new URL(prefix + 'chapitres/architecture/', home).href)
     const modules = await page.locator('#boundaries').innerText()
-    for (const name of ['Gen/Api.bend', 'Gen/Routes.bend', 'Gen/Messages.bend', 'Gen/Db.bend', 'Gen/']) {
+    for (const name of ['Gen.bend', 'Gen/Routes.bend', 'Gen/Messages.bend', 'Gen/Db.openapi.yaml', 'Gen/']) {
       check(modules.includes(name), 'Missing ' + name + ' in ' + prefix + 'architecture')
     }
     await page.goto(new URL(prefix + 'chapitres/formulaires/', home).href)
@@ -60,7 +60,7 @@ async page => {
   }
   await page.goto(new URL('chapitres/validation/', home).href)
   const live = await page.locator('main').innerText()
-  check(live.includes('GenApi.fields_Register') && live.includes('hx-select') &&
+  check(live.includes('Gen.fields_Register') && live.includes('hx-select') &&
     live.includes('GenMessages.Message') && live.includes('GenMessages.Locale') && !live.includes('def view(') && !live.includes('Form.Flow') && !live.includes('CreateAccount'), 'Outdated registration controller')
   const sections = () => page.locator('main section[id]').evaluateAll(nodes => nodes.map(n => n.id))
   const ids = await sections()
@@ -71,7 +71,7 @@ async page => {
   await page.locator('.guide-language').click()
   await page.waitForURL(new URL('fr/chapitres/validation/#generated', home).href)
   check(JSON.stringify(await sections()) === JSON.stringify(ids), 'Different sections in French')
-  check((await page.locator('#generated').innerText()).includes('GenApi.make_NewPassword'), 'Missing constructor')
+  check((await page.locator('#generated').innerText()).includes('Gen.make_NewPassword'), 'Missing constructor')
   await page.locator('#requests a[href*="htmx"]').click()
   await page.waitForURL(new URL('fr/chapitres/htmx/#validation', home).href)
   check((await page.locator('main #validation').innerText()).includes('username,email'), 'Missing group')

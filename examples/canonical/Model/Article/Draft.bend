@@ -1,17 +1,17 @@
 import Base
-import ../../Gen/Api.bend as GenApi
+import ../../Gen.bend as Gen
 
 import bend-web-framework@0.1.2.0/Text.bend as Text
 
 type Blank is Data:
   Blank{}
 
-def BusinessError(field: GenApi.ArticleFormField) -> Data:
+def BusinessError(field: Gen.ArticleFormField) -> Data:
   match field:
-    case GenApi.ArticleFormFieldTitle{}: Blank
-    case GenApi.ArticleFormFieldDescription{}: Blank
-    case GenApi.ArticleFormFieldBody{}: Blank
-    case GenApi.ArticleFormFieldTags{}: Empty
+    case Gen.ArticleFormFieldTitle{}: Blank
+    case Gen.ArticleFormFieldDescription{}: Blank
+    case Gen.ArticleFormFieldBody{}: Blank
+    case Gen.ArticleFormFieldTags{}: Empty
 
 def trimmed(~A: Data, result: Result<&2, &2, String, A>) -> IO(Result<&2, &2, Blank, A>):
   match result:
@@ -22,15 +22,15 @@ def trimmed(~A: Data, result: Result<&2, &2, String, A>) -> IO(Result<&2, &2, Bl
       do IO<Result<&2, &2, Blank, A>>:
         return Done{value}
 
-def title(value: GenApi.ArticleFormTitle) -> IO(Result<&2, &2, Blank, GenApi.ArticleFormTitle>):
-  trimmed(~GenApi.ArticleFormTitle, GenApi.make_ArticleFormTitle(String.trim(GenApi.encode_ArticleFormTitle(value))))
+def title(value: Gen.ArticleFormTitle) -> IO(Result<&2, &2, Blank, Gen.ArticleFormTitle>):
+  trimmed(~Gen.ArticleFormTitle, Gen.make_ArticleFormTitle(String.trim(Gen.encode_ArticleFormTitle(value))))
 
-def description(value: GenApi.ArticleFormDescription) -> IO(Result<&2, &2, Blank, GenApi.ArticleFormDescription>):
-  trimmed(~GenApi.ArticleFormDescription, GenApi.make_ArticleFormDescription(String.trim(GenApi.encode_ArticleFormDescription(value))))
+def description(value: Gen.ArticleFormDescription) -> IO(Result<&2, &2, Blank, Gen.ArticleFormDescription>):
+  trimmed(~Gen.ArticleFormDescription, Gen.make_ArticleFormDescription(String.trim(Gen.encode_ArticleFormDescription(value))))
 
 # Indentation and trailing spaces are significant in Markdown.
-def body(markdown: GenApi.ArticleFormBody) -> IO(Result<&2, &2, Blank, GenApi.ArticleFormBody>):
+def body(markdown: Gen.ArticleFormBody) -> IO(Result<&2, &2, Blank, Gen.ArticleFormBody>):
   +value = markdown
-  do IO<Result<&2, &2, Blank, GenApi.ArticleFormBody>>:
-    return Text.choose(Result<&2, &2, Blank, GenApi.ArticleFormBody>,
-      String.is_empty(String.trim(GenApi.encode_ArticleFormBody(value))), Fail{Blank{}}, Done{value})
+  do IO<Result<&2, &2, Blank, Gen.ArticleFormBody>>:
+    return Text.choose(Result<&2, &2, Blank, Gen.ArticleFormBody>,
+      String.is_empty(String.trim(Gen.encode_ArticleFormBody(value))), Fail{Blank{}}, Done{value})

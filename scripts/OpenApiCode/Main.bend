@@ -14,8 +14,8 @@ def Output() -> Type:
 
 def scalar(args: List<&2, Json.Json>) -> Output:
   match args:
-    case spec <> Json.Str{component} <> Json.Str{suggested} <> Json.Boolean{segment} <> Json.Boolean{header} <> Nil{}:
-      Scalar.build(spec, component, suggested, segment, header)
+    case spec <> Json.Str{component} <> Json.Str{suggested} <> Json.Boolean{segment} <> Json.Boolean{header} <> Json.Boolean{shared} <> Nil{}:
+      Scalar.build(spec, component, suggested, segment, header, shared)
     case _: Fail{"Invalid scalar descriptor"}
 
 def accepts(args: List<&2, Json.Json>) -> Output:

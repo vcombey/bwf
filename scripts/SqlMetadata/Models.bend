@@ -39,8 +39,9 @@ def wire_kind(kind: String) -> String:
 
 def json_decoder(item: Codecs.Codec) -> String:
   match item:
-    case Codecs.Codec{+name, template, _, _, None{}}:
-      "Refresh.scalar(" ++ name ++ ", " ++ wire_kind(name) ++ ", cell => " ++ Decode.scalar_body(template) ++ ", v)"
+    case Codecs.Codec{+name, template, +ctor, _, None{}}:
+      "Refresh.scalar(" ++ name ++ ", " ++ Text.choose(String,String.starts_with(ctor,"#i"),"Refresh.NumericCell{}",
+        Text.choose(String,String.starts_with(ctor,"#b"),"Refresh.BoolCell{}",wire_kind(name))) ++ ", cell => " ++ Decode.scalar_body(template) ++ ", v)"
     case Codecs.Codec{_, _, _, _, Some{+inner}}:
       "Refresh.array(~" ++ kind(inner) ++ ", ~(v => " ++ json_decoder(inner) ++ "), " ++ json_null_flag(kind(inner)) ++ ", v)"
 
@@ -57,27 +58,27 @@ def invalid_catalog(-A: Type) -> IO(Outcome(A)):
   do IO<Outcome(A)>:
     return Fail{(2, "Unexpected PostgreSQL model catalog response")}
 
-def field(+table_oid: U32, oid: Result<&2, &2, String, U32>, attribute: Result<&2, &2, String, U32>,
+def field(bindings: Json.Json, +table_oid: U32, oid: Result<&2, &2, String, U32>, attribute: Result<&2, &2, String, U32>,
           label: String, nullable: String, qualified: String) -> IO(Outcome(Field)):
   match oid attribute:
     case Done{type_oid} Done{position}:
       do IO<Outcome(Field)>:
-        codec : Codecs.Outcome <- Codecs.column(type_oid, table_oid, position)
+        codec : Codecs.Outcome <- Codecs.bound(bindings, "", type_oid, table_oid, position)
         return field_result(codec, label, nullable, qualified)
     case _ _: invalid_catalog(Field)
 
 @unsafe
-def fields(rows: Pg.Rows, +table_oid: U32, +qualified: String) -> IO(Outcome(List<&2, Field>)):
+def fields(+bindings: Json.Json, rows: Pg.Rows, +table_oid: U32, +qualified: String) -> IO(Outcome(List<&2, Field>)):
   match rows:
     case Nil{}:
       do IO<Outcome(List<&2, Field>)>:
         return Done{[]}
     case (Some{label} <> Some{oid} <> Some{attribute} <> Some{is_nullable} <> Nil{}) <> rest:
       do IO<Outcome(List<&2, Field>)>:
-        column : Outcome(Field) <- field(table_oid, Url.parse_u32(oid), Url.parse_u32(attribute), label, is_nullable, qualified)
+        column : Outcome(Field) <- field(bindings, table_oid, Url.parse_u32(oid), Url.parse_u32(attribute), label, is_nullable, qualified)
         checking(Field, List<&2, Field>, column, item =>
           do IO<Outcome(List<&2, Field>)>:
-            tail : Outcome(List<&2, Field>) <- fields(rest, table_oid, qualified)
+            tail : Outcome(List<&2, Field>) <- fields(bindings, rest, table_oid, qualified)
             return prepend(item, tail))
     case _: invalid_catalog(List<&2, Field>)
 
@@ -94,13 +95,13 @@ def model_columns(oid: String) -> String:
   "from pg_catalog.pg_attribute a join pg_catalog.pg_class c on c.oid = a.attrelid " ++
   "where a.attrelid = " ++ oid ++ " and a.attnum > 0 and not a.attisdropped order by a.attnum"
 
-def fields_for(parsed: Result<&2, &2, String, U32>, qualified: String) -> IO(Outcome(List<&2, Field>)):
+def fields_for(bindings: Json.Json, parsed: Result<&2, &2, String, U32>, qualified: String) -> IO(Outcome(List<&2, Field>)):
   match parsed:
     case Fail{_}: invalid_catalog(List<&2, Field>)
     case Done{+oid}:
       do IO<Outcome(List<&2, Field>)>:
         result : Outcome(Pg.Rows) <- Pg.query(model_columns(U32.show(oid)))
-        checking(Pg.Rows, List<&2, Field>, result, rows => fields(rows, oid, qualified))
+        checking(Pg.Rows, List<&2, Field>, result, rows => fields(bindings, rows, oid, qualified))
 
 def signatures(columns: List<&2, Field>) -> List<&2, String>:
   match columns:
@@ -203,7 +204,7 @@ def render(+models: List<&2, Model>) -> Json.Json:
   Json.Arr{[Json.Str{source}, Json.Obj{render_labels(models)}]}
 
 @unsafe
-def collect(rows: Pg.Rows, +models: List<&2, Model>) -> IO(Outcome(Json.Json)):
+def collect(bindings: Json.Json, rows: Pg.Rows, +models: List<&2, Model>) -> IO(Outcome(Json.Json)):
   match rows:
     case Nil{}:
       do IO<Outcome(Json.Json)>:
@@ -211,10 +212,10 @@ def collect(rows: Pg.Rows, +models: List<&2, Model>) -> IO(Outcome(Json.Json)):
     case (Some{+schema} <> Some{+table} <> Some{oid} <> Some{key} <> Nil{}) <> rest:
       +name = Models.name(schema, table)
       +qualified = Codecs.identifier(schema) ++ "." ++ Codecs.identifier(table)
-      add(origin(name, models), name, qualified, key, oid, rest, models)
+      add(bindings, origin(name, models), name, qualified, key, oid, rest, models)
     case _: invalid_catalog(Json.Json)
 
-def add(collision: Maybe<&2, String>, +name: String, +qualified: String, table: String, oid: String,
+def add(+bindings: Json.Json, collision: Maybe<&2, String>, +name: String, +qualified: String, table: String, oid: String,
         remaining: Pg.Rows, models: List<&2, Model>) -> IO(Outcome(Json.Json)):
   match collision:
     case Some{other}:
@@ -223,15 +224,41 @@ def add(collision: Maybe<&2, String>, +name: String, +qualified: String, table: 
       " and " ++ other ++ " both map to " ++ name)}
     case None{}:
       do IO<Outcome(Json.Json)>:
-        result : Outcome(List<&2, Field>) <- fields_for(Url.parse_u32(oid), qualified)
-        checking(List<&2, Field>, Json.Json, result, loaded => collect(remaining, model(name, qualified, table, loaded) <> models))
+        result : Outcome(List<&2, Field>) <- fields_for(bindings, Url.parse_u32(oid), qualified)
+        checking(List<&2, Field>, Json.Json, result, loaded => collect(bindings, remaining, model(name, qualified, table, loaded) <> models))
 
-def generate() -> IO(Outcome(Json.Json)):
-  do IO<Outcome(Json.Json)>:
-    result : Outcome(Pg.Rows) <- Pg.query(
+def tables() -> String:
       "select n.nspname, c.relname, c.oid, case when n.nspname='public' then quote_ident(c.relname) else format('%I.%I',n.nspname,c.relname) end from pg_catalog.pg_class c join pg_catalog.pg_namespace n on n.oid = c.relnamespace " ++
       "where c.relkind in ('r', 'p') and n.nspname !~ '^pg_' and n.nspname not in ('information_schema', 'bwf_runtime') " ++
       "and (n.nspname, c.relname) <> ('public', 'bwf_migrations') " ++
       "and not exists (select from pg_catalog.pg_depend d where d.classid = 'pg_catalog.pg_class'::regclass " ++
-      "and d.objid = c.oid and d.deptype = 'e') order by n.nspname, c.relname")
-    checking(Pg.Rows, Json.Json, result, rows => collect(rows, []))
+      "and d.objid = c.oid and d.deptype = 'e')"
+
+def generate(bindings: Json.Json) -> IO(Outcome(Json.Json)):
+  do IO<Outcome(Json.Json)>:
+    result : Outcome(Pg.Rows) <- Pg.query(
+      tables() ++ " order by n.nspname, c.relname")
+    checking(Pg.Rows, Json.Json, result, rows => collect(bindings, rows, []))
+
+def describe(rows: Pg.Rows) -> List<&2, Json.Json>:
+  match rows:
+    case (Some{schema} <> Some{+table} <> Some{oid} <> Some{label} <> Some{+column} <> Some{key} <>
+          Some{kind} <> Some{size} <> Some{primary} <> Some{foreign} <> Nil{}) <> rest:
+      +model = Models.name(schema, table)
+      +member = Names.first_upper(Names.identifier(Models.camel(column)))
+      +name = Text.choose(String, String.starts_with(member, model), member, model ++ member)
+      Json.Arr{[Json.Str{model},Json.Str{name},Json.Str{label},Json.Str{column},Json.Str{oid ++ "." ++ key},
+        Json.Str{kind},Json.Str{size},Json.Str{primary},Json.Str{foreign}]} <> describe(rest)
+    case _: []
+
+def schema() -> IO(Outcome(Json.Json)):
+  do IO<Outcome(Json.Json)>:
+    result : Outcome(Pg.Rows) <- Pg.query(
+      "with models(ns,rel,id,label) as (" ++ tables() ++ ") " ++
+      "select m.ns, m.rel, m.id, case when m.ns='public' then m.rel::text else m.ns::text||'.'||m.rel::text end, a.attname, a.attnum, a.atttypid, a.atttypmod, " ++
+      "exists (select from pg_catalog.pg_constraint k where k.conrelid=m.id and k.contype='p' and k.conkey=array[a.attnum]), " ++
+      "coalesce((select string_agg(distinct k.confrelid::text || '.' || k.confkey[1]::text, ',') " ++
+      "from pg_catalog.pg_constraint k where k.conrelid=m.id and k.contype='f' and k.convalidated and k.conkey=array[a.attnum]), '') " ++
+      "from models m join pg_catalog.pg_attribute a on a.attrelid=m.id where a.attnum>0 and not a.attisdropped " ++
+      "order by m.ns, m.rel, a.attnum")
+    checking(Pg.Rows, Json.Json, result, rows => do IO<Outcome(Json.Json)>: return Done{Json.Arr{describe(rows)}})

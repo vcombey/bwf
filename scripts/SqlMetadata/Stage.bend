@@ -34,9 +34,10 @@ def scope_types(aliases: Json.Json, root: String) -> List<&2, Json.Json>:
     case Json.Obj{xs}: imported_types(xs, root)
     case _: []
 
-def headers() -> String:
+def headers(+provider: String) -> String:
   "import Base\nimport bend-web-framework@0.1.2.0/Sql.bend as Sql\nimport bend-web-framework@0.1.2.0/Text.bend as Text\n" ++
-    "import bend-web-framework@0.1.2.0/Postgres.bend as Pg\nimport bend-web-framework@0.1.2.0/Json.bend as Json"
+    "import bend-web-framework@0.1.2.0/Postgres.bend as Pg\nimport bend-web-framework@0.1.2.0/Json.bend as Json" ++
+    Text.choose(String,String.is_empty(provider),"","\nimport " ++ provider ++ " as Gen")
 
 def context(+data: Json.Json, name: String) -> Lower.Context:
   +syntax = get(data, "syntax")
@@ -67,5 +68,5 @@ def stage(+input: Json.Json, compile: Lower.Context -> Lower.Step -> IO(Reply)) 
     Lex.select(IO(Reply), exists, _ => do IO<Reply>: return Fail{(2, path ++ ": internal SQL module conflicts with " ++ module ++ ".bend")}, _ =>
       do IO<Reply>:
         +ctx : Lower.Context = context(input, module)
-        output : Reply <- compile(ctx, Lower.start(ctx, Json.Obj{[("imports", Json.Str{headers()})]}))
+        output : Reply <- compile(ctx, Lower.start(ctx, Json.Obj{[("imports", Json.Str{headers(get(input,"provider"))})]}))
         write(output, file))

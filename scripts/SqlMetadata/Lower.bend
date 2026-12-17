@@ -14,7 +14,7 @@ import ../../libs/json/Json.bend as Json
 
 type Build is Data:
   Build{suffix: String, execution: Emit.Execution, is_constraints: Bool, hints: List<&2, Compile.Hint>,
-        record: Maybe<&2, Compile.Record>}
+        record: Maybe<&2, Compile.Record>, shared: Json.Json}
 
 type SourceQuery is Data:
   SourceQuery{build: Build, sql: String}
@@ -149,7 +149,7 @@ def query(context: Context, state: State, block: P.Query, rest: List<&2,P.Query>
     call : Call = Call{enclosing,mode,bind,record_name,suffix,kind,before,replacement,padding}
     next : State = State{rest,end,Nat.add(index,1n),pieces,code,
       (label,Json.Arr{[Json.Str{place},Json.Arr{positions(args,path,source)}]}) <> sites,known}
-    request : SourceQuery = SourceQuery{Build{suffix,mode,Compile.constraints(Compile.nonspace(tokens)),shapes,record(record_name,layout)},
+    request : SourceQuery = SourceQuery{Build{suffix,mode,Compile.constraints(Compile.nonspace(tokens)),shapes,record(record_name,layout),Doc.get(adapters,"$shared")},
       Arrays.rewrite(tokens,Compile.array_flags(shapes))}
     return Generate{request,next,call,place,args},place)
 

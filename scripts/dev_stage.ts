@@ -16,11 +16,11 @@ let pending: { request: Request, inputs?: Inputs, refresh?: Refresh } | undefine
 
 function snapshot({root,entry}: Request): Inputs | undefined {
   if (process.cwd() !== root || entry !== join(root,"main.bend")) return;
-  const paths = readdirSync(root).filter(n => /\.(bend|ya?ml|json|sql)$/.test(n)).map(n => join(root,n));
+  const paths = readdirSync(root).filter(n => n !== "Gen.bend" && /\.(bend|ya?ml|json|sql)$/.test(n)).map(n => join(root,n));
   for (const dir of ["scripts","src","libs","examples/canonical","tailwind","locales","Web",
     "routes","components","Controller","View","Model","Migrations","Application"]) {
     const folder = join(root,dir);
-    if (existsSync(folder)) paths.push(...files(folder).filter(file => !file.startsWith(join(root,"examples/canonical/Gen") + "/")));
+    if (existsSync(folder)) paths.push(...files(folder).filter(file => file !== join(root,"examples/canonical/Gen.bend") && !file.startsWith(join(root,"examples/canonical/Gen") + "/")));
   }
   paths.push(...toolchains(root));
   return new Map(paths.map(path => [path,stamp(path)]));
@@ -50,7 +50,7 @@ function capture(request: Request, inputs: Inputs, url: string, api: boolean): S
   const views = read("views"), forms = read("forms");
   const blocked = new Set<string>();
   for (const [path,,,records,aliases] of rows) {
-    if (!inputs.has(path) && !(path.endsWith("/routes") && existsSync(path)) && !path.startsWith(join(root,"examples/canonical/Gen") + "/")) return;
+    if (!inputs.has(path) && !(path.endsWith("/routes") && existsSync(path)) && path !== join(root,"examples/canonical/Gen.bend") && !path.startsWith(join(root,"examples/canonical/Gen") + "/")) return;
     if (path.endsWith(".css")) return;
     // A SQL projection or a component can depend on another file's declarations.
     const sql = records.length;

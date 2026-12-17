@@ -1,5 +1,6 @@
 import Base
 import ./Postgres.bend as Pg
+import ../Tooling/Document.bend as Doc
 import ../../libs/http/Text.bend as Text
 import ../../libs/json/Json.bend as Json
 import ../../libs/openapi/Url.bend as Url
@@ -38,6 +39,12 @@ def literal(value: String) -> String:
 def scalar(kind: String, decoder: String, constructor: String) -> Codec:
   Codec{kind, "Sql." ++ decoder ++ "(CELL)", constructor, "", None{}}
 
+# A shared codec keeps the nominal type up to the SQL wire boundary.
+def shared(+prefix: String, +name: String, +oid: U32) -> Codec:
+  +numeric = U32.is_eq(oid,20) || U32.is_eq(oid,21) || U32.is_eq(oid,23)
+  Codec{prefix ++ name, prefix ++ "db_cell_" ++ name ++ "(CELL)",
+    Text.choose(String,numeric,"#i",Text.choose(String,U32.is_eq(oid,16),"#b","#s")) ++ prefix ++ "encode_" ++ name, "", None{}}
+
 def nominal(+label: String) -> Codec:
   +quoted = literal(label)
   Codec{"Sql.Id<" ++ quoted ++ ">", "Sql.id_cell(" ++ quoted ++ ", CELL)", "Id", "", None{}}
@@ -46,7 +53,7 @@ def enumeration(+label: String, sql_type: String) -> Codec:
   +quoted = literal(label)
   Codec{"Sql.Enum<" ++ quoted ++ ">", "Sql.enum_cell(" ++ quoted ++ ", CELL)", "Enum", sql_type, None{}}
 
-def basic(oid: U32, id: Maybe<&2, String>) -> Maybe<&2, Codec>:
+def ordinary(oid: U32, id: Maybe<&2, String>) -> Maybe<&2, Codec>:
   match oid id:
     case 16 _: Some{scalar("Bool", "boolean_cell", "")}
     case 17 _: Some{scalar("Sql.Bytes", "bytes_cell", "Bytes")}
@@ -67,6 +74,13 @@ def basic(oid: U32, id: Maybe<&2, String>) -> Maybe<&2, Codec>:
     case 2950 None{}: Some{scalar("Sql.Uuid", "uuid_cell", "Uuid")}
     case 3802 _: Some{scalar("Json.Json", "json_cell", "")}
     case _ _: None{}
+
+def basic(+oid: U32, +id: Maybe<&2, String>) -> Maybe<&2, Codec>:
+  match id:
+    case Some{SCon{'.',name}}:
+      Text.choose(Maybe<&2,Codec>,List.contains(~U32,~U32.is_eq,[16,20,21,23,25,1042,1043,2950],oid),
+        Some{shared("Gen.",name,oid)},None{})
+    case _: ordinary(oid,id)
 
 def missing(oid: U32) -> Outcome:
   Fail{(2, "Unsupported PostgreSQL type OID " ++ U32.show(oid))}
@@ -163,3 +177,11 @@ def resolve_id(+oid: U32, +table: U32, +column: U32, lookup: Bool) -> IO(Outcome
 def column(+oid: U32, +table: U32, +number: U32) -> IO(Outcome):
   resolve_id(oid, table, number, U32.is_eq(oid, 2950) && U32.is_gt(table, 0) &&
     U32.is_gt(number, 0) && U32.is_lt(number, 2147483648))
+
+def linked(value: Json.Json, prefix: String, oid: U32, table: U32, number: U32) -> IO(Outcome):
+  match value:
+    case Json.Str{name}: do IO<Outcome>: return Done{shared(prefix,name,oid)}
+    case _: column(oid,table,number)
+
+def bound(bindings: Json.Json, prefix: String, +oid: U32, +table: U32, +number: U32) -> IO(Outcome):
+  linked(Doc.get(bindings,U32.show(table) ++ "." ++ U32.show(number)),prefix,oid,table,number)

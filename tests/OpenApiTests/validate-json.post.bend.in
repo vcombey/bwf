@@ -1,11 +1,11 @@
 import Base
-import ../../Gen/Api.bend as GenApi
+import ../../Gen.bend as Gen
 import ../../Gen/Messages.bend as GenMessages
 import bend-web-framework@0.1.2.0/Controller.bend as Controller
 
-def message(issue: GenApi.SaveIssue<GenApi.no_Save_errors>) -> GenMessages.Message:
+def message(issue: Gen.SaveIssue<Gen.no_Save_errors>) -> GenMessages.Message:
   GenMessages.InvalidTitle{}
 
-def action(config: Controller.Config, body: GenApi.SaveBody) -> IO(GenApi.SaveResponse):
-  do IO<GenApi.SaveResponse>:
-    return GenApi.Save204{}
+def action(config: Controller.Config, body: Gen.SaveBody) -> IO(Gen.SaveResponse):
+  do IO<Gen.SaveResponse>:
+    return Gen.Save204{}

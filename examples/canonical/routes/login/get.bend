@@ -1,5 +1,5 @@
 import Base
-import ../../Gen/Api.bend as GenApi
+import ../../Gen.bend as Gen
 
 import bend-web-framework@0.1.2.0/Controller.bend as Controller
 import bend-web-framework@0.1.2.0/Html.bend as Html
@@ -56,6 +56,6 @@ def login() -> Html.Html:
     </section>
   </>
 
-def action(context: Controller.Context) -> IO(GenApi.AccountPageResponse):
-  do IO<GenApi.AccountPageResponse>:
-    return GenApi.AccountPage200{login()}
+def action(context: Controller.Context) -> IO(Gen.AccountPageResponse):
+  do IO<Gen.AccountPageResponse>:
+    return Gen.AccountPage200{login()}

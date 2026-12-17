@@ -14,14 +14,14 @@ def page_module(+path: String) -> Bool:
 
 def module_path(+path: String) -> Bool:
   page_module(path) ||
-  String.ends_with(path,"/Gen/Api.bend") || String.ends_with(path,"/Gen/Db.bend") ||
+  String.ends_with(path,"/Gen.bend") || String.ends_with(path,"/Gen/Api.bend") || String.ends_with(path,"/Gen/Db.bend") ||
     String.ends_with(path,"/Gen/Messages.bend") || String.ends_with(path,"/Gen/Routes.bend")
 
 def catalog(+path: String) -> Bool:
   String.ends_with(path,".mf2.json") || String.ends_with(path,"/Gen/Messages.bend")
 
 def contract(+path: String) -> Bool:
-  String.ends_with(path,"/Gen/Api.bend") || (String.ends_with(path,".json") && Bool.not(catalog(path))) || String.ends_with(path,".yaml") || String.ends_with(path,".yml")
+  String.ends_with(path,"/Gen.bend") || String.ends_with(path,"/Gen/Api.bend") || (String.ends_with(path,".json") && Bool.not(catalog(path))) || String.ends_with(path,".yaml") || String.ends_with(path,".yml")
 
 def routes(+path: String) -> Bool:
   String.eq(path, "routes") || String.ends_with(path, "/routes")

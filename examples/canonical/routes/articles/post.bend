@@ -1,5 +1,5 @@
 import Base
-import ../../Gen/Api.bend as GenApi
+import ../../Gen.bend as Gen
 import ../../Gen/Messages.bend as GenMessages
 
 import bend-web-framework@0.1.2.0/Accept.bend as Accept
@@ -12,33 +12,33 @@ import bend-web-framework@0.1.2.0/Html.bend as Html
 import ../../Model/Article/Draft.bend as Draft
 import ../editor/get.bend as Editor
 
-def validate(context: Controller.SignedIn, input: GenApi.CreateArticleInput) -> IO(GenApi.CreateArticleValidation(Draft.BusinessError)):
-  GenApi.fields_CreateArticle(~Draft.BusinessError, input, Draft.title, Draft.description, Draft.body,
-    Form.keep(~Maybe<&2, GenApi.ArticleFormTags>, ~Empty))
+def validate(context: Controller.SignedIn, input: Gen.CreateArticleInput) -> IO(Gen.CreateArticleValidation(Draft.BusinessError)):
+  Gen.fields_CreateArticle(~Draft.BusinessError, input, Draft.title, Draft.description, Draft.body,
+    Form.keep(~Maybe<&2, Gen.ArticleFormTags>, ~Empty))
 
-def message(issue: GenApi.CreateArticleIssue<Draft.BusinessError>) -> GenMessages.Message:
+def message(issue: Gen.CreateArticleIssue<Draft.BusinessError>) -> GenMessages.Message:
   match issue:
-    case GenApi.CreateArticleTitleIssue{reason}: Editor.title_message(reason)
-    case GenApi.CreateArticleDescriptionIssue{reason}: Editor.description_message(reason)
-    case GenApi.CreateArticleBodyIssue{reason}: Editor.body_message(reason)
-    case GenApi.CreateArticleTagsIssue{reason}: Editor.tags_message(reason)
+    case Gen.CreateArticleTitleIssue{reason}: Editor.title_message(reason)
+    case Gen.CreateArticleDescriptionIssue{reason}: Editor.description_message(reason)
+    case Gen.CreateArticleBodyIssue{reason}: Editor.body_message(reason)
+    case Gen.CreateArticleTagsIssue{reason}: Editor.tags_message(reason)
 
-def editor(locale: GenMessages.Locale, form: GenApi.CreateArticleView<Draft.BusinessError>) -> Html.Html:
-  GenApi.CreateArticleView{title, description, body, tags} = form
+def editor(locale: GenMessages.Locale, form: Gen.CreateArticleView<Draft.BusinessError>) -> Html.Html:
+  Gen.CreateArticleView{title, description, body, tags} = form
   Editor.page(locale, None{}, title, description, body, tags)
 
-def created(format: Accept.Representation, article: GenApi.PublishedArticle) -> GenApi.ArticlePublicationResponse:
+def created(format: Accept.Representation, article: Gen.PublishedArticle) -> Gen.ArticlePublicationResponse:
   match format:
-    case Accept.Json{}: GenApi.ArticlePublication201{article}
+    case Accept.Json{}: Gen.ArticlePublication201{article}
     case Accept.Html{}:
-      GenApi.PublishedArticle{slug} = article
-      GenApi.ArticlePublication303{Contract.To{GenApi.target_article(slug)}}
+      Gen.PublishedArticle{slug} = article
+      Gen.ArticlePublication303{Contract.To{Gen.target_article(slug)}}
 
-def action(context: Controller.SignedIn, format: Accept.Representation, input: GenApi.ArticleForm) -> Action.Task<GenApi.ArticlePublicationResponse>:
+def action(context: Controller.SignedIn, format: Accept.Representation, input: Gen.ArticleForm) -> Action.Task<Gen.ArticlePublicationResponse>:
   Controller.SignedIn{_, author, _} = context
-  GenApi.ArticleForm{+title, description, body, tags} = input
+  Gen.ArticleForm{+title, description, body, tags} = input
   do Action.Task:
-    article <- sql as GenApi.PublishedArticle """
+    article <- sql as Gen.PublishedArticle """
       INSERT INTO articles (slug, author_id, title, description, body, tags)
       VALUES
         (

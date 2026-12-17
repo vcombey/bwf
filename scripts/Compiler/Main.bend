@@ -45,7 +45,7 @@ def staged(+root: String, +tmp: String, db: Bool, api: Bool, dev: Bool, incremen
         JF.read(tmp ++ "/positions")
     case False{}:
       do IO<Json.Json>:
-        Lex.select(IO(Unit),api,_ => Child.run([root ++ "/scripts/bend-tool","OpenApi","--stage",root,tmp]),_ => do IO<Unit>: return Unit{})
+        Lex.select(IO(Unit),api,_ => Host.write(tmp ++ "/compile-contracts",""),_ => do IO<Unit>: return Unit{})
         prepare(root,tmp,db,dev)
 
 def sources(result: Stage.Plan, +root: String, +tmp: String, dev: Bool, incremental: Bool) -> IO(Source):

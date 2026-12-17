@@ -222,6 +222,10 @@ def literal_hint(+raw: String) -> String:
     Lex.select(String,String.starts_with(text,"["), _ => Text.choose(String,nullable_value(tight,True{}),"List<&2, Maybe<","List<"), _ =>
       Text.choose(String, String.contains(tight,"{") && uuid_parts(String.split(first(Text.split_first(tight,'{')),'.')),"Sql.Uuid","")))
 
+def member(parts: String & String) -> String:
+  (_,name) = parts
+  first(Text.split_first(name,'>'))
+
 def hint(+expression: String, vars: List<&2,Text.Field>) -> Compile.Hint:
   +kind = Text.value_or(Text.lookup(vars,String.trim(expression)),literal_hint(expression))
   +tight = compact(kind)
@@ -229,4 +233,4 @@ def hint(+expression: String, vars: List<&2,Text.Field>) -> Compile.Hint:
     String.contains(tight,"List<Maybe<") || String.contains(tight,"List<&2,Maybe<"),
     String.is_empty(kind) || String.contains(kind,"Id<") || String.ends_with(tight,".UserId") ||
       (String.starts_with(tight,"Maybe<") && String.ends_with(tight,".UserId>")),
-    String.eq(tight,"U32") || String.eq(tight,"Maybe<&2,U32>")}
+    String.eq(tight,"U32") || String.eq(tight,"Maybe<&2,U32>"), member(Text.split_first(tight,'.'))}

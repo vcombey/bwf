@@ -104,7 +104,7 @@ elif [ "$tool" = SqlModels ]; then
     DATABASE_URL="postgresql:///postgres?host=$socket&port=55492&connect_timeout=3"
     export DATABASE_URL
     "$root/scripts/bend-tool" Migrate "$root/examples/canonical/Migrations" "$socket/postgres"
-    "$binary" "$root" "$(cd "$scratch" && pwd -P)" 3>&-
+    (cd "$scratch" && "$binary" "$root" "$(pwd -P)" 3>&-)
 else
     "$binary" "$root" "$(cd "$scratch" && pwd -P)" "$@"
 fi

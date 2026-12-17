@@ -12,16 +12,16 @@ POST /articles         → routes/articles/post.bend
 POST /editor/{slug}    → routes/editor/_slug/post.bend
 ```
 
-Dans [le contrôleur de modification](../examples/canonical/routes/editor/_slug/post.bend), l’import relatif `../../../Gen/Api.bend` donne accès aux types générés. Le routeur passe les champs à `validate`, puis transmet à `action` le formulaire complet si toutes les vérifications réussissent.
+Dans [le contrôleur de modification](../examples/canonical/routes/editor/_slug/post.bend), l’import relatif `../../../Gen.bend` donne accès aux types générés. Le routeur passe les champs à `validate`, puis transmet à `action` le formulaire complet si toutes les vérifications réussissent.
 
 ```bend
-def validate(context: Controller.SignedIn, slug: GenApi.ArticleSlug, input: GenApi.UpdateArticleInput) -> IO(GenApi.UpdateArticleValidation(Draft.BusinessError)):
-  GenApi.fields_UpdateArticle(~Draft.BusinessError, input, Draft.title, Draft.description, Draft.body,
-    Form.keep(~Maybe<&2, GenApi.ArticleFormTags>, ~Empty))
+def validate(context: Controller.SignedIn, slug: Gen.ArticleSlug, input: Gen.UpdateArticleInput) -> IO(Gen.UpdateArticleValidation(Draft.BusinessError)):
+  Gen.fields_UpdateArticle(~Draft.BusinessError, input, Draft.title, Draft.description, Draft.body,
+    Form.keep(~Maybe<&2, Gen.ArticleFormTags>, ~Empty))
 
-def action(context: Controller.SignedIn, address: GenApi.ArticleSlug, input: GenApi.ArticleForm) -> Action.Task<GenApi.ArticleEditResponse>:
+def action(context: Controller.SignedIn, address: Gen.ArticleSlug, input: Gen.ArticleForm) -> Action.Task<Gen.ArticleEditResponse>:
   Controller.SignedIn{_, author, _} = context
-  GenApi.ArticleForm{title, description, body, tags} = input
+  Gen.ArticleForm{title, description, body, tags} = input
   +slug = address
   do Action.Task:
     _ <- sql """
@@ -41,7 +41,7 @@ def action(context: Controller.SignedIn, address: GenApi.ArticleSlug, input: Gen
     return redirect(url("/article/{slug}"))
 ```
 
-Dans Journal, la clé étrangère UUID de `bwf_sessions.user_id` référence `users.id`. BWF en déduit le type `Sql.Id<"users">` pour `author`. La clause `author_id = ${author}` limite la modification aux articles de cet utilisateur.
+Dans Journal, la clé étrangère UUID de `bwf_sessions.user_id` référence `users.id`. BWF en déduit le type `Gen.UserId` pour `author`, équivalent à `Sql.Id<"users">`. La clause `author_id = ${author}` limite la modification aux articles de cet utilisateur.
 
 `bwf sync` génère les squelettes typés manquants sous `routes/` à partir d’`openapi.yaml` sans jamais écraser les fichiers existants. `bwf check` signale un fichier manquant, un fichier verbe orphelin sous `routes/` ou une signature incompatible avec le contrat. Les vues et les contrôleurs importent le même contrat pour utiliser les URL et les types générés, et tout fichier `.bend` peut contenir directement du HTML en ligne. [Contrat du Journal](../examples/canonical/openapi.yaml) · [Action de mise à jour](../examples/canonical/routes/editor/_slug/post.bend)
 
@@ -49,7 +49,7 @@ Dans Journal, la clé étrangère UUID de `bwf_sessions.user_id` référence `us
 
 Dans le Journal, `ArticleForm.properties.title.maxLength` fixe la limite à 200 points de code Unicode. Le compilateur HTML de Bwf applique cette règle aux contrôles de l’éditeur de création et de modification, y compris ceux rendus par un composant. Pour un champ texte, le HTML rendu contient un `pattern` qui compte les points de code et un `maxlength` de 400 unités UTF-16. Ainsi, 200 emojis restent valides. Le décodeur Bend applique la même limite aux requêtes HTTP directes. Le rejet d’un titre composé d’espaces appartient au modèle.
 
-Dans le Journal, les réponses HTML 200 et 422 déclarées pour le POST activent la validation sur la même route. Avec `BWF-Validate: title`, le serveur vérifie le titre et renvoie le formulaire avec le statut 200 sans lancer l’écriture. Sans cet en-tête, le serveur vérifie tous les champs. En cas de refus, il renvoie le formulaire avec le statut 422. La vue reçoit `GenApi.UpdateArticleView<Draft.BusinessError>` et choisit le message pour chaque erreur. Le type `Form.Secret` exclut la valeur brute d’un mot de passe de la vue.
+Dans le Journal, les réponses HTML 200 et 422 déclarées pour le POST activent la validation sur la même route. Avec `BWF-Validate: title`, le serveur vérifie le titre et renvoie le formulaire avec le statut 200 sans lancer l’écriture. Sans cet en-tête, le serveur vérifie tous les champs. En cas de refus, il renvoie le formulaire avec le statut 422. La vue reçoit `Gen.UpdateArticleView<Draft.BusinessError>` et choisit le message pour chaque erreur. Le type `Form.Secret` exclut la valeur brute d’un mot de passe de la vue.
 
 Pour les commentaires, `rejected_page` recharge l’article autour du formulaire refusé lors d’un envoi HTML classique. Les demandes de validation et les fragments HTMX évitent cette lecture. [Contrôleur des commentaires](../examples/canonical/routes/article/_slug/comments/post.bend)
 
@@ -58,7 +58,7 @@ Les tableaux de scalaires utilisent plusieurs occurrences de la même clé. Une 
 ## Ce que fait Bwf avant d’appeler l’action
 
 1. Le routeur choisit le chemin le plus spécifique, puis la méthode HTTP. Une URL inconnue donne 404. Une méthode refusée donne 405 avec l’en-tête `Allow`. Dans Journal, `/editor` ouvre le formulaire de création et `/editor/{slug}` celui de modification.
-2. Bwf décode les captures et la query. Un paramètre de query scalaire répété ou invalide donne 400. L’accueil reçoit directement `GenApi.HomeQuery`, avec un numéro de page facultatif et un filtre de flux énuméré.
+2. Bwf décode les captures et la query. Un paramètre de query scalaire répété ou invalide donne 400. L’accueil reçoit directement `Gen.HomeQuery`, avec un numéro de page facultatif et un filtre de flux énuméré.
 3. L’extension OpenAPI `x-bwf-access` choisit le contexte de l’action. `public` fournit la configuration. `visitor` permet de personnaliser l’accueil si un cookie est présent. `session` fournit une session. `signed-in` exige un utilisateur connecté. La sonde `/healthz` et le document OpenAPI restent accessibles quand PostgreSQL est arrêté.
 4. Pour un formulaire, Bwf vérifie le type de contenu, la session et le CSRF avant de transmettre les champs décodés. Un jeton invalide donne 403. Sur une action protégée, un visiteur avec un jeton valide est redirigé vers la connexion. Un formulaire incompatible avec son schéma donne 422. Les règles métier, par exemple vérifier que l’utilisateur possède l’article, restent dans l’action. [Session et CSRF](../src/Bwf/Controller.bend) · [Adaptation du contrat](../src/Bwf/Contract.bend)
 
@@ -80,7 +80,7 @@ Le Journal expose `searchArticles`, `article` et `createArticle`. Pour recherche
 
 ## Répondre et rediriger
 
-`GenApi.ArticleWrite303{Contract.To{GenApi.ToArticle{slug}}}` construit une redirection 303 vers la page de l’article. `ToArticle` est généré depuis le GET du contrat et exige son type de slug. Les opérations POST ne fournissent aucun constructeur de destination de redirection.
+`Gen.ArticleWrite303{Contract.To{Gen.ToArticle{slug}}}` construit une redirection 303 vers la page de l’article. `ToArticle` est généré depuis le GET du contrat et exige son type de slug. Les opérations POST ne fournissent aucun constructeur de destination de redirection.
 
 Dans [le projet de départ](../templates/application/main.bend), `GenRoutes.dispatch(config, request)` exécute l’action puis applique les layouts de la route aux pages HTML. Si une action, un layout ou une page d’erreur demande la locale, appelez `GenRoutes.dispatch(locale, config, request)`. Le [Journal](../examples/canonical/main.bend) appelle `GenRoutes.dispatch_localized(~Config.field_error, config, request)`. Le routeur choisit la langue à partir de `Accept-Language` et ajoute `Vary: Accept-Language` aux réponses HTML. Pour imposer la langue, utilisez `GenRoutes.dispatch_with_form_theme(~Config.field_error, locale, config, request)`.
 
@@ -145,7 +145,7 @@ Dans Journal, les réponses 404 et 500 utilisent `x-bwf-error-page: true`. Décl
   content: *ErrorContent
 ```
 
-Sans cette extension, chaque réponse conserve les formats déclarés dans OpenAPI. Une action peut demander la page locale avec `GenApi.Home404Page{}` si sa famille de réponses `Home` déclare un statut 404 explicite, uniquement en `text/html`, sans en-têtes de réponse. `GenApi.Home404{view}` permet de fournir un contenu spécifique. Si le même statut propose aussi JSON, utilisez `GenApi.Home404Page{Unit{}}` pour le HTML et passez la valeur JSON typée pour JSON. Ajoutez les en-têtes déclarés en dernier argument.
+Sans cette extension, chaque réponse conserve les formats déclarés dans OpenAPI. Une action peut demander la page locale avec `Gen.Home404Page{}` si sa famille de réponses `Home` déclare un statut 404 explicite, uniquement en `text/html`, sans en-têtes de réponse. `Gen.Home404{view}` permet de fournir un contenu spécifique. Si le même statut propose aussi JSON, utilisez `Gen.Home404Page{Unit{}}` pour le HTML et passez la valeur JSON typée pour JSON. Ajoutez les en-têtes déclarés en dernier argument.
 
 Si `Accept` préfère JSON, Bwf renvoie un objet avec `statusCode` et `message`. Si le client refuse HTML et JSON, Bwf renvoie le message en `text/plain` quand ce format est accepté, puis un corps vide dans les autres cas. Toutes les variantes conservent le statut et portent `Vary: Accept`. Les réponses produites par une action suivent les formats d’OpenAPI. Vous pouvez réutiliser les mêmes vues HTML dans les constructeurs déclarés avec `text/html`. [ADR sur les réponses d’erreur](adr/0007-reponses-erreur-du-framework.md)
 
@@ -156,10 +156,10 @@ Importez `Action.bend as Action` et déclarez la réponse une seule fois dans `A
 Dans ce bloc, `return redirect(url("/article/{slug}"))` construit la destination GET typée de la réponse 303. BWF vérifie le chemin et les paramètres dans OpenAPI. Une URL libre ne peut pas servir de destination.
 
 ```bend
-def headline(slug: String) -> Action.Task<GenApi.ArticlePageResponse<Accept.Html{}>>:
+def headline(slug: Gen.ArticleSlug) -> Action.Task<Gen.ArticlePageResponse<Accept.Html{}>>:
   do Action.Task:
     title <- sql """SELECT title FROM articles WHERE slug = ${slug} LIMIT 1"""
-    return GenApi.ArticlePage200{<h1>{title}</h1>}
+    return Gen.ArticlePage200{<h1>{title}</h1>}
 ```
 
 Ici, une ligne donne le titre, une absence arrête l’action avec sa 404 et un échec SQL avec sa 500. Dans un layout, renvoyez directement `Action.Task<ErrorPage.Error, Html.Html>`. La même lecture y donne un `Maybe` et une panne SQL interrompt le rendu avec `ErrorPage.Internal{}`.
@@ -169,7 +169,7 @@ OpenAPI génère `attempt_<famille>` à partir d’une réponse `500` compatible
 - `attempt` extrait la valeur d’une requête réussie. `None{}` et `[]` restent des valeurs valides. Un échec SQL produit la réponse `500` déclarée. Bwf journalise la catégorie de l’erreur sans le message brut du pilote.
 - `require` extrait la ligne dont l’action a besoin. `None{}` produit la `404` déclarée ou, si le contrat ne déclare aucune `404`, la `500`. Une erreur SQL produit la `500`.
 
-La [publication d’un article](../examples/canonical/routes/articles/post.bend) utilise `article <- sql as GenApi.PublishedArticle` avec `INSERT … RETURNING slug`. Le contrat ne déclare aucune `404`. Si PostgreSQL ne renvoie aucune ligne ou si le slug est invalide, BWF interrompt donc l’action avec une `500`.
+La [publication d’un article](../examples/canonical/routes/articles/post.bend) utilise `article <- sql as Gen.PublishedArticle` avec `INSERT … RETURNING slug`. Le contrat ne déclare aucune `404`. Si PostgreSQL ne renvoie aucune ligne ou si le slug est invalide, BWF interrompt donc l’action avec une `500`.
 
 En dehors des liaisons directes dans une tâche ou une session SQL, l’expression `sql """…"""` décrit une opération de type `IO(Sql.Outcome(A))`. Vous pouvez la nommer avec `query = sql """…"""` ou la passer directement à `attempt`. Dans les deux cas, Bwf exécute la requête lorsque l’action atteint cette étape. Si une étape précédente interrompt l’action, la requête ne part pas. [Enregistrement d’un article](../examples/canonical/routes/editor/_slug/post.bend)
 
@@ -194,7 +194,7 @@ Pour une mutation `POST`, `PUT`, `PATCH` ou `DELETE` protégée par `session` ou
 
 Pour rejoindre une autre racine après une mutation, renvoyez une redirection `303`. Bwf la traduit en `HX-Location` et le navigateur charge le nouveau document avec ses scripts. Si un POST boosté renvoie directement du HTML, le navigateur conserve les scripts courants jusqu’à la prochaine navigation vers la nouvelle racine. Il ne rejoue jamais la mutation.
 
-Sur une opération avec `x-bwf-htmx: true`, Bwf ajoute le paramètre `fragment: Bool` après le contexte ou après le format si l’opération négocie le contenu. Chaque statut HTML possède un constructeur de page et un constructeur de fragment. Pour le flux du Journal, `GenApi.Feed200{view}` applique le layout et `GenApi.Feed200Fragment{body}` rend directement la liste. Les deux passent par le traitement CSRF. L’action renvoie une page complète pour une navigation directe, un lien boosté vers la cible par défaut (`body`) ou une restauration d’historique. La pagination cible `#article-feed` et reçoit le fragment. Bwf ajoute `Vary: HX-Request, HX-History-Restore-Request, HX-Boosted, HX-Target` aux réponses de l’opération.
+Sur une opération avec `x-bwf-htmx: true`, Bwf ajoute le paramètre `fragment: Bool` après le contexte ou après le format si l’opération négocie le contenu. Chaque statut HTML possède un constructeur de page et un constructeur de fragment. Pour le flux du Journal, `Gen.Feed200{view}` applique le layout et `Gen.Feed200Fragment{body}` rend directement la liste. Les deux passent par le traitement CSRF. L’action renvoie une page complète pour une navigation directe, un lien boosté vers la cible par défaut (`body`) ou une restauration d’historique. La pagination cible `#article-feed` et reçoit le fragment. Bwf ajoute `Vary: HX-Request, HX-History-Restore-Request, HX-Boosted, HX-Target` aux réponses de l’opération.
 
 Dans le Journal, ajouter ou retirer un favori, suivre ou ne plus suivre un auteur, publier ou supprimer un commentaire renvoie toujours `204 No Content` en cas de succès. Les six actions n’ont donc pas de paramètre `fragment`. L’interface utilise `hx-push-url="false"` pour conserver l’adresse et `hx-swap="none"` pour laisser Auto Refresh actualiser la page. Ces interactions nécessitent JavaScript pour afficher les changements sans rechargement. Un POST classique réussi ne redirige pas le navigateur.
 
@@ -213,14 +213,14 @@ Dans le layout, placez votre alerte de repli dans un `<template>` doté d’un `
 Sur `POST /register`, Journal accepte le même schéma en formulaire et en JSON. La [route POST](../examples/canonical/routes/register/post.bend) définit `action` et ajoute une validation métier.
 
 ```bend
-def validate(context: Controller.Context, input: GenApi.RegisterInput) -> IO(GenApi.RegisterValidation(Account.BusinessError)):
-  GenApi.fields_Register(~Account.BusinessError,input,Account.username,Account.email,Form.keep(~GenApi.NewPassword,~Empty))
+def validate(context: Controller.Context, input: Gen.RegisterInput) -> IO(Gen.RegisterValidation(Account.BusinessError)):
+  Gen.fields_Register(~Account.BusinessError,input,Account.username,Account.email,Form.keep(~Gen.NewPassword,~Empty))
 ```
 
-BWF exécute `validate` à chaque demande de validation et à chaque soumission. Seule une soumission valide appelle `action` avec un `GenApi.Registration`. La [vue GET](../examples/canonical/routes/register/get.bend) choisit explicitement le message pour chaque erreur. Les réponses JSON réutilisent ces choix. Pour HTML, la vue écrit le balisage à l’endroit voulu.
+BWF exécute `validate` à chaque demande de validation et à chaque soumission. Seule une soumission valide appelle `action` avec un `Gen.Registration`. La [vue GET](../examples/canonical/routes/register/get.bend) choisit explicitement le message pour chaque erreur. Les réponses JSON réutilisent ces choix. Pour HTML, la vue écrit le balisage à l’endroit voulu.
 
 ```bend
-def username_feedback(locale: GenMessages.Locale, status: Form.Status<GenApi.AccountUsernameError, Account.UsernameError>) -> Html.Html:
+def username_feedback(locale: GenMessages.Locale, status: Form.Status<Gen.AccountUsernameError, Account.UsernameError>) -> Html.Html:
   match status:
     case Form.Unseen{}: <></>
     case Form.Passed{}: <span class="text-sm text-muted-foreground">{GenMessages.username_available(locale)}</span>

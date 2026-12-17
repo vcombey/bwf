@@ -99,7 +99,9 @@ def metadata(document: String, +info: Json.Json) -> Json.Json:
 def source(+modules: Json.Json, +document: String, +info: Json.Json) -> S.Job<Json.Json>:
   do S.Job<Json.Json>:
     enums : Json.Json <- S.table("enums")
-    defs : List<&2,Json.Json> <- all("definitions")
+    +models_code : Json.Json <- S.table("modelsSource")
+    +definitions : List<&2,Json.Json> <- all("definitions")
+    defs : List<&2,Json.Json> = Text.choose(List<&2,Json.Json>,Doc.exists(models_code),List.append(&2,Json.Json,definitions,[models_code]),definitions)
     bodies : List<&2,Json.Json> <- all("bodies")
     ops : List<&2,Json.Json> <- all("operations")
     writers : List<&2,Json.Json> <- all("writers")

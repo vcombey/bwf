@@ -18,7 +18,7 @@ def scanned(lines: List<&2, String>, in_type: Bool, declarations: List<&2, Strin
       +definition = String.starts_with(line, "def ")
       +indented = in_type && String.starts_with(line, "  ")
       +start = Text.choose(Nat, type_line, 5n, Text.choose(Nat, definition, 4n, 2n))
-      next_symbol(Lex.token(Lex.Cursor{String.drop(line, start), 0n}, Lex.Identifier{}),
+      next_symbol(Lex.token(Lex.Cursor{String.drop(line, start), 0n}, Lex.Qualified{}),
         type_line, definition, indented, rest, declarations, tags)
 
 @unsafe

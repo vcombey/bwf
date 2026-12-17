@@ -66,8 +66,8 @@ def bodyless_negotiation(+root: String, +dir: String) -> IO(Unit):
   +method : String = "\"delete\":{\"operationId\":\"remove\",\"responses\":{\"204\":{\"description\":\"Deleted\"}}}"
   +file = dir ++ "/routes/articles/delete.bend"
   +main = dir ++ "/main.bend"
-  +api = dir ++ "/Gen/Api.bend"
-  +imports : String = "import Base\nimport ../../Gen/Api.bend as Api\nimport bend-web-framework@0.1.2.0/Controller.bend as Controller\nimport bend-web-framework@0.1.2.0/Accept.bend as Media\n"
+  +api = dir ++ "/Gen.bend"
+  +imports : String = "import Base\nimport ../../Gen.bend as Api\nimport bend-web-framework@0.1.2.0/Controller.bend as Controller\nimport bend-web-framework@0.1.2.0/Accept.bend as Media\n"
   +body : String = ") -> IO(Api.RemoveResponse):\n  do IO<Api.RemoveResponse>:\n    return Api.Remove204{}\n"
   do IO<Unit>:
     method_case(root, "3.2.1", method, "Controller.Config -> IO(RemoveResponse)")
@@ -90,14 +90,14 @@ def sync_form(+root: String, +dir: String, folder: String, source: String, +live
     Host.write(dir ++ "/openapi.yaml",source)
     Host.command(root ++ "/scripts/bend-tool",["OpenApi","--sync",root,dir])
     +generated : String <- Host.read(file)
-    Probe.expect(String.contains(generated,"/Gen/Api.bend as GenApi\n") && Bool.not(String.contains(generated,"def form()")) && Text.choose(Bool,String.contains(generated,"def form_html(form: GenApi.EditView<GenApi.no_Edit_errors>)"),live,Bool.not(live)), "Unexpected form mode for " ++ dir)
+    Probe.expect(String.contains(generated,"/Gen.bend as Gen\n") && Bool.not(String.contains(generated,"def form()")) && Text.choose(Bool,String.contains(generated,"def form_html(form: Gen.EditView<Gen.no_Edit_errors>)"),live,Bool.not(live)), "Unexpected form mode for " ++ dir)
     Host.write(dir ++ "/Main.bend","import Base\nimport ./Gen/Routes.bend as GenRoutes\n\ndef main() -> String:\n  \"ok\"\n")
     Host.command(root ++ "/scripts/bwf",["check","--entry",dir ++ "/Main.bend"])
 
 def generated_imports(+root: String, +dir: String, service: String, second: String) -> IO(Unit):
   +nested = dir ++ "/sub"
   +entry = nested ++ "/Page.bend"
-  +code = "import Base\nimport ../Gen/Api.bend as Current\nimport ../edit.yaml as Secondary\nimport ../Gen/Messages.bend as Words\n" ++
+  +code = "import Base\nimport ../Gen.bend as Current\nimport ../edit.yaml as Secondary\nimport ../Gen/Messages.bend as Words\n" ++
     "def main() -> String:\n  Current.path_view() ++ Secondary.path_edit() ++ Words.ok(Words.default_locale())\n"
   do IO<Unit>:
     Host.command("mkdir",["-p",nested])
@@ -105,9 +105,9 @@ def generated_imports(+root: String, +dir: String, service: String, second: Stri
     Host.write(dir ++ "/edit.yaml",second)
     Host.write(dir ++ "/messages.mf2.json","{\"default\":\"en\",\"locales\":{\"en\":{\"ok\":\"OK\"}}}")
     V.compile(root ++ "/scripts/bwf",entry,code,V.Output{"//editOK"})
-    api : String <- Host.read(dir ++ "/Gen/Api.bend")
-    Probe.expect(String.contains(api,"def path_view("),"Missing generated Api.bend")
-    Host.write(entry,"import Base\nimport ../Gen/Api.bend as Current\nimport ../Gen/Messages.bend as Words\n\ndef main() -> String:\n  Current.path_view() ++ Words.ok(Words.default_locale())\n")
+    api : String <- Host.read(dir ++ "/Gen.bend")
+    Probe.expect(String.contains(api,"def path_view("),"Missing generated Gen.bend")
+    Host.write(entry,"import Base\nimport ../Gen.bend as Current\nimport ../Gen/Messages.bend as Words\n\ndef main() -> String:\n  Current.path_view() ++ Words.ok(Words.default_locale())\n")
     # Call Bend directly, without the Bwf driver or any import rewriting.
     direct : U32 & (String & String) <- Probe.command(root ++ "/.bwf/toolchains/2.0.41/bin/bend",[entry],"")
     V.checked(V.Output{"/OK"},direct)

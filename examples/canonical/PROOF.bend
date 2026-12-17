@@ -1,5 +1,5 @@
 import Base
-import ./Gen/Api.bend as GenApi
+import ./Gen.bend as Gen
 
 import bend-web-framework@0.1.2.0/Http.bend as Http
 import bend-web-framework@0.1.2.0/Text.bend as Text
@@ -28,10 +28,10 @@ def Laws.invalid_draft_cannot_publish(context, draft, issues, present, action):
   {==}
 
 def Laws.blank_draft_field_is_rejected(value, blank):
-  %blank : {IO.pure(Result<&2, &2, Draft.Blank, GenApi.ArticleFormBody>,
-    Text.choose(Result<&2, &2, Draft.Blank, GenApi.ArticleFormBody>, String.is_empty(_), Fail{Draft.Blank{}}, Done{value}))
-    == IO.pure(Result<&2, &2, Draft.Blank, GenApi.ArticleFormBody>, Fail{Draft.Blank{}})
-    : IO(Result<&2, &2, Draft.Blank, GenApi.ArticleFormBody>)}
+  %blank : {IO.pure(Result<&2, &2, Draft.Blank, Gen.ArticleFormBody>,
+    Text.choose(Result<&2, &2, Draft.Blank, Gen.ArticleFormBody>, String.is_empty(_), Fail{Draft.Blank{}}, Done{value}))
+    == IO.pure(Result<&2, &2, Draft.Blank, Gen.ArticleFormBody>, Fail{Draft.Blank{}})
+    : IO(Result<&2, &2, Draft.Blank, Gen.ArticleFormBody>)}
   {==}
 
 def Laws.oversized_draft_field_is_rejected(value, oversized):
@@ -63,15 +63,15 @@ def Laws.article_slug_cannot_be_a_dot_segment():
   {==}
 
 def Laws.slug_codec_round_trips(value, proof):
-  %witness_agrees(GenApi.valid_ArticleSlug(value), proof) :
-    {GenApi.checked_ArticleSlug(value, _) == Done{GenApi.ArticleSlug{value, proof}} : Result<&2, &2, String, GenApi.ArticleSlug>}
+  %witness_agrees(Gen.valid_ArticleSlug(value), proof) :
+    {Gen.checked_ArticleSlug(value, _) == Done{Gen.ArticleSlug{value, proof}} : Result<&2, &2, String, Gen.ArticleSlug>}
   {==}
 
 def Laws.article_slug_encoding_is_injective(left, right, same):
   match left:
-    case GenApi.ArticleSlug{a, _}:
+    case Gen.ArticleSlug{a, _}:
       match right:
-        case GenApi.ArticleSlug{b, _}: same
+        case Gen.ArticleSlug{b, _}: same
 
 def Laws.article_link_agrees_with_route_encoder(slug):
   {==}

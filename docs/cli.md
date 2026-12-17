@@ -173,7 +173,7 @@ a new site with BWF 0.1.4.0.
 | File | Current syntax |
 | --- | --- |
 | Main module | `import ./Gen/Routes.bend as GenRoutes` |
-| Home route | `import ../Gen/Api.bend as GenApi` |
+| Home route | `import ../Gen.bend as Gen` |
 | Controller dependency | `import bend-web-framework@0.1.2.0/Controller.bend as Controller` |
 | HTMX assets in the layout | `{@Htmx.assets()}` |
 

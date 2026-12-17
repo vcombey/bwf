@@ -73,9 +73,13 @@ def lower(files: List<&2,S.FileInfo>, +layout: Layout, +sources: Json.Json, +mod
       +task = short_task(imports,project,raw)
       +body = Lex.select(String,task,_ => Actions.lower(raw,mask,HtmlImports.routes(HtmlImports.fields(imports),forms,Json.Null{})),_ => raw)
       +clean = Lex.select(String,task,_ => masked_syntax(body,mask),_ => mask)
-      +prepared = Projections.records(blocks,Projections.Input{clean,imports,sources,models},cache,[])
+      +shared = Doc.get(generated,"$shared")
+      +labels = Text.choose(Json.Json,Doc.exists(shared),Doc.get(shared,"fields"),models)
+      +prepared = Projections.records(blocks,Projections.Input{clean,imports,sources,labels},cache,[])
+      +module = Doc.text(Doc.get(shared,"path"))
+      +provider = Lex.select(String,String.is_empty(module),_ => "",_ => Paths.relative(Host.parent(path),module))
       request : Json.Json = Json.Obj{[("path",Json.Str{path}),("source",Json.Str{body}),("syntax",Json.Str{clean}),("root",Json.Str{project}),
-        ("directory",Json.Str{parent}),("libs",Json.Str{libs}),("projections",Projections.values(prepared)),("parameters",Json.Obj{Parameters.imported(Parameters.entries(imports),index)}),("aliases",imports)]}
+        ("directory",Json.Str{parent}),("libs",Json.Str{libs}),("projections",Projections.values(prepared)),("provider",Json.Str{provider}),("parameters",Json.Obj{("$shared",shared) <> Parameters.imported(Parameters.entries(imports),index)}),("aliases",imports)]}
       do Db.Session<Prepared>:
         result : Json.Json <- Db.ask([Json.Str{"stage"},request])
         next : Prepared <- Db.lift(Prepared,add(result,path,pending))
@@ -279,7 +283,9 @@ def artifacts(+root: String, +tmp: String, files: List<&2,S.FileInfo>) -> IO(Jso
     ready : Bool <- Host.is_file(tmp ++ "/rendered")
     rendered : Json.Json <- Lex.select(IO(Json.Json),ready,_ => JF.read(tmp ++ "/rendered"),_ => render(views,root,tmp,contracts))
     result : Doc.Fields <- catalogs(files,root,union(rendered,union(source,[])))
-    return Json.Obj{result}
+    bound : Bool <- Host.is_file(tmp ++ "/shared")
+    shared : Json.Json <- Lex.select(IO(Json.Json),bound,_ => JF.read(tmp ++ "/shared"),_ => do IO<Json.Json>: return Json.Null{})
+    return Json.Obj{("$shared",shared) <> result}
 
 # The worker may restore a complete successful lowering before dialect
 # adaptation. Its modules are relative to the stage, positions to the source.
@@ -317,6 +323,8 @@ def planned(+tmp: String) -> IO(Unit):
     t1 : Nat <- Profile.mark(t0,"stage_plan")
     Host.command("mkdir","-p" <> "--" <> dir <> Hash.argv(parents(files,dir,base)))
     t2 : Nat <- Profile.mark(t1,"directories")
+    contracts : Bool <- Host.is_file(tmp ++ "/compile-contracts")
+    Lex.select(IO(Unit),contracts,_ => Host.command(root ++ "/scripts/bend-tool",["OpenApi","--stage",root,tmp]),_ => do IO<Unit>: return Unit{})
     +generated : Json.Json <- artifacts(root,tmp,files)
     has_forms : Bool <- Host.is_file(tmp ++ "/forms")
     forms : Json.Json <- Lex.select(IO(Json.Json),has_forms,_ => JF.read(tmp ++ "/forms"),_ => do IO<Json.Json>: return Json.Null{})

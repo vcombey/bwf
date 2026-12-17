@@ -1,4 +1,6 @@
 import Base
+import ../Tooling/Document.bend as Doc
+import ../../libs/json/Json.bend as Json
 import ./Catalog.bend as Catalog
 import ./Keys.bend as Keys
 import ./Tree.bend as Tree
@@ -359,13 +361,23 @@ def inference(+catalog: Catalog.Catalog, +tree: Tree.Tree, +count: Nat) -> Facts
     _ => columns(count, current, catalog, 1), _ => List.replicate(Bool, count, True{}))
   Facts{cardinality(catalog, current), nullability, Keys.infer(catalog, tree), Tree.string(tree, "commandType")}
 
-def apply_catalog(result: Result<&1, &1, U32 & String, Catalog.Catalog>, tree: Tree.Tree, count: Nat)
+def identities(bindings: Doc.Fields) -> List<&2, Text.Field>:
+  match bindings:
+    case (id, Json.Str{name}) <> rest: Text.Field{id, "." ++ name} <> identities(rest)
+    case _: []
+
+def shared(catalog: Catalog.Catalog, bindings: Json.Json) -> Catalog.Catalog:
+  match catalog bindings:
+    case Catalog.Catalog{a,b,c,d,e,f,_} Json.Obj{items}: Catalog.Catalog{a,b,c,d,e,f,identities(items)}
+    case _ _: catalog
+
+def apply_catalog(bindings: Json.Json, result: Result<&1, &1, U32 & String, Catalog.Catalog>, tree: Tree.Tree, count: Nat)
                   -> Result<&1, &1, U32 & String, Facts>:
   match result:
     case Fail{failure}: Fail{failure}
-    case Done{catalog}: Done{inference(catalog, tree, count)}
+    case Done{catalog}: Done{inference(shared(catalog,bindings), tree, count)}
 
-def infer(parsed: Result<&2, &2, String, Tree.Tree>, count: Nat) -> IO(Result<&1, &1, U32 & String, Facts>):
+def infer_bound(bindings: Json.Json, parsed: Result<&2, &2, String, Tree.Tree>, count: Nat) -> IO(Result<&1, &1, U32 & String, Facts>):
   match parsed:
     case Fail{message}:
       do IO<Result<&1, &1, U32 & String, Facts>>:
@@ -373,4 +385,7 @@ def infer(parsed: Result<&2, &2, String, Tree.Tree>, count: Nat) -> IO(Result<&1
     case Done{+tree}:
       do IO<Result<&1, &1, U32 & String, Facts>>:
         catalog : Result<&1, &1, U32 & String, Catalog.Catalog> <- Catalog.load(tree)
-        return apply_catalog(catalog, tree, count)
+        return apply_catalog(bindings, catalog, tree, count)
+
+def infer(parsed: Result<&2, &2, String, Tree.Tree>, count: Nat) -> IO(Result<&1, &1, U32 & String, Facts>):
+  infer_bound(Json.Null{},parsed,count)

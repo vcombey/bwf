@@ -1,5 +1,5 @@
 import Base
-import ./Gen/Api.bend as GenApi
+import ./Gen.bend as Gen
 import ./Gen/Routes.bend as GenRoutes
 
 import bend-web-framework@0.1.2.0/Controller.bend as Controller
@@ -15,7 +15,7 @@ def app(config: Controller.Config, request: Http.Request) -> IO(Http.Response):
 def serve(port: U32) -> IO(Unit):
   do IO<Unit>:
     db : String <- IO.try(String, IO.get_env("DATABASE_URL"))
-    Server.serve_with_refresh(~Controller.Config, ~app, ~Controller.database, Controller.Config{db, GenApi.path_account(), False{}}, "127.0.0.1", port)
+    Server.serve_with_refresh(~Controller.Config, ~app, ~Controller.database, Controller.Config{db, Gen.path_account(), False{}}, "127.0.0.1", port)
 
 def configured(port: Result<&2, &2, String, U32>) -> IO(Unit):
   match port:

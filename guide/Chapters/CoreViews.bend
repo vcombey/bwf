@@ -38,7 +38,7 @@ def views_en() -> Book.Chapter:
       "    case Nil{}: &lt;&gt;&lt;/&gt;\n" ++
       "    case tag &lt;&gt; rest: &lt;&gt;{badge(tag)}{tag_list(rest)}&lt;/&gt;\n" ++
       "\n" ++
-      "def discussion(rows: List&lt;&amp;2, GenApi.Comment&gt;) -&gt; Html.Html:\n" ++
+      "def discussion(rows: List&lt;&amp;2, Gen.Comment&gt;) -&gt; Html.Html:\n" ++
       "  match rows:\n" ++
       "    case Nil{}: &lt;p&gt;No comments yet.&lt;/p&gt;\n" ++
       "    case first &lt;&gt; rest: render_comments(first &lt;&gt; rest)</code></pre>\n" ++
@@ -69,7 +69,7 @@ def views_en() -> Book.Chapter:
       "    &lt;nav&gt;Administration&lt;/nav&gt;\n" ++
       "    {body}\n" ++
       "  &lt;/section&gt;</code></pre>\n" ++
-      "<p>A layout can request the locale, typed path parameters up to its folder and the existing session. For <code>routes/article/_slug/layout.bend</code>, use <code>slug: GenApi.ArticleSlug</code> when that is the OpenAPI type. A <code>Controller.SignedIn</code> parameter requires every HTML route below it to use <code>signed-in</code>.</p>\n" ++
+      "<p>A layout can request the locale, typed path parameters up to its folder and the existing session. For <code>routes/article/_slug/layout.bend</code>, use <code>slug: Gen.ArticleSlug</code> when that is the OpenAPI type. A <code>Controller.SignedIn</code> parameter requires every HTML route below it to use <code>signed-in</code>.</p>\n" ++
       "<p>With boosted links, the browser keeps common layouts while their path parameters stay the same. Changing the slug replaces the article layout. Auto Refresh still requires an explicit subscription.</p>\n" ++
       "<h3>Per-page &lt;title&gt; and &lt;meta&gt; tags</h3>\n" ++
       "<p>Return a root <code>&lt;head&gt;</code> alongside your page content inside a fragment. BWF appends those tags to the layout’s <code>&lt;head&gt;</code>, and the view’s last <code>&lt;title&gt;</code> overrides the layout default:</p>\n" ++
@@ -128,7 +128,7 @@ def views_en() -> Book.Chapter:
       "  x-bwf-error-page: true\n" ++
       "  content: *ErrorContent</code></pre>\n" ++
       "<h3>Requesting the local 404 from an action</h3>\n" ++
-      "<p>For a <code>Home</code> response family, declare an exact 404 with only <code>text/html</code> and no response headers. The generated <code>GenApi.Home404Page{}</code> selects the local view. Use <code>GenApi.Home404{view}</code> to supply your own content. If the same 404 also offers JSON, use <code>GenApi.Home404Page{Unit{}}</code> for HTML and provide the typed payload for JSON. Pass any declared headers as the last argument.</p>"}},
+      "<p>For a <code>Home</code> response family, declare an exact 404 with only <code>text/html</code> and no response headers. The generated <code>Gen.Home404Page{}</code> selects the local view. Use <code>Gen.Home404{view}</code> to supply your own content. If the same 404 also offers JSON, use <code>Gen.Home404Page{Unit{}}</code> for HTML and provide the typed payload for JSON. Pass any declared headers as the last argument.</p>"}},
     Book.Section{"troubleshooting", "Troubleshooting", Html.Trusted{
       "<h3>Braces in literal text inside HTML</h3>\n" ++
       "<p>Because <code>{...}</code> starts a Bend expression, wrap literal text containing braces or special characters in a Bend string expression: <code>{\"{\" ++ \"id\" ++ \"}\"}</code>.</p>\n" ++
@@ -171,7 +171,7 @@ def views_fr() -> Book.Chapter:
       "    case Nil{}: &lt;&gt;&lt;/&gt;\n" ++
       "    case tag &lt;&gt; rest: &lt;&gt;{badge(tag)}{tag_list(rest)}&lt;/&gt;\n" ++
       "\n" ++
-      "def discussion(rows: List&lt;&amp;2, GenApi.Comment&gt;) -&gt; Html.Html:\n" ++
+      "def discussion(rows: List&lt;&amp;2, Gen.Comment&gt;) -&gt; Html.Html:\n" ++
       "  match rows:\n" ++
       "    case Nil{}: &lt;p&gt;Aucun commentaire pour le moment.&lt;/p&gt;\n" ++
       "    case first &lt;&gt; rest: render_comments(first &lt;&gt; rest)</code></pre>\n" ++
@@ -202,7 +202,7 @@ def views_fr() -> Book.Chapter:
       "    &lt;nav&gt;Administration&lt;/nav&gt;\n" ++
       "    {body}\n" ++
       "  &lt;/section&gt;</code></pre>\n" ++
-      "<p>Un layout peut demander la locale, les paramètres typés du chemin jusqu’à son dossier et la session existante. Dans <code>routes/article/_slug/layout.bend</code>, utilisez <code>slug: GenApi.ArticleSlug</code> si OpenAPI déclare ce type. Avec un paramètre <code>Controller.SignedIn</code>, toutes les routes HTML du dossier et de ses sous-dossiers doivent avoir l’accès <code>signed-in</code>.</p>\n" ++
+      "<p>Un layout peut demander la locale, les paramètres typés du chemin jusqu’à son dossier et la session existante. Dans <code>routes/article/_slug/layout.bend</code>, utilisez <code>slug: Gen.ArticleSlug</code> si OpenAPI déclare ce type. Avec un paramètre <code>Controller.SignedIn</code>, toutes les routes HTML du dossier et de ses sous-dossiers doivent avoir l’accès <code>signed-in</code>.</p>\n" ++
       "<p>Avec les liens boostés, le navigateur conserve les layouts communs tant que leurs paramètres de chemin restent identiques. Changer de slug remplace le layout de l’article. Auto Refresh demande toujours un abonnement explicite.</p>\n" ++
       "<h3>Personnaliser &lt;title&gt; et &lt;meta&gt; par page</h3>\n" ++
       "<p>Placez une balise <code>&lt;head&gt;</code> à la racine de la vue à côté du contenu dans un fragment. BWF ajoute ces balises après celles du layout, et le dernier <code>&lt;title&gt;</code> de la vue remplace le titre par défaut :</p>\n" ++
@@ -261,7 +261,7 @@ def views_fr() -> Book.Chapter:
       "  x-bwf-error-page: true\n" ++
       "  content: *ErrorContent</code></pre>\n" ++
       "<h3>Demander la 404 locale depuis une action</h3>\n" ++
-      "<p>Pour une famille de réponses <code>Home</code>, déclarez un statut 404 explicite avec uniquement <code>text/html</code> et sans en-têtes de réponse. Le constructeur généré <code>GenApi.Home404Page{}</code> sélectionne la vue locale. Utilisez <code>GenApi.Home404{view}</code> pour fournir votre propre contenu. Si la 404 propose aussi JSON, utilisez <code>GenApi.Home404Page{Unit{}}</code> pour le HTML et fournissez la valeur typée pour JSON. Passez les éventuels en-têtes déclarés en dernier argument.</p>"}},
+      "<p>Pour une famille de réponses <code>Home</code>, déclarez un statut 404 explicite avec uniquement <code>text/html</code> et sans en-têtes de réponse. Le constructeur généré <code>Gen.Home404Page{}</code> sélectionne la vue locale. Utilisez <code>Gen.Home404{view}</code> pour fournir votre propre contenu. Si la 404 propose aussi JSON, utilisez <code>Gen.Home404Page{Unit{}}</code> pour le HTML et fournissez la valeur typée pour JSON. Passez les éventuels en-têtes déclarés en dernier argument.</p>"}},
     Book.Section{"troubleshooting", "Dépannage", Html.Trusted{
       "<h3>Accolades littérales dans du texte HTML</h3>\n" ++
       "<p>Comme <code>{...}</code> ouvre une expression Bend, placez le texte contenant des accolades dans une chaîne Bend : <code>{\"{\" ++ \"id\" ++ \"}\"}</code>.</p>\n" ++
@@ -322,7 +322,7 @@ def forms_en() -> Book.Chapter:
       "<table><thead><tr><th scope=\"col\">POST options</th><th scope=\"col\">Controller input</th></tr></thead><tbody>\n" ++
       "<tr><td>Form or JSON with HTML or validation JSON for 200 and 422 responses and no custom headers on either response</td><td><a href=\"/chapitres/validation#contract\">Live validation with validate and action</a></td></tr>\n" ++
       "<tr><td>Other forms by default</td><td>Decoded record or automatic 422</td></tr>\n" ++
-      "<tr><td><code>x-bwf-form-errors: true</code></td><td><code>Form.Submission&lt;GenApi.Registration&gt;</code></td></tr>\n" ++
+      "<tr><td><code>x-bwf-form-errors: true</code></td><td><code>Form.Submission&lt;Gen.Registration&gt;</code></td></tr>\n" ++
       "</tbody></table>"}},
     Book.Section{"csrf", "Automatic CSRF Protection", Html.Trusted{
       "<p>You never manually render hidden CSRF inputs in HTML views:</p>\n" ++
@@ -392,7 +392,7 @@ def forms_fr() -> Book.Chapter:
       "<table><thead><tr><th scope=\"col\">Options du POST</th><th scope=\"col\">Entrée du contrôleur</th></tr></thead><tbody>\n" ++
       "<tr><td>Formulaire ou JSON avec réponses 200 et 422 en HTML ou JSON de validation, sans en-tête personnalisé sur ces réponses</td><td><a href=\"/fr/chapitres/validation#contract\">Validation en cours de saisie avec validate et action</a></td></tr>\n" ++
       "<tr><td>Autres formulaires par défaut</td><td>Enregistrement décodé ou réponse 422 automatique</td></tr>\n" ++
-      "<tr><td><code>x-bwf-form-errors: true</code></td><td><code>Form.Submission&lt;GenApi.Registration&gt;</code></td></tr>\n" ++
+      "<tr><td><code>x-bwf-form-errors: true</code></td><td><code>Form.Submission&lt;Gen.Registration&gt;</code></td></tr>\n" ++
       "</tbody></table>"}},
     Book.Section{"csrf", "Protection CSRF automatique", Html.Trusted{
       "<p>Vous n’avez jamais à écrire le champ caché CSRF à la main dans vos vues HTML :</p>\n" ++
@@ -414,7 +414,7 @@ def validation_en() -> Book.Chapter:
     "Check a field, a group or the entire form on the same POST route. Return translated HTML while the user types and run the same checks before saving.", [
     Book.Section{"introduction", "How Journal checks a registration", Html.Trusted{
       "<p>When you type a username, htmx sends that field to <code>POST /register</code>. Journal checks its length, then queries the database. The same POST handles JSON and the final submission.</p>\n" ++
-      "<pre><code data-language=\"bend\">def validate(context: Controller.Context, input: GenApi.RegisterInput) -&gt; IO(GenApi.RegisterValidation(Account.BusinessError)):\n  GenApi.fields_Register(~Account.BusinessError,input,Account.username,Account.email,Form.keep(~GenApi.NewPassword,~Empty))</code></pre>\n" ++
+      "<pre><code data-language=\"bend\">def validate(context: Controller.Context, input: Gen.RegisterInput) -&gt; IO(Gen.RegisterValidation(Account.BusinessError)):\n  Gen.fields_Register(~Account.BusinessError,input,Account.username,Account.email,Form.keep(~Gen.NewPassword,~Empty))</code></pre>\n" ++
       "<table class=\"validation-lifecycle\"><thead><tr><th scope=\"col\">Function</th><th scope=\"col\">When BWF calls it</th><th scope=\"col\">Result</th></tr></thead><tbody>\n" ++
       "<tr><td><code>validate</code></td><td>After decoding the selected fields</td><td>Checked values or typed errors</td></tr>\n" ++
       "<tr><td>Response</td><td>Every preview, including errors</td><td>200 · HTML / JSON</td></tr>\n" ++
@@ -465,7 +465,7 @@ def validation_en() -> Book.Chapter:
       "  do Result&lt;&amp;2,&amp;2,NewPasswordError,NewPassword&gt;:\n" ++
       "    proof : Url.Proof(valid_NewPassword(value)) &lt;- prove_NewPassword(Nat.is_ge(String.length(value), 8n), Nat.is_le(String.length(value), 256n))\n" ++
       "    return NewPassword{value,proof}</code></pre>\n" ++
-      "<p><code>GenApi.refine_NewPassword(raw)</code> returns the typed failure or the value with its proof. <code>GenApi.make_NewPassword</code> keeps the string error for existing callers. Validate a transformed value again.</p>\n" ++
+      "<p><code>Gen.refine_NewPassword(raw)</code> returns the typed failure or the value with its proof. <code>Gen.make_NewPassword</code> keeps the string error for existing callers. Validate a transformed value again.</p>\n" ++
       "<pre><code data-language=\"bend\">type RegisterInput is Data:\n" ++
       "  RegisterInput{username: Form.Checked&lt;AccountUsername, AccountUsernameError&gt;,\n" ++
       "    email: Form.Checked&lt;Email, EmailError&gt;,\n" ++
@@ -474,41 +474,41 @@ def validation_en() -> Book.Chapter:
       "type RegisterValues is Data:\n" ++
       "  RegisterValues{username: List&lt;&amp;2,String&gt;,\n" ++
       "    email: List&lt;&amp;2,String&gt;}</code></pre>\n" ++
-      "<p>Each input is <code>Form.Unchecked{}</code>, <code>Form.Invalid{reason}</code> or <code>Form.Valid{value}</code>. A required field outside the requested selection remains unchecked. Only a complete, valid input can produce <code>GenApi.Registration</code>.</p>\n" ++
+      "<p>Each input is <code>Form.Unchecked{}</code>, <code>Form.Invalid{reason}</code> or <code>Form.Valid{value}</code>. A required field outside the requested selection remains unchecked. Only a complete, valid input can produce <code>Gen.Registration</code>.</p>\n" ++
       "<p>Raw lists distinguish missing, empty and repeated values. A field marked <code>writeOnly: true</code> or <code>format: password</code> becomes a <code>Form.Secret</code>. Only its validation status reaches the view.</p>"}},
     Book.Section{"attaching", "Run the same rule before every write", Html.Trusted{
       "<p>Define <code>validate</code> in the POST module to add business rules. BWF runs it for every preview and submission. Omit it to use the OpenAPI checks alone.</p>\n" ++
-      "<pre><code data-language=\"bend\">def validate(context: Controller.Context, input: GenApi.RegisterInput) -&gt; IO(GenApi.RegisterValidation(Account.BusinessError)):\n  GenApi.fields_Register(~Account.BusinessError,input,Account.username,Account.email,Form.keep(~GenApi.NewPassword,~Empty))\n\ndef action(context: Controller.Context, account: GenApi.Registration) -&gt; IO(GenApi.RegisterResult(Account.BusinessError)):\n  GenApi.Registration{name,email,password} = account\n  do IO&lt;GenApi.RegisterResult(Account.BusinessError)&gt;:\n    hash : Result&lt;&amp;1,&amp;1,U32 &amp; String,String&gt; &lt;- Auth.hash(GenApi.encode_NewPassword(password))\n    store_account(hash, context, name, email)</code></pre>\n" ++
-      "<p>Journal trims the username, checks the length and reserved names again with <code>GenApi.make_AccountUsername</code> and queries PostgreSQL. Only a valid submission passes the normalized <code>GenApi.Registration</code> to <code>action</code>.</p>"}},
+      "<pre><code data-language=\"bend\">def validate(context: Controller.Context, input: Gen.RegisterInput) -&gt; IO(Gen.RegisterValidation(Account.BusinessError)):\n  Gen.fields_Register(~Account.BusinessError,input,Account.username,Account.email,Form.keep(~Gen.NewPassword,~Empty))\n\ndef action(context: Controller.Context, account: Gen.Registration) -&gt; IO(Gen.RegisterResult(Account.BusinessError)):\n  Gen.Registration{name,email,password} = account\n  do IO&lt;Gen.RegisterResult(Account.BusinessError)&gt;:\n    hash : Result&lt;&amp;1,&amp;1,U32 &amp; String,String&gt; &lt;- Auth.hash(Gen.encode_NewPassword(password))\n    store_account(hash, context, name, email)</code></pre>\n" ++
+      "<p>Journal trims the username, checks the length and reserved names again with <code>Gen.make_AccountUsername</code> and queries PostgreSQL. Only a valid submission passes the normalized <code>Gen.Registration</code> to <code>action</code>.</p>"}},
     Book.Section{"messages", "Translate typed errors", Html.Trusted{
       "<p>Use <code>dispatch_localized</code> to read <code>Accept-Language</code> once per request. The generated locale and message types come from <code>messages.mf2.json</code>. Add each key in every locale with the same typed arguments.</p>\n" ++
       "<pre><code data-language=\"bend\">GenRoutes.dispatch_localized(~Config.field_error, config, request)</code></pre>\n" ++
-      "<pre><code data-language=\"bend\">def username_message(error: Form.Reason&lt;GenApi.AccountUsernameError, Account.UsernameError&gt;) -&gt; GenMessages.Message:\n  match error:\n    case Form.Broken{Form.Missing{}}: GenMessages.RequiredField{}\n    case Form.Broken{Form.Duplicate{}}: GenMessages.DuplicateField{}\n    case Form.Broken{Form.Malformed{}}: GenMessages.UsernameInvalid{}\n    case Form.Broken{Form.Constraint{GenApi.AccountUsernameMalformed{}}}: GenMessages.UsernameInvalid{}\n    case Form.Broken{Form.Constraint{GenApi.AccountUsernameTooShort{n}}}: GenMessages.TooShort{n}\n    case Form.Broken{Form.Constraint{GenApi.AccountUsernameTooLong{n}}}: GenMessages.TooLong{n}\n    case Form.Denied{Account.InvalidName{}}: GenMessages.UsernameInvalid{}\n    case Form.Denied{Account.Taken{}}: GenMessages.UsernameTaken{}\n    case Form.Denied{Account.CannotCheck{}}: GenMessages.CheckFailed{}</code></pre>\n" ++
+      "<pre><code data-language=\"bend\">def username_message(error: Form.Reason&lt;Gen.AccountUsernameError, Account.UsernameError&gt;) -&gt; GenMessages.Message:\n  match error:\n    case Form.Broken{Form.Missing{}}: GenMessages.RequiredField{}\n    case Form.Broken{Form.Duplicate{}}: GenMessages.DuplicateField{}\n    case Form.Broken{Form.Malformed{}}: GenMessages.UsernameInvalid{}\n    case Form.Broken{Form.Constraint{Gen.AccountUsernameMalformed{}}}: GenMessages.UsernameInvalid{}\n    case Form.Broken{Form.Constraint{Gen.AccountUsernameTooShort{n}}}: GenMessages.TooShort{n}\n    case Form.Broken{Form.Constraint{Gen.AccountUsernameTooLong{n}}}: GenMessages.TooLong{n}\n    case Form.Denied{Account.InvalidName{}}: GenMessages.UsernameInvalid{}\n    case Form.Denied{Account.Taken{}}: GenMessages.UsernameTaken{}\n    case Form.Denied{Account.CannotCheck{}}: GenMessages.CheckFailed{}</code></pre>\n" ++
       "<p>The HTML view and JSON response use the same mapping. An unknown constructor, a missing translation or an incomplete match fails the build. The JSON code is the catalog key and stays the same across languages.</p>\n" ++
-      "<pre><code data-language=\"bend\">def message(issue: GenApi.RegisterIssue&lt;Account.BusinessError&gt;) -&gt; GenMessages.Message:\n  match issue:\n    case GenApi.RegisterUsernameIssue{reason}: username_message(reason)\n    case GenApi.RegisterEmailIssue{reason}: email_message(reason)\n    case GenApi.RegisterPasswordIssue{reason}: password_message(reason)</code></pre>\n" ++
+      "<pre><code data-language=\"bend\">def message(issue: Gen.RegisterIssue&lt;Account.BusinessError&gt;) -&gt; GenMessages.Message:\n  match issue:\n    case Gen.RegisterUsernameIssue{reason}: username_message(reason)\n    case Gen.RegisterEmailIssue{reason}: email_message(reason)\n    case Gen.RegisterPasswordIssue{reason}: password_message(reason)</code></pre>\n" ++
       "<pre><code data-language=\"json\">{\"valid\":false,\"errors\":[{\"field\":\"username\",\"code\":\"username_taken\",\"message\":\"Username already taken\"}]}</code></pre>"}},
     Book.Section{"rendering", "One view for previews and rejected submissions", Html.Trusted{
       "<p>When a form needs the article slug, its POST module can define a view that takes the typed path parameter before the form. Journal’s comment view takes <code>locale</code>, <code>slug</code> and <code>form</code>. On a rejected full-page submission, <code>rejected_page</code> loads the article around the form. Previews and HTMX fragments skip this database read.</p>\n" ++
-      "<p>The registration layout supplies the title and sign-in link for full pages. The GET starts with <code>GenApi.empty_Register(~Account.BusinessError)</code>. BWF reuses its pure HTML functions with the checked form. It never calls the GET action during validation.</p>\n" ++
-      "<pre><code data-language=\"bend\">def action(locale: GenMessages.Locale, context: Controller.Context) -&gt; IO(GenApi.AccountPageResponse):\n  do IO&lt;GenApi.AccountPageResponse&gt;:\n    return GenApi.AccountPage200{registration_form(locale, GenApi.empty_Register(~Account.BusinessError))}</code></pre>\n" ++
+      "<p>The registration layout supplies the title and sign-in link for full pages. The GET starts with <code>Gen.empty_Register(~Account.BusinessError)</code>. BWF reuses its pure HTML functions with the checked form. It never calls the GET action during validation.</p>\n" ++
+      "<pre><code data-language=\"bend\">def action(locale: GenMessages.Locale, context: Controller.Context) -&gt; IO(Gen.AccountPageResponse):\n  do IO&lt;Gen.AccountPageResponse&gt;:\n    return Gen.AccountPage200{registration_form(locale, Gen.empty_Register(~Account.BusinessError))}</code></pre>\n" ++
       "<p>BWF checks the local page indicated by <code>HX-Current-URL</code>, then the unique form targeting this POST, then the matching GET at the same path. If pages are still ambiguous the build asks for an explicit renderer. A preview returns the form. A rejected browser submission returns the page or the htmx fragment.</p>"}},
     Book.Section{"theme", "Customizing Error Markup & Placement", Html.Trusted{
       "<p>Write the markup in the GET module. Keep the target in the DOM when there is no error. BWF restores safe values unless you supply an explicit value. A secret exposes its status only.</p>\n" ++
-      "<pre><code data-language=\"bend\">def username_feedback(locale: GenMessages.Locale, status: Form.Status&lt;GenApi.AccountUsernameError, Account.UsernameError&gt;) -&gt; Html.Html:\n  match status:\n    case Form.Unseen{}: &lt;&gt;&lt;/&gt;\n    case Form.Passed{}: &lt;span class=\"text-sm text-muted-foreground\"&gt;{GenMessages.username_available(locale)}&lt;/span&gt;\n    case Form.Failed{reason}:\n      &lt;ui-field-error id=\"error-username\" data-slot=\"field-error\" data-bwf-error-for=\"username\" match=\"true\" role=\"alert\"&gt;\n        &lt;strong&gt;{GenMessages.translate(locale, username_message(reason))}&lt;/strong&gt;\n      &lt;/ui-field-error&gt;</code></pre>"}},
+      "<pre><code data-language=\"bend\">def username_feedback(locale: GenMessages.Locale, status: Form.Status&lt;Gen.AccountUsernameError, Account.UsernameError&gt;) -&gt; Html.Html:\n  match status:\n    case Form.Unseen{}: &lt;&gt;&lt;/&gt;\n    case Form.Passed{}: &lt;span class=\"text-sm text-muted-foreground\"&gt;{GenMessages.username_available(locale)}&lt;/span&gt;\n    case Form.Failed{reason}:\n      &lt;ui-field-error id=\"error-username\" data-slot=\"field-error\" data-bwf-error-for=\"username\" match=\"true\" role=\"alert\"&gt;\n        &lt;strong&gt;{GenMessages.translate(locale, username_message(reason))}&lt;/strong&gt;\n      &lt;/ui-field-error&gt;</code></pre>"}},
     Book.Section{"proofs", "Prove which inputs cannot become registrations", Html.Trusted{
-      "<p>These two Journal laws cover a password outside the selection and a rejected password. Even when the username and email are valid, <code>GenApi.assemble_Register</code> returns <code>None{}</code> in both cases.</p>\n" ++
+      "<p>These two Journal laws cover a password outside the selection and a rejected password. Even when the username and email are valid, <code>Gen.assemble_Register</code> returns <code>None{}</code> in both cases.</p>\n" ++
       "<pre><code data-language=\"bend\">law unchecked_password_cannot_register:\n" ++
-      "  for name: GenApi.AccountUsername\n" ++
-      "  for email: GenApi.Email\n" ++
-      "  {GenApi.assemble_Register(GenApi.RegisterInput{Form.Valid{name}, Form.Valid{email}, Form.Unchecked{}})\n" ++
-      "    == None{} : Maybe&lt;&amp;2, GenApi.Registration&gt;}\n" ++
+      "  for name: Gen.AccountUsername\n" ++
+      "  for email: Gen.Email\n" ++
+      "  {Gen.assemble_Register(Gen.RegisterInput{Form.Valid{name}, Form.Valid{email}, Form.Unchecked{}})\n" ++
+      "    == None{} : Maybe&lt;&amp;2, Gen.Registration&gt;}\n" ++
       "\n" ++
       "law rejected_password_cannot_register:\n" ++
-      "  for name: GenApi.AccountUsername\n" ++
-      "  for email: GenApi.Email\n" ++
-      "  for reason: Form.Problem&lt;GenApi.NewPasswordError&gt;\n" ++
-      "  {GenApi.assemble_Register(GenApi.RegisterInput{Form.Valid{name}, Form.Valid{email}, Form.Invalid{reason}})\n" ++
-      "    == None{} : Maybe&lt;&amp;2, GenApi.Registration&gt;}</code></pre>\n" ++
+      "  for name: Gen.AccountUsername\n" ++
+      "  for email: Gen.Email\n" ++
+      "  for reason: Form.Problem&lt;Gen.NewPasswordError&gt;\n" ++
+      "  {Gen.assemble_Register(Gen.RegisterInput{Form.Valid{name}, Form.Valid{email}, Form.Invalid{reason}})\n" ++
+      "    == None{} : Maybe&lt;&amp;2, Gen.Registration&gt;}</code></pre>\n" ++
       "<p>Check the proofs from the BWF repository root. Availability is a separate SQL check. Two requests can still race to claim the same username.</p>\n" ++
       "<pre><code data-language=\"shell\">scripts/bwf check --entry examples/canonical/PROOF.bend</code></pre>"}},
     Book.Section{"conflicts", "Database conflicts", Html.Trusted{
@@ -519,7 +519,7 @@ def validation_en() -> Book.Chapter:
       "  ON CONFLICT DO NOTHING\n" ++
       "  RETURNING id\n" ++
       "\"\"\"</code></pre>\n" ++
-      "<p>After <code>Done{None{}}</code>, Journal checks the conflicting field. The action can return <code>Fail{Form.Business{GenApi.RegistrationFieldEmail{},Account.EmailTaken{}}}</code> to reuse the translated 422 response.</p>"}},
+      "<p>After <code>Done{None{}}</code>, Journal checks the conflicting field. The action can return <code>Fail{Form.Business{Gen.RegistrationFieldEmail{},Account.EmailTaken{}}}</code> to reuse the translated 422 response.</p>"}},
     Book.Section{"troubleshooting", "Troubleshooting", Html.Trusted{
       "<h3>400 during a preview</h3>\n" ++
       "<p>Send one nonempty header. Remove unknown or duplicate names and fields outside the selection. Let BSX derive <code>hx-params</code>.</p>\n" ++
@@ -532,7 +532,7 @@ def validation_fr() -> Book.Chapter:
     "Vérifiez un champ, un groupe ou le formulaire entier sur la même route POST. Renvoyez du HTML traduit pendant la saisie et appliquez les mêmes règles avant l’écriture.", [
     Book.Section{"introduction", "Comment Journal vérifie une inscription", Html.Trusted{
       "<p>Quand vous saisissez un nom, htmx envoie ce seul champ à <code>POST /register</code>. Journal vérifie sa longueur puis interroge la base. Le même POST traite le JSON et la soumission finale.</p>\n" ++
-      "<pre><code data-language=\"bend\">def validate(context: Controller.Context, input: GenApi.RegisterInput) -&gt; IO(GenApi.RegisterValidation(Account.BusinessError)):\n  GenApi.fields_Register(~Account.BusinessError,input,Account.username,Account.email,Form.keep(~GenApi.NewPassword,~Empty))</code></pre>\n" ++
+      "<pre><code data-language=\"bend\">def validate(context: Controller.Context, input: Gen.RegisterInput) -&gt; IO(Gen.RegisterValidation(Account.BusinessError)):\n  Gen.fields_Register(~Account.BusinessError,input,Account.username,Account.email,Form.keep(~Gen.NewPassword,~Empty))</code></pre>\n" ++
       "<table class=\"validation-lifecycle\"><thead><tr><th scope=\"col\">Fonction</th><th scope=\"col\">Quand BWF l’appelle</th><th scope=\"col\">Résultat</th></tr></thead><tbody>\n" ++
       "<tr><td><code>validate</code></td><td>Après décodage des champs sélectionnés</td><td>Valeurs vérifiées ou erreurs typées</td></tr>\n" ++
       "<tr><td>Réponse</td><td>Toute vérification pendant la saisie, même en cas d’erreur</td><td>200 · HTML / JSON</td></tr>\n" ++
@@ -583,7 +583,7 @@ def validation_fr() -> Book.Chapter:
       "  do Result&lt;&amp;2,&amp;2,NewPasswordError,NewPassword&gt;:\n" ++
       "    proof : Url.Proof(valid_NewPassword(value)) &lt;- prove_NewPassword(Nat.is_ge(String.length(value), 8n), Nat.is_le(String.length(value), 256n))\n" ++
       "    return NewPassword{value,proof}</code></pre>\n" ++
-      "<p><code>GenApi.refine_NewPassword(raw)</code> renvoie l’erreur typée ou la valeur avec sa preuve. <code>GenApi.make_NewPassword</code> conserve une erreur texte pour les appels existants. Vérifiez à nouveau toute valeur transformée.</p>\n" ++
+      "<p><code>Gen.refine_NewPassword(raw)</code> renvoie l’erreur typée ou la valeur avec sa preuve. <code>Gen.make_NewPassword</code> conserve une erreur texte pour les appels existants. Vérifiez à nouveau toute valeur transformée.</p>\n" ++
       "<pre><code data-language=\"bend\">type RegisterInput is Data:\n" ++
       "  RegisterInput{username: Form.Checked&lt;AccountUsername, AccountUsernameError&gt;,\n" ++
       "    email: Form.Checked&lt;Email, EmailError&gt;,\n" ++
@@ -592,41 +592,41 @@ def validation_fr() -> Book.Chapter:
       "type RegisterValues is Data:\n" ++
       "  RegisterValues{username: List&lt;&amp;2,String&gt;,\n" ++
       "    email: List&lt;&amp;2,String&gt;}</code></pre>\n" ++
-      "<p>Chaque champ vaut <code>Form.Unchecked{}</code>, <code>Form.Invalid{reason}</code> ou <code>Form.Valid{value}</code>. Un champ obligatoire hors sélection reste non vérifié. Seule une saisie complète et valide permet de construire <code>GenApi.Registration</code>.</p>\n" ++
+      "<p>Chaque champ vaut <code>Form.Unchecked{}</code>, <code>Form.Invalid{reason}</code> ou <code>Form.Valid{value}</code>. Un champ obligatoire hors sélection reste non vérifié. Seule une saisie complète et valide permet de construire <code>Gen.Registration</code>.</p>\n" ++
       "<p>Les listes brutes distinguent une valeur absente, vide ou répétée. Un champ marqué <code>writeOnly: true</code> ou <code>format: password</code> devient un <code>Form.Secret</code>. Seul son état de validation atteint la vue.</p>"}},
     Book.Section{"attaching", "Vérifier la même règle avant chaque écriture", Html.Trusted{
       "<p>Définissez <code>validate</code> dans le module POST pour ajouter des règles métier. BWF l’appelle à chaque vérification et soumission. Omettez cette fonction pour utiliser les seuls contrôles OpenAPI.</p>\n" ++
-      "<pre><code data-language=\"bend\">def validate(context: Controller.Context, input: GenApi.RegisterInput) -&gt; IO(GenApi.RegisterValidation(Account.BusinessError)):\n  GenApi.fields_Register(~Account.BusinessError,input,Account.username,Account.email,Form.keep(~GenApi.NewPassword,~Empty))\n\ndef action(context: Controller.Context, account: GenApi.Registration) -&gt; IO(GenApi.RegisterResult(Account.BusinessError)):\n  GenApi.Registration{name,email,password} = account\n  do IO&lt;GenApi.RegisterResult(Account.BusinessError)&gt;:\n    hash : Result&lt;&amp;1,&amp;1,U32 &amp; String,String&gt; &lt;- Auth.hash(GenApi.encode_NewPassword(password))\n    store_account(hash, context, name, email)</code></pre>\n" ++
-      "<p>Journal retire les espaces autour du nom, vérifie à nouveau la longueur et les noms réservés avec <code>GenApi.make_AccountUsername</code> et interroge PostgreSQL. Seule une soumission valide transmet à <code>action</code> la valeur normalisée de type <code>GenApi.Registration</code>.</p>"}},
+      "<pre><code data-language=\"bend\">def validate(context: Controller.Context, input: Gen.RegisterInput) -&gt; IO(Gen.RegisterValidation(Account.BusinessError)):\n  Gen.fields_Register(~Account.BusinessError,input,Account.username,Account.email,Form.keep(~Gen.NewPassword,~Empty))\n\ndef action(context: Controller.Context, account: Gen.Registration) -&gt; IO(Gen.RegisterResult(Account.BusinessError)):\n  Gen.Registration{name,email,password} = account\n  do IO&lt;Gen.RegisterResult(Account.BusinessError)&gt;:\n    hash : Result&lt;&amp;1,&amp;1,U32 &amp; String,String&gt; &lt;- Auth.hash(Gen.encode_NewPassword(password))\n    store_account(hash, context, name, email)</code></pre>\n" ++
+      "<p>Journal retire les espaces autour du nom, vérifie à nouveau la longueur et les noms réservés avec <code>Gen.make_AccountUsername</code> et interroge PostgreSQL. Seule une soumission valide transmet à <code>action</code> la valeur normalisée de type <code>Gen.Registration</code>.</p>"}},
     Book.Section{"messages", "Traduire les erreurs typées", Html.Trusted{
       "<p>Utilisez <code>dispatch_localized</code> pour lire <code>Accept-Language</code> une fois par requête. Le catalogue <code>messages.mf2.json</code> fournit les types de langue et de message. Ajoutez chaque clé dans toutes les langues avec les mêmes arguments typés.</p>\n" ++
       "<pre><code data-language=\"bend\">GenRoutes.dispatch_localized(~Config.field_error, config, request)</code></pre>\n" ++
-      "<pre><code data-language=\"bend\">def username_message(error: Form.Reason&lt;GenApi.AccountUsernameError, Account.UsernameError&gt;) -&gt; GenMessages.Message:\n  match error:\n    case Form.Broken{Form.Missing{}}: GenMessages.RequiredField{}\n    case Form.Broken{Form.Duplicate{}}: GenMessages.DuplicateField{}\n    case Form.Broken{Form.Malformed{}}: GenMessages.UsernameInvalid{}\n    case Form.Broken{Form.Constraint{GenApi.AccountUsernameMalformed{}}}: GenMessages.UsernameInvalid{}\n    case Form.Broken{Form.Constraint{GenApi.AccountUsernameTooShort{n}}}: GenMessages.TooShort{n}\n    case Form.Broken{Form.Constraint{GenApi.AccountUsernameTooLong{n}}}: GenMessages.TooLong{n}\n    case Form.Denied{Account.InvalidName{}}: GenMessages.UsernameInvalid{}\n    case Form.Denied{Account.Taken{}}: GenMessages.UsernameTaken{}\n    case Form.Denied{Account.CannotCheck{}}: GenMessages.CheckFailed{}</code></pre>\n" ++
+      "<pre><code data-language=\"bend\">def username_message(error: Form.Reason&lt;Gen.AccountUsernameError, Account.UsernameError&gt;) -&gt; GenMessages.Message:\n  match error:\n    case Form.Broken{Form.Missing{}}: GenMessages.RequiredField{}\n    case Form.Broken{Form.Duplicate{}}: GenMessages.DuplicateField{}\n    case Form.Broken{Form.Malformed{}}: GenMessages.UsernameInvalid{}\n    case Form.Broken{Form.Constraint{Gen.AccountUsernameMalformed{}}}: GenMessages.UsernameInvalid{}\n    case Form.Broken{Form.Constraint{Gen.AccountUsernameTooShort{n}}}: GenMessages.TooShort{n}\n    case Form.Broken{Form.Constraint{Gen.AccountUsernameTooLong{n}}}: GenMessages.TooLong{n}\n    case Form.Denied{Account.InvalidName{}}: GenMessages.UsernameInvalid{}\n    case Form.Denied{Account.Taken{}}: GenMessages.UsernameTaken{}\n    case Form.Denied{Account.CannotCheck{}}: GenMessages.CheckFailed{}</code></pre>\n" ++
       "<p>Le HTML et le JSON partagent la même correspondance. Un constructeur inconnu, une traduction absente ou un motif oublié font échouer la compilation. Le code JSON reprend la clé du catalogue et reste identique dans toutes les langues.</p>\n" ++
-      "<pre><code data-language=\"bend\">def message(issue: GenApi.RegisterIssue&lt;Account.BusinessError&gt;) -&gt; GenMessages.Message:\n  match issue:\n    case GenApi.RegisterUsernameIssue{reason}: username_message(reason)\n    case GenApi.RegisterEmailIssue{reason}: email_message(reason)\n    case GenApi.RegisterPasswordIssue{reason}: password_message(reason)</code></pre>\n" ++
+      "<pre><code data-language=\"bend\">def message(issue: Gen.RegisterIssue&lt;Account.BusinessError&gt;) -&gt; GenMessages.Message:\n  match issue:\n    case Gen.RegisterUsernameIssue{reason}: username_message(reason)\n    case Gen.RegisterEmailIssue{reason}: email_message(reason)\n    case Gen.RegisterPasswordIssue{reason}: password_message(reason)</code></pre>\n" ++
       "<pre><code data-language=\"json\">{\"valid\":false,\"errors\":[{\"field\":\"username\",\"code\":\"username_taken\",\"message\":\"Ce nom est déjà utilisé\"}]}</code></pre>"}},
     Book.Section{"rendering", "Une vue pour la saisie et les rejets", Html.Trusted{
       "<p>Si le formulaire a besoin du slug de l’article, la vue du module POST peut recevoir le paramètre de chemin typé avant le formulaire. La vue des commentaires reçoit <code>locale</code>, <code>slug</code> et <code>form</code>. En cas de rejet en pleine page, <code>rejected_page</code> recharge l’article autour du formulaire. La validation en cours de saisie et les fragments HTMX évitent cette lecture.</p>\n" ++
-      "<p>Le layout d’inscription ajoute le titre et le lien de connexion aux pages complètes. Le GET démarre avec <code>GenApi.empty_Register(~Account.BusinessError)</code>. BWF réutilise ses fonctions HTML pures avec le formulaire vérifié. La validation ne relance jamais l’action GET.</p>\n" ++
-      "<pre><code data-language=\"bend\">def action(locale: GenMessages.Locale, context: Controller.Context) -&gt; IO(GenApi.AccountPageResponse):\n  do IO&lt;GenApi.AccountPageResponse&gt;:\n    return GenApi.AccountPage200{registration_form(locale, GenApi.empty_Register(~Account.BusinessError))}</code></pre>\n" ++
+      "<p>Le layout d’inscription ajoute le titre et le lien de connexion aux pages complètes. Le GET démarre avec <code>Gen.empty_Register(~Account.BusinessError)</code>. BWF réutilise ses fonctions HTML pures avec le formulaire vérifié. La validation ne relance jamais l’action GET.</p>\n" ++
+      "<pre><code data-language=\"bend\">def action(locale: GenMessages.Locale, context: Controller.Context) -&gt; IO(Gen.AccountPageResponse):\n  do IO&lt;Gen.AccountPageResponse&gt;:\n    return Gen.AccountPage200{registration_form(locale, Gen.empty_Register(~Account.BusinessError))}</code></pre>\n" ++
       "<p>BWF cherche la page locale indiquée par <code>HX-Current-URL</code>, puis le formulaire unique qui cible ce POST, puis le GET du même chemin contenant ce formulaire. Si plusieurs pages restent possibles, la compilation demande un rendu explicite. Une vérification renvoie le formulaire. Une soumission rejetée renvoie la page ou le fragment htmx.</p>"}},
     Book.Section{"theme", "Personnaliser le rendu et l’emplacement", Html.Trusted{
       "<p>Écrivez le HTML dans le module GET. Gardez la cible dans le DOM même sans erreur. BWF restaure les valeurs non sensibles sauf si vous fournissez une valeur explicite. Un champ secret expose uniquement son état.</p>\n" ++
-      "<pre><code data-language=\"bend\">def username_feedback(locale: GenMessages.Locale, status: Form.Status&lt;GenApi.AccountUsernameError, Account.UsernameError&gt;) -&gt; Html.Html:\n  match status:\n    case Form.Unseen{}: &lt;&gt;&lt;/&gt;\n    case Form.Passed{}: &lt;span class=\"text-sm text-muted-foreground\"&gt;{GenMessages.username_available(locale)}&lt;/span&gt;\n    case Form.Failed{reason}:\n      &lt;ui-field-error id=\"error-username\" data-slot=\"field-error\" data-bwf-error-for=\"username\" match=\"true\" role=\"alert\"&gt;\n        &lt;strong&gt;{GenMessages.translate(locale, username_message(reason))}&lt;/strong&gt;\n      &lt;/ui-field-error&gt;</code></pre>"}},
+      "<pre><code data-language=\"bend\">def username_feedback(locale: GenMessages.Locale, status: Form.Status&lt;Gen.AccountUsernameError, Account.UsernameError&gt;) -&gt; Html.Html:\n  match status:\n    case Form.Unseen{}: &lt;&gt;&lt;/&gt;\n    case Form.Passed{}: &lt;span class=\"text-sm text-muted-foreground\"&gt;{GenMessages.username_available(locale)}&lt;/span&gt;\n    case Form.Failed{reason}:\n      &lt;ui-field-error id=\"error-username\" data-slot=\"field-error\" data-bwf-error-for=\"username\" match=\"true\" role=\"alert\"&gt;\n        &lt;strong&gt;{GenMessages.translate(locale, username_message(reason))}&lt;/strong&gt;\n      &lt;/ui-field-error&gt;</code></pre>"}},
     Book.Section{"proofs", "Prouver les conditions de construction d’une inscription", Html.Trusted{
-      "<p>Ces deux lois de Journal couvrent le mot de passe hors sélection et le mot de passe rejeté. Même si le nom et l’adresse sont valides, <code>GenApi.assemble_Register</code> renvoie <code>None{}</code> dans les deux cas.</p>\n" ++
+      "<p>Ces deux lois de Journal couvrent le mot de passe hors sélection et le mot de passe rejeté. Même si le nom et l’adresse sont valides, <code>Gen.assemble_Register</code> renvoie <code>None{}</code> dans les deux cas.</p>\n" ++
       "<pre><code data-language=\"bend\">law unchecked_password_cannot_register:\n" ++
-      "  for name: GenApi.AccountUsername\n" ++
-      "  for email: GenApi.Email\n" ++
-      "  {GenApi.assemble_Register(GenApi.RegisterInput{Form.Valid{name}, Form.Valid{email}, Form.Unchecked{}})\n" ++
-      "    == None{} : Maybe&lt;&amp;2, GenApi.Registration&gt;}\n" ++
+      "  for name: Gen.AccountUsername\n" ++
+      "  for email: Gen.Email\n" ++
+      "  {Gen.assemble_Register(Gen.RegisterInput{Form.Valid{name}, Form.Valid{email}, Form.Unchecked{}})\n" ++
+      "    == None{} : Maybe&lt;&amp;2, Gen.Registration&gt;}\n" ++
       "\n" ++
       "law rejected_password_cannot_register:\n" ++
-      "  for name: GenApi.AccountUsername\n" ++
-      "  for email: GenApi.Email\n" ++
-      "  for reason: Form.Problem&lt;GenApi.NewPasswordError&gt;\n" ++
-      "  {GenApi.assemble_Register(GenApi.RegisterInput{Form.Valid{name}, Form.Valid{email}, Form.Invalid{reason}})\n" ++
-      "    == None{} : Maybe&lt;&amp;2, GenApi.Registration&gt;}</code></pre>\n" ++
+      "  for name: Gen.AccountUsername\n" ++
+      "  for email: Gen.Email\n" ++
+      "  for reason: Form.Problem&lt;Gen.NewPasswordError&gt;\n" ++
+      "  {Gen.assemble_Register(Gen.RegisterInput{Form.Valid{name}, Form.Valid{email}, Form.Invalid{reason}})\n" ++
+      "    == None{} : Maybe&lt;&amp;2, Gen.Registration&gt;}</code></pre>\n" ++
       "<p>Vérifiez les preuves depuis la racine du dépôt BWF. La disponibilité du nom relève d’une vérification SQL distincte. Deux requêtes concurrentes peuvent encore demander le même nom.</p>\n" ++
       "<pre><code data-language=\"shell\">scripts/bwf check --entry examples/canonical/PROOF.bend</code></pre>"}},
     Book.Section{"conflicts", "Conflits d’unicité", Html.Trusted{
@@ -637,7 +637,7 @@ def validation_fr() -> Book.Chapter:
       "  ON CONFLICT DO NOTHING\n" ++
       "  RETURNING id\n" ++
       "\"\"\"</code></pre>\n" ++
-      "<p>Après <code>Done{None{}}</code>, Journal identifie le champ en conflit. L’action peut renvoyer <code>Fail{Form.Business{GenApi.RegistrationFieldEmail{},Account.EmailTaken{}}}</code> pour réutiliser le rendu traduit en 422.</p>"}},
+      "<p>Après <code>Done{None{}}</code>, Journal identifie le champ en conflit. L’action peut renvoyer <code>Fail{Form.Business{Gen.RegistrationFieldEmail{},Account.EmailTaken{}}}</code> pour réutiliser le rendu traduit en 422.</p>"}},
     Book.Section{"troubleshooting", "Dépannage", Html.Trusted{
       "<h3>Erreur 400 pendant la saisie</h3>\n" ++
       "<p>Envoyez un seul en-tête non vide. Retirez les noms inconnus ou répétés et les champs hors sélection. Laissez BSX déduire <code>hx-params</code>.</p>\n" ++

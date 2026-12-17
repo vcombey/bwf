@@ -4,7 +4,7 @@ import bend-web-framework@0.1.2.0/Html.bend as Html
 import bend-web-framework@0.1.2.0/Static.bend as Static
 import bend-web-framework@0.1.2.0/Text.bend as Text
 import bend-web-framework@0.1.2.0/Json.bend as Json
-import ../examples/canonical/Gen/Api.bend as JournalApi
+import ../examples/canonical/Gen.bend as JournalApi
 import ./Browser.bend as Browser
 import ./Guide.openapi.yaml as GuideApi
 
@@ -99,7 +99,7 @@ def demo() -> Html.Html:
         <div class="contract-heading">
           <p class="file-name">routes/articles/post.bend</p>
         </div>
-        <pre tabindex="0" aria-label="Generated Bend type and article controller"><code><span class="code-comment"># Generated from openapi.yaml</span>{"\n"}<span class="code-key">type</span>{" ArticleForm is Data:\n  ArticleForm{\n    "}<span class="contract-token" data-type="form" data-link="title">title</span>{": ArticleFormTitle,\n    "}<span class="contract-token" data-type="form" data-link="description">description</span>{": ArticleFormDescription,\n    "}<span class="contract-token" data-type="form" data-link="body">body</span>{": ArticleFormBody,\n    "}<span class="contract-token" data-type="form" data-link="tags">tags</span>{": Maybe<&2, ArticleFormTags>\n  }\n\n"}<span class="code-key">import</span>{" ../../Gen/Api.bend as GenApi\n"}<span class="code-key">def</span>{" action(\n  context: "}<span class="code-type">Controller.SignedIn</span>{",\n  format: Accept.Representation,\n  input: "}<span class="contract-token contract-input" data-type="request" data-link="request" data-error-label="Controller expects ArticleForm">GenApi.ArticleForm</span>{"\n) -> IO("}<span class="contract-token" data-type="response" data-link="response">GenApi.ArticlePublicationResponse</span>{"):\n  GenApi.ArticleForm{+title, description, body, tags} = input\n  # …"}</code></pre>
+        <pre tabindex="0" aria-label="Generated Bend type and article controller"><code><span class="code-comment"># Generated from openapi.yaml</span>{"\n"}<span class="code-key">type</span>{" ArticleForm is Data:\n  ArticleForm{\n    "}<span class="contract-token" data-type="form" data-link="title">title</span>{": ArticleFormTitle,\n    "}<span class="contract-token" data-type="form" data-link="description">description</span>{": ArticleFormDescription,\n    "}<span class="contract-token" data-type="form" data-link="body">body</span>{": ArticleFormBody,\n    "}<span class="contract-token" data-type="form" data-link="tags">tags</span>{": Maybe<&2, ArticleFormTags>\n  }\n\n"}<span class="code-key">import</span>{" ../../Gen.bend as Gen\n"}<span class="code-key">def</span>{" action(\n  context: "}<span class="code-type">Controller.SignedIn</span>{",\n  format: Accept.Representation,\n  input: "}<span class="contract-token contract-input" data-type="request" data-link="request" data-error-label="Controller expects ArticleForm">Gen.ArticleForm</span>{"\n) -> IO("}<span class="contract-token" data-type="response" data-link="response">Gen.ArticlePublicationResponse</span>{"):\n  Gen.ArticleForm{+title, description, body, tags} = input\n  # …"}</code></pre>
       </div>
       <article class="openapi-box" aria-labelledby="openapi-mcp-title">
         <div class="contract-heading">

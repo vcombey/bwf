@@ -1,6 +1,5 @@
 import Base
-import ../../../Gen/Api.bend as GenApi
-import ../../../Gen/Db.bend as GenDb
+import ../../../Gen.bend as Gen
 
 import bend-web-framework@0.1.2.0/Accept.bend as Accept
 import bend-web-framework@0.1.2.0/Action.bend as Action
@@ -14,7 +13,7 @@ import bend-web-framework@0.1.2.0/Text.bend as Text
 
 import ../../../components/Feed.bend as Feed
 
-def edit_actions(+slug: GenApi.ArticleSlug, owner: Bool) -> Html.Html:
+def edit_actions(+slug: Gen.ArticleSlug, owner: Bool) -> Html.Html:
   match owner:
     case False{}: <></>
     case True{}:
@@ -31,7 +30,7 @@ def edit_actions(+slug: GenApi.ArticleSlug, owner: Bool) -> Html.Html:
         </ui-button>
       </>
 
-def comment_delete(slug: GenApi.ArticleSlug, comment: GenApi.CommentId, owner: Bool) -> Html.Html:
+def comment_delete(slug: Gen.ArticleSlug, comment: Gen.ArticleCommentId, owner: Bool) -> Html.Html:
   match owner:
     case False{}: <></>
     case True{}:
@@ -48,10 +47,10 @@ def comment_delete(slug: GenApi.ArticleSlug, comment: GenApi.CommentId, owner: B
         >Delete comment</button>
       </ui-button>
 
-def render_comments(rows: List<&2, GenApi.Comment>, +slug: GenApi.ArticleSlug) -> Html.Html:
+def render_comments(rows: List<&2, Gen.Comment>, +slug: Gen.ArticleSlug) -> Html.Html:
   match rows:
     case Nil{}: <></>
-    case GenApi.Comment{id, +username, body, published, owner} <> rest:
+    case Gen.Comment{id, +username, body, published, owner} <> rest:
       <>
         <article class="grid gap-2 py-4 wrap-anywhere">
           <section><p class="whitespace-pre-wrap">{body}</p></section>
@@ -68,7 +67,7 @@ def render_comments(rows: List<&2, GenApi.Comment>, +slug: GenApi.ArticleSlug) -
         {render_comments(rest, slug)}
       </>
 
-def comment_submission(slug: GenApi.ArticleSlug, text: String, error: Html.Html) -> Html.Html:
+def comment_submission(slug: Gen.ArticleSlug, text: String, error: Html.Html) -> Html.Html:
   <form
     hx-push-url="false"
     hx-target="this"
@@ -92,15 +91,15 @@ def comment_submission(slug: GenApi.ArticleSlug, text: String, error: Html.Html)
     </section>
   </form>
 
-def comment_form(slug: GenApi.ArticleSlug, signed: Bool, rejected: Maybe<&2, Html.Html>) -> Html.Html:
+def comment_form(slug: Gen.ArticleSlug, signed: Bool, rejected: Maybe<&2, Html.Html>) -> Html.Html:
   match signed rejected:
     case _ Some{form}: form
     case False{} None{}: <p>
       <a href={url("/login")}>Sign in</a> or <a href={url("/register")}>create an account</a> to leave a comment.</p>
     case True{} None{}: comment_submission(slug, "", <></>)
 
-def content(+slug: GenApi.ArticleSlug, article: GenApi.ArticleView, rows: List<&2, GenApi.Comment>, +signed: Bool, rejected: Maybe<&2, Html.Html>) -> Html.Html:
-  GenApi.ArticleView{GenApi.Article{_, +title, +description, body, GenApi.ArticleAuthor{+username, following}, tags, favorites_count, favorited}, published, +owner} = article
+def content(+slug: Gen.ArticleSlug, article: Gen.ArticleView, rows: List<&2, Gen.Comment>, +signed: Bool, rejected: Maybe<&2, Html.Html>) -> Html.Html:
+  Gen.ArticleView{Gen.ArticleDetails{_, +title, +description, body, Gen.ArticleAuthor{+username, following}, tags, favorites_count, favorited}, published, +owner} = article
   <>
     <head>
       <title>{title}</title>
@@ -114,7 +113,7 @@ def content(+slug: GenApi.ArticleSlug, article: GenApi.ArticleView, rows: List<&
           {Feed.author(username)}
           <small class="ms-2">{published}</small>
         </div>
-        {edit_actions(slug, owner)}{Feed.follow_control(username, following, owner, signed)}{Feed.favorite_control(slug, GenApi.encode_ArticleFavoritesCount(favorites_count), favorited, signed)}
+        {edit_actions(slug, owner)}{Feed.follow_control(username, following, owner, signed)}{Feed.favorite_control(slug, Gen.encode_ArticleFavoritesCount(favorites_count), favorited, signed)}
       </div>
     </header>
     <div class="grid max-w-2xl gap-6">
@@ -133,40 +132,41 @@ def content(+slug: GenApi.ArticleSlug, article: GenApi.ArticleView, rows: List<&
     </div>
   </>
 
-def id_text(value: Sql.Id<"articles">) -> String:
+def id_text(value: Gen.ArticleId) -> String:
   Sql.Id{id} = value
   id
 
-def matches_address(address: String, article: GenDb.Article) -> Bool:
-  String.eq(address, GenDb.Article.slug(article))
+def matches_address(address: String, slug: Gen.ArticleSlug) -> Bool:
+  Gen.ArticleSlug{value, _} = slug
+  String.eq(address, value)
 
-def comment_matches(article: Sql.Id<"articles">, row: GenDb.ArticleComment) -> Bool:
+def comment_matches(article: Gen.ArticleId, row: Gen.ArticleComment) -> Bool:
   Sql.Id{id} = article
-  parent = id_text(GenDb.ArticleComment.article_id(row))
+  parent = id_text(Gen.ArticleComment.article_id(row))
   String.eq(id, parent)
 
-def should_refresh(address: String, article: Sql.Id<"articles">,
-  articles: GenDb.change_list(GenDb.table.Article{}), comments: GenDb.change_list(GenDb.table.ArticleComment{}),
-  favorites: GenDb.change_list(GenDb.table.ArticleFavorite{}), users: GenDb.change_list(GenDb.table.User{}),
-  follows: GenDb.change_list(GenDb.table.Follow{})) -> Bool:
+def should_refresh(address: String, article: Gen.ArticleId,
+  articles: Gen.change_list(Gen.table.Article{}), comments: Gen.change_list(Gen.table.ArticleComment{}),
+  favorites: Gen.change_list(Gen.table.ArticleFavorite{}), users: Gen.change_list(Gen.table.User{}),
+  follows: Gen.change_list(Gen.table.Follow{})) -> Bool:
   match favorites users follows:
     case Nil{} Nil{} Nil{}:
-      GenDb.any_change(~GenDb.table.Article{}, ~String, ~matches_address, address, articles) ||
-        GenDb.any_change(~GenDb.table.ArticleComment{}, ~Sql.Id<"articles">, ~comment_matches, article, comments)
+      Gen.any_change(~Gen.table.Article{}, ~String, ~(key => row => matches_address(key, Gen.Article.slug(row))), address, articles) ||
+        Gen.any_change(~Gen.table.ArticleComment{}, ~Gen.ArticleId, ~comment_matches, article, comments)
     case _ _ _: True{}
 
-def article_filter(slug: GenApi.ArticleSlug, article: Sql.Id<"articles">) -> Refresh.Filter:
-  GenApi.ArticleSlug{address, _} = slug
-  GenDb.watch_lists([GenDb.table.Article{}, GenDb.table.ArticleComment{}, GenDb.table.ArticleFavorite{}, GenDb.table.User{}, GenDb.table.Follow{}],
+def article_filter(slug: Gen.ArticleSlug, article: Gen.ArticleId) -> Refresh.Filter:
+  Gen.ArticleSlug{address, _} = slug
+  Gen.watch_lists([Gen.table.Article{}, Gen.table.ArticleComment{}, Gen.table.ArticleFavorite{}, Gen.table.User{}, Gen.table.Follow{}],
     should_refresh(address, article))
 
-def present(format: Accept.Representation, +view: GenApi.ArticleView, +viewer: Maybe<&2, Sql.Id<"users">>, rejected: Maybe<&2, Html.Html>) -> Action.Task<GenApi.ArticlePageResponse<format>, GenApi.ArticlePageResponse<format>>:
+def present(format: Accept.Representation, +view: Gen.ArticleView, +viewer: Maybe<&2, Gen.UserId>, rejected: Maybe<&2, Html.Html>) -> Action.Task<Gen.ArticlePageResponse<format>, Gen.ArticlePageResponse<format>>:
   match format:
     case Accept.Html{}:
-      GenApi.ArticleView{article, _, _} = view
-      GenApi.Article{+slug, _, _, _, _, _, _, _} = article
-      do Action.Task<GenApi.ArticlePageResponse<Accept.Html{}>, GenApi.ArticlePageResponse<Accept.Html{}>>:
-        comments <- sql as GenApi.Comment """
+      Gen.ArticleView{article, _, _} = view
+      Gen.ArticleDetails{+slug, _, _, _, _, _, _, _} = article
+      do Action.Task<Gen.ArticlePageResponse<Accept.Html{}>, Gen.ArticlePageResponse<Accept.Html{}>>:
+        comments <- sql as Gen.Comment """
           SELECT
             c.id,
             u.username,
@@ -179,15 +179,15 @@ def present(format: Accept.Representation, +view: GenApi.ArticleView, +viewer: M
           WHERE a.slug = ${slug}
           ORDER BY c.id DESC
         """
-        return GenApi.ArticlePage200{content(slug, view, comments, Maybe.is_some(&2, Sql.Id<"users">, viewer), rejected)}
+        return Gen.ArticlePage200{content(slug, view, comments, Maybe.is_some(&2, Gen.UserId, viewer), rejected)}
     case Accept.Json{}:
-      GenApi.ArticleView{article, _, _} = view
-      do Action.Task<GenApi.ArticlePageResponse<Accept.Json{}>, GenApi.ArticlePageResponse<Accept.Json{}>>:
-        return GenApi.ArticlePage200{article}
+      Gen.ArticleView{article, _, _} = view
+      do Action.Task<Gen.ArticlePageResponse<Accept.Json{}>, Gen.ArticlePageResponse<Accept.Json{}>>:
+        return Gen.ArticlePage200{article}
 
-def load_view(+viewer: Maybe<&2, Sql.Id<"users">>, format: Accept.Representation, +address: GenApi.ArticleSlug, rejected: Maybe<&2, Html.Html>) -> Action.Task<GenApi.ArticlePageResponse<format>>:
+def load_view(+viewer: Maybe<&2, Gen.UserId>, format: Accept.Representation, +address: Gen.ArticleSlug, rejected: Maybe<&2, Html.Html>) -> Action.Task<Gen.ArticlePageResponse<format>>:
   do Action.Task:
-    view <- sql as GenApi.ArticleView """
+    view <- sql as Gen.ArticleView """
       SELECT
         a.slug AS "article.slug",
         a.title AS "article.title",
@@ -214,8 +214,8 @@ def load_view(+viewer: Maybe<&2, Sql.Id<"users">>, format: Accept.Representation
     """
     present(format, view, viewer, rejected)
 
-def html(viewer: Maybe<&2, Sql.Id<"users">>, +address: GenApi.ArticleSlug) -> Action.Task<GenApi.ArticlePageResponse<Accept.Html{}>>:
-  -R = GenApi.ArticlePageResponse<Accept.Html{}>
+def html(viewer: Maybe<&2, Gen.UserId>, +address: Gen.ArticleSlug) -> Action.Task<Gen.ArticlePageResponse<Accept.Html{}>>:
+  -R = Gen.ArticlePageResponse<Accept.Html{}>
   do Action.Task:
     id <- sql """
       SELECT id
@@ -224,10 +224,10 @@ def html(viewer: Maybe<&2, Sql.Id<"users">>, +address: GenApi.ArticleSlug) -> Ac
     """
     Action.Task{do IO<Result<&1, &1, R, R>>:
       reply : R <- Live.autoRefreshWith(R,
-        article_filter(address, id), GenApi.ArticlePageUnchanged{}, load_view(viewer, Accept.Html{}, address, None{}))
+        article_filter(address, id), Gen.ArticlePageUnchanged{}, load_view(viewer, Accept.Html{}, address, None{}))
       return Done{reply}}
 
-def action(context: Controller.Context, format: Accept.Representation, slug: GenApi.ArticleSlug) -> IO(GenApi.ArticlePageResponse<format>):
+def action(context: Controller.Context, format: Accept.Representation, slug: Gen.ArticleSlug) -> IO(Gen.ArticlePageResponse<format>):
   Controller.Context{_, session} = context
   match format:
     case Accept.Html{}: html(Session.user_id(session), slug)

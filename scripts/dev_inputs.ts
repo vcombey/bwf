@@ -24,7 +24,7 @@ export function resolveTools(root: string, tmp: string) {
   let identity = "";
   try {
     const sources = ["scripts","libs","src/Bwf"].flatMap(dir => files(join(root,dir)))
-      .filter(path => /\.(bend|c|ts|js|json)$/.test(path));
+      .filter(path => /\.(bend|c|ts|js|mjs|json)$/.test(path));
     identity = [...sources,...toolchains(root)].sort().map(stamp).join("\n");
   } catch { /* Untrackable input. Discard previous results. */ }
   if (!identity || tools !== identity) {
@@ -57,7 +57,7 @@ export function run(root: string, args: string[], env = {}) {
 
 // Compare the exact manifest produced by SqlSyntax, including imports. The database
 // owner replaces its private socket directory whenever a migration changes.
-let contracts: { manifest: Buffer, generated: Buffer, forms: Buffer, documents: Map<string,string> } | undefined;
+let contracts: { manifest: Buffer, generated: Buffer, forms: Buffer, documents: Map<string,string>, shared?: Buffer, url: string } | undefined;
 let schema = "";
 let queries = new Map<string, Buffer>();
 let views: { input: Buffer, forms: Buffer, output: Buffer } | undefined;
@@ -78,6 +78,7 @@ function sqlInputs(tmp: string): SqlKey | undefined {
   const views = existsSync(rendered) ? JSON.parse(readFileSync(rendered,"utf8")) : {};
   const generated = contracts ? JSON.parse(contracts.generated.toString()) : {};
   const common = createHash("sha256").update(JSON.stringify(layout));
+  if (contracts?.shared) common.update(contracts.shared);
   const providers = new Map<string,string>();
   const files = new Map<string,string>();
   let models = false;
@@ -170,23 +171,24 @@ export function stage({ root, tmp, api, url }: { root: string, tmp: string, api:
   const identity = resolveTools(root,tmp);
   if (api) {
     const manifest = readFileSync(join(tmp, "contracts"));
-    const hit = contracts?.manifest.equals(manifest);
+    const hit = contracts?.manifest.equals(manifest) && contracts.url === url;
     if (contracts && hit) {
       writeFileSync(join(tmp, "generated"), contracts.generated);
       writeFileSync(join(tmp, "forms"), contracts.forms);
+      if (contracts.shared) writeFileSync(join(tmp,"shared"),contracts.shared);
     } else {
       writeFileSync(join(tmp,"split-document"),"");
-      run(root, ["OpenApi", "--stage", root, tmp]);
+      run(root, ["OpenApi", "--stage", root, tmp],{DATABASE_URL:url});
       const target = join(tmp,"generated");
       const output: Record<string,[string,string]> = JSON.parse(readFileSync(target,"utf8"));
       const documents = new Map<string,string>();
       const typed: Record<string,string> = {};
       for (const [path,[code,document]] of Object.entries(output)) {
-        const name = "BwfDocument_" + digest(path).slice(0,12) + ".bend";
+        const name = (path.endsWith("/Gen.bend") ? "Gen/" : "") + "BwfDocument_" + digest(path).slice(0,12) + ".bend";
         const module = join(dirname(path),name);
         documents.set(module,document);
-        if (path.endsWith("/Gen/Api.bend")) {
-          mkdirSync(dirname(path),{recursive:true});
+        if (path.endsWith("/Gen/Api.bend") || path.endsWith("/Gen.bend")) {
+          mkdirSync(dirname(module),{recursive:true});
           writeFileSync(module,document);
         }
         if (!code.startsWith("import Base\n")) throw Error("Invalid OpenAPI module for " + path);
@@ -194,7 +196,8 @@ export function stage({ root, tmp, api, url }: { root: string, tmp: string, api:
       }
       const generated = Buffer.from(JSON.stringify(typed));
       writeFileSync(target,generated);
-      contracts = { manifest, generated, documents, forms: readFileSync(join(tmp,"forms")) };
+      const shared = existsSync(join(tmp,"shared")) ? readFileSync(join(tmp,"shared")) : undefined;
+      contracts = { manifest, generated, documents, shared, url, forms: readFileSync(join(tmp,"forms")) };
     }
     if (profile) console.error("BWF-CACHE openapi", hit ? "reused" : "generated");
   } else contracts = undefined;
@@ -221,8 +224,11 @@ export function stage({ root, tmp, api, url }: { root: string, tmp: string, api:
   // These modules use only Base. Keep them out of pre-dialect SQL snapshots.
   if (contracts) {
     const {base} = JSON.parse(readFileSync(join(tmp,"plan"),"utf8"));
-    for (const [path,text] of contracts.documents)
-      writeFileSync(join(tmp,"source",relative(base,path)),text,{flag:"wx"});
+    for (const [path,text] of contracts.documents) {
+      const file = join(tmp,"source",relative(base,path));
+      mkdirSync(dirname(file),{recursive:true});
+      writeFileSync(file,text,{flag:"wx"});
+    }
   }
   writeFileSync(join(tmp, "positions"), positions);
   if (hit) {

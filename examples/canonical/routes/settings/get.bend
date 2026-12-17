@@ -1,13 +1,13 @@
 import Base
-import ../../Gen/Api.bend as GenApi
+import ../../Gen.bend as Gen
 
 import bend-web-framework@0.1.2.0/Controller.bend as Controller
 import bend-web-framework@0.1.2.0/Html.bend as Html
 import bend-web-framework@0.1.2.0/Sql.bend as Sql
 import bend-web-framework@0.1.2.0/Text.bend as Text
 
-def settings_page(profile: GenApi.AccountSettings) -> Html.Html:
-  GenApi.AccountSettings{username, email, bio, image} = profile
+def settings_page(profile: Gen.AccountSettings) -> Html.Html:
+  Gen.AccountSettings{Gen.Username{username, _}, email, bio, image} = profile
   <>
     <head><title>Settings</title></head>
     <section class="mx-auto grid w-full max-w-xl gap-4">
@@ -78,15 +78,15 @@ def settings_page(profile: GenApi.AccountSettings) -> Html.Html:
     </section>
   </>
 
-def page(account: Sql.Outcome(Maybe<&2, GenApi.AccountSettings>)) -> GenApi.MemberPageResponse:
+def page(account: Sql.Outcome(Maybe<&2, Gen.AccountSettings>)) -> Gen.MemberPageResponse:
   match account:
-    case Done{Some{profile}}: GenApi.MemberPage200{settings_page(profile)}
-    case _: GenApi.MemberPage500{}
+    case Done{Some{profile}}: Gen.MemberPage200{settings_page(profile)}
+    case _: Gen.MemberPage500{}
 
-def action(context: Controller.SignedIn) -> IO(GenApi.MemberPageResponse):
+def action(context: Controller.SignedIn) -> IO(Gen.MemberPageResponse):
   Controller.SignedIn{_, user, _} = context
-  do IO<GenApi.MemberPageResponse>:
-    profile <- sql as GenApi.AccountSettings """
+  do IO<Gen.MemberPageResponse>:
+    profile <- sql as Gen.AccountSettings """
       SELECT username, email, COALESCE(bio, '') AS bio, COALESCE(image, '') AS image
       FROM users
       WHERE id = ${user}

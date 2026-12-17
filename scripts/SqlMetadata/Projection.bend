@@ -38,12 +38,14 @@ def leaf(label: String, decoder: String, items: Bool) -> Json.Json:
 def child(+kind: String, +source: String, +qualifier: String, +path: String,
           +parents: List<&2, String>, +openapi: Bool) -> Json.Json:
   +adapter = Text.choose(String,String.contains(source,"\ndef from_sql_text_" ++ kind ++ "("),"from_sql_text_","from_sql_integer_") ++ kind
+  Lex.select(Json.Json, openapi && Names.simple_identifier(kind) && String.contains(source,"\ndef db_cell_" ++ kind ++ "("),
+    _ => leaf(path,"",False{}),_ =>
   Lex.select(Json.Json, openapi && Names.simple_identifier(kind) && String.contains(source, "\ndef " ++ adapter ++ "("),
     _ => leaf(path, qualifier ++ adapter, False{}), _ =>
     Lex.select(Json.Json, Names.simple_identifier(kind) &&
       Bool.not(Names.base_name(kind) || List.contains(~String, ~String.eq, parents, kind)),
       _ => nested(find(source, kind), kind, source, qualifier, path, parents, openapi),
-      _ => leaf(path, "", required_elements(kind))))
+      _ => leaf(path, "", required_elements(kind)))))
 
 def nested(record: Json.Json, +kind: String, +source: String, +qualifier: String, +path: String,
            parents: List<&2, String>, openapi: Bool) -> Json.Json:

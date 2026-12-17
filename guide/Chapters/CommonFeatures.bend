@@ -10,42 +10,42 @@ def authentication_en() -> Book.Chapter:
       "<p>BWF provides cryptographic password hashing and session-rotation primitives without imposing a fixed <code>users</code> table schema. Your application defines its own account table, login identifiers (email, username, etc.), and signup policy, while BWF enforces session rotation and authenticated handler signatures at the HTTP boundary.</p>\n" ++
       "<p>Password hashing uses salted <code>scrypt</code> through <code>Auth</code>, and sign-in always rotates both the session token and the CSRF token to prevent session fixation.</p>"}},
     Book.Section{"hashing", "Hashing & Verifying Passwords", Html.Trusted{
-      "<p>Journal calls <code>Auth.hash</code> only in the final registration action. <code>GenApi.encode_NewPassword</code> extracts the checked string. <code>store_account</code> handles the result before insertion.</p>\n" ++
-      "<pre><code data-language=\"bend\">def action(context: Controller.Context, account: GenApi.Registration) -&gt; IO(GenApi.RegisterResult(Error)):\n" ++
-      "  GenApi.Registration{name,email,password} = account\n" ++
-      "  do IO&lt;GenApi.RegisterResult(Error)&gt;:\n" ++
-      "    hash : Result&lt;&amp;1,&amp;1,U32 &amp; String,String&gt; &lt;- Auth.hash(GenApi.encode_NewPassword(password))\n" ++
+      "<p>Journal calls <code>Auth.hash</code> only in the final registration action. <code>Gen.encode_NewPassword</code> extracts the checked string. <code>store_account</code> handles the result before insertion.</p>\n" ++
+      "<pre><code data-language=\"bend\">def action(context: Controller.Context, account: Gen.Registration) -&gt; IO(Gen.RegisterResult(Error)):\n" ++
+      "  Gen.Registration{name,email,password} = account\n" ++
+      "  do IO&lt;Gen.RegisterResult(Error)&gt;:\n" ++
+      "    hash : Result&lt;&amp;1,&amp;1,U32 &amp; String,String&gt; &lt;- Auth.hash(Gen.encode_NewPassword(password))\n" ++
       "    store_account(hash, context, name, email)</code></pre>\n" ++
       "<p>During login, normalize the identifier, fetch the stored verifier with Typed SQL, and verify with <code>Auth.verify</code>:</p>\n" ++
-      "<pre><code data-language=\"bend\">def action(context: Controller.Context, input: GenApi.Credentials) -&gt; IO(GenApi.LoginResponse):\n" ++
-      "  GenApi.Credentials{raw_email, password} = input\n" ++
+      "<pre><code data-language=\"bend\">def action(context: Controller.Context, input: Gen.Credentials) -&gt; IO(Gen.LoginResponse):\n" ++
+      "  Gen.Credentials{raw_email, password} = input\n" ++
       "  email = Validation.normalize_email(raw_email)\n" ++
-      "  do IO&lt;GenApi.LoginResponse&gt;:\n" ++
+      "  do IO&lt;Gen.LoginResponse&gt;:\n" ++
       "    user &lt;- sql \"\"\"\n" ++
       "      SELECT id, password_hash\n" ++
       "      FROM users\n" ++
       "      WHERE email = ${email}\n" ++
       "    \"\"\"\n" ++
       "    match user:\n" ++
-      "      case Fail{_}: return GenApi.Login500{}\n" ++
-      "      case Done{None{}}: return GenApi.Login401{\"Invalid credentials\"}\n" ++
+      "      case Fail{_}: return Gen.Login500{}\n" ++
+      "      case Done{None{}}: return Gen.Login401{\"Invalid credentials\"}\n" ++
       "      case Done{Some{(id, hash)}}:\n" ++
       "        ok : Bool &lt;- Auth.verify(password, hash)\n" ++
       "        authenticated(ok, context, id)</code></pre>"}},
     Book.Section{"signin", "Signing In & Rotating the Session", Html.Trusted{
       "<p>Login and registration routes must declare <code>x-bwf-access: session</code> so the form carries a valid CSRF token before authentication. Once credentials pass, return <code>Contract.SignIn</code> inside a <code>303</code> redirect response:</p>\n" ++
-      "<pre><code data-language=\"bend\">def authenticated(ok: Bool, context: Controller.Context, user: Sql.Id&lt;\"users\"&gt;) -&gt; IO(GenApi.LoginResponse):\n" ++
+      "<pre><code data-language=\"bend\">def authenticated(ok: Bool, context: Controller.Context, user: Sql.Id&lt;\"users\"&gt;) -&gt; IO(Gen.LoginResponse):\n" ++
       "  match ok:\n" ++
       "    case False{}:\n" ++
-      "      do IO&lt;GenApi.LoginResponse&gt;:\n" ++
-      "        return GenApi.Login401{\"Invalid credentials\"}\n" ++
+      "      do IO&lt;Gen.LoginResponse&gt;:\n" ++
+      "        return Gen.Login401{\"Invalid credentials\"}\n" ++
       "    case True{}:\n" ++
-      "      do IO&lt;GenApi.LoginResponse&gt;:\n" ++
-      "        return GenApi.Login303{Contract.SignIn{context, user, GenApi.target_home(None{}, None{}, None{})}}</code></pre>\n" ++
+      "      do IO&lt;Gen.LoginResponse&gt;:\n" ++
+      "        return Gen.Login303{Contract.SignIn{context, user, Gen.target_home(None{}, None{}, None{})}}</code></pre>\n" ++
       "<p><code>Contract.SignIn</code> replaces the anonymous session row in <code>bwf_sessions</code> with a fresh token bound to <code>user</code>, rotates the CSRF token, sets the <code>Set-Cookie</code> header, and redirects the browser to the typed GET target.</p>"}},
     Book.Section{"signout", "Signing Out", Html.Trusted{
       "<p>Declare logout as a <code>POST</code> operation (never <code>GET</code>, so links or prefetches cannot log users out) with <code>x-bwf-access: session</code> or <code>signed-in</code>, and return <code>Contract.SignOut</code>:</p>\n" ++
-      "<pre><code data-language=\"bend\">GenApi.Logout303{Contract.SignOut{context, GenApi.target_home(None{}, None{}, None{})}}</code></pre>\n" ++
+      "<pre><code data-language=\"bend\">Gen.Logout303{Contract.SignOut{context, Gen.target_home(None{}, None{}, None{})}}</code></pre>\n" ++
       "<p><code>Contract.SignOut</code> deletes the server-side session row from <code>bwf_sessions</code> and expires the browser cookie immediately.</p>"}},
     Book.Section{"troubleshooting", "Troubleshooting", Html.Trusted{
       "<h3>User stays logged out right after <code>Contract.SignIn</code></h3>\n" ++
@@ -59,42 +59,42 @@ def authentication_fr() -> Book.Chapter:
       "<p>BWF fournit les primitives cryptographiques de mot de passe et de rotation de session sans imposer un schéma de table <code>users</code> figé. Votre application définit ses tables, ses identifiants de connexion (e-mail, pseudo…) et ses règles d’inscription, tandis que BWF garantit la rotation de session et les signatures des contrôleurs authentifiés.</p>\n" ++
       "<p>Le hachage utilise <code>scrypt</code> salé via <code>Auth</code>, et la connexion remplace toujours le jeton de session ainsi que le jeton CSRF pour empêcher toute fixation de session.</p>"}},
     Book.Section{"hashing", "Hacher et vérifier les mots de passe", Html.Trusted{
-      "<p>Journal appelle <code>Auth.hash</code> uniquement dans l’action finale d’inscription. <code>GenApi.encode_NewPassword</code> extrait la chaîne vérifiée. <code>store_account</code> traite le résultat avant l’insertion.</p>\n" ++
-      "<pre><code data-language=\"bend\">def action(context: Controller.Context, account: GenApi.Registration) -&gt; IO(GenApi.RegisterResult(Error)):\n" ++
-      "  GenApi.Registration{name,email,password} = account\n" ++
-      "  do IO&lt;GenApi.RegisterResult(Error)&gt;:\n" ++
-      "    hash : Result&lt;&amp;1,&amp;1,U32 &amp; String,String&gt; &lt;- Auth.hash(GenApi.encode_NewPassword(password))\n" ++
+      "<p>Journal appelle <code>Auth.hash</code> uniquement dans l’action finale d’inscription. <code>Gen.encode_NewPassword</code> extrait la chaîne vérifiée. <code>store_account</code> traite le résultat avant l’insertion.</p>\n" ++
+      "<pre><code data-language=\"bend\">def action(context: Controller.Context, account: Gen.Registration) -&gt; IO(Gen.RegisterResult(Error)):\n" ++
+      "  Gen.Registration{name,email,password} = account\n" ++
+      "  do IO&lt;Gen.RegisterResult(Error)&gt;:\n" ++
+      "    hash : Result&lt;&amp;1,&amp;1,U32 &amp; String,String&gt; &lt;- Auth.hash(Gen.encode_NewPassword(password))\n" ++
       "    store_account(hash, context, name, email)</code></pre>\n" ++
       "<p>À la connexion, normalisez l’identifiant, lisez l’empreinte avec Typed SQL et comparez-la avec <code>Auth.verify</code> :</p>\n" ++
-      "<pre><code data-language=\"bend\">def action(context: Controller.Context, input: GenApi.Credentials) -&gt; IO(GenApi.LoginResponse):\n" ++
-      "  GenApi.Credentials{raw_email, password} = input\n" ++
+      "<pre><code data-language=\"bend\">def action(context: Controller.Context, input: Gen.Credentials) -&gt; IO(Gen.LoginResponse):\n" ++
+      "  Gen.Credentials{raw_email, password} = input\n" ++
       "  email = Validation.normalize_email(raw_email)\n" ++
-      "  do IO&lt;GenApi.LoginResponse&gt;:\n" ++
+      "  do IO&lt;Gen.LoginResponse&gt;:\n" ++
       "    user &lt;- sql \"\"\"\n" ++
       "      SELECT id, password_hash\n" ++
       "      FROM users\n" ++
       "      WHERE email = ${email}\n" ++
       "    \"\"\"\n" ++
       "    match user:\n" ++
-      "      case Fail{_}: return GenApi.Login500{}\n" ++
-      "      case Done{None{}}: return GenApi.Login401{\"Identifiants invalides\"}\n" ++
+      "      case Fail{_}: return Gen.Login500{}\n" ++
+      "      case Done{None{}}: return Gen.Login401{\"Identifiants invalides\"}\n" ++
       "      case Done{Some{(id, hash)}}:\n" ++
       "        ok : Bool &lt;- Auth.verify(password, hash)\n" ++
       "        authenticated(ok, context, id)</code></pre>"}},
     Book.Section{"signin", "Connexion et rotation de session", Html.Trusted{
       "<p>Les routes de connexion et d’inscription doivent déclarer <code>x-bwf-access: session</code> afin que le formulaire dispose d’un jeton CSRF avant l’authentification. Une fois les identifiants vérifiés, renvoyez <code>Contract.SignIn</code> dans une redirection <code>303</code> :</p>\n" ++
-      "<pre><code data-language=\"bend\">def authenticated(ok: Bool, context: Controller.Context, user: Sql.Id&lt;\"users\"&gt;) -&gt; IO(GenApi.LoginResponse):\n" ++
+      "<pre><code data-language=\"bend\">def authenticated(ok: Bool, context: Controller.Context, user: Sql.Id&lt;\"users\"&gt;) -&gt; IO(Gen.LoginResponse):\n" ++
       "  match ok:\n" ++
       "    case False{}:\n" ++
-      "      do IO&lt;GenApi.LoginResponse&gt;:\n" ++
-      "        return GenApi.Login401{\"Identifiants invalides\"}\n" ++
+      "      do IO&lt;Gen.LoginResponse&gt;:\n" ++
+      "        return Gen.Login401{\"Identifiants invalides\"}\n" ++
       "    case True{}:\n" ++
-      "      do IO&lt;GenApi.LoginResponse&gt;:\n" ++
-      "        return GenApi.Login303{Contract.SignIn{context, user, GenApi.target_home(None{}, None{}, None{})}}</code></pre>\n" ++
+      "      do IO&lt;Gen.LoginResponse&gt;:\n" ++
+      "        return Gen.Login303{Contract.SignIn{context, user, Gen.target_home(None{}, None{}, None{})}}</code></pre>\n" ++
       "<p><code>Contract.SignIn</code> remplace la ligne de session anonyme dans <code>bwf_sessions</code> par un nouveau jeton lié à <code>user</code>, fait tourner le jeton CSRF, envoie l’en-tête <code>Set-Cookie</code> et redirige vers la destination GET typée.</p>"}},
     Book.Section{"signout", "Déconnexion", Html.Trusted{
       "<p>Déclarez la déconnexion en <code>POST</code> (jamais en <code>GET</code>, pour éviter qu’un lien ou un préchargement déconnecte l’utilisateur) avec <code>x-bwf-access: session</code> ou <code>signed-in</code>, puis renvoyez <code>Contract.SignOut</code> :</p>\n" ++
-      "<pre><code data-language=\"bend\">GenApi.Logout303{Contract.SignOut{context, GenApi.target_home(None{}, None{}, None{})}}</code></pre>\n" ++
+      "<pre><code data-language=\"bend\">Gen.Logout303{Contract.SignOut{context, Gen.target_home(None{}, None{}, None{})}}</code></pre>\n" ++
       "<p><code>Contract.SignOut</code> supprime la session serveur dans <code>bwf_sessions</code> et expire immédiatement le cookie navigateur.</p>"}},
     Book.Section{"troubleshooting", "Dépannage", Html.Trusted{
       "<h3>L’utilisateur reste déconnecté juste après <code>Contract.SignIn</code></h3>\n" ++
@@ -116,12 +116,12 @@ def authorization_en() -> Book.Chapter:
       "<p>In Journal, <code>bwf_sessions.user_id</code> references <code>users.id</code>. Both <code>author</code> and <code>Controller.signed_in_user(context)</code> have type <code>Sql.Id&lt;&quot;users&quot;&gt;</code>. Pass the ID directly to TypedSQL.</p>"}},
     Book.Section{"sql-write", "Enforcing Ownership at the SQL Write Boundary", Html.Trusted{
       "<p>The same <code>DELETE</code> checks both the slug and the signed-in author. With no matching row, the action stops at 404. Adding <code>format: Accept.Representation</code> after the context tells BWF to check <code>Accept</code> before the write. If the client accepts neither HTML nor JSON, BWF returns 406 and keeps the article. A successful deletion redirects HTML clients to the feed and returns an empty 204 to JSON clients.</p>\n" ++
-      "<pre><code data-language=\"typedsql\">def deleted(format: Accept.Representation) -&gt; GenApi.ArticleWriteResponse:\n" ++
+      "<pre><code data-language=\"typedsql\">def deleted(format: Accept.Representation) -&gt; Gen.ArticleWriteResponse:\n" ++
       "  match format:\n" ++
-      "    case Accept.Html{}: GenApi.ArticleWrite303{GenApi.redirect_to(GenApi.target_home(None{}, None{}, None{}))}\n" ++
-      "    case Accept.Json{}: GenApi.ArticleWrite204{}\n" ++
+      "    case Accept.Html{}: Gen.ArticleWrite303{Gen.redirect_to(Gen.target_home(None{}, None{}, None{}))}\n" ++
+      "    case Accept.Json{}: Gen.ArticleWrite204{}\n" ++
       "\n" ++
-      "def action(context: Controller.SignedIn, format: Accept.Representation, slug: GenApi.ArticleSlug) -&gt; Action.Task&lt;GenApi.ArticleWriteResponse&gt;:\n" ++
+      "def action(context: Controller.SignedIn, format: Accept.Representation, slug: Gen.ArticleSlug) -&gt; Action.Task&lt;Gen.ArticleWriteResponse&gt;:\n" ++
       "  Controller.SignedIn{_, author, _} = context\n" ++
       "  do Action.Task:\n" ++
       "    _ &lt;- sql \"\"\"\n" ++
@@ -154,12 +154,12 @@ def authorization_fr() -> Book.Chapter:
       "<p>Dans Journal, <code>bwf_sessions.user_id</code> référence <code>users.id</code>. La variable <code>author</code> et le résultat de <code>Controller.signed_in_user(context)</code> ont le type <code>Sql.Id&lt;&quot;users&quot;&gt;</code>. Passez cet identifiant directement à TypedSQL.</p>"}},
     Book.Section{"sql-write", "Appliquer les droits directement dans l’écriture SQL", Html.Trusted{
       "<p>Le <code>DELETE</code> vérifie le slug et l’auteur connecté dans la même requête. Si aucune ligne ne correspond, l’action s’arrête avec une 404. Ajoute <code>format: Accept.Representation</code> après le contexte pour que BWF vérifie <code>Accept</code> avant la suppression. Si le client refuse le HTML et le JSON, BWF renvoie 406 et conserve l’article. En cas de succès, les clients HTML sont redirigés vers l’accueil et les clients JSON reçoivent une réponse 204 vide.</p>\n" ++
-      "<pre><code data-language=\"typedsql\">def deleted(format: Accept.Representation) -&gt; GenApi.ArticleWriteResponse:\n" ++
+      "<pre><code data-language=\"typedsql\">def deleted(format: Accept.Representation) -&gt; Gen.ArticleWriteResponse:\n" ++
       "  match format:\n" ++
-      "    case Accept.Html{}: GenApi.ArticleWrite303{GenApi.redirect_to(GenApi.target_home(None{}, None{}, None{}))}\n" ++
-      "    case Accept.Json{}: GenApi.ArticleWrite204{}\n" ++
+      "    case Accept.Html{}: Gen.ArticleWrite303{Gen.redirect_to(Gen.target_home(None{}, None{}, None{}))}\n" ++
+      "    case Accept.Json{}: Gen.ArticleWrite204{}\n" ++
       "\n" ++
-      "def action(context: Controller.SignedIn, format: Accept.Representation, slug: GenApi.ArticleSlug) -&gt; Action.Task&lt;GenApi.ArticleWriteResponse&gt;:\n" ++
+      "def action(context: Controller.SignedIn, format: Accept.Representation, slug: Gen.ArticleSlug) -&gt; Action.Task&lt;Gen.ArticleWriteResponse&gt;:\n" ++
       "  Controller.SignedIn{_, author, _} = context\n" ++
       "  do Action.Task:\n" ++
       "    _ &lt;- sql \"\"\"\n" ++
@@ -200,19 +200,19 @@ def json_api_en() -> Book.Chapter:
       "<ul>\n" ++
       "<li><strong>Omission vs <code>null</code>:</strong> optional nullable fields preserve the distinction between an omitted key (<code>{}</code>), explicit <code>null</code> (<code>{\"subtitle\": null}</code>), and a string value.</li>\n" ++
       "<li><strong>Exact numbers &amp; enums:</strong> decimal codecs preserve representation without floating-point drift; enum encoders emit original public labels.</li>\n" ++
-      "<li><strong>Response safety:</strong> each response constructor pairs a status code with its exact schema type (e.g. <code>GenApi.ArticlePublication201{GenApi.PublishedArticle{slug}}</code>).</li>\n" ++
+      "<li><strong>Response safety:</strong> each response constructor pairs a status code with its exact schema type (e.g. <code>Gen.ArticlePublication201{Gen.PublishedArticle{slug}}</code>).</li>\n" ++
       "</ul>"}},
     Book.Section{"negotiation", "Content Negotiation (HTML + JSON on One Route)", Html.Trusted{
       "<p>An operation can declare both <code>text/html</code> and <code>application/json</code> responses on the same URL. BWF inspects the <code>Accept</code> header before calling your action, sets <code>Vary: Accept</code>, and passes <code>format: Accept.Representation</code>:</p>\n" ++
-      "<pre><code data-language=\"bend\">def created(format: Accept.Representation, article: GenApi.PublishedArticle) -&gt; GenApi.ArticlePublicationResponse:\n" ++
+      "<pre><code data-language=\"bend\">def created(format: Accept.Representation, article: Gen.PublishedArticle) -&gt; Gen.ArticlePublicationResponse:\n" ++
       "  match format:\n" ++
-      "    case Accept.Json{}: GenApi.ArticlePublication201{article}\n" ++
+      "    case Accept.Json{}: Gen.ArticlePublication201{article}\n" ++
       "    case Accept.Html{}:\n" ++
-      "      GenApi.PublishedArticle{slug} = article\n" ++
-      "      GenApi.ArticlePublication303{Contract.To{GenApi.target_article(slug)}}</code></pre>\n" ++
+      "      Gen.PublishedArticle{slug} = article\n" ++
+      "      Gen.ArticlePublication303{Contract.To{Gen.target_article(slug)}}</code></pre>\n" ++
       "<p>Browsers receive HTML pages and 303 redirects; API clients sending <code>Accept: application/json</code> receive typed JSON.</p>"}},
     Book.Section{"swagger", "Publishing the OpenAPI Document & Swagger UI", Html.Trusted{
-      "<p>Your compiled contract is available at runtime as <code>GenApi.document_json()</code>, so published docs can never drift from the running binary. BWF also ships <code>SwaggerUi</code> to render interactive documentation directly from that contract.</p>"}},
+      "<p>Your compiled contract is available at runtime as <code>Gen.document_json()</code>, so published docs can never drift from the running binary. BWF also ships <code>SwaggerUi</code> to render interactive documentation directly from that contract.</p>"}},
     Book.Section{"mcp", "Exposing Operations as MCP Tools (x-bwf-mcp)", Html.Trusted{
       "<p>Add <code>x-bwf-mcp: true</code> to any OpenAPI operation that declares a JSON success response:</p>\n" ++
       "<pre><code data-language=\"yaml\">paths:\n" ++
@@ -224,7 +224,7 @@ def json_api_en() -> Book.Chapter:
       "      x-bwf-mcp: true</code></pre>\n" ++
       "<p>With <code>x-bwf-mcp: true</code> on at least one operation, the generated router mounts <code>/mcp</code> before the HTTP routes. In <code>main.bend</code>, import <code>./Gen/Routes.bend as GenRoutes</code> and call the same entry point for both.</p>\n" ++
       "<pre><code data-language=\"bend\">GenRoutes.dispatch(config, request)</code></pre>\n" ++
-      "<p>(If you assemble an OpenAPI router manually without <code>import Gen/Routes.bend</code>, prepend <code>GenApi.mount_mcp(~handler) &lt;&gt; GenApi.mount(~handler)</code>.)</p>\n" ++
+      "<p>(If you assemble an OpenAPI router manually without <code>import Gen/Routes.bend</code>, prepend <code>Gen.mount_mcp(~handler) &lt;&gt; Gen.mount(~handler)</code>.)</p>\n" ++
       "<ul>\n" ++
       "<li><strong>Endpoint &amp; protocol:</strong> Streamable HTTP at <code>/mcp</code> (revision <code>2025-06-18</code>).</li>\n" ++
       "<li><strong>Tool mapping:</strong> tool name = <code>operationId</code>; description = <code>summary</code> (falling back to <code>description</code>). Path, query, and header parameters sit at top level in tool arguments; request body lives under <code>arguments.body</code>.</li>\n" ++
@@ -260,19 +260,19 @@ def json_api_fr() -> Book.Chapter:
       "<ul>\n" ++
       "<li><strong>Omission vs <code>null</code> :</strong> un champ facultatif nullable distingue la clé absente (<code>{}</code>), le <code>null</code> explicite (<code>{\"subtitle\": null}</code>) et une valeur présente.</li>\n" ++
       "<li><strong>Nombres exacts et enums :</strong> les décimaux conservent leur représentation exacte sans flottants ; les enums émettent leurs libellés publics d’origine.</li>\n" ++
-      "<li><strong>Sûreté des réponses :</strong> chaque constructeur de réponse lie le code HTTP au type exact du corps (ex. <code>GenApi.ArticlePublication201{GenApi.PublishedArticle{slug}}</code>).</li>\n" ++
+      "<li><strong>Sûreté des réponses :</strong> chaque constructeur de réponse lie le code HTTP au type exact du corps (ex. <code>Gen.ArticlePublication201{Gen.PublishedArticle{slug}}</code>).</li>\n" ++
       "</ul>"}},
     Book.Section{"negotiation", "Négociation de contenu (HTML + JSON sur une route)", Html.Trusted{
       "<p>Une même opération peut déclarer <code>text/html</code> et <code>application/json</code>. BWF lit l’en-tête <code>Accept</code> avant d’appeler l’action, ajoute <code>Vary: Accept</code> et transmet <code>format: Accept.Representation</code> :</p>\n" ++
-      "<pre><code data-language=\"bend\">def created(format: Accept.Representation, article: GenApi.PublishedArticle) -&gt; GenApi.ArticlePublicationResponse:\n" ++
+      "<pre><code data-language=\"bend\">def created(format: Accept.Representation, article: Gen.PublishedArticle) -&gt; Gen.ArticlePublicationResponse:\n" ++
       "  match format:\n" ++
-      "    case Accept.Json{}: GenApi.ArticlePublication201{article}\n" ++
+      "    case Accept.Json{}: Gen.ArticlePublication201{article}\n" ++
       "    case Accept.Html{}:\n" ++
-      "      GenApi.PublishedArticle{slug} = article\n" ++
-      "      GenApi.ArticlePublication303{Contract.To{GenApi.target_article(slug)}}</code></pre>\n" ++
+      "      Gen.PublishedArticle{slug} = article\n" ++
+      "      Gen.ArticlePublication303{Contract.To{Gen.target_article(slug)}}</code></pre>\n" ++
       "<p>Les navigateurs reçoivent des pages HTML et redirections 303 ; les clients API envoyant <code>Accept: application/json</code> reçoivent le JSON typé.</p>"}},
     Book.Section{"swagger", "Publier le contrat OpenAPI et Swagger UI", Html.Trusted{
-      "<p>Le contrat compilé reste accessible à l’exécution via <code>GenApi.document_json()</code>, garantissant que la documentation publiée ne diverge jamais du binaire. BWF inclut aussi <code>SwaggerUi</code> pour afficher la documentation interactive directement depuis ce contrat.</p>"}},
+      "<p>Le contrat compilé reste accessible à l’exécution via <code>Gen.document_json()</code>, garantissant que la documentation publiée ne diverge jamais du binaire. BWF inclut aussi <code>SwaggerUi</code> pour afficher la documentation interactive directement depuis ce contrat.</p>"}},
     Book.Section{"mcp", "Exposer des opérations en outils MCP (x-bwf-mcp)", Html.Trusted{
       "<p>Ajoutez <code>x-bwf-mcp: true</code> à toute opération OpenAPI déclarant un succès JSON :</p>\n" ++
       "<pre><code data-language=\"yaml\">paths:\n" ++
@@ -284,7 +284,7 @@ def json_api_fr() -> Book.Chapter:
       "      x-bwf-mcp: true</code></pre>\n" ++
       "<p>Si au moins une opération porte <code>x-bwf-mcp: true</code>, le routeur généré monte <code>/mcp</code> avant les routes HTTP. Dans <code>main.bend</code>, importez <code>./Gen/Routes.bend as GenRoutes</code> et utilisez le même point d’entrée pour les deux.</p>\n" ++
       "<pre><code data-language=\"bend\">GenRoutes.dispatch(config, request)</code></pre>\n" ++
-      "<p>(Si vous assemblez un routeur OpenAPI manuellement sans <code>import Gen/Routes.bend</code>, utilisez <code>GenApi.mount_mcp(~handler) &lt;&gt; GenApi.mount(~handler)</code>.)</p>\n" ++
+      "<p>(Si vous assemblez un routeur OpenAPI manuellement sans <code>import Gen/Routes.bend</code>, utilisez <code>Gen.mount_mcp(~handler) &lt;&gt; Gen.mount(~handler)</code>.)</p>\n" ++
       "<ul>\n" ++
       "<li><strong>Point d’entrée et protocole :</strong> Streamable HTTP sur <code>/mcp</code> (révision <code>2025-06-18</code>).</li>\n" ++
       "<li><strong>Correspondance :</strong> nom d’outil = <code>operationId</code> ; description = <code>summary</code> (ou <code>description</code>). Les paramètres de chemin, query et en-tête sont au premier niveau ; le corps de requête est sous <code>arguments.body</code>.</li>\n" ++

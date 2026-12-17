@@ -138,7 +138,7 @@ The starter, Journal and generated modules use the same release.
 import Base
 import bend-web-framework@0.1.2.0/Html.bend as Html
 import bend-web-framework@0.1.2.0/Controller.bend as Controller
-import ./Gen/Api.bend as GenApi
+import ./Gen.bend as Gen
 ```
 
 Bend resolves the version, checks the package hash and downloads the modules
@@ -222,22 +222,44 @@ tests/run-bend DevReload --target js --controller --no-typecheck-cache
 ## Generated application modules
 
 ```bend
-import ./Gen/Api.bend as GenApi
+import ./Gen.bend as Gen
 import ./Gen/Routes.bend as GenRoutes
 import ./Gen/Messages.bend as GenMessages
-import ./Gen/Db.bend as GenDb
 ```
 
-These examples use paths relative to `main.bend`. A controller in `routes/register/post.bend` uses `import ../../Gen/Api.bend as GenApi`. The alias is an ordinary Bend identifier. `bwf sync` calculates the path for new controllers.
+These examples use paths relative to `main.bend`. A controller in `routes/register/post.bend` uses `import ../../Gen.bend as Gen`. The alias is an ordinary Bend identifier. `bwf sync` calculates the path for new controllers.
 
-During a build or `bwf check`, Bwf writes the generated modules used by the application into `Gen/`. The inputs are the application contract (`openapi.yaml`, `openapi.yml` or `openapi.json`), controllers, `messages.mf2.json` and the migrated database. Edit those inputs to change the generated code. The existing direct YAML imports and `Db` still work.
+During a build or `bwf check`, Bwf writes the generated modules used by the application to `Gen.bend` and `Gen/`. The inputs are the application contract (`openapi.yaml`, `openapi.yml` or `openapi.json`), controllers, `messages.mf2.json` and the migrated database. Edit those inputs to change the generated code. The existing direct YAML imports still work.
+
+### Sharing a column type
+
+Bwf generates `Gen/Db.openapi.yaml` from the migrated database. Reference
+a column schema in the application contract to share its type with TypedSQL.
+
+```yaml
+components:
+  schemas:
+    CommentId:
+      $ref: './Gen/Db.openapi.yaml#/components/schemas/ArticleCommentId'
+      minimum: 1
+```
+
+The public schema keeps the name `CommentId`. In Bend the path parameter,
+the SQL column and the URL builder all use `Gen.ArticleCommentId`. Bwf
+resolves the reference in the published document. The common constraints
+apply to HTTP input and SQL reads. To narrow an input only, reference the
+local component and add a constraint, as Journal does for `AccountUsername`.
+
+If two definitions would produce the same name, rename the OpenAPI
+component and update its references. Journal uses `Gen.Article` for the
+table and `Gen.ArticleDetails` for the response with a nested author.
 
 ## OpenAPI URL templates in inline HTML
 
 For a second contract, import a local OpenAPI 3.0.x, 3.1.x or 3.2.x YAML or JSON file with a Bend module alias. The Bwf build compiles it in the same staging directory as the views. YAML imports use the native Bend reader and require the libyaml library and development headers.
 
 ```jsx
-import ../../docs/examples/articles.openapi.yaml as GenApi
+import ../../docs/examples/articles.openapi.yaml as Gen
 
 <form method="post" action={url("/articles/{id}?{page}&{order}")}>
   <input name="title" required />
@@ -247,13 +269,13 @@ import ../../docs/examples/articles.openapi.yaml as GenApi
 
 The path selects an operation together with the form method. A link selects GET. Each placeholder refers to a local Bend variable. In the query, `{order}` stands for `order={order}`, and `order={sort_order}` uses a different local name. Optional parameters take `Maybe<&2, T>`; `None{}` omits the pair. Required parameters take `T`. The URL builder percent-encodes values and serializes parameters in declaration order. Missing required keys, duplicate scalar keys, unknown operations and invalid field names in a closed form are build errors. Place GET form query values in named HTML controls because the browser builds the query on submission.
 
-The imported module exposes `route_updateArticle()` for the Bwf router, `url_updateArticle(...)` for callers writing plain Bend, and typed path, query and URL-encoded form decoders. The same module supplies `document_json()` for Swagger UI or a JSON download route. The example uses a nominal `GenApi.ArticleId`, a checked `GenApi.UpdateArticlePage` and an enum `GenApi.ArticleSort`. For dynamic values use `GenApi.make_ArticleId(text)` and `GenApi.make_UpdateArticlePage(number)`, which return a Bend Result. Literal values satisfying a nominal type's constraints can use its constructor with `Unit{}` as proof.
+The imported module exposes `route_updateArticle()` for the Bwf router, `url_updateArticle(...)` for callers writing plain Bend, and typed path, query and URL-encoded form decoders. The same module supplies `document_json()` for Swagger UI or a JSON download route. The example uses a nominal `Gen.ArticleId`, a checked `Gen.UpdateArticlePage` and an enum `Gen.ArticleSort`. For dynamic values use `Gen.make_ArticleId(text)` and `Gen.make_UpdateArticlePage(number)`, which return a Bend Result. Literal values satisfying a nominal type's constraints can use its constructor with `Unit{}` as proof.
 
 The compiler resolves local JSON Pointers and generates URL builders for whole-segment captures, scalar query parameters, repeated form-style query keys and flat URL-encoded forms. The supported refinements include integer bounds, string length, string enums, exclusions and the slug pattern in the example. URL templates target literal form methods and internal anchor hrefs. Closed-form field checks cover visible controls and directly called HTML field components. The body decoder also checks submitted fields at runtime.
 
 Responses are Bend variants keyed by HTTP status and media type. Supported outputs include HTML, text, empty replies, typed 303 redirects to GET operations and JSON. JSON inputs and outputs share component types. A contract can opt into a common reply type for operations with identical responses using `x-bwf-response-type`. For nullability, numbers, dictionaries, unions, format semantics and measured coverage, see [OpenAPI compatibility](openapi-compatibility.md).
 
-Import `./Gen/Routes.bend as GenRoutes` in your entry point to pass `GenRoutes.endpoints()` to `Router.dispatch`. In Journal, pass `GenRoutes.endpoints(locale)` because the [registration view](../examples/canonical/routes/register/get.bend) uses `GenMessages.Locale`. The [entry point](../examples/canonical/main.bend) resolves it once with `I18n.for_request`. Each OpenAPI path and HTTP verb maps to a `.bend` file under `routes/` (one verb per file, using `_param` for path captures, such as `routes/articles/post.bend` or `routes/article/_slug/get.bend`). Its `action` function receives the access context, captures, query record, and body specified by the operation, and any `.bend` file can embed inline HTML directly. `bwf check` rejects missing or orphan verb files under `routes/`. For manual assembly, pass an exhaustive `handler(op: GenApi.Operation) -> GenApi.Handler(op)` to `GenApi.mount(~handler)`. See the [controller walkthrough](controller.md).
+Import `./Gen/Routes.bend as GenRoutes` in your entry point to pass `GenRoutes.endpoints()` to `Router.dispatch`. In Journal, pass `GenRoutes.endpoints(locale)` because the [registration view](../examples/canonical/routes/register/get.bend) uses `GenMessages.Locale`. The [entry point](../examples/canonical/main.bend) resolves it once with `I18n.for_request`. Each OpenAPI path and HTTP verb maps to a `.bend` file under `routes/` (one verb per file, using `_param` for path captures, such as `routes/articles/post.bend` or `routes/article/_slug/get.bend`). Its `action` function receives the access context, captures, query record, and body specified by the operation, and any `.bend` file can embed inline HTML directly. `bwf check` rejects missing or orphan verb files under `routes/`. For manual assembly, pass an exhaustive `handler(op: Gen.Operation) -> Gen.Handler(op)` to `Gen.mount(~handler)`. See the [controller walkthrough](controller.md).
 
 When a static path such as `/articles/new` shares a prefix with `/articles/{id}`, reserve `new` in the ID schema. The router gives the static segment precedence in either binding order.
 
@@ -272,9 +294,9 @@ tests/run-bend OpenApiTests handlers
    Choose its path and set `x-bwf-access` to `public` for unauthenticated access
    or `signed-in` to require a session with a signed-in user.
 2. In your action, import `SwaggerUi` and return
-   `SwaggerUi.view(GenApi.document_json())` as the body of the operation's HTML
+   `SwaggerUi.view(Gen.document_json())` as the body of the operation's HTML
    response. To enable **Try it out** for specific HTTP methods, use
-   `SwaggerUi.view_with_methods(GenApi.document_json(), ["GET"])` with your list.
+   `SwaggerUi.view_with_methods(Gen.document_json(), ["GET"])` with your list.
 3. Run `npm ci` and `scripts/bwf dev`, then open the path you declared.
    In the Journal, visit [`/docs`](http://127.0.0.1:18088/docs) and try
    `GET /healthz`. The response is `200` with body `ok`.
@@ -283,7 +305,7 @@ The Swagger view supplies its own `<html>` root, and Bwf renders it directly
 through the same router as your other pages. It loads its JavaScript and CSS
 from the same origin and embeds the full contract in the HTML response. To
 serve the raw JSON too, declare a separate GET operation that returns
-`GenApi.document_json()` as `application/json` and set its `x-bwf-access` policy.
+`Gen.document_json()` as `application/json` and set its `x-bwf-access` policy.
 
 [Journal contract](../examples/canonical/openapi.yaml) ·
 [Journal entry point](../examples/canonical/main.bend)
@@ -295,11 +317,11 @@ Declare `text/html` and `application/json` under the same status in
 the JSON value. Bwf passes the negotiated format to your action after its
 context. Import `Accept` and match on `Accept.Html{}` or `Accept.Json{}`.
 The return type takes the format as a parameter, for example
-`IO(GenApi.ArticlePageResponse<format>)`.
+`IO(Gen.ArticlePageResponse<format>)`.
 
 Return the status constructor with the body for the selected format. In the
-Journal, `GenApi.ArticlePage200` takes the HTML view in the HTML branch and an
-`GenApi.Article` in the JSON branch. Put the title and other page metadata in
+Journal, `Gen.ArticlePage200` takes the HTML view in the HTML branch and an
+`Gen.ArticleDetails` in the JSON branch. Put the title and other page metadata in
 the view’s `<head>`. You can do work specific to a format inside its branch.
 The Journal loads comments for HTML.
 
@@ -325,9 +347,9 @@ To generate Bend types for component schemas used only by application code,
 list their names in `x-bwf-models` at the top level of the OpenAPI document.
 Bwf also generates their JSON codecs. The Journal uses these types in its
 views and TypedSQL queries. For example, its settings query selects into
-`GenApi.AccountSettings`, and the settings view takes that same record. For the
-nested article model, the queries build a JSONB value and the generated codec
-validates it before the controller passes the typed record to the view.
+`Gen.AccountSettings`, and the settings view takes that same record. For the
+nested article model, TypedSQL maps column aliases such as `"article.author.username"`
+to fields in the nested record.
 
 ## Local databases in this checkout
 
@@ -397,29 +419,29 @@ Add `as RecordName` before the SQL string to construct a Bend record directly.
 The record must be a non-generic `Data` type with one named-field constructor.
 It can be declared in the query's module or imported with an alias.
 
-Import `Gen/Db.bend` to use the table records generated from the migrated build
+Import `Gen.bend` to use the table records generated from the migrated build
 database. For example, in a Journal controller that already imports `Sql`:
 
 ```bend
-import ./Gen/Db.bend as GenDb
+import ./Gen.bend as Gen
 
-def find_article(slug: String) -> IO(Sql.Outcome(Maybe<&2, GenDb.Article>)):
-  sql as GenDb.Article """
+def find_article(slug: Gen.ArticleSlug) -> IO(Sql.Outcome(Maybe<&2, Gen.Article>)):
+  sql as Gen.Article """
     SELECT a.* FROM articles a WHERE a.slug = ${slug}
   """
 ```
 
 The same import works in HTML views and in Bend modules without queries.
 Bwf generates the module once per build that imports it. The generated source
-is also available for inspection in `Gen/Db.bend`. Each table supplies a constructor in
+is also available for inspection in `Gen.bend`. Each table supplies a constructor in
 database column order, with TypedSQL's column types and nullability. PostgreSQL
 expands stars against the build schema, including in `RETURNING *`.
-Use generated readers such as `GenDb.Article.title(article)` in controllers and
+Use generated readers such as `Gen.Article.title(article)` in controllers and
 views to access fields by name across additive migrations.
 
 Table names are singularized and converted to PascalCase. For example,
-`public.article_comments` becomes `GenDb.ArticleComment` and `audit.people`
-becomes `GenDb.AuditPerson`. The module covers ordinary and partitioned tables
+`public.article_comments` becomes `Gen.ArticleComment` and `audit.people`
+becomes `Gen.AuditPerson`. The module covers ordinary and partitioned tables
 in application schemas. Bwf skips views, extension-owned tables, PostgreSQL
 internal schemas and its migration ledger. Colliding model names and unsupported
 column types produce build errors. The database model keeps the original SQL

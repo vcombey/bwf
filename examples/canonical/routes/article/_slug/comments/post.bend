@@ -1,5 +1,5 @@
 import Base
-import ../../../../Gen/Api.bend as GenApi
+import ../../../../Gen.bend as Gen
 import ../../../../Gen/Messages.bend as GenMessages
 
 import bend-web-framework@0.1.2.0/Action.bend as Action
@@ -12,25 +12,25 @@ import bend-web-framework@0.1.2.0/Text.bend as Text
 import ../../../../Model/Article/Draft.bend as Draft
 import ../get.bend as Show
 
-def BusinessError(field: GenApi.CommentFormField) -> Data:
+def BusinessError(field: Gen.CommentFormField) -> Data:
   Draft.Blank
 
-def comment(value: GenApi.CommentFormBody) -> IO(Result<&2, &2, Draft.Blank, GenApi.CommentFormBody>):
-  Draft.trimmed(~GenApi.CommentFormBody, GenApi.make_CommentFormBody(String.trim(GenApi.encode_CommentFormBody(value))))
+def comment(value: Gen.CommentFormBody) -> IO(Result<&2, &2, Draft.Blank, Gen.CommentFormBody>):
+  Draft.trimmed(~Gen.CommentFormBody, Gen.make_CommentFormBody(String.trim(Gen.encode_CommentFormBody(value))))
 
-def validate(context: Controller.SignedIn, slug: GenApi.ArticleSlug, input: GenApi.CommentInput) -> IO(GenApi.CommentValidation(BusinessError)):
-  GenApi.fields_Comment(~BusinessError, input, comment)
+def validate(context: Controller.SignedIn, slug: Gen.ArticleSlug, input: Gen.CommentInput) -> IO(Gen.CommentValidation(BusinessError)):
+  Gen.fields_Comment(~BusinessError, input, comment)
 
-def message(reason: Form.Reason<GenApi.CommentFormBodyError, Draft.Blank>) -> GenMessages.Message:
+def message(reason: Form.Reason<Gen.CommentFormBodyError, Draft.Blank>) -> GenMessages.Message:
   match reason:
     case Form.Broken{Form.Missing{}}: GenMessages.RequiredField{}
     case Form.Broken{Form.Duplicate{}}: GenMessages.DuplicateField{}
     case Form.Broken{Form.Malformed{}}: GenMessages.InvalidValue{}
-    case Form.Broken{Form.Constraint{GenApi.CommentFormBodyTooShort{_}}}: GenMessages.EnterComment{}
-    case Form.Broken{Form.Constraint{GenApi.CommentFormBodyTooLong{n}}}: GenMessages.TooLong{n}
+    case Form.Broken{Form.Constraint{Gen.CommentFormBodyTooShort{_}}}: GenMessages.EnterComment{}
+    case Form.Broken{Form.Constraint{Gen.CommentFormBodyTooLong{n}}}: GenMessages.TooLong{n}
     case Form.Denied{Draft.Blank{}}: GenMessages.EnterComment{}
 
-def feedback(locale: GenMessages.Locale, status: Form.Status<GenApi.CommentFormBodyError, Draft.Blank>) -> Html.Html:
+def feedback(locale: GenMessages.Locale, status: Form.Status<Gen.CommentFormBodyError, Draft.Blank>) -> Html.Html:
   match status:
     case Form.Failed{reason}:
       <span id="error-body" data-bwf-error-for="body" role="alert">
@@ -38,30 +38,30 @@ def feedback(locale: GenMessages.Locale, status: Form.Status<GenApi.CommentFormB
       </span>
     case _: <></>
 
-def editor(locale: GenMessages.Locale, slug: GenApi.ArticleSlug, form: GenApi.CommentView<BusinessError>) -> Html.Html:
-  GenApi.CommentView{+field} = form
-  Show.comment_submission(slug, Form.value(~GenApi.CommentFormBodyError, ~Draft.Blank, field),
-    feedback(locale, Form.status(~GenApi.CommentFormBodyError, ~Draft.Blank, field)))
+def editor(locale: GenMessages.Locale, slug: Gen.ArticleSlug, form: Gen.CommentView<BusinessError>) -> Html.Html:
+  Gen.CommentView{+field} = form
+  Show.comment_submission(slug, Form.value(~Gen.CommentFormBodyError, ~Draft.Blank, field),
+    feedback(locale, Form.status(~Gen.CommentFormBodyError, ~Draft.Blank, field)))
 
-def article_response(response: GenApi.ArticlePageResponse<Accept.Html{}>) -> GenApi.CommentResponse:
+def article_response(response: Gen.ArticlePageResponse<Accept.Html{}>) -> Gen.CommentResponse:
   match response:
-    case GenApi.ArticlePage200{body}: GenApi.Comment422{body}
-    case GenApi.ArticlePage404{}: GenApi.Comment404{}
-    case _: GenApi.Comment500{}
+    case Gen.ArticlePage200{body}: Gen.Comment422{body}
+    case Gen.ArticlePage404{}: Gen.Comment404{}
+    case _: Gen.Comment500{}
 
-def rejected_page(context: Controller.SignedIn, slug: GenApi.ArticleSlug, form: Html.Html) -> IO(GenApi.CommentResponse):
+def rejected_page(context: Controller.SignedIn, slug: Gen.ArticleSlug, form: Html.Html) -> IO(Gen.CommentResponse):
   Controller.SignedIn{_, user, _} = context
-  do IO<GenApi.CommentResponse>:
-    page : GenApi.ArticlePageResponse<Accept.Html{}> <- Show.load_view(Some{user}, Accept.Html{}, slug, Some{form})
+  do IO<Gen.CommentResponse>:
+    page : Gen.ArticlePageResponse<Accept.Html{}> <- Show.load_view(Some{user}, Accept.Html{}, slug, Some{form})
     return article_response(page)
 
-def action(context: Controller.SignedIn, slug: GenApi.ArticleSlug, input: GenApi.CommentForm) -> Action.Task<GenApi.CommentResponse>:
+def action(context: Controller.SignedIn, slug: Gen.ArticleSlug, input: Gen.CommentForm) -> Action.Task<Gen.CommentResponse>:
   Controller.SignedIn{_, author, _} = context
-  GenApi.CommentForm{body} = input
+  Gen.CommentForm{body} = input
   do Action.Task:
     _ <- sql """
       INSERT INTO article_comments (article_id, author_id, body)
       SELECT id, ${author}, ${body} FROM articles WHERE slug = ${slug}
       RETURNING id
     """
-    return GenApi.Comment204{}
+    return Gen.Comment204{}

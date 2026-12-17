@@ -1,5 +1,5 @@
 import Base
-import ../Gen/Api.bend as GenApi
+import ../Gen.bend as Gen
 import ../Gen/Messages.bend as GenMessages
 import bend-web-framework@0.1.2.0/Alert.bend as Alert
 import bend-web-framework@0.1.2.0/AutoRefresh.bend as AutoRefresh

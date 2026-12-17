@@ -141,7 +141,7 @@ def definition(+name: String, +base: String, encode: String, decode: String, +ch
 
 # The generated name also keys the registry that detects conflicting component definitions.
 def generate(+name: String, named: Bool, +kind: String, +base: String, +encoder: String, +decoder: String,
-             +enum: List<&2, String>, +rules: List<&2, D.Rule>) -> Result<&2, &2, String, Json.Json>:
+             +enum: List<&2, String>, +rules: List<&2, D.Rule>, +shared: Bool) -> Result<&2, &2, String, Json.Json>:
   +custom = named || Bool.not(List.is_empty(&2, D.Rule, rules) && List.is_empty(&2, String, enum))
   +checks = D.checks(rules)
   +bounded = String.eq(kind,"string") && Refined.bounded(rules)
@@ -149,8 +149,8 @@ def generate(+name: String, named: Bool, +kind: String, +base: String, +encoder:
   +allowed = filter(enum, kind, base, rules)
   item = Lex.select(Json.Json, List.is_empty(&2, String, enum),
     _ => Json.Str{definition(name, base, encoder, decoder, operands, length_hint(rules),
-      Text.choose(String,String.eq(kind,"string"),"text",Text.choose(String,String.eq(kind,"integer"),"integer",""))) ++
-      sql_parameter(name,kind,base) ++ Lex.select(String,bounded,_ => Refined.source(name,rules),_ => "")},
+      Text.choose(String,shared,"",Text.choose(String,String.eq(kind,"string"),"text",Text.choose(String,String.eq(kind,"integer"),"integer","")))) ++
+      Text.choose(String,shared,"",sql_parameter(name,kind,base)) ++ Lex.select(String,bounded,_ => Refined.source(name,rules),_ => "")},
     _ => Json.Arr{json_strings(allowed)})
   Lex.select(Result<&2, &2, String, Json.Json>, custom,
     _ => D.result(Json.Json, List.is_empty(&2, String, enum) || Bool.not(List.is_empty(&2, String, allowed)),
@@ -158,7 +158,7 @@ def generate(+name: String, named: Bool, +kind: String, +base: String, +encoder:
     _ => Done{Json.Arr{[codec(base, encoder, decoder), Json.Null{}, Json.Null{}]}})
 
 def compile(g: D.Grammar, +name: String, +suggested: String, +named: Bool, +kind: String,
-            +enum: List<&2, String>, segment: Bool, header: Bool) -> Result<&2, &2, String, Json.Json>:
+            +enum: List<&2, String>, segment: Bool, header: Bool, shared: Bool) -> Result<&2, &2, String, Json.Json>:
   D.Grammar{+base, encoder, decoder, +rules} = g
   +h = header && String.eq(kind, "string")
   +s = segment && String.eq(kind, "string") && restricted_segment(rules, enum)
@@ -167,9 +167,9 @@ def compile(g: D.Grammar, +name: String, +suggested: String, +named: Bool, +kind
     Text.choose(List<&2, D.Rule>, s, [D.Segment{}], [])])
   Lex.select(Result<&2, &2, String, Json.Json>, s && Bool.not(List.is_empty(&2, String, enum)),
     _ => Fail{name ++ ": enum includes a value that cannot be an HTTP path segment"},
-    _ => generate(tag, named, kind, base, encoder, decoder, enum, policy))
+    _ => generate(tag, named, kind, base, encoder, decoder, enum, policy, shared))
 
-def build(+spec: Json.Json, +component: String, +suggested: String, segment: Bool, header: Bool) -> Result<&2, &2, String, Json.Json>:
+def build(+spec: Json.Json, +component: String, +suggested: String, segment: Bool, header: Bool, shared: Bool) -> Result<&2, &2, String, Json.Json>:
   +kind = Doc.text(Doc.get(spec, "type"))
   +named = Bool.not(String.is_empty(component))
   +name = Text.choose(String, named, Names.type_name(component), suggested)
@@ -178,7 +178,7 @@ def build(+spec: Json.Json, +component: String, +suggested: String, segment: Boo
     +g : D.Grammar <- D.grammar(D.classify(kind), spec, name)
     _ : Unit <- validate(spec, kind, name)
     enum : List<&2, String> <- values(Json.field(spec, "enum"), kind, name)
-    compile(g, name, suggested, named, kind, enum, segment, header)
+    compile(g, name, suggested, named, kind, enum, segment, header, shared)
 
 def witness(g: D.Grammar, +kind: String, +enum: List<&2, String>, +text: String) -> Bool:
   D.Grammar{base, _, _, rules} = g

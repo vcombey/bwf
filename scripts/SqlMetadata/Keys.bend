@@ -21,7 +21,7 @@ def parameter(catalog: Catalog.Catalog, relation: Tree.Tree, column: String, val
 def operand(+catalog: Catalog.Catalog, +query: Tree.Tree, +value: Tree.Tree, +variable: Tree.Tree) -> List<&2, Text.Field>:
   +relation = Tree.at(Tree.child(query, "rtable"), Tree.string(variable, "varno"))
   Lex.select(List<&2, Text.Field>, Tree.tagged(value, "PARAM") && Tree.tagged(variable, "VAR") &&
-    Tree.member(variable, "varlevelsup", "0") && Tree.member(variable, "vartype", "2950") &&
+    Tree.member(variable, "varlevelsup", "0") &&
     Tree.tagged(relation, "RANGETBLENTRY") && Tree.truth(relation, "relid"),
     _ => parameter(catalog, relation, Tree.string(variable, "varattno"), value), _ => [])
 
@@ -47,7 +47,7 @@ def targets(+catalog: Catalog.Catalog, +query: Tree.Tree, +relation: Tree.Tree, 
     case +target <> rest:
       +value = projected_parameter(query, Tree.without_relabel(Tree.field(target, "expr")))
       +tail = targets(catalog, query, relation, rest)
-      Lex.select(List<&2, Text.Field>, Tree.tagged(value, "PARAM") && Tree.member(value, "paramtype", "2950"),
+      Lex.select(List<&2, Text.Field>, Tree.tagged(value, "PARAM"),
         _ => List.append(&2, Text.Field, parameter(catalog, relation, Tree.string(target, "resno"), value), tail),
         _ => tail)
 

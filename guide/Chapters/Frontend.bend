@@ -25,38 +25,38 @@ def auto_refresh_en() -> Book.Chapter:
       "<li>Wrap the HTML branch of a GET controller in <code>Live.autoRefreshWith</code>:</li>\n" ++
       "</ol>\n" ++
       "<pre><code data-language=\"bend\">import bend-web-framework@0.1.2.0/AutoRefresh.bend as Live\n" ++
-      "import ../../../Gen/Db.bend as GenDb\n" ++
+      "import ../../../Gen.bend as Gen\n" ++
       "\n" ++
       "Live.autoRefreshWith(\n" ++
-      "  GenApi.ArticlePageResponse&lt;Accept.Html{}&gt;,\n" ++
+      "  Gen.ArticlePageResponse&lt;Accept.Html{}&gt;,\n" ++
       "  article_filter(address, id),\n" ++
-      "  GenApi.ArticlePageUnchanged{},\n" ++
+      "  Gen.ArticlePageUnchanged{},\n" ++
       "  load_view(viewer, Accept.Html{}, address, None{}))</code></pre>\n" ++
       "<p>Because Auto Refresh wraps only the HTML branch, your JSON API branch on the same route stays completely unaffected.</p>"}},
-    Book.Section{"filters", "Typed Table Filters (GenDb.watch_lists)", Html.Trusted{
+    Book.Section{"filters", "Typed Table Filters (Gen.watch_lists)", Html.Trusted{
       "<p>Start by watching the relevant tables and returning <code>True{}</code> for every batch:</p>\n" ++
-      "<pre><code data-language=\"bend\">GenDb.watch_lists(\n" ++
-      "  [GenDb.table.Article{}, GenDb.table.ArticleComment{}],\n" ++
+      "<pre><code data-language=\"bend\">Gen.watch_lists(\n" ++
+      "  [Gen.table.Article{}, Gen.table.ArticleComment{}],\n" ++
       "  _ =&gt; _ =&gt; True{})</code></pre>\n" ++
-      "<p>When a table changes frequently and each viewer only sees a narrow slice, narrow the predicate. <code>GenDb.watch_lists</code> passes one typed change list per declared table, in declaration order:</p>\n" ++
-      "<pre><code data-language=\"bend\">def has_insert(comments: GenDb.change_list(GenDb.table.ArticleComment{})) -&gt; Bool:\n" ++
+      "<p>When a table changes frequently and each viewer only sees a narrow slice, narrow the predicate. <code>Gen.watch_lists</code> passes one typed change list per declared table, in declaration order:</p>\n" ++
+      "<pre><code data-language=\"bend\">def has_insert(comments: Gen.change_list(Gen.table.ArticleComment{})) -&gt; Bool:\n" ++
       "  match comments:\n" ++
       "    case Nil{}: False{}\n" ++
       "    case Refresh.Insert{_} &lt;&gt; _: True{}\n" ++
       "    case _ &lt;&gt; rest: has_insert(rest)\n" ++
       "\n" ++
-      "def should_refresh(articles: GenDb.change_list(GenDb.table.Article{}),\n" ++
-      "                   comments: GenDb.change_list(GenDb.table.ArticleComment{})) -&gt; Bool:\n" ++
+      "def should_refresh(articles: Gen.change_list(Gen.table.Article{}),\n" ++
+      "                   comments: Gen.change_list(Gen.table.ArticleComment{})) -&gt; Bool:\n" ++
       "  match articles:\n" ++
       "    case Nil{}: has_insert(comments)\n" ++
       "    case _:     True{}\n" ++
       "\n" ++
       "def filter() -&gt; Refresh.Filter:\n" ++
-      "  GenDb.watch_lists([GenDb.table.Article{}, GenDb.table.ArticleComment{}], should_refresh)</code></pre>\n" ++
+      "  Gen.watch_lists([Gen.table.Article{}, Gen.table.ArticleComment{}], should_refresh)</code></pre>\n" ++
       "<h3>Checking both old and new rows on UPDATE</h3>\n" ++
-      "<p>PostgreSQL captures the new row on <code>INSERT</code>, the old row on <code>DELETE</code>, and both versions (<code>Refresh.Update{old, new}</code>) on <code>UPDATE</code>. Use <code>GenDb.any_change</code> so a row that moves <em>out</em> of a view (e.g. a comment moved from article A to article B) refreshes both A and B while leaving C untouched:</p>\n" ++
-      "<pre><code data-language=\"bend\">GenDb.any_change(~GenDb.table.ArticleComment{}, ~Sql.Id&lt;\"articles\"&gt;, ~comment_matches, article_id, comments)</code></pre>\n" ++
-      "<div class=\"note\"><p>A false negative leaves a reader with stale HTML. When writing custom predicates, always consider rows entering the filter, rows leaving it, and changes affecting totals or sort order. Use <code>GenDb.watch</code> when cross-table ordering within a batch matters.</p></div>"}},
+      "<p>PostgreSQL captures the new row on <code>INSERT</code>, the old row on <code>DELETE</code>, and both versions (<code>Refresh.Update{old, new}</code>) on <code>UPDATE</code>. Use <code>Gen.any_change</code> so a row that moves <em>out</em> of a view (e.g. a comment moved from article A to article B) refreshes both A and B while leaving C untouched:</p>\n" ++
+      "<pre><code data-language=\"bend\">Gen.any_change(~Gen.table.ArticleComment{}, ~Sql.Id&lt;\"articles\"&gt;, ~comment_matches, article_id, comments)</code></pre>\n" ++
+      "<div class=\"note\"><p>A false negative leaves a reader with stale HTML. When writing custom predicates, always consider rows entering the filter, rows leaving it, and changes affecting totals or sort order. Use <code>Gen.watch</code> when cross-table ordering within a batch matters.</p></div>"}},
     Book.Section{"fragments", "Live htmx Fragments", Html.Trusted{
       "<p>A page and its htmx fragments share the single <code>/_bwf/live</code> WebSocket connection per tab, each with its own independent subscription:</p>\n" ++
       "<ul>\n" ++
@@ -102,38 +102,38 @@ def auto_refresh_fr() -> Book.Chapter:
       "<li>Envelopper la branche HTML du contrôleur GET avec <code>Live.autoRefreshWith</code> :</li>\n" ++
       "</ol>\n" ++
       "<pre><code data-language=\"bend\">import bend-web-framework@0.1.2.0/AutoRefresh.bend as Live\n" ++
-      "import ../../../Gen/Db.bend as GenDb\n" ++
+      "import ../../../Gen.bend as Gen\n" ++
       "\n" ++
       "Live.autoRefreshWith(\n" ++
-      "  GenApi.ArticlePageResponse&lt;Accept.Html{}&gt;,\n" ++
+      "  Gen.ArticlePageResponse&lt;Accept.Html{}&gt;,\n" ++
       "  article_filter(address, id),\n" ++
-      "  GenApi.ArticlePageUnchanged{},\n" ++
+      "  Gen.ArticlePageUnchanged{},\n" ++
       "  load_view(viewer, Accept.Html{}, address, None{}))</code></pre>\n" ++
       "<p>Comme seule la branche HTML est enveloppée, la branche JSON d’une même route reste totalement indépendante.</p>"}},
-    Book.Section{"filters", "Filtres typés sur les tables (GenDb.watch_lists)", Html.Trusted{
+    Book.Section{"filters", "Filtres typés sur les tables (Gen.watch_lists)", Html.Trusted{
       "<p>Commencez par déclarer les tables concernées en acceptant chaque lot :</p>\n" ++
-      "<pre><code data-language=\"bend\">GenDb.watch_lists(\n" ++
-      "  [GenDb.table.Article{}, GenDb.table.ArticleComment{}],\n" ++
+      "<pre><code data-language=\"bend\">Gen.watch_lists(\n" ++
+      "  [Gen.table.Article{}, Gen.table.ArticleComment{}],\n" ++
       "  _ =&gt; _ =&gt; True{})</code></pre>\n" ++
-      "<p>Quand une table change souvent et que chaque lecteur n’en voit qu’une fraction, affinez le prédicat. <code>GenDb.watch_lists</code> transmet une liste typée de changements par table, dans l’ordre de déclaration :</p>\n" ++
-      "<pre><code data-language=\"bend\">def has_insert(comments: GenDb.change_list(GenDb.table.ArticleComment{})) -&gt; Bool:\n" ++
+      "<p>Quand une table change souvent et que chaque lecteur n’en voit qu’une fraction, affinez le prédicat. <code>Gen.watch_lists</code> transmet une liste typée de changements par table, dans l’ordre de déclaration :</p>\n" ++
+      "<pre><code data-language=\"bend\">def has_insert(comments: Gen.change_list(Gen.table.ArticleComment{})) -&gt; Bool:\n" ++
       "  match comments:\n" ++
       "    case Nil{}: False{}\n" ++
       "    case Refresh.Insert{_} &lt;&gt; _: True{}\n" ++
       "    case _ &lt;&gt; rest: has_insert(rest)\n" ++
       "\n" ++
-      "def should_refresh(articles: GenDb.change_list(GenDb.table.Article{}),\n" ++
-      "                   comments: GenDb.change_list(GenDb.table.ArticleComment{})) -&gt; Bool:\n" ++
+      "def should_refresh(articles: Gen.change_list(Gen.table.Article{}),\n" ++
+      "                   comments: Gen.change_list(Gen.table.ArticleComment{})) -&gt; Bool:\n" ++
       "  match articles:\n" ++
       "    case Nil{}: has_insert(comments)\n" ++
       "    case _:     True{}\n" ++
       "\n" ++
       "def filter() -&gt; Refresh.Filter:\n" ++
-      "  GenDb.watch_lists([GenDb.table.Article{}, GenDb.table.ArticleComment{}], should_refresh)</code></pre>\n" ++
+      "  Gen.watch_lists([Gen.table.Article{}, Gen.table.ArticleComment{}], should_refresh)</code></pre>\n" ++
       "<h3>Inspecter l’ancienne et la nouvelle ligne sur UPDATE</h3>\n" ++
-      "<p>PostgreSQL fournit la nouvelle ligne sur <code>INSERT</code>, l’ancienne sur <code>DELETE</code> et les deux versions (<code>Refresh.Update{old, new}</code>) sur <code>UPDATE</code>. Utilisez <code>GenDb.any_change</code> afin qu’une ligne qui <em>quitte</em> une vue (ex. un commentaire déplacé de l’article A vers B) rafraîchisse A et B sans toucher C :</p>\n" ++
-      "<pre><code data-language=\"bend\">GenDb.any_change(~GenDb.table.ArticleComment{}, ~Sql.Id&lt;\"articles\"&gt;, ~comment_matches, article_id, comments)</code></pre>\n" ++
-      "<div class=\"note\"><p>Un faux négatif laisse un lecteur avec un HTML périmé. Pensez toujours aux lignes qui entrent dans la sélection, celles qui en sortent et celles qui changent un compteur ou un ordre de tri. Utilisez <code>GenDb.watch</code> si l’ordre inter-tables au sein du lot importe.</p></div>"}},
+      "<p>PostgreSQL fournit la nouvelle ligne sur <code>INSERT</code>, l’ancienne sur <code>DELETE</code> et les deux versions (<code>Refresh.Update{old, new}</code>) sur <code>UPDATE</code>. Utilisez <code>Gen.any_change</code> afin qu’une ligne qui <em>quitte</em> une vue (ex. un commentaire déplacé de l’article A vers B) rafraîchisse A et B sans toucher C :</p>\n" ++
+      "<pre><code data-language=\"bend\">Gen.any_change(~Gen.table.ArticleComment{}, ~Sql.Id&lt;\"articles\"&gt;, ~comment_matches, article_id, comments)</code></pre>\n" ++
+      "<div class=\"note\"><p>Un faux négatif laisse un lecteur avec un HTML périmé. Pensez toujours aux lignes qui entrent dans la sélection, celles qui en sortent et celles qui changent un compteur ou un ordre de tri. Utilisez <code>Gen.watch</code> si l’ordre inter-tables au sein du lot importe.</p></div>"}},
     Book.Section{"fragments", "Fragments htmx en direct", Html.Trusted{
       "<p>Une page et ses fragments htmx partagent l’unique connexion WebSocket <code>/_bwf/live</code> de l’onglet, chacun avec son propre abonnement :</p>\n" ++
       "<ul>\n" ++
@@ -180,11 +180,11 @@ def htmx_en() -> Book.Chapter:
       "      x-bwf-access: visitor\n" ++
       "      x-bwf-response-type: Feed</code></pre>"}},
     Book.Section{"fragments", "Returning Pages vs Fragments", Html.Trusted{
-      "<p>For an ordinary route with <code>x-bwf-htmx: true</code>, BWF passes <code>fragment: Bool</code> to your action and generates both a full-page constructor (<code>GenApi.Feed200</code>) and a fragment constructor (<code>GenApi.Feed200Fragment</code>):</p>\n" ++
-      "<pre><code data-language=\"bend\">def feed_response(fragment: Bool, items: List&lt;&amp;2, GenApi.ArticleSummary&gt;) -&gt; GenApi.FeedResponse:\n" ++
+      "<p>For an ordinary route with <code>x-bwf-htmx: true</code>, BWF passes <code>fragment: Bool</code> to your action and generates both a full-page constructor (<code>Gen.Feed200</code>) and a fragment constructor (<code>Gen.Feed200Fragment</code>):</p>\n" ++
+      "<pre><code data-language=\"bend\">def feed_response(fragment: Bool, items: List&lt;&amp;2, Gen.ArticleSummary&gt;) -&gt; Gen.FeedResponse:\n" ++
       "  match fragment:\n" ++
-      "    case True{}:  GenApi.Feed200Fragment{Feed.list(items)}\n" ++
-      "    case False{}: GenApi.Feed200{home_page(items)}</code></pre>\n" ++
+      "    case True{}:  Gen.Feed200Fragment{Feed.list(items)}\n" ++
+      "    case False{}: Gen.Feed200{home_page(items)}</code></pre>\n" ++
       "<p>BWF computes <code>fragment</code> automatically from htmx request headers:</p>\n" ++
       "<ul>\n" ++
       "<li>Direct visit, browser reload, history restore (<code>HX-History-Restore-Request: true</code>), or a boosted link targeting default <code>body</code> → <code>False{}</code> (full page with layout).</li>\n" ++
@@ -266,11 +266,11 @@ def htmx_fr() -> Book.Chapter:
       "      x-bwf-access: visitor\n" ++
       "      x-bwf-response-type: Feed</code></pre>"}},
     Book.Section{"fragments", "Renvoyer une page complète ou un fragment", Html.Trusted{
-      "<p>Sur une route ordinaire avec <code>x-bwf-htmx: true</code>, BWF transmet <code>fragment: Bool</code> à votre action et génère à la fois le constructeur de page (<code>GenApi.Feed200</code>) et le constructeur de fragment (<code>GenApi.Feed200Fragment</code>) :</p>\n" ++
-      "<pre><code data-language=\"bend\">def feed_response(fragment: Bool, items: List&lt;&amp;2, GenApi.ArticleSummary&gt;) -&gt; GenApi.FeedResponse:\n" ++
+      "<p>Sur une route ordinaire avec <code>x-bwf-htmx: true</code>, BWF transmet <code>fragment: Bool</code> à votre action et génère à la fois le constructeur de page (<code>Gen.Feed200</code>) et le constructeur de fragment (<code>Gen.Feed200Fragment</code>) :</p>\n" ++
+      "<pre><code data-language=\"bend\">def feed_response(fragment: Bool, items: List&lt;&amp;2, Gen.ArticleSummary&gt;) -&gt; Gen.FeedResponse:\n" ++
       "  match fragment:\n" ++
-      "    case True{}:  GenApi.Feed200Fragment{Feed.list(items)}\n" ++
-      "    case False{}: GenApi.Feed200{home_page(items)}</code></pre>\n" ++
+      "    case True{}:  Gen.Feed200Fragment{Feed.list(items)}\n" ++
+      "    case False{}: Gen.Feed200{home_page(items)}</code></pre>\n" ++
       "<p>BWF calcule <code>fragment</code> automatiquement à partir des en-têtes htmx :</p>\n" ++
       "<ul>\n" ++
       "<li>Visite directe, rechargement, restauration d’historique (<code>HX-History-Restore-Request: true</code>) ou lien boosté ciblant <code>body</code> par défaut → <code>False{}</code> (page complète avec layout).</li>\n" ++

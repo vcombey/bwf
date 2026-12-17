@@ -16,6 +16,10 @@ L’association d’une **route** à l’action qui la traite et aux conditions 
 
 Le document qui décrit un ensemble de **routes** d’une application Bwf et précise leurs paramètres, leurs corps de requête et leurs réponses HTTP.
 
+### Identifiant de ressource
+
+Une valeur qui désigne une ressource d’une catégorie précise dans le **contrat OpenAPI**, par exemple un numéro de commentaire ou un slug d’article. Un identifiant peut être une **valeur validée** même si la ressource n’existe plus ou si le demandeur ne peut pas y accéder.
+
 ### Opération exposée en MCP
 
 Une opération du **contrat OpenAPI** que l’application choisit de rendre appelable comme outil MCP. L’outil et la **route** donnent accès à la même action de l’application.
@@ -61,6 +65,14 @@ Une condition du **contrat OpenAPI** que doit respecter la valeur d’un champ, 
 ### Valeur validée
 
 Une valeur dont le type garantit qu’elle respecte les **contraintes de champ** qui lui sont associées. Cette garantie porte sur la valeur exacte qui a été vérifiée.
+
+### Type partagé
+
+Le type commun à une colonne et aux champs du **contrat OpenAPI** qui désignent la même donnée. Il porte les règles communes à ces usages. Une opération peut imposer des **contraintes de champ** supplémentaires.
+
+### Colonne liée
+
+Une colonne de la base explicitement associée à un schéma du **contrat OpenAPI** pour partager le même type. Plusieurs champs du contrat peuvent désigner la même **colonne liée**, comme le numéro d’un commentaire dans son URL et dans sa représentation JSON.
 
 ### Erreur de champ
 
@@ -158,7 +170,7 @@ La période pendant laquelle Bwf suit les modifications d’une application et l
 
 ### Module généré
 
-Un module Bend que Bwf construit à la compilation à partir des sources de l’application. Les imports `Gen/Api.bend`, `Gen/Routes.bend`, `Gen/Messages.bend` et `Gen/Db.bend` donnent accès aux déclarations issues du **contrat OpenAPI**, des **liaisons de route**, du **catalogue de messages** et du schéma de la base migrée.
+Un module Bend que Bwf construit à la compilation à partir des sources de l’application. Le module `Gen.bend` réunit les types du **contrat OpenAPI** et de la base migrée. Les imports `Gen/Routes.bend` et `Gen/Messages.bend` donnent accès aux **liaisons de route** et au **catalogue de messages**.
 
 ### Version servie
 

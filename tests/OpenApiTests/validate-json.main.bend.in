@@ -1,5 +1,5 @@
 import Base
-import ./Gen/Api.bend as GenApi
+import ./Gen.bend as Gen
 import ./Gen/Routes.bend as GenRoutes
 import ./Gen/Messages.bend as GenMessages
 import bend-web-framework@0.1.2.0/Router.bend as Router
@@ -32,7 +32,7 @@ def check_wrapped(response: Http.Response) -> IO(Unit):
 def main() -> IO(Unit):
   do IO<Unit>:
     invalid : Http.Response <- Router.dispatch(~(x => x),
-      GenApi.mount_pages_with(~GenMessages.Locale, ~GenRoutes.handler, ~wrap, GenMessages.Fr{}),
+      Gen.mount_pages_with(~GenMessages.Locale, ~GenRoutes.handler, ~wrap, GenMessages.Fr{}),
       Controller.Config{"","/",False{}},Http.Request{"POST","/save",[],[Text.Field{"content-type","application/json"}],"{\"title\":\"a\"}"})
     check_wrapped(invalid)
     send("{\"title\":\"a\"}",[Text.Field{"bwf-validate","title"}],200,"\"code\":\"invalid_title\"")

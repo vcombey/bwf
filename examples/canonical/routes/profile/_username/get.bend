@@ -1,5 +1,5 @@
 import Base
-import ../../../Gen/Api.bend as GenApi
+import ../../../Gen.bend as Gen
 
 import bend-web-framework@0.1.2.0/Action.bend as Action
 import bend-web-framework@0.1.2.0/AutoRefresh.bend as Live
@@ -18,8 +18,8 @@ def avatar(+image: String) -> Html.Html:
       <img data-slot="avatar-image" src={image} alt="" referrerpolicy="no-referrer" />
     </ui-avatar>, <></>)
 
-def profile_page(+destination: GenApi.Destination, +username: GenApi.Username, profile: GenApi.Profile, rows: List<&2, GenApi.ArticleSummary>, +signed_in: Bool, page: U32) -> Html.Html:
-  GenApi.Profile{name, bio, image, following, owner} = profile
+def profile_page(+destination: Gen.Destination, +username: Gen.Username, profile: Gen.Profile, rows: List<&2, Gen.ArticleSummary>, +signed_in: Bool, page: U32) -> Html.Html:
+  Gen.Profile{Gen.Username{name, _}, bio, image, following, owner} = profile
   <>
     <head><title>Profile • Journal</title></head>
     <header class="grid gap-3 justify-items-start wrap-anywhere">
@@ -37,21 +37,21 @@ def profile_page(+destination: GenApi.Destination, +username: GenApi.Username, p
     {Feed.list(destination, rows, signed_in, page)}
   </>
 
-def feed_destination(favorites: Bool, username: GenApi.Username) -> GenApi.Destination:
+def feed_destination(favorites: Bool, username: Gen.Username) -> Gen.Destination:
   match favorites:
-    case True{}: GenApi.target_profileFavorites(username, None{})
-    case False{}: GenApi.target_profile(username, None{})
+    case True{}: Gen.target_profileFavorites(username, None{})
+    case False{}: Gen.target_profile(username, None{})
 
-def rendered(fragment: Bool, +username: GenApi.Username, items: List<&2, GenApi.ArticleSummary>, profile: GenApi.Profile, viewer: Maybe<&2, Sql.Id<"users">>, favorites: Bool, page: U32) -> GenApi.ProfilePageResponse:
+def rendered(fragment: Bool, +username: Gen.Username, items: List<&2, Gen.ArticleSummary>, profile: Gen.Profile, viewer: Maybe<&2, Gen.UserId>, favorites: Bool, page: U32) -> Gen.ProfilePageResponse:
   match fragment:
-    case True{}: GenApi.ProfilePage200Fragment{Feed.list(feed_destination(favorites, username), items, Maybe.is_some(&2, Sql.Id<"users">, viewer), page)}
-    case False{}: GenApi.ProfilePage200{profile_page(feed_destination(favorites, username), username, profile, items, Maybe.is_some(&2, Sql.Id<"users">, viewer), page)}
+    case True{}: Gen.ProfilePage200Fragment{Feed.list(feed_destination(favorites, username), items, Maybe.is_some(&2, Gen.UserId, viewer), page)}
+    case False{}: Gen.ProfilePage200{profile_page(feed_destination(favorites, username), username, profile, items, Maybe.is_some(&2, Gen.UserId, viewer), page)}
 
-def load(+viewer: Maybe<&2, Sql.Id<"users">>, fragment: Bool, +username: GenApi.Username, number: Maybe<&2, GenApi.PageNumber>, +favorites: Bool) -> Action.Task<GenApi.ProfilePageResponse>:
+def load(+viewer: Maybe<&2, Gen.UserId>, fragment: Bool, +username: Gen.Username, number: Maybe<&2, Gen.PageNumber>, +favorites: Bool) -> Action.Task<Gen.ProfilePageResponse>:
   +page = Feed.page_index(number)
   offset = {Sql.Integer{U32.show(U32.mul(page, 10))} : Sql.Integer}
   do Action.Task:
-    person <- sql as GenApi.Profile """
+    person <- sql as Gen.Profile """
       SELECT
         u.username,
         COALESCE(u.bio, '') AS bio,
@@ -64,7 +64,7 @@ def load(+viewer: Maybe<&2, Sql.Id<"users">>, fragment: Bool, +username: GenApi.
       WHERE u.username = ${username}
       LIMIT 1
     """
-    rows <- sql as GenApi.ArticleSummary """
+    rows <- sql as Gen.ArticleSummary """
       SELECT
         a.slug,
         a.title,
@@ -97,12 +97,12 @@ def load(+viewer: Maybe<&2, Sql.Id<"users">>, fragment: Bool, +username: GenApi.
     """
     return rendered(fragment, username, rows, person, viewer, favorites, page)
 
-def display(context: Controller.Context, fragment: Bool, username: GenApi.Username, number: Maybe<&2, GenApi.PageNumber>, favorites: Bool) -> IO(GenApi.ProfilePageResponse):
+def display(context: Controller.Context, fragment: Bool, username: Gen.Username, number: Maybe<&2, Gen.PageNumber>, favorites: Bool) -> IO(Gen.ProfilePageResponse):
   Controller.Context{_, session} = context
   +viewer = Session.user_id(session)
-  Live.autoRefreshWith(GenApi.ProfilePageResponse, Following.refresh_filter(viewer), GenApi.ProfilePageUnchanged{},
+  Live.autoRefreshWith(Gen.ProfilePageResponse, Following.refresh_filter(viewer), Gen.ProfilePageUnchanged{},
     load(viewer, fragment, username, number, favorites))
 
-def action(context: Controller.Context, fragment: Bool, username: GenApi.Username, query: GenApi.ProfileQuery) -> IO(GenApi.ProfilePageResponse):
-  GenApi.ProfileQuery{number} = query
+def action(context: Controller.Context, fragment: Bool, username: Gen.Username, query: Gen.ProfileQuery) -> IO(Gen.ProfilePageResponse):
+  Gen.ProfileQuery{number} = query
   display(context, fragment, username, number, False{})

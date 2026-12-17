@@ -16,7 +16,7 @@ def qualify_word(+word: String) -> String:
   match word:
     case SCon{+c, _}:
       Text.choose(String, Char.is_upper(c) && Bool.not(String.contains(word, ".")) && Bool.not(builtin_type(word)),
-        "GenApi." ++ word, word)
+        "Gen." ++ word, word)
     case SNil{}: ""
 
 def type_char(+c: Char) -> Bool:
@@ -95,7 +95,7 @@ def skeleton(api: String, +verb: String, +route: String, +raw_sig: String) -> St
   +parts = split_arrows(raw_sig, "", [])
   +params = String.join(format_params(parts, 0n), ", ")
   +ret = qualify_type(unwrap_io(last_part(parts)))
-  +imports = "import Base\nimport " ++ api ++ " as GenApi\n\n" ++
+  +imports = "import Base\nimport " ++ api ++ " as Gen\n\n" ++
     optional_import(raw_sig, "Controller.", "import bend-web-framework@0.1.2.0/Controller.bend as Controller") ++
     optional_import(raw_sig, "Contract.", "import bend-web-framework@0.1.2.0/Contract.bend as Contract") ++
     optional_import(raw_sig, "Form.", "import bend-web-framework@0.1.2.0/Form.bend as Form") ++
@@ -110,9 +110,9 @@ def form_source(types: List<&2,String>, +name: String, api: String, +parameters:
       +ctx = String.trim(context)
       +model = qualify_type(String.trim(body))
       +response = qualify_type(String.trim(reply))
-      "import Base\nimport " ++ api ++ " as GenApi\n\nimport bend-web-framework@0.1.2.0/Controller.bend as Controller\n" ++ Text.choose(String,standalone,"import bend-web-framework@0.1.2.0/Html.bend as Html\n","") ++
+      "import Base\nimport " ++ api ++ " as Gen\n\nimport bend-web-framework@0.1.2.0/Controller.bend as Controller\n" ++ Text.choose(String,standalone,"import bend-web-framework@0.1.2.0/Html.bend as Html\n","") ++
         optional_import(ctx,"Contract.","import bend-web-framework@0.1.2.0/Contract.bend as Contract") ++ "\n" ++
-        Text.choose(String,standalone,"def form_html(form: GenApi." ++ name ++ "View<GenApi.no_" ++ name ++ "_errors>) -> Html.Html:\n  Html.Fragment{[]}\n\n","") ++
+        Text.choose(String,standalone,"def form_html(form: Gen." ++ name ++ "View<Gen.no_" ++ name ++ "_errors>) -> Html.Html:\n  Html.Fragment{[]}\n\n","") ++
         "def action(context: " ++ ctx ++ ", " ++ parameters ++ "input: " ++ model ++ ") -> IO(" ++ response ++ "):\n" ++
         "  IO.die(" ++ response ++ ", 1, \"TODO: implement " ++ name ++ "\")\n"
     case _: ""
@@ -144,7 +144,7 @@ def create_missing(items: List<&2, App.Action>, +dir: String, +lines: List<&2, S
             +raw_sig : String = find_signature(lines, "    case On" ++ name ++ "{}: ")
             +parent : String = Host.parent(full)
             Host.command("mkdir", ["-p", "--", parent])
-            +api : String = Paths.relative(parent,dir ++ "/Gen/Api.bend")
+            +api : String = Paths.relative(parent,dir ++ "/Gen.bend")
             standalone : Bool = Doc.exists(Doc.get(content,"text/html")) && List.is_empty(&2,Text.Field,Controller.page_views(pages,name,route))
             starter : String = Text.choose(String,live,
               form_starter(split_arrows(raw_sig,"",[]),name,api,"",1n,standalone),

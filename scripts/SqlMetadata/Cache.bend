@@ -20,8 +20,8 @@ def mode(value: Emit.Execution) -> String:
 def hints(xs: List<&2,Compile.Hint>) -> List<&2,Json.Json>:
   match xs:
     case Nil{}: []
-    case Compile.Hint{a,b,c,d,u32} <> rest:
-      Json.Arr{[Json.Boolean{a},Json.Boolean{b},Json.Boolean{c},Json.Boolean{d},Json.Boolean{u32}]} <> hints(rest)
+    case Compile.Hint{a,b,c,d,u32,kind} <> rest:
+      Json.Arr{[Json.Boolean{a},Json.Boolean{b},Json.Boolean{c},Json.Boolean{d},Json.Boolean{u32},Json.Str{kind}]} <> hints(rest)
 
 def fields(xs: List<&2,Text.Field>) -> List<&2,Json.Json>:
   match xs:
@@ -39,13 +39,13 @@ def record(value: Maybe<&2,Compile.Record>) -> Json.Json:
     case Some{Compile.Record{name,paths,conversions}}: Json.Arr{[Json.Str{name},Json.Arr{strings(paths)},Json.Arr{fields(conversions)}]}
 
 def key(query: Lower.SourceQuery, version: U32) -> String:
-  Lower.SourceQuery{Lower.Build{suffix,execution,constraints,inputs,projection},sql} = query
+  Lower.SourceQuery{Lower.Build{suffix,execution,constraints,inputs,projection,shared},sql} = query
   JsonIO.encode(Json.Arr{[Json.Str{U32.show(version)},Json.Str{sql},Json.Str{suffix},Json.Str{mode(execution)},
-    Json.Boolean{constraints},Json.Arr{hints(inputs)},record(projection)]})
+    Json.Boolean{constraints},Json.Arr{hints(inputs)},record(projection),shared]})
 
 def file(ctx: Lower.Context, q: Lower.SourceQuery, directory: String) -> String:
   Lower.Context{_,name,_,_,_,_,_,_} = ctx
-  Lower.SourceQuery{Lower.Build{suffix,_,_,_,_},_} = q
+  Lower.SourceQuery{Lower.Build{suffix,_,_,_,_,_},_} = q
   directory ++ "/" ++ name ++ "_" ++ suffix
 
 def decode(result: Result<&2,&2,String,Json.Json>, expected: String) -> Maybe<&2,Emit.Code>:

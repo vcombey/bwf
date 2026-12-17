@@ -90,13 +90,13 @@ def dependencies(+s: O.Server, +app: String) -> IO(Unit):
   +feed = app ++ "/routes/get.bend"
   do IO<Unit>:
     component : String <- Host.read(shared)
-    _ : Nat <- changed(s,Source{shared,component,"There are no articles here yet.","/"},"Feed changed","Feed changed")
+    _ : Nat <- changed(s,Source{shared,component,"id=\"article-feed\"","/"},"id=\"article-feed\" data-changed=\"yes\"","data-changed")
     +doc : String <- Host.read(contract)
     offset : Nat <- log_offset(log)
     start : Nat <- IO.now()
     F.edit(contract,doc,"title: Bwf Journal","title: 42")
     O.diagnostic(s,offset,"info.title",start)
-    verify_page(base,"/","Feed changed")
+    verify_page(base,"/","data-changed")
     # A changed projected record must invalidate the SQL even when no
     # query text changed. The previous valid page remains available.
     before : Nat <- log_offset(log)
@@ -104,10 +104,10 @@ def dependencies(+s: O.Server, +app: String) -> IO(Unit):
     Host.write(contract,Probe.replace(Probe.replace(doc,"published: {type: string, description: Formatted publication date used in the view.","printedAt: {type: string, description: Formatted publication date used in the view."),
       "[article, published, owner]","[article, printedAt, owner]"))
     O.diagnostic(s,before,"missing columns: printedAt",saved)
-    verify_page(base,"/","Feed changed")
+    verify_page(base,"/","data-changed")
     _ : Nat <- changed(s,Source{contract,doc,"title: Bwf Journal","/docs"},"title: Journal updated","Journal updated")
     query : String <- Host.read(feed)
-    _ : Nat <- changed(s,Source{feed,query,"FROM articles CROSS JOIN LATERAL unnest(tags) AS tag","/"},
+    _ : Nat <- changed(s,Source{feed,query,"FROM articles\n          CROSS JOIN LATERAL unnest(tags) AS tag","/"},
       "FROM (VALUES ('newtag'::text), ('other'::text)) AS tags(tag)","newtag")
     IO.print("PASS shared component, invalid contract, projection invalidation, updated document and changed SQL served")
 
@@ -119,7 +119,7 @@ def schema(+s: O.Server, +app: String, action: Source) -> IO(Unit):
     offset : Nat <- log_offset(log)
     query : String <- Host.read(feed)
     start : Nat <- IO.now()
-    F.edit(feed, query, "''::text AS \"article.body\"", "a.reload_body AS \"article.body\"")
+    F.edit(feed, query, "a.description,", "a.reload_body AS description,")
     O.diagnostic(s, offset, "reload_body", start)
     verify_page(base, "/healthz", "ok")
     F.edit(action_file, action_text, health(), "Health200{\"schema ready\"}")

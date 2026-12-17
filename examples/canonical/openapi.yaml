@@ -168,7 +168,7 @@ paths:
             text/html:
               schema: {type: string}
             application/json:
-              schema: {$ref: '#/components/schemas/Article'}
+              schema: {$ref: '#/components/schemas/ArticleDetails'}
         '404': {$ref: '#/components/responses/404'}
         '406':
           description: Neither article representation is acceptable.
@@ -487,7 +487,7 @@ components:
         application/x-www-form-urlencoded:
           schema: {$ref: '#/components/schemas/EmptyForm'}
   schemas:
-    Article:
+    ArticleDetails:
       description: A published Journal article with favorite information for the signed-in reader.
       type: object
       properties:
@@ -535,7 +535,7 @@ components:
       type: object
       properties:
         article:
-          $ref: '#/components/schemas/Article'
+          $ref: '#/components/schemas/ArticleDetails'
           description: Article data shown by the view.
         published: {type: string, description: Formatted publication date used in the view.}
         owner: {type: boolean, description: Whether the view should show article controls for the author.}
@@ -545,7 +545,7 @@ components:
       description: A Journal member's public profile and its relationship to the signed-in reader.
       type: object
       properties:
-        username: {type: string, description: Public username used in the profile URL.}
+        username: {$ref: '#/components/schemas/Username'}
         bio: {type: string, description: Biography shown on the profile page.}
         image: {type: string, description: Profile image URL.}
         following: {type: boolean, description: Whether the signed-in reader follows this member.}
@@ -553,9 +553,8 @@ components:
       required: [username, bio, image, following, owner]
       additionalProperties: false
     CommentId:
-      type: integer
+      $ref: './Gen/Db.openapi.yaml#/components/schemas/ArticleCommentId'
       minimum: 1
-      maximum: 2147483647
       description: Comment identifier used by the delete action.
     Comment:
       description: A comment posted on a Journal article.
@@ -572,7 +571,7 @@ components:
       description: The signed-in member's editable account information.
       type: object
       properties:
-        username: {type: string, description: Public username used in the profile URL.}
+        username: {$ref: '#/components/schemas/Username'}
         email: {type: string, description: Private email address used to sign in.}
         bio: {type: string, description: Biography shown on the public profile.}
         image: {type: string, description: Profile image URL.}
@@ -581,7 +580,7 @@ components:
     ArticleSearch:
       type: object
       properties:
-        authors: {type: array, items: {type: string}}
+        authors: {type: array, items: {$ref: '#/components/schemas/Username'}}
         tags: {type: array, items: {type: string}}
         fromUnix: {type: integer, format: uint32, description: Earliest publication time in Unix seconds (inclusive).}
         untilUnix: {type: integer, format: uint32, description: Latest publication time in Unix seconds (exclusive).}
@@ -589,9 +588,9 @@ components:
     ArticleHit:
       type: object
       properties:
-        slug: {type: string}
+        slug: {$ref: '#/components/schemas/ArticleSlug'}
         title: {type: string}
-        author: {type: string}
+        author: {$ref: '#/components/schemas/Username'}
       required: [slug, title, author]
       additionalProperties: false
     ValidationResult:
@@ -619,14 +618,14 @@ components:
       additionalProperties: false
     ArticleSlug:
       description: Public identifier used in the article URL. The path segments `.` and `..` are reserved.
-      type: string
+      $ref: './Gen/Db.openapi.yaml#/components/schemas/ArticleSlug'
       minLength: 1
       not:
         type: string
         enum: [., ..]
     Username:
       description: Nonempty public account name. The path segments `.` and `..` are reserved.
-      type: string
+      $ref: './Gen/Db.openapi.yaml#/components/schemas/Username'
       minLength: 1
       not:
         type: string
@@ -649,12 +648,8 @@ components:
       additionalProperties: false
       required: [email, password]
     AccountUsername:
-      type: string
-      minLength: 1
+      $ref: '#/components/schemas/Username'
       maxLength: 64
-      not:
-        type: string
-        enum: [., ..]
     Email:
       type: string
       format: email

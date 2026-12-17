@@ -98,6 +98,7 @@ def native(+root: String) -> IO(Unit):
     http(root,"native")
     database()
     Child.run(["python3",test ++ "session_identity.py"])
+    Child.run(["python3",test ++ "shared_types.py"])
     native_suites(root,["TypedSqlChecks","SqlModels"])
     ihp(root,"native")
     C.compile(root,"compile",test ++ "ApplicationPool.bend",out ++ "application-pool","native",False{},False{})

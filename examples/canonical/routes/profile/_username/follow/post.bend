@@ -1,10 +1,10 @@
 import Base
-import ../../../../Gen/Api.bend as GenApi
+import ../../../../Gen.bend as Gen
 
 import bend-web-framework@0.1.2.0/Action.bend as Action
 import bend-web-framework@0.1.2.0/Controller.bend as Controller
 
-def action(context: Controller.SignedIn, username: GenApi.Username) -> Action.Task<GenApi.SocialResponse>:
+def action(context: Controller.SignedIn, username: Gen.Username) -> Action.Task<Gen.SocialResponse>:
   Controller.SignedIn{_, +user, _} = context
   do Action.Task:
     _ <- sql """
@@ -12,4 +12,4 @@ def action(context: Controller.SignedIn, username: GenApi.Username) -> Action.Ta
       SELECT ${user}, id FROM users WHERE username = ${username} AND id <> ${user}
       ON CONFLICT DO NOTHING
     """
-    return GenApi.Social204{}
+    return Gen.Social204{}

@@ -1,5 +1,5 @@
 import Base
-import ../../Gen/Api.bend as GenApi
+import ../../Gen.bend as Gen
 import ../../Gen/Messages.bend as GenMessages
 
 import bend-web-framework@0.1.2.0/Controller.bend as Controller
@@ -9,45 +9,45 @@ import bend-web-framework@0.1.2.0/Text.bend as Text
 
 import ../../Model/Account/Registration.bend as Account
 
-def username_message(error: Form.Reason<GenApi.AccountUsernameError, Account.UsernameError>) -> GenMessages.Message:
+def username_message(error: Form.Reason<Gen.AccountUsernameError, Account.UsernameError>) -> GenMessages.Message:
   match error:
     case Form.Broken{Form.Missing{}}: GenMessages.RequiredField{}
     case Form.Broken{Form.Duplicate{}}: GenMessages.DuplicateField{}
     case Form.Broken{Form.Malformed{}}: GenMessages.UsernameInvalid{}
-    case Form.Broken{Form.Constraint{GenApi.AccountUsernameMalformed{}}}: GenMessages.UsernameInvalid{}
-    case Form.Broken{Form.Constraint{GenApi.AccountUsernameTooShort{n}}}: GenMessages.TooShort{n}
-    case Form.Broken{Form.Constraint{GenApi.AccountUsernameTooLong{n}}}: GenMessages.TooLong{n}
+    case Form.Broken{Form.Constraint{Gen.AccountUsernameMalformed{}}}: GenMessages.UsernameInvalid{}
+    case Form.Broken{Form.Constraint{Gen.AccountUsernameTooShort{n}}}: GenMessages.TooShort{n}
+    case Form.Broken{Form.Constraint{Gen.AccountUsernameTooLong{n}}}: GenMessages.TooLong{n}
     case Form.Denied{Account.InvalidName{}}: GenMessages.UsernameInvalid{}
     case Form.Denied{Account.Taken{}}: GenMessages.UsernameTaken{}
     case Form.Denied{Account.CannotCheck{}}: GenMessages.CheckFailed{}
 
-def email_message(error: Form.Reason<GenApi.EmailError, Account.EmailError>) -> GenMessages.Message:
+def email_message(error: Form.Reason<Gen.EmailError, Account.EmailError>) -> GenMessages.Message:
   match error:
     case Form.Broken{Form.Missing{}}: GenMessages.RequiredField{}
     case Form.Broken{Form.Duplicate{}}: GenMessages.DuplicateField{}
     case Form.Broken{Form.Malformed{}}: GenMessages.EmailInvalid{}
-    case Form.Broken{Form.Constraint{GenApi.EmailMalformed{}}}: GenMessages.EmailInvalid{}
-    case Form.Broken{Form.Constraint{GenApi.EmailTooShort{n}}}: GenMessages.TooShort{n}
-    case Form.Broken{Form.Constraint{GenApi.EmailTooLong{n}}}: GenMessages.TooLong{n}
+    case Form.Broken{Form.Constraint{Gen.EmailMalformed{}}}: GenMessages.EmailInvalid{}
+    case Form.Broken{Form.Constraint{Gen.EmailTooShort{n}}}: GenMessages.TooShort{n}
+    case Form.Broken{Form.Constraint{Gen.EmailTooLong{n}}}: GenMessages.TooLong{n}
     case Form.Denied{Account.InvalidEmail{}}: GenMessages.EmailInvalid{}
     case Form.Denied{Account.EmailTaken{}}: GenMessages.EmailTaken{}
 
-def password_message(error: Form.Reason<GenApi.NewPasswordError, Empty>) -> GenMessages.Message:
+def password_message(error: Form.Reason<Gen.NewPasswordError, Empty>) -> GenMessages.Message:
   match error:
     case Form.Broken{Form.Missing{}}: GenMessages.RequiredField{}
     case Form.Broken{Form.Duplicate{}}: GenMessages.DuplicateField{}
     case Form.Broken{Form.Malformed{}}: GenMessages.InvalidValue{}
-    case Form.Broken{Form.Constraint{GenApi.NewPasswordTooShort{n}}}: GenMessages.TooShort{n}
-    case Form.Broken{Form.Constraint{GenApi.NewPasswordTooLong{n}}}: GenMessages.TooLong{n}
+    case Form.Broken{Form.Constraint{Gen.NewPasswordTooShort{n}}}: GenMessages.TooShort{n}
+    case Form.Broken{Form.Constraint{Gen.NewPasswordTooLong{n}}}: GenMessages.TooLong{n}
     case Form.Denied{never}: Empty.absurd(GenMessages.Message, never)
 
-def message(issue: GenApi.RegisterIssue<Account.BusinessError>) -> GenMessages.Message:
+def message(issue: Gen.RegisterIssue<Account.BusinessError>) -> GenMessages.Message:
   match issue:
-    case GenApi.RegisterUsernameIssue{reason}: username_message(reason)
-    case GenApi.RegisterEmailIssue{reason}: email_message(reason)
-    case GenApi.RegisterPasswordIssue{reason}: password_message(reason)
+    case Gen.RegisterUsernameIssue{reason}: username_message(reason)
+    case Gen.RegisterEmailIssue{reason}: email_message(reason)
+    case Gen.RegisterPasswordIssue{reason}: password_message(reason)
 
-def username_feedback(locale: GenMessages.Locale, status: Form.Status<GenApi.AccountUsernameError, Account.UsernameError>) -> Html.Html:
+def username_feedback(locale: GenMessages.Locale, status: Form.Status<Gen.AccountUsernameError, Account.UsernameError>) -> Html.Html:
   match status:
     case Form.Unseen{}: <></>
     case Form.Passed{}: <span class="text-sm text-muted-foreground">{GenMessages.username_available(locale)}</span>
@@ -62,7 +62,7 @@ def username_feedback(locale: GenMessages.Locale, status: Form.Status<GenApi.Acc
         <strong>{GenMessages.translate(locale, username_message(reason))}</strong>
       </ui-field-error>
 
-def email_feedback(locale: GenMessages.Locale, status: Form.Status<GenApi.EmailError, Account.EmailError>) -> Html.Html:
+def email_feedback(locale: GenMessages.Locale, status: Form.Status<Gen.EmailError, Account.EmailError>) -> Html.Html:
   match status:
     case Form.Unseen{}: <></>
     case Form.Passed{}: <></>
@@ -77,7 +77,7 @@ def email_feedback(locale: GenMessages.Locale, status: Form.Status<GenApi.EmailE
         {GenMessages.translate(locale, email_message(reason))}
       </ui-field-error>
 
-def password_feedback(locale: GenMessages.Locale, status: Form.Status<GenApi.NewPasswordError, Empty>) -> Html.Html:
+def password_feedback(locale: GenMessages.Locale, status: Form.Status<Gen.NewPasswordError, Empty>) -> Html.Html:
   match status:
     case Form.Unseen{}: <></>
     case Form.Passed{}: <></>
@@ -92,8 +92,8 @@ def password_feedback(locale: GenMessages.Locale, status: Form.Status<GenApi.New
         {GenMessages.translate(locale, password_message(reason))}
       </ui-field-error>
 
-def registration_form(+locale: GenMessages.Locale, form: GenApi.RegisterView<Account.BusinessError>) -> Html.Html:
-  GenApi.RegisterView{Form.Field{_, username}, Form.Field{_, email}, Form.Secret{password}} = form
+def registration_form(+locale: GenMessages.Locale, form: Gen.RegisterView<Account.BusinessError>) -> Html.Html:
+  Gen.RegisterView{Form.Field{_, username}, Form.Field{_, email}, Form.Secret{password}} = form
   <form data-bwf-form-error="journal-form-error" action={url("/register")} method="post">
     <section class="grid gap-4">
       <ui-field data-slot="field">
@@ -171,6 +171,6 @@ def registration_form(+locale: GenMessages.Locale, form: GenApi.RegisterView<Acc
     </section>
   </form>
 
-def action(locale: GenMessages.Locale, context: Controller.Context) -> IO(GenApi.AccountPageResponse):
-  do IO<GenApi.AccountPageResponse>:
-    return GenApi.AccountPage200{registration_form(locale, GenApi.empty_Register(~Account.BusinessError))}
+def action(locale: GenMessages.Locale, context: Controller.Context) -> IO(Gen.AccountPageResponse):
+  do IO<Gen.AccountPageResponse>:
+    return Gen.AccountPage200{registration_form(locale, Gen.empty_Register(~Account.BusinessError))}

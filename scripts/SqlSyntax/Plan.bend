@@ -90,22 +90,24 @@ def session_import(paths: List<&2,String>) -> Bool:
 
 # A controller can read its session without containing a single SQL block.
 # Only consult PostgreSQL for such entries when the application has migrations.
-def sessions(nodes: List<&2,G.Node>) -> Bool:
+def sessions(+migrations: String, nodes: List<&2,G.Node>) -> Bool:
   match nodes:
     case Nil{}: False{}
-    case G.Node{_,_,_,_,G.Imports{_,aliases}} <> rest:
-      session_import(Views.imports(aliases)) || sessions(rest)
+    case G.Node{+path,_,_,_,G.Imports{_,aliases}} <> rest:
+      (String.ends_with(path,"/Gen.bend") && (String.eq(migrations,Host.parent(path) ++ "/Migrations") ||
+        String.eq(migrations,Host.parent(path) ++ "/Application/Migrations"))) ||
+        session_import(Views.imports(aliases)) || sessions(migrations,rest)
 
 def sql_file(name: String) -> Bool:
   String.ends_with(name,".sql")
 
 def database(+root: String, +nodes: List<&2,G.Node>, features: Uses) -> IO(Uses):
   Uses{+db,+api,+generated} = features
-  Lex.select(IO(Uses), db || Bool.not(sessions(nodes)), _ => do IO<Uses>: return Uses{db,api,generated}, _ =>
+  Lex.select(IO(Uses), db, _ => do IO<Uses>: return Uses{db,api,generated}, _ =>
     do IO<Uses>:
-      dir : String <- Project.migrations(root)
+      +dir : String <- Project.migrations(root)
       entries : List<&2,String> <- Host.directory_names(dir)
-      return Uses{List.any(~&2,~String,~sql_file,entries),api,generated})
+      return Uses{sessions(dir,nodes) && List.any(~&2,~String,~sql_file,entries),api,generated})
 
 def run(+root: String, entry: String, dir: String, scratch: String, modern: String, store: String) -> IO(Unit):
   do IO<Unit>:

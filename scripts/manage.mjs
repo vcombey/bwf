@@ -65,7 +65,7 @@ function updated(source, target, legacy) {
     if (legacy) {
       line = line.replace(/^import Bwf\.([A-Za-z0-9_]+)(?= as )/, 'import bend-web-framework@'+target+'/$1.bend')
         .replace(/^import (\.\/(?:\.\.\/)*)routes as /,'import $1Gen/Routes.bend as ')
-        .replace(/^import ((?:\.\.\/|\.\/)+)openapi\.yaml as /,'import $1Gen/Api.bend as ');
+        .replace(/^import ((?:\.\.\/|\.\/)+)openapi\.yaml as /,'import $1Gen.bend as ');
     }
     return line.replace(/^import bend-web-framework@[0-9.]+\//, 'import bend-web-framework@'+target+'/');
   }).join('\n');

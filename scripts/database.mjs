@@ -21,17 +21,18 @@ const run = (exe, ...argv) => execFileSync(exe, argv, { encoding: 'utf8', stdio:
 const pgTool = (dir, name) => existsSync(join(dir, name)) ? join(dir, name) : name;
 const literal = value => "'" + value.replaceAll("'", "''") + "'";
 
-function invoke(file, argv, url) {
+function invoke(file, argv, url, stdio = 'inherit') {
   const env = {...process.env, DATABASE_URL: url};
-  const result = spawnSync(file, argv, {env, stdio:'inherit'});
+  const result = spawnSync(file, argv, {env, stdio});
   if (result.error) throw result.error;
   if (result.status !== 0) throw Error('Failed: ' + argv[0]);
 }
 
-function initialize(url, directory, source = fixtures) {
+function initialize(url, directory, source = fixtures, test = false) {
   const argv = ['Migrate', migrations, directory, join(root, 'scripts/refresh_triggers.sql')];
   if (source && existsSync(source)) argv.push(source);
-  invoke(tools, argv, url);
+  // Keep stdout available for the test program's JSON or text output.
+  invoke(tools, argv, url, test ? ['inherit', 2, 2] : 'inherit');
 }
 
 // The existing compiler supervisor owns its private socket and cleans up on EOF.
@@ -47,7 +48,7 @@ async function isolated(pg, source, test = false) {
     lines.close();
     if (!socket) throw Error('Cannot create the temporary database.');
     const url = 'postgresql:///postgres?host=' + encodeURIComponent(socket) + '&port=55492&connect_timeout=3';
-    initialize(url, join(socket,'postgres'), source);
+    initialize(url, join(socket,'postgres'), source, test);
     if (test) invoke(tools, ['Driver', root, ...args], url);
   } finally {
     owner.stdin.end();

@@ -22,7 +22,27 @@ def enum(value: Json.Json) -> Bool:
     case Json.Arr{_}: True{}
     case _: False{}
 
-def scalar_result(row: Json.Json, shape: Json.Json) -> S.Job<Json.Json>:
+def uuid_validator() -> Json.Json:
+  Json.Str{"def db_uuid(text: String, +index: U32) -> Bool:\n  match text:\n" ++
+    "    case SNil{}: U32.is_eq(index, 36)\n    case SCon{+c, tail}:\n" ++
+    "      dash = List.contains(~U32, ~U32.is_eq, [8, 13, 18, 23], index)\n" ++
+    "      Text.choose(Bool, dash, Char.is_eq(c, '-'), U32.is_lt(Text.hex_value(c), 16)) && db_uuid(tail, U32.add(index, 1))"}
+
+def sql_definition(+name: String, +definition: Json.Json, +uuid: Json.Json, shared: Bool, boolean: Bool, checks: Json.Json) -> Json.Json:
+  +result = "Result<&2, &2, String, " ++ name ++ ">"
+  +table = String.quote(Doc.text(uuid))
+  +body = Lex.select(String,Doc.exists(uuid),_ =>
+    "def " ++ name ++ "() -> Data:\n  Sql.Id<" ++ table ++ ">\n\n" ++
+    "def encode_" ++ name ++ "(v: " ++ name ++ ") -> String:\n  Sql.Id{value} = v\n  value\n\n" ++
+    "def decode_" ++ name ++ "(+value: String) -> " ++ result ++ ":\n  Text.choose(" ++ result ++ ", " ++
+    String.join("db_uuid(value, 0)" <> Doc.strings(Doc.items(checks)), " && ") ++
+    ", Sql.id_cell(" ++ table ++ ",Some{value}),Fail{\"Invalid UUID\"})",
+    _ => Doc.text(definition))
+  Lex.select(Json.Json,shared,_ => Json.Str{body ++ "\n\ndef db_cell_" ++ name ++ "(cell: Maybe<&2,String>) -> " ++ result ++ ":\n" ++
+    "  do " ++ result ++ ":\n    value : " ++ Text.choose(String,boolean,
+      "Bool <- Sql.boolean_cell(cell)\n    make_", "String <- Sql.text_cell(cell)\n    decode_") ++ name ++ "(value)"},_ => definition)
+
+def scalar_result(row: Json.Json, +shape: Json.Json) -> S.Job<Json.Json>:
   match row:
     case Json.Arr{+codec <> +checks <> +definition <> Nil{}}:
       +name = Doc.text(S.at(codec,0n))
@@ -30,14 +50,20 @@ def scalar_result(row: Json.Json, shape: Json.Json) -> S.Job<Json.Json>:
         Lex.select(S.Job<Unit>,Doc.exists(checks),_ =>
           do S.Job<Unit>:
             register("types",name,Json.Arr{[shape,checks]},"Conflicting Bend type ")
-            S.save(Text.choose(String,enum(definition),"enums","definitions"),name,definition),_ => S.Job.pure(Unit,Unit{}))
+            shared : Json.Json <- S.lookup("sharedNames",name)
+            +uuid : Json.Json <- S.lookup("uuidKeys",name)
+            Lex.select(S.Job<Unit>,Doc.exists(uuid),_ => S.save("definitions","db_uuid",uuid_validator()),_ => S.Job.pure(Unit,Unit{}))
+            S.save(Text.choose(String,enum(definition),"enums","definitions"),name,sql_definition(name,definition,uuid,Doc.truth(shared),String.eq(Doc.text(Doc.get(shape,"type")),"boolean"),checks)),_ => S.Job.pure(Unit,Unit{}))
         return codec
     case _: S.fail(Json.Json,"Invalid scalar compiler reply")
 
 def scalar_node(+node: Json.Json, suggested: String, segment: Bool, header: Bool) -> S.Job<Json.Json>:
   +shape = S.at(node,1n)
   do S.Job<Json.Json>:
-    row : Json.Json <- S.emit("scalar",[shape,Json.Str{Doc.text(S.at(node,0n))},Json.Str{suggested},Json.Boolean{segment},Json.Boolean{header}])
+    +component : String = Doc.text(S.at(node,0n))
+    shared : Json.Json <- S.lookup("sharedNames",component)
+    uuid : Json.Json <- S.lookup("uuidKeys",component)
+    row : Json.Json <- S.emit("scalar",[shape,Json.Str{component},Json.Str{suggested},Json.Boolean{segment && Bool.not(Doc.exists(uuid))},Json.Boolean{header},Json.Boolean{Doc.truth(shared)}])
     scalar_result(row,shape)
 
 def scalar(raw: Json.Json, suggested: String, segment: Bool, header: Bool) -> S.Job<Json.Json>:

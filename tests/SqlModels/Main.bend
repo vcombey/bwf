@@ -76,10 +76,11 @@ def check(+root: String, +scratch: String) -> IO(Unit):
   +fixture = root ++ "/tests/SqlModels"
   +migrations = scratch ++ "/examples/canonical/Migrations"
   +cli = scratch ++ "/scripts/bwf"
-  +entry = scratch ++ "/Main.bend"
+  +entry = scratch ++ "/main.bend"
   +binary = scratch ++ "/article"
   do IO<Unit>:
     Host.command("mkdir", ["-p", migrations, scratch ++ "/.bwf"])
+    Host.write(entry, "import Base\n")
     Host.command("cp", ["-R", root ++ "/scripts", root ++ "/src", root ++ "/libs", scratch])
     Host.command("ln", ["-s", root ++ "/node_modules", scratch ++ "/node_modules"])
     Host.command("ln", ["-s", root ++ "/.bwf/tools", scratch ++ "/.bwf/tools"])

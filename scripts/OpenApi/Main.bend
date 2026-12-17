@@ -1,4 +1,6 @@
 import Base
+import ../Driver/Database.bend as Owner
+import ../Tooling/Project.bend as Project
 import ../Tooling/Host.bend as Host
 import ../Tooling/Paths.bend as Paths
 import ../Tooling/Worker.bend as W
@@ -81,6 +83,40 @@ def compile_doc(+doc: Json.Json, imports: Json.Json) -> S.Job<Json.Json>:
     S.put("legacy",Json.Boolean{String.starts_with(S.string(doc,"openapi"),"3.0.")})
     Contract.compile(doc,imports,JsonIO.encode(doc))
 
+def resolve(+root: String, +path: String, doc: Json.Json, url: String) -> IO(Json.Json):
+  do IO<Json.Json>:
+    meta : String <- Binary.path(root,"SqlMetadata")
+    result : U32 & (String & String) <- IO.try(U32 & (String & String),
+      Process.run("env",["DATABASE_URL=" ++ url,"bun",root ++ "/scripts/OpenApi/shared.mjs",meta,path],JsonIO.encode(doc),67108864,120000))
+    converted(result,path)
+
+def compile_shared(+data: Json.Json, imports: Json.Json) -> S.Job<Json.Json>:
+  +doc = Doc.get(data,"doc")
+  +modules : Json.Json = Json.Obj{("Refresh",Json.Str{"bend-web-framework@0.1.2.0/RefreshPolicy.bend"}) <> S.fields(imports)}
+  do S.Job<Json.Json>:
+    _ : Json.Json <- S.graph("document",[doc])
+    S.put("legacy",Json.Boolean{String.starts_with(S.string(doc,"openapi"),"3.0.")})
+    S.put("sharedNames",Doc.get(data,"names"))
+    S.put("uuidKeys",Doc.get(data,"ids"))
+    S.put("modelsSource",Doc.get(data,"models"))
+    Contract.compile(doc,modules,Doc.text(Doc.get(data,"publicDocument")))
+
+def isolated(pair: C.Channel & String, root: String, path: String, doc: Json.Json) -> IO(Json.Json):
+  (owner,url) = pair
+  do IO<Json.Json>:
+    data : Json.Json <- resolve(root,path,doc,url)
+    C.close(owner)
+    return data
+
+def standalone(+root: String, +path: String, +doc: Json.Json, +imports: Json.Json) -> IO(S.Job<Json.Json>):
+  Lex.select(IO(S.Job<Json.Json>),String.contains(JsonIO.encode(doc),"./Gen/Db.openapi.yaml#"),_ =>
+    do IO<S.Job<Json.Json>>:
+      migrations : String <- Project.migrations(root)
+      cfg : Owner.Config <- Owner.config(root,migrations)
+      ready : C.Channel & String <- Owner.start(cfg)
+      data : Json.Json <- isolated(ready,root,path,doc)
+      return compile_shared(data,imports),_ => do IO<S.Job<Json.Json>>: return compile_doc(doc,imports))
+
 def sync_finished(result: S.ResultOf(Json.Json), path: String, doc: Json.Json) -> IO(Unit):
   match result:
     case Done{Json.Arr{Json.Str{code} <> _ <> Nil{}}}: Sync.run(path, code, App.describe(doc))
@@ -102,7 +138,8 @@ def sync(+root: String, +app: String) -> IO(Unit):
         parsed(path, Strict.parse(text)),
       _ => yaml(root, path, path))
     state : S.State <- start(root)
-    answer : S.State & S.ResultOf(Json.Json) <- S.Job.run(Json.Json, compile_doc(doc, Json.Obj{[]}), application(state,path))
+    job : S.Job<Json.Json> <- standalone(root,path,doc,Json.Obj{[]})
+    answer : S.State & S.ResultOf(Json.Json) <- S.Job.run(Json.Json,job,application(state,path))
     sync_result(answer, path, doc)
 
 @unsafe
@@ -113,13 +150,21 @@ def stage(rows: Doc.Fields, state: S.State, +root: String, +tmp: String, sources
         close(state)
         JF.write(tmp ++ "/generated",Json.Obj{sources})
         JF.write(tmp ++ "/forms",Json.Obj{forms})
-    case (+path,Json.Arr{Json.Str{text} <> imports <> formats <> Nil{}}) <> rest:
+    case (+path,Json.Arr{Json.Str{text} <> +imports <> formats <> Nil{}}) <> rest:
       do IO<Unit>:
         +input : String <- Imports.input(path)
-        doc : Json.Json <- document(root,tmp ++ "/openapi-input",input,text)
+        +doc : Json.Json <- document(root,tmp ++ "/openapi-input",input,text)
         split : Bool <- Host.is_file(tmp ++ "/split-document")
         context : S.State = S.store(application(clean(state,split),input),"formats",formats)
-        answer : S.State & S.ResultOf(Json.Json) <- S.Job.run(Json.Json,compile_doc(doc,imports),context)
+        +url : String <- Host.environment("DATABASE_URL","")
+        job : S.Job<Json.Json> <- Lex.select(IO(S.Job<Json.Json>),String.ends_with(path,"/Gen.bend") && Bool.not(String.is_empty(url)),_ =>
+          do IO<S.Job<Json.Json>>:
+            +data : Json.Json <- resolve(root,input,doc,url)
+            prior : Bool <- Host.is_file(tmp ++ "/shared")
+            Lex.select(IO(Unit),prior,_ => IO.die(Unit,1,"Only one Gen.bend can own the build database"),_ =>
+              JF.write(tmp ++ "/shared",Doc.get(data,"shared")))
+            return compile_shared(data,imports),_ => do IO<S.Job<Json.Json>>: return compile_doc(doc,imports))
+        answer : S.State & S.ResultOf(Json.Json) <- S.Job.run(Json.Json,job,context)
         staged(answer,path,input,rest,root,tmp,sources,forms)
     case _: IO.die(Unit,1,"Invalid OpenAPI source manifest")
 
@@ -161,7 +206,8 @@ def editor_source(+root: String, +app: String, +path: String, +directory: String
         text : String <- SourceText.read(file,"Invalid UTF-8 in " ++ file)
         doc : Json.Json <- document(root,tmp ++ "/openapi-input",file,text)
         state : S.State <- start(root)
-        answer : S.State & S.ResultOf(Json.Json) <- S.Job.run(Json.Json,compile_doc(doc,Json.Obj{imports}),application(state,file))
+        job : S.Job<Json.Json> <- standalone(root,file,doc,Json.Obj{imports})
+        answer : S.State & S.ResultOf(Json.Json) <- S.Job.run(Json.Json,job,application(state,file))
         publish(answer,file,target,tmp),_ => IO.die(Unit,1,"Expected a YAML or JSON contract inside the Bwf project"))
 
 def dispatch(cmd: W.Command) -> S.Job<Json.Json>:
