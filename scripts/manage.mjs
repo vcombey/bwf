@@ -90,7 +90,7 @@ async function upgrade(legacy) {
   }
   if (!valid.test(target)) throw Error('Expected a four-part version such as 0.1.2.0.');
   // These CLI releases ship the same published BendHub library.
-  const library = ['0.1.3.0', '0.1.4.0', '0.1.5.0'].includes(target) ? '0.1.2.0' : target;
+  const library = ['0.1.3.0', '0.1.4.0', '0.1.5.0', '0.1.6.0'].includes(target) ? '0.1.2.0' : target;
   const changes = [];
   for (const path of sources(project)) {
     const before = read(path);

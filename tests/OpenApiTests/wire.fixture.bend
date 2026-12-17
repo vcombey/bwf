@@ -1,4 +1,5 @@
 import Base
+import bend-web-framework@0.1.2.0/Html.bend as Html
 import bend-web-framework@0.1.2.0/Http.bend as Http
 import bend-web-framework@0.1.2.0/Text.bend as Text
 import bend-web-framework@0.1.2.0/Route.bend as Route
@@ -8,7 +9,7 @@ def decoded(path: Api.UpdateArticlePath, query: Api.UpdateArticleQuery, body: Ap
   Api.UpdateArticlePath{id} = path
   Api.UpdateArticleQuery{page, order} = query
   Api.UpdateArticleBody{title} = body
-  Api.url_updateArticle(id, page, order) ++ " " ++ Api.encode_UpdateArticleBodyTitle(title)
+  Html.render(<button hx-post={url("/articles/{id}?{page}&{order}")}>{Api.encode_UpdateArticleBodyTitle(title)}</button>)
 
 def values(raw: String) -> Result<&2, &2, String, String>:
   do Result<&2, &2, String, String>:

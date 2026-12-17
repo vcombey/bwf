@@ -41,11 +41,11 @@ def authentication_en() -> Book.Chapter:
       "        return Gen.Login401{\"Invalid credentials\"}\n" ++
       "    case True{}:\n" ++
       "      do IO&lt;Gen.LoginResponse&gt;:\n" ++
-      "        return Gen.Login303{Contract.SignIn{context, user, Gen.target_home(None{}, None{}, None{})}}</code></pre>\n" ++
+      "        return Gen.Login303{Contract.SignIn{context, user, url(\"/\")}}</code></pre>\n" ++
       "<p><code>Contract.SignIn</code> replaces the anonymous session row in <code>bwf_sessions</code> with a fresh token bound to <code>user</code>, rotates the CSRF token, sets the <code>Set-Cookie</code> header, and redirects the browser to the typed GET target.</p>"}},
     Book.Section{"signout", "Signing Out", Html.Trusted{
       "<p>Declare logout as a <code>POST</code> operation (never <code>GET</code>, so links or prefetches cannot log users out) with <code>x-bwf-access: session</code> or <code>signed-in</code>, and return <code>Contract.SignOut</code>:</p>\n" ++
-      "<pre><code data-language=\"bend\">Gen.Logout303{Contract.SignOut{context, Gen.target_home(None{}, None{}, None{})}}</code></pre>\n" ++
+      "<pre><code data-language=\"bend\">Gen.Logout303{Contract.SignOut{context, url(\"/\")}}</code></pre>\n" ++
       "<p><code>Contract.SignOut</code> deletes the server-side session row from <code>bwf_sessions</code> and expires the browser cookie immediately.</p>"}},
     Book.Section{"troubleshooting", "Troubleshooting", Html.Trusted{
       "<h3>User stays logged out right after <code>Contract.SignIn</code></h3>\n" ++
@@ -90,11 +90,11 @@ def authentication_fr() -> Book.Chapter:
       "        return Gen.Login401{\"Identifiants invalides\"}\n" ++
       "    case True{}:\n" ++
       "      do IO&lt;Gen.LoginResponse&gt;:\n" ++
-      "        return Gen.Login303{Contract.SignIn{context, user, Gen.target_home(None{}, None{}, None{})}}</code></pre>\n" ++
+      "        return Gen.Login303{Contract.SignIn{context, user, url(\"/\")}}</code></pre>\n" ++
       "<p><code>Contract.SignIn</code> remplace la ligne de session anonyme dans <code>bwf_sessions</code> par un nouveau jeton lié à <code>user</code>, fait tourner le jeton CSRF, envoie l’en-tête <code>Set-Cookie</code> et redirige vers la destination GET typée.</p>"}},
     Book.Section{"signout", "Déconnexion", Html.Trusted{
       "<p>Déclarez la déconnexion en <code>POST</code> (jamais en <code>GET</code>, pour éviter qu’un lien ou un préchargement déconnecte l’utilisateur) avec <code>x-bwf-access: session</code> ou <code>signed-in</code>, puis renvoyez <code>Contract.SignOut</code> :</p>\n" ++
-      "<pre><code data-language=\"bend\">Gen.Logout303{Contract.SignOut{context, Gen.target_home(None{}, None{}, None{})}}</code></pre>\n" ++
+      "<pre><code data-language=\"bend\">Gen.Logout303{Contract.SignOut{context, url(\"/\")}}</code></pre>\n" ++
       "<p><code>Contract.SignOut</code> supprime la session serveur dans <code>bwf_sessions</code> et expire immédiatement le cookie navigateur.</p>"}},
     Book.Section{"troubleshooting", "Dépannage", Html.Trusted{
       "<h3>L’utilisateur reste déconnecté juste après <code>Contract.SignIn</code></h3>\n" ++
@@ -118,7 +118,7 @@ def authorization_en() -> Book.Chapter:
       "<p>The same <code>DELETE</code> checks both the slug and the signed-in author. With no matching row, the action stops at 404. Adding <code>format: Accept.Representation</code> after the context tells BWF to check <code>Accept</code> before the write. If the client accepts neither HTML nor JSON, BWF returns 406 and keeps the article. A successful deletion redirects HTML clients to the feed and returns an empty 204 to JSON clients.</p>\n" ++
       "<pre><code data-language=\"typedsql\">def deleted(format: Accept.Representation) -&gt; Gen.ArticleWriteResponse:\n" ++
       "  match format:\n" ++
-      "    case Accept.Html{}: Gen.ArticleWrite303{Gen.redirect_to(Gen.target_home(None{}, None{}, None{}))}\n" ++
+      "    case Accept.Html{}: Gen.ArticleWrite303{Contract.To{url(\"/\")}}\n" ++
       "    case Accept.Json{}: Gen.ArticleWrite204{}\n" ++
       "\n" ++
       "def action(context: Controller.SignedIn, format: Accept.Representation, slug: Gen.ArticleSlug) -&gt; Action.Task&lt;Gen.ArticleWriteResponse&gt;:\n" ++
@@ -156,7 +156,7 @@ def authorization_fr() -> Book.Chapter:
       "<p>Le <code>DELETE</code> vérifie le slug et l’auteur connecté dans la même requête. Si aucune ligne ne correspond, l’action s’arrête avec une 404. Ajoute <code>format: Accept.Representation</code> après le contexte pour que BWF vérifie <code>Accept</code> avant la suppression. Si le client refuse le HTML et le JSON, BWF renvoie 406 et conserve l’article. En cas de succès, les clients HTML sont redirigés vers l’accueil et les clients JSON reçoivent une réponse 204 vide.</p>\n" ++
       "<pre><code data-language=\"typedsql\">def deleted(format: Accept.Representation) -&gt; Gen.ArticleWriteResponse:\n" ++
       "  match format:\n" ++
-      "    case Accept.Html{}: Gen.ArticleWrite303{Gen.redirect_to(Gen.target_home(None{}, None{}, None{}))}\n" ++
+      "    case Accept.Html{}: Gen.ArticleWrite303{Contract.To{url(\"/\")}}\n" ++
       "    case Accept.Json{}: Gen.ArticleWrite204{}\n" ++
       "\n" ++
       "def action(context: Controller.SignedIn, format: Accept.Representation, slug: Gen.ArticleSlug) -&gt; Action.Task&lt;Gen.ArticleWriteResponse&gt;:\n" ++
@@ -209,7 +209,7 @@ def json_api_en() -> Book.Chapter:
       "    case Accept.Json{}: Gen.ArticlePublication201{article}\n" ++
       "    case Accept.Html{}:\n" ++
       "      Gen.PublishedArticle{slug} = article\n" ++
-      "      Gen.ArticlePublication303{Contract.To{Gen.target_article(slug)}}</code></pre>\n" ++
+      "      Gen.ArticlePublication303{Contract.To{url(\"/article/{slug}\")}}</code></pre>\n" ++
       "<p>Browsers receive HTML pages and 303 redirects; API clients sending <code>Accept: application/json</code> receive typed JSON.</p>"}},
     Book.Section{"swagger", "Publishing the OpenAPI Document & Swagger UI", Html.Trusted{
       "<p>Your compiled contract is available at runtime as <code>Gen.document_json()</code>, so published docs can never drift from the running binary. BWF also ships <code>SwaggerUi</code> to render interactive documentation directly from that contract.</p>"}},
@@ -269,7 +269,7 @@ def json_api_fr() -> Book.Chapter:
       "    case Accept.Json{}: Gen.ArticlePublication201{article}\n" ++
       "    case Accept.Html{}:\n" ++
       "      Gen.PublishedArticle{slug} = article\n" ++
-      "      Gen.ArticlePublication303{Contract.To{Gen.target_article(slug)}}</code></pre>\n" ++
+      "      Gen.ArticlePublication303{Contract.To{url(\"/article/{slug}\")}}</code></pre>\n" ++
       "<p>Les navigateurs reçoivent des pages HTML et redirections 303 ; les clients API envoyant <code>Accept: application/json</code> reçoivent le JSON typé.</p>"}},
     Book.Section{"swagger", "Publier le contrat OpenAPI et Swagger UI", Html.Trusted{
       "<p>Le contrat compilé reste accessible à l’exécution via <code>Gen.document_json()</code>, garantissant que la documentation publiée ne diverge jamais du binaire. BWF inclut aussi <code>SwaggerUi</code> pour afficher la documentation interactive directement depuis ce contrat.</p>"}},

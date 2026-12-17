@@ -94,26 +94,29 @@ law article_slug_encoding_is_injective:
   for same: {Gen.encode_ArticleSlug(left) == Gen.encode_ArticleSlug(right) : String}
   {slug_text(left) == slug_text(right) : String}
 
+def article_url(slug: Gen.ArticleSlug) -> String:
+  url("/article/{slug}")
+
 law article_link_agrees_with_route_encoder:
   for slug: Gen.ArticleSlug
   {Route.path_to(Gen.ArticlePath, Gen.route_article(), Gen.ArticlePath{slug})
-    == Done{Gen.path_article(slug)} : Result<&2, &2, String, String>}
+    == Done{article_url(slug)} : Result<&2, &2, String, String>}
 
 def escaped_slug() -> Gen.ArticleSlug:
   Gen.ArticleSlug{"café / +?%", Unit{}}
 
 law escaped_article_link_round_trips:
   for headers: List<&2, Text.Field>
-  {Route.match_path(Gen.ArticlePath, Gen.route_article(), Http.Request{"GET", Gen.path_article(escaped_slug()), [], headers, ""})
+  {Route.match_path(Gen.ArticlePath, Gen.route_article(), Http.Request{"GET", article_url(escaped_slug()), [], headers, ""})
     == Done{Gen.ArticlePath{escaped_slug()}} : Result<&2, &2, String, Gen.ArticlePath>}
 
 law first_feed_page_has_no_previous_link:
-  for destination: Gen.Destination
-  {Feed.previous(destination, 0) == Html.Fragment{[]} : Html.Html}
+  for source: Feed.Source
+  {Feed.previous(source, 0) == Html.Fragment{[]} : Html.Html}
 
 law last_allowed_feed_page_has_no_next_link:
-  for destination: Gen.Destination
-  {Feed.next(destination, 99999, True{}) == Html.Fragment{[]} : Html.Html}
+  for source: Feed.Source
+  {Feed.next(source, 99999, True{}) == Html.Fragment{[]} : Html.Html}
 
 # Response decisions, given the result reported by the database
 
@@ -122,7 +125,7 @@ def update_response(slug: Gen.ArticleSlug, row: Maybe<&2, String>) -> IO(Gen.Art
   -R = Gen.ArticleEditResponse
   Action.run(R, do Action.Task<R, R>:
     _ : String <- Gen.require_ArticleEdit(String, IO.pure(Sql.Outcome(Maybe<&2, String>), Done{row}))
-    return Gen.ArticleEdit303{Contract.To{Gen.target_article(slug)}})
+    return Gen.ArticleEdit303{Contract.To{url("/article/{slug}")}})
 
 law absent_article_update_yields_not_found:
   for slug: Gen.ArticleSlug
@@ -132,7 +135,7 @@ law absent_article_update_yields_not_found:
 law article_update_redirects_to_saved_slug:
   for slug: Gen.ArticleSlug
   {update_response(slug, Some{Gen.encode_ArticleSlug(slug)})
-    == IO.pure(Gen.ArticleEditResponse, Gen.ArticleEdit303{Contract.To{Gen.ToArticle{slug}}}) : IO(Gen.ArticleEditResponse)}
+    == IO.pure(Gen.ArticleEditResponse, Gen.ArticleEdit303{Contract.To{url("/article/{slug}")}}) : IO(Gen.ArticleEditResponse)}
 
 def deleted_comment(row: Maybe<&2, Sql.Integer>) -> IO(Gen.DeleteCommentResponse):
   -R = Gen.DeleteCommentResponse

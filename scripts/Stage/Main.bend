@@ -72,7 +72,7 @@ def lower(files: List<&2,S.FileInfo>, +layout: Layout, +sources: Json.Json, +mod
       +raw = Doc.text(Maybe.default(&2,Json.Json,found,Json.Str{text}))
       +mask = Lex.select(String,Maybe.is_some(&2,Json.Json,found),_ => masked_syntax(raw,syntax),_ => syntax)
       +task = short_task(imports,project,raw)
-      +body = Lex.select(String,task,_ => Actions.lower(raw,mask,HtmlImports.routes(HtmlImports.fields(imports),forms,Json.Null{})),_ => raw)
+      +body = Lex.select(String,task,_ => Actions.lower(raw,mask),_ => raw)
       +clean = Lex.select(String,task,_ => masked_syntax(body,mask),_ => mask)
       +shared = Doc.get(generated,"$shared")
       +labels = Text.choose(Json.Json,Doc.exists(shared),Doc.get(shared,"fields"),models)
@@ -194,7 +194,7 @@ def bend_urls(root: String, +path: String, +raw: String, +imports: Json.Json, fo
   # SQL modules were expanded before query inference. The same pass also
   # serves SQL-free modules during an incremental development rebuild.
   +code = Lex.select(String,Bool.not(sql_prefixed) && short_task(imports,root,raw),
-    _ => Actions.lower(raw,raw,routes),_ => raw)
+    _ => Actions.lower(raw,raw),_ => raw)
   Lex.select(IO(String), String.ends_with(path, ".bend") && Bool.not(Forms.no_routes(routes)),
     _ => rewritten_bend(Urls.rewrite_module(code, routes), path, code, sql_prefixed),
     _ =>

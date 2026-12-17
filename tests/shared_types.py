@@ -8,6 +8,8 @@ ROOT = Path(__file__).resolve().parents[1]
 BWF = ROOT / "scripts/bwf"
 SOURCE = '''import Base
 import ./Gen.bend as Gen
+import bend-web-framework@0.1.2.0/Html.bend as Html
+import bend-web-framework@0.1.2.0/Text.bend as Text
 import bend-web-framework@0.1.2.0/Sql.bend as Sql
 
 def remove(db: String, comment: Gen.ArticleCommentId, page: Gen.PageNumber) -> IO(Sql.Outcome(Maybe<&2, Gen.ArticleCommentId>)):
@@ -22,8 +24,9 @@ def find(db: String, slug: Gen.ArticleSlug, name: Gen.Username) -> IO(Sql.Outcom
 def comments(db: String, article: Gen.ArticleId) -> IO(Sql.Outcome(List<&2, Gen.Comment>)):
   sql(db) as Gen.Comment """SELECT id, body FROM article_comments WHERE article_id = ${article}"""
 
-def href(row: Gen.ArticleComment) -> String:
-  Gen.url_deleteComment(Gen.ArticleComment.id(row))
+def remove_button(row: Gen.ArticleComment) -> Html.Html:
+  comment = Gen.ArticleComment.id(row)
+  <button hx-delete={url("/comments/{comment}")}>Delete</button>
 
 def parent(row: Gen.ArticleComment) -> Gen.ArticleId:
   Gen.ArticleComment.article_id(row)

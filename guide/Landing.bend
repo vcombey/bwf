@@ -9,6 +9,9 @@ import ./JournalProof.bend as JournalProof
 import ./OpenApiDemo.bend as OpenApiDemo
 import ./TranslationDemo.bend as TranslationDemo
 
+def chapter_url(slug: Api.ChapterSlugSegment) -> String:
+  url("/chapitres/{slug}")
+
 def brand() -> Html.Html:
   <a class="brand" href={url("/")} aria-label="BWF home">
     <span class="brand-orbit" aria-hidden="true"></span>BWF
@@ -31,7 +34,7 @@ def hero() -> Html.Html:
           <p><strong>Bend Web Framework brings this to the web.</strong></p>
         </div>
         <div class="actions">
-          <a class="button button-primary" href={Api.url_chapter(Api.ChapterSlugSegment{"installation", Unit{}})}>Get started</a>
+          <a class="button button-primary" href={chapter_url(Api.ChapterSlugSegment{"installation", Unit{}})}>Get started</a>
           <a class="button button-secondary" href="#framework">Explore BWF</a>
         </div>
       </div>
@@ -110,7 +113,7 @@ def query_section() -> Html.Html:
         </div>
         <div class="point-copy">
           <p>Write arbitrary SQL queries directly in Bend. At build time, PostgreSQL checks the query against your migrated schema, and BWF checks its parameters and result columns against your Bend types.</p>
-          <a class="point-link" href={Api.url_chapter(Api.ChapterSlugSegment{"sql-type", Unit{}})}>Read the TypedSQL guide</a>
+          <a class="point-link" href={chapter_url(Api.ChapterSlugSegment{"sql-type", Unit{}})}>Read the TypedSQL guide</a>
         </div>
       </div>
       {query_demo()}
@@ -127,7 +130,7 @@ def route_section() -> Html.Html:
         </div>
         <div class="point-copy">
           <p>BWF generates routes and Bend types from <code>openapi.yaml</code>. Each <code>NewPassword</code> carries a proof that its value satisfies both length limits. BWF also checks forms and controller responses against the contract at build time. Mark an operation with <code>x-bwf-mcp: true</code> to generate an MCP tool that calls the same controller.</p>
-          <a class="point-link" href={Api.url_chapter(Api.ChapterSlugSegment{"routage", Unit{}})}>Read the OpenAPI guide</a>
+          <a class="point-link" href={chapter_url(Api.ChapterSlugSegment{"routage", Unit{}})}>Read the OpenAPI guide</a>
         </div>
       </div>
       {OpenApiDemo.demo()}
@@ -141,7 +144,7 @@ def refresh_section() -> Html.Html:
         <p class="point-name">Auto Refresh</p>
         <h2 id="refresh-title">Make your site collaborative in real time.</h2>
         <p>PostgreSQL is your reactive state. When one request commits a change, BWF refreshes every open view watching that data, across users and tabs. Your frontend renders fresh HTML while BWF handles synchronization.</p>
-        <a class="point-link" href={Api.url_chapter(Api.ChapterSlugSegment{"auto-refresh", Unit{}})}>Read the Auto Refresh guide</a>
+        <a class="point-link" href={chapter_url(Api.ChapterSlugSegment{"auto-refresh", Unit{}})}>Read the Auto Refresh guide</a>
       </div>
       <div class="example refresh-demo" data-feature-animation data-animation-duration="4200">
         <dl class="refresh-rule">
@@ -194,7 +197,7 @@ def htmx_section(demo: Html.Html) -> Html.Html:
         <h2 id="htmx-title">Forms and links are all you need.</h2>
         <p>A few HTML attributes tell HTMX when to search, when to load more, and where to put the results.</p>
         <p>Compare the same search in HTMX, React, and React with TanStack Query.</p>
-        <a class="point-link" href={Api.url_chapter(Api.ChapterSlugSegment{"htmx", Unit{}})}>Read the HTMX guide</a>
+        <a class="point-link" href={chapter_url(Api.ChapterSlugSegment{"htmx", Unit{}})}>Read the HTMX guide</a>
       </div>
       <div class="htmx-showcase">
         {demo}
@@ -219,7 +222,7 @@ def journal() -> Html.Html:
       <div>
         <h2 id="journal-title">Explore the Journal.</h2>
         <p>Journal is BWF’s implementation of the <a href="https://github.com/realworld-apps/realworld">RealWorld example app</a>. Create an account, publish an article, and trace live comments from the OpenAPI route through PostgreSQL to the HTML view.</p>
-        <a class="button button-primary" href={Api.url_chapter(Api.ChapterSlugSegment{"journal", Unit{}})}>Start the tutorial</a>
+        <a class="button button-primary" href={chapter_url(Api.ChapterSlugSegment{"journal", Unit{}})}>Start the tutorial</a>
       </div>
       <div class="journal-comparison">
         <table>

@@ -272,6 +272,23 @@ def publish_json(+client: C.Client) -> IO(Unit):
     C.contains(page, "JSON publication", True{})
     remove([path], client)
 
+def login_validation(+client: C.Client, +email: String) -> IO(Unit):
+  do IO<Unit>:
+    +csrf : String <- C.saved(client, "csrf")
+    +preview : C.Reply <- C.request_with_headers(client, "POST", "/login", ["_csrf=" ++ csrf, "email=invalid"],
+      ["BWF-Validate: email", "Accept: application/json", "Accept-Language: fr"], "200")
+    C.contains(C.body(preview), "\"code\":\"email_invalid\"", True{})
+    C.contains(C.body(preview), "Saisissez une adresse électronique valide", True{})
+    C.contains(C.body(preview), "password", False{})
+    +checked : C.Reply <- C.request_with_headers(client, "POST", "/login", ["_csrf=" ++ csrf, "email=" ++ email, password()],
+      ["BWF-Validate: *"], "200")
+    Probe.expect(String.is_empty(C.header(checked, "location")) && String.starts_with(C.body(checked), "<form"), "Preview must not sign in")
+    +invalid : C.Reply <- C.post(client, "/login", ["email=invalid", "password=secret-login-test"], "422")
+    layout(C.body(invalid), "Sign in")
+    C.contains(C.body(invalid), "value=\"invalid\"", True{})
+    C.contains(C.body(invalid), "data-bwf-error-for=\"email\"", True{})
+    C.contains(C.body(invalid), "secret-login-test", False{})
+
 def social(+alice: C.Client, +bob: C.Client, +article: String, +username: String, +fan: String, +email: String) -> IO(Unit):
   +editor = "/editor/" ++ String.drop(article, 9n)
   +profile = "/profile/" ++ username
@@ -282,7 +299,7 @@ def social(+alice: C.Client, +bob: C.Client, +article: String, +username: String
     layout(C.body(rejected), "Create an account")
     C.contains(C.body(rejected), "Already have an account?", True{})
     C.contains(C.body(rejected), "data-bwf-layout=", True{})
-    _ : C.Reply <- C.post(bob, "/login", ["email=invalid", password()], "422")
+    login_validation(bob, email)
     _ : C.Reply <- C.post(bob, "/login", ["email=" ++ email, "password="], "422")
     _ : C.Reply <- C.post(bob, "/login", ["email=" ++ email, "password=x"], "401")
     _ : C.Reply <- C.post(bob, "/login", ["email=missing_" ++ email, password()], "401")
@@ -350,12 +367,33 @@ def social(+alice: C.Client, +bob: C.Client, +article: String, +username: String
     _ : C.Reply <- C.delete(bob, prefix ++ id, "204")
     _ : C.Reply <- C.delete(bob, prefix ++ id, "404")
     has(bob, article, "A reader comment", False{})
+def settings_validation(+client: C.Client, +identity: List<&2, String>, before: String) -> IO(Unit):
+  do IO<Unit>:
+    +csrf : String <- C.saved(client, "csrf")
+    +preview : C.Reply <- C.request_with_headers(client, "POST", "/settings", ["_csrf=" ++ csrf, "image=ftp://example.test/photo"],
+      ["BWF-Validate: image", "Accept: application/json", "Accept-Language: fr"], "200")
+    C.contains(C.body(preview), "\"code\":\"image_invalid\"", True{})
+    C.contains(C.body(preview), "Utilisez une URL HTTP ou HTTPS", True{})
+    C.contains(C.body(preview), "required_field", False{})
+    +checked : C.Reply <- C.request_with_headers(client, "POST", "/settings", ("_csrf=" ++ csrf) <> "password=" <> identity,
+      ["BWF-Validate: *", "Accept: application/json"], "200")
+    C.contains(C.body(checked), "\"valid\":true", True{})
+    account : String <- C.page(client, "/settings")
+    C.contains(account, "value=\"" ++ before ++ "\"", True{})
+    +invalid : C.Reply <- C.post(client, "/settings", "password=abc1234" <> "bio=Still here" <> "image=ftp://example.test/photo" <> identity, "422")
+    layout(C.body(invalid), "Settings")
+    C.contains(C.body(invalid), "data-bwf-error-for=\"image\"", True{})
+    C.contains(C.body(invalid), "data-bwf-error-for=\"password\"", True{})
+    C.contains(C.body(invalid), "Still here", True{})
+    C.contains(C.body(invalid), "abc1234", False{})
+
 def settings(+alice: C.Client, +username: String, +email: String, +article: String) -> IO(Unit):
   +new = username ++ "_edited"
   +tag = "page-" ++ username
   do IO<Unit>:
     _ : C.Reply <- C.get(alice, "/settings", "200")
     +identity : List<&2, String> = ["username=" ++ new, "email=" ++ email]
+    settings_validation(alice, identity, username)
     _ : C.Reply <- C.post(alice, "/settings", ["username= .. ", "email=" ++ email], "422")
     _ : C.Reply <- C.post(alice, "/settings", ["username=  ", "email=" ++ email], "422")
     _ : C.Reply <- C.post(alice, "/settings", ["username=" ++ new, "email=invalid"], "422")

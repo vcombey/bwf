@@ -18,7 +18,11 @@ Réserver l’en-tête de requête `BWF-Validate` à BWF. Conserver un seul sch�
 
 Une valeur absente dans la sélection déclenche la contrainte de présence si elle est obligatoire. Hors sélection, le champ reste non vérifié. Une chaîne vide est présente, sauf pour le mot de passe facultatif d’un formulaire URL-encodé. Un scalaire répété est invalide. Les tableaux conservent l’ordre. Les valeurs d’un champ secret restent disponibles pour le traitement métier et sont exclues des données générées pour la vue.
 
-### Réglages du compte
+### Connexion et réglages du compte
+
+Les trois formulaires de compte partagent les réponses OpenAPI `ValidationPreview` et `ValidationErrors`. La [connexion](../examples/canonical/routes/login/get.bend) reçoit `Gen.LoginView<Gen.no_Login_errors>`. Quand l’adresse change, HTMX envoie uniquement `email` avec `BWF-Validate: email`. Le serveur vérifie le format de l’adresse. Seule une soumission complète déclenche la recherche du compte et la vérification du mot de passe. Des identifiants incorrects donnent la même réponse 401 pour un compte inconnu ou un mot de passe erroné.
+
+Les [réglages](../examples/canonical/routes/settings/post.bend) ajoutent une fonction `validate` qui normalise le nom et l’adresse et vérifie le protocole de l’image. Une URL FTP renvoie le code `image_invalid` pour le champ `image`. La [vue](../examples/canonical/routes/settings/get.bend) reprend les valeurs saisies et affiche les erreurs ensemble. Une prévalidation ne modifie jamais le profil. Un conflit d’unicité lors de l’écriture conserve le statut 409.
 
 L’inscription et les réglages partagent les schémas `AccountUsername`, `Email` et `NewPassword`. Seule l’inscription exige le mot de passe. Sur `POST /settings`, le décodeur fournit un `Maybe<&2, Gen.NewPassword>` à l’action. Un champ absent ou une seule valeur vide donne `None{}` et conserve le mot de passe. Une valeur non vide doit satisfaire les bornes du schéma avant de produire `Some{secret}`. Le décodeur rejette les doublons avant l’écriture.
 
@@ -71,18 +75,13 @@ Journal transforme `Accept-Language` à l’entrée de la requête avec `I18n.fo
 ```bend
 def username_message(error: Form.Reason<Gen.AccountUsernameError, Account.UsernameError>) -> GenMessages.Message:
   match error:
-    case Form.Broken{Form.Missing{}}: GenMessages.RequiredField{}
-    case Form.Broken{Form.Duplicate{}}: GenMessages.DuplicateField{}
-    case Form.Broken{Form.Malformed{}}: GenMessages.UsernameInvalid{}
-    case Form.Broken{Form.Constraint{Gen.AccountUsernameMalformed{}}}: GenMessages.UsernameInvalid{}
-    case Form.Broken{Form.Constraint{Gen.AccountUsernameTooShort{n}}}: GenMessages.TooShort{n}
-    case Form.Broken{Form.Constraint{Gen.AccountUsernameTooLong{n}}}: GenMessages.TooLong{n}
+    case Form.Broken{problem}: Fields.username(problem)
     case Form.Denied{Account.InvalidName{}}: GenMessages.UsernameInvalid{}
     case Form.Denied{Account.Taken{}}: GenMessages.UsernameTaken{}
     case Form.Denied{Account.CannotCheck{}}: GenMessages.CheckFailed{}
 ```
 
-La fonction `message` de la [vue d’inscription](../examples/canonical/routes/register/get.bend) associe chaque `Gen.RegisterIssue<Account.BusinessError>` à un message. Une opération exclusivement JSON peut déclarer cette fonction dans le POST. Une demande avec `BWF-Validate: username`, `Accept: application/json` et `Accept-Language: fr` peut recevoir en 200 le résultat suivant.
+Les vues partagent les traductions des contraintes de champ dans [AccountFields.bend](../examples/canonical/components/AccountFields.bend), importé sous le nom `Fields`. La fonction `message` de la [vue d’inscription](../examples/canonical/routes/register/get.bend) associe chaque `Gen.RegisterIssue<Account.BusinessError>` à un message. Une opération exclusivement JSON peut déclarer cette fonction dans le POST. Une demande avec `BWF-Validate: username`, `Accept: application/json` et `Accept-Language: fr` peut recevoir en 200 le résultat suivant.
 
 ```json
 {"valid":false,"errors":[{"field":"username","code":"username_taken","message":"Ce nom est déjà utilisé"}]}

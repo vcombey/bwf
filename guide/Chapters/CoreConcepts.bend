@@ -457,15 +457,15 @@ def controllers_en() -> Book.Chapter:
       "<li>For custom error schemas, call <code>Action.require</code> or <code>Action.attempt</code> directly with your own error responses.</li>\n" ++
       "</ul>"}},
     Book.Section{"redirects", "Redirects & Session Transitions", Html.Trusted{
-      "<p><code>303 See Other</code> responses use typed <code>Gen.target_&lt;operation&gt;</code> constructors generated exclusively from <code>GET</code> routes — you can never redirect a browser to a <code>POST</code> route or forget a required path capture:</p>\n" ++
+      "<p>For a <code>303 See Other</code> response, <code>url()</code> checks the destination against a <code>GET</code> route in OpenAPI. Bend checks the types of its path and query parameters.</p>\n" ++
       "<pre><code data-language=\"bend\"># Standard Post/Redirect/Get after creating a resource\n" ++
-      "Gen.ArticleWrite303{Contract.To{Gen.target_article(slug)}}\n" ++
+      "Gen.ArticleWrite303{Contract.To{url(\"/article/{slug}\")}}\n" ++
       "\n" ++
       "# Rotate session + set auth cookie, then redirect home\n" ++
-      "Gen.Login303{Contract.SignIn{context, user_id, Gen.target_home(None{}, None{}, None{})}}\n" ++
+      "Gen.Login303{Contract.SignIn{context, user_id, url(\"/\")}}\n" ++
       "\n" ++
       "# Destroy server session + expire cookie, then redirect home\n" ++
-      "Gen.Logout303{Contract.SignOut{context, Gen.target_home(None{}, None{}, None{})}}</code></pre>"}},
+      "Gen.Logout303{Contract.SignOut{context, url(\"/\")}}</code></pre>"}},
     Book.Section{"form", "Bind a live form", Html.Trusted{
       "<pre><code data-language=\"bend\">def validate(context: Controller.Context, input: Gen.RegisterInput) -&gt; IO(Gen.RegisterValidation(Account.BusinessError)):\n  Gen.fields_Register(~Account.BusinessError,input,Account.username,Account.email,Form.keep(~Gen.NewPassword,~Empty))</code></pre>\n" ++
       "<p>The POST module defines <code>action</code> and optionally <code>validate</code>. Journal keeps its HTML and typed messages in the GET module. See <a href=\"/chapitres/validation#attaching\">Validation</a>.</p>"}},
@@ -553,15 +553,15 @@ def controllers_fr() -> Book.Chapter:
       "<li>Pour un schéma d’erreur spécifique, appelez directement <code>Action.require</code> ou <code>Action.attempt</code> avec vos propres réponses typées.</li>\n" ++
       "</ul>"}},
     Book.Section{"redirects", "Redirections et transitions de session", Html.Trusted{
-      "<p>Les réponses <code>303 See Other</code> utilisent des constructeurs typés <code>Gen.target_&lt;operation&gt;</code> générés uniquement depuis les routes <code>GET</code> — impossible de rediriger vers un <code>POST</code> ou d’oublier une capture obligatoire :</p>\n" ++
+      "<p>Pour une réponse <code>303 See Other</code>, <code>url()</code> vérifie que la destination correspond à une route <code>GET</code> du contrat OpenAPI. Bend vérifie les types des paramètres du chemin et de la requête.</p>\n" ++
       "<pre><code data-language=\"bend\"># Post/Redirect/Get classique après création d’une ressource\n" ++
-      "Gen.ArticleWrite303{Contract.To{Gen.target_article(slug)}}\n" ++
+      "Gen.ArticleWrite303{Contract.To{url(\"/article/{slug}\")}}\n" ++
       "\n" ++
       "# Rotation de session + cookie d’authentification, puis redirection\n" ++
-      "Gen.Login303{Contract.SignIn{context, user_id, Gen.target_home(None{}, None{}, None{})}}\n" ++
+      "Gen.Login303{Contract.SignIn{context, user_id, url(\"/\")}}\n" ++
       "\n" ++
       "# Suppression de la session serveur + expiration du cookie, puis redirection\n" ++
-      "Gen.Logout303{Contract.SignOut{context, Gen.target_home(None{}, None{}, None{})}}</code></pre>"}},
+      "Gen.Logout303{Contract.SignOut{context, url(\"/\")}}</code></pre>"}},
     Book.Section{"form", "Relier les fonctions du formulaire", Html.Trusted{
       "<pre><code data-language=\"bend\">def validate(context: Controller.Context, input: Gen.RegisterInput) -&gt; IO(Gen.RegisterValidation(Account.BusinessError)):\n  Gen.fields_Register(~Account.BusinessError,input,Account.username,Account.email,Form.keep(~Gen.NewPassword,~Empty))</code></pre>\n" ++
       "<p>Le module POST définit <code>action</code> et, si nécessaire, <code>validate</code>. Journal conserve le HTML et les messages typés dans le module GET. Voir <a href=\"/fr/chapitres/validation#attaching\">Validation</a>.</p>"}},

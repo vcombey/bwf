@@ -1,4 +1,5 @@
 import Base
+import bend-web-framework@0.1.2.0/Contract.bend as Contract
 import ../../../Gen.bend as Gen
 
 import bend-web-framework@0.1.2.0/Accept.bend as Accept
@@ -7,7 +8,7 @@ import bend-web-framework@0.1.2.0/Controller.bend as Controller
 
 def deleted(format: Accept.Representation) -> Gen.ArticleWriteResponse:
   match format:
-    case Accept.Html{}: Gen.ArticleWrite303{Gen.redirect_to(Gen.target_home(None{}, None{}, None{}))}
+    case Accept.Html{}: Gen.ArticleWrite303{Contract.To{url("/")}}
     case Accept.Json{}: Gen.ArticleWrite204{}
 
 def action(context: Controller.SignedIn, format: Accept.Representation, slug: Gen.ArticleSlug) -> Action.Task<Gen.ArticleWriteResponse>:

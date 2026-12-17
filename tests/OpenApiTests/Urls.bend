@@ -51,7 +51,7 @@ def view(+driver: String, +entry: String, +source: String) -> IO(Unit):
       V.Edit{"ArticleId{\"mon-article\",", "ArticleId{\"new\",", V.Error{"Empty"}}])
     V.compile(driver,entry,nested,V.Error{"Unknown form field"})
     V.compile(driver,entry,Probe.replace(Probe.replace(nested,"  <>","  field = title_field()\n  <>"),"{title_field()}","{field}"),V.Error{"Unknown form field"})
-    V.compile(driver,entry,Probe.replace(Probe.replace(source,"action={url(\"" ++ template ++ "\")}","action={Api.path_updateArticle(id)}"),"name=\"title\"","name=\"typo\""),V.Error{"Unknown form field"})
+    V.compile(driver,entry,Probe.replace(Probe.replace(source,"action={url(\"" ++ template ++ "\")}","action=\"/articles/{id}\""),"name=\"title\"","name=\"typo\""),V.Error{"Unknown form field"})
     V.compile(driver,entry,Probe.replace(Probe.replace(source,"<form method","<input form=\"editor\" name=\"typo\" /><form id=\"editor\" method"),"name=\"title\" required","name=\"title\" readonly"),V.Error{"Unknown form field"})
     Probe.expect(String.contains(original,"maxlength=\"400\"") && String.contains(original,"{1,200}"),"Expected Unicode length constraints from the contract")
 
@@ -209,7 +209,7 @@ def check(+root: String, +tmp: String) -> IO(Unit):
     precedence : String <- Host.read(root ++ "/tests/OpenApiTests/precedence.fixture.bend")
     variants(driver,entry,tmp ++ "/variant.yaml",contract,source,precedence)
     +wire : String <- Host.read(root ++ "/tests/OpenApiTests/wire.fixture.bend")
-    V.compile(driver,entry,wire,V.Output{"/articles/mon-article?page=2&order=recent A B"})
+    V.compile(driver,entry,wire,V.Output{"<button hx-post=\"/articles/mon-article?page=2&amp;order=recent\">A B</button>"})
     V.edits(driver,entry,wire,[
       V.Edit{"order=recent","order=recent&order=oldest",V.Contains{"Duplicate scalar"}},
       V.Edit{"page=2","page=0",V.Contains{"Invalid UpdateArticlePage"}},

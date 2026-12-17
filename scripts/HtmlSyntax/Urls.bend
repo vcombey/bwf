@@ -114,48 +114,79 @@ def resolved(checked: Forms.Checked(Forms.Link), +original: String, +pos: Nat) -
     case Fail{msg}: Fail{At{pos, msg}}
     case Done{Forms.Link{_, expr, _}}: Done{format_replacement(expr, count_newlines(original))}
 
-def resolve_call(raw: String, original: String, pos: Nat, routes: Json.Json) -> ResultOf(String):
+def resolve_call(raw: String, original: String, pos: Nat, routes: Json.Json, destination: Bool) -> ResultOf(String):
   checked : Forms.Checked(Forms.Link) = do Result<&2, &2, String, Forms.Link>:
     +spec : String <- Forms.literal(Json.parse(raw))
-    Forms.resolve(Text.split_first(spec, '?'), routes, spec, False{}, True{}, "GET", "", [])
+    use : Forms.UrlUse = Text.choose(Forms.UrlUse, destination, Forms.Redirect{}, Forms.GetLink{})
+    Forms.resolve(Text.split_first(spec, '?'), routes, spec, False{}, use, "GET", "", [])
   resolved(checked, original, pos)
 
+# Only the destination argument of a redirect keeps the typed GET value.
+# Nested expressions (including calls in the session arguments) render strings.
+def redirect_args(word: String, qualified: Bool) -> Nat:
+  match word:
+    case "redirect": Text.choose(Nat, qualified, 0n, 1n)
+    case "redirect_to": Text.choose(Nat, qualified, 1n, 0n)
+    case "To": Text.choose(Nat, qualified, 1n, 0n)
+    case "SignIn": Text.choose(Nat, qualified, 3n, 0n)
+    case "SignOut": Text.choose(Nat, qualified, 2n, 0n)
+    case _: 0n
+
+def advance_args(stack: List<&2, Nat>) -> List<&2, Nat>:
+  match stack:
+    case Nil{}: []
+    case n <> tail: Nat.sub(n, 1n) <> tail
+
+def scope(c: Char, +stack: List<&2, Nat>, pending: Nat) -> List<&2, Nat>:
+  match c:
+    case '(': pending <> stack
+    case '{': pending <> stack
+    case '[': 0n <> stack
+    case ')': List.drop(&2, Nat, stack, 1n)
+    case '}': List.drop(&2, Nat, stack, 1n)
+    case ']': List.drop(&2, Nat, stack, 1n)
+    case ',': advance_args(stack)
+    case _: stack
+
 @unsafe
-def scan(+cursor: Lex.Cursor, +chunk: Lex.Cursor, +pieces: List<&2, String>, +blocked: Bool, +base: Nat, +routes: Json.Json) -> ResultOf(String):
+def scan(+cursor: Lex.Cursor, +chunk: Lex.Cursor, +pieces: List<&2, String>, +blocked: Bool, +base: Nat, +routes: Json.Json,
+         +stack: List<&2, Nat>, +pending: Nat) -> ResultOf(String):
   match cursor:
     case Lex.Cursor{SNil{}, _}: Done{String.join(List.reverse(&2, String, Lex.text(chunk) <> pieces), "")}
     case Lex.Cursor{SCon{+c, _}, _}:
       Lex.select(ResultOf(String), Lex.begins(cursor, "#"),
-        _ => scan(skip_comment(cursor), chunk, pieces, False{}, base, routes),
+        _ => scan(skip_comment(cursor), chunk, pieces, False{}, base, routes, stack, pending),
         _ => Lex.select(ResultOf(String), Char.is_eq(c, '"') || Char.is_eq(c, '\''),
-          _ => scan(skip_quoted(cursor), chunk, pieces, False{}, base, routes),
+          _ => scan(skip_quoted(cursor), chunk, pieces, False{}, base, routes, stack, 0n),
           _ => Lex.select(ResultOf(String), Lex.identifier_start(c),
-            _ => identifier(Lex.token(cursor, Lex.Identifier{}), cursor, chunk, pieces, blocked, base, routes),
-            _ => scan(Lex.advance(cursor, 1n), chunk, pieces, Char.is_eq(c, '.') || Char.is_digit(c), base, routes))))
+            _ => identifier(Lex.token(cursor, Lex.Identifier{}), cursor, chunk, pieces, blocked, base, routes, stack),
+            _ => scan(Lex.advance(cursor, 1n), chunk, pieces, Char.is_eq(c, '.') || Char.is_digit(c), base, routes,
+              scope(c, stack, pending), Text.choose(Nat, Char.is_space(c), pending, 0n)))))
 
 def matched(found: Match, +cursor: Lex.Cursor, +after_word: Lex.Cursor, +chunk: Lex.Cursor,
-            +pieces: List<&2, String>, +base: Nat, +routes: Json.Json) -> ResultOf(String):
+            +pieces: List<&2, String>, +base: Nat, +routes: Json.Json, +stack: List<&2, Nat>) -> ResultOf(String):
   match found:
-    case NoMatch{}: scan(after_word, chunk, pieces, False{}, base, routes)
+    case NoMatch{}: scan(after_word, chunk, pieces, False{}, base, routes, stack, 0n)
     case Literal{raw, +call_end}:
       +prefix = slice(chunk, cursor)
+      destination = Nat.is_eq(Maybe.default(&2, Nat, List.head(&2, Nat, stack), 0n), 1n)
       do Result<&2, &2, Error, String>:
-        rep : String <- resolve_call(raw, slice(cursor, call_end), Nat.add(base, Lex.at(cursor)), routes)
-        scan(call_end, call_end, rep <> prefix <> pieces, False{}, base, routes)
+        rep : String <- resolve_call(raw, slice(cursor, call_end), Nat.add(base, Lex.at(cursor)), routes, destination)
+        scan(call_end, call_end, rep <> prefix <> pieces, False{}, base, routes, stack, 0n)
 
 def identifier(parts: String & Lex.Cursor, +cursor: Lex.Cursor, +chunk: Lex.Cursor, +pieces: List<&2, String>,
-               blocked: Bool, +base: Nat, +routes: Json.Json) -> ResultOf(String):
-  (word, +after_word) = parts
+               +blocked: Bool, +base: Nat, +routes: Json.Json, +stack: List<&2, Nat>) -> ResultOf(String):
+  (+word, +after_word) = parts
   Lex.select(ResultOf(String), Bool.not(blocked) && String.eq(word, "url"),
-    _ => matched(match_literal(after_word), cursor, after_word, chunk, pieces, base, routes),
-    _ => scan(after_word, chunk, pieces, False{}, base, routes))
+    _ => matched(match_literal(after_word), cursor, after_word, chunk, pieces, base, routes, stack),
+    _ => scan(after_word, chunk, pieces, False{}, base, routes, stack, redirect_args(word, blocked)))
 
 def rewrite(+text: String, +base: Nat, +routes: Json.Json) -> ResultOf(String):
   Lex.select(ResultOf(String), Forms.no_routes(routes) || Bool.not(String.contains(text, "url")),
     _ => Done{text},
     _ =>
       +start : Lex.Cursor = Lex.Cursor{text, 0n}
-      scan(start, start, [], False{}, base, routes))
+      scan(start, start, [], False{}, base, routes, [], 0n))
 
 def rewrite_module(+source: String, +routes: Json.Json) -> ResultOf(String):
   Lex.select(ResultOf(String), Forms.no_routes(routes) || Bool.not(String.contains(source, "url")) || shadowed(source),

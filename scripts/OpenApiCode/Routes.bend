@@ -53,23 +53,16 @@ def append_parameter(repeated: Bool, required: Bool, kind: String, encoder: Stri
 
 def query_body(parameters: List<&2, Params.Parameter>, +index: U32, current: String, call: String) -> String:
   match parameters:
-    case Nil{}: "  " ++ call ++ " ++ " ++ current
+    case Nil{}: "      " ++ call ++ " ++ " ++ current
     case Params.Parameter{label, _, kind, encoder, _, required, repeated, _} <> rest:
       +next = "q" ++ U32.show(index)
-      "  " ++ next ++ " = " ++ append_parameter(repeated, required, kind, encoder, current,
+      "      " ++ next ++ " = " ++ append_parameter(repeated, required, kind, encoder, current,
         String.quote(label), Params.variable(index)) ++ "\n" ++ query_body(rest, U32.add(index, 1), next, call)
 
 def url_body(query: List<&2, Params.Parameter>, count: Nat, call: String) -> String:
   match query:
-    case Nil{}: "  " ++ call
+    case Nil{}: "      " ++ call
     case _: query_body(query, U32.from_nat(count), "\"\"", call)
-
-def urls(+symbol: String, path: String, +captures: List<&2, Params.Parameter>, +query: List<&2, Params.Parameter>) -> String:
-  +count = List.length(&2, Params.Parameter, captures)
-  "def path_" ++ symbol ++ "(" ++ String.join(Params.declaration(captures, 0), ", ") ++ ") -> String:\n  " ++
-  String.join(expressions(path_segments(path), captures), " ++ ") ++ "\n\n" ++
-  "def url_" ++ symbol ++ "(" ++ String.join(Params.declaration(List.append(&2, Params.Parameter, captures, query), 0), ", ") ++
-  ") -> String:\n" ++ url_body(query, count, "path_" ++ symbol ++ "(" ++ String.join(Params.arguments(count, 0), ", ") ++ ")")
 
 def uppercase_first(name: String) -> String:
   match name:

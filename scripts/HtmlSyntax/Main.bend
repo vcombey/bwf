@@ -14,7 +14,7 @@ def emit_url(result: Forms.Checked(String)) -> IO(Unit):
 
 def url(parts: String & String, form: Json.Json, template: String, browser: Bool) -> IO(Unit):
   (_, query) = parts
-  emit_url(Forms.call(browser,form,template,query))
+  emit_url(Forms.call(Text.choose(Forms.UrlUse,browser,Forms.GetForm{},Forms.GetLink{}),form,template,query))
 
 def url_request(value: Json.Json) -> IO(Unit):
   match value:

@@ -206,9 +206,9 @@ def journal() -> Book.Chapter:
       "    &lt;footer class=\"flex flex-wrap gap-2 empty:hidden\"&gt;{tag_links(tags)}&lt;/footer&gt;\n" ++
       "  &lt;/article&gt;\n" ++
       "\n" ++
-      "def list(destination: Gen.Destination, +rows: List&lt;&amp;2, Gen.ArticleSummary&gt;, signed_in: Bool, page: U32) -&gt; Html.Html:\n" ++
+      "def list(source: Source, +rows: List&lt;&amp;2, Gen.ArticleSummary&gt;, signed_in: Bool, page: U32) -&gt; Html.Html:\n" ++
       "  +more = Nat.is_gt(List.length(&amp;2, Gen.ArticleSummary, rows), 10n)\n" ++
-      "  &lt;div id=\"article-feed\"&gt;{entries(rows, signed_in)}{pagination(destination, page, more)}&lt;/div&gt;</code></pre>\n" ++
+      "  &lt;div id=\"article-feed\"&gt;{entries(rows, signed_in)}{pagination(source, page, more)}&lt;/div&gt;</code></pre>\n" ++
       "<p><code>url(\"/article/{slug}\")</code> is checked at compile time against <code>openapi.yaml</code>: renaming the path or passing the wrong parameter type is a compiler error. See <a href=\"/chapitres/sql-type\">Typed SQL</a>, <a href=\"/chapitres/vues-html\">Views &amp; HTML</a>, and <a href=\"/chapitres/pagination\">Pagination</a>.</p>"}},
 
     Book.Section{"accounts", "5. Accounts &amp; Inline Form Validation", Html.Trusted{
@@ -272,7 +272,7 @@ def journal() -> Book.Chapter:
       "    \"\"\"\n" ++
       "    return created(format, article)</code></pre>\n" ++
       "<p>TypedSQL checks <code>RETURNING slug</code> against <code>PublishedArticle</code> and validates the slug as an <code>ArticleSlug</code>. The publication contract declares no 404. If the insert returns no row, the slug is invalid or the query fails, BWF returns 500 before calling <code>created</code>.</p>\n" ++
-      "<p>For browsers (<code>Accept.Html{}</code>), <code>created</code> returns <code>Gen.ArticlePublication303{Contract.To{Gen.target_article(slug)}}</code>. For JSON clients (<code>Accept.Json{}</code>), the exact same controller returns <code>201 Created</code> with <code>{\"slug\": \"...\"}</code>.</p>\n" ++
+      "<p>For browsers (<code>Accept.Html{}</code>), <code>created</code> returns <code>Gen.ArticlePublication303{Contract.To{url(\"/article/{slug}\")}}</code>. For JSON clients (<code>Accept.Json{}</code>), the exact same controller returns <code>201 Created</code> with <code>{\"slug\": \"...\"}</code>.</p>\n" ++
       "<h3>Enforcing ownership in SQL (<code>routes/editor/_slug/post.bend</code>)</h3>\n" ++
       "<p>Editing an article never regenerates its slug, and enforces authorship directly in the <code>WHERE</code> clause so no separate read-then-check race is possible:</p>\n" ++
       "<pre><code data-language=\"typedsql\">def action(context: Controller.SignedIn, address: Gen.ArticleSlug, input: Gen.ArticleForm) -&gt; Action.Task&lt;Gen.ArticleEditResponse&gt;:\n" ++
@@ -583,9 +583,9 @@ def journal_fr() -> Book.Chapter:
       "    &lt;footer class=\"flex flex-wrap gap-2 empty:hidden\"&gt;{tag_links(tags)}&lt;/footer&gt;\n" ++
       "  &lt;/article&gt;\n" ++
       "\n" ++
-      "def list(destination: Gen.Destination, +rows: List&lt;&amp;2, Gen.ArticleSummary&gt;, signed_in: Bool, page: U32) -&gt; Html.Html:\n" ++
+      "def list(source: Source, +rows: List&lt;&amp;2, Gen.ArticleSummary&gt;, signed_in: Bool, page: U32) -&gt; Html.Html:\n" ++
       "  +more = Nat.is_gt(List.length(&amp;2, Gen.ArticleSummary, rows), 10n)\n" ++
-      "  &lt;div id=\"article-feed\"&gt;{entries(rows, signed_in)}{pagination(destination, page, more)}&lt;/div&gt;</code></pre>\n" ++
+      "  &lt;div id=\"article-feed\"&gt;{entries(rows, signed_in)}{pagination(source, page, more)}&lt;/div&gt;</code></pre>\n" ++
       "<p><code>url(\"/article/{slug}\")</code> est vérifié à la compilation contre <code>openapi.yaml</code> : renommer le chemin ou passer un mauvais type de paramètre déclenche une erreur du compilateur. Voir <a href=\"/fr/chapitres/sql-type\">Typed SQL</a>, <a href=\"/fr/chapitres/vues-html\">Vues et HTML</a> et <a href=\"/fr/chapitres/pagination\">Pagination</a>.</p>"}},
 
     Book.Section{"accounts", "5. Comptes et validation en ligne", Html.Trusted{
@@ -649,7 +649,7 @@ def journal_fr() -> Book.Chapter:
       "    \"\"\"\n" ++
       "    return created(format, article)</code></pre>\n" ++
       "<p>TypedSQL vérifie que <code>RETURNING slug</code> correspond à <code>PublishedArticle</code> et valide le slug selon le schéma <code>ArticleSlug</code>. Le contrat de publication ne déclare aucune 404. Si l’insertion ne renvoie aucune ligne, si le slug est invalide ou si la requête échoue, BWF renvoie une 500 avant d’appeler <code>created</code>.</p>\n" ++
-      "<p>Pour les navigateurs (<code>Accept.Html{}</code>), <code>created</code> renvoie <code>Gen.ArticlePublication303{Contract.To{Gen.target_article(slug)}}</code>. Pour les clients JSON (<code>Accept.Json{}</code>), le même contrôleur renvoie <code>201 Created</code> avec <code>{\"slug\": \"...\"}</code>.</p>\n" ++
+      "<p>Pour les navigateurs (<code>Accept.Html{}</code>), <code>created</code> renvoie <code>Gen.ArticlePublication303{Contract.To{url(\"/article/{slug}\")}}</code>. Pour les clients JSON (<code>Accept.Json{}</code>), le même contrôleur renvoie <code>201 Created</code> avec <code>{\"slug\": \"...\"}</code>.</p>\n" ++
       "<h3>Contrôler la propriété directement en SQL (<code>routes/editor/_slug/post.bend</code>)</h3>\n" ++
       "<p>Modifier un article ne change jamais son slug et vérifie l’auteur directement dans la clause <code>WHERE</code>, sans lecture préalable séparée :</p>\n" ++
       "<pre><code data-language=\"typedsql\">def action(context: Controller.SignedIn, address: Gen.ArticleSlug, input: Gen.ArticleForm) -&gt; Action.Task&lt;Gen.ArticleEditResponse&gt;:\n" ++

@@ -66,7 +66,8 @@ def password_example(+schema: Json.Json) -> Html.Html:
 
 def demo() -> Html.Html:
   +spec = Result.default(&2, &2, String, Json.Json, Json.parse(JournalApi.document_json()), Json.Null{})
-  +operation = at(["paths", JournalApi.path_createArticle(), "post"], spec)
+  +path : String = "/articles"
+  +operation = at(["paths", path, "post"], spec)
   +name = string(at(["operationId"], operation))
   body_ref = string(at(["requestBody", "$ref"], operation))
   +example = at(["content", "application/x-www-form-urlencoded", "example"], at(String.split(String.drop(body_ref, 2n), '/'), spec))
@@ -92,7 +93,7 @@ def demo() -> Html.Html:
           <p class="file-name">routes/editor/get.bend</p>
         </div>
         {editor(example)}
-        <pre class="openapi-form-code" tabindex="0" aria-label="HTML form for publishing an article"><code><span class="code-tag">{"<form"}</span>{" method=\"post\"\n  action="}<span class="code-var">{"{url("}</span><span class="code-string link-route" data-link="route">{"\"" ++ JournalApi.url_createArticle() ++ "\""}</span><span class="code-var">{")}"}</span><span class="code-tag">{">"}</span>{"\n  "}<span class="code-tag">{"<input"}</span>{" name=\""}<span class="contract-token contract-input contract-destination" data-type="form" data-link="title" data-invalid-value="headline" data-error-label="Unknown form field">title</span>{"\" required />\n  "}<span class="code-tag">{"<input"}</span>{" name=\""}<span class="contract-token" data-type="form" data-link="description">description</span>{"\" required />\n  "}<span class="code-tag">{"<textarea"}</span>{" name=\""}<span class="contract-token" data-type="form" data-link="body">body</span>{"\" required></textarea>\n  "}<span class="code-tag">{"<input"}</span>{" name=\""}<span class="contract-token" data-type="form" data-link="tags">tags</span>{"\" />\n"}<span class="code-tag">{"</form>"}</span></code></pre>
+        <pre class="openapi-form-code" tabindex="0" aria-label="HTML form for publishing an article"><code><span class="code-tag">{"<form"}</span>{" method=\"post\"\n  action="}<span class="code-var">{"{url("}</span><span class="code-string link-route" data-link="route">{"\"" ++ path ++ "\""}</span><span class="code-var">{")}"}</span><span class="code-tag">{">"}</span>{"\n  "}<span class="code-tag">{"<input"}</span>{" name=\""}<span class="contract-token contract-input contract-destination" data-type="form" data-link="title" data-invalid-value="headline" data-error-label="Unknown form field">title</span>{"\" required />\n  "}<span class="code-tag">{"<input"}</span>{" name=\""}<span class="contract-token" data-type="form" data-link="description">description</span>{"\" required />\n  "}<span class="code-tag">{"<textarea"}</span>{" name=\""}<span class="contract-token" data-type="form" data-link="body">body</span>{"\" required></textarea>\n  "}<span class="code-tag">{"<input"}</span>{" name=\""}<span class="contract-token" data-type="form" data-link="tags">tags</span>{"\" />\n"}<span class="code-tag">{"</form>"}</span></code></pre>
         <p class="form-diagnostic">Unknown form field <code>"headline"</code> for <code>createArticle</code></p>
       </div>
       <div class="openapi-box contract-target openapi-checked">

@@ -98,16 +98,18 @@ def generated_imports(+root: String, +dir: String, service: String, second: Stri
   +nested = dir ++ "/sub"
   +entry = nested ++ "/Page.bend"
   +code = "import Base\nimport ../Gen.bend as Current\nimport ../edit.yaml as Secondary\nimport ../Gen/Messages.bend as Words\n" ++
-    "def main() -> String:\n  Current.path_view() ++ Secondary.path_edit() ++ Words.ok(Words.default_locale())\n"
+    "def main() -> String:\n  url(\"/\") ++ url(\"/edit\") ++ Words.ok(Words.default_locale())\n"
   do IO<Unit>:
     Host.command("mkdir",["-p",nested])
     Host.write(dir ++ "/openapi.json",service)
-    Host.write(dir ++ "/edit.yaml",second)
+    Host.write(dir ++ "/edit.yaml",Probe.replace(second,"  /edit:","  /edit:\n    get: {operationId: editor, responses: {'200': {description: OK}}}"))
     Host.write(dir ++ "/messages.mf2.json","{\"default\":\"en\",\"locales\":{\"en\":{\"ok\":\"OK\"}}}")
     V.compile(root ++ "/scripts/bwf",entry,code,V.Output{"//editOK"})
-    api : String <- Host.read(dir ++ "/Gen.bend")
-    Probe.expect(String.contains(api,"def path_view("),"Missing generated Gen.bend")
-    Host.write(entry,"import Base\nimport ../Gen.bend as Current\nimport ../Gen/Messages.bend as Words\n\ndef main() -> String:\n  Current.path_view() ++ Words.ok(Words.default_locale())\n")
+    +api : String <- Host.read(dir ++ "/Gen.bend")
+    Probe.expect(String.contains(api,"type Destination is Data:") &&
+      Bool.not(String.contains(api,"def path_") || String.contains(api,"def url_") || String.contains(api,"def target_")),
+      "Expected typed destinations without per-operation URL helpers")
+    Host.write(entry,"import Base\nimport ../Gen.bend as Current\nimport ../Gen/Messages.bend as Words\n\ndef main() -> String:\n  Current.location(Current.ToView{}) ++ Words.ok(Words.default_locale())\n")
     # Call Bend directly, without the Bwf driver or any import rewriting.
     direct : U32 & (String & String) <- Probe.command(root ++ "/.bwf/toolchains/2.0.41/bin/bend",[entry],"")
     V.checked(V.Output{"/OK"},direct)
@@ -156,8 +158,9 @@ def handlers(+root: String, +tmp: String) -> IO(Unit):
       V.Edit{"case Api.OnStore{}: store", "case Api.OnStore{}: view", V.Error{"expected"}},
       V.Edit{"    case Api.OnStore{}: store\n", "", V.Error{"OnStore"}},
       V.Edit{"Api.Store201{record}", "Api.Store201{\"invalid\"}", V.Error{"Message"}},
-      V.Edit{"Api.Store201{record}", "Api.Store303{Contract.To{Api.url_store()}}", V.Error{"Destination"}},
-      V.Edit{"Api.Store201{record}", "Api.Store303{Contract.To{Api.ToView{}}}", V.Output{payload}},
+      V.Edit{"Api.Store201{record}", "Api.Store303{Contract.To{\"/\"}}", V.Error{"Destination"}},
+      V.Edit{"Api.Store201{record}", "Api.Store303{Contract.To{url(\"/messages\")}}", V.Error{"Unknown OpenAPI route GET /messages"}},
+      V.Edit{"Api.Store201{record}", "Api.Store303{Contract.To{url(\"/\")}}", V.Output{payload}},
       V.Edit{"Api.Store201{record}", "Api.View200{\"invalid\"}", V.Error{"StoreResponse"}}])
     Host.command("cp", [fixtures ++ "/negotiation.json", tmp ++ "/negotiation.json"])
     +negotiation : String <- Host.read(fixtures ++ "/negotiation.fixture.bend")

@@ -32,7 +32,7 @@ def created(format: Accept.Representation, article: Gen.PublishedArticle) -> Gen
     case Accept.Json{}: Gen.ArticlePublication201{article}
     case Accept.Html{}:
       Gen.PublishedArticle{slug} = article
-      Gen.ArticlePublication303{Contract.To{Gen.target_article(slug)}}
+      Gen.ArticlePublication303{Contract.To{url("/article/{slug}")}}
 
 def action(context: Controller.SignedIn, format: Accept.Representation, input: Gen.ArticleForm) -> Action.Task<Gen.ArticlePublicationResponse>:
   Controller.SignedIn{_, author, _} = context

@@ -12,29 +12,30 @@ import ../../libs/http/Text.bend as Text
 import ../../libs/json/Json.bend as Json
 
 type Destination is Data:
-  Destination{tag: String, branch: String, helper: String}
+  Destination{tag: String, branch: String}
 
 type Operation is Data:
-  Operation{source: String, target: Maybe<&2, Destination>, handler: Bindings.Adapter, mcp: Json.Json}
+  Operation{source: String, target: Maybe<&2, Destination>, request: Maybe<&2, Destination>, handler: Bindings.Adapter, mcp: Json.Json}
 
 type Column is Data:
   Source{}
-  Variant{}
-  Location{}
-  Helper{}
+  Variant{request: Bool}
+  Location{request: Bool}
   Handler{}
   Tag{}
   Branch{}
   Endpoint{}
   Tool{}
 
-def destination(+name: String, +params: List<&2, Params.Parameter>) -> Destination:
-  +tag = "To" ++ Routes.uppercase_first(name)
-  +args = String.join(Params.arguments(List.length(&2, Params.Parameter, params), 0), ", ")
-  +signature = String.join(Params.declaration(params, 0), ", ")
+def destination(prefix: String, name: String, path: String, +captures: List<&2, Params.Parameter>, +query: List<&2, Params.Parameter>) -> Destination:
+  +tag = prefix ++ Routes.uppercase_first(name)
+  +params = List.append(&2, Params.Parameter, captures, query)
+  args = String.join(Params.arguments(List.length(&2, Params.Parameter, params), 0), ", ")
+  signature = String.join(Params.declaration(params, 0), ", ")
+  base = String.join(Routes.expressions(Routes.path_segments(path), captures), " ++ ")
+  body = Routes.url_body(query, List.length(&2, Params.Parameter, captures), base)
   Destination{"  " ++ tag ++ "{" ++ signature ++ "}",
-    "    case " ++ tag ++ "{" ++ args ++ "}: url_" ++ name ++ "(" ++ args ++ ")",
-    "def target_" ++ name ++ "(" ++ signature ++ ") -> Destination:\n  " ++ tag ++ "{" ++ args ++ "}"}
+    "    case " ++ tag ++ "{" ++ args ++ "}:\n" ++ body}
 
 def aliases(params: List<&2, Params.Parameter>, +component: String, +alias: String) -> String:
   match params:
@@ -79,13 +80,17 @@ def operation(input: Json.Json) -> Result<&2, &2, String, Operation>:
         +live : Bool = Doc.exists(controls)
         +fields : List<&2,Params.Parameter> = Maybe.default(&2,List<&2,Params.Parameter>,form,[])
         +entity : Bindings.Body <- Bindings.body(Text.choose(Json.Json,live,Doc.get(body,"body"),body))
-        code : String = Routes.urls(name, path, captures, query) ++ "\n\n" ++
-          Routes.routes(name, method, path, captures, query, headers, form, closed, Bool.not(String.is_empty(component))) ++
+        code : String = Routes.routes(name, method, path, captures, query, headers, form, closed, Bool.not(String.is_empty(component))) ++
           form_alias(form, component, Routes.record_type(name, "Body"), closed) ++
           Lex.select(String,live,_ => "\n\n" ++ Live.prepare(name,Routes.uppercase_first(name),Bindings.live_name(entity),fields,controls),_ => "")
-        target : Maybe<&2, Destination> = Text.choose(Maybe<&2, Destination>, String.eq(method, "GET"),
-          Some{destination(name, List.append(&2, Params.Parameter, captures, query))}, None{})
-        return Operation{code, target, Bindings.adapter(method, name, reply, mode, entity, captures, htmx, indexed, negotiated,
+        +get : Bool = String.eq(method, "GET")
+        target : Maybe<&2, Destination> = Lex.select(Maybe<&2, Destination>, get,
+          _ => Some{destination("To", name, path, captures, query)}, _ => None{})
+        # GET forms supply their query through controls. Their bare action is
+        # not a redirect destination when the operation requires a query.
+        request : Maybe<&2, Destination> = Lex.select(Maybe<&2, Destination>, get && List.is_empty(&2, Params.Parameter, query),
+          _ => None{}, _ => Some{destination("Submit", name, path, captures, Text.choose(List<&2, Params.Parameter>, get, [], query))})
+        return Operation{code, target, request, Bindings.adapter(method, name, reply, mode, entity, captures, htmx, indexed, negotiated,
           Bool.not(List.is_empty(&2, Params.Parameter, query)), Bool.not(List.is_empty(&2, Params.Parameter, headers)),body,fields,closed), mcp}
     case _: Fail{"Invalid OpenAPI operation descriptor"}
 
@@ -105,22 +110,23 @@ def tool(metadata: Json.Json, endpoint: String) -> String:
       name = Doc.text(Doc.get(Doc.get(value, "tool"), "name"))
       "Mcp.McpOperation{" ++ String.quote(name) ++ ", " ++ String.quote(JsonIO.encode(value)) ++ ", " ++ endpoint ++ "}"
 
-def column_value(column: Column, target: Maybe<&2, Destination>, source: String, handler: Bindings.Adapter, mcp: Json.Json) -> String:
-  match column target handler:
-    case Source{} _ _: source
-    case Variant{} Some{Destination{variant, _, _}} _: variant
-    case Location{} Some{Destination{_, location, _}} _: location
-    case Helper{} Some{Destination{_, _, helper}} _: helper
-    case Handler{} _ Bindings.Adapter{body, _, _, _, _}: body
-    case Tag{} _ Bindings.Adapter{_, tag, _, _, _}: tag
-    case Branch{} _ Bindings.Adapter{_, _, branch, _, _}: branch
-    case Endpoint{} _ Bindings.Adapter{_, _, _, endpoint, _}: endpoint
-    case Tool{} _ Bindings.Adapter{_, _, _, _, endpoint}: tool(mcp, endpoint)
-    case _ _ _: ""
+def part(value: Maybe<&2, Destination>, variant: Bool) -> String:
+  match value:
+    case None{}: ""
+    case Some{Destination{tag, branch}}: Text.choose(String, variant, tag, branch)
 
 def select(op: Operation, column: Column) -> String:
-  match op:
-    case Operation{source, target, handler, mcp}: column_value(column, target, source, handler, mcp)
+  Operation{source, target, request, handler, mcp} = op
+  Bindings.Adapter{body, tag, branch, endpoint, tool_endpoint} = handler
+  match column:
+    case Source{}: source
+    case Variant{submit}: part(Text.choose(Maybe<&2, Destination>, submit, request, target), True{})
+    case Location{submit}: part(Text.choose(Maybe<&2, Destination>, submit, request, target), False{})
+    case Handler{}: body
+    case Tag{}: tag
+    case Branch{}: branch
+    case Endpoint{}: endpoint
+    case Tool{}: tool(mcp, tool_endpoint)
 
 def collect(ops: List<&2, Operation>, +column: Column) -> List<&2, String>:
   match ops:
@@ -130,14 +136,20 @@ def collect(ops: List<&2, Operation>, +column: Column) -> List<&2, String>:
       +tail = collect(rest, column)
       Text.choose(List<&2, String>, String.is_empty(value), tail, value <> tail)
 
+def renderer(+ops: List<&2, Operation>, +submit: Bool, +kind: String, name: String) -> String:
+  +variants = collect(ops, Variant{submit})
+  Lex.select(String, List.is_empty(&2, String, variants), _ => "", _ =>
+      "type " ++ kind ++ " is Data:\n" ++ String.join(variants, "\n") ++
+      "\n\ndef " ++ name ++ "(target: " ++ kind ++ ") -> String:\n  match target:\n" ++
+      String.join(collect(ops, Location{submit}), "\n"))
+
 def destinations(+ops: List<&2, Operation>, +redirects: Bool) -> Result<&2, &2, String, String>:
-  +variants = collect(ops, Variant{})
-  Lex.select(Result<&2, &2, String, String>, List.is_empty(&2, String, variants),
-    _ => Text.choose(Result<&2, &2, String, String>, redirects, Fail{"A 303 redirect needs a GET destination in the contract"}, Done{""}),
-    _ => Done{"type Destination is Data:\n" ++ String.join(variants, "\n") ++
-      "\n\ndef location(target: Destination) -> String:\n  match target:\n" ++ String.join(collect(ops, Location{}), "\n") ++
-      Text.choose(String,redirects,"\n\ndef redirect_to(target: Destination) -> Contract.Redirect<Destination>:\n  Contract.To{target}","") ++
-      "\n\n" ++ String.join(collect(ops, Helper{}), "\n\n")})
+  +get = renderer(ops, False{}, "Destination", "location")
+  submit = renderer(ops, True{}, "RequestUrl", "request_url")
+  Lex.select(Result<&2, &2, String, String>, redirects && String.is_empty(get),
+    _ => Fail{"A 303 redirect needs a GET destination in the contract"},
+    _ => Done{get ++ Text.choose(String,redirects,"\n\ndef redirect_to(target: Destination) -> Contract.Redirect<Destination>:\n  Contract.To{target}","") ++
+      "\n\n" ++ submit})
 
 def mcp_bindings(tools: List<&2, String>, title: String, version: String) -> String:
   match tools:

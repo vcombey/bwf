@@ -18,13 +18,14 @@ def preview(+language: String) -> Html.Html:
   </div>
 
 def section() -> Html.Html:
+  slug : Api.ChapterSlugSegment = Api.ChapterSlugSegment{"traductions", Unit{}}
   <section class="selling-point point-translations" id="translations" aria-labelledby="translations-title">
     <div class="wrap point-layout">
       <div class="point-copy">
         <p class="point-name">Typed translations</p>
         <h2 id="translations-title">Catch missing translations at build time.</h2>
         <p>Import a MessageFormat 2 catalog and each message becomes a typed Bend function. If a translation drops a key or changes an argument’s type, the build fails.</p>
-        <a class="point-link" href={Api.url_chapter(Api.ChapterSlugSegment{"traductions", Unit{}})}>Read the translation guide</a>
+        <a class="point-link" href={url("/chapitres/{slug}")}>Read the translation guide</a>
       </div>
       <div class="example translation-demo">
         <p class="file-name">messages.mf2.json</p>

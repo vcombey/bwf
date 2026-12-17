@@ -80,7 +80,7 @@ Le Journal expose `searchArticles`, `article` et `createArticle`. Pour recherche
 
 ## Répondre et rediriger
 
-`Gen.ArticleWrite303{Contract.To{Gen.ToArticle{slug}}}` construit une redirection 303 vers la page de l’article. `ToArticle` est généré depuis le GET du contrat et exige son type de slug. Les opérations POST ne fournissent aucun constructeur de destination de redirection.
+`Gen.ArticleWrite303{Contract.To{url("/article/{slug}")}}` construit une redirection 303 vers la page de l’article. `url()` vérifie que le contrat expose une route GET pour ce chemin et que `slug` a le type attendu. Une route qui accepte uniquement POST ne peut pas servir de destination.
 
 Dans [le projet de départ](../templates/application/main.bend), `GenRoutes.dispatch(config, request)` exécute l’action puis applique les layouts de la route aux pages HTML. Si une action, un layout ou une page d’erreur demande la locale, appelez `GenRoutes.dispatch(locale, config, request)`. Le [Journal](../examples/canonical/main.bend) appelle `GenRoutes.dispatch_localized(~Config.field_error, config, request)`. Le routeur choisit la langue à partir de `Accept-Language` et ajoute `Vary: Accept-Language` aux réponses HTML. Pour imposer la langue, utilisez `GenRoutes.dispatch_with_form_theme(~Config.field_error, locale, config, request)`.
 

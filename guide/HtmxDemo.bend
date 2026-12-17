@@ -30,7 +30,7 @@ def search_trigger() -> String:
   "input delay:300ms, submit"
 
 def search_form(term: String) -> Html.Html:
-  +action = Api.url_browse(None{}, None{}) ++ "#htmx"
+  +action = url("/browse") ++ "#htmx"
   <form class="htmx-search" method="get" action={action} hx-get={action}
     hx-trigger={search_trigger()} hx-target="#htmx-results"
     hx-swap="outerHTML show:none" hx-push-url="true" hx-indicator="#htmx-loading">
@@ -50,7 +50,8 @@ def next_link(+term: String, number: Result<&2, &2, String, Api.BrowsePage>) -> 
     case Fail{_}: <></>
     case Done{page}:
       q = Text.choose(Maybe<&2, String>, String.is_empty(term), None{}, Some{term})
-      +href = Api.url_browse(q, Some{page})
+      number : Maybe<&2, Api.BrowsePage> = Some{page}
+      +href = url("/browse?{q}&page={number}")
       more_trigger(href, <noscript><a href={href ++ "#htmx"}>Load more chapters</a></noscript>)
 
 def rows(results: Results) -> Html.Html:
@@ -74,7 +75,7 @@ def demo(+results: Results) -> Html.Html:
   Results{+term, _, _, total, _} = results
   query = Text.choose(Maybe<&2, String>, String.is_empty(term), None{}, Some{term})
   <div class="example htmx-demo" id="htmx-demo" data-feature-animation data-animation-duration="4400" hx-sync="this:replace">
-    {Browser.header(<>BWF Guide</>, Api.url_browse(query, None{}), "#htmx", "Open the guide search in a new tab")}
+    {Browser.header(<>BWF Guide</>, url("/browse?q={query}"), "#htmx", "Open the guide search in a new tab")}
     {search_form(term)}
     {region(results)}
     <p class="htmx-demo-foot"><span>Scroll for more chapters ↓</span><span id="htmx-guide-count" role="status">{count_label(total)}</span></p>
@@ -83,8 +84,8 @@ def demo(+results: Results) -> Html.Html:
 def static_demo() -> Html.Html:
   +items = View.static_results(False{}, View.all_chapters(Catalog.parts(False{})))
   <div class="example htmx-demo" id="htmx-demo" data-static-search>
-    {Browser.header(<>BWF Guide</>, Api.url_search(None{}), "", "Open the guide search in a new tab")}
-    <form class="htmx-search" method="get" action={Api.url_search(None{})}>
+    {Browser.header(<>BWF Guide</>, url("/recherche"), "", "Open the guide search in a new tab")}
+    <form class="htmx-search" method="get" action={url("/recherche")}>
       <div class="htmx-search-label"><label for="htmx-query">Search the guide</label></div>
       <input id="htmx-query" type="search" name="q" placeholder="Try HTMX or SQL" />
     </form>
@@ -108,6 +109,7 @@ def initial_search_trigger() -> String:
   "load, " ++ search_trigger()
 
 def htmx_example() -> Html.Html:
+  page : Maybe<&2, Api.BrowsePage> = Some{Api.BrowsePage{2, Unit{}}}
   <pre tabindex="0" aria-label="HTMX search and pagination"><code data-language="html">{"<div id=\"htmx-demo\" hx-sync=\"this:replace\">\n" ++
     "  <form method=\"get\" action=\"/browse\"\n" ++
     "    hx-get=\"/browse\"\n" ++
@@ -118,7 +120,7 @@ def htmx_example() -> Html.Html:
     "    <span id=\"htmx-loading\" class=\"htmx-indicator\">Searching…</span>\n" ++
     "  </form>\n" ++
     "  <div id=\"htmx-results\"></div>\n" ++
-    "</div>\n\n"}</code><code><span class="code-comment">{"<!-- /browse returns this trigger after the last result. -->"}</span>{"\n"}{Example.nodes([more_trigger(Api.url_browse(None{}, Some{Api.BrowsePage{2, Unit{}}}), <></>)], "")}</code></pre>
+    "</div>\n\n"}</code><code><span class="code-comment">{"<!-- /browse returns this trigger after the last result. -->"}</span>{"\n"}{Example.nodes([more_trigger(url("/browse?{page}"), <></>)], "")}</code></pre>
 
 def react_form_code() -> String:
   "function GuideSearch() {\n" ++

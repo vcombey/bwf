@@ -25,7 +25,7 @@ def registered(result: Sql.Outcome(Maybe<&2, Gen.UserId>), context: Controller.C
         return Done{Gen.Register500{}}
     case Done{Some{id}}:
       do IO<Gen.RegisterResult(Account.BusinessError)>:
-        return Done{Gen.Register303{Contract.SignIn{context, id, Gen.target_home(None{}, None{}, None{})}}}
+        return Done{Gen.Register303{Contract.SignIn{context, id, url("/")}}}
     case Done{None{}}:
       do IO<Gen.RegisterResult(Account.BusinessError)>:
         row <- sql """

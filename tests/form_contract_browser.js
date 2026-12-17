@@ -10,6 +10,20 @@ async page => {
     return email.required && email.pattern === '[\\s\\S]{1,254}' &&
       password.required && password.type === 'password' && password.value === '';
   }), 'Login constraints from OpenAPI');
+  const checkPreview = async (control, field, value, message) => {
+    const response = page.waitForResponse(r => r.request().headers()['bwf-validate'] === field);
+    await control.fill(value);
+    await control.press('Tab');
+    const reply = await response;
+    const sent = new URLSearchParams(reply.request().postData());
+    check(reply.status() === 200 && [...sent.keys()].join() === field && sent.get(field) === value,
+      'Unexpected preview payload for ' + field);
+    await page.locator('#' + field + '-feedback').getByText(message).waitFor();
+    check(await control.getAttribute('aria-invalid') === 'true', 'Missing live error for ' + field);
+  };
+  await page.locator('#login-password').fill('keep-this-local');
+  await checkPreview(page.locator('#login-email'), 'email', 'invalid', 'Enter a valid email address');
+  check(await page.locator('#login-password').inputValue() === 'keep-this-local', 'Login preview cleared password');
   await page.goto(base + '/register');
   const csrf = await page.locator('input[name="_csrf"]').first().inputValue();
   const post = (path, fields, headers = {}) => page.request.post(base + path, {
@@ -185,6 +199,14 @@ async page => {
     await replacement.fill('a'.repeat(count));
     check(await replacement.evaluate(el => el.validity.valid) === ok, 'Optional password length ' + count);
   }
+  await replacement.fill('another-local-password');
+  await checkPreview(settings.locator('[name=image]'), 'image', 'ftp://example.test/photo', 'Use an HTTP or HTTPS profile image URL');
+  check(await replacement.inputValue() === 'another-local-password', 'Settings preview cleared password');
+  const jsonBlank = await page.request.post(base + '/settings', {
+    data: {password: ''}, headers: {'X-CSRF-Token':fresh, Accept:'application/json', 'BWF-Validate':'password'},
+  });
+  check(jsonBlank.status() === 200 && (await jsonBlank.json()).errors[0].code === 'too_short',
+    'Only URL-encoded empty optional passwords mean unchanged');
   const settingsBody = {_csrf:fresh, username:account.username, email:account.email};
   for (const extra of [{username:'a'.repeat(65)}, {email:'a@' + 'b'.repeat(253)}, {bio:'a'.repeat(4001)},
     {image:'https://' + 'a'.repeat(2041)}, {password:'a'.repeat(257)}]) {
@@ -194,7 +216,7 @@ async page => {
   await replacement.fill('');
   await settings.locator('[name=bio]').fill('  testing  ');
   await settings.locator('[name=image]').fill('https://example.test/me');
-  const saving = page.waitForResponse(r => r.url() === base + '/settings' && r.request().method() === 'POST');
+  const saving = page.waitForResponse(r => r.url() === base + '/settings' && r.request().method() === 'POST' && !r.request().headers()['bwf-validate']);
   await settings.getByRole('button', {name:'Save settings'}).click();
   const settingsResponse = await saving;
   check(settingsResponse.request().headers()['hx-boosted'] === 'true' && settingsResponse.status() === 200 &&

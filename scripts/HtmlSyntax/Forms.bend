@@ -1,4 +1,5 @@
 import Base
+import ../Tooling/Names.bend as Names
 import ../../libs/openapi/Url.bend as Url
 import ../../libs/http/Text.bend as Text
 import ../../libs/json/Json.bend as Json
@@ -197,23 +198,39 @@ def arguments(params: List<&2, Json.Json>, +values: List<&2, Text.Field>) -> Che
         return field(values, key, "None{}") <> tail
     case _: Fail{"Invalid query parameter descriptor"}
 
-def match_call(browser: Bool, captures: List<&2, String>, prefix: String, +name: String,
-               +params: List<&2, Json.Json>, spec: String, +query: String) -> Checked(String):
-  match browser:
-    case True{}: Done{prefix ++ "path_" ++ name ++ "(" ++ String.join(captures, ", ") ++ ")"}
-    case False{}:
-      do Result<&2, &2, String, String>:
+type UrlUse is Data:
+  GetLink{}
+  GetForm{}
+  Request{}
+  Redirect{}
+
+def query_args(use: UrlUse, name: String, +params: List<&2, Json.Json>, spec: String, +query: String) -> Checked(List<&2, String>):
+  match use:
+    case GetForm{}: Done{[]}
+    case _:
+      do Result<&2, &2, String, List<&2, String>>:
         _ : Unit <- require(Bool.not(String.ends_with(spec, "?") && String.is_empty(query)), "Empty query template")
         values : List<&2, Text.Field> <- pairs(Text.choose(List<&2, String>, String.is_empty(query), [], String.split(query, '&')), params, name, [])
-        args : List<&2, String> <- arguments(params, values)
-        return prefix ++ "url_" ++ name ++ "(" ++ String.join(List.append(&2, String, captures, args), ", ") ++ ")"
+        arguments(params, values)
 
-def call(browser: Bool, +route: Json.Json, +spec: String, +query: String) -> Checked(String):
+def expression(use: UrlUse, +prefix: String, +value: String, has_query: Bool) -> String:
+  match use:
+    case Redirect{}: prefix ++ "To" ++ value
+    case GetLink{}: prefix ++ "location(" ++ prefix ++ "To" ++ value ++ ")"
+    case Request{}: prefix ++ "request_url(" ++ prefix ++ "Submit" ++ value ++ ")"
+    case GetForm{}: Text.choose(String, has_query,
+      prefix ++ "request_url(" ++ prefix ++ "Submit" ++ value ++ ")",
+      prefix ++ "location(" ++ prefix ++ "To" ++ value ++ ")")
+
+def call(+use: UrlUse, +route: Json.Json, spec: String, query: String) -> Checked(String):
   +params = Doc.items(Doc.get(route,"query"))
-  +captures = Doc.strings(Doc.items(Doc.get(route,"captures")))
-  +prefix = Doc.text(Doc.get(route,"alias")) ++ "."
+  captures = Doc.strings(Doc.items(Doc.get(route,"captures")))
+  prefix = Doc.text(Doc.get(route,"alias")) ++ "."
   +name = label(route)
-  match_call(browser, captures, prefix, name, params, spec, query)
+  do Result<&2, &2, String, String>:
+    args : List<&2, String> <- query_args(use, name, params, spec, query)
+    value : String = Names.first_upper(name) ++ "{" ++ String.join(List.append(&2, String, captures, args), ", ") ++ "}"
+    return expression(use, prefix, value, Bool.not(List.is_empty(&2, Json.Json, params)))
 
 def one(candidates: List<&2, Json.Json>, route: String) -> Checked(Json.Json):
   match candidates:
@@ -251,9 +268,10 @@ def cardinality(rules: Json.Json, +form: Json.Json, +fields: List<&2,Text.Field>
         return Link{"","",form}
     case _: Done{Link{"","",form}}
 
-def resolve(parts: String & String, +routes: Json.Json, +spec: String, +form: Bool, +get: Bool,
-            verb: String, name: String, attrs: List<&2, Text.Field>) -> Checked(Link):
+def resolve(parts: String & String, +routes: Json.Json, +spec: String, +form: Bool, use: UrlUse,
+            +verb: String, name: String, attrs: List<&2, Text.Field>) -> Checked(Link):
   (path, query) = parts
+  +get = String.eq(String.to_upper(verb), "GET")
   +key = String.to_upper(verb) ++ " " ++ path
   do Result<&2, &2, String, Link>:
     +op : Json.Json <- one(Doc.items(Doc.get(routes,key)), key)
@@ -262,7 +280,7 @@ def resolve(parts: String & String, +routes: Json.Json, +spec: String, +form: Bo
     _ : Unit <- require(Bool.not(form && Bool.not(get)) || String.eq(String.to_lower(string(Json.parse(
       field(attrs,"enctype","\"application/x-www-form-urlencoded\"")))), "application/x-www-form-urlencoded"),
       "A typed POST form requires application/x-www-form-urlencoded")
-    expression : String <- call(form && get, op, spec, query)
+    expression : String <- call(use, op, spec, query)
     return Link{name, expression, op}
 
 def link(+tag: String, +attrs: List<&2, Text.Field>, routes: Json.Json, +name: String, args: String) -> Checked(Link):
@@ -277,7 +295,8 @@ def link(+tag: String, +attrs: List<&2, Text.Field>, routes: Json.Json, +name: S
     _ : Unit <- require(Bool.not(form) || get || String.eq(verb,"post"), "Use a literal GET or POST method on a typed form")
     _ : Unit <- require(Bool.not(form && get && String.contains(spec,"?")), "GET form query values belong in named form controls")
     parts : String & String = Text.split_first(spec,'?')
-    resolve(parts, routes, spec, form, get, verb, name, attrs)
+    use : UrlUse = Text.choose(UrlUse, get, Text.choose(UrlUse, form, GetForm{}, GetLink{}), Request{})
+    resolve(parts, routes, spec, form, use, verb, name, attrs)
 
 def attribute(tag: String) -> String:
   match tag:
@@ -290,14 +309,6 @@ def route_fields(value: Json.Json) -> Doc.Fields:
     case Json.Obj{fields}: fields
     case _: []
 
-def helper(ops: List<&2,Json.Json>, +fn: String) -> Bool:
-  match ops:
-    case Nil{}: False{}
-    case +op <> others:
-      +alias = Doc.text(Doc.get(op,"alias")) ++ "."
-      +suffix = label(op)
-      String.eq(fn,alias ++ "path_" ++ suffix) || String.eq(fn,alias ++ "url_" ++ suffix) || helper(others,fn)
-
 def left(pair: String & String) -> String:
   (a,_) = pair
   a
@@ -306,12 +317,12 @@ def right(pair: String & String) -> String:
   (_,b) = pair
   b
 
-def target(rows: Doc.Fields, +literal: String, +fn: String) -> Maybe<&2,String>:
+def target(rows: Doc.Fields, +literal: String) -> Maybe<&2,String>:
   match rows:
     case Nil{}: None{}
-    case (key,ops) <> rest:
+    case (key,_) <> rest:
       +path = right(Text.split_first(key,' '))
-      Lex.select(Maybe<&2,String>,String.eq(path,literal) || helper(Doc.items(ops),fn),_ => Some{path},_ => target(rest,literal,fn))
+      Lex.select(Maybe<&2,String>,String.eq(path,literal),_ => Some{path},_ => target(rest,literal))
 
 def connected(path: Maybe<&2,String>, +attrs: List<&2,Text.Field>, +routes: Json.Json, +value: String) -> Checked(Link):
   match path:
@@ -330,9 +341,8 @@ def connected(path: Maybe<&2,String>, +attrs: List<&2,Text.Field>, +routes: Json
 
 def implicit(+attrs: List<&2,Text.Field>, +routes: Json.Json) -> Checked(Link):
   +value = field(attrs,"action","")
-  fn = left(Text.split_first(String.trim_start(String.drop(value,1n)),'('))
   path = left(Text.split_first(literal_attr(attrs,"action"),'?'))
-  connected(target(route_fields(routes),path,String.trim(fn)),attrs,routes,value)
+  connected(target(route_fields(routes),path),attrs,routes,value)
 
 def typed(arg: Maybe<&2, String>, +tag: String, attrs: List<&2, Text.Field>, routes: Json.Json, name: String) -> Checked(Link):
   match arg:

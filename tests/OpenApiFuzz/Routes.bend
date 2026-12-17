@@ -1,4 +1,5 @@
 import Base
+import ../../scripts/Tooling/Names.bend as Names
 import ./Generator.bend as G
 import ../OpenApiTests/Client.bend as Client
 import ../OpenApiTests/Samples.bend as Samples
@@ -57,12 +58,12 @@ def round(parts: Query, left: Nat, +seed: U32, +route: J.Json) -> IO(Unit):
   Query{args,bindings} = parts
   +q = String.join(bindings,"&")
   +path : String = "/articles/{id}?"
-  +want = "Api.url_" ++ Forms.label(route) ++ "(" ++ String.join("id" <> args,", ") ++ ")"
+  +want = "Api.location(Api.To" ++ Names.first_upper(Forms.label(route)) ++ "{" ++ String.join("id" <> args,", ") ++ "})"
   do IO<Unit>:
-    +got : String <- IO.pass(String,checked(Forms.call(False{},route,path ++ q,q)))
+    +got : String <- IO.pass(String,checked(Forms.call(Forms.GetLink{},route,path ++ q,q)))
     Probe.expect(String.eq(want,got),"Unexpected shuffled URL " ++ got)
-    Probe.expect(rejected(Forms.call(False{},route,path ++ q,q ++ "&page={again}")),"Duplicate query accepted")
-    Probe.expect(rejected(Forms.call(False{},route,path ++ q,q ++ "&unknown={missing}")),"Unknown query accepted")
+    Probe.expect(rejected(Forms.call(Forms.GetLink{},route,path ++ q,q ++ "&page={again}")),"Duplicate query accepted")
+    Probe.expect(rejected(Forms.call(Forms.GetLink{},route,path ++ q,q ++ "&unknown={missing}")),"Unknown query accepted")
     rounds(left,G.next(seed),route)
 
 def test(compiled: Client.Answer, +count: Nat, seed: U32) -> IO(Unit):

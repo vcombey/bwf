@@ -131,14 +131,17 @@ def cards(rows: List<&2, Gen.ArticleSummary>, +signed_in: Bool, fuel: Nat) -> Ht
     case row <> rest 1n+n: <>{card(row, signed_in)}{cards(rest, signed_in, n)}</>
     case _ _: <></>
 
-def page_url(destination: Gen.Destination, +page: Maybe<&2, Gen.PageNumber>) -> String:
-  match destination:
-    case Gen.ToHome{tag, filter, _}: url("/?{tag}&feed={filter}&{page}")
-    case Gen.ToProfile{username, _}: url("/profile/{username}?{page}")
-    case Gen.ToProfileFavorites{username, _}: url("/profile/{username}/favorites?{page}")
-    case other: Gen.location(other)
+type Source is Data:
+  Home{tag: Maybe<&2, String>, feed: Maybe<&2, Gen.FeedFilter>}
+  Profile{username: Gen.Username, favorites: Bool}
 
-def page_link(destination: Gen.Destination, page: U32, number: Result<&2, &2, String, Gen.PageNumber>, label: String) -> Html.Html:
+def page_url(source: Source, page: Maybe<&2, Gen.PageNumber>) -> String:
+  match source:
+    case Home{tag, feed}: url("/?{tag}&{feed}&{page}")
+    case Profile{username, True{}}: url("/profile/{username}/favorites?{page}")
+    case Profile{username, False{}}: url("/profile/{username}?{page}")
+
+def page_link(source: Source, page: U32, number: Result<&2, &2, String, Gen.PageNumber>, label: String) -> Html.Html:
   match number:
     case Done{n}:
       <ui-pagination-item>
@@ -148,7 +151,7 @@ def page_link(destination: Gen.Destination, page: U32, number: Result<&2, &2, St
             hx-target="#article-feed"
             hx-swap="outerHTML"
             hx-push-url="true"
-            href={page_url(destination, Some{n})}
+            href={page_url(source, Some{n})}
           >
             {label}
           </a>
@@ -156,24 +159,24 @@ def page_link(destination: Gen.Destination, page: U32, number: Result<&2, &2, St
       </ui-pagination-item>
     case Fail{_}: <></>
 
-def previous(+destination: Gen.Destination, +page: U32) -> Html.Html:
+def previous(+source: Source, +page: U32) -> Html.Html:
   +position = U32.sub(page, 1)
   Text.choose(Html.Html, U32.is_eq(page, 0), <></>,
-    page_link(destination, position, Gen.make_PageNumber(position), "Previous"))
+    page_link(source, position, Gen.make_PageNumber(position), "Previous"))
 
-def next(+destination: Gen.Destination, page: U32, more: Bool) -> Html.Html:
+def next(+source: Source, page: U32, more: Bool) -> Html.Html:
   match more:
     case True{}:
       +position = U32.add(page, 1)
-      page_link(destination, position, Gen.make_PageNumber(position), "Next")
+      page_link(source, position, Gen.make_PageNumber(position), "Next")
     case False{}: <></>
 
-def pagination(+destination: Gen.Destination, +page: U32, +more: Bool) -> Html.Html:
+def pagination(+source: Source, +page: U32, +more: Bool) -> Html.Html:
   count = U32.add(page, Text.choose(U32, more, 2, 1))
   Text.choose(Html.Html, U32.is_eq(page, 0) && Bool.not(more), <></>,
     <ui-pagination aria-label="Pagination" page={U32.show(U32.add(page, 1))} page-count={U32.show(count)}>
       <ui-pagination-list data-slot="pagination-list">
-        {previous(destination, page)}{next(destination, page, more)}
+        {previous(source, page)}{next(source, page, more)}
       </ui-pagination-list>
     </ui-pagination>)
 
@@ -184,6 +187,6 @@ def entries(rows: List<&2, Gen.ArticleSummary>, signed_in: Bool) -> Html.Html:
       <div class="divide-y divide-(--ui-border)">{cards(rows, signed_in, 10n)}</div>
 
 
-def list(destination: Gen.Destination, +rows: List<&2, Gen.ArticleSummary>, signed_in: Bool, page: U32) -> Html.Html:
+def list(source: Source, +rows: List<&2, Gen.ArticleSummary>, signed_in: Bool, page: U32) -> Html.Html:
   +more = Nat.is_gt(List.length(&2, Gen.ArticleSummary, rows), 10n)
-  <div id="article-feed">{entries(rows, signed_in)}{pagination(destination, page, more)}</div>
+  <div id="article-feed">{entries(rows, signed_in)}{pagination(source, page, more)}</div>

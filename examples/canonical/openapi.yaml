@@ -81,10 +81,13 @@ paths:
       x-bwf-access: signed-in
       x-bwf-response-type: Settings
       responses:
+        '200': {$ref: '#/components/responses/ValidationPreview'}
+        '406': {description: No acceptable representation.}
+        '415': {description: Unsupported request body.}
         '303': {$ref: '#/components/responses/Redirect'}
         '400': {$ref: '#/components/responses/400'}
         '403': {$ref: '#/components/responses/403'}
-        '422': {$ref: '#/components/responses/422'}
+        '422': {$ref: '#/components/responses/ValidationErrors'}
         '500': {$ref: '#/components/responses/500'}
         '409': {$ref: '#/components/responses/409'}
       requestBody: {$ref: '#/components/requestBodies/SettingsForm'}
@@ -107,10 +110,13 @@ paths:
       x-bwf-access: session
       x-bwf-response-type: Login
       responses:
+        '200': {$ref: '#/components/responses/ValidationPreview'}
+        '406': {description: No acceptable representation.}
+        '415': {description: Unsupported request body.}
         '303': {$ref: '#/components/responses/Redirect'}
         '400': {$ref: '#/components/responses/400'}
         '403': {$ref: '#/components/responses/403'}
-        '422': {$ref: '#/components/responses/422'}
+        '422': {$ref: '#/components/responses/ValidationErrors'}
         '500': {$ref: '#/components/responses/500'}
         '401': {$ref: '#/components/responses/401'}
       requestBody: {$ref: '#/components/requestBodies/Credentials'}
@@ -129,25 +135,13 @@ paths:
       summary: Create an account
       description: Register a username, email and password. A successful registration signs the user in and redirects to the home feed.
       responses:
-        '200':
-          description: Feedback for the fields selected by BWF-Validate.
-          content:
-            text/html:
-              schema: {type: string}
-            application/json:
-              schema: {$ref: '#/components/schemas/ValidationResult'}
+        '200': {$ref: '#/components/responses/ValidationPreview'}
         '406': {description: No acceptable representation.}
         '415': {description: Unsupported request body.}
         '303': {$ref: '#/components/responses/Redirect'}
         '400': {$ref: '#/components/responses/400'}
         '403': {$ref: '#/components/responses/403'}
-        '422':
-          description: The submitted form and its field errors.
-          content:
-            text/html:
-              schema: {type: string}
-            application/json:
-              schema: {$ref: '#/components/schemas/ValidationResult'}
+        '422': {$ref: '#/components/responses/ValidationErrors'}
         '500': {$ref: '#/components/responses/500'}
       requestBody: {$ref: '#/components/requestBodies/Registration'}
   /article/{slug}:
@@ -452,6 +446,8 @@ components:
     Credentials:
       required: true
       content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Credentials'}
         application/x-www-form-urlencoded:
           schema: {$ref: '#/components/schemas/Credentials'}
     Registration:
@@ -464,6 +460,8 @@ components:
     SettingsForm:
       required: true
       content:
+        application/json:
+          schema: {$ref: '#/components/schemas/SettingsForm'}
         application/x-www-form-urlencoded:
           schema: {$ref: '#/components/schemas/SettingsForm'}
     ArticleForm:
@@ -711,6 +709,20 @@ components:
       properties: {}
       additionalProperties: false
   responses:
+    ValidationPreview:
+      description: Feedback for the fields selected by BWF-Validate.
+      content:
+        text/html:
+          schema: {type: string}
+        application/json:
+          schema: {$ref: '#/components/schemas/ValidationResult'}
+    ValidationErrors:
+      description: The submitted form and its field errors.
+      content:
+        text/html:
+          schema: {type: string}
+        application/json:
+          schema: {$ref: '#/components/schemas/ValidationResult'}
     Page:
       description: Page
       content:

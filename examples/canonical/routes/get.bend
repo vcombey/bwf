@@ -18,7 +18,7 @@ def feed_link(signed_in: Bool) -> Html.Html:
       <ui-button><a data-slot="button" href={url("/?{feed}")}>Following</a></ui-button>
     case False{}: <></>
 
-def home_page(+destination: Gen.Destination, rows: List<&2, Gen.ArticleSummary>, tags: List<&2, String>, +signed_in: Bool, active: String, page: U32) -> Html.Html:
+def home_page(+source: Feed.Source, rows: List<&2, Gen.ArticleSummary>, tags: List<&2, String>, +signed_in: Bool, active: String, page: U32) -> Html.Html:
   <>
     <header class="grid gap-2">
       <h1 class="text-3xl font-semibold">Journal</h1>
@@ -31,7 +31,7 @@ def home_page(+destination: Gen.Destination, rows: List<&2, Gen.ArticleSummary>,
           {feed_link(signed_in)}
           <strong class="empty:hidden">{active}</strong>
         </nav>
-        {Feed.list(destination, rows, signed_in, page)}
+        {Feed.list(source, rows, signed_in, page)}
       </section>
       <aside class="grid gap-2">
         <header><h2 class="text-lg font-semibold">Popular tags</h2></header>
@@ -40,11 +40,11 @@ def home_page(+destination: Gen.Destination, rows: List<&2, Gen.ArticleSummary>,
     </div>
   </>
 
-def feed_response(destination: Gen.Destination, fragment: Bool, rows: List<&2, Gen.ArticleSummary>, signed: Bool, label: String, page: U32) -> Action.Task<Gen.FeedResponse, Gen.FeedResponse>:
+def feed_response(source: Feed.Source, fragment: Bool, rows: List<&2, Gen.ArticleSummary>, signed: Bool, label: String, page: U32) -> Action.Task<Gen.FeedResponse, Gen.FeedResponse>:
   match fragment:
     case True{}:
       do Action.Task<Gen.FeedResponse, Gen.FeedResponse>:
-        return Gen.Feed200Fragment{Feed.list(destination, rows, signed, page)}
+        return Gen.Feed200Fragment{Feed.list(source, rows, signed, page)}
     case False{}:
       do Action.Task<Gen.FeedResponse, Gen.FeedResponse>:
         tags <- sql """
@@ -56,7 +56,7 @@ def feed_response(destination: Gen.Destination, fragment: Bool, rows: List<&2, G
           ORDER BY count(*) DESC, tag
           LIMIT 40
         """
-        return Gen.Feed200{home_page(destination, rows, tags, signed, label, page)}
+        return Gen.Feed200{home_page(source, rows, tags, signed, label, page)}
 
 def is_following(feed: Maybe<&2, Gen.FeedFilter>) -> Bool:
   match feed:
@@ -101,7 +101,7 @@ def display(+viewer: Maybe<&2, Gen.UserId>, fragment: Bool, query: Gen.HomeQuery
       ORDER BY a.created_at DESC, a.id DESC
       LIMIT 11 OFFSET ${offset}::bigint
     """
-    feed_response(Gen.target_home(topic, selected_feed, None{}),
+    feed_response(Feed.Home{topic, selected_feed},
       fragment, rows, signed, label, page)
 
 def action(visitor: Contract.Visitor, fragment: Bool, query: Gen.HomeQuery) -> IO(Gen.FeedResponse):

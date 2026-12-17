@@ -18,7 +18,7 @@ def avatar(+image: String) -> Html.Html:
       <img data-slot="avatar-image" src={image} alt="" referrerpolicy="no-referrer" />
     </ui-avatar>, <></>)
 
-def profile_page(+destination: Gen.Destination, +username: Gen.Username, profile: Gen.Profile, rows: List<&2, Gen.ArticleSummary>, +signed_in: Bool, page: U32) -> Html.Html:
+def profile_page(+source: Feed.Source, +username: Gen.Username, profile: Gen.Profile, rows: List<&2, Gen.ArticleSummary>, +signed_in: Bool, page: U32) -> Html.Html:
   Gen.Profile{Gen.Username{name, _}, bio, image, following, owner} = profile
   <>
     <head><title>Profile • Journal</title></head>
@@ -34,18 +34,13 @@ def profile_page(+destination: Gen.Destination, +username: Gen.Username, profile
         <a data-slot="button" href={url("/profile/{username}/favorites")}>Favorited articles</a>
       </ui-button>
     </nav>
-    {Feed.list(destination, rows, signed_in, page)}
+    {Feed.list(source, rows, signed_in, page)}
   </>
-
-def feed_destination(favorites: Bool, username: Gen.Username) -> Gen.Destination:
-  match favorites:
-    case True{}: Gen.target_profileFavorites(username, None{})
-    case False{}: Gen.target_profile(username, None{})
 
 def rendered(fragment: Bool, +username: Gen.Username, items: List<&2, Gen.ArticleSummary>, profile: Gen.Profile, viewer: Maybe<&2, Gen.UserId>, favorites: Bool, page: U32) -> Gen.ProfilePageResponse:
   match fragment:
-    case True{}: Gen.ProfilePage200Fragment{Feed.list(feed_destination(favorites, username), items, Maybe.is_some(&2, Gen.UserId, viewer), page)}
-    case False{}: Gen.ProfilePage200{profile_page(feed_destination(favorites, username), username, profile, items, Maybe.is_some(&2, Gen.UserId, viewer), page)}
+    case True{}: Gen.ProfilePage200Fragment{Feed.list(Feed.Profile{username, favorites}, items, Maybe.is_some(&2, Gen.UserId, viewer), page)}
+    case False{}: Gen.ProfilePage200{profile_page(Feed.Profile{username, favorites}, username, profile, items, Maybe.is_some(&2, Gen.UserId, viewer), page)}
 
 def load(+viewer: Maybe<&2, Gen.UserId>, fragment: Bool, +username: Gen.Username, number: Maybe<&2, Gen.PageNumber>, +favorites: Bool) -> Action.Task<Gen.ProfilePageResponse>:
   +page = Feed.page_index(number)

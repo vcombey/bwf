@@ -7,7 +7,7 @@ import bend-web-framework@0.1.2.0/Contract.bend as Contract
 
 def render_query(q: Api.FindQuery) -> String:
   Api.FindQuery{tags, ids} = q
-  Api.url_find(tags, ids)
+  url("/find?tag={tags}&id={ids}")
 
 def query(fields: List<&2, Text.Field>) -> Result<&2, &2, String, String>:
   do Result<&2, &2, String, String>:
