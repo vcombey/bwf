@@ -92,7 +92,11 @@ def should_refresh(address: String, article: Gen.ArticleId,
 
 Sur une mise à jour, `Gen.any_change` teste les deux versions de la ligne. Pour le commentaire déplacé, la page de A correspond à l’ancienne valeur et la page de B à la nouvelle. Les deux relisent leurs données. Pour un article C sans rapport, le prédicat écarte ce changement avant le chargement du détail. Le même principe couvre le changement de slug d’un article consulté à son ancienne adresse.
 
-Le flux et les profils partagent un filtre plus simple. Une écriture sur `follows` peut modifier leur sélection ou le bouton de suivi si le lecteur est le `follower` de la ligne avant ou après l’écriture. Pour un visiteur anonyme, cette condition est toujours fausse. Le filtre déclare aussi `articles`, `users` et `article_favorites`. Les changements sur ces trois tables déclenchent un rendu. [Filtre du lecteur](../examples/canonical/Model/Account/Following.bend)
+Sur [l’accueil](../examples/canonical/routes/get.bend), seul le flux « Following » d’un lecteur connecté surveille `follows`. Un changement de suivi doit concerner ce lecteur. Pour un flux filtré par tag, le filtre vérifie l’ancienne et la nouvelle liste de tags de l’article. La page complète recalcule aussi les tags populaires quand les tags d’un autre article changent. Le fragment de pagination ne contient que la liste d’articles.
+
+Sur [le profil](../examples/canonical/routes/profile/_username/get.bend), la première requête lit l’identifiant du profil avec les informations de l’en-tête. Si Bob publie, le filtre des publications d’Alice évite la requête qui charge ses articles. Si un article change d’auteur, les deux profils sont concernés, quelle que soit la page de résultats affichée. Seul un suivi entre le lecteur et le profil affiché peut modifier le bouton de l’en-tête.
+
+Un article entre dans les favoris d’Alice par une écriture sur `article_favorites`. Une publication seule ne suffit donc pas à rafraîchir cet onglet. La modification ou la suppression d’un article de n’importe quel auteur peut en revanche toucher un favori. Les deux onglets et l’accueil tiennent compte des favoris des autres lecteurs, car chaque carte affiche un compteur.
 
 ## Activation dans une application
 

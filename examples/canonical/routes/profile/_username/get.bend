@@ -6,6 +6,7 @@ import bend-web-framework@0.1.2.0/AutoRefresh.bend as Live
 import bend-web-framework@0.1.2.0/Controller.bend as Controller
 import bend-web-framework@0.1.2.0/Html.bend as Html
 import bend-web-framework@0.1.2.0/Session.bend as Session
+import bend-web-framework@0.1.2.0/RefreshPolicy.bend as Refresh
 import bend-web-framework@0.1.2.0/Sql.bend as Sql
 import bend-web-framework@0.1.2.0/Text.bend as Text
 
@@ -42,23 +43,56 @@ def rendered(fragment: Bool, +username: Gen.Username, items: List<&2, Gen.Articl
     case True{}: Gen.ProfilePage200Fragment{Feed.list(Feed.Profile{username, favorites}, items, Maybe.is_some(&2, Gen.UserId, viewer), page)}
     case False{}: Gen.ProfilePage200{profile_page(Feed.Profile{username, favorites}, username, profile, items, Maybe.is_some(&2, Gen.UserId, viewer), page)}
 
-def load(+viewer: Maybe<&2, Gen.UserId>, fragment: Bool, +username: Gen.Username, number: Maybe<&2, Gen.PageNumber>, +favorites: Bool) -> Action.Task<Gen.ProfilePageResponse>:
+def follows_profile(key: Gen.Follow, row: Gen.Follow) -> Bool:
+  Gen.Follow{viewer, profile} = key
+  +follow = row
+  Following.belongs_to_viewer(Some{viewer}, follow) && Following.same_user(profile, Gen.Follow.followed(follow))
+
+def published_by(profile: Gen.UserId, article: Gen.Article) -> Bool:
+  Following.same_user(profile, Gen.Article.author_id(article))
+
+def profile_changed(profile: Gen.UserId, user: Gen.User) -> Bool:
+  Following.same_user(profile, Gen.User.id(user))
+
+# New articles enter this tab through an article_favorites change.
+def existing_article_changed(articles: Gen.change_list(Gen.table.Article{})) -> Bool:
+  match articles:
+    case Nil{}: False{}
+    case Refresh.Insert{_} <> rest: existing_article_changed(rest)
+    case _ <> _: True{}
+
+def feed_changed(+profile: Gen.UserId, favorites: Bool, articles: Gen.change_list(Gen.table.Article{}),
+  users: Gen.change_list(Gen.table.User{})) -> Bool:
+  match favorites users:
+    case True{} Nil{}: existing_article_changed(articles)
+    case True{} _ <> _: True{}
+    case False{} changes:
+      Gen.any_change(~Gen.table.Article{}, ~Gen.UserId, ~published_by, profile, articles) ||
+        Gen.any_change(~Gen.table.User{}, ~Gen.UserId, ~profile_changed, profile, changes)
+
+def should_refresh(+profile: Gen.UserId, favorites: Bool, viewer: Maybe<&2, Gen.UserId>,
+  follows: Gen.change_list(Gen.table.Follow{}), articles: Gen.change_list(Gen.table.Article{}),
+  stars: Gen.change_list(Gen.table.ArticleFavorite{}), users: Gen.change_list(Gen.table.User{})) -> Bool:
+  match viewer stars:
+    case _ _ <> _: True{}
+    case None{} Nil{}: feed_changed(profile, favorites, articles, users)
+    case Some{user} Nil{}:
+      Gen.any_change(~Gen.table.Follow{}, ~Gen.Follow, ~follows_profile, Gen.Follow{user, profile}, follows) ||
+        feed_changed(profile, favorites, articles, users)
+
+def profile_filter(viewer: Maybe<&2, Gen.UserId>, profile: Gen.UserId, favorites: Bool) -> Refresh.Filter:
+  match viewer:
+    case Some{user}:
+      Gen.watch_lists([Gen.table.Follow{}, Gen.table.Article{}, Gen.table.ArticleFavorite{}, Gen.table.User{}],
+        should_refresh(profile, favorites, Some{user}))
+    case None{}:
+      Gen.watch_lists([Gen.table.Article{}, Gen.table.ArticleFavorite{}, Gen.table.User{}],
+        should_refresh(profile, favorites, None{}, []))
+
+def load(+viewer: Maybe<&2, Gen.UserId>, fragment: Bool, username: Gen.Username, number: Maybe<&2, Gen.PageNumber>, +favorites: Bool, +profile: Gen.UserId, person: Gen.Profile) -> Action.Task<Gen.ProfilePageResponse>:
   +page = Feed.page_index(number)
   offset = {Sql.Integer{U32.show(U32.mul(page, 10))} : Sql.Integer}
   do Action.Task:
-    person <- sql as Gen.Profile """
-      SELECT
-        u.username,
-        COALESCE(u.bio, '') AS bio,
-        COALESCE(u.image, '') AS image,
-        EXISTS (
-          SELECT FROM follows f WHERE f.followed = u.id AND f.follower = ${viewer}
-        ) AS following,
-        COALESCE(u.id = ${viewer}, false) AS owner
-      FROM users u
-      WHERE u.username = ${username}
-      LIMIT 1
-    """
     rows <- sql as Gen.ArticleSummary """
       SELECT
         a.slug,
@@ -77,14 +111,13 @@ def load(+viewer: Maybe<&2, Gen.UserId>, fragment: Bool, +username: Gen.Username
       FROM articles a
       JOIN users u ON u.id = a.author_id
       WHERE
-        (NOT ${favorites}::boolean AND u.username = ${username})
+        (NOT ${favorites}::boolean AND a.author_id = ${profile})
         OR (
           ${favorites}::boolean
           AND EXISTS (
             SELECT
             FROM article_favorites f
-            JOIN users fan ON fan.id = f.user_id
-            WHERE f.article_id = a.id AND fan.username = ${username}
+            WHERE f.article_id = a.id AND f.user_id = ${profile}
           )
         )
       ORDER BY a.created_at DESC, a.id DESC
@@ -92,11 +125,39 @@ def load(+viewer: Maybe<&2, Gen.UserId>, fragment: Bool, +username: Gen.Username
     """
     return rendered(fragment, username, rows, person, viewer, favorites, page)
 
+type ProfileRow is Data:
+  ProfileRow{id: Gen.UserId, bio: String, image: String, following: Bool, owner: Bool}
+
+def show(+viewer: Maybe<&2, Gen.UserId>, +fragment: Bool, +username: Gen.Username, number: Maybe<&2, Gen.PageNumber>, +favorites: Bool, row: ProfileRow) -> Action.Task<Gen.ProfilePageResponse, Gen.ProfilePageResponse>:
+  ProfileRow{+id, bio, image, following, owner} = row
+  -R = Gen.ProfilePageResponse
+  person = {Gen.Profile{username, bio, image, following, owner} : Gen.Profile}
+  header_viewer = Text.choose(Maybe<&2, Gen.UserId>, fragment, None{}, viewer)
+  Action.Task{do IO<Result<&1, &1, R, R>>:
+    reply : R <- Live.autoRefreshWith(R, profile_filter(header_viewer, id, favorites), Gen.ProfilePageUnchanged{},
+      load(viewer, fragment, username, number, favorites, id, person))
+    return Done{reply}}
+
+def read_profile(+viewer: Maybe<&2, Gen.UserId>, fragment: Bool, +username: Gen.Username, number: Maybe<&2, Gen.PageNumber>, favorites: Bool) -> Action.Task<Gen.ProfilePageResponse>:
+  do Action.Task:
+    row <- sql as ProfileRow """
+      SELECT
+        u.id,
+        COALESCE(u.bio, '') AS bio,
+        COALESCE(u.image, '') AS image,
+        EXISTS (
+          SELECT FROM follows f WHERE f.followed = u.id AND f.follower = ${viewer}
+        ) AS following,
+        COALESCE(u.id = ${viewer}, false) AS owner
+      FROM users u
+      WHERE u.username = ${username}
+      LIMIT 1
+    """
+    show(viewer, fragment, username, number, favorites, row)
+
 def display(context: Controller.Context, fragment: Bool, username: Gen.Username, number: Maybe<&2, Gen.PageNumber>, favorites: Bool) -> IO(Gen.ProfilePageResponse):
   Controller.Context{_, session} = context
-  +viewer = Session.user_id(session)
-  Live.autoRefreshWith(Gen.ProfilePageResponse, Following.refresh_filter(viewer), Gen.ProfilePageUnchanged{},
-    load(viewer, fragment, username, number, favorites))
+  read_profile(Session.user_id(session), fragment, username, number, favorites)
 
 def action(context: Controller.Context, fragment: Bool, username: Gen.Username, query: Gen.ProfileQuery) -> IO(Gen.ProfilePageResponse):
   Gen.ProfileQuery{number} = query

@@ -5,6 +5,7 @@ import bend-web-framework@0.1.2.0/Action.bend as Action
 import bend-web-framework@0.1.2.0/AutoRefresh.bend as Live
 import bend-web-framework@0.1.2.0/Contract.bend as Contract
 import bend-web-framework@0.1.2.0/Html.bend as Html
+import bend-web-framework@0.1.2.0/RefreshPolicy.bend as Refresh
 import bend-web-framework@0.1.2.0/Sql.bend as Sql
 import bend-web-framework@0.1.2.0/Text.bend as Text
 
@@ -105,7 +106,54 @@ def display(+viewer: Maybe<&2, Gen.UserId>, fragment: Bool, query: Gen.HomeQuery
     feed_response(Feed.Home{topic, selected_feed},
       fragment, rows, signed, label, page)
 
-def action(visitor: Contract.Visitor, fragment: Bool, query: Gen.HomeQuery) -> IO(Gen.FeedResponse):
+def same_tag(left: Maybe<&2, Gen.ArticleTags>, right: Maybe<&2, Gen.ArticleTags>) -> Bool:
+  match left right:
+    case None{} None{}: True{}
+    case Some{Gen.ArticleTags{a}} Some{Gen.ArticleTags{b}}: String.eq(a, b)
+    case _ _: False{}
+
+def matches_topic(topic: String, article: Gen.Article) -> Bool:
+  +tag = topic
+  String.is_empty(tag) || List.contains(~Maybe<&2, Gen.ArticleTags>, ~same_tag,
+    Gen.Article.tags(article), Some{Gen.ArticleTags{tag}})
+
+def same_tags(before: List<&2, Maybe<&2, Gen.ArticleTags>>, after: List<&2, Maybe<&2, Gen.ArticleTags>>) -> Bool:
+  match before after:
+    case Nil{} Nil{}: True{}
+    case a <> xs b <> ys: same_tag(a, b) && same_tags(xs, ys)
+    case _ _: False{}
+
+# Popular tags are computed across all articles, even on a filtered feed.
+def tags_changed(articles: Gen.change_list(Gen.table.Article{})) -> Bool:
+  match articles:
+    case Nil{}: False{}
+    case Refresh.Insert{a} <> rest: Bool.not(same_tags([], Gen.Article.tags(a))) || tags_changed(rest)
+    case Refresh.Delete{a} <> rest: Bool.not(same_tags(Gen.Article.tags(a), [])) || tags_changed(rest)
+    case Refresh.Update{a, b} <> rest: Bool.not(same_tags(Gen.Article.tags(a), Gen.Article.tags(b))) || tags_changed(rest)
+
+def should_refresh(tag: String, fragment: Bool, viewer: Maybe<&2, Gen.UserId>, follows: Gen.change_list(Gen.table.Follow{}),
+  changes: Gen.change_list(Gen.table.Article{}), favorites: Gen.change_list(Gen.table.ArticleFavorite{}),
+  users: Gen.change_list(Gen.table.User{})) -> Bool:
+  match favorites users:
+    case Nil{} Nil{}:
+      +articles = changes
+      Gen.any_change(~Gen.table.Follow{}, ~Maybe<&2, Gen.UserId>, ~Following.belongs_to_viewer, viewer, follows) ||
+        Gen.any_change(~Gen.table.Article{}, ~String, ~matches_topic, tag, articles) ||
+        (Bool.not(fragment) && tags_changed(articles))
+    case _ _: True{}
+
+def home_filter(viewer: Maybe<&2, Gen.UserId>, fragment: Bool, query: Gen.HomeQuery) -> Refresh.Filter:
+  match viewer query:
+    case Some{user} Gen.HomeQuery{topic, Some{Gen.Following{}}, _}:
+      Gen.watch_lists([Gen.table.Follow{}, Gen.table.Article{}, Gen.table.ArticleFavorite{}, Gen.table.User{}],
+        should_refresh(Text.value_or(topic, ""), fragment, Some{user}))
+    case _ Gen.HomeQuery{topic, _, _}:
+      Gen.watch_lists([Gen.table.Article{}, Gen.table.ArticleFavorite{}, Gen.table.User{}],
+        should_refresh(Text.value_or(topic, ""), fragment, None{}, []))
+
+def action(visitor: Contract.Visitor, partial: Bool, input: Gen.HomeQuery) -> IO(Gen.FeedResponse):
   Contract.Visitor{_, +viewer} = visitor
-  Live.autoRefreshWith(Gen.FeedResponse, Following.refresh_filter(viewer), Gen.FeedUnchanged{},
+  +fragment = partial
+  +query = input
+  Live.autoRefreshWith(Gen.FeedResponse, home_filter(viewer, fragment, query), Gen.FeedUnchanged{},
     display(viewer, fragment, query))
