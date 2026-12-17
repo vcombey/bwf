@@ -1,5 +1,7 @@
 ["Scalar", "SELECT title FROM articles WHERE slug = ${id}", ["expected : String", "observed : Bool", "ENTRY:6:47"]]
 ["Scalar", "SELECT missing FROM articles", ["column \"missing\" does not exist", "ENTRY:5:16"]]
+["Unsigned", "SELECT ${id}::integer", ["expected :", "Sql.Integer", "observed : U32", "ENTRY:6:14"]]
+["Unsigned", "SELECT ${id}::smallint", ["expected :", "Sql.Integer", "observed : U32", "ENTRY:6:14"]]
 ["Expression", "SELECT title FROM articles WHERE slug = ${id}", ["expected : String", "observed : Bool", "ENTRY:6:45"]]
 ["Expression", "SELECT missing FROM articles", ["column \"missing\" does not exist", "ENTRY:5:3"]]
 ["Key", "INSERT INTO article_comments (article_id, author_id, body) SELECT id, ${id}, 'comment' FROM articles", ["expected :", "Id<\"users\">", "observed :", "Id<\"articles\">"]]

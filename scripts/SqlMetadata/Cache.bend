@@ -20,8 +20,8 @@ def mode(value: Emit.Execution) -> String:
 def hints(xs: List<&2,Compile.Hint>) -> List<&2,Json.Json>:
   match xs:
     case Nil{}: []
-    case Compile.Hint{a,b,c,d} <> rest:
-      Json.Arr{[Json.Boolean{a},Json.Boolean{b},Json.Boolean{c},Json.Boolean{d}]} <> hints(rest)
+    case Compile.Hint{a,b,c,d,u32} <> rest:
+      Json.Arr{[Json.Boolean{a},Json.Boolean{b},Json.Boolean{c},Json.Boolean{d},Json.Boolean{u32}]} <> hints(rest)
 
 def fields(xs: List<&2,Text.Field>) -> List<&2,Json.Json>:
   match xs:

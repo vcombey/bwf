@@ -6,7 +6,7 @@ type Encoder is Data:
   Encoder{kind: String, call: String, source: String}
 
 type Parameter is Data:
-  Parameter{oid: String, codec: Codecs.Codec, nullable: Bool, nullable_items: Bool}
+  Parameter{oid: String, codec: Codecs.Codec, nullable: Bool, nullable_items: Bool, u32: Bool}
 
 def field(+kind: String, nullable: Bool) -> String:
   Text.choose(String, nullable, "Maybe<&2, " ++ kind ++ ">", kind)
@@ -68,10 +68,11 @@ def argument(nullable: Bool, literal: Encoder, name: String) -> Encoder:
     case True{} Encoder{kind, +encoder, source}:
       optional_argument(optional_signature(kind, encoder, encoder ++ "_optional", source), name)
 
-def encoder_for(+codec: Codecs.Codec, name: String, +nullable_items: Bool) -> Encoder:
-  match codec:
-    case Codecs.Codec{_, _, _, _, Some{inner}}: array(scalar(inner, name), nullable_items)
-    case _: scalar(codec, name)
+def encoder_for(+codec: Codecs.Codec, name: String, nullable_items: Bool, u32: Bool) -> Encoder:
+  match codec u32:
+    case _ True{}: scalar_signature(("U32", "  U32.show(parameter)"), name)
+    case Codecs.Codec{_, _, _, _, Some{inner}} _: array(scalar(inner, name), nullable_items)
+    case _ _: scalar(codec, name)
 
 type Arguments is Data:
   Arguments{oids: List<&2, String>, kinds: List<&2, String>, values: List<&2, String>,
@@ -95,7 +96,7 @@ def pg_name(codec: Codecs.Codec) -> String:
 def encode(parameters: List<&2, Parameter>, +prefix: String, +index: U32) -> Arguments:
   match parameters:
     case Nil{}: Arguments{[], [], [], [], False{}, ""}
-    case Parameter{oid, +codec, optional, optional_items} <> tail:
+    case Parameter{oid, +codec, optional, optional_items, u32} <> tail:
       +name = "p" ++ U32.show(index)
-      encoded = argument(optional, encoder_for(codec, "encode_" ++ prefix ++ "_" ++ U32.show(index), optional_items), name)
+      encoded = argument(optional, encoder_for(codec, "encode_" ++ prefix ++ "_" ++ U32.show(index), optional_items, u32), name)
       add(oid, pg_name(codec), encoded, name, encode(tail, prefix, U32.add(index, 1)))

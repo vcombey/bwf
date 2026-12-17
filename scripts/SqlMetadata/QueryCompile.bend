@@ -124,12 +124,12 @@ def conversions(record: Maybe<&2, Record>) -> List<&2, Text.Field>:
     case None{}: []
 
 type Hint is Data:
-  Hint{array: Bool, nullable: Bool, nullable_items: Bool, nominal: Bool}
+  Hint{array: Bool, nullable: Bool, nullable_items: Bool, nominal: Bool, u32: Bool}
 
 def array_flags(hints: List<&2, Hint>) -> List<&2, Bool>:
   match hints:
     case Nil{}: []
-    case Hint{array, _, _, _} <> rest: array <> array_flags(rest)
+    case Hint{array, _, _, _, _} <> rest: array <> array_flags(rest)
 
 def nonspace(content: List<&2, String>) -> List<&2, String>:
   match content:
@@ -162,14 +162,15 @@ def prepend(-A: Data, value: A, tail: ResultOf(List<&2, A>)) -> ResultOf(List<&2
 def inputs(oids: List<&2, U32>, hints: List<&2, Hint>, +index: U32, +keys: List<&2, Text.Field>)
            -> IO(ResultOf(List<&2, Encode.Parameter>)):
   match oids hints:
-    case +oid <> rest Hint{_, outer, inner, nominal} <> following:
+    case +oid <> rest Hint{_, outer, inner, nominal, u32} <> following:
       selected = Text.choose(Maybe<&2, String>, nominal, Text.lookup(keys, U32.show(index)), None{})
       do IO<ResultOf(List<&2, Encode.Parameter>)>:
         codec : Codecs.Outcome <- Codecs.codec(oid, selected)
         proceed(Codecs.Codec, List<&2, Encode.Parameter>, codec, item =>
           do IO<ResultOf(List<&2, Encode.Parameter>)>:
             tail : ResultOf(List<&2, Encode.Parameter>) <- inputs(rest, following, U32.add(index, 1), keys)
-            return prepend(Encode.Parameter, Encode.Parameter{U32.show(oid), item, outer, inner}, tail))
+            # Only bigint (OID 20) can represent every U32 among PostgreSQL integers.
+            return prepend(Encode.Parameter, Encode.Parameter{U32.show(oid), item, outer, inner, u32 && U32.is_eq(oid, 20)}, tail))
     case _ _:
       do IO<ResultOf(List<&2, Encode.Parameter>)>:
         return Done{[]}

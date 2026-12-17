@@ -89,11 +89,12 @@ async function upgrade(legacy) {
     if (pin.localeCompare(target,'en',{numeric:true}) > 0) target = pin;
   }
   if (!valid.test(target)) throw Error('Expected a four-part version such as 0.1.2.0.');
+  // Both CLI releases ship the same published BendHub library.
+  const library = ['0.1.3.0', '0.1.4.0'].includes(target) ? '0.1.2.0' : target;
   const changes = [];
   for (const path of sources(project)) {
     const before = read(path);
-    // The database CLI release uses the already published 0.1.2.0 library.
-    const after = updated(before, target === '0.1.3.0' ? '0.1.2.0' : target, legacy);
+    const after = updated(before, library, legacy);
     if (before !== after) changes.push({path,before,after});
   }
   const next = pin ? settings.replace(/^version=.*$/m,'version='+target) : settings.trimEnd()+'\nversion='+target+'\n';
