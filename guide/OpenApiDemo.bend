@@ -45,16 +45,27 @@ def example_body(value: Json.Json) -> Html.Html:
     case Json.Obj{fields}: example_fields(fields)
     case _: Html.Fragment{[]}
 
+def editor_form(result: Result<&2, &2, String, JournalApi.ArticleForm>, tags: String) -> Html.Html:
+  match result:
+    case Fail{error}: <p>{error}</p>
+    case Done{JournalApi.ArticleForm{title, description, body, _}}:
+      <form class="openapi-editor" method="post" action={url("/articles")}>
+        <fieldset>
+          <legend>New article</legend>
+          <label data-type="form" data-link="title">Title<input type="text" name="title" value={title} readonly /></label>
+          <label data-type="form" data-link="description">Description<input type="text" name="description" value={description} readonly /></label>
+          <label data-type="form" data-link="body">Body<textarea name="body" rows="2" readonly>{body}</textarea></label>
+          <label data-type="form" data-link="tags">Tags<input type="text" name="tags" value={tags} readonly /></label>
+        </fieldset>
+      </form>
+
 def editor(+example: Json.Json) -> Html.Html:
-  <form class="openapi-editor" method="post" action={url("/articles")}>
-    <fieldset>
-      <legend>New article</legend>
-      <label data-type="form" data-link="title">Title<input type="text" name="title" value={string(at(["title"], example))} readonly /></label>
-      <label data-type="form" data-link="description">Description<input type="text" name="description" value={string(at(["description"], example))} readonly /></label>
-      <label data-type="form" data-link="body">Body<textarea name="body" rows="2" readonly>{string(at(["body"], example))}</textarea></label>
-      <label data-type="form" data-link="tags">Tags<input type="text" name="tags" value={string(at(["tags"], example))} readonly /></label>
-    </fieldset>
-  </form>
+  +tags = string(at(["tags"], example))
+  editor_form(JournalApi.decode_ArticleForm([
+    Text.Field{"title", string(at(["title"], example))},
+    Text.Field{"description", string(at(["description"], example))},
+    Text.Field{"body", string(at(["body"], example))},
+    Text.Field{"tags", tags}]), tags)
 
 def password_example(+schema: Json.Json) -> Html.Html:
   +low = Result.default(&2, &2, String, String, Json.render(at(["minLength"], schema)), "")
