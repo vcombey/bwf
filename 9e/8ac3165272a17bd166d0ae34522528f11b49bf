@@ -1,0 +1,19 @@
+tests/TypedSqlChecks/analysis.jsonl
+  s_2132a1e80f12ed::t_2b723336c7fe75 1-3,12,14-16,18
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "9e8ac3165272a17bd166d0ae34522528f11b49bf",
+  "prompts": {},
+  "sessions": {
+    "s_2132a1e80f12ed": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27f45-eb73-7533-af98-32310f1037b6",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "vcombey <vincent.combey@gmail.com>"
+    }
+  }
+}
