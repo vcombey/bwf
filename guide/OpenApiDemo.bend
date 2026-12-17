@@ -85,8 +85,8 @@ def demo() -> Html.Html:
     </div>
     <div class="openapi-boxes">
       <div class="openapi-box openapi-swagger">
-        {Browser.header(<span class="link-route" data-link="route">openapi.yaml</span>, GuideApi.url_openapiPreview(), "#/Articles/createArticle", "Open the Journal API in Swagger UI in a new tab")}
-        <iframe title="Swagger UI · Publish an article" src={GuideApi.url_openapiPreview()} loading="lazy"></iframe>
+        {Browser.header(<span class="link-route" data-link="route">openapi.yaml</span>, url("/openapi-preview"), "#/Articles/createArticle", "Open the Journal API in Swagger UI in a new tab")}
+        <iframe title="Swagger UI · Publish an article" src={url("/openapi-preview")} loading="lazy"></iframe>
       </div>
       <div class="openapi-box openapi-form openapi-checked">
         <div class="contract-heading">
