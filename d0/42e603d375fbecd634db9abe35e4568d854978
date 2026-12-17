@@ -1,0 +1,19 @@
+guide/OpenApiDemo.bend
+  s_b2b890fafb61cc::t_c2849f10fcab7e 48-61,63-68
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d042e603d375fbecd634db9abe35e4568d854978",
+  "prompts": {},
+  "sessions": {
+    "s_b2b890fafb61cc": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a26a12-7749-7d93-888a-00f3e0169183",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "vcombey <vincent.combey@gmail.com>"
+    }
+  }
+}
