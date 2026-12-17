@@ -1,0 +1,53 @@
+docs/development.md
+  s_cdc151d703afae::t_01e21cfcd4e084 372-376
+examples/canonical/routes/articles/query.bend
+  s_8279156a5de3e8::t_954e318d9f785e 19-20
+scripts/SqlMetadata/Cache.bend
+  s_2132a1e80f12ed::t_9ec75955d852e2 23-24
+scripts/SqlMetadata/Encode.bend
+  s_2132a1e80f12ed::t_9b575412986d12 9,71-75,99,101
+scripts/SqlMetadata/QueryCompile.bend
+  s_2132a1e80f12ed::t_7ca64a01eafd72 127,132,165,172-173
+scripts/SqlMetadata/Scope.bend
+  s_2132a1e80f12ed::t_cffb0d1961e65e 231-232
+tests/JournalSmoke/Main.bend
+  s_2132a1e80f12ed::t_a970540dcb76bd 403-406,411,413-416
+tests/TypedSql.bend
+  s_2132a1e80f12ed::t_dfe3628e861ba1 127-140,146
+tests/TypedSqlChecks/Unsigned.bend.in
+  s_2132a1e80f12ed::t_35d50671fba54c 1-8
+tests/TypedSqlChecks/diagnostics.jsonl
+  s_2132a1e80f12ed::t_11006c23f34e51 3-4
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "566d11df4c9e73a1d4be794b68879bf5c103cef1",
+  "prompts": {},
+  "sessions": {
+    "s_2132a1e80f12ed": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27f45-eb73-7533-af98-32310f1037b6",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "vcombey <vincent.combey@gmail.com>"
+    },
+    "s_8279156a5de3e8": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27b13-44f1-7e91-b7c3-b3891fe4466a",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "vcombey <vincent.combey@gmail.com>"
+    },
+    "s_cdc151d703afae": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27f60-e7e5-7b20-833d-87593de02976",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "vcombey <vincent.combey@gmail.com>"
+    }
+  }
+}
