@@ -400,13 +400,20 @@ def settings(+alice: C.Client, +username: String, +email: String, +article: Stri
     _ : C.Reply <- C.get(alice, "/editor", "200")
     IO.print("PASS registration, session rotation and revocation, article CRUD, CSRF, ownership, XSS, profiles, follows, favorites, comments, settings and pagination")
 
-def search_articles(client: C.Client, name: String, slug: String) -> IO(Unit):
+def search(base: String, filters: String) -> IO(String):
+  Host.run("curl", ["--fail","--silent","--show-error","--request","QUERY","--json",filters,base ++ "/articles"])
+
+def search_articles(client: C.Client, name: String, +slug: String) -> IO(Unit):
   C.Client{+base,_} = client
   +filters = "{\"authors\":[" ++ Json.quote(name) ++ "],\"tags\":[\"bend\",\"postgres\"]}"
   call = "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"searchArticles\",\"arguments\":{\"body\":" ++ filters ++ "}}}"
   do IO<Unit>:
-    +rows : String <- Host.run("curl", ["--fail","--silent","--show-error","--request","QUERY","--json",filters,base ++ "/articles"])
+    +rows : String <- search(base, filters)
     C.contains(rows, "\"slug\":" ++ Json.quote(slug), True{})
+    future : String <- search(base, "{\"fromUnix\":4294967295}")
+    C.contains(future, "\"slug\":" ++ Json.quote(slug), False{})
+    past : String <- search(base, "{\"untilUnix\":0}")
+    C.contains(past, "\"slug\":" ++ Json.quote(slug), False{})
     result : String <- Host.run("curl", ["--fail","--silent","--show-error","--json",call,base ++ "/mcp"])
     C.contains(result, "\"structuredContent\":" ++ String.trim(rows), True{})
     IO.print("PASS Journal QUERY and MCP return the same articles")

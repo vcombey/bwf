@@ -369,6 +369,11 @@ bind PostgreSQL arrays. A list binding in `IN (${values})` or
 Use a typed local binding for a compound Bend expression whose parameter
 shape is ambiguous. Bend checks the generated encoder against that type.
 
+Bind a `U32` or `Maybe<&2, U32>` directly to a PostgreSQL `bigint` parameter,
+as in `to_timestamp(${from_unix}::bigint)`. TypedSQL sends `None{}` as SQL
+`NULL`. Only `bigint` covers the full unsigned 32-bit range among PostgreSQL
+integer types. Integer results still decode as `Sql.Integer`.
+
 UUID primary and foreign keys produce `Sql.Id<"table">` when PostgreSQL
 describes their origin. Plain UUIDs use `Sql.Uuid`. Enums use a distinct
 `Sql.Enum<"schema.type">` for each database type and are resolved by name at

@@ -124,11 +124,26 @@ def parameters(db: String, name: Sql.Outcome(Api.Username), page: Sql.Outcome(Ap
     case Done{n} Done{p} Done{c}: refined(db, n, p, c)
     case _ _ _: IO.die(Unit, 1, "Invalid refined SQL fixture")
 
+def verify_bounds(result: Sql.Outcome(Bool)) -> IO(Unit):
+  match result:
+    case Done{True{}}: IO.print("PASS TypedSQL binds U32 and optional U32 as bigint without truncation")
+    case _: IO.die(Unit, 1, "Unexpected U32 SQL parameters")
+
+def unix_bounds(db: String, zero: U32, filters: Api.ArticleSearch) -> IO(Unit):
+  Api.ArticleSearch{_, _, from_unix, until_unix} = filters
+  do IO<Unit>:
+    result <- sql(db) """
+      SELECT COALESCE(${zero}::bigint = 0 AND ${from_unix}::bigint = 4294967295
+        AND ${until_unix}::bigint IS NULL, false)
+    """
+    verify_bounds(result)
+
 def main() -> IO(Unit):
   do IO<Unit>:
     +db : String <- IO.try(String, IO.get_env("DATABASE_URL"))
     quotes : Result<&2, &2, String, Sql.BwfRowPair(String, Maybe<&2, Sql.Integer>)> <- quoted(db, Sql.Integer{"42"})
     verify_quotes(quotes)
+    unix_bounds(db, 0, Api.ArticleSearch{None{}, None{}, Some{4294967295}, None{}})
     parameters(db, Api.make_Username("O'Neil + %"), Api.make_PageNumber(17), Api.make_ArticleFavoritesCount("42"))
     settings : Sql.Outcome(Api.AccountSettings) <- named_settings(db)
     verify_named_settings(settings)
