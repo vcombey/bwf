@@ -8,7 +8,7 @@ import * as sqlCst from 'prettier-plugin-sql-cst';
 import { formatBend } from './Format/formatter.ts';
 import { parse } from 'libpg-query';
 
-const ignored = new Set(['build', 'node_modules', 'Gen', 'generated', 'vendor', 'dist']);
+const ignored = new Set(['build', 'node_modules', 'Gen', 'Gen.bend', 'generated', 'vendor', 'dist']);
 function collect(path, files) {
   const stat = lstatSync(path);
   if (stat.isDirectory()) {

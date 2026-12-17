@@ -50,7 +50,7 @@ function doctor() {
 
 function* sources(dir) {
   for (const entry of readdirSync(dir, {withFileTypes:true})) {
-    if (entry.name.startsWith('.') || ['build','Gen','generated','node_modules','static'].includes(entry.name)) continue;
+    if (entry.name.startsWith('.') || ['build','Gen','Gen.bend','generated','node_modules','static'].includes(entry.name)) continue;
     const path = join(dir,entry.name);
     if (entry.isDirectory() && !existsSync(join(path,'.bwf-project'))) yield* sources(path);
     if (entry.isFile() && path.endsWith('.bend')) yield path;
@@ -89,8 +89,8 @@ async function upgrade(legacy) {
     if (pin.localeCompare(target,'en',{numeric:true}) > 0) target = pin;
   }
   if (!valid.test(target)) throw Error('Expected a four-part version such as 0.1.2.0.');
-  // Both CLI releases ship the same published BendHub library.
-  const library = ['0.1.3.0', '0.1.4.0'].includes(target) ? '0.1.2.0' : target;
+  // These CLI releases ship the same published BendHub library.
+  const library = ['0.1.3.0', '0.1.4.0', '0.1.5.0'].includes(target) ? '0.1.2.0' : target;
   const changes = [];
   for (const path of sources(project)) {
     const before = read(path);

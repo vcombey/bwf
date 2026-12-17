@@ -82,6 +82,7 @@ def rows()->String:
         (root/'Gen').mkdir()
         generated = root/'Gen'/'Api.bend'
         generated.write_bytes(original)
+        (root/'Gen.bend').write_bytes(original)
         assert 'Mixed.bend' in invoke(root, 'fmt', '--check', '.', ok=False)
         assert file.read_bytes() == original
         with tempfile.TemporaryDirectory(dir=root) as bad:
@@ -98,6 +99,7 @@ def rows()->String:
         assert b'\n' not in file.read_bytes().replace(b'\r\n', b'')
         assert '$000' not in output
         assert generated.read_bytes() == original
+        assert (root/'Gen.bend').read_bytes() == original
         long_query = root/'Long.bend'
         long_query.write_text('''def query():
   sql """SELECT name, email FROM users WHERE username = ${account.username} AND verified = TRUE ORDER BY name LIMIT 1"""
