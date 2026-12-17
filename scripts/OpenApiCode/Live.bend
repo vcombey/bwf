@@ -134,26 +134,6 @@ def prepare(symbol: String, +op: String, +body: String, +xs: List<&2, Params.Par
     "\n  Form.Prepared{" ++ input ++ "{" ++ args ++ "},\n    " ++ values ++ "{" ++ String.join(parts(xs,Raw{},controls,field,0),", ") ++ "}}"
 
 def support() -> String:
-  "type BoundForm<-C: Data, -I: Data, -V: Data, -F: Data, -A: Data, -R: Data> is Type:\n" ++
-  "  BoundForm{live: Contract.Representation -> Bool -> Form.Live<C,I,V,F,A,R>,\n" ++
-  "            page: C -> Html.Html -> IO(Form.Decision<R>)}\n" ++
-  "\n" ++
-  "def keep_page(-R: Data, html: Html.Html) -> IO(Form.Decision<R>):\n" ++
-  "  do IO<Form.Decision<R>>:\n" ++
-  "    return Form.FeedbackResponse{False{},Form.Markup{html}}\n" ++
-  "\n" ++
-  "def load_page(-R: Data, load: Html.Html -> IO(R), html: Html.Html) -> IO(Form.Decision<R>):\n" ++
-  "  do IO<Form.Decision<R>>:\n" ++
-  "    reply : R <- load(html)\n" ++
-  "    return Form.Completed{reply}\n" ++
-  "\n" ++
-  "def feedback_page(-R: Data, fragment: Bool, decision: Form.Decision<R>, page: Html.Html -> IO(Form.Decision<R>)) -> IO(Form.Decision<R>):\n" ++
-  "  match fragment decision:\n" ++
-  "    case False{} Form.FeedbackResponse{False{},Form.Markup{html}}: page(html)\n" ++
-  "    case _ other:\n" ++
-  "      do IO<Form.Decision<R>>:\n" ++
-  "        return other\n" ++
-  "\n" ++
   "def array_response(~R: Data, decision: Form.Decision<R>, fragment: Bool, encode: R -> IO(Controller.Response)) -> IO(Controller.Response):\n" ++
   "  match decision:\n" ++
   "    case Form.FeedbackResponse{False{},Form.ValidationJson{errors}}:\n" ++
@@ -163,17 +143,10 @@ def support() -> String:
   "def finish_array_form(~R: Data, effect: IO(Form.Decision<R>), fragment: Bool, encode: R -> IO(Controller.Response)) -> IO(Controller.Response):\n" ++
   "  do IO<Controller.Response>:\n" ++
   "    decision : Form.Decision<R> <- effect\n" ++
-  "    array_response(~R,decision,fragment,encode)\n\n" ++
-  "def submit_form(~C: Data, ~I: Data, ~V: Data, ~F: Data, ~A: Data, ~R: Data,\n" ++
-  "                +ctx: C, wire: Http.Request, +format: Contract.Representation, +fragment: Bool, scope: Form.Scope,\n" ++
-  "                prepared: Form.Prepared<I,V>, assemble: I -> Maybe<&2,A>, form: BoundForm<C,I,V,F,A,R>) -> IO(Form.Decision<R>):\n" ++
-  "  BoundForm{live,page} = form\n" ++
-  "  do IO<Form.Decision<R>>:\n" ++
-  "    outcome : Form.Decision<R> <- Form.execute(~C,~I,~V,~F,~A,~R,ctx,wire,Contract.json_format(format),scope,prepared,assemble,live(format,fragment))\n" ++
-  "    feedback_page(R,fragment,outcome,page(ctx))"
+  "    array_response(~R,decision,fragment,encode)"
 
 def signature(+name: String, +body: String, context: String, reply: String) -> String:
-  "BoundForm<" ++ context ++ ", " ++ name ++ "Input, " ++ name ++ "Values, " ++ body ++ "Field, " ++ body ++ ", " ++ reply ++ ">"
+  "Contract.Representation -> Bool -> Form.Live<" ++ context ++ ", " ++ name ++ "Input, " ++ name ++ "Values, " ++ body ++ "Field, " ++ body ++ ", " ++ reply ++ ">"
 
 def share(value: String) -> String:
   +x = value
@@ -191,18 +164,15 @@ def controller(+name: String, +body: String, +context: String, +reply: String, +
   +validate = parameters ++ input ++ " -> IO(" ++ name ++ "Validation(E))"
   +act = parameters ++ body ++ " -> IO("
   +e = "E: " ++ field ++ " -> Data"
-  +page = parameters ++ "Html.Html -> IO(Form.Decision<" ++ reply ++ ">)"
   +view = "Http.Request -> Bool -> " ++ name ++ "View<E> -> Form.Output"
   "def " ++ name ++ "Result(-" ++ e ++ ") -> Data:\n  Result<&2,&2,Form.Issue<" ++ field ++ ",E>," ++ reply ++ ">\n\n" ++
   "def default_" ++ name ++ "(~" ++ e ++ ") -> " ++ validate ++ ":\n  _ => " ++ String.join(Doc.map2(~String,~String,~(_ => "_ => "),vars),"") ++ "input =>\n" ++
   "    do IO<" ++ name ++ "Validation(E)>:\n      return Form.Step{assemble_" ++ name ++ "(input),[]}\n\n" ++
   "def accept_" ++ name ++ "(~" ++ e ++ ", action: " ++ act ++ reply ++ ")) -> " ++ act ++ result ++ "):\n" ++
   "  ctx => " ++ prefix ++ "body => Form.success(~" ++ field ++ ",~E,~" ++ reply ++ ",action(" ++ args ++ ",body))\n\n" ++
-  "def default_page_" ++ name ++ "() -> " ++ page ++ ":\n  _ => " ++ prefix ++ "keep_page(" ++ reply ++ ")\n\n" ++
-  "def rejected_page_" ++ name ++ "(load: " ++ parameters ++ "Html.Html -> IO(" ++ reply ++ ")) -> " ++ page ++ ":\n  ctx => " ++ prefix ++ "load_page(" ++ reply ++ ",load(" ++ args ++ "))\n\n" ++
-  "def bind_" ++ name ++ "(~" ++ e ++ ", validate: " ++ validate ++ ", present: " ++ view ++ ", action: Contract.Representation -> Bool -> " ++ act ++ result ++ "), page: " ++ page ++ ") -> " ++ name ++ "FormHandler:\n" ++
-  "  " ++ prefix ++ sharing ++ "BoundForm{format => fragment => Form.Live{E,ctx => input => validate(" ++ args ++ ",input),\n" ++
-  "    wire => json => input => values => issues => present(wire,json,view_" ++ name ++ "(~E,input,values,issues)),ctx => body => action(format,fragment," ++ args ++ ",body)},\n    ctx => page(" ++ args ++ ")}\n\n"
+  "def bind_" ++ name ++ "(~" ++ e ++ ", validate: " ++ validate ++ ", present: " ++ view ++ ", action: Contract.Representation -> Bool -> " ++ act ++ result ++ ")) -> " ++ name ++ "FormHandler:\n" ++
+  "  " ++ prefix ++ sharing ++ "format => fragment => Form.Live{E,ctx => input => validate(" ++ args ++ ",input),\n" ++
+  "    wire => json => input => values => issues => present(wire,json,view_" ++ name ++ "(~E,input,values,issues)),ctx => body => action(format,fragment," ++ args ++ ",body)}\n\n"
 
 def boolean(value: Bool) -> String:
   Text.choose(String,value,"True{}","False{}")
@@ -223,8 +193,8 @@ def invoke(+name: String, +body: String, +context: String, +reply: String, +fiel
   +public = String.eq(context,"Controller.Config")
   +signed = String.eq(context,"Controller.SignedIn")
   +finish = Text.choose(String,Doc.truth(Doc.get(options,"arrayErrors")),"finish_array_form","Contract.finish_form")
-  +run = "wrap(" ++ page_context ++ ", wire, " ++ finish ++ "(~" ++ reply ++ ",\n      submit_form(~" ++ context ++ ",~" ++ name ++ "Input,~" ++ name ++ "Values,~" ++ body ++ "Field,~" ++ body ++ ",~" ++ reply ++ ",\n" ++
-    "        " ++ Text.choose(String,public,"config","context") ++ ", wire, " ++ format ++ ", fragment, scope, prepare_" ++ name ++ "(" ++ source ++ ",scope,invalid), assemble_" ++ name ++ ", " ++ handler ++ "),fragment,render_" ++ reply ++ "))"
+  +run = "wrap(" ++ page_context ++ ", wire, " ++ finish ++ "(~" ++ reply ++ ",\n      Form.execute(~" ++ context ++ ",~" ++ name ++ "Input,~" ++ name ++ "Values,~" ++ body ++ "Field,~" ++ body ++ ",~" ++ reply ++ ",\n" ++
+    "        " ++ Text.choose(String,public,"config","context") ++ ", wire, Contract.json_format(" ++ format ++ "), scope, prepare_" ++ name ++ "(" ++ source ++ ",scope,invalid), assemble_" ++ name ++ ", " ++ handler ++ "(" ++ format ++ ",fragment)),fragment,render_" ++ reply ++ "))"
   +input = Text.choose(String,public,
     "Contract.public_validation(wire,wire_" ++ name ++ "()," ++ names ++ "," ++ boolean(closed) ++ ",",
     "Contract.validation_input(config,wire," ++ boolean(Doc.truth(Doc.get(options,"form"))) ++ "," ++ boolean(Doc.truth(Doc.get(options,"jsonBody"))) ++ ",wire_" ++ name ++ "()," ++ names ++ "," ++ boolean(closed) ++ "," ++ Text.choose(String,signed,"session","+context") ++ " => ")

@@ -194,6 +194,25 @@ def pages(items: List<&2,Action>, +dir: String) -> IO(List<&2,Controller.Page>):
             return Controller.Page{route,"Action" ++ name,text,Controller.declarations(text)} <> tail,_ =>
           do IO<List<&2,Controller.Page>>: return tail)
 
+def owners(pages: List<&2,Controller.Page>, +route: String) -> List<&2,String>:
+  match pages:
+    case Nil{}: []
+    case Controller.Page{path,_,source,_} <> rest:
+      +tail = owners(rest,route)
+      Lex.select(List<&2,String>,Controller.contains_form(source,route),_ =>
+        ("PageRouter.Owner{" ++ String.quote(Layouts.pattern(route)) ++ ", " ++ String.quote(Layouts.pattern(path)) ++ "}") <> tail,
+        _ => tail)
+
+def form_pages(items: List<&2,Action>, +pages: List<&2,Controller.Page>) -> List<&2,String>:
+  match items:
+    case Nil{}: []
+    case Action{_,name,_,+route,_,_,True{},content,_} <> rest:
+      +tail = form_pages(rest,pages)
+      Lex.select(List<&2,String>,Doc.exists(Doc.get(content,"text/html")) &&
+        List.is_empty(&2,Text.Field,Controller.page_views(pages,name,route)),_ =>
+        List.append(&2,String,owners(pages,route),tail),_ => tail)
+    case _ <> rest: form_pages(rest,pages)
+
 def handler_cases(items: List<&2, Action>, +dir: String, +out: String, +views: List<&2,Controller.Page>) -> IO(Controller.Link):
   match items:
     case Nil{}:
@@ -247,7 +266,7 @@ def source(+path: String, +module: Bool, result: Result<&2, &2, String, List<&2,
         +folders : List<&2, Layouts.Folder> <- Layouts.discover(Layouts.dirs(special, []), dir, routes, routes)
         +live : Bool = List.any(~&2,~Action,~live_form,items)
         catalog : Bool <- Host.is_file(dir ++ "/messages.mf2.json")
-        views : List<&2,Controller.Page> <- Lex.select(IO(List<&2,Controller.Page>),live || catalog,_ => pages(items,dir),_ => do IO<List<&2,Controller.Page>>: return [])
+        +views : List<&2,Controller.Page> <- Lex.select(IO(List<&2,Controller.Page>),live || catalog,_ => pages(items,dir),_ => do IO<List<&2,Controller.Page>>: return [])
         +linked : Controller.Link <- handler_cases(items,dir,Text.choose(String,module,dir ++ "/Gen",dir),views)
         more : String = Controller.import_text(linked)
         +cases : String = Controller.expression(linked)
@@ -259,4 +278,4 @@ def source(+path: String, +module: Bool, result: Result<&2, &2, String, List<&2,
           "import bend-web-framework@0.1.2.0/Controller.bend as Controller\nimport bend-web-framework@0.1.2.0/Http.bend as Http\nimport bend-web-framework@0.1.2.0/Html.bend as Html\n" ++
           Layouts.modules(folders,Text.choose(String,module,"../","./")) ++
           Text.choose(String,language,"import bend-web-framework@0.1.2.0/I18n.bend as I18n\nimport ./" ++ Text.choose(String,module,"","Gen/") ++ "Messages.bend as Messages\n","") ++
-          "import " ++ Text.choose(String,module,"../Gen.bend","./" ++ contract) ++ " as Api\n" ++ imports ++ more ++ "\n" ++ endpoints(items,cases,localized) ++ Layouts.source(folders,routes,language,localized,List.any(~&2,~Action,~exposed,items))
+          "import " ++ Text.choose(String,module,"../Gen.bend","./" ++ contract) ++ " as Api\n" ++ imports ++ more ++ "\n" ++ endpoints(items,cases,localized) ++ Layouts.source(folders,routes,language,localized,List.any(~&2,~Action,~exposed,items),form_pages(items,views))

@@ -3,7 +3,6 @@ import ../../../../Gen.bend as Gen
 import ../../../../Gen/Messages.bend as GenMessages
 
 import bend-web-framework@0.1.2.0/Action.bend as Action
-import bend-web-framework@0.1.2.0/Accept.bend as Accept
 import bend-web-framework@0.1.2.0/Controller.bend as Controller
 import bend-web-framework@0.1.2.0/Form.bend as Form
 import bend-web-framework@0.1.2.0/Html.bend as Html
@@ -42,18 +41,6 @@ def editor(locale: GenMessages.Locale, slug: Gen.ArticleSlug, form: Gen.CommentV
   Gen.CommentView{+field} = form
   Show.comment_submission(slug, Form.value(~Gen.CommentFormBodyError, ~Draft.Blank, field),
     feedback(locale, Form.status(~Gen.CommentFormBodyError, ~Draft.Blank, field)))
-
-def article_response(response: Gen.ArticlePageResponse<Accept.Html{}>) -> Gen.CommentResponse:
-  match response:
-    case Gen.ArticlePage200{body}: Gen.Comment422{body}
-    case Gen.ArticlePage404{}: Gen.Comment404{}
-    case _: Gen.Comment500{}
-
-def rejected_page(context: Controller.SignedIn, slug: Gen.ArticleSlug, form: Html.Html) -> IO(Gen.CommentResponse):
-  Controller.SignedIn{_, user, _} = context
-  do IO<Gen.CommentResponse>:
-    page : Gen.ArticlePageResponse<Accept.Html{}> <- Show.load_view(Some{user}, Accept.Html{}, slug, Some{form})
-    return article_response(page)
 
 def action(context: Controller.SignedIn, slug: Gen.ArticleSlug, input: Gen.CommentForm) -> Action.Task<Gen.CommentResponse>:
   Controller.SignedIn{_, author, _} = context

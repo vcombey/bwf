@@ -174,7 +174,7 @@ def bindings(+ops: List<&2, Operation>, title: String, version: String) -> Strin
       "  do IO<Controller.Response>:\n    response : Controller.Response <- call\n    return explicit_page(response)\n\n" ++
       "def signed_in_context(config: Controller.Config, user: Controller.SignedIn) -> Controller.Context:\n" ++
       "  Controller.SignedIn{_, _, session} = user\n  Controller.Context{config, session}\n\n" ++
-      Text.choose(String,String.contains(handlers,"BoundForm<"),Live.support() ++ "\n\n","") ++ handlers ++ "\n\ntype Operation is Data:\n" ++ String.join(collect(ops, Tag{}), "\n") ++
+      Text.choose(String,String.contains(handlers,"finish_array_form("),Live.support() ++ "\n\n","") ++ handlers ++ "\n\ntype Operation is Data:\n" ++ String.join(collect(ops, Tag{}), "\n") ++
       "\n\ndef Handler(op: Operation) -> Type:\n  match op:\n" ++ String.join(collect(ops, Branch{}), "\n") ++
       "\n\ndef mount_pages_with" ++ mount ++ ", ~wrap: @+l: L -> String -> " ++ Bindings.wrapper() ++ ", +locale: L) -> List<&1, Router.Endpoint>:\n  [" ++
       String.join(collect(ops, Endpoint{}), ",\n   ") ++ "]\n\ndef mount_with" ++ mount ++ ", +locale: L) -> List<&1, Router.Endpoint>:\n" ++

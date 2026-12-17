@@ -6,6 +6,7 @@ import ../src/Bwf/Action.bend as Action
 import ../src/Bwf/Controller.bend as Controller
 import ../src/Bwf/ErrorPage.bend as ErrorPage
 import ../src/Bwf/Layout.bend as Layout
+import ../src/Bwf/PageRouter.bend as Pages
 
 def check(ok: Bool, name: String) -> IO(Unit):
   match ok:
@@ -85,8 +86,32 @@ def unreachable() -> Layout.Layer:
   Layout.Layer{"outer", Some{_ => Layout.lift(IO.die(Html.Html, 1, "unexpected outer layout"))},
     Some{_ => Html.BwfTextNode{"Missing"}}, Some{_ => Html.BwfTextNode{"Error"}}}
 
+def destination(page: Maybe<&2, Pages.Target>) -> String:
+  match page:
+    case Some{Pages.Target{_, path}}: path
+    case None{}: ""
+
+def origin(+referer: String) -> String:
+  wire : Http.Request = Http.Request{"POST", "/topics/a%20b/comments", [],
+    [Text.Field{"host", "journal.test"}, Text.Field{"origin", "https://journal.test"}, Text.Field{"referer", referer}], ""}
+  options = Pages.targets([Pages.Owner{"/topics/:slug/comments", "/topics/:slug"},
+    Pages.Owner{"/topics/:slug/comments", "/read/:slug"}, Pages.Owner{"/other", "/admin"}],
+    "/topics/:slug/comments", [Text.Field{"slug", "a b"}])
+  destination(Pages.page_request(wire, options))
+
+def form_origins() -> IO(Unit):
+  do IO<Unit>:
+    check(String.eq(origin("https://journal.test/read/a%20b?page=2"), "/read/a%20b"),
+      "a shared form selects its GET with the submitted path captures")
+    check(String.is_empty(origin("")) && String.is_empty(origin("https://journal.test/read/other")) &&
+      String.is_empty(origin("https://journal.test/admin")) && String.is_empty(origin("https://journal.test.invalid/read/a%20b")) &&
+      String.is_empty(origin("http://journal.test/read/a%20b")), "an ambiguous POST cannot choose an unrelated page")
+    check(String.eq(Text.value_or(Text.lookup(Pages.query_fields(("/read", "q=a+b"), "/read"), "q"), ""), "a b") &&
+      List.is_empty(&2, Text.Field, Pages.query_fields(("/elsewhere", "q=a+b"), "/read")), "restore only the selected page's query")
+
 def main() -> IO(Unit):
   do IO<Unit>:
+    form_origins()
     wire : Http.Response <- render([Layout.Layer{"a&b", Some{body => Layout.lift(nested(body))}, None{}, None{}}, root()], [], page())
     composition(wire)
     fallback : Http.Response <- render([Layout.Layer{"menu", Some{body => Layout.pure(Html.Fragment{[Html.Element{"nav", [], []}, body]})}, None{}, None{}}], [], page())

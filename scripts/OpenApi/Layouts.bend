@@ -199,7 +199,7 @@ def patterns(xs: List<&2, Target>) -> List<&2, String>:
     case Nil{}: []
     case Target{_, _, path, _, _} <> rest: String.quote(path) <> patterns(rest)
 
-def source(folders: List<&2, Folder>, +targets: List<&2, Target>, +locale: Bool, actions_locale: Bool, mcp: Bool) -> String:
+def source(folders: List<&2, Folder>, +targets: List<&2, Target>, +locale: Bool, +actions_locale: Bool, mcp: Bool, +owners: List<&2, String>) -> String:
   +param = Text.choose(String, locale, "+locale: Messages.Locale, ", "")
   +args = Text.choose(String, locale, "locale, ", "")
   +lang = Text.choose(String, locale, "Messages.Locale", "Unit")
@@ -208,13 +208,21 @@ def source(folders: List<&2, Folder>, +targets: List<&2, Target>, +locale: Bool,
   +handler = Text.choose(String, actions_locale, "~handler", "~(+_ => handler)")
   +mount = "~" ++ lang ++ ", " ++ handler
   +extra = Text.choose(String, mcp, "Api.mount_mcp_with(" ++ mount ++ ", " ++ input ++ ") <> ", "")
-  handlers = Text.choose(String, List.is_empty(&2, Target, targets), "[]", extra ++ "Api.mount_pages_with(" ++ mount ++ ", ~render_page, " ++ input ++ ")")
+  +plain = "Api.mount_pages_with(" ++ mount ++ ", ~render_page, " ++ input ++ ")"
+  +forms = Bool.not(List.is_empty(&2, String, owners))
+  +mounted = Text.choose(String, forms, "Api.mount_pages_with(~FormApp, ~form_handler, ~form_page, FormApp{" ++ input ++ ", config})", plain)
+  handlers = Text.choose(String, List.is_empty(&2, Target, targets), "[]", extra ++ mounted)
+  +redisplay = Text.choose(String, forms,
+    "\ntype FormApp is Data:\n  FormApp{language: " ++ lang ++ ", config: Controller.Config}\n\ndef form_handler(+app: FormApp, op: Api.Operation) -> Api.Handler(op):\n  FormApp{locale, _} = app\n  handler(" ++ Text.choose(String, actions_locale, "locale, ", "") ++ "op)\n" ++
+    "\ndef form_page(+app: FormApp, pattern: String, reader: Maybe<&2, Controller.Context>, request: Http.Request, action: IO(Controller.Response)) -> IO(Controller.Response):\n" ++
+    "  FormApp{+locale, config} = app\n  +pattern = pattern\n  +request = request\n  PageRouter.form_page([" ++ String.join(owners, ", ") ++ "], pattern, request, action,\n" ++
+    "    render_page(locale, pattern, reader, request), config, _ => " ++ plain ++ ")\n", "")
   "\ndef scopes(" ++ param ++ "+selected: String, +reader: Maybe<&2, Controller.Context>) -> List<&1, PageRouter.Scope>:\n  [" ++
     String.join(scopes(folders, targets), ",\n   ") ++ "]\n" ++
     "\ndef render_page(+locale: " ++ lang ++ ", pattern: String, reader: Maybe<&2, Controller.Context>, request: Http.Request, action: IO(Controller.Response)) -> IO(Controller.Response):\n" ++
-    "  +pattern = pattern\n  +request = request\n  PageRouter.wrap(scopes(" ++ args ++ "Http.request_method(request) ++ \" \" ++ pattern, reader), pattern, request, action)\n" ++
+    "  +pattern = pattern\n  +request = request\n  PageRouter.wrap(scopes(" ++ args ++ "Http.request_method(request) ++ \" \" ++ pattern, reader), pattern, request, action)\n" ++ redisplay ++
     "\ndef dispatch_with_form_theme(~theme: String -> Html.Html, " ++ param ++ request ++
-    "  PageRouter.dispatch(~theme, " ++ handlers ++ ", [" ++ String.join(patterns(targets), ", ") ++ "],\n    scopes(" ++ args ++ "\"\", None{}), config, request)\n" ++
+    "  +config = config\n  PageRouter.dispatch(~theme, " ++ handlers ++ ", [" ++ String.join(patterns(targets), ", ") ++ "],\n    scopes(" ++ args ++ "\"\", None{}), config, request)\n" ++
     "\ndef dispatch(" ++ param ++ request ++ "  dispatch_with_form_theme(~Form.inline_error, " ++ args ++ "config, request)\n" ++
     Text.choose(String, locale,
       "\ndef dispatch_localized(~theme: String -> Html.Html, config: Controller.Config, +request: Http.Request) -> IO(Http.Response):\n" ++
