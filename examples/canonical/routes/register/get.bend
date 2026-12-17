@@ -1,5 +1,5 @@
 import Base
-import ../../Gen.bend as Gen
+import ../../Gen/Types.bend as Gen
 import ../../components/AccountFields.bend as Fields
 import ../../Gen/Messages.bend as GenMessages
 

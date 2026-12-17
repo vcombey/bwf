@@ -7,7 +7,7 @@ from tempfile import TemporaryDirectory
 ROOT = Path(__file__).resolve().parents[1]
 BWF = ROOT / "scripts/bwf"
 SOURCE = '''import Base
-import ./Gen.bend as Gen
+import ./Gen/Types.bend as Gen
 import bend-web-framework@0.1.2.0/Html.bend as Html
 import bend-web-framework@0.1.2.0/Text.bend as Text
 import bend-web-framework@0.1.2.0/Sql.bend as Sql
@@ -68,7 +68,7 @@ with TemporaryDirectory() as tmp:
         print("OK", *errors, flush=True)
 
     check()
-    generated = (app/"Gen.bend").read_text()
+    generated = (app/"Gen/Types.bend").read_text()
     assert "type CommentId " not in generated and "type ArticleCommentId " in generated
     assert "Db.openapi.yaml" not in generated
     catalog = json.loads((app/"Gen/Db.openapi.yaml").read_text().split("\n", 1)[1])["components"]["schemas"]

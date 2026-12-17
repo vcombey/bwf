@@ -138,7 +138,7 @@ The starter, Journal and generated modules use the same release.
 import Base
 import bend-web-framework@0.1.2.0/Html.bend as Html
 import bend-web-framework@0.1.2.0/Controller.bend as Controller
-import ./Gen.bend as Gen
+import ./Gen/Types.bend as Gen
 ```
 
 Bend resolves the version, checks the package hash and downloads the modules
@@ -222,14 +222,14 @@ tests/run-bend DevReload --target js --controller --no-typecheck-cache
 ## Generated application modules
 
 ```bend
-import ./Gen.bend as Gen
+import ./Gen/Types.bend as Gen
 import ./Gen/Routes.bend as GenRoutes
 import ./Gen/Messages.bend as GenMessages
 ```
 
-These examples use paths relative to `main.bend`. A controller in `routes/register/post.bend` uses `import ../../Gen.bend as Gen`. The alias is an ordinary Bend identifier. `bwf sync` calculates the path for new controllers.
+These examples use paths relative to `main.bend`. A controller in `routes/register/post.bend` uses `import ../../Gen/Types.bend as Gen`. The alias is an ordinary Bend identifier. `bwf sync` calculates the path for new controllers.
 
-During a build or `bwf check`, Bwf writes the generated modules used by the application to `Gen.bend` and `Gen/`. The inputs are the application contract (`openapi.yaml`, `openapi.yml` or `openapi.json`), controllers, `messages.mf2.json` and the migrated database. Edit those inputs to change the generated code. The existing direct YAML imports still work.
+During a build or `bwf check`, Bwf writes the generated modules used by the application to `Gen/`. Add `/Gen/` to the project’s `.gitignore`. The inputs are the application contract (`openapi.yaml`, `openapi.yml` or `openapi.json`), controllers, `messages.mf2.json` and the migrated database. Edit those inputs to change the generated code. The existing direct YAML imports still work.
 
 ### Sharing a column type
 
@@ -419,11 +419,11 @@ Add `as RecordName` before the SQL string to construct a Bend record directly.
 The record must be a non-generic `Data` type with one named-field constructor.
 It can be declared in the query's module or imported with an alias.
 
-Import `Gen.bend` to use the table records generated from the migrated build
+Import `Gen/Types.bend` to use the table records generated from the migrated build
 database. For example, in a Journal controller that already imports `Sql`:
 
 ```bend
-import ./Gen.bend as Gen
+import ./Gen/Types.bend as Gen
 
 def find_article(slug: Gen.ArticleSlug) -> IO(Sql.Outcome(Maybe<&2, Gen.Article>)):
   sql as Gen.Article """
@@ -433,7 +433,7 @@ def find_article(slug: Gen.ArticleSlug) -> IO(Sql.Outcome(Maybe<&2, Gen.Article>
 
 The same import works in HTML views and in Bend modules without queries.
 Bwf generates the module once per build that imports it. The generated source
-is also available for inspection in `Gen.bend`. Each table supplies a constructor in
+is also available for inspection in `Gen/Types.bend`. Each table supplies a constructor in
 database column order, with TypedSQL's column types and nullability. PostgreSQL
 expands stars against the build schema, including in `RETURNING *`.
 Use generated readers such as `Gen.Article.title(article)` in controllers and

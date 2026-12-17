@@ -1,5 +1,5 @@
 import Base
-import ../../../../Gen.bend as Gen
+import ../../../../Gen/Types.bend as Gen
 
 import bend-web-framework@0.1.2.0/Controller.bend as Controller
 

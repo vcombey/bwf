@@ -195,7 +195,7 @@ try {
   const [source,fields] = metadata(tool,["models",result.shared.bindings]);
   result.shared.fields = fields;
   result.models = source.split("\n").filter(line => !line.startsWith("import ")).join("\n");
-  result.shared.path = join(dirname(path),"Gen.bend");
+  result.shared.path = join(dirname(path),"Gen","Types.bend");
   process.stdout.write(JSON.stringify(result));
 } catch (error) {
   console.error(error.message);

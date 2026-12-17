@@ -29,7 +29,7 @@ function sources(dir, extension) {
 const paths = [
   'main.bend', 'Fixtures.sql', 'openapi.yaml', 'Config.bend', 'messages.mf2.json', 'LAWS.bend', 'PROOF.bend',
   ...sources('routes', '.bend'), ...sources('components', '.bend'), ...sources('Model', '.bend'), ...sources('Migrations', '.sql'),
-  'Gen.bend', 'Gen/Db.openapi.yaml', 'Gen/Layout.bend', 'Gen/Messages.bend', 'Gen/PageRouter.bend', 'Gen/Routes.bend',
+  'Gen/Types.bend', 'Gen/Db.openapi.yaml', 'Gen/Layout.bend', 'Gen/Messages.bend', 'Gen/PageRouter.bend', 'Gen/Routes.bend',
   'static/journal.mjs', 'tailwind/app.css', 'tailwind/journal.css', 'README.md', 'package.json',
 ]
 const archive = [...paths, '.bwf-project', '.gitignore', 'package-lock.json']

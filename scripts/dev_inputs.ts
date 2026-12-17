@@ -184,10 +184,10 @@ export function stage({ root, tmp, api, url }: { root: string, tmp: string, api:
       const documents = new Map<string,string>();
       const typed: Record<string,string> = {};
       for (const [path,[code,document]] of Object.entries(output)) {
-        const name = (path.endsWith("/Gen.bend") ? "Gen/" : "") + "BwfDocument_" + digest(path).slice(0,12) + ".bend";
+        const name = "BwfDocument_" + digest(path).slice(0,12) + ".bend";
         const module = join(dirname(path),name);
         documents.set(module,document);
-        if (path.endsWith("/Gen/Api.bend") || path.endsWith("/Gen.bend")) {
+        if (path.endsWith("/Gen/Types.bend")) {
           mkdirSync(dirname(module),{recursive:true});
           writeFileSync(module,document);
         }

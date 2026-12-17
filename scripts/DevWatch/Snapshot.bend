@@ -20,7 +20,7 @@ def root_sources(names: List<&2, String>, +root: String, +entry: String) -> List
       +path = root ++ "/" ++ name
       source = String.ends_with(name, ".bend") || String.ends_with(name, ".yaml") ||
         String.ends_with(name, ".yml") || String.ends_with(name, ".json")
-      Lex.select(List<String>, source && Bool.not(String.eq(path, entry) || String.eq(name,"Gen.bend")),
+      Lex.select(List<String>, source && Bool.not(String.eq(path, entry)),
         _ => path <> root_sources(rest, root, entry), _ => root_sources(rest, root, entry))
 
 def read(+root: String, +entry: String) -> IO(List<&2, Stamp>):

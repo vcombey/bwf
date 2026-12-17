@@ -128,7 +128,6 @@ function fileTree(index) {
       if (!folders.has(prefix)) {
         const group = element('details')
         const heading = element('summary', part)
-        if (prefix === 'Gen/') heading.append(element('small', 'Generated'))
         group.append(heading)
         parent.append(group)
         folders.set(prefix, group)
@@ -206,8 +205,10 @@ function explore({ files, navigation }) {
     const match = location.hash.match(/^#(.+?)(?::(\d+))?$/)
     let file
     try { if (match) file = decodeURI(match[1]) } catch { /* Invalid fragment. */ }
-    if (file === 'routes/Feed.bend' && index.has('components/Feed.bend')) {
-      file = 'components/Feed.bend'
+    const moved = file === 'Gen.bend' ? 'Gen/Types.bend' :
+      file === 'routes/Feed.bend' ? 'components/Feed.bend' : null
+    if (moved && index.has(moved)) {
+      file = moved
       history.replaceState(history.state, '', '#' + file + (match[2] ? ':' + match[2] : ''))
     }
     const showFile = index.has(file)

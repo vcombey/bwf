@@ -17,7 +17,7 @@ def installation_en() -> Book.Chapter:
       "<pre><code data-language=\"bend\">import Base\n" ++
       "import bend-web-framework@0.1.2.0/Controller.bend as Controller\n" ++
       "import bend-web-framework@0.1.2.0/Html.bend as Html\n" ++
-      "import ../Gen.bend as Gen\n\n" ++
+      "import ../Gen/Types.bend as Gen\n\n" ++
       "def action(context: Controller.Config) -&gt; IO(Gen.HomeResponse):\n" ++
       "  do IO&lt;Gen.HomeResponse&gt;:\n" ++
       "    return Gen.Home200{&lt;h1&gt;Hello, Bend!&lt;/h1&gt;}</code></pre>\n" ++
@@ -58,7 +58,7 @@ def installation_fr() -> Book.Chapter:
       "<pre><code data-language=\"bend\">import Base\n" ++
       "import bend-web-framework@0.1.2.0/Controller.bend as Controller\n" ++
       "import bend-web-framework@0.1.2.0/Html.bend as Html\n" ++
-      "import ../Gen.bend as Gen\n\n" ++
+      "import ../Gen/Types.bend as Gen\n\n" ++
       "def action(context: Controller.Config) -&gt; IO(Gen.HomeResponse):\n" ++
       "  do IO&lt;Gen.HomeResponse&gt;:\n" ++
       "    return Gen.Home200{&lt;h1&gt;Bonjour Bend !&lt;/h1&gt;}</code></pre>\n" ++
@@ -131,7 +131,7 @@ def architecture_en() -> Book.Chapter:
       "├── tailwind/             # Editable Tailwind CSS entry point\n" ++
       "└── static/               # Public assets served under /static/</code></pre>"}},
     Book.Section{"boundaries", "What Is Checked When", Html.Trusted{
-      "<p>BWF builds <code>Gen.bend</code> from the OpenAPI contract and migrated database, <code>Gen/Routes.bend</code> from the contract and controllers, and <code>Gen/Messages.bend</code> from <code>messages.mf2.json</code>. After <code>bwf check</code>, inspect <code>Gen/Db.openapi.yaml</code> for the available database schemas.</p>\n" ++
+      "<p>BWF builds <code>Gen/Types.bend</code> from the OpenAPI contract and migrated database, <code>Gen/Routes.bend</code> from the contract and controllers, and <code>Gen/Messages.bend</code> from <code>messages.mf2.json</code>. Add <code>/Gen/</code> to <code>.gitignore</code>. After <code>bwf check</code>, inspect <code>Gen/Db.openapi.yaml</code> for the available database schemas.</p>\n" ++
       "<table><thead><tr><th scope=\"col\">Check</th><th scope=\"col\">When</th><th scope=\"col\">Mechanism</th></tr></thead><tbody>\n" ++
       "<tr><td>Missing or orphan route file in <code>routes/</code></td><td>Build time</td><td>Internal filesystem route binding (<code>import ./Gen/Routes.bend as GenRoutes</code>)</td></tr>\n" ++
       "<tr><td>Broken link / htmx URL or wrong parameter type</td><td>Build time</td><td><code>url(\"...\")</code> in HTML attributes &amp; plain Bend expressions</td></tr>\n" ++
@@ -199,7 +199,7 @@ def architecture_fr() -> Book.Chapter:
       "├── tailwind/             # Point d’entrée Tailwind CSS éditable\n" ++
       "└── static/               # Assets publics servis sous /static/</code></pre>"}},
     Book.Section{"boundaries", "Ce qui est vérifié et à quel moment", Html.Trusted{
-      "<p>BWF génère <code>Gen.bend</code> à partir du contrat OpenAPI et de la base migrée, <code>Gen/Routes.bend</code> à partir du contrat et des contrôleurs, et <code>Gen/Messages.bend</code> à partir de <code>messages.mf2.json</code>. Après <code>bwf check</code>, consultez les schémas disponibles dans <code>Gen/Db.openapi.yaml</code>.</p>\n" ++
+      "<p>BWF génère <code>Gen/Types.bend</code> à partir du contrat OpenAPI et de la base migrée, <code>Gen/Routes.bend</code> à partir du contrat et des contrôleurs, et <code>Gen/Messages.bend</code> à partir de <code>messages.mf2.json</code>. Ajoutez <code>/Gen/</code> à <code>.gitignore</code>. Après <code>bwf check</code>, consultez les schémas disponibles dans <code>Gen/Db.openapi.yaml</code>.</p>\n" ++
       "<table><thead><tr><th scope=\"col\">Vérification</th><th scope=\"col\">Moment</th><th scope=\"col\">Mécanisme</th></tr></thead><tbody>\n" ++
       "<tr><td>Fichier de route manquant ou orphelin dans <code>routes/</code></td><td>Compilation</td><td>Liaison interne par système de fichiers (<code>import ./Gen/Routes.bend as GenRoutes</code>)</td></tr>\n" ++
       "<tr><td>URL de lien / htmx invalide ou paramètre de mauvais type</td><td>Compilation</td><td><code>url(\"...\")</code> en attributs HTML et expressions Bend</td></tr>\n" ++

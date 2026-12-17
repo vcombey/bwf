@@ -37,7 +37,7 @@ Cette convention concerne les champs scalaires facultatifs de format `password` 
 
 ## Ce que BWF génère
 
-Dans les exemples, `import ../../Gen.bend as Gen` donne accès au module généré. `Form` fournit les fonctions partagées. `Account` désigne le modèle métier de Journal.
+Dans les exemples, `import ../../Gen/Types.bend as Gen` donne accès au module généré. `Form` fournit les fonctions partagées. `Account` désigne le modèle métier de Journal.
 
 Dans [le contrat de Journal](../examples/canonical/openapi.yaml), `NewPassword` porte `minLength: 8`, `maxLength: 256`, `format: password` et `writeOnly: true`. À partir de ces propriétés, le compilateur produit les éléments suivants.
 

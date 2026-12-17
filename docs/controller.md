@@ -12,7 +12,7 @@ POST /articles         → routes/articles/post.bend
 POST /editor/{slug}    → routes/editor/_slug/post.bend
 ```
 
-Dans [le contrôleur de modification](../examples/canonical/routes/editor/_slug/post.bend), l’import relatif `../../../Gen.bend` donne accès aux types générés. Le routeur passe les champs à `validate`, puis transmet à `action` le formulaire complet si toutes les vérifications réussissent.
+Dans [le contrôleur de modification](../examples/canonical/routes/editor/_slug/post.bend), l’import relatif `../../../Gen/Types.bend` donne accès aux types générés. Le routeur passe les champs à `validate`, puis transmet à `action` le formulaire complet si toutes les vérifications réussissent.
 
 ```bend
 def validate(context: Controller.SignedIn, slug: Gen.ArticleSlug, input: Gen.UpdateArticleInput) -> IO(Gen.UpdateArticleValidation(Draft.BusinessError)):

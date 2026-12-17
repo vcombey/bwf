@@ -170,7 +170,7 @@ La période pendant laquelle Bwf suit les modifications d’une application et l
 
 ### Module généré
 
-Un module Bend que Bwf construit à la compilation à partir des sources de l’application. Le module `Gen.bend` réunit les types du **contrat OpenAPI** et de la base migrée. Les imports `Gen/Routes.bend` et `Gen/Messages.bend` donnent accès aux **liaisons de route** et au **catalogue de messages**.
+Un module Bend que Bwf construit à la compilation à partir des sources de l’application. Le module `Gen/Types.bend` réunit les types du **contrat OpenAPI** et de la base migrée. Les imports `Gen/Routes.bend` et `Gen/Messages.bend` donnent accès aux **liaisons de route** et au **catalogue de messages**.
 
 ### Version servie
 

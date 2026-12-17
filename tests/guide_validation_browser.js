@@ -15,7 +15,7 @@ async page => {
     .getAttribute('data-openapi').then(JSON.parse)
   const { minLength, maxLength } = spec.components.schemas.NewPassword
   const controller = await demo.getByLabel('Generated Bend type and article controller').textContent()
-  check(controller.includes('import ../../Gen.bend as Gen') && controller.includes('Gen.ArticleForm'),
+  check(controller.includes('import ../../Gen/Types.bend as Gen') && controller.includes('Gen.ArticleForm'),
     'Missing generated module import on the landing page')
   const schema = await demo.getByLabel('OpenAPI form schema').textContent()
   for (const [name, field] of Object.entries(spec.components.schemas.ArticleForm.properties)) {
@@ -46,7 +46,7 @@ async page => {
   for (const prefix of ['', 'fr/']) {
     await page.goto(new URL(prefix + 'chapitres/architecture/', home).href)
     const modules = await page.locator('#boundaries').innerText()
-    for (const name of ['Gen.bend', 'Gen/Routes.bend', 'Gen/Messages.bend', 'Gen/Db.openapi.yaml', 'Gen/']) {
+    for (const name of ['Gen/Types.bend', 'Gen/Routes.bend', 'Gen/Messages.bend', 'Gen/Db.openapi.yaml', 'Gen/']) {
       check(modules.includes(name), 'Missing ' + name + ' in ' + prefix + 'architecture')
     }
     await page.goto(new URL(prefix + 'chapitres/formulaires/', home).href)

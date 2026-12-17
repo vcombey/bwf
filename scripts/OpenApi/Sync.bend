@@ -145,7 +145,7 @@ def create_missing(items: List<&2, App.Action>, +dir: String, +lines: List<&2, S
             +raw_sig : String = find_signature(lines, "    case On" ++ name ++ "{}: ")
             +parent : String = Host.parent(full)
             Host.command("mkdir", ["-p", "--", parent])
-            +api : String = Paths.relative(parent,dir ++ "/Gen.bend")
+            +api : String = Paths.relative(parent,dir ++ "/Gen/Types.bend")
             standalone : Bool = Doc.exists(Doc.get(content,"text/html")) && List.is_empty(&2,Text.Field,Controller.page_views(pages,name,route))
             starter : String = Text.choose(String,live,
               form_starter(split_arrows(raw_sig,"",[]),name,api,"",1n,standalone),

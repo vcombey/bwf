@@ -1,5 +1,5 @@
 import Base
-import ../../Gen.bend as Gen
+import ../../Gen/Types.bend as Gen
 
 def normalize_email(email: String) -> String:
   String.to_lower(String.trim(email))

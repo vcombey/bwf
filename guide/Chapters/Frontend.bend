@@ -25,7 +25,7 @@ def auto_refresh_en() -> Book.Chapter:
       "<li>Wrap the HTML branch of a GET controller in <code>Live.autoRefreshWith</code>:</li>\n" ++
       "</ol>\n" ++
       "<pre><code data-language=\"bend\">import bend-web-framework@0.1.2.0/AutoRefresh.bend as Live\n" ++
-      "import ../../../Gen.bend as Gen\n" ++
+      "import ../../../Gen/Types.bend as Gen\n" ++
       "\n" ++
       "Live.autoRefreshWith(\n" ++
       "  Gen.ArticlePageResponse&lt;Accept.Html{}&gt;,\n" ++
@@ -102,7 +102,7 @@ def auto_refresh_fr() -> Book.Chapter:
       "<li>Envelopper la branche HTML du contrôleur GET avec <code>Live.autoRefreshWith</code> :</li>\n" ++
       "</ol>\n" ++
       "<pre><code data-language=\"bend\">import bend-web-framework@0.1.2.0/AutoRefresh.bend as Live\n" ++
-      "import ../../../Gen.bend as Gen\n" ++
+      "import ../../../Gen/Types.bend as Gen\n" ++
       "\n" ++
       "Live.autoRefreshWith(\n" ++
       "  Gen.ArticlePageResponse&lt;Accept.Html{}&gt;,\n" ++

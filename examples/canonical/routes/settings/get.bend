@@ -1,5 +1,5 @@
 import Base
-import ../../Gen.bend as Gen
+import ../../Gen/Types.bend as Gen
 import ../../Gen/Messages.bend as GenMessages
 import ../../components/AccountFields.bend as Fields
 import bend-web-framework@0.1.2.0/Form.bend as Form

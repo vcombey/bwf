@@ -215,7 +215,7 @@ def qualified(parts: String & String, source: String, path: String, dir: String,
   +module = "Rules" ++ op
   +relative = Paths.relative(dir,Source.normalize(Host.parent(path) ++ "/" ++ target))
   Text.choose(Link,String.is_empty(name),Link{"","Action" ++ op ++ "." ++ alias},
-    Text.choose(Link,String.ends_with(target,"/Gen.bend") || String.ends_with(target,"/Gen/Api.bend"),Link{"","Api." ++ name},
+    Text.choose(Link,String.ends_with(target,"/Gen/Types.bend"),Link{"","Api." ++ name},
       Link{"import " ++ relative ++ " as " ++ module ++ "\n",module ++ "." ++ name}))
 
 def family(start: Maybe<&2,D.Function>, +source: String, +path: String, +dir: String, +op: String) -> Link:

@@ -25,6 +25,5 @@ def contract(dir: String) -> IO(String):
   find_contract(dir, ["openapi.yaml", "openapi.yml", "openapi.json"])
 
 def input(+path: String) -> IO(String):
-  Lex.select(IO(String), String.ends_with(path,"/Gen.bend"), _ => contract(Host.parent(path)), _ =>
-    Lex.select(IO(String), String.ends_with(path,"/Gen/Api.bend"),
-    _ => contract(Host.parent(Host.parent(path))), _ => do IO<String>: return path))
+  Lex.select(IO(String), String.ends_with(path,"/Gen/Types.bend"),
+    _ => contract(Host.parent(Host.parent(path))), _ => do IO<String>: return path)

@@ -48,7 +48,7 @@ def resolve(parts: String & String, +name: String, input: Input, +cache: Cache) 
   +qualified = Bool.not(String.is_empty(member))
   +path = Doc.text(Doc.get(imports,alias))
   +source = Doc.get(sources,path)
-  +table = String.ends_with(path,"/Gen.bend") && Doc.exists(Doc.get(models,member))
+  +table = String.ends_with(path,"/Gen/Types.bend") && Doc.exists(Doc.get(models,member))
   Lex.select(Resolved,qualified && (table || String.ends_with(path,"/Gen/Db.bend")),
     _ => (cache,model(Json.field(models,member),name)),_ =>
     Lex.select(Resolved,qualified && Doc.exists(source),

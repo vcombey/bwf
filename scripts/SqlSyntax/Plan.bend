@@ -94,8 +94,8 @@ def sessions(+migrations: String, nodes: List<&2,G.Node>) -> Bool:
   match nodes:
     case Nil{}: False{}
     case G.Node{+path,_,_,_,G.Imports{_,aliases}} <> rest:
-      (String.ends_with(path,"/Gen.bend") && (String.eq(migrations,Host.parent(path) ++ "/Migrations") ||
-        String.eq(migrations,Host.parent(path) ++ "/Application/Migrations"))) ||
+      (String.ends_with(path,"/Gen/Types.bend") && (String.eq(migrations,Host.parent(Host.parent(path)) ++ "/Migrations") ||
+        String.eq(migrations,Host.parent(Host.parent(path)) ++ "/Application/Migrations"))) ||
         session_import(Views.imports(aliases)) || sessions(migrations,rest)
 
 def sql_file(name: String) -> Bool:

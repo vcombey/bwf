@@ -37,7 +37,7 @@ def journal() -> Book.Chapter:
       "</figure>"}},
 
     Book.Section{"schema", "2. Designing the Database Schema", Html.Trusted{
-      "<p>BWF treats PostgreSQL migrations as the single source of truth for your data model. At compile time, BWF boots a scratch PostgreSQL instance, applies every file in <code>Migrations/</code>, verifies every <code>sql</code> block against the live catalog, and generates typed records in <code>Gen.bend</code>.</p>\n" ++
+      "<p>BWF treats PostgreSQL migrations as the single source of truth for your data model. At compile time, BWF boots a scratch PostgreSQL instance, applies every file in <code>Migrations/</code>, verifies every <code>sql</code> block against the live catalog, and generates typed records in <code>Gen/Types.bend</code>.</p>\n" ++
       "<h3>Core tables and constraints</h3>\n" ++
       "<p>In <code>Migrations/000_journal_schema.sql</code>, integrity rules—uniqueness, foreign keys, length checks, and self-follow guards—live directly in SQL:</p>\n" ++
       "<pre><code data-language=\"sql\">CREATE TABLE users (\n" ++
@@ -102,7 +102,7 @@ def journal() -> Book.Chapter:
       "</ul>"}},
 
     Book.Section{"routing", "3. Defining the OpenAPI Contract &amp; Routes", Html.Trusted{
-      "<p>Every route in the Journal is declared in <code>openapi.yaml</code>. During <code>bwf check</code>, BWF writes the router to <code>Gen/Routes.bend</code> and the decoders, URL builders and response types to <code>Gen.bend</code>. In <code>main.bend</code>, use a relative Bend import like <code>import ./Gen.bend as Gen</code>.</p>\n" ++
+      "<p>Every route in the Journal is declared in <code>openapi.yaml</code>. During <code>bwf check</code>, BWF writes the router to <code>Gen/Routes.bend</code> and the decoders, URL builders and response types to <code>Gen/Types.bend</code>. In <code>main.bend</code>, use a relative Bend import like <code>import ./Gen/Types.bend as Gen</code>.</p>\n" ++
       "<h3>Declaring operations in <code>openapi.yaml</code></h3>\n" ++
       "<pre><code data-language=\"yaml\">paths:\n" ++
       "  /:\n" ++
@@ -414,7 +414,7 @@ def journal_fr() -> Book.Chapter:
       "</figure>"}},
 
     Book.Section{"schema", "2. Concevoir le schéma PostgreSQL", Html.Trusted{
-      "<p>BWF fait des migrations PostgreSQL la source de vérité unique du modèle de données. À la compilation, BWF démarre un PostgreSQL éphémère, applique les fichiers de <code>Migrations/</code>, vérifie chaque bloc <code>sql</code> contre le catalogue réel et génère les types des tables dans <code>Gen.bend</code>.</p>\n" ++
+      "<p>BWF fait des migrations PostgreSQL la source de vérité unique du modèle de données. À la compilation, BWF démarre un PostgreSQL éphémère, applique les fichiers de <code>Migrations/</code>, vérifie chaque bloc <code>sql</code> contre le catalogue réel et génère les types des tables dans <code>Gen/Types.bend</code>.</p>\n" ++
       "<h3>Tables et contraintes principales</h3>\n" ++
       "<p>Dans <code>Migrations/000_journal_schema.sql</code>, les invariants — unicité, clés étrangères, limites de taille et interdiction de se suivre soi-même — sont exprimés directement en SQL :</p>\n" ++
       "<pre><code data-language=\"sql\">CREATE TABLE users (\n" ++
@@ -479,7 +479,7 @@ def journal_fr() -> Book.Chapter:
       "</ul>"}},
 
     Book.Section{"routing", "3. Définir le contrat OpenAPI et les routes", Html.Trusted{
-      "<p>Chaque route du Journal est déclarée dans <code>openapi.yaml</code>. Lors du <code>bwf check</code>, BWF écrit le routeur dans <code>Gen/Routes.bend</code> et les décodeurs, les constructeurs d’URL et les types de réponse dans <code>Gen.bend</code>. Dans <code>main.bend</code>, utilisez un import relatif Bend comme <code>import ./Gen.bend as Gen</code>.</p>\n" ++
+      "<p>Chaque route du Journal est déclarée dans <code>openapi.yaml</code>. Lors du <code>bwf check</code>, BWF écrit le routeur dans <code>Gen/Routes.bend</code> et les décodeurs, les constructeurs d’URL et les types de réponse dans <code>Gen/Types.bend</code>. Dans <code>main.bend</code>, utilisez un import relatif Bend comme <code>import ./Gen/Types.bend as Gen</code>.</p>\n" ++
       "<h3>Déclarer les opérations dans <code>openapi.yaml</code></h3>\n" ++
       "<pre><code data-language=\"yaml\">paths:\n" ++
       "  /:\n" ++

@@ -141,7 +141,7 @@ def not_found() -> Html.Html:
     failure = routes / "failure"
     failure.mkdir()
     (failure / "get.bend").write_text(IMPORTS + '''
-import ../../Gen.bend as Api
+import ../../Gen/Types.bend as Api
 import bend-web-framework@0.1.2.0/Controller.bend as Controller
 import bend-web-framework@0.1.2.0/Action.bend as Action
 import bend-web-framework@0.1.2.0/Sql.bend as Sql
@@ -156,7 +156,7 @@ def action(
 ''')
     (routes / "mixed").mkdir()
     (routes / "mixed/get.bend").write_text(IMPORTS + """
-import ../../Gen.bend as Api
+import ../../Gen/Types.bend as Api
 import bend-web-framework@0.1.2.0/Controller.bend as Controller
 import bend-web-framework@0.1.2.0/Accept.bend as Accept
 
@@ -177,7 +177,7 @@ def layout(body: Html.Html) -> IO(Html.Html):
 import bend-web-framework@0.1.2.0/Action.bend as Action
 import bend-web-framework@0.1.2.0/ErrorPage.bend as ErrorPage
 
-import ../../../Gen.bend as Api
+import ../../../Gen/Types.bend as Api
 
 def render(name: String, body: Html.Html) -> Action.Task<ErrorPage.Error, Html.Html>:
   match name:
@@ -188,13 +188,13 @@ def layout(name: Api.MemberName, body: Html.Html) -> Action.Task<ErrorPage.Error
   render(Api.encode_MemberName(name), body)
 """)
     (member / "not_found.bend").write_text(IMPORTS + """
-import ../../../Gen.bend as Api
+import ../../../Gen/Types.bend as Api
 
 def not_found(name: Api.MemberName) -> Html.Html:
   <p>Missing {Api.encode_MemberName(name)}</p>
 """)
     (member / "get.bend").write_text(IMPORTS + """
-import ../../../Gen.bend as Api
+import ../../../Gen/Types.bend as Api
 import bend-web-framework@0.1.2.0/Controller.bend as Controller
 
 import bend-web-framework@0.1.2.0/Action.bend as Action

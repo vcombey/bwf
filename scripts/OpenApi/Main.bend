@@ -157,11 +157,11 @@ def stage(rows: Doc.Fields, state: S.State, +root: String, +tmp: String, sources
         split : Bool <- Host.is_file(tmp ++ "/split-document")
         context : S.State = S.store(application(clean(state,split),input),"formats",formats)
         +url : String <- Host.environment("DATABASE_URL","")
-        job : S.Job<Json.Json> <- Lex.select(IO(S.Job<Json.Json>),String.ends_with(path,"/Gen.bend") && Bool.not(String.is_empty(url)),_ =>
+        job : S.Job<Json.Json> <- Lex.select(IO(S.Job<Json.Json>),String.ends_with(path,"/Gen/Types.bend") && Bool.not(String.is_empty(url)),_ =>
           do IO<S.Job<Json.Json>>:
             +data : Json.Json <- resolve(root,input,doc,url)
             prior : Bool <- Host.is_file(tmp ++ "/shared")
-            Lex.select(IO(Unit),prior,_ => IO.die(Unit,1,"Only one Gen.bend can own the build database"),_ =>
+            Lex.select(IO(Unit),prior,_ => IO.die(Unit,1,"Only one Gen/Types.bend can own the build database"),_ =>
               JF.write(tmp ++ "/shared",Doc.get(data,"shared")))
             return compile_shared(data,imports),_ => do IO<S.Job<Json.Json>>: return compile_doc(doc,imports))
         answer : S.State & S.ResultOf(Json.Json) <- S.Job.run(Json.Json,job,context)

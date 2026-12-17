@@ -63,7 +63,6 @@ summary::before {
 }
 details[open] > summary::before { transform: rotate(135deg); }
 details > :is(a, details) { margin-left: .9rem; border-left: 1px solid #2c2d31; }
-summary small { margin-left: .8rem; color: #a7a5bc; }
 a[data-path]::before {
   content: '';
   display: inline-block;

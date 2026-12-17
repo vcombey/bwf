@@ -61,7 +61,7 @@ def main() -> String:
         subprocess.run([cli, "new", app], env=env, cwd=tmp, check=True)
         for command in ("sync", "check"):
             subprocess.run([cli, command], cwd=app, env=env, check=True)
-        for file in ("main.bend", "routes/get.bend", "Gen/Routes.bend", "Gen.bend"):
+        for file in ("main.bend", "routes/get.bend", "Gen/Routes.bend", "Gen/Types.bend"):
             imports = [line.split()[1] for line in (app / file).read_text().splitlines()
                        if line.startswith("import ") and line != "import Base"]
             assert any(path.startswith(PACKAGE + "/") for path in imports), file

@@ -278,4 +278,4 @@ def source(+path: String, +module: Bool, result: Result<&2, &2, String, List<&2,
           "import bend-web-framework@0.1.2.0/Controller.bend as Controller\nimport bend-web-framework@0.1.2.0/Http.bend as Http\nimport bend-web-framework@0.1.2.0/Html.bend as Html\n" ++
           Layouts.modules(folders,Text.choose(String,module,"../","./")) ++
           Text.choose(String,language,"import bend-web-framework@0.1.2.0/I18n.bend as I18n\nimport ./" ++ Text.choose(String,module,"","Gen/") ++ "Messages.bend as Messages\n","") ++
-          "import " ++ Text.choose(String,module,"../Gen.bend","./" ++ contract) ++ " as Api\n" ++ imports ++ more ++ "\n" ++ endpoints(items,cases,localized) ++ Layouts.source(folders,routes,language,localized,List.any(~&2,~Action,~exposed,items),form_pages(items,views))
+          "import " ++ Text.choose(String,module,"./Types.bend","./" ++ contract) ++ " as Api\n" ++ imports ++ more ++ "\n" ++ endpoints(items,cases,localized) ++ Layouts.source(folders,routes,language,localized,List.any(~&2,~Action,~exposed,items),form_pages(items,views))
