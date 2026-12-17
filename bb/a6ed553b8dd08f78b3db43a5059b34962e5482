@@ -1,0 +1,129 @@
+docs/cli.md
+  s_b2b890fafb61cc::t_a20b9fb3f371ce 14,18,20,113,116-119,124,176
+docs/controller.md
+  s_b2b890fafb61cc::t_9c77dbbbd975c8 83
+docs/development.md
+  s_b2b890fafb61cc::t_a579c1127542c2 272
+docs/form-validation.md
+  s_b2b890fafb61cc::t_491aa2ebe9e143 21-25,78,84
+examples/canonical/.bwf-project
+  s_b2b890fafb61cc::t_894298c7c90856 2
+examples/canonical/LAWS.bend
+  s_b2b890fafb61cc::t_a39e3cdb2141a0 97-99,103,110,114-115,118-119,128,138
+examples/canonical/Model/Account/Settings.bend
+  s_b2b890fafb61cc::t_d847df70598d98 1-46
+examples/canonical/components/AccountFields.bend
+  s_b2b890fafb61cc::t_633ee143bbeec9 1-46
+examples/canonical/components/Feed.bend
+  s_b2b890fafb61cc::t_7dfea678a4a7d7 134-144,154,162,165,167,171,174,179,190,192
+examples/canonical/main.bend
+  s_b2b890fafb61cc::t_b675c6706dded5 18
+examples/canonical/messages.mf2.json
+  s_b2b890fafb61cc::t_5e06e67ee55413 28-34,64-70
+examples/canonical/openapi.yaml
+  s_b2b890fafb61cc::t_4ff6265de994d2 84-86,90,113-115,119,138,144,449-450,463-464,712-725
+examples/canonical/routes/article/_slug/delete.bend
+  s_b2b890fafb61cc::t_3fae5b2912c531 2,11
+examples/canonical/routes/articles/post.bend
+  s_b2b890fafb61cc::t_26a0cd4640ade3 35
+examples/canonical/routes/get.bend
+  s_b2b890fafb61cc::t_358dcbfdd579f6 21,34,43,47,59,104
+examples/canonical/routes/login/get.bend
+  s_b2b890fafb61cc::t_e77c7fc731673b 3-5,11-30,32,34-35,40,49-54,57,61,75,79,82,89,91
+examples/canonical/routes/login/post.bend
+  s_b2b890fafb61cc::t_6a429d43df6027 19
+examples/canonical/routes/logout/post.bend
+  s_b2b890fafb61cc::t_069a109bc7d931 9
+examples/canonical/routes/profile/_username/get.bend
+  s_b2b890fafb61cc::t_ac73c77f63cc72 21,37,42-43
+examples/canonical/routes/register/get.bend
+  s_b2b890fafb61cc::t_dbc9f445d4fbc6 3,15,22,30,48,94,116
+examples/canonical/routes/register/post.bend
+  s_b2b890fafb61cc::t_91f6fdc851f037 28
+examples/canonical/routes/settings/get.bend
+  s_b2b890fafb61cc::t_f17d117497b386 3-5,12-49,51,53,58,61-69,71-73,77,80-88,90-92,96,98-99,103,106-114,116-118,122,137,141-142,145,150,155,157-160,163,171
+examples/canonical/routes/settings/post.bend
+  s_b2b890fafb61cc::t_ab6d7a95cf208f 9,11,13-15,19,28-33,35-38,40-62,65-68
+guide/Chapters/CommonFeatures.bend
+  s_b2b890fafb61cc::t_875a8f0fd9d361 44,48,93,97,121,159,212,272
+guide/Chapters/CoreConcepts.bend
+  s_b2b890fafb61cc::t_5f912ef6d1be38 460,462,465,468,556,558,561,564
+guide/Chapters/CoreViews.bend
+  s_b2b890fafb61cc::t_7a322f1a655b6a 481,487-488,490,601,607-608,610
+guide/Chapters/JournalTutorial.bend
+  s_b2b890fafb61cc::t_c94100ff44ffab 209,211,275,586,588,652
+guide/HtmxDemo.bend
+  s_b2b890fafb61cc::t_914e05b390d14a 33,53-54,78,87-88,112,123
+guide/Landing.bend
+  s_b2b890fafb61cc::t_c64d5c3bb823a9 12-14,37,116,133,147,200,225
+guide/OpenApiDemo.bend
+  s_b2b890fafb61cc::t_3aaafce647cc38 69-70,96
+guide/TranslationDemo.bend
+  s_b2b890fafb61cc::t_ea0cbf3d720270 21,28
+scripts/HtmlSyntax/Forms.bend
+  s_b2b890fafb61cc::t_a3cf527bcd88a9 2,201-211,214-225,227-228,230-233,271-272,274,283,298-299,320,323,325,345
+scripts/HtmlSyntax/Main.bend
+  s_b2b890fafb61cc::t_5be63a178b79df 17
+scripts/HtmlSyntax/Urls.bend
+  s_b2b890fafb61cc::t_7051dc2a04ae06 117,120-121,124-150,152-153,158,160,162-164,167,169,172,174-175,178-179,181-182,189
+scripts/OpenApiCode/Module.bend
+  s_b2b890fafb61cc::t_d2f681aaadeaf4 15,18,22-23,30-36,38,83,86-93,113-116,119-129,139-145,147-152
+scripts/OpenApiCode/Routes.bend
+  s_cdc151d703afae::t_ca56abcac65c2f 56,59,64
+scripts/Stage/Actions.bend
+  s_b2b890fafb61cc::t_3ac4aff0c15191 6-7,11-14,19,23,29,32,44,48,57-59,61,63
+scripts/Stage/Main.bend
+  s_b2b890fafb61cc::t_bb29946e8ce2c7 75,197
+scripts/manage.mjs
+  s_b2b890fafb61cc::t_7151fee224804b 93
+templates/application/.bwf-project
+  s_b2b890fafb61cc::t_2570a80be36e62 3
+tests/JournalSmoke/Main.bend
+  s_b2b890fafb61cc::t_897b58e960fb9f 275-291,302,370-389,396
+tests/OpenApiFuzz/Routes.bend
+  s_b2b890fafb61cc::t_0b696229bfe6ca 2,61,63,65-66
+tests/OpenApiTests/Handlers.bend
+  s_b2b890fafb61cc::t_a66d3520f2158c 101,105,108-112,161-163
+tests/OpenApiTests/Urls.bend
+  s_b2b890fafb61cc::t_416bd0fe814c5e 54,212
+tests/OpenApiTests/headers.fixture.bend
+  s_b2b890fafb61cc::t_56b1a55f2443a5 10
+tests/OpenApiTests/wire.fixture.bend
+  s_b2b890fafb61cc::t_5019969a2e7d44 2,12
+tests/form_contract_browser.js
+  s_b2b890fafb61cc::t_356cb61ad02947 13-26,202-209,219
+tests/shared_types.py
+  s_8279156a5de3e8::t_c20050f23ae8d4 11-12,27-29
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "bba6ed553b8dd08f78b3db43a5059b34962e5482",
+  "prompts": {},
+  "sessions": {
+    "s_8279156a5de3e8": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27b13-44f1-7e91-b7c3-b3891fe4466a",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "vcombey <vincent.combey@gmail.com>"
+    },
+    "s_b2b890fafb61cc": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a26a12-7749-7d93-888a-00f3e0169183",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "vcombey <vincent.combey@gmail.com>"
+    },
+    "s_cdc151d703afae": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27f60-e7e5-7b20-833d-87593de02976",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "vcombey <vincent.combey@gmail.com>"
+    }
+  }
+}
