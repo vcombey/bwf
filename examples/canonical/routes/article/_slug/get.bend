@@ -91,14 +91,13 @@ def comment_submission(slug: Gen.ArticleSlug, text: String, error: Html.Html) ->
     </section>
   </form>
 
-def comment_form(slug: Gen.ArticleSlug, signed: Bool, rejected: Maybe<&2, Html.Html>) -> Html.Html:
-  match signed rejected:
-    case _ Some{form}: form
-    case False{} None{}: <p>
+def comment_form(slug: Gen.ArticleSlug, signed: Bool) -> Html.Html:
+  match signed:
+    case False{}: <p>
       <a href={url("/login")}>Sign in</a> or <a href={url("/register")}>create an account</a> to leave a comment.</p>
-    case True{} None{}: comment_submission(slug, "", <></>)
+    case True{}: comment_submission(slug, "", <></>)
 
-def content(+slug: Gen.ArticleSlug, article: Gen.ArticleView, rows: List<&2, Gen.Comment>, +signed: Bool, rejected: Maybe<&2, Html.Html>) -> Html.Html:
+def content(+slug: Gen.ArticleSlug, article: Gen.ArticleView, rows: List<&2, Gen.Comment>, +signed: Bool) -> Html.Html:
   Gen.ArticleView{Gen.ArticleDetails{_, +title, +description, body, Gen.ArticleAuthor{+username, following}, tags, favorites_count, favorited}, published, +owner} = article
   <>
     <head>
@@ -127,7 +126,7 @@ def content(+slug: Gen.ArticleSlug, article: Gen.ArticleView, rows: List<&2, Gen
       <div class="flex flex-wrap gap-2 empty:hidden">{Feed.tag_links(tags)}</div>
       <section class="grid gap-4">
         <h2 class="text-lg font-semibold">Comments</h2>
-        {comment_form(slug, signed, rejected)}{render_comments(rows, slug)}
+        {comment_form(slug, signed)}{render_comments(rows, slug)}
       </section>
     </div>
   </>
@@ -160,7 +159,7 @@ def article_filter(slug: Gen.ArticleSlug, article: Gen.ArticleId) -> Refresh.Fil
   Gen.watch_lists([Gen.table.Article{}, Gen.table.ArticleComment{}, Gen.table.ArticleFavorite{}, Gen.table.User{}, Gen.table.Follow{}],
     should_refresh(address, article))
 
-def present(format: Accept.Representation, +view: Gen.ArticleView, +viewer: Maybe<&2, Gen.UserId>, rejected: Maybe<&2, Html.Html>) -> Action.Task<Gen.ArticlePageResponse<format>, Gen.ArticlePageResponse<format>>:
+def present(format: Accept.Representation, +view: Gen.ArticleView, +viewer: Maybe<&2, Gen.UserId>) -> Action.Task<Gen.ArticlePageResponse<format>, Gen.ArticlePageResponse<format>>:
   match format:
     case Accept.Html{}:
       Gen.ArticleView{article, _, _} = view
@@ -179,13 +178,13 @@ def present(format: Accept.Representation, +view: Gen.ArticleView, +viewer: Mayb
           WHERE a.slug = ${slug}
           ORDER BY c.id DESC
         """
-        return Gen.ArticlePage200{content(slug, view, comments, Maybe.is_some(&2, Gen.UserId, viewer), rejected)}
+        return Gen.ArticlePage200{content(slug, view, comments, Maybe.is_some(&2, Gen.UserId, viewer))}
     case Accept.Json{}:
       Gen.ArticleView{article, _, _} = view
       do Action.Task<Gen.ArticlePageResponse<Accept.Json{}>, Gen.ArticlePageResponse<Accept.Json{}>>:
         return Gen.ArticlePage200{article}
 
-def load_view(+viewer: Maybe<&2, Gen.UserId>, format: Accept.Representation, +address: Gen.ArticleSlug, rejected: Maybe<&2, Html.Html>) -> Action.Task<Gen.ArticlePageResponse<format>>:
+def load_view(+viewer: Maybe<&2, Gen.UserId>, format: Accept.Representation, +address: Gen.ArticleSlug) -> Action.Task<Gen.ArticlePageResponse<format>>:
   do Action.Task:
     view <- sql as Gen.ArticleView """
       SELECT
@@ -212,7 +211,7 @@ def load_view(+viewer: Maybe<&2, Gen.UserId>, format: Accept.Representation, +ad
       WHERE a.slug = ${address}
       LIMIT 1
     """
-    present(format, view, viewer, rejected)
+    present(format, view, viewer)
 
 def html(viewer: Maybe<&2, Gen.UserId>, +address: Gen.ArticleSlug) -> Action.Task<Gen.ArticlePageResponse<Accept.Html{}>>:
   -R = Gen.ArticlePageResponse<Accept.Html{}>
@@ -224,11 +223,11 @@ def html(viewer: Maybe<&2, Gen.UserId>, +address: Gen.ArticleSlug) -> Action.Tas
     """
     Action.Task{do IO<Result<&1, &1, R, R>>:
       reply : R <- Live.autoRefreshWith(R,
-        article_filter(address, id), Gen.ArticlePageUnchanged{}, load_view(viewer, Accept.Html{}, address, None{}))
+        article_filter(address, id), Gen.ArticlePageUnchanged{}, load_view(viewer, Accept.Html{}, address))
       return Done{reply}}
 
 def action(context: Controller.Context, format: Accept.Representation, slug: Gen.ArticleSlug) -> IO(Gen.ArticlePageResponse<format>):
   Controller.Context{_, session} = context
   match format:
     case Accept.Html{}: html(Session.user_id(session), slug)
-    case Accept.Json{}: load_view(Session.user_id(session), Accept.Json{}, slug, None{})
+    case Accept.Json{}: load_view(Session.user_id(session), Accept.Json{}, slug)

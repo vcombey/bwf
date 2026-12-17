@@ -123,7 +123,8 @@ def form_arguments(parts: String & String) -> List<&2,String>:
 
 def form_starter(parts: List<&2,String>, +name: String, api: String, +parameters: String, +index: Nat, standalone: Bool) -> String:
   match parts:
-    case +signature <> Nil{}:
+    # The last two arguments select the renderer and stay internal to BWF.
+    case "Contract.Representation" <> "Bool" <> signature <> Nil{}:
       form_source(form_arguments(Text.split_first(signature,'<')),name,api,parameters,standalone)
     case part <> rest: form_starter(rest,name,api,parameters ++ named_param(part,index) ++ ", ",Nat.add(index,1n),standalone)
     case _: ""

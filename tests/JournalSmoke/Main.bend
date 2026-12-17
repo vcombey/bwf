@@ -339,6 +339,22 @@ def social(+alice: C.Client, +bob: C.Client, +article: String, +username: String
     _ : C.Reply <- C.delete(bob, article ++ "/favorite", "204")
     _ : C.Reply <- C.request_with_headers(bob, "DELETE", article ++ "/favorite", [], ["HX-Request: true", "X-CSRF-Token: " ++ csrf], "204")
     has(bob, favorites, article, False{})
+    +invalid_comment : C.Reply <- C.post(bob, article ++ "/comments", ["body=   "], "422")
+    +page : String = C.body(invalid_comment)
+    C.contains(page, "Revised summary", True{})
+    C.contains(page, ">   </textarea>", True{})
+    C.contains(page, "data-bwf-error-for=\"body\"", True{})
+    Probe.expect(Nat.is_eq(occurrences(page, "<!doctype html>"), 1n) &&
+      Nat.is_eq(occurrences(page, "id=\"article-body\""), 1n), "Expected a single article layout and comment form")
+    +unavailable : C.Reply <- C.post(bob, article ++ "-missing/comments", ["body= "], "404")
+    C.contains(C.body(unavailable), "<title>Page not found · Journal</title>", True{})
+    +fragment : C.Reply <- C.request_with_headers(bob, "POST", article ++ "-missing/comments",
+      ["_csrf=" ++ csrf, "body= "], ["HX-Request: true"], "422")
+    C.contains(C.body(fragment), "<html", False{})
+    C.contains(C.body(fragment), "data-bwf-error-for=\"body\"", True{})
+    preview : C.Reply <- C.request_with_headers(bob, "POST", article ++ "-missing/comments",
+      ["_csrf=" ++ csrf, "body= "], ["BWF-Validate: body"], "200")
+    C.contains(C.body(preview), "<html", False{})
     _ : C.Reply <- C.post(bob, article ++ "-missing/comments", ["body=A reader comment"], "404")
     _ : C.Reply <- C.post(bob, article ++ "/comments", ["body=A reader comment"], "204")
     +comments : String <- C.page(bob, article)

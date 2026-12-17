@@ -113,6 +113,10 @@ def matches(parsed: BSX.Parsed, source: String, route: String) -> Bool:
     case BSX.Parsed{nodes,_}: owns(nodes,source,route)
     case _: False{}
 
+def contains_form(+code: String, +route: String) -> Bool:
+  Lex.select(Bool,String.contains(code,route),_ =>
+    matches(BSX.parse(BSX.BendCode{0n,0n,True{},False{}},Lex.Cursor{code,0n}),code,route),_ => False{})
+
 # Select by the typed form action and by calls from the GET, independently
 # of the names or declaration order of the two HTML functions.
 def candidates(items: List<&2,D.Function>, +marker: String, +alias: String, +source: String,
@@ -129,7 +133,7 @@ def candidates(items: List<&2,D.Function>, +marker: String, +alias: String, +sou
       Lex.select(List<&2,Text.Field>,valid,_ =>
         +code = body(Some{item},source)
         +fits = Lex.select(Bool,String.is_empty(route),_ => String.is_empty(caller) || String.contains(caller,name ++ "("),
-          _ => matches(BSX.parse(BSX.BendCode{0n,0n,True{},False{}},Lex.Cursor{code,0n}),code,route))
+          _ => contains_form(code,route))
         +call = alias ++ "." ++ name ++ "(" ++ Text.choose(String,lang,"locale,","") ++ String.join(List.append(&2,String,captures,["form"]),",") ++ ")"
         Text.choose(List<&2,Text.Field>,fits,Text.Field{name,call} <> tail,tail),_ => tail)
 
@@ -258,8 +262,6 @@ def bind(+fn: Maybe<&2,D.Function>, +path: String, +op: String, +source: String,
       +e = expression(link)
       +validate = Text.choose(String,Maybe.is_some(&2,D.Function,validation),alias ++ ".validate","Api.default_" ++ op ++ "(~" ++ e ++ ")")
       +act = form_action(params,alias ++ ".action")
-      +page = Text.choose(String,Maybe.is_some(&2,D.Function,lookup(items,"rejected_page")),
-        "Api.rejected_page_" ++ op ++ "(" ++ alias ++ ".rejected_page)","Api.default_page_" ++ op ++ "()")
       +accept = Text.choose(String,result,act,"Api.accept_" ++ op ++ "(~" ++ e ++ "," ++ act ++ ")")
       +views = page_views(pages,op,route)
       +marker = "." ++ op ++ "View<"
@@ -282,7 +284,7 @@ def bind(+fn: Maybe<&2,D.Function>, +path: String, +op: String, +source: String,
         Text.choose(String,html_enabled && (ambiguous || String.is_empty(view)),": expected one POST form in a GET page or an explicit " ++ op ++ "View renderer",""))
       Lex.select(IO(Link),Bool.not(String.is_empty(problem)),_ => IO.die(Link,1,path ++ problem),_ =>
         do IO<Link>:
-          return Link{imports,prefix ++ "Api.bind_" ++ op ++ "(~" ++ e ++ "," ++ validate ++ ",\n      +wire => json => +form => " ++ render ++ ",\n      format => fragment => " ++ accept ++ "," ++ page ++ ")" ++ suffix})
+          return Link{imports,prefix ++ "Api.bind_" ++ op ++ "(~" ++ e ++ "," ++ validate ++ ",\n      +wire => json => +form => " ++ render ++ ",\n      format => fragment => " ++ accept ++ ")" ++ suffix})
 
 def binding(+path: String, op: String, pages: List<&2,Page>, route: String, dir: String, html_enabled: Bool, json_enabled: Bool) -> IO(Link):
   do IO<Link>:

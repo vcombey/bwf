@@ -317,6 +317,24 @@ async page => {
   const rejectedPage = await rejectedComment.text();
   check(rejectedComment.status() === 422 && rejectedPage.startsWith('<!doctype html>') && rejectedPage.includes('Updated') &&
     rejectedPage.includes('Écrivez un commentaire') && !rejectedPage.includes('preview only'), 'Comment page and preview isolation');
+  const plain = await page.context().browser().newContext({
+    javaScriptEnabled: false, locale: 'fr-FR', storageState: await page.context().storageState(),
+  });
+  try {
+    const reader = await plain.newPage();
+    await reader.goto(base + article);
+    const input = reader.getByRole('textbox', {name:'Write a comment'});
+    await input.fill('   ');
+    const [rejected] = await Promise.all([
+      reader.waitForResponse(r => r.url() === base + comments && r.request().method() === 'POST'),
+      reader.getByRole('button', {name:'Post comment'}).click(),
+    ]);
+    check(rejected.status() === 422 && await reader.title() === 'Updated', 'Keep the article on a normal POST');
+    check(await input.inputValue() === '   ' && await input.getAttribute('aria-invalid') === 'true',
+      'Preserve the rejected comment and mark it invalid');
+    check(await reader.getByRole('alert').filter({hasText:'Écrivez un commentaire'}).count() === 1, 'Show one localized comment error');
+    check(await reader.locator('form[action="' + comments + '"] input[name="_csrf"]').count() === 1, 'Keep one protected form');
+  } finally { await plain.close(); }
   const inline = await post(comments, {_csrf:token, body:'  '}, {'HX-Request':'true'});
   const inlineHtml = await inline.text();
   check(inline.status() === 422 && inlineHtml.startsWith('<form') && inlineHtml.includes('data-bwf-error-for="body"') &&
