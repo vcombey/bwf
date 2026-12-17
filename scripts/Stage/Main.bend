@@ -1,5 +1,6 @@
 import Base
 import ../Tooling/Profile.bend as Profile
+import ../Tooling/Process.bend as Child
 import ../Tooling/Binary.bend as Binary
 import ../Tooling/Hash.bend as Hash
 import ./Sources.bend as S
@@ -324,7 +325,8 @@ def planned(+tmp: String) -> IO(Unit):
     Host.command("mkdir","-p" <> "--" <> dir <> Hash.argv(parents(files,dir,base)))
     t2 : Nat <- Profile.mark(t1,"directories")
     contracts : Bool <- Host.is_file(tmp ++ "/compile-contracts")
-    Lex.select(IO(Unit),contracts,_ => Host.command(root ++ "/scripts/bend-tool",["OpenApi","--stage",root,tmp]),_ => do IO<Unit>: return Unit{})
+    # A cold checkout builds the OpenAPI tools here. The surrounding stage owns the build timeout.
+    Lex.select(IO(Unit),contracts,_ => Child.run([root ++ "/scripts/bend-tool","OpenApi","--stage",root,tmp]),_ => do IO<Unit>: return Unit{})
     +generated : Json.Json <- artifacts(root,tmp,files)
     has_forms : Bool <- Host.is_file(tmp ++ "/forms")
     forms : Json.Json <- Lex.select(IO(Json.Json),has_forms,_ => JF.read(tmp ++ "/forms"),_ => do IO<Json.Json>: return Json.Null{})
