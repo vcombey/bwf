@@ -1,0 +1,85 @@
+docs/adr/0023-typage-des-cles-et-des-colonnes-liees.md
+  s_b2b890fafb61cc::t_333683f6286c31 5,9,11-15
+docs/adr/0024-types-partages-entre-openapi-et-postgresql.md
+  s_8279156a5de3e8::t_dca98a6649d697 43-58,63
+docs/cli.md
+  s_8279156a5de3e8::t_38c672a870b152 14,18,20,113,116-120,130,182
+docs/development.md
+  s_b2b890fafb61cc::t_a3524adbb4e48e 236-242,404-408
+examples/canonical/.bwf-project
+  s_8279156a5de3e8::t_0fad29413c9214 2
+examples/canonical/components/Feed.bend
+  s_b2b890fafb61cc::t_3585ed0dac7a81 111
+examples/canonical/openapi.yaml
+  s_8279156a5de3e8::t_d112fa9b71a5e3 488-517,523-524,526,549-550,593,603,620,682,688,691,723-725,733
+examples/canonical/routes/article/_slug/comments/post.bend
+  s_b2b890fafb61cc::t_0064f0fbd19b81 42
+examples/canonical/routes/article/_slug/get.bend
+  s_b2b890fafb61cc::t_74374d54717e0a 14-15,55,72,87,100,103
+examples/canonical/routes/articles/query.bend
+  s_b2b890fafb61cc::t_24fc296c4e2630 7-11,15
+examples/canonical/routes/editor/_slug/get.bend
+  s_b2b890fafb61cc::t_1f9b488678e025 11,15-21,25,27,32
+examples/canonical/routes/editor/get.bend
+  s_b2b890fafb61cc::t_093233df08c1f0 98
+examples/canonical/routes/get.bend
+  s_b2b890fafb61cc::t_0c629bbe62effd 70,95
+examples/canonical/routes/login/post.bend
+  s_b2b890fafb61cc::t_02fd4ce27c56b0 21-22,30,32
+examples/canonical/routes/register/post.bend
+  s_b2b890fafb61cc::t_23209a65994005 41-42
+examples/canonical/routes/settings/get.bend
+  s_b2b890fafb61cc::t_80488359a2e2ff 157
+examples/canonical/routes/settings/post.bend
+  s_b2b890fafb61cc::t_213a34677921d0 36-39
+scripts/HtmlSyntax/Project.bend
+  s_b2b890fafb61cc::t_74f41c5772cad0 18-26,37,66,69-72,82,84,95,107-118,120,122-126,128,131-132,134,136-155,158-160,162-164,171
+scripts/HtmlSyntax/Render.bend
+  s_b2b890fafb61cc::t_0db4f606b9b7ed 13,33,43,71,80,115,173,183-184,186,243,310-313,315-316,353,356-428,436
+scripts/OpenApi/Paths.bend
+  s_8279156a5de3e8::t_b36cad1aebf19a 95-106,109,151-152
+scripts/OpenApi/shared.mjs
+  s_b2b890fafb61cc::t_d8c9a1bf6eec90 64,113,124,173-184,195,205
+scripts/SqlMetadata/Codecs.bend
+  s_8279156a5de3e8::t_c11770d3eab698 95-107,110-115,201-204
+scripts/SqlMetadata/Keys.bend
+  s_8279156a5de3e8::t_46723d5e4ad6dc 17-48,50-109,113-114,121-127,131-132,137,139-143,169,172-173
+scripts/SqlMetadata/Main.bend
+  s_8279156a5de3e8::t_86def0aac96985 396
+scripts/SqlMetadata/Models.bend
+  s_8279156a5de3e8::t_40dd4433439a0f 29-31,45,47,55,244-273
+scripts/SqlMetadata/QueryCompile.bend
+  s_8279156a5de3e8::t_729ca058b9c098 186-192,197-198,200
+scripts/SqlSyntax/Plan.bend
+  s_b2b890fafb61cc::t_ed103fb24e56ae 112-131,135-136
+scripts/manage.mjs
+  s_8279156a5de3e8::t_3024aeac5932ec 97
+templates/application/.bwf-project
+  s_8279156a5de3e8::t_8974c65f1cc1e1 3
+tests/shared_types.py
+  s_b2b890fafb61cc::t_de03c240f7d82f 27-31,46-47,64-67,86-170,182-206
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c4bd4b7ec6cfd6e43f1ce5e75e9892e34dc69d04",
+  "prompts": {},
+  "sessions": {
+    "s_8279156a5de3e8": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27b13-44f1-7e91-b7c3-b3891fe4466a",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "vcombey <vincent.combey@gmail.com>"
+    },
+    "s_b2b890fafb61cc": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a26a12-7749-7d93-888a-00f3e0169183",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "vcombey <vincent.combey@gmail.com>"
+    }
+  }
+}
