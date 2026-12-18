@@ -1,0 +1,25 @@
+docs/cli.md
+  s_a25b367fce6d4a::t_dee13dedf4d02f 14,18,20,113,116-123,142,194
+examples/canonical/.bwf-project
+  s_a25b367fce6d4a::t_801dddbc7aaa46 2
+scripts/manage.mjs
+  s_a25b367fce6d4a::t_0f86fe66183269 97
+templates/application/.bwf-project
+  s_a25b367fce6d4a::t_0e98ef70ea37d7 3
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "952de46787bdbb65f432dae251753bd267dffaaa",
+  "prompts": {},
+  "sessions": {
+    "s_a25b367fce6d4a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28976-554e-7013-bbef-0ca1c48838c7",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "vcombey <vincent.combey@gmail.com>"
+    }
+  }
+}
