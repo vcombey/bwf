@@ -93,8 +93,7 @@ def export_models(value: Json.Json) -> S.Job<Unit>:
 
 # Keep the typed declarations byte-stable when only document metadata changes.
 def metadata(document: String, +info: Json.Json) -> Json.Json:
-  Json.Str{"import Base
-import ../Tooling/Host.bend as Host\n\n" ++ Embedded.function(document) ++
+  Json.Str{"import Base\n\n" ++ Embedded.function(document) ++
     "\n\ndef title() -> String:\n  " ++ String.quote(S.string(info,"title")) ++
     "\n\ndef version() -> String:\n  " ++ String.quote(S.string(info,"version")) ++ "\n"}
 
