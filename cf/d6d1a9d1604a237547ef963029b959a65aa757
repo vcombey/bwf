@@ -1,0 +1,31 @@
+libs/json/CheckedJson.bend
+  s_a25b367fce6d4a::t_756ebdd527c02e 1-23
+libs/sql/Sql.bend
+  s_a25b367fce6d4a::t_93fffa555aeae2 6,115
+scripts/Stage/Session.bend
+  s_a25b367fce6d4a::t_826a6729fc5511 37,77
+src/Bwf/Contract.bend
+  s_a25b367fce6d4a::t_42cb43a1bdd59c 8,115,124
+src/Bwf/Controller.bend
+  s_a25b367fce6d4a::t_79ded550dd7644 10,224
+src/Bwf/Mcp.bend
+  s_a25b367fce6d4a::t_70bac9d346440d 10,135,182,185
+tests/SqlDomains.bend
+  s_a25b367fce6d4a::t_0ab1cb8826d783 79
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "cfd6d1a9d1604a237547ef963029b959a65aa757",
+  "prompts": {},
+  "sessions": {
+    "s_a25b367fce6d4a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28976-554e-7013-bbef-0ca1c48838c7",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "vcombey <vincent.combey@gmail.com>"
+    }
+  }
+}
