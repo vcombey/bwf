@@ -1,4 +1,6 @@
 import Base
+import ../openapi/Formats.bend as Formats
+import ../openapi/Url.bend as Url
 import ../postgres_runtime/Postgres.bend as Pg
 import ../json/Json.bend as Json
 import ../http/Text.bend as Text
@@ -55,7 +57,19 @@ type Timestamp is Data:
   Timestamp{value: String}
 
 type Id<-table: String> is Data:
-  Id{value: String}
+  Id{value: String, -proof: Url.Proof(Formats.bwf_uuid(value, 0))}
+
+def id_value(-table: String, id: Id<table>) -> String:
+  Id{value, _} = id
+  value
+
+def checked_id(-table: String, value: String, proof: Maybe<&2, Url.Proof(Formats.bwf_uuid(value, 0))>) -> Result<&2, &2, String, Id<table>>:
+  match proof:
+    case Some{p}: Done{Id{value, p}}
+    case None{}: Fail{"Invalid UUID"}
+
+def make_id(-table: String, +value: String) -> Result<&2, &2, String, Id<table>>:
+  checked_id(table, value, Url.witness(Formats.bwf_uuid(value, 0)))
 
 type Bytes is Data:
   Bytes{hex: String}
@@ -105,7 +119,7 @@ def timestamp_cell(cell: Maybe<&2, String>) -> Result<&2, &2, String, Timestamp>
 def id_cell(-table: String, cell: Maybe<&2, String>) -> Result<&2, &2, String, Id<table>>:
   do Result<&2, &2, String, Id<table>>:
     value : String <- text_cell(cell)
-    return Id{value}
+    make_id(table, value)
 
 def enum_cell(-name: String, cell: Maybe<&2, String>) -> Result<&2, &2, String, Enum<name>>:
   do Result<&2, &2, String, Enum<name>>:

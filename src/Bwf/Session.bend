@@ -43,7 +43,11 @@ def loaded(result: Result<&2, &2, String, Sql.Rows>) -> Result<&2, &2, String, M
   match result:
     case Fail{e}: Fail{e}
     case Done{Nil{}}: Done{None{}}
-    case Done{[ [Some{token}, Some{csrf}, user] ]}: Done{Some{Session{token, csrf, Maybe.map(&2, String, UserId, Key.decode, user)}}}
+    case Done{[[Some{token}, Some{csrf}, None{}]]}: Done{Some{Session{token, csrf, None{}}}}
+    case Done{[[Some{token}, Some{csrf}, Some{user}]]}:
+      do Result<&2, &2, String, Maybe<&2, Session>>:
+        id : UserId <- Key.decode(user)
+        return Some{Session{token, csrf, Some{id}}}
     case Done{_}: Fail{"Invalid session row"}
 
 def load_token(database: String, token: Maybe<&2, String>) -> IO(Result<&2, &2, String, Maybe<&2, Session>>):

@@ -39,3 +39,4 @@
 ["Write", "SELECT id FROM articles UNION ALL SELECT id FROM users", ["Incompatible SQL column identities"]]
 ["Write", "WITH vals AS (SELECT id FROM users) SELECT 1 FROM vals, articles a WHERE vals.id IS DISTINCT FROM a.id", ["Incompatible SQL column identities"]]
 ["Write", "SELECT coalesce(a.id, u.id) FROM users u, articles a", ["Incompatible SQL column identities"]]
+["ForgedId", "SELECT 1", ["Empty", "Unit"]]

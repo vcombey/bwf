@@ -7,7 +7,7 @@ import bend-web-framework@0.1.2.0/RefreshPolicy.bend as Refresh
 import bend-web-framework@0.1.2.0/Sql.bend as Sql
 
 def article(author: Gen.UserId, tag: String) -> Gen.Article:
-  Gen.Article{Sql.Id{"post"}, author, Gen.ArticleTitle{"Title", Unit{}}, Gen.ArticleBody{"Body", Unit{}},
+  Gen.Article{Sql.Id{"00000000-0000-0000-0000-000000000000", Unit{}}, author, Gen.ArticleTitle{"Title", Unit{}}, Gen.ArticleBody{"Body", Unit{}},
     Gen.ArticleCreatedAt{Sql.Timestamp{"2026-01-01"}},
     Gen.ArticleSlug{"post", Unit{}}, Gen.ArticleDescription{"", Unit{}}, [Some{Gen.ArticleTags{tag}}], Gen.ArticleUpdatedAt{Sql.Timestamp{"2026-01-02"}}}
 
@@ -16,9 +16,9 @@ def watches_follows(filter: Refresh.Filter) -> Bool:
   List.contains(~String, ~String.eq, tables, "follows")
 
 def run() -> IO(Unit):
-  +alice = {Sql.Id{"alice"} : Gen.UserId}
-  +bob = {Sql.Id{"bob"} : Gen.UserId}
-  +reader = {Sql.Id{"reader"} : Gen.UserId}
+  +alice = {Sql.Id{"00000000-0000-0000-0000-000000000001", Unit{}} : Gen.UserId}
+  +bob = {Sql.Id{"00000000-0000-0000-0000-000000000002", Unit{}} : Gen.UserId}
+  +reader = {Sql.Id{"00000000-0000-0000-0000-000000000003", Unit{}} : Gen.UserId}
   +a = article(alice, "maps")
   +b = article(bob, "music")
   +following = {Gen.Follow{reader, alice} : Gen.Follow}
@@ -39,4 +39,4 @@ def run() -> IO(Unit):
     Probe.expect(Profile.should_refresh(alice, False{}, None{}, [], [Refresh.Update{b, a}], [], []), "Article entered profile")
     Probe.expect(Bool.not(Profile.should_refresh(alice, True{}, None{}, [], [Refresh.Insert{b}], [], [])), "New article already in favorites")
     Probe.expect(Profile.should_refresh(alice, True{}, None{}, [], [Refresh.Update{b, b}], [], []), "Favorite by another author changed")
-    Probe.expect(Profile.should_refresh(alice, False{}, None{}, [], [Refresh.Insert{b}], [Refresh.Insert{Gen.ArticleFavorite{reader, Sql.Id{"post"}}}], []), "Favorite count lost in a mixed batch")
+    Probe.expect(Profile.should_refresh(alice, False{}, None{}, [], [Refresh.Insert{b}], [Refresh.Insert{Gen.ArticleFavorite{reader, Sql.Id{"00000000-0000-0000-0000-000000000000", Unit{}}}}], []), "Favorite count lost in a mixed batch")

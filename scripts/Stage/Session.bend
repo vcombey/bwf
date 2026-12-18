@@ -23,7 +23,8 @@ def package() -> String:
   "bend-web-framework@0.1.2.0/"
 
 # These modules share Session, Context or Response in their signatures.
-# Keep Sql, Http and other independent types in the original Bend package.
+# Stage the SQL boundary together with SessionKey so the generated code and
+# application share the same Id proof even with a pinned BendHub dependency.
 def modules() -> List<&2,String>:
   ["Session.bend","Auth.bend","Csrf.bend","Controller.bend","Contract.bend",
    "Router.bend","Mcp.bend","Layout.bend","PageRouter.bend"]
@@ -33,7 +34,7 @@ def rewrite(parsed: Maybe<&2,Text.Field>, +line: String, +prefix: String, +inter
     case None{}: line
     case Some{Text.Field{+alias,+path}}:
       +name = Paths.basename(path)
-      +local = List.contains(~String,~String.eq,modules(),name) || String.eq(name,"SessionKey.bend")
+      +local = List.contains(~String,~String.eq,modules(),name) || List.contains(~String,~String.eq,["SessionKey.bend","Sql.bend","Formats.bend"],name)
       +library = internal && String.starts_with(path,".")
       Lex.select(String,library || (local && String.eq(path,package() ++ name)),
         _ => "import " ++ Text.choose(String,local,prefix,package()) ++ name ++ " as " ++ alias,
@@ -58,17 +59,21 @@ def copy_modules(items: List<&2,String>, +source: String, +target: String) -> IO
         Host.write(target ++ "/" ++ name,String.join(lines(String.lines(code),"./",True{}),"\n"))
         copy_modules(rest,source,target)
 
-def key(table: String) -> String:
-  "import Base\nimport " ++ package() ++ "Sql.bend as Sql\n\n" ++
+def key(+table: String) -> String:
+  "import Base\nimport ./Sql.bend as Sql\n\n" ++
   "def Id() -> Data:\n  Sql.Id<" ++ String.quote(table) ++ ">\n\n" ++
-  "def decode(value: String) -> Id:\n  Sql.Id{value}\n\n" ++
-  "def encode(value: Id) -> String:\n  Sql.Id{raw} = value\n  raw\n"
+  "def decode(value: String) -> Result<&2, &2, String, Id>:\n  Sql.make_id(" ++ String.quote(table) ++ ", value)\n\n" ++
+  "def encode(value: Id) -> String:\n  Sql.id_value(" ++ String.quote(table) ++ ", value)\n"
 
-def generate(rows: Json.Json, root: String, +target: String) -> IO(Unit):
+def session_key(rows: Json.Json, source: String, target: String) -> IO(Unit):
   match rows:
-    case Json.Arr{[Json.Arr{[Json.Str{table}]}]}:
-      do IO<Unit>:
-        Host.command("mkdir",["--",target])
-        Host.write(target ++ "/SessionKey.bend",key(table))
-        copy_modules(modules(),root ++ "/src/Bwf",target)
-    case _: do IO<Unit>: return Unit{}
+    case Json.Arr{[Json.Arr{[Json.Str{table}]}]}: Host.write(target ++ "/SessionKey.bend",key(table))
+    case _: copy_modules(["SessionKey.bend"],source,target)
+
+def generate(rows: Json.Json, +root: String, +target: String) -> IO(Unit):
+  do IO<Unit>:
+    Host.command("mkdir",["--",target])
+    copy_modules(["Formats.bend"],root ++ "/libs/openapi",target)
+    copy_modules(["Sql.bend"],root ++ "/libs/sql",target)
+    session_key(rows,root ++ "/src/Bwf",target)
+    copy_modules(modules(),root ++ "/src/Bwf",target)

@@ -1,0 +1,8 @@
+import Base
+import bend-web-framework@0.1.2.0/Sql.bend as Sql
+
+def forged() -> Sql.Id<"users">:
+  Sql.Id{"invalid", Unit{}}
+
+def check(db: String) -> IO(Sql.Outcome(Sql.Integer)):
+  sql(db) """QUERY"""

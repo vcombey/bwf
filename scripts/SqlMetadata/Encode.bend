@@ -14,6 +14,7 @@ def field(+kind: String, nullable: Bool) -> String:
 
 def unwrap(+kind: String, +ctor: String) -> String:
   match ctor:
+    case "Id": "  Sql.Id{value, _} = parameter\n  value"
     case SNil{}: Text.choose(String, String.eq(kind, "Bool"), "  Text.choose(String, parameter, \"t\", \"f\")", "  parameter")
     case _:
       Lex.select(String, String.starts_with(ctor, "#"), _ =>

@@ -33,7 +33,7 @@ def sql_definition(+name: String, +definition: Json.Json, +uuid: Json.Json, shar
   +table = String.quote(Doc.text(uuid))
   +body = Lex.select(String,Doc.exists(uuid),_ =>
     "def " ++ name ++ "() -> Data:\n  Sql.Id<" ++ table ++ ">\n\n" ++
-    "def encode_" ++ name ++ "(v: " ++ name ++ ") -> String:\n  Sql.Id{value} = v\n  value\n\n" ++
+    "def encode_" ++ name ++ "(v: " ++ name ++ ") -> String:\n  Sql.Id{value, _} = v\n  value\n\n" ++
     "def decode_" ++ name ++ "(+value: String) -> " ++ result ++ ":\n  Text.choose(" ++ result ++ ", " ++
     String.join("db_uuid(value, 0)" <> Doc.strings(Doc.items(checks)), " && ") ++
     ", Sql.id_cell(" ++ table ++ ",Some{value}),Fail{\"Invalid UUID\"})",

@@ -5,8 +5,8 @@ import Base
 def Id() -> Data:
   String
 
-def decode(value: String) -> Id:
-  value
+def decode(value: String) -> Result<&2, &2, String, Id>:
+  Done{value}
 
 def encode(value: Id) -> String:
   value

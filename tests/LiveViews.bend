@@ -57,7 +57,7 @@ def article_matches(slug: String, row: Db.Article) -> Bool:
   String.eq(slug, Db.Article.slug(row))
 
 def same_parent(slug: String, parent: Sql.Id<"articles">) -> Bool:
-  Sql.Id{id} = parent
+  Sql.Id{id, _} = parent
   String.eq(slug, id)
 
 def comment_matches(slug: String, row: Db.ArticleComment) -> Bool:

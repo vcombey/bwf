@@ -1,4 +1,5 @@
 import Base
+import ./SqlDomains.bend as Domains
 import bend-web-framework@0.1.2.0/Sql.bend as Sql
 import bend-web-framework@0.1.2.0/Session.bend as Session
 
@@ -49,4 +50,5 @@ def main() -> IO(Unit):
   do IO<Unit>:
     +db : String <- IO.try(String, IO.get_env("DATABASE_URL"))
     result : Sql.Outcome(Unit) <- Sql.with_application_pool(Unit, db, 1, _ => projected(db))
+    Domains.run()
     verified(result)

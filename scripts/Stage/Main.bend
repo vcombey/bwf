@@ -66,7 +66,7 @@ def lower(files: List<&2,S.FileInfo>, +layout: Layout, +sources: Json.Json, +mod
     case Nil{}: Db.Session.pure(Prepared,pending)
     case S.FileInfo{_,_,_,Nil{},_} <> rest: lower(rest,layout,sources,models,index,pending,cache)
     case S.FileInfo{+path,text,+syntax,+blocks,+imports} <> rest:
-      Layout{+project,dir,base,libs,+generated,forms} = layout
+      Layout{+project,+dir,base,libs,+generated,forms} = layout
       +parent = Host.parent(S.staged(dir,base,path))
       +found = Json.field(generated,path)
       +raw = Doc.text(Maybe.default(&2,Json.Json,found,Json.Str{text}))
@@ -80,7 +80,7 @@ def lower(files: List<&2,S.FileInfo>, +layout: Layout, +sources: Json.Json, +mod
       +module = Doc.text(Doc.get(shared,"path"))
       +provider = Lex.select(String,String.is_empty(module),_ => "",_ => Paths.relative(Host.parent(path),module))
       request : Json.Json = Json.Obj{[("path",Json.Str{path}),("source",Json.Str{body}),("syntax",Json.Str{clean}),("root",Json.Str{project}),
-        ("directory",Json.Str{parent}),("libs",Json.Str{libs}),("projections",Projections.values(prepared)),("provider",Json.Str{provider}),("parameters",Json.Obj{("$shared",shared) <> Parameters.imported(Parameters.entries(imports),index)}),("aliases",imports)]}
+        ("directory",Json.Str{parent}),("sqlModule",Json.Str{Paths.relative(parent,dir ++ "/BwfSession/Sql.bend")}),("libs",Json.Str{libs}),("projections",Projections.values(prepared)),("provider",Json.Str{provider}),("parameters",Json.Obj{("$shared",shared) <> Parameters.imported(Parameters.entries(imports),index)}),("aliases",imports)]}
       do Db.Session<Prepared>:
         result : Json.Json <- Db.ask([Json.Str{"stage"},request])
         next : Prepared <- Db.lift(Prepared,add(result,path,pending))

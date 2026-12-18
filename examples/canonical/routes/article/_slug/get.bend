@@ -153,7 +153,7 @@ def content(+slug: Gen.ArticleSlug, article: Gen.ArticleView, rows: List<&2, Gen
   </>
 
 def id_text(value: Gen.ArticleId) -> String:
-  Sql.Id{id} = value
+  Sql.Id{id, _} = value
   id
 
 def matches_address(address: String, slug: Gen.ArticleSlug) -> Bool:
@@ -161,7 +161,7 @@ def matches_address(address: String, slug: Gen.ArticleSlug) -> Bool:
   String.eq(address, value)
 
 def comment_matches(article: Gen.ArticleId, row: Gen.ArticleComment) -> Bool:
-  Sql.Id{id} = article
+  Sql.Id{id, _} = article
   parent = id_text(Gen.ArticleComment.article_id(row))
   String.eq(id, parent)
 
