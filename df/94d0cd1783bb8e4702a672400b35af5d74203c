@@ -1,0 +1,45 @@
+docs/controller.md
+  s_9c607bc0148c4d::t_69191a8ccc4238 87
+examples/canonical/README.md
+  s_9c607bc0148c4d::t_e001028bc173b9 47
+examples/canonical/main.bend
+  s_cdf28795202774::t_488d03fe11d76f 6,12
+examples/canonical/routes/article/_slug/get.bend
+  s_cdf28795202774::t_bad63d266b30e1 89-91
+guide/Chapters/CoreConcepts.bend
+  s_9c607bc0148c4d::t_9ea025e70f5714 428-429,528-529
+guide/Chapters/CoreViews.bend
+  s_9c607bc0148c4d::t_3e9ee7dd25e4ae 512,634
+guide/Chapters/JournalTutorial.bend
+  s_9c607bc0148c4d::t_d1a5294ce36885 161,163,166,544,546,549
+guide/export-journal.mjs
+  s_cdf28795202774::t_910b4935859d2a 30
+tests/JournalSmoke/Main.bend
+  s_cdf28795202774::t_c44e5ae16f73d1 363,373
+tests/auto_refresh_browser.js
+  s_9c607bc0148c4d::t_b25ca3cc84350f 36,156-157,176-177
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "df94d0cd1783bb8e4702a672400b35af5d74203c",
+  "prompts": {},
+  "sessions": {
+    "s_9c607bc0148c4d": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28970-513c-7893-8b0c-5de887814b5a",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "vcombey <vincent.combey@gmail.com>"
+    },
+    "s_cdf28795202774": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a24feb-e35b-70a1-88eb-5aa376aa1d09",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "vcombey <vincent.combey@gmail.com>"
+    }
+  }
+}
