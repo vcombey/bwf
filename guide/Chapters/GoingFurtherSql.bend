@@ -16,8 +16,8 @@ def typed_sql_en() -> Book.Chapter:
       "</ul>"}},
     Book.Section{"queries", "Basic Queries & Bound Parameters", Html.Trusted{
       "<p>Write a query inside <code>do IO&lt;...&gt;</code> with <code>sql \"\"\"...\"\"\"</code> and interpolate Bend variables using <code>${var}</code>:</p>\n" ++
-      "<pre><code data-language=\"typedsql\">def find_credentials(email: Gen.Email) -&gt; IO(Sql.Outcome(Maybe&lt;&amp;2, Sql.BwfRowPair(Sql.Id&lt;\"users\"&gt;, String)&gt;)):\n" ++
-      "  do IO&lt;Sql.Outcome(Maybe&lt;&amp;2, Sql.BwfRowPair(Sql.Id&lt;\"users\"&gt;, String)&gt;)&gt;:\n" ++
+      "<pre><code data-language=\"typedsql\">def find_credentials(email: Gen.Email) -&gt; IO(Sql.Outcome(Maybe&lt;&amp;2, Sql.BwfRowPair(Gen.UserId, Gen.UserPasswordHash)&gt;)):\n" ++
+      "  do IO&lt;Sql.Outcome(Maybe&lt;&amp;2, Sql.BwfRowPair(Gen.UserId, Gen.UserPasswordHash)&gt;)&gt;:\n" ++
       "    user &lt;- sql \"\"\"\n" ++
       "      SELECT id, password_hash\n" ++
       "      FROM users\n" ++
@@ -25,7 +25,7 @@ def typed_sql_en() -> Book.Chapter:
       "    \"\"\"\n" ++
       "    return user</code></pre>\n" ++
       "<ul>\n" ++
-      "<li>Import the generated API as <code>Gen</code>. TypedSQL binds the text of <code>Gen.Email</code> to <code>$1</code>. The validation proof stays in Bend. For <code>Maybe&lt;&amp;2, Gen.Email&gt;</code>, <code>None{}</code> binds SQL <code>NULL</code>.</li>\n" ++
+      "<li>Import <code>Gen/Types.bend</code> as <code>Gen</code>. TypedSQL binds the text of <code>Gen.Email</code> to <code>$1</code>. The validation proof stays in Bend. For <code>Maybe&lt;&amp;2, Gen.Email&gt;</code>, <code>None{}</code> binds SQL <code>NULL</code>.</li>\n" ++
       "<li>Inside controllers, <code>sql \"\"\"...\"\"\"</code> uses the application pool automatically. Outside controllers (scripts or standalone tests), pass an explicit database string with <code>sql(database) \"\"\"...\"\"\"</code>.</li>\n" ++
       "</ul>"}},
     Book.Section{"cardinality", "Cardinality & Nullability", Html.Trusted{
@@ -37,16 +37,16 @@ def typed_sql_en() -> Book.Chapter:
       "<tr><td>0 to N rows</td><td><code>SELECT ... FROM articles ORDER BY ...</code></td><td><code>List&lt;&amp;2, T&gt;</code></td></tr>\n" ++
       "</tbody></table>\n" ++
       "<ul>\n" ++
-      "<li><strong>Single column</strong> → scalar type (<code>String</code>, <code>Bool</code>, <code>Sql.Id&lt;\"users\"&gt;</code>, …).</li>\n" ++
-      "<li><strong>Multiple columns without projection</strong> → tuple (<code>Sql.Pair</code>).</li>\n" ++
+      "<li><strong>Single column</strong> → scalar type (<code>String</code>, <code>Bool</code>, <code>Gen.UserId</code>, …).</li>\n" ++
+      "<li><strong>Multiple columns without projection</strong> → tuple (<code>Sql.BwfRowPair</code>).</li>\n" ++
       "<li><strong>Nullable column</strong> → wrapped in its own <code>Maybe&lt;&amp;2, ...&gt;</code>, separate from row absence (a matching row whose column is <code>NULL</code> decodes as <code>Some{None{}}</code>). Use <code>COALESCE(col, '')</code> when you want a non-nullable value.</li>\n" ++
       "</ul>"}},
     Book.Section{"projections", "Projecting Into Records (sql as)", Html.Trusted{
       "<p>Add <code>as TypeName</code> to decode columns directly into a Bend record:</p>\n" ++
       "<pre><code data-language=\"typedsql\">type AccountSettings is Data:\n" ++
-      "  AccountSettings{username: String, email: String, bio: String, image: String}\n" ++
+      "  AccountSettings{username: Gen.Username, email: Gen.UserEmail, bio: String, image: String}\n" ++
       "\n" ++
-      "def load_settings(user: Sql.Id&lt;\"users\"&gt;) -&gt; IO(Sql.Outcome(Maybe&lt;&amp;2, AccountSettings&gt;)):\n" ++
+      "def load_settings(user: Gen.UserId) -&gt; IO(Sql.Outcome(Maybe&lt;&amp;2, AccountSettings&gt;)):\n" ++
       "  do IO&lt;Sql.Outcome(Maybe&lt;&amp;2, AccountSettings&gt;)&gt;:\n" ++
       "    profile &lt;- sql as AccountSettings \"\"\"\n" ++
       "      SELECT username,\n" ++
@@ -63,17 +63,26 @@ def typed_sql_en() -> Book.Chapter:
       "</ul>"}},
     Book.Section{"writes", "INSERT, UPDATE, DELETE & RETURNING", Html.Trusted{
       "<p>Write queries use the exact same syntax. Add <code>RETURNING</code> to retrieve generated IDs or slugs in the same round trip:</p>\n" ++
-      "<pre><code data-language=\"typedsql\">article &lt;- sql \"\"\"\n" ++
+      "<pre><code data-language=\"typedsql\">slug &lt;- sql \"\"\"\n" ++
       "  INSERT INTO articles (slug, author_id, title, description, body, tags)\n" ++
-      "  VALUES (journal_slug(${title}), ${author}, ${title}, ${description}, ${body}, journal_tags(${tags}))\n" ++
+      "  VALUES (journal_slug(${title}), ${author}, ${title}, ${description}, ${body}, journal_tags(COALESCE(${tags}, '')))\n" ++
       "  RETURNING slug\n" ++
       "\"\"\"</code></pre>"}},
     Book.Section{"types", "PostgreSQL → Bend Type Mapping", Html.Trusted{
-      "<p><code>Sql</code> provides distinct wrapper types so incompatible scalars (like two table IDs or an integer and a decimal) cannot be mixed accidentally:</p>\n" ++
+      "<p>Every column has a type in <code>Gen/Types.bend</code>. In Journal, <code>SELECT title FROM articles</code> returns a <code>Gen.ArticleTitle</code> for each row. The foreign key <code>articles.author_id</code> shares <code>Gen.UserId</code> with <code>users.id</code>. The array <code>articles.tags</code> has type <code>List&lt;&amp;2, Maybe&lt;&amp;2, Gen.ArticleTags&gt;&gt;</code>.</p>\n" ++
+      "<pre><code data-language=\"yaml\">components:\n" ++
+      "  schemas:\n" ++
+      "    ArticleTitle:\n" ++
+      "      $ref: './Gen/Db.openapi.yaml#/components/schemas/ArticleTitle'\n" ++
+      "    ArticleFormTitle:\n" ++
+      "      $ref: '#/components/schemas/ArticleTitle'\n" ++
+      "      minLength: 1\n" ++
+      "      maxLength: 200</code></pre>\n" ++
+      "<p>The form adds a length check to the shared title. In <code>SET title = ${title}</code>, TypedSQL accepts <code>Gen.ArticleTitle</code> and <code>Gen.ArticleFormTitle</code>. A raw <code>String</code> or a <code>Gen.ArticleBody</code> fails the build. For external text, handle the result of <code>Gen.make_ArticleTitle(text)</code>.</p>\n" ++
+      "<p>Expressions without a column origin use the scalar types below. For example, <code>COALESCE(bio, '')</code> gives a <code>String</code>. A <code>bigint</code> parameter such as <code>to_timestamp(${from_unix}::bigint)</code> also accepts <code>U32</code> or <code>Maybe&lt;&amp;2, U32&gt;</code>.</p>\n" ++
       "<table><thead><tr><th scope=\"col\">PostgreSQL</th><th scope=\"col\">Bend</th></tr></thead><tbody>\n" ++
       "<tr><td><code>text</code>, <code>varchar</code></td><td><code>String</code></td></tr>\n" ++
       "<tr><td><code>boolean</code></td><td><code>Bool</code></td></tr>\n" ++
-      "<tr><td>Primary / foreign key of table <code>t</code></td><td><code>Sql.Id&lt;\"t\"&gt;</code></td></tr>\n" ++
       "<tr><td><code>smallint</code>, <code>integer</code>, <code>bigint</code></td><td><code>Sql.Integer</code></td></tr>\n" ++
       "<tr><td><code>numeric</code>, <code>decimal</code></td><td><code>Sql.Decimal</code></td></tr>\n" ++
       "<tr><td><code>uuid</code></td><td><code>Sql.Uuid</code></td></tr>\n" ++
@@ -103,8 +112,8 @@ def typed_sql_fr() -> Book.Chapter:
       "</ul>"}},
     Book.Section{"queries", "Requêtes de base et paramètres liés", Html.Trusted{
       "<p>Dans un bloc <code>do IO&lt;...&gt;</code>, écrivez votre requête avec <code>sql \"\"\"...\"\"\"</code> et interpolez les variables Bend avec <code>${var}</code> :</p>\n" ++
-      "<pre><code data-language=\"typedsql\">def find_credentials(email: Gen.Email) -&gt; IO(Sql.Outcome(Maybe&lt;&amp;2, Sql.BwfRowPair(Sql.Id&lt;\"users\"&gt;, String)&gt;)):\n" ++
-      "  do IO&lt;Sql.Outcome(Maybe&lt;&amp;2, Sql.BwfRowPair(Sql.Id&lt;\"users\"&gt;, String)&gt;)&gt;:\n" ++
+      "<pre><code data-language=\"typedsql\">def find_credentials(email: Gen.Email) -&gt; IO(Sql.Outcome(Maybe&lt;&amp;2, Sql.BwfRowPair(Gen.UserId, Gen.UserPasswordHash)&gt;)):\n" ++
+      "  do IO&lt;Sql.Outcome(Maybe&lt;&amp;2, Sql.BwfRowPair(Gen.UserId, Gen.UserPasswordHash)&gt;)&gt;:\n" ++
       "    user &lt;- sql \"\"\"\n" ++
       "      SELECT id, password_hash\n" ++
       "      FROM users\n" ++
@@ -112,7 +121,7 @@ def typed_sql_fr() -> Book.Chapter:
       "    \"\"\"\n" ++
       "    return user</code></pre>\n" ++
       "<ul>\n" ++
-      "<li>Importez l’API générée sous le nom <code>Gen</code>. TypedSQL lie le texte de <code>Gen.Email</code> au paramètre <code>$1</code>. La preuve de validation reste dans Bend. Avec <code>Maybe&lt;&amp;2, Gen.Email&gt;</code>, <code>None{}</code> donne <code>NULL</code> en SQL.</li>\n" ++
+      "<li>Importez <code>Gen/Types.bend</code> sous le nom <code>Gen</code>. TypedSQL lie le texte de <code>Gen.Email</code> au paramètre <code>$1</code>. La preuve de validation reste dans Bend. Avec <code>Maybe&lt;&amp;2, Gen.Email&gt;</code>, <code>None{}</code> donne <code>NULL</code> en SQL.</li>\n" ++
       "<li>Dans un contrôleur, <code>sql \"\"\"...\"\"\"</code> utilise automatiquement le pool de l’application. Hors contrôleur (scripts ou tests autonomes), passez la chaîne de connexion avec <code>sql(database) \"\"\"...\"\"\"</code>.</li>\n" ++
       "</ul>"}},
     Book.Section{"cardinality", "Cardinalité et nullabilité", Html.Trusted{
@@ -124,16 +133,16 @@ def typed_sql_fr() -> Book.Chapter:
       "<tr><td>0 à N lignes</td><td><code>SELECT ... FROM articles ORDER BY ...</code></td><td><code>List&lt;&amp;2, T&gt;</code></td></tr>\n" ++
       "</tbody></table>\n" ++
       "<ul>\n" ++
-      "<li><strong>1 colonne</strong> → type scalaire direct (<code>String</code>, <code>Bool</code>, <code>Sql.Id&lt;\"users\"&gt;</code>…).</li>\n" ++
-      "<li><strong>Plusieurs colonnes sans projection</strong> → tuple (<code>Sql.Pair</code>).</li>\n" ++
+      "<li><strong>1 colonne</strong> → type scalaire direct (<code>String</code>, <code>Bool</code>, <code>Gen.UserId</code>…).</li>\n" ++
+      "<li><strong>Plusieurs colonnes sans projection</strong> → tuple (<code>Sql.BwfRowPair</code>).</li>\n" ++
       "<li><strong>Colonne nullable</strong> → enveloppée dans son propre <code>Maybe&lt;&amp;2, ...&gt;</code>, distinct de l’absence de ligne (une ligne présente avec une colonne <code>NULL</code> donne <code>Some{None{}}</code>). Utilisez <code>COALESCE(col, '')</code> pour obtenir une valeur non nullable.</li>\n" ++
       "</ul>"}},
     Book.Section{"projections", "Projeter dans un record (sql as)", Html.Trusted{
       "<p>Ajoutez <code>as NomDuType</code> pour décoder les colonnes directement dans un record Bend :</p>\n" ++
       "<pre><code data-language=\"typedsql\">type AccountSettings is Data:\n" ++
-      "  AccountSettings{username: String, email: String, bio: String, image: String}\n" ++
+      "  AccountSettings{username: Gen.Username, email: Gen.UserEmail, bio: String, image: String}\n" ++
       "\n" ++
-      "def load_settings(user: Sql.Id&lt;\"users\"&gt;) -&gt; IO(Sql.Outcome(Maybe&lt;&amp;2, AccountSettings&gt;)):\n" ++
+      "def load_settings(user: Gen.UserId) -&gt; IO(Sql.Outcome(Maybe&lt;&amp;2, AccountSettings&gt;)):\n" ++
       "  do IO&lt;Sql.Outcome(Maybe&lt;&amp;2, AccountSettings&gt;)&gt;:\n" ++
       "    profile &lt;- sql as AccountSettings \"\"\"\n" ++
       "      SELECT username,\n" ++
@@ -150,17 +159,26 @@ def typed_sql_fr() -> Book.Chapter:
       "</ul>"}},
     Book.Section{"writes", "INSERT, UPDATE, DELETE et RETURNING", Html.Trusted{
       "<p>Les écritures suivent la même syntaxe. Ajoutez <code>RETURNING</code> pour récupérer un identifiant ou un slug généré dans le même aller-retour :</p>\n" ++
-      "<pre><code data-language=\"typedsql\">article &lt;- sql \"\"\"\n" ++
+      "<pre><code data-language=\"typedsql\">slug &lt;- sql \"\"\"\n" ++
       "  INSERT INTO articles (slug, author_id, title, description, body, tags)\n" ++
-      "  VALUES (journal_slug(${title}), ${author}, ${title}, ${description}, ${body}, journal_tags(${tags}))\n" ++
+      "  VALUES (journal_slug(${title}), ${author}, ${title}, ${description}, ${body}, journal_tags(COALESCE(${tags}, '')))\n" ++
       "  RETURNING slug\n" ++
       "\"\"\"</code></pre>"}},
     Book.Section{"types", "Correspondance PostgreSQL → Bend", Html.Trusted{
-      "<p><code>Sql</code> fournit des wrappers distincts afin d’empêcher le mélange de scalaires incompatibles (comme deux identifiants de tables différentes) :</p>\n" ++
+      "<p>Chaque colonne a un type dans <code>Gen/Types.bend</code>. Dans Journal, <code>SELECT title FROM articles</code> renvoie un <code>Gen.ArticleTitle</code> par ligne. La clé étrangère <code>articles.author_id</code> partage le type <code>Gen.UserId</code> de <code>users.id</code>. Le tableau <code>articles.tags</code> a le type <code>List&lt;&amp;2, Maybe&lt;&amp;2, Gen.ArticleTags&gt;&gt;</code>.</p>\n" ++
+      "<pre><code data-language=\"yaml\">components:\n" ++
+      "  schemas:\n" ++
+      "    ArticleTitle:\n" ++
+      "      $ref: './Gen/Db.openapi.yaml#/components/schemas/ArticleTitle'\n" ++
+      "    ArticleFormTitle:\n" ++
+      "      $ref: '#/components/schemas/ArticleTitle'\n" ++
+      "      minLength: 1\n" ++
+      "      maxLength: 200</code></pre>\n" ++
+      "<p>Le formulaire ajoute une contrainte de longueur au titre partagé. Dans <code>SET title = ${title}</code>, TypedSQL accepte <code>Gen.ArticleTitle</code> et <code>Gen.ArticleFormTitle</code>. Un <code>String</code> brut ou un <code>Gen.ArticleBody</code> provoque une erreur de compilation. Pour un texte externe, traitez le résultat de <code>Gen.make_ArticleTitle(text)</code>.</p>\n" ++
+      "<p>Les expressions sans colonne d’origine utilisent les types scalaires ci-dessous. Par exemple, <code>COALESCE(bio, '')</code> donne un <code>String</code>. Un paramètre <code>bigint</code> comme <code>to_timestamp(${from_unix}::bigint)</code> accepte aussi <code>U32</code> ou <code>Maybe&lt;&amp;2, U32&gt;</code>.</p>\n" ++
       "<table><thead><tr><th scope=\"col\">PostgreSQL</th><th scope=\"col\">Bend</th></tr></thead><tbody>\n" ++
       "<tr><td><code>text</code>, <code>varchar</code></td><td><code>String</code></td></tr>\n" ++
       "<tr><td><code>boolean</code></td><td><code>Bool</code></td></tr>\n" ++
-      "<tr><td>Clé primaire / étrangère de la table <code>t</code></td><td><code>Sql.Id&lt;\"t\"&gt;</code></td></tr>\n" ++
       "<tr><td><code>smallint</code>, <code>integer</code>, <code>bigint</code></td><td><code>Sql.Integer</code></td></tr>\n" ++
       "<tr><td><code>numeric</code>, <code>decimal</code></td><td><code>Sql.Decimal</code></td></tr>\n" ++
       "<tr><td><code>uuid</code></td><td><code>Sql.Uuid</code></td></tr>\n" ++
@@ -195,8 +213,8 @@ def relationships_en() -> Book.Chapter:
       "CREATE INDEX ON article_comments(article_id, id DESC);</code></pre>\n" ++
       "<h3>INNER JOIN vs LEFT JOIN nullability</h3>\n" ++
       "<ul>\n" ++
-      "<li><code>INNER JOIN users u ON u.id = a.author_id</code>: because <code>u.username</code> is <code>NOT NULL</code>, Typed SQL projects it as <code>String</code>.</li>\n" ++
-      "<li><code>LEFT JOIN users u ON u.id = a.author_id</code>: right-side columns become nullable in SQL, so Typed SQL types <code>u.username</code> as <code>Maybe&lt;&amp;2, String&gt;</code> unless coalesced.</li>\n" ++
+      "<li><code>INNER JOIN users u ON u.id = a.author_id</code>: because <code>u.username</code> is <code>NOT NULL</code>, Typed SQL projects it as <code>Gen.Username</code>.</li>\n" ++
+      "<li><code>LEFT JOIN users u ON u.id = a.author_id</code>: right-side columns become nullable in SQL, so Typed SQL types <code>u.username</code> as <code>Maybe&lt;&amp;2, Gen.Username&gt;</code> unless coalesced.</li>\n" ++
       "</ul>"}},
     Book.Section{"many-to-many", "Many-to-Many Join Tables", Html.Trusted{
       "<p>Model favorites or follows with a composite primary key so PostgreSQL rejects duplicates atomically even under concurrent requests:</p>\n" ++
@@ -213,6 +231,8 @@ def relationships_en() -> Book.Chapter:
       ");</code></pre>"}},
     Book.Section{"viewer-state", "Per-Viewer Flags & Personalized Feeds", Html.Trusted{
       "<p>To render a shared list with viewer-specific state (favorite count + whether the current viewer favorited each item, or filtering by followed authors) without multiplying rows, combine scalar subqueries and <code>EXISTS</code> inside one Typed SQL projection:</p>\n" ++
+      "<p>Use the raw string <code>tag</code> for the empty filter. The array comparison needs a typed element from <code>articles.tags</code>.</p>\n" ++
+      "<pre><code data-language=\"bend\">filter_tag = {Gen.ArticleTags{tag} : Gen.ArticleTags}</code></pre>\n" ++
       "<pre><code data-language=\"typedsql\">rows &lt;- sql as Gen.ArticleSummary \"\"\"\n" ++
       "  SELECT a.slug, a.title, a.description, u.username,\n" ++
       "    COALESCE(array_remove(a.tags, NULL::text), '{}'::text[]) AS tags,\n" ++
@@ -220,12 +240,12 @@ def relationships_en() -> Book.Chapter:
       "    EXISTS (SELECT FROM article_favorites f WHERE f.article_id = a.id AND f.user_id = ${viewer}) AS favorited,\n" ++
       "    COALESCE(to_char(a.created_at, 'Mon DD, YYYY'), '') AS published\n" ++
       "  FROM articles a JOIN users u ON u.id = a.author_id\n" ++
-      "  WHERE (${tag}::text = '' OR a.tags @&gt; ARRAY[${tag}::text])\n" ++
+      "  WHERE (${tag}::text = '' OR a.tags @&gt; ARRAY[${filter_tag}::text])\n" ++
       "    AND (NOT ${following}::boolean OR EXISTS (\n" ++
       "      SELECT FROM follows f WHERE f.followed = a.author_id AND f.follower = ${viewer}))\n" ++
       "  ORDER BY a.created_at DESC, a.id DESC LIMIT 11 OFFSET ${offset}::bigint\n" ++
       "\"\"\"</code></pre>\n" ++
-      "<p>Here <code>viewer</code> has type <code>Maybe&lt;&amp;2, Sql.Id&lt;\"users\"&gt;&gt;</code>: when an anonymous visitor sends <code>None{}</code> (SQL <code>NULL</code>), both <code>EXISTS</code> expressions cleanly evaluate to <code>False{}</code>.</p>"}}
+      "<p>Here <code>viewer</code> has type <code>Maybe&lt;&amp;2, Gen.UserId&gt;</code>: when an anonymous visitor sends <code>None{}</code> (SQL <code>NULL</code>), both <code>EXISTS</code> expressions cleanly evaluate to <code>False{}</code>.</p>"}}
   ]}
 
 def relationships_fr() -> Book.Chapter:
@@ -246,8 +266,8 @@ def relationships_fr() -> Book.Chapter:
       "CREATE INDEX ON article_comments(article_id, id DESC);</code></pre>\n" ++
       "<h3>Nullabilité : INNER JOIN vs LEFT JOIN</h3>\n" ++
       "<ul>\n" ++
-      "<li><code>INNER JOIN users u ON u.id = a.author_id</code> : <code>u.username</code> étant <code>NOT NULL</code>, Typed SQL le projette en <code>String</code>.</li>\n" ++
-      "<li><code>LEFT JOIN users u ON u.id = a.author_id</code> : les colonnes de droite deviennent nullables en SQL, donc Typed SQL type <code>u.username</code> en <code>Maybe&lt;&amp;2, String&gt;</code> sauf <code>COALESCE</code>.</li>\n" ++
+      "<li><code>INNER JOIN users u ON u.id = a.author_id</code> : <code>u.username</code> étant <code>NOT NULL</code>, Typed SQL le projette en <code>Gen.Username</code>.</li>\n" ++
+      "<li><code>LEFT JOIN users u ON u.id = a.author_id</code> : les colonnes de droite deviennent nullables en SQL, donc Typed SQL type <code>u.username</code> en <code>Maybe&lt;&amp;2, Gen.Username&gt;</code> sauf <code>COALESCE</code>.</li>\n" ++
       "</ul>"}},
     Book.Section{"many-to-many", "Tables de jointure N-N", Html.Trusted{
       "<p>Modélisez favoris ou abonnements avec une clé primaire composite afin que PostgreSQL empêche les doublons de façon atomique même sous concurrence :</p>\n" ++
@@ -264,6 +284,8 @@ def relationships_fr() -> Book.Chapter:
       ");</code></pre>"}},
     Book.Section{"viewer-state", "État par lecteur et flux personnalisés", Html.Trusted{
       "<p>Pour afficher une liste partagée enrichie par l’état du lecteur courant (compteur global de favoris + indicateur « déjà en favori », ou filtre par auteurs suivis) sans dupliquer de lignes, combinez sous-requêtes scalaires et <code>EXISTS</code> dans une seule projection Typed SQL :</p>\n" ++
+      "<p>Utilisez la chaîne <code>tag</code> pour tester si le filtre est vide. La comparaison de tableaux attend un élément du type de <code>articles.tags</code>.</p>\n" ++
+      "<pre><code data-language=\"bend\">filter_tag = {Gen.ArticleTags{tag} : Gen.ArticleTags}</code></pre>\n" ++
       "<pre><code data-language=\"typedsql\">rows &lt;- sql as Gen.ArticleSummary \"\"\"\n" ++
       "  SELECT a.slug, a.title, a.description, u.username,\n" ++
       "    COALESCE(array_remove(a.tags, NULL::text), '{}'::text[]) AS tags,\n" ++
@@ -271,12 +293,12 @@ def relationships_fr() -> Book.Chapter:
       "    EXISTS (SELECT FROM article_favorites f WHERE f.article_id = a.id AND f.user_id = ${viewer}) AS favorited,\n" ++
       "    COALESCE(to_char(a.created_at, 'Mon DD, YYYY'), '') AS published\n" ++
       "  FROM articles a JOIN users u ON u.id = a.author_id\n" ++
-      "  WHERE (${tag}::text = '' OR a.tags @&gt; ARRAY[${tag}::text])\n" ++
+      "  WHERE (${tag}::text = '' OR a.tags @&gt; ARRAY[${filter_tag}::text])\n" ++
       "    AND (NOT ${following}::boolean OR EXISTS (\n" ++
       "      SELECT FROM follows f WHERE f.followed = a.author_id AND f.follower = ${viewer}))\n" ++
       "  ORDER BY a.created_at DESC, a.id DESC LIMIT 11 OFFSET ${offset}::bigint\n" ++
       "\"\"\"</code></pre>\n" ++
-      "<p>Ici <code>viewer</code> a le type <code>Maybe&lt;&amp;2, Sql.Id&lt;\"users\"&gt;&gt;</code> : pour un visiteur anonyme (<code>None{}</code> → <code>NULL</code> SQL), les deux expressions <code>EXISTS</code> s’évaluent proprement à <code>False{}</code>.</p>"}}
+      "<p>Ici <code>viewer</code> a le type <code>Maybe&lt;&amp;2, Gen.UserId&gt;</code> : pour un visiteur anonyme (<code>None{}</code> → <code>NULL</code> SQL), les deux expressions <code>EXISTS</code> s’évaluent proprement à <code>False{}</code>.</p>"}}
   ]}
 
 def transactions_en() -> Book.Chapter:
@@ -287,9 +309,10 @@ def transactions_en() -> Book.Chapter:
       "<p>Because <code>Sql.Session&lt;A&gt;</code> is an explicit type rather than ambient thread-local state, helper functions declare in their signature that they run inside a transaction, and Auto Refresh only fires notifications when the outer transaction commits.</p>"}},
     Book.Section{"session", "Building & Running a Sql.Session", Html.Trusted{
       "<p>Inside <code>do Sql.Session&lt;A&gt;</code>, each <code>sql</code> binding yields its unwrapped typed value directly and short-circuits on failure:</p>\n" ++
-      "<pre><code data-language=\"typedsql\">import bend-web-framework@0.1.2.0/Sql.bend as Sql\n" ++
+      "<pre><code data-language=\"typedsql\">import ./Gen/Types.bend as Gen\n" ++
+      "import bend-web-framework@0.1.2.0/Sql.bend as Sql\n" ++
       "\n" ++
-      "def author_article_count(email: String) -&gt; Sql.Session&lt;Sql.Integer&gt;:\n" ++
+      "def author_article_count(email: Gen.UserEmail) -&gt; Sql.Session&lt;Sql.Integer&gt;:\n" ++
       "  do Sql.Session&lt;Sql.Integer&gt;:\n" ++
       "    count &lt;- sql \"\"\"\n" ++
       "      SELECT COUNT(*) FROM articles\n" ++
@@ -323,9 +346,10 @@ def transactions_fr() -> Book.Chapter:
       "<p>Comme <code>Sql.Session&lt;A&gt;</code> est explicite dans la signature, vos fonctions utilitaires indiquent clairement qu’elles participent à une transaction, et Auto Refresh ne déclenche les notifications qu’au commit de la transaction englobante.</p>"}},
     Book.Section{"session", "Écrire et exécuter une Sql.Session", Html.Trusted{
       "<p>Dans <code>do Sql.Session&lt;A&gt;</code>, chaque liaison <code>sql</code> renvoie directement la valeur typée et interrompt la session au premier échec :</p>\n" ++
-      "<pre><code data-language=\"typedsql\">import bend-web-framework@0.1.2.0/Sql.bend as Sql\n" ++
+      "<pre><code data-language=\"typedsql\">import ./Gen/Types.bend as Gen\n" ++
+      "import bend-web-framework@0.1.2.0/Sql.bend as Sql\n" ++
       "\n" ++
-      "def author_article_count(email: String) -&gt; Sql.Session&lt;Sql.Integer&gt;:\n" ++
+      "def author_article_count(email: Gen.UserEmail) -&gt; Sql.Session&lt;Sql.Integer&gt;:\n" ++
       "  do Sql.Session&lt;Sql.Integer&gt;:\n" ++
       "    count &lt;- sql \"\"\"\n" ++
       "      SELECT COUNT(*) FROM articles\n" ++

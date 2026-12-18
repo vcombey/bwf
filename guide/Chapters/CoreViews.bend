@@ -91,11 +91,17 @@ def views_en() -> Book.Chapter:
       "import bend-web-framework@0.1.2.0/Html.bend as Html\n" ++
       "import bend-web-framework@0.1.2.0/Sql.bend as Sql\n" ++
       "import bend-web-framework@0.1.2.0/Text.bend as Text\n" ++
+      "import ./Gen/Types.bend as Gen\n" ++
+      "\n" ++
+      "def latest_title(row: Maybe&lt;&amp;2, Gen.ArticleTitle&gt;) -&gt; String:\n" ++
+      "  match row:\n" ++
+      "    case None{}: \"Journal\"\n" ++
+      "    case Some{Gen.ArticleTitle{title, _}}: title\n" ++
       "\n" ++
       "def layout(body: Html.Html) -&gt; Action.Task&lt;ErrorPage.Error, Html.Html&gt;:\n" ++
       "  do Action.Task&lt;ErrorPage.Error, Html.Html&gt;:\n" ++
       "    latest &lt;- sql \"\"\"SELECT title FROM articles ORDER BY created_at DESC, id DESC LIMIT 1\"\"\"\n" ++
-      "    title : String = Text.value_or(latest, \"Journal\")\n" ++
+      "    title : String = latest_title(latest)\n" ++
       "    return &lt;section&gt;&lt;header&gt;{title}&lt;/header&gt;{body}&lt;/section&gt;</code></pre>\n" ++
       "<p>An empty table gives <code>None{}</code> and displays “Journal”. A SQL failure stops the task, logs the error and triggers a 500. For effects that produce HTML directly, a layout may also return <code>IO(Html.Html)</code>.</p>"}},
     Book.Section{"errors", "Custom Error Pages", Html.Trusted{
@@ -224,11 +230,17 @@ def views_fr() -> Book.Chapter:
       "import bend-web-framework@0.1.2.0/Html.bend as Html\n" ++
       "import bend-web-framework@0.1.2.0/Sql.bend as Sql\n" ++
       "import bend-web-framework@0.1.2.0/Text.bend as Text\n" ++
+      "import ./Gen/Types.bend as Gen\n" ++
+      "\n" ++
+      "def latest_title(row: Maybe&lt;&amp;2, Gen.ArticleTitle&gt;) -&gt; String:\n" ++
+      "  match row:\n" ++
+      "    case None{}: \"Journal\"\n" ++
+      "    case Some{Gen.ArticleTitle{title, _}}: title\n" ++
       "\n" ++
       "def layout(body: Html.Html) -&gt; Action.Task&lt;ErrorPage.Error, Html.Html&gt;:\n" ++
       "  do Action.Task&lt;ErrorPage.Error, Html.Html&gt;:\n" ++
       "    latest &lt;- sql \"\"\"SELECT title FROM articles ORDER BY created_at DESC, id DESC LIMIT 1\"\"\"\n" ++
-      "    title : String = Text.value_or(latest, \"Journal\")\n" ++
+      "    title : String = latest_title(latest)\n" ++
       "    return &lt;section&gt;&lt;header&gt;{title}&lt;/header&gt;{body}&lt;/section&gt;</code></pre>\n" ++
       "<p>Une table vide donne <code>None{}</code> et affiche « Journal ». Une panne SQL interrompt la tâche. BWF la journalise et déclenche une 500. Un layout peut aussi renvoyer <code>IO(Html.Html)</code> pour des effets qui produisent directement du HTML.</p>"}},
     Book.Section{"errors", "Pages d’erreur personnalisées", Html.Trusted{
@@ -315,6 +327,13 @@ def forms_en() -> Book.Chapter:
       "<p>Journal reuses <code>AccountUsername</code>, <code>Email</code> and <code>NewPassword</code> in <code>SettingsForm</code>. Only registration requires a password. In a URL-encoded form, omitting an optional <code>format: password</code> field or sending it once with an empty value gives <code>None{}</code>. Journal keeps the current password. A valid replacement gives <code>Some{secret}</code>. JSON checks an empty string against the schema.</p>\n" ++
       "<p>A scalar accepts one value. An array uses repeated names and preserves order. With <code>additionalProperties: false</code>, BWF checks unknown names too.</p>"}},
     Book.Section{"markup", "Inspect generated controls", Html.Trusted{
+      "<h3>Prefill fields with typed values</h3>\n" ++
+      "<pre><code data-language=\"bend\">def edit(+title: Gen.ArticleTitle, +body: Gen.ArticleBody) -&gt; Html.Html:\n" ++
+      "  &lt;form method=\"post\" action={url(\"/edit\")}&gt;\n" ++
+      "    &lt;input name=\"title\" value={title} /&gt;\n" ++
+      "    &lt;textarea name=\"body\"&gt;{body}&lt;/textarea&gt;\n" ++
+      "  &lt;/form&gt;</code></pre>\n" ++
+      "<p>Suppose <code>POST /edit</code> references <code>ArticleTitle</code> and <code>ArticleBody</code> from <code>Gen/Db.openapi.yaml</code>. Swapping the two values fails at build time. So does a raw string in <code>value</code>. For a comment ID field, pass a <code>Gen.ArticleCommentId</code> or handle <code>Gen.decode_ArticleCommentId(\"42\")</code> first. For redisplay after a validation error, <code>Form.value</code> preserves the submitted text. BWF validates it again on submission.</p>\n" ++
       "<pre><code data-language=\"html\">&lt;input name=\"password\" type=\"password\" autocomplete=\"new-password\" required pattern=\"[\\s\\S]{8,256}\" maxlength=\"512\"&gt;</code></pre>\n" ++
       "<p>The pattern counts Unicode code points. HTML <code>maxlength</code> counts UTF-16 units, so BWF allows room for 256 characters that each take two units. The server still rejects 257 code points.</p>\n" ++
       "<p>BSX adds <code>required</code> for a required string with a positive minimum length. Run <code>bwf check</code> to catch misspelled field names, missing controls and conflicting bounds.</p>\n" ++
@@ -385,6 +404,13 @@ def forms_fr() -> Book.Chapter:
       "<p>Journal réutilise <code>AccountUsername</code>, <code>Email</code> et <code>NewPassword</code> dans <code>SettingsForm</code>. Seule l’inscription exige le mot de passe. Dans un formulaire URL-encodé, un champ facultatif de format <code>password</code> absent ou envoyé une seule fois à vide donne <code>None{}</code>. Journal conserve alors le mot de passe actuel. Une nouvelle valeur valide donne <code>Some{secret}</code>. En JSON, le schéma s’applique aussi à la chaîne vide.</p>\n" ++
       "<p>Un scalaire accepte une seule valeur. Un tableau accepte plusieurs occurrences du même nom et conserve leur ordre. Avec <code>additionalProperties: false</code>, BWF vérifie aussi les noms inconnus.</p>"}},
     Book.Section{"markup", "Inspecter les contrôles générés", Html.Trusted{
+      "<h3>Préremplir les champs avec des valeurs typées</h3>\n" ++
+      "<pre><code data-language=\"bend\">def edit(+title: Gen.ArticleTitle, +body: Gen.ArticleBody) -&gt; Html.Html:\n" ++
+      "  &lt;form method=\"post\" action={url(\"/edit\")}&gt;\n" ++
+      "    &lt;input name=\"title\" value={title} /&gt;\n" ++
+      "    &lt;textarea name=\"body\"&gt;{body}&lt;/textarea&gt;\n" ++
+      "  &lt;/form&gt;</code></pre>\n" ++
+      "<p>Supposons que <code>POST /edit</code> référence <code>ArticleTitle</code> et <code>ArticleBody</code> dans <code>Gen/Db.openapi.yaml</code>. Inverser les deux valeurs ou passer une chaîne brute dans <code>value</code> échoue à la compilation. Pour un identifiant de commentaire, passez un <code>Gen.ArticleCommentId</code> ou traitez d’abord le résultat de <code>Gen.decode_ArticleCommentId(\"42\")</code>. Après une erreur de validation, <code>Form.value</code> conserve le texte saisi pour le réafficher. BWF le valide à nouveau à l’envoi.</p>\n" ++
       "<pre><code data-language=\"html\">&lt;input name=\"password\" type=\"password\" autocomplete=\"new-password\" required pattern=\"[\\s\\S]{8,256}\" maxlength=\"512\"&gt;</code></pre>\n" ++
       "<p>Le motif compte les points de code Unicode. L’attribut HTML <code>maxlength</code> compte les unités UTF-16. BWF laisse donc la place à 256 caractères de deux unités chacun. Le serveur refuse toujours 257 points de code.</p>\n" ++
       "<p>BSX ajoute <code>required</code> à une chaîne obligatoire de longueur minimale positive. Lancez <code>bwf check</code> pour repérer les noms incorrects, les contrôles manquants et les bornes contradictoires.</p>\n" ++
@@ -516,7 +542,8 @@ def validation_en() -> Book.Chapter:
       "<pre><code data-language=\"shell\">scripts/bwf check --entry examples/canonical/PROOF.bend</code></pre>"}},
     Book.Section{"conflicts", "Database conflicts", Html.Trusted{
       "<p>Never rely on a preflight <code>SELECT</code> alone to enforce uniqueness: two concurrent signups can both pass the check. Let PostgreSQL’s <code>UNIQUE</code> constraint decide atomically with <code>ON CONFLICT DO NOTHING RETURNING id</code>:</p>\n" ++
-      "<pre><code data-language=\"typedsql\">inserted &lt;- sql \"\"\"\n" ++
+      "<pre><code data-language=\"typedsql\">hash = {Gen.UserPasswordHash{digest, Unit{}} : Gen.UserPasswordHash}\n" ++
+      "row &lt;- sql \"\"\"\n" ++
       "  INSERT INTO users (username, email, password_hash)\n" ++
       "  VALUES (${username}, ${email}, ${hash})\n" ++
       "  ON CONFLICT DO NOTHING\n" ++
@@ -637,7 +664,8 @@ def validation_fr() -> Book.Chapter:
       "<pre><code data-language=\"shell\">scripts/bwf check --entry examples/canonical/PROOF.bend</code></pre>"}},
     Book.Section{"conflicts", "Conflits d’unicité", Html.Trusted{
       "<p>Ne vous fiez jamais à un simple <code>SELECT</code> préalable pour vérifier l’unicité : deux inscriptions simultanées peuvent passer toutes les deux. Laissez la contrainte <code>UNIQUE</code> PostgreSQL trancher de façon atomique avec <code>ON CONFLICT DO NOTHING RETURNING id</code> :</p>\n" ++
-      "<pre><code data-language=\"typedsql\">inserted &lt;- sql \"\"\"\n" ++
+      "<pre><code data-language=\"typedsql\">hash = {Gen.UserPasswordHash{digest, Unit{}} : Gen.UserPasswordHash}\n" ++
+      "row &lt;- sql \"\"\"\n" ++
       "  INSERT INTO users (username, email, password_hash)\n" ++
       "  VALUES (${username}, ${email}, ${hash})\n" ++
       "  ON CONFLICT DO NOTHING\n" ++

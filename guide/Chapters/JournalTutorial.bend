@@ -174,6 +174,8 @@ def journal() -> Book.Chapter:
     Book.Section{"feed", "4. Building the Article Feed", Html.Trusted{
       "<p>The feed at <code>GET /</code> shows ten articles per page. The query fetches an eleventh row to decide whether to show a next link. It reads one <code>Gen.ArticleSummary</code> per card and leaves the Markdown body in the database.</p>\n" ++
       "<h3>Typed SQL projection in <code>routes/get.bend</code></h3>\n" ++
+      "<p>Use the raw string <code>tag</code> for the empty filter. The array comparison needs a typed element from <code>articles.tags</code>.</p>\n" ++
+      "<pre><code data-language=\"bend\">filter_tag = {Gen.ArticleTags{tag} : Gen.ArticleTags}</code></pre>\n" ++
       "<pre><code data-language=\"typedsql\">rows &lt;- sql as Gen.ArticleSummary \"\"\"\n" ++
       "  SELECT a.slug, a.title, a.description, u.username,\n" ++
       "    COALESCE(array_remove(a.tags, NULL::text), '{}'::text[]) AS tags,\n" ++
@@ -181,7 +183,7 @@ def journal() -> Book.Chapter:
       "    EXISTS (SELECT FROM article_favorites f WHERE f.article_id = a.id AND f.user_id = ${viewer}) AS favorited,\n" ++
       "    COALESCE(to_char(a.created_at, 'Mon DD, YYYY'), '') AS published\n" ++
       "  FROM articles a JOIN users u ON u.id = a.author_id\n" ++
-      "  WHERE (${tag}::text = '' OR a.tags @&gt; ARRAY[${tag}::text])\n" ++
+      "  WHERE (${tag}::text = '' OR a.tags @&gt; ARRAY[${filter_tag}::text])\n" ++
       "    AND (NOT ${following}::boolean OR EXISTS (\n" ++
       "      SELECT FROM follows f WHERE f.followed = a.author_id AND f.follower = ${viewer}))\n" ++
       "  ORDER BY a.created_at DESC, a.id DESC LIMIT 11 OFFSET ${offset}::bigint\n" ++
@@ -193,7 +195,7 @@ def journal() -> Book.Chapter:
       "</ul>\n" ++
       "<h3>Rendering cards and checked URLs in <code>components/Feed.bend</code></h3>\n" ++
       "<pre><code data-language=\"bend\">def card(article: Gen.ArticleSummary, signed_in: Bool) -&gt; Html.Html:\n" ++
-      "  Gen.ArticleSummary{+slug, title, description, username, tags, favorites_count, favorited, published} = article\n" ++
+      "  Gen.ArticleSummary{+slug, Gen.ArticleTitle{title, _}, Gen.ArticleDescription{description, _}, username, tags, favorites_count, favorited, published} = article\n" ++
       "  &lt;article class=\"grid gap-2 py-4 wrap-anywhere\"&gt;\n" ++
       "    &lt;header class=\"flex flex-wrap items-center justify-between gap-2 text-sm text-(--ui-muted-foreground)\"&gt;\n" ++
       "      &lt;div&gt;{author(username)}&lt;small class=\"ms-2\"&gt;{published}&lt;/small&gt;&lt;/div&gt;\n" ++
@@ -326,7 +328,7 @@ def journal() -> Book.Chapter:
       "    \"\"\"\n" ++
       "    Action.Task{do IO&lt;Result&lt;&amp;1, &amp;1, R, R&gt;&gt;:\n" ++
       "      reply : R &lt;- Live.autoRefreshWith(R,\n" ++
-      "        article_filter(address, id), Gen.ArticlePageUnchanged{}, load_view(viewer, Accept.Html{}, address, None{}))\n" ++
+      "        article_filter(address, id), Gen.ArticlePageUnchanged{}, load_view(viewer, Accept.Html{}, address))\n" ++
       "      return Done{reply}}</code></pre>\n" ++
       "<h3>Markdown body and htmx comment form in <code>routes/article/_slug/get.bend</code></h3>\n" ++
       "<pre><code data-language=\"bend\">&lt;div class=\"prose prose-neutral dark:prose-invert whitespace-pre-wrap wrap-anywhere\"\n" ++
@@ -335,7 +337,9 @@ def journal() -> Book.Chapter:
       "&lt;form hx-push-url=\"false\" hx-target=\"this\" hx-swap=\"none\"\n" ++
       "      data-bwf-form-error=\"journal-form-error\" data-bwf-clear-on-204=\"body\"\n" ++
       "      method=\"post\" action={url(\"/article/{slug}/comments\")}&gt;\n" ++
-      "  &lt;textarea data-slot=\"textarea\" id=\"article-body\" name=\"body\" rows=\"3\" required&gt;{text}&lt;/textarea&gt;\n" ++
+      "  &lt;ui-textarea&gt;&lt;textarea data-slot=\"textarea\" id=\"article-body\" name=\"body\" rows=\"3\"&gt;{Form.value(~Gen.CommentFormBodyError, ~Draft.Blank, field)}&lt;/textarea&gt;&lt;/ui-textarea&gt;\n" ++
+      "  {@Text.choose(Html.Html, Maybe.is_none(&amp;2, String, error), &lt;&gt;&lt;/&gt;,\n" ++
+      "    &lt;span id=\"error-body\" data-bwf-error-for=\"body\" role=\"alert\"&gt;{Text.value_or(error, \"\")}&lt;/span&gt;)}\n" ++
       "  &lt;button data-slot=\"button\" data-variant=\"solid\" type=\"submit\"&gt;Post comment&lt;/button&gt;\n" ++
       "&lt;/form&gt;\n" ++
       "\n" ++
@@ -346,6 +350,7 @@ def journal() -> Book.Chapter:
       "<li><code>static/journal.mjs</code> parses elements marked <code>data-markdown=\"true\"</code> with <code>marked</code> and sanitizes the HTML with <code>DOMPurify</code>, re-running on every <code>bwf:refresh</code> event.</li>\n" ++
       "<li>Adding or removing a favorite, following or unfollowing an author, and posting or deleting a comment all return <code>204 No Content</code> on success, with or without htmx. These actions take no <code>fragment</code> argument. Auto Refresh requires JavaScript to update the page.</li>\n" ++
       "<li>The attribute <code>data-bwf-clear-on-204=\"body\"</code> clears the sender's textarea while PostgreSQL triggers Auto Refresh to morph the updated comment list into every viewer's page.</li>\n" ++
+      "<li>On a <code>422</code>, <code>Form.value</code> keeps the submitted text and the form displays the translated error below the comment.</li>\n" ++
       "<li><code>hx-delete={url(\"/article/{slug}/comments/{comment}\")}</code> is checked against <code>DELETE /article/{slug}/comments/{comment}</code> in <code>openapi.yaml</code> (handled by <code>routes/article/_slug/comments/_comment/delete.bend</code>) and automatically sends the session CSRF token.</li>\n" ++
       "</ul>\n" ++
       "<figure class=\"guide-shot\">\n" ++
@@ -551,6 +556,8 @@ def journal_fr() -> Book.Chapter:
     Book.Section{"feed", "4. Construire le flux d’articles", Html.Trusted{
       "<p>Le fil de <code>GET /</code> affiche dix articles par page. La requête lit une onzième ligne pour savoir s’il faut afficher le lien vers la suite. Elle remplit un <code>Gen.ArticleSummary</code> par carte et laisse le corps Markdown dans la base.</p>\n" ++
       "<h3>Projection Typed SQL dans <code>routes/get.bend</code></h3>\n" ++
+      "<p>Utilisez la chaîne <code>tag</code> pour tester si le filtre est vide. La comparaison de tableaux attend un élément du type de <code>articles.tags</code>.</p>\n" ++
+      "<pre><code data-language=\"bend\">filter_tag = {Gen.ArticleTags{tag} : Gen.ArticleTags}</code></pre>\n" ++
       "<pre><code data-language=\"typedsql\">rows &lt;- sql as Gen.ArticleSummary \"\"\"\n" ++
       "  SELECT a.slug, a.title, a.description, u.username,\n" ++
       "    COALESCE(array_remove(a.tags, NULL::text), '{}'::text[]) AS tags,\n" ++
@@ -558,7 +565,7 @@ def journal_fr() -> Book.Chapter:
       "    EXISTS (SELECT FROM article_favorites f WHERE f.article_id = a.id AND f.user_id = ${viewer}) AS favorited,\n" ++
       "    COALESCE(to_char(a.created_at, 'Mon DD, YYYY'), '') AS published\n" ++
       "  FROM articles a JOIN users u ON u.id = a.author_id\n" ++
-      "  WHERE (${tag}::text = '' OR a.tags @&gt; ARRAY[${tag}::text])\n" ++
+      "  WHERE (${tag}::text = '' OR a.tags @&gt; ARRAY[${filter_tag}::text])\n" ++
       "    AND (NOT ${following}::boolean OR EXISTS (\n" ++
       "      SELECT FROM follows f WHERE f.followed = a.author_id AND f.follower = ${viewer}))\n" ++
       "  ORDER BY a.created_at DESC, a.id DESC LIMIT 11 OFFSET ${offset}::bigint\n" ++
@@ -570,7 +577,7 @@ def journal_fr() -> Book.Chapter:
       "</ul>\n" ++
       "<h3>Cartes et URLs vérifiées dans <code>components/Feed.bend</code></h3>\n" ++
       "<pre><code data-language=\"bend\">def card(article: Gen.ArticleSummary, signed_in: Bool) -&gt; Html.Html:\n" ++
-      "  Gen.ArticleSummary{+slug, title, description, username, tags, favorites_count, favorited, published} = article\n" ++
+      "  Gen.ArticleSummary{+slug, Gen.ArticleTitle{title, _}, Gen.ArticleDescription{description, _}, username, tags, favorites_count, favorited, published} = article\n" ++
       "  &lt;article class=\"grid gap-2 py-4 wrap-anywhere\"&gt;\n" ++
       "    &lt;header class=\"flex flex-wrap items-center justify-between gap-2 text-sm text-(--ui-muted-foreground)\"&gt;\n" ++
       "      &lt;div&gt;{author(username)}&lt;small class=\"ms-2\"&gt;{published}&lt;/small&gt;&lt;/div&gt;\n" ++
@@ -703,7 +710,7 @@ def journal_fr() -> Book.Chapter:
       "    \"\"\"\n" ++
       "    Action.Task{do IO&lt;Result&lt;&amp;1, &amp;1, R, R&gt;&gt;:\n" ++
       "      reply : R &lt;- Live.autoRefreshWith(R,\n" ++
-      "        article_filter(address, id), Gen.ArticlePageUnchanged{}, load_view(viewer, Accept.Html{}, address, None{}))\n" ++
+      "        article_filter(address, id), Gen.ArticlePageUnchanged{}, load_view(viewer, Accept.Html{}, address))\n" ++
       "      return Done{reply}}</code></pre>\n" ++
       "<h3>Corps Markdown et formulaire htmx dans <code>routes/article/_slug/get.bend</code></h3>\n" ++
       "<pre><code data-language=\"bend\">&lt;div class=\"prose prose-neutral dark:prose-invert whitespace-pre-wrap wrap-anywhere\"\n" ++
@@ -712,7 +719,9 @@ def journal_fr() -> Book.Chapter:
       "&lt;form hx-push-url=\"false\" hx-target=\"this\" hx-swap=\"none\"\n" ++
       "      data-bwf-form-error=\"journal-form-error\" data-bwf-clear-on-204=\"body\"\n" ++
       "      method=\"post\" action={url(\"/article/{slug}/comments\")}&gt;\n" ++
-      "  &lt;textarea data-slot=\"textarea\" id=\"article-body\" name=\"body\" rows=\"3\" required&gt;{text}&lt;/textarea&gt;\n" ++
+      "  &lt;ui-textarea&gt;&lt;textarea data-slot=\"textarea\" id=\"article-body\" name=\"body\" rows=\"3\"&gt;{Form.value(~Gen.CommentFormBodyError, ~Draft.Blank, field)}&lt;/textarea&gt;&lt;/ui-textarea&gt;\n" ++
+      "  {@Text.choose(Html.Html, Maybe.is_none(&amp;2, String, error), &lt;&gt;&lt;/&gt;,\n" ++
+      "    &lt;span id=\"error-body\" data-bwf-error-for=\"body\" role=\"alert\"&gt;{Text.value_or(error, \"\")}&lt;/span&gt;)}\n" ++
       "  &lt;button data-slot=\"button\" data-variant=\"solid\" type=\"submit\"&gt;Post comment&lt;/button&gt;\n" ++
       "&lt;/form&gt;\n" ++
       "\n" ++
@@ -723,6 +732,7 @@ def journal_fr() -> Book.Chapter:
       "<li><code>static/journal.mjs</code> convertit les blocs <code>data-markdown=\"true\"</code> via <code>marked</code>, nettoie le HTML avec <code>DOMPurify</code> et se relance à chaque événement <code>bwf:refresh</code>.</li>\n" ++
       "<li>Ajouter ou retirer un favori, suivre ou ne plus suivre un auteur, publier ou supprimer un commentaire renvoie toujours <code>204 No Content</code> en cas de succès, avec ou sans htmx. Ces actions ne prennent aucun paramètre <code>fragment</code>. Auto Refresh utilise JavaScript pour actualiser la page.</li>\n" ++
       "<li>L’attribut <code>data-bwf-clear-on-204=\"body\"</code> vide le champ de l’auteur tandis que PostgreSQL déclenche Auto Refresh pour mettre à jour la liste des commentaires chez tous les lecteurs.</li>\n" ++
+      "<li>En cas de <code>422</code>, <code>Form.value</code> conserve la saisie et le formulaire affiche le message d’erreur traduit sous le commentaire.</li>\n" ++
       "<li><code>hx-delete={url(\"/article/{slug}/comments/{comment}\")}</code> est vérifié par rapport à <code>DELETE /article/{slug}/comments/{comment}</code> dans <code>openapi.yaml</code> (géré par <code>routes/article/_slug/comments/_comment/delete.bend</code>) et envoie automatiquement le jeton CSRF de la session.</li>\n" ++
       "</ul>\n" ++
       "<figure class=\"guide-shot\">\n" ++

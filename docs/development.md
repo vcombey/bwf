@@ -462,12 +462,12 @@ For projections with a subset of columns, joins or computed fields, declare
 the record that matches the result:
 
 ```bend
-type ArticleTitle is Data:
-  ArticleTitle{id: Sql.Id<"articles">, title: String}
+type Headline is Data:
+  Headline{id: Gen.ArticleId, title: Gen.ArticleTitle}
 
-def titles() -> IO(Sql.Outcome(List<&2, ArticleTitle>)):
-  do IO<Sql.Outcome(List<&2, ArticleTitle>)>:
-    rows <- sql as ArticleTitle """
+def titles() -> IO(Sql.Outcome(List<&2, Headline>)):
+  do IO<Sql.Outcome(List<&2, Headline>)>:
+    rows <- sql as Headline """
       SELECT title, id FROM articles ORDER BY title
     """
     return rows
@@ -598,7 +598,7 @@ to restore the savepoint aborts the encompassing session. Cancellation
 still applies to the whole transaction.
 
 ```bend
-def try_rename(id: String, title: String) -> Sql.Session<Sql.Outcome(Sql.Integer)>:
+def try_rename(id: Gen.ArticleId, title: Gen.ArticleTitle) -> Sql.Session<Sql.Outcome(Sql.Integer)>:
   update = statement """
     UPDATE articles SET title = ${title} WHERE id = ${id}
   """

@@ -189,7 +189,7 @@ def routing_en() -> Book.Chapter:
       "      responses:\n" ++
       "        '200': { $ref: '#/components/responses/Page' }\n" ++
       "        '404': { $ref: '#/components/responses/404' }</code></pre>\n" ++
-      "<p>BWF generates a constrained type (e.g. <code>Gen.ArticleSlug</code>). When a raw string comes from PostgreSQL or user input, validate it with <code>Gen.make_ArticleSlug</code> before constructing a link:</p>\n" ++
+      "<p>BWF generates a constrained type (e.g. <code>Gen.ArticleSlug</code>). A direct read of <code>articles.slug</code> already gives you this type in Journal. For raw user input, validate it with <code>Gen.make_ArticleSlug</code> before constructing a link:</p>\n" ++
       "<pre><code data-language=\"bend\">def article_link(raw_slug: String, title: String) -&gt; Html.Html:\n" ++
       "  match Gen.make_ArticleSlug(raw_slug):\n" ++
       "    case Done{slug}: &lt;a href={url(\"/article/{slug}\")}&gt;{title}&lt;/a&gt;\n" ++
@@ -312,7 +312,7 @@ def routing_fr() -> Book.Chapter:
       "      responses:\n" ++
       "        '200': { $ref: '#/components/responses/Page' }\n" ++
       "        '404': { $ref: '#/components/responses/404' }</code></pre>\n" ++
-      "<p>BWF génère un type contraint (ex. <code>Gen.ArticleSlug</code>). Si une chaîne brute arrive de PostgreSQL ou d’une saisie, validez-la avec <code>Gen.make_ArticleSlug</code> avant de construire un lien :</p>\n" ++
+      "<p>BWF génère un type contraint (ex. <code>Gen.ArticleSlug</code>). Dans Journal, la lecture directe de <code>articles.slug</code> fournit déjà ce type. Pour une saisie brute, validez-la avec <code>Gen.make_ArticleSlug</code> avant de construire un lien :</p>\n" ++
       "<pre><code data-language=\"bend\">def article_link(raw_slug: String, title: String) -&gt; Html.Html:\n" ++
       "  match Gen.make_ArticleSlug(raw_slug):\n" ++
       "    case Done{slug}: &lt;a href={url(\"/article/{slug}\")}&gt;{title}&lt;/a&gt;\n" ++
@@ -445,12 +445,16 @@ def controllers_en() -> Book.Chapter:
       "  # ...</code></pre>"}},
     Book.Section{"task", "Chaining SQL Reads with Action.Task", Html.Trusted{
       "<p>Inside <code>do Action.Task</code>, bind a query directly to use the error responses generated for the operation. This abbreviated HTML handler uses the Journal’s <code>ArticlePage</code> contract.</p>\n" ++
-      "<pre><code data-language=\"typedsql\">def headline(slug: String) -&gt; Action.Task&lt;Gen.ArticlePageResponse&lt;Accept.Html{}&gt;&gt;:\n" ++
+      "<pre><code data-language=\"typedsql\">def heading(value: Gen.ArticleTitle) -&gt; Html.Html:\n" ++
+      "  Gen.ArticleTitle{title, _} = value\n" ++
+      "  &lt;h1&gt;{title}&lt;/h1&gt;\n" ++
+      "\n" ++
+      "def headline(slug: Gen.ArticleSlug) -&gt; Action.Task&lt;Gen.ArticlePageResponse&lt;Accept.Html{}&gt;&gt;:\n" ++
       "  do Action.Task:\n" ++
-      "    title &lt;- sql \"\"\"SELECT title FROM articles WHERE slug = ${slug} LIMIT 1\"\"\"\n" ++
-      "    return Gen.ArticlePage200{&lt;h1&gt;{title}&lt;/h1&gt;}</code></pre>\n" ++
+      "    value &lt;- sql \"\"\"SELECT title FROM articles WHERE slug = ${slug} LIMIT 1\"\"\"\n" ++
+      "    return Gen.ArticlePage200{heading(value)}</code></pre>\n" ++
       "<p>Import <code>Action.bend</code> as <code>Action</code>. BWF infers the response type from the signature and calls <code>Action.run</code> for the final block. With <code>x-bwf-error-page: true</code> on a 404 or 500, <code>Accept</code> selects the local HTML view, a JSON object with <code>statusCode</code> and <code>message</code>, or plain text.</p>\n" ++
-      "<p>With <code>LIMIT 1</code>, a match gives <code>title</code> type <code>String</code>. If the query returns no row, BWF uses the operation’s 404. If the contract omits 404, BWF uses its 500. A database failure always uses the 500.</p>\n" ++
+      "<p>With <code>LIMIT 1</code>, a match gives <code>value</code> type <code>Gen.ArticleTitle</code>. Unpack it to display the text. If the query returns no row, BWF uses the operation’s 404. If the contract omits 404, BWF uses its 500. A database failure always uses the 500.</p>\n" ++
       "<ul>\n" ++
       "<li><code>require_*</code> unwraps <code>Some{value}</code> and stops the action on <code>None{}</code> or <code>Fail{_}</code>.</li>\n" ++
       "<li><code>attempt_*</code> takes <code>IO(Sql.Outcome(T))</code>: treats <code>None{}</code> and <code>[]</code> as valid values and returns <code>500</code> on <code>Fail{_}</code>.</li>\n" ++
@@ -541,12 +545,16 @@ def controllers_fr() -> Book.Chapter:
       "  # ...</code></pre>"}},
     Book.Section{"task", "Enchaîner des lectures SQL avec Action.Task", Html.Trusted{
       "<p>Dans <code>do Action.Task</code>, liez directement le résultat de la requête pour utiliser les réponses d’erreur générées pour l’opération. Cette version courte de la page HTML utilise le contrat <code>ArticlePage</code> du Journal.</p>\n" ++
-      "<pre><code data-language=\"typedsql\">def headline(slug: String) -&gt; Action.Task&lt;Gen.ArticlePageResponse&lt;Accept.Html{}&gt;&gt;:\n" ++
+      "<pre><code data-language=\"typedsql\">def heading(value: Gen.ArticleTitle) -&gt; Html.Html:\n" ++
+      "  Gen.ArticleTitle{title, _} = value\n" ++
+      "  &lt;h1&gt;{title}&lt;/h1&gt;\n" ++
+      "\n" ++
+      "def headline(slug: Gen.ArticleSlug) -&gt; Action.Task&lt;Gen.ArticlePageResponse&lt;Accept.Html{}&gt;&gt;:\n" ++
       "  do Action.Task:\n" ++
-      "    title &lt;- sql \"\"\"SELECT title FROM articles WHERE slug = ${slug} LIMIT 1\"\"\"\n" ++
-      "    return Gen.ArticlePage200{&lt;h1&gt;{title}&lt;/h1&gt;}</code></pre>\n" ++
+      "    value &lt;- sql \"\"\"SELECT title FROM articles WHERE slug = ${slug} LIMIT 1\"\"\"\n" ++
+      "    return Gen.ArticlePage200{heading(value)}</code></pre>\n" ++
       "<p>Importez <code>Action.bend</code> avec l’alias <code>Action</code>. BWF déduit le type de réponse de la signature et appelle <code>Action.run</code> pour le dernier bloc. Avec <code>x-bwf-error-page: true</code> sur une 404 ou une 500, <code>Accept</code> sélectionne la vue HTML locale, un objet JSON avec <code>statusCode</code> et <code>message</code>, ou du texte brut.</p>\n" ++
-      "<p>Avec <code>LIMIT 1</code>, une ligne fournit un <code>title</code> de type <code>String</code>. Si la requête ne renvoie aucune ligne, BWF utilise la 404 de l’opération. Si le contrat ne déclare aucune 404, BWF utilise sa 500. Un échec SQL produit toujours la 500.</p>\n" ++
+      "<p>Avec <code>LIMIT 1</code>, une ligne donne à <code>value</code> le type <code>Gen.ArticleTitle</code>. Déstructurez cette valeur pour afficher le texte. Si la requête ne renvoie aucune ligne, BWF utilise la 404 de l’opération. Si le contrat ne déclare aucune 404, BWF utilise sa 500. Un échec SQL produit toujours la 500.</p>\n" ++
       "<ul>\n" ++
       "<li><code>require_*</code> extrait la valeur de <code>Some{value}</code> et interrompt l’action sur <code>None{}</code> ou <code>Fail{_}</code>.</li>\n" ++
       "<li><code>attempt_*</code> attend <code>IO(Sql.Outcome(T))</code> : conserve <code>None{}</code> et <code>[]</code> comme succès et renvoie le <code>500</code> sur <code>Fail{_}</code>.</li>\n" ++

@@ -158,10 +158,14 @@ Importez `Action.bend as Action` et déclarez la réponse une seule fois dans `A
 Dans ce bloc, `return redirect(url("/article/{slug}"))` construit la destination GET typée de la réponse 303. BWF vérifie le chemin et les paramètres dans OpenAPI. Une URL libre ne peut pas servir de destination.
 
 ```bend
+def heading(value: Gen.ArticleTitle) -> Html.Html:
+  Gen.ArticleTitle{title, _} = value
+  <h1>{title}</h1>
+
 def headline(slug: Gen.ArticleSlug) -> Action.Task<Gen.ArticlePageResponse<Accept.Html{}>>:
   do Action.Task:
-    title <- sql """SELECT title FROM articles WHERE slug = ${slug} LIMIT 1"""
-    return Gen.ArticlePage200{<h1>{title}</h1>}
+    value <- sql """SELECT title FROM articles WHERE slug = ${slug} LIMIT 1"""
+    return Gen.ArticlePage200{heading(value)}
 ```
 
 Ici, une ligne donne le titre, une absence arrête l’action avec sa 404 et un échec SQL avec sa 500. Dans un layout, renvoyez directement `Action.Task<ErrorPage.Error, Html.Html>`. La même lecture y donne un `Maybe` et une panne SQL interrompt le rendu avec `ErrorPage.Internal{}`.

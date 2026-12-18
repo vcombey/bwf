@@ -20,9 +20,10 @@ def pagination_en() -> Book.Chapter:
       "    schema: { type: integer, minimum: 0, maximum: 1000 }</code></pre>"}},
     Book.Section{"query", "Deterministic Ordering & LIMIT N+1", Html.Trusted{
       "<p>Always pair a timestamp sort with a unique tie-breaker column (<code>id DESC</code>) so rows sharing a timestamp never jump between pages:</p>\n" ++
+      "<pre><code data-language=\"bend\">filter_tag = {Gen.ArticleTags{tag} : Gen.ArticleTags}</code></pre>\n" ++
       "<pre><code data-language=\"sql\">SELECT a.slug, a.title, a.description\n" ++
       "FROM articles a\n" ++
-      "WHERE (${tag}::text = '' OR a.tags @&gt; ARRAY[${tag}::text])\n" ++
+      "WHERE (${tag}::text = '' OR a.tags @&gt; ARRAY[${filter_tag}::text])\n" ++
       "ORDER BY a.created_at DESC, a.id DESC\n" ++
       "LIMIT 11 OFFSET ${offset}::bigint</code></pre>\n" ++
       "<p>In the HTML view, render at most 10 items and show the Next link when <code>List.length(..., rows) &gt; 10n</code>.</p>\n" ++
@@ -32,7 +33,7 @@ def pagination_en() -> Book.Chapter:
       "<pre><code data-language=\"bend\">&lt;a href={url(\"/?tag={selected_tag}&amp;page={next_page}\")}\n" ++
       "   hx-boost=\"true\" hx-target=\"#article-feed\"\n" ++
       "   hx-swap=\"outerHTML\" hx-push-url=\"true\"&gt;Next&lt;/a&gt;</code></pre>\n" ++
-      "<p>If a new filter parameter is later added to the OpenAPI route, <code>bwf check</code> highlights every pagination helper that needs to propagate it.</p>"}}
+      "<p>BWF checks required parameters and their types. When you add an optional filter, test that the next page keeps it.</p>"}}
   ]}
 
 def pagination_fr() -> Book.Chapter:
@@ -52,9 +53,10 @@ def pagination_fr() -> Book.Chapter:
       "    schema: { type: integer, minimum: 0, maximum: 1000 }</code></pre>"}},
     Book.Section{"query", "Ordre déterministe et LIMIT N+1", Html.Trusted{
       "<p>Complétez toujours un tri par date avec une colonne unique (<code>id DESC</code>) pour éviter qu’un ex-æquo ne saute d’une page à l’autre :</p>\n" ++
+      "<pre><code data-language=\"bend\">filter_tag = {Gen.ArticleTags{tag} : Gen.ArticleTags}</code></pre>\n" ++
       "<pre><code data-language=\"sql\">SELECT a.slug, a.title, a.description\n" ++
       "FROM articles a\n" ++
-      "WHERE (${tag}::text = '' OR a.tags @&gt; ARRAY[${tag}::text])\n" ++
+      "WHERE (${tag}::text = '' OR a.tags @&gt; ARRAY[${filter_tag}::text])\n" ++
       "ORDER BY a.created_at DESC, a.id DESC\n" ++
       "LIMIT 11 OFFSET ${offset}::bigint</code></pre>\n" ++
       "<p>Dans la vue HTML, affichez au plus 10 cartes et n’affichez « Suivant » que si <code>List.length(..., rows) &gt; 10n</code>.</p>\n" ++
@@ -64,7 +66,7 @@ def pagination_fr() -> Book.Chapter:
       "<pre><code data-language=\"bend\">&lt;a href={url(\"/?tag={selected_tag}&amp;page={next_page}\")}\n" ++
       "   hx-boost=\"true\" hx-target=\"#article-feed\"\n" ++
       "   hx-swap=\"outerHTML\" hx-push-url=\"true\"&gt;Suivant&lt;/a&gt;</code></pre>\n" ++
-      "<p>Si vous ajoutez plus tard un nouveau filtre dans <code>openapi.yaml</code>, <code>bwf check</code> signale tous les helpers de pagination à mettre à jour.</p>"}}
+      "<p>BWF vérifie les paramètres obligatoires et leurs types. Après l’ajout d’un filtre facultatif, vérifiez que la page suivante le conserve.</p>"}}
   ]}
 
 def i18n_en() -> Book.Chapter:

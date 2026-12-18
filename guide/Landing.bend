@@ -48,13 +48,13 @@ def projection_field(+path: String, kind: String) -> Html.Html:
   <div class="projection-field"><dt data-link-source={path}>{path}</dt><dd>{kind}</dd></div>
 
 def article_query() -> Html.Html:
-  <pre tabindex="0" aria-label="Article query and surrounding Bend function"><code><span class="code-key">def</span> <span class="code-fn">load_article</span>(
-  database: <span class="code-type">String</span>,
-  +viewer: <span class="code-type">{"Maybe<&2, Sql.Id<"}</span><span class="code-string">"users"</span><span class="code-type">>></span>,
-  +address: <span class="contract-token contract-input" data-type="request" data-link="address">String</span>
-) -> <span class="code-type">{"IO(Sql.Outcome(Maybe<&2, Api.ArticleView>))"}</span>:
-  <span class="code-key">do</span> <span class="code-type">{"IO<Sql.Outcome(Maybe<&2, Api.ArticleView>)>"}</span>:
-    article &lt;- <span class="code-key">sql</span>(database) <span class="code-key">as</span> <span class="code-type">Api.ArticleView</span> <span class="code-string">"""</span>{"\n      "}<span class="code-key">SELECT</span>
+  <pre tabindex="0" aria-label="Article query and surrounding Bend function"><code><span class="code-key">def</span> <span class="code-fn">load_view</span>(
+  +viewer: <span class="code-type">{"Maybe<&2, Gen.UserId>"}</span>,
+  format: <span class="code-type">Accept.Representation</span>,
+  +address: <span class="contract-token contract-input" data-type="request" data-link="address">Gen.ArticleSlug</span>
+) -> <span class="code-type">{"Action.Task<Gen.ArticlePageResponse<format>>"}</span>:
+  <span class="code-key">do</span> <span class="code-type">Action.Task</span>:
+    view &lt;- <span class="code-key">sql</span> <span class="code-key">as</span> <span class="code-type">Gen.ArticleView</span> <span class="code-string">"""</span>{"\n      "}<span class="code-key">SELECT</span>
         a.slug <span class="code-key">AS</span> {article_alias("article.slug")},
         a.title <span class="code-key">AS</span> {article_alias("article.title")},
         a.description <span class="code-key">AS</span> {article_alias("article.description")},
@@ -74,7 +74,7 @@ def article_query() -> Html.Html:
         <span class="code-fn">COALESCE</span>(<span class="code-fn">to_char</span>(a.created_at, <span class="code-string">'Mon DD, YYYY'</span>), <span class="code-string">''</span>) <span class="code-key">AS</span> published,
         <span class="code-fn">COALESCE</span>(a.author_id = <span class="code-param">{"${viewer}"}</span>, <span class="code-literal">false</span>) <span class="code-key">AS</span> owner
       <span class="code-key">FROM</span> articles a <span class="code-key">JOIN</span> users u <span class="code-key">ON</span> u.id = a.author_id
-      <span class="code-key">WHERE</span> a.slug = <span class="contract-token" data-type="request" data-link-source="address">{"${address}"}</span>{"\n      "}<span class="code-key">LIMIT</span> <span class="code-literal">1</span>{"\n    "}<span class="code-string">"""</span>{"\n    "}<span class="code-key">return</span> article</code></pre>
+      <span class="code-key">WHERE</span> a.slug = <span class="contract-token" data-type="request" data-link-source="address">{"${address}"}</span>{"\n      "}<span class="code-key">LIMIT</span> <span class="code-literal">1</span>{"\n    "}<span class="code-string">"""</span>{"\n    "}<span class="code-fn">present</span>(format, view, viewer)</code></pre>
 
 def query_demo() -> Html.Html:
   <div class="example contract-demo sql-demo" data-feature-animation data-animation-duration="4600" data-mismatch-type="U32">
@@ -85,19 +85,19 @@ def query_demo() -> Html.Html:
     <div class="sql-projection-layout">
       <div class="contract-source">{article_query()}</div>
       <aside class="projection-record" aria-label="Selected fields of the Bend result type">
-        <p class="file-name">openapi.yaml</p>
-        <p class="projection-type"><code>Api.ArticleView</code></p>
+        <p class="file-name">Gen/Types.bend</p>
+        <p class="projection-type"><code>Gen.ArticleView</code></p>
         <dl>
-          {projection_field("article.slug", "String")}
-          {projection_field("article.title", "String")}
-          {projection_field("article.description", "String")}
-          {projection_field("article.body", "String")}
-          {projection_field("article.author.username", "String")}
+          {projection_field("article.slug", "Gen.ArticleSlug")}
+          {projection_field("article.title", "Gen.ArticleTitle")}
+          {projection_field("article.description", "Gen.ArticleDescription")}
+          {projection_field("article.body", "Gen.ArticleBody")}
+          {projection_field("article.author.username", "Gen.Username")}
           {projection_field("article.author.following", "Bool")}
         </dl>
         <div class="projection-notes">
-          <p class="projection-note projection-correct"><code>u.username</code> supplies a String. <code>EXISTS</code> supplies a Bool. Swapping their aliases fails the build.</p>
-          <p class="projection-note projection-error">Aliases swapped. <code>username</code> received a Bool. <code>following</code> received a String.</p>
+          <p class="projection-note projection-correct"><code>u.username</code> supplies <code>Gen.Username</code>. <code>EXISTS</code> supplies a Bool. Swapping their aliases fails the build.</p>
+          <p class="projection-note projection-error">Aliases swapped. <code>username</code> received a Bool. <code>following</code> received <code>Gen.Username</code>.</p>
         </div>
       </aside>
     </div>
@@ -112,7 +112,7 @@ def query_section() -> Html.Html:
           <h2 id="sql-title">Catch SQL errors at build time.</h2>
         </div>
         <div class="point-copy">
-          <p>Write arbitrary SQL queries directly in Bend. At build time, PostgreSQL checks the query against your migrated schema, and BWF checks its parameters and result columns against your Bend types.</p>
+          <p>PostgreSQL checks your SQL against the migrated schema. BWF checks parameters and results against the generated column types. It catches a body passed as a title even though both columns store text.</p>
           <a class="point-link" href={chapter_url(Api.ChapterSlugSegment{"sql-type", Unit{}})}>Read the TypedSQL guide</a>
         </div>
       </div>
@@ -129,7 +129,7 @@ def route_section() -> Html.Html:
           <h2 id="route-title">One contract to rule them all.</h2>
         </div>
         <div class="point-copy">
-          <p>BWF generates routes and Bend types from <code>openapi.yaml</code>. Each <code>NewPassword</code> carries a proof that its value satisfies both length limits. BWF also checks forms and controller responses against the contract at build time. Mark an operation with <code>x-bwf-mcp: true</code> to generate an MCP tool that calls the same controller.</p>
+          <p>Reference a database column in <code>openapi.yaml</code> and add stricter limits for a form. BWF checks field values and controller responses at build time. Each <code>NewPassword</code> carries a proof that it meets both length limits. Mark an operation with <code>x-bwf-mcp: true</code> to generate an MCP tool that calls the same controller.</p>
           <a class="point-link" href={chapter_url(Api.ChapterSlugSegment{"routage", Unit{}})}>Read the OpenAPI guide</a>
         </div>
       </div>
