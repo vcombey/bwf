@@ -34,9 +34,9 @@ def scope_types(aliases: Json.Json, root: String) -> List<&2, Json.Json>:
     case Json.Obj{xs}: imported_types(xs, root)
     case _: []
 
-def headers(+provider: String, sql_module: String) -> String:
+def headers(+provider: String, +sql_module: String) -> String:
   "import Base\nimport " ++ sql_module ++ " as Sql\nimport bend-web-framework@0.1.2.0/Text.bend as Text\n" ++
-    "import bend-web-framework@0.1.2.0/Postgres.bend as Pg\nimport bend-web-framework@0.1.2.0/Json.bend as Json" ++
+    "import " ++ Host.parent(sql_module) ++ "/Postgres.bend as Pg\nimport bend-web-framework@0.1.2.0/Json.bend as Json" ++
     Text.choose(String,String.is_empty(provider),"","\nimport " ++ provider ++ " as Gen")
 
 def context(+data: Json.Json, name: String) -> Lower.Context:

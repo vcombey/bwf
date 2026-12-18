@@ -1,4 +1,5 @@
 import Base
+import bend-web-framework@0.1.2.0/Postgres.bend as Pg
 import ./SqlDomains.bend as Domains
 import bend-web-framework@0.1.2.0/Sql.bend as Sql
 import bend-web-framework@0.1.2.0/Session.bend as Session
@@ -36,9 +37,29 @@ def check_projection(+db: String) -> IO(Unit):
     persisted <- sql(db) """SELECT EXISTS(SELECT FROM users WHERE email = ${email})"""
     verify_projection(explicit, implicit, cte, persisted)
 
-def projected(db: String) -> IO(Sql.Outcome(Unit)):
+def verify_errors(first: Result<&2, &2, Sql.DatabaseError, Sql.Integer>,
+                  second: Result<&2, &2, Sql.DatabaseError, Sql.Rows>, persisted: Sql.Outcome(Bool)) -> IO(Unit):
+  match first second persisted:
+    case Fail{Sql.UniqueViolation{}} Fail{Sql.UniqueViolation{}} Done{False{}}:
+      IO.print("PASS unique violations during execution and deferred commit are typed and rolled back")
+    case _ _ _: IO.die(Unit, 1, "Expected two unique violations and no committed rows")
+
+def check_errors(+db: String) -> IO(Unit):
+  do IO<Unit>:
+    +mail : String <- Session.random_token(16n)
+    duplicate <- sql """
+      INSERT INTO users (email, password_hash) VALUES (${mail}, 'unused'), (${mail}, 'unused')
+    """
+    delayed : Result<&1, &1, U32 & String, List<&2, Sql.Rows>> <- Pg.transaction(db, [
+      Pg.Statement{"CREATE TEMP TABLE deferred_test (v int UNIQUE DEFERRABLE INITIALLY DEFERRED) ON COMMIT DROP", []},
+      Pg.Statement{"INSERT INTO deferred_test VALUES (1), (1)", []}])
+    persisted <- sql(db) """SELECT EXISTS(SELECT FROM users WHERE email = ${mail})"""
+    verify_errors(Sql.classified(Sql.Integer, duplicate), Sql.classified(Sql.Rows, Sql.first(delayed)), persisted)
+
+def projected(+db: String) -> IO(Sql.Outcome(Unit)):
   do IO<Sql.Outcome(Unit)>:
     check_projection(db)
+    check_errors(db)
     return Done{Unit{}}
 
 def verified(result: Sql.Outcome(Unit)) -> IO(Unit):

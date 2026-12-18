@@ -59,8 +59,7 @@ def stage(scan: Module.Scan, params: Project, +dir: String, +entry: String, sour
     ("directory",Json.Str{dir}),("sqlModule",Json.Str{"./Sql.bend"}),("libs",Json.Str{libs}),("records",Json.Arr{records}),("aliases",aliases)]}
   do IO<Build>:
     Host.command("mkdir",["-p",dir])
-    Session.copy_modules(["Sql.bend"],libs ++ "/sql",dir)
-    Session.copy_modules(["Formats.bend"],libs ++ "/openapi",dir)
+    Session.copy_sql(libs,dir)
     reply : Json.Json <- Db.run("env",["DATABASE_URL=" ++ url,tool],[Json.Str{"stage"},input])
     check(reply,entry,root)
 

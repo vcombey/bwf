@@ -272,6 +272,56 @@ def array_join(items: List<&2, Maybe<&2, String>>) -> String:
 def Outcome(-R: Data) -> Data:
   Result<&2, &2, String, R>
 
+# Keep Outcome source-compatible. Only explicitly recognized diagnostics
+# acquire a category. Application errors and custom codecs can also fail.
+type DatabaseError is Data:
+  NotNullViolation{}
+  ForeignKeyViolation{}
+  UniqueViolation{}
+  CheckViolation{}
+  ExclusionViolation{}
+  SerializationFailure{}
+  DeadlockDetected{}
+  QueryCancelled{}
+  ConnectionFailure{}
+  ResultMismatch{}
+  OtherError{detail: String}
+
+type Diagnostic is Data:
+  Diagnostic{message: String, kind: DatabaseError}
+
+def lookup_error(+detail: String, codes: List<&2, Diagnostic>) -> DatabaseError:
+  match codes:
+    case Nil{}: OtherError{detail}
+    case Diagnostic{message, kind} <> more:
+      Text.choose(DatabaseError, String.eq(message, detail), kind, lookup_error(detail, more))
+
+def classify(detail: String) -> DatabaseError:
+  lookup_error(detail, [
+    Diagnostic{"SQLSTATE 23502", NotNullViolation{}},
+    Diagnostic{"SQLSTATE 23503", ForeignKeyViolation{}},
+    Diagnostic{"SQLSTATE 23505", UniqueViolation{}},
+    Diagnostic{"SQLSTATE 23514", CheckViolation{}},
+    Diagnostic{"SQLSTATE 23P01", ExclusionViolation{}},
+    Diagnostic{"SQLSTATE 40001", SerializationFailure{}},
+    Diagnostic{"SQLSTATE 40P01", DeadlockDetected{}},
+    Diagnostic{"SQLSTATE 57014", QueryCancelled{}},
+    Diagnostic{"PostgreSQL query cancelled", QueryCancelled{}},
+    Diagnostic{"PostgreSQL connection failed", ConnectionFailure{}},
+    Diagnostic{"PostgreSQL connection lost or protocol interrupted", ConnectionFailure{}},
+    Diagnostic{"PostgreSQL transaction lost", ConnectionFailure{}},
+    Diagnostic{"SQL result column count changed", ResultMismatch{}},
+    Diagnostic{"SQL row count mismatch", ResultMismatch{}},
+    Diagnostic{"SQL result column name or type changed", ResultMismatch{}},
+    Diagnostic{"Unexpected SQL NULL", ResultMismatch{}},
+    Diagnostic{"Unexpected SQL NULL array element", ResultMismatch{}},
+    Diagnostic{"Expected a one-dimensional PostgreSQL array", ResultMismatch{}}])
+
+def classified(-R: Data, result: Outcome(R)) -> Result<&2, &2, DatabaseError, R>:
+  match result:
+    case Fail{error}: Fail{classify(error)}
+    case Done{value}: Done{value}
+
 def application_query(sql: String, params: List<&2, Maybe<&2, String>>, reads: List<&2, String>, contract: Maybe<&2, Pg.Contract>) -> IO(Outcome(Rows)):
   do IO<Outcome(Rows)>:
     reply : Pg.Reply <- Pg.pool_native(11, 0, 1, "",

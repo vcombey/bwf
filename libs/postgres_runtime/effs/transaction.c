@@ -115,6 +115,31 @@ static void bwf_pq_load(void) {
   BWF_OPTIONAL_PQ(PQcancelPoll); BWF_OPTIONAL_PQ(PQcancelSocket); BWF_OPTIONAL_PQ(PQcancelFinish);
 #undef BWF_OPTIONAL_PQ
 }
+// Do not pass server messages or pointers into a cleared PGresult to Bend.
+static void bwf_sqlstate(BwfBatch* b,PGresult* result) {
+  if (b->error || !result) return;
+  const char* state=bwf_PQresultErrorField(result,'C');
+  if (!state) return;
+  static const char* const codes[]={
+    "SQLSTATE 23502","SQLSTATE 23503","SQLSTATE 23505","SQLSTATE 23514",
+    "SQLSTATE 23P01","SQLSTATE 40001","SQLSTATE 40P01","SQLSTATE 57014"
+  };
+  for (size_t i=0;i<sizeof(codes)/sizeof(codes[0]);i++) {
+    if (!strcmp(state,codes[i]+9)) { b->error=codes[i]; return; }
+  }
+}
+
+static int bwf_complete(BwfBatch* b,PGconn* conn,int commit) {
+  PGresult* r=bwf_PQexec(conn,commit ? "COMMIT" : "ROLLBACK");
+  int ok=r && bwf_PQresultStatus(r)==BWF_COMMAND_OK;
+  if (!ok) {
+    bwf_sqlstate(b,r);
+    if (!b->error) b->error="Could not finish PostgreSQL transaction";
+  }
+  if (r) bwf_PQclear(r);
+  return ok;
+}
+
 static int bwf_command(PGconn* conn,const char* sql) {
   PGresult* r=bwf_PQexec(conn,sql); int ok=r && bwf_PQresultStatus(r)==1;
   if(r) bwf_PQclear(r); return ok;
@@ -239,7 +264,10 @@ static int bwf_begin(PGconn* conn, int checked) {
 
 static int bwf_statement_ok(BwfBatch* b, BwfStatement* s) {
   int status=s->result ? bwf_PQresultStatus(s->result) : -1;
-  if (status!=BWF_COMMAND_OK && status!=BWF_TUPLES_OK) return 0;
+  if (status!=BWF_COMMAND_OK && status!=BWF_TUPLES_OK) {
+    bwf_sqlstate(b,s->result);
+    return 0;
+  }
   const char* error=s->checked ? bwf_check_result(s,s->result) : NULL;
   if (!b->error) b->error=error;
   return !error;
@@ -266,7 +294,7 @@ static void bwf_batch_call(BwfBatch* b) {
   }
   int ok=bwf_begin(conn,b->count && b->statements[0].checked);
   if (ok) ok=bwf_batch_statements(b,conn);
-  if (ok) ok=bwf_command(conn,"COMMIT");
+  if (ok) ok=bwf_complete(b,conn,1);
   if (!ok) {
     bwf_command(conn,"ROLLBACK");
     if (!b->error) b->error="PostgreSQL transaction failed";
@@ -561,6 +589,7 @@ static void bwf_plan_name(char name[32], unsigned id) {
 static void bwf_query_error(BwfBatch* b, BwfSlot* slot, PGresult* result) {
   const char* state=bwf_PQresultErrorField(result,'C');  // PG_DIAG_SQLSTATE
   if (state && (!strcmp(state,"26000") || !strcmp(state,"0A000") || !strcmp(state,"42P05"))) slot->discard=1;
+  bwf_sqlstate(b,result);
   if (!b->error) b->error="PostgreSQL statement failed";
 }
 
@@ -689,8 +718,7 @@ static void bwf_finish_call(BwfBatch* b, BwfSlot* slot) {
   }
   int commit=b->option && !slot->failed && bwf_PQtransactionStatus(slot->conn)==BWF_TX_INTRANS;
   if (b->option && !commit) b->error="PostgreSQL transaction already failed";
-  if (!bwf_command(slot->conn,commit ? "COMMIT" : "ROLLBACK")) {
-    b->error="Could not finish PostgreSQL transaction";
+  if (!bwf_complete(b,slot->conn,commit)) {
     bwf_PQfinish(slot->conn);
     slot->conn=NULL;
   }
@@ -818,8 +846,7 @@ static void bwf_pooled_batch(BwfBatch* b) {
     bwf_finish_call(b,slot);
   } else {
     int ok=bwf_batch_statements(b,slot->conn);
-    if (!bwf_command(slot->conn,ok ? "COMMIT" : "ROLLBACK")) {
-      b->error="Could not finish PostgreSQL transaction";
+    if (!bwf_complete(b,slot->conn,ok)) {
       bwf_drop_slot(slot);
     } else if (!bwf_command(slot->conn,"DISCARD ALL")) {
       bwf_drop_slot(slot);

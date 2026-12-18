@@ -26,7 +26,7 @@ def package() -> String:
 # Stage the SQL boundary together with SessionKey so the generated code and
 # application share the same Id proof even with a pinned BendHub dependency.
 def modules() -> List<&2,String>:
-  ["Session.bend","Auth.bend","Csrf.bend","Controller.bend","Contract.bend",
+  ["Server.bend","Action.bend","Session.bend","Auth.bend","Csrf.bend","Controller.bend","Contract.bend",
    "Router.bend","Mcp.bend","Layout.bend","PageRouter.bend"]
 
 def rewrite(parsed: Maybe<&2,Text.Field>, +line: String, +prefix: String, +internal: Bool) -> String:
@@ -34,7 +34,7 @@ def rewrite(parsed: Maybe<&2,Text.Field>, +line: String, +prefix: String, +inter
     case None{}: line
     case Some{Text.Field{+alias,+path}}:
       +name = Paths.basename(path)
-      +local = List.contains(~String,~String.eq,modules(),name) || List.contains(~String,~String.eq,["SessionKey.bend","Sql.bend","Formats.bend"],name)
+      +local = List.contains(~String,~String.eq,modules(),name) || List.contains(~String,~String.eq,["SessionKey.bend","Sql.bend","Formats.bend","Postgres.bend"],name)
       +library = internal && String.starts_with(path,".")
       Lex.select(String,library || (local && String.eq(path,package() ++ name)),
         _ => "import " ++ Text.choose(String,local,prefix,package()) ++ name ++ " as " ++ alias,
@@ -70,10 +70,18 @@ def session_key(rows: Json.Json, source: String, target: String) -> IO(Unit):
     case Json.Arr{[Json.Arr{[Json.Str{table}]}]}: Host.write(target ++ "/SessionKey.bend",key(table))
     case _: copy_modules(["SessionKey.bend"],source,target)
 
+def copy_sql(+libs: String, +target: String) -> IO(Unit):
+  +pg = libs ++ "/postgres_runtime"
+  do IO<Unit>:
+    copy_modules(["Formats.bend"],libs ++ "/openapi",target)
+    copy_modules(["Sql.bend"],libs ++ "/sql",target)
+    copy_modules(["Postgres.bend"],pg,target)
+    Host.command("mkdir",["-p","--",target ++ "/effs"])
+    Host.command("cp",["--",pg ++ "/effs/transaction.c",pg ++ "/effs/transaction.js",target ++ "/effs/"])
+
 def generate(rows: Json.Json, +root: String, +target: String) -> IO(Unit):
   do IO<Unit>:
     Host.command("mkdir",["--",target])
-    copy_modules(["Formats.bend"],root ++ "/libs/openapi",target)
-    copy_modules(["Sql.bend"],root ++ "/libs/sql",target)
+    copy_sql(root ++ "/libs",target)
     session_key(rows,root ++ "/src/Bwf",target)
     copy_modules(modules(),root ++ "/src/Bwf",target)
