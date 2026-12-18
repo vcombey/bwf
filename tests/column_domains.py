@@ -24,8 +24,12 @@ with TemporaryDirectory() as tmp:
     """)
     (app/"openapi.json").write_text(json.dumps({
         "openapi":"3.1.0", "info":{"title":"Domains","version":"1"}, "paths":{},
-        "components":{"schemas":{"State":{"$ref":"./Gen/Db.openapi.yaml#/components/schemas/TaskState"}}},
-        "x-bwf-models":["State"]
+        "components":{"schemas":{
+            "State":{"$ref":"./Gen/Db.openapi.yaml#/components/schemas/TaskState"},
+            "Dictionary":{"type":"object","additionalProperties":{"type":"string"}},
+            "CalendarDay":{"type":"string","format":"date","x-bwf-validate-format":True}
+        }},
+        "x-bwf-models":["State","Dictionary","CalendarDay"]
     }))
     (app/"main.bend").write_text('''import Base
 import ./Gen/Types.bend as Gen
@@ -44,13 +48,21 @@ def enum_value(result: Sql.Outcome(Gen.TaskState)) -> Bool:
     case Done{state}: String.eq(Gen.encode_TaskState(state), "in-progress")
     case _: False{}
 
+def roundtrip(value: Sql.Outcome(Gen.Dictionary)) -> Bool:
+  match value:
+    case Fail{_}: False{}
+    case Done{map}: accepted(Gen.Dictionary, Gen.read_json_Dictionary(Gen.json_Dictionary(map)))
+
 def verify(ok: Bool) -> IO(Unit):
   match ok:
     case True{}: IO.print("PASS PostgreSQL domains")
     case False{}: IO.die(Unit, 1, "Unexpected PostgreSQL domain")
 
 def main() -> IO(Unit):
-  verify(enum_value(Gen.db_cell_TaskState(Some{"in-progress"})) &&
+  verify(roundtrip(Gen.make_Dictionary([("x","a"),("y","b")])) &&
+    Bool.not(accepted(Gen.Dictionary, Gen.make_Dictionary([("x","a"),("x","b")]))) &&
+    Gen.valid_CalendarDay("2000-02-29") && Bool.not(Gen.valid_CalendarDay("1900-02-29")) &&
+    enum_value(Gen.db_cell_TaskState(Some{"in-progress"})) &&
     Bool.not(accepted(Gen.TaskState, Gen.decode_TaskState("unknown"))) &&
     Gen.valid_TaskName("é") && Bool.not(Gen.valid_TaskName("   ")) &&
     Bool.not(Gen.valid_TaskName("123456789")) &&
