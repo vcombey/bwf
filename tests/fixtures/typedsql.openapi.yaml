@@ -1,0 +1,66 @@
+openapi: 3.1.0
+info: {title: TypedSQL projections, version: '1'}
+x-bwf-models: [AccountSettings, ArticleSearch, Username, PageNumber, ArticleFavoritesCount, PublishedArticle]
+paths:
+  /favorite:
+    post:
+      operationId: favorite
+      x-bwf-response-type: Favorite
+      responses:
+        '204': {description: Saved}
+        '404': {description: Missing}
+        '500': {description: Failed}
+  /articles:
+    post:
+      operationId: publish
+      x-bwf-response-type: ArticlePublication
+      responses:
+        '201':
+          description: Published
+          content:
+            application/json: {schema: {$ref: '#/components/schemas/PublishedArticle'}}
+        '500': {description: Failed}
+    get:
+      operationId: article
+      x-bwf-response-type: ArticlePage
+      responses:
+        '200':
+          description: Article
+          content:
+            text/html: {schema: {type: string}}
+            application/json: {schema: {$ref: '#/components/schemas/PublishedArticle'}}
+        '404': {description: Missing}
+        '406': {description: Unacceptable}
+        '500': {description: Failed}
+components:
+  schemas:
+    AccountSettings:
+      type: object
+      properties:
+        username: {type: string}
+        email: {type: string}
+        bio: {type: string}
+        image: {type: string}
+      required: [username, email, bio, image]
+      additionalProperties: false
+    ArticleSearch:
+      type: object
+      properties:
+        authors: {type: array, items: {$ref: '#/components/schemas/Username'}}
+        tags: {type: array, items: {type: string}}
+        fromUnix: {type: integer, format: uint32}
+        untilUnix: {type: integer, format: uint32}
+      additionalProperties: false
+    Username: {type: string, minLength: 1}
+    PageNumber: {type: integer, minimum: 0, maximum: 99999}
+    ArticleFavoritesCount: {type: integer}
+    ArticleSlug:
+      type: string
+      minLength: 1
+      not: {type: string, enum: [., ..]}
+    PublishedArticle:
+      type: object
+      properties:
+        slug: {$ref: '#/components/schemas/ArticleSlug'}
+      required: [slug]
+      additionalProperties: false

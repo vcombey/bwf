@@ -2,7 +2,7 @@ import Base
 import bend-web-framework@0.1.2.0/Postgres.bend as Pg
 import bend-web-framework@0.1.2.0/Sql.bend as Sql
 import bend-web-framework@0.1.2.0/Session.bend as Session
-import ../examples/canonical/openapi.yaml as Api
+import ./fixtures/typedsql.openapi.yaml as Api
 
 def joined() -> IO(Result<&2, &2, String, List<&2, Sql.BwfRowPair(String, Maybe<&2, String>)>>):
   do IO<Result<&2, &2, String, List<&2, Sql.BwfRowPair(String, Maybe<&2, String>)>>>:
@@ -68,10 +68,15 @@ def projected_article(db: String, tags: List<&2, Maybe<&2, String>>) -> IO(Sql.O
     """
     return article
 
+def verify_array_error(valid: Bool) -> IO(Unit):
+  match valid:
+    case True{}: IO.print("PASS TypedSQL projects nested records, reorders columns and rejects unexpected NULL elements")
+    case False{}: IO.die(Unit, 1, "Unexpected array decoder failure")
+
 def verify_projection(good: Sql.Outcome(ProjectedArticle), bad: Sql.Outcome(ProjectedArticle)) -> IO(Unit):
   match good bad:
-    case Done{ProjectedArticle{"Bend", ProjectedAuthor{"Alice", None{}, ["sql"]}}} Fail{"Unexpected SQL NULL array element"}:
-      IO.print("PASS TypedSQL projects nested records, reorders columns and rejects unexpected NULL elements")
+    case Done{ProjectedArticle{"Bend", ProjectedAuthor{"Alice", None{}, ["sql"]}}} Fail{detail}:
+      verify_array_error(String.eq(detail, "Unexpected SQL NULL array element"))
     case _ _: IO.die(Unit, 1, "Unexpected nested TypedSQL projection")
 
 def verify_rollback_error(ok: Bool) -> IO(Unit):

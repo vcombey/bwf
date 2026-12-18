@@ -3,7 +3,7 @@ import bend-web-framework@0.1.2.0/Accept.bend as Accept
 import bend-web-framework@0.1.2.0/Action.bend as Action
 import bend-web-framework@0.1.2.0/ErrorPage.bend as ErrorPage
 import bend-web-framework@0.1.2.0/Sql.bend as Sql
-import ../examples/canonical/openapi.yaml as Api
+import ./fixtures/typedsql.openapi.yaml as Api
 
 def task_value(db: String, number: String) -> Action.Task<ErrorPage.Error, Maybe<&2, String>>:
   do Action.Task<ErrorPage.Error, Maybe<&2, String>>:
