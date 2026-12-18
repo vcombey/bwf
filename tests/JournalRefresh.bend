@@ -8,8 +8,8 @@ import bend-web-framework@0.1.2.0/Sql.bend as Sql
 
 def article(author: Gen.UserId, tag: String) -> Gen.Article:
   Gen.Article{Sql.Id{"00000000-0000-0000-0000-000000000000", Unit{}}, author, Gen.ArticleTitle{"Title", Unit{}}, Gen.ArticleBody{"Body", Unit{}},
-    Gen.ArticleCreatedAt{Sql.Timestamp{"2026-01-01"}},
-    Gen.ArticleSlug{"post", Unit{}}, Gen.ArticleDescription{"", Unit{}}, [Some{Gen.ArticleTags{tag}}], Gen.ArticleUpdatedAt{Sql.Timestamp{"2026-01-02"}}}
+    Gen.ArticleCreatedAt{Sql.Timestamp{"2026-01-01 00:00:00+00"}},
+    Gen.ArticleSlug{"post", Unit{}}, Gen.ArticleDescription{"", Unit{}}, [Some{Gen.ArticleTags{tag}}], Gen.ArticleUpdatedAt{Sql.Timestamp{"2026-01-02 00:00:00+00"}}}
 
 def watches_follows(filter: Refresh.Filter) -> Bool:
   Refresh.Filter{tables, _} = filter
