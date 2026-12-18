@@ -110,6 +110,20 @@ compiler inspects PostgreSQL's analyzed query tree and catalog constraints for
 nullability and cardinality. Unknown row-producing shapes use lists and nullable
 fields. Unsupported PostgreSQL OIDs stop generation.
 
+For writes, `bwf check` rejects a known nullable expression assigned to a
+validated `NOT NULL` column. For example, given `name: Maybe<&2, Gen.Username>`,
+`UPDATE users SET username = ${name}` fails during the build. To keep the
+current name when the parameter is absent, use
+`UPDATE users SET username = COALESCE(${name}, username)`.
+
+The check follows casts, `NULLIF`, the result branches of `CASE` (including
+an omitted `ELSE`), multi-row `VALUES`, simple projections and nonrecursive
+CTEs. An outer join can introduce nulls even for a required source column.
+A direct `WHERE column IS NOT NULL` guard narrows that column, including
+inside an `AND`. The analysis does not prove arbitrary predicates. It leaves
+unknown results such as custom functions and set operations to PostgreSQL.
+The database still enforces the constraint on every write.
+
 PostgreSQL deparses the statement with projections expanded. The compiler
 describes that SQL again with the original parameter OIDs and checks the result
 contract before embedding it in the executable.
