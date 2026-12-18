@@ -39,7 +39,8 @@ def raw_backend(rows: Sql.Outcome(Sql.Rows)) -> Sql.Outcome(Sql.Integer):
 
 def rolled_back(write: Sql.Outcome(Sql.Rows), lookup: Sql.Outcome(Maybe<&2, Sql.Id<"users">>)) -> Sql.Outcome(Unit):
   match write lookup:
-    case Fail{"SQL result column name or type changed"} Done{None{}}: Done{Unit{}}
+    case Fail{+message} Done{None{}}:
+      Text.choose(Sql.Outcome(Unit), String.eq(message, "SQL result column name or type changed"), Done{Unit{}}, Fail{message})
     case _ _: Fail{"Pooled write escaped its failed result contract"}
 
 def check_rollback(db: String) -> IO(Sql.Outcome(Unit)):
@@ -73,8 +74,9 @@ def pooled_queries(+db: String) -> IO(Sql.Outcome(Unit)):
 
 def verify_pool(result: Sql.Outcome(Unit), closed: Sql.Outcome(Sql.Integer)) -> IO(Unit):
   match result closed:
-    case Done{_} Fail{"SQL requires an open application database pool"}:
-      IO.print("PASS implicit SQL reuses the PostgreSQL backend and releases the application pool")
+    case Done{_} Fail{+message}:
+      Text.choose(IO(Unit), String.eq(message, "SQL requires an open application database pool"),
+        IO.print("PASS implicit SQL reuses the PostgreSQL backend and releases the application pool"), IO.die(Unit, 1, message))
     case Fail{error} _: IO.die(Unit, 1, error)
     case _ _: IO.die(Unit, 1, "Implicit SQL unexpectedly found a pool after close")
 
