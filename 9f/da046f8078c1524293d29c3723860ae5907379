@@ -1,0 +1,23 @@
+tests/TypedSql.bend
+  s_a25b367fce6d4a::t_a69009fe97e4a3 5,71-75,78-79
+tests/TypedSqlTasks.bend
+  s_a25b367fce6d4a::t_3bab290ea95112 6
+tests/fixtures/typedsql.openapi.yaml
+  s_a25b367fce6d4a::t_3ddab7231118ea 1-66
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "9fda046f8078c1524293d29c3723860ae5907379",
+  "prompts": {},
+  "sessions": {
+    "s_a25b367fce6d4a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28976-554e-7013-bbef-0ca1c48838c7",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "vcombey <vincent.combey@gmail.com>"
+    }
+  }
+}
