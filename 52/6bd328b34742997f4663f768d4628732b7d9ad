@@ -1,0 +1,19 @@
+scripts/OpenApi/Contract.bend
+  s_4195d2aeb57417::t_8f19336f13f2d4 96
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "526bd328b34742997f4663f768d4628732b7d9ad",
+  "prompts": {},
+  "sessions": {
+    "s_4195d2aeb57417": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28b5e-1dcd-7541-a731-18e4c8cb719b",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "vcombey <vincent.combey@gmail.com>"
+    }
+  }
+}
