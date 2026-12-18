@@ -1,0 +1,25 @@
+src/Bwf/Auth.bend
+  s_a25b367fce6d4a::t_4ca249304e2a14 44,49,52,57-58
+src/Bwf/Session.bend
+  s_a25b367fce6d4a::t_31882290388ae2 11-16,18,32-50,55,57,62-63,66-70,75,79,97,118,126
+tests/SqlDomains.bend
+  s_a25b367fce6d4a::t_469775f97c9d32 57-58
+tests/session_identity.py
+  s_a25b367fce6d4a::t_8ca421f1924346 42,55-59
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "efe19e92ada36a213eee9b2aab32d2229aeddbf5",
+  "prompts": {},
+  "sessions": {
+    "s_a25b367fce6d4a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28976-554e-7013-bbef-0ca1c48838c7",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "vcombey <vincent.combey@gmail.com>"
+    }
+  }
+}
