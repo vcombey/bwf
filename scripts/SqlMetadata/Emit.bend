@@ -143,20 +143,37 @@ def row_callback(+suffix: String, arguments: String) -> String:
     case SNil{}: "rows_" ++ suffix
     case _: "rows => rows_" ++ suffix ++ "(" ++ arguments ++ "rows)"
 
-def statement(+session: Bool, +suffix: String, parameters: String, arguments: String, +value: String,
-              args: List<&2, String>, values: String, sql: String, shape: String) -> String:
-  +request = "Sql.Statement{Pg.Request{Pg.Statement{" ++ sql ++ ", [" ++ values ++ "]}, Some{" ++ shape ++ "}}, " ++
-    row_callback(suffix, arguments) ++ "}"
-  "\ndef query_" ++ suffix ++ "(" ++ statement_args(parameters, args) ++ ") -> Sql." ++
-  Text.choose(String, session, "Session", "Statement") ++ "<" ++ value ++ ">:\n  " ++
-  Text.choose(String, session, "Sql.execute(" ++ value ++ ", " ++ request ++ ")", request) ++ "\n"
-
-def action(+execution: Execution, suffix: String, parameters: String, arguments: String,
-           value: String, result: String, args: List<&2, String>, values: String, sql: String, shape: String) -> String:
+# Each mutation uses the same decoder as an explicit Sql.Session. A failed
+# projection must still be able to roll back RETURNING and modifying CTEs.
+def transactional(execution: Execution, +value: String, request: String) -> String:
   match execution:
-    case Application{}: database(True{}, suffix, parameters, arguments, result, args, values, sql, shape)
-    case Database{}: database(False{}, suffix, parameters, arguments, result, args, values, sql, shape)
-    case _: statement(in_session(execution), suffix, parameters, arguments, value, args, values, sql, shape)
+    case Application{}: "Sql.application_transaction(" ++ value ++ ", Sql.execute(" ++ value ++ ", " ++ request ++ "))"
+    case Database{}: "Sql.with_pool(" ++ value ++ ", database, 1, +pool => Sql.run(" ++ value ++ ", pool, " ++ request ++ "))"
+    case Session{}: "Sql.execute(" ++ value ++ ", " ++ request ++ ")"
+    case Statement{}: request
+
+def signature(execution: Execution, value: String) -> String:
+  match execution:
+    case Session{}: "Sql.Session<" ++ value ++ ">"
+    case Statement{}: "Sql.Statement<" ++ value ++ ">"
+    case _: "IO(" ++ Decode.outcome(value) ++ ")"
+
+def explicit_database(execution: Execution) -> Bool:
+  match execution:
+    case Database{}: True{}
+    case _: False{}
+
+def action(execution: Execution, writes: Bool, +suffix: String, parameters: String, arguments: String,
+           +value: String, result: String, +args: List<&2, String>, values: String, sql: String, shape: String) -> String:
+  match execution writes:
+    case Application{} False{}: database(True{}, suffix, parameters, arguments, result, args, values, sql, shape)
+    case Database{} False{}: database(False{}, suffix, parameters, arguments, result, args, values, sql, shape)
+    case +mode _:
+      request = "Sql.Statement{Pg.Request{Pg.Statement{" ++ sql ++ ", [" ++ values ++ "]}, Some{" ++ shape ++ "}}, " ++
+        row_callback(suffix, arguments) ++ "}"
+      fields = Text.choose(List<&2, String>, explicit_database(mode), "database: String" <> args, args)
+      "\ndef query_" ++ suffix ++ "(" ++ statement_args(parameters, fields) ++ ") -> " ++ signature(mode, value) ++ ":\n  " ++
+        transactional(mode, value, request) ++ "\n"
 
 type Code is Data:
   Code{source: String, kind: String, optional_row: String}
@@ -168,7 +185,7 @@ def optional_row(mode: Mode, fields: Bool, row: String) -> String:
     case Optional{} True{}: row
     case _ _: ""
 
-def generated(+suffix: String, +execution: Execution, +mode: Mode, affected: Bool, sql: String, +value: String,
+def generated(+suffix: String, +execution: Execution, writes: Bool, +mode: Mode, affected: Bool, sql: String, +value: String,
               layout: Selection, call: Encode.Arguments, columns: Decode.Columns) -> Code:
   Selection{+row, +parameters, +arguments, decoded} = layout
   Encode.Arguments{oids, args, values, types, named, encoders} = call
@@ -181,19 +198,19 @@ def generated(+suffix: String, +execution: Execution, +mode: Mode, affected: Boo
     collect(fields, mode, suffix, row, parameters, arguments, value, result) ++
     "def rows_" ++ suffix ++ "(" ++ parameters ++ "rows: Sql.Rows) -> " ++ result ++ ":\n" ++
     row_body(fields, mode, suffix, row, arguments, result) ++
-    action(execution, suffix, parameters, arguments, value, result, args, String.join(values, ", "), Codecs.literal(sql), shape)
+    action(execution, writes, suffix, parameters, arguments, value, result, args, String.join(values, ", "), Codecs.literal(sql), shape)
   Code{source,value,optional_row(mode,fields,row)}
 
-def emit_columns(suffix: String, execution: Execution, +mode: Mode, affected: Bool, sql: String,
+def emit_columns(suffix: String, execution: Execution, writes: Bool, +mode: Mode, affected: Bool, sql: String,
                  order: Maybe<&2, List<&2, U32>>, call: Encode.Arguments, +columns: Decode.Columns) -> Code:
   Decode.Columns{+kinds, _, values, _, _, _} = columns
   +layout = select_row(order, kinds, values)
-  generated(suffix, execution, mode, affected, sql,
+  generated(suffix, execution, writes, mode, affected, sql,
     row_value(Bool.not(List.is_empty(&2, String, kinds)), mode, row_kind(layout)),
     layout, call, columns)
 
-def emit(+suffix: String, execution: Execution, mode: Mode, +affected: Bool, sql: String,
+def emit(+suffix: String, execution: Execution, writes: Bool, mode: Mode, +affected: Bool, sql: String,
          order: Maybe<&2, List<&2, U32>>, parameters: List<&2, Encode.Parameter>,
          columns: List<&2, Decode.Column>) -> Code:
-  emit_columns(suffix, execution, mode, affected, sql, order, Encode.encode(parameters, suffix, 0),
+  emit_columns(suffix, execution, writes, mode, affected, sql, order, Encode.encode(parameters, suffix, 0),
     Decode.columns(columns, suffix, 0, Bool.not(affected)))

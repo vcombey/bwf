@@ -346,7 +346,7 @@ def read_cardinality(source: Maybe<&2, Scope>, relation: Tree.Tree, recurse: Sco
     case None{}: Text.choose(String, Nat.is_eq(List.length(&2, Tree.Tree, Tree.child(relation, "values_lists")), 1n), "one", "many")
 
 type Facts is Data:
-  Facts{mode: String, nullable: List<&2, Bool>, keys: List<&2, Text.Field>, command: String}
+  Facts{mode: String, nullable: List<&2, Bool>, keys: List<&2, Text.Field>, command: String, modifying_cte: Bool}
 
 def columns(count: Nat, +current: Scope, +catalog: Catalog.Catalog, +index: U32) -> List<&2, Bool>:
   match count:
@@ -359,7 +359,8 @@ def inference(+catalog: Catalog.Catalog, +tree: Tree.Tree, +count: Nat) -> Facts
   nullability = Lex.select(List<&2, Bool>,
     Nat.is_eq(List.length(&2, Tree.Tree, Tree.targets(tree)), count),
     _ => columns(count, current, catalog, 1), _ => List.replicate(Bool, count, True{}))
-  Facts{cardinality(catalog, current), nullability, Keys.infer(catalog, tree), Tree.string(tree, "commandType")}
+  Facts{cardinality(catalog, current), nullability, Keys.infer(catalog, tree), Tree.string(tree, "commandType"),
+    Tree.member(tree, "hasModifyingCTE", "true")}
 
 def identities(bindings: Doc.Fields) -> List<&2, Text.Field>:
   match bindings:

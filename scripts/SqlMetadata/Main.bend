@@ -234,7 +234,7 @@ def encode_nullable(items: List<&2, Bool>) -> List<&2, Json.Json>:
     case value <> tail: Json.Boolean{value} <> encode_nullable(tail)
 
 def encode_facts(facts: Infer.Facts) -> Json.Json:
-  Infer.Facts{mode, nullable, keys, command} = facts
+  Infer.Facts{mode, nullable, keys, command, _} = facts
   Json.Obj{[("cardinality", Json.Str{mode}), ("nullable", Json.Arr{encode_nullable(nullable)}),
     ("parameterKeys", Json.Obj{encode_keys(keys)}), ("command", Json.Str{command})]}
 
@@ -273,7 +273,7 @@ def analyze(version_ok: Bool, types: Result<&2, &2, String, List<&2, U32>>, sql:
         Compile.proceed(Analyzed, Json.Json, parsed, doc => analysis_report(doc, size))
 
 type Shape is Data:
-  Shape{mode: Emit.Mode, affected: Bool, nullable: List<&2, Bool>, keys: List<&2, Text.Field>}
+  Shape{mode: Emit.Mode, writes: Bool, affected: Bool, nullable: List<&2, Bool>, keys: List<&2, Text.Field>}
 
 def mutation(+command: String) -> Bool:
   List.contains(~String, ~String.eq, ["2", "3", "4", "5"], command)
@@ -287,7 +287,7 @@ def BuildResult() -> Type:
 def finish_build(build: Lower.Build, sql: String, prepared: Pg.Description, shape: Shape) -> IO(BuildResult):
   Lower.Build{suffix, execution, _, hints, +record, +shared} = build
   (types, +fields) = prepared
-  Shape{mode, +affected, nullability, keys} = shape
+  Shape{mode, writes, +affected, nullability, keys} = shape
   Compile.proceed(Maybe<&2, List<&2, U32>>, Emit.Code, Compile.order(record, fields), order =>
     do IO<BuildResult>:
       binds : Compile.ResultOf(List<&2, Encode.Parameter>) <- Compile.inputs(types, hints, 0, keys, shared)
@@ -296,7 +296,7 @@ def finish_build(build: Lower.Build, sql: String, prepared: Pg.Description, shap
           results : Compile.ResultOf(List<&2, Decode.Column>) <- Compile.outputs(change_projection(affected, fields),
             Text.choose(List<&2, Bool>, affected, [False{}], nullability), Compile.conversions(record),Doc.get(shared,"bindings"))
           Compile.proceed(List<&2, Decode.Column>, Emit.Code, results, columns =>
-            do IO<BuildResult>: return Done{Emit.emit(suffix, execution, Text.choose(Emit.Mode, affected, Emit.One{}, mode),
+            do IO<BuildResult>: return Done{Emit.emit(suffix, execution, writes, Text.choose(Emit.Mode, affected, Emit.One{}, mode),
               affected, sql, order, args, columns)})))
 
 def canonical(same: Bool, build: Lower.Build, sql: String, +after: Pg.Description, facts: Infer.Facts) -> IO(BuildResult):
@@ -306,8 +306,9 @@ def canonical(same: Bool, build: Lower.Build, sql: String, +after: Pg.Descriptio
         return Fail{(2, "Expanding the SQL changed its parameter or result contract")}
     case True{}:
       (_, fields) = after
-      Infer.Facts{mode, nullable, keys, command} = facts
-      finish_build(build, sql, after, Shape{Emit.parse_mode(mode), List.is_empty(&2, Pg.Column, fields) && mutation(command), nullable, keys})
+      Infer.Facts{mode, nullable, keys, +command, modifying_cte} = facts
+      finish_build(build, sql, after, Shape{Emit.parse_mode(mode), mutation(command) || modifying_cte,
+        List.is_empty(&2, Pg.Column, fields) && mutation(command), nullable, keys})
 
 def expanded(parsed: Analyzed, +build: Lower.Build, +before: Pg.Description) -> IO(BuildResult):
   Analyzed{+statement, tree} = parsed
@@ -325,7 +326,7 @@ def expanded(parsed: Analyzed, +build: Lower.Build, +before: Pg.Description) -> 
 
 def analyze_build(constraints: Bool, old_version: Bool, +project: Lower.Build, +sql: String, +prepared: Pg.Description) -> IO(BuildResult):
   match constraints old_version:
-    case True{} _: finish_build(project, sql, prepared, Shape{Emit.Many{}, False{}, [], []})
+    case True{} _: finish_build(project, sql, prepared, Shape{Emit.Many{}, False{}, False{}, [], []})
     case False{} True{}:
       do IO<BuildResult>:
         return Fail{(2, "TypedSQL builds require PostgreSQL 14 or later")}
