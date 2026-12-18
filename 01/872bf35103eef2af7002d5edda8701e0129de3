@@ -1,0 +1,29 @@
+libs/postgres_runtime/effs/transaction.c
+  s_a25b367fce6d4a::t_e8163fc5bef7d9 118-142,267-270,297,592,721,849
+libs/sql/Sql.bend
+  s_a25b367fce6d4a::t_431efbe27f92be 275-324
+scripts/SqlMetadata/Stage.bend
+  s_a25b367fce6d4a::t_e5d1447b1e8c16 37,39
+scripts/Stage/Session.bend
+  s_a25b367fce6d4a::t_c5925753ed2a75 29,37,73-81,85
+tests/IhpSql/Query.bend
+  s_a25b367fce6d4a::t_ada6196819d877 62
+tests/TypedSqlAtomic.bend
+  s_a25b367fce6d4a::t_580698c5fb7fef 2,40-59,62
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "01872bf35103eef2af7002d5edda8701e0129de3",
+  "prompts": {},
+  "sessions": {
+    "s_a25b367fce6d4a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28976-554e-7013-bbef-0ca1c48838c7",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "vcombey <vincent.combey@gmail.com>"
+    }
+  }
+}
