@@ -1,6 +1,7 @@
 import Base
 import ./Catalog.bend as Catalog
 import ./Keys.bend as Keys
+import ./Infer.bend as Infer
 import ./QueryCompile.bend as Compile
 import ./Tree.bend as Tree
 import ../Tooling/Syntax.bend as Lex
@@ -20,18 +21,53 @@ def optional_parameters(items: List<&2, Compile.Hint>, +index: U32) -> List<&2, 
       +tail = optional_parameters(rest, U32.add(index, 1))
       Text.choose(List<&2, String>, optional, U32.show(index) <> tail, tail)
 
-def classify(params: List<&2, String>, +value: Tree.Tree, kind: String) -> Nullability:
+type Context is Data:
+  Context{params: List<&2, String>, catalog: Catalog.Catalog, scope: Infer.Scope}
+
+# A single non-null alternative suffices for COALESCE. For CASE every
+# result must be safe, including PostgreSQL's implicit ELSE NULL.
+def combine(coalesce: Bool, left: Nullability, right: Nullability) -> Nullability:
+  match coalesce left right:
+    case True{} Required{} _: Required{}
+    case True{} _ Required{}: Required{}
+    case True{} Nullable{reason} Nullable{_}: Nullable{reason}
+    case False{} Nullable{reason} _: Nullable{reason}
+    case False{} _ Nullable{reason}: Nullable{reason}
+    case False{} Required{} Required{}: Required{}
+    case _ _ _: Unknown{}
+
+@unsafe
+def choices(+ctx: Context, items: List<&2, Tree.Tree>, +coalesce: Bool) -> Nullability:
+  match items:
+    case Nil{}: Text.choose(Nullability, coalesce, Nullable{"NULL"}, Required{})
+    case head <> rest: combine(coalesce, expression(ctx, head), choices(ctx, rest, coalesce))
+
+@unsafe
+def classify(+ctx: Context, +value: Tree.Tree, kind: String) -> Nullability:
+  Context{params, catalog, scope} = ctx
   match kind:
     case "CONST": Text.choose(Nullability, Tree.member(value, "constisnull", "true"), Nullable{"NULL"}, Required{})
     case "PARAM":
       +id = Tree.string(value, "paramid")
       Text.choose(Nullability, Tree.member(value, "paramkind", "0") && Catalog.includes(params, id),
         Nullable{"Maybe parameter $" ++ id}, Required{})
-    case _: Unknown{}
+    case "NULLIFEXPR": Nullable{"nullable NULLIF result"}
+    case "COALESCEEXPR": choices(ctx, Tree.child(value, "args"), True{})
+    case "CASEEXPR":
+      choices(ctx, Tree.field(value, "defresult") <> Keys.branches(Tree.child(value, "args")), False{})
+    case "COERCEVIAIO": expression(ctx, Tree.field(value, "arg"))
+    case "ARRAYCOERCEEXPR": expression(ctx, Tree.field(value, "arg"))
+    case "COERCETODOMAIN": expression(ctx, Tree.field(value, "arg"))
+    case "FUNCEXPR":
+      Lex.select(Nullability, Tree.member(value, "funcformat", "1") || Tree.member(value, "funcformat", "2"),
+        _ => expression(ctx, Tree.at(Tree.child(value, "args"), "1")), _ => Unknown{})
+    case _:
+      Text.choose(Nullability, Infer.nonnull(catalog, Infer.Expression{scope, value}), Required{}, Unknown{})
 
-def expression(params: List<&2, String>, raw: Tree.Tree) -> Nullability:
+@unsafe
+def expression(ctx: Context, raw: Tree.Tree) -> Nullability:
   +value = Tree.without_relabel(raw)
-  classify(params, value, Tree.kind(value))
+  classify(ctx, value, Tree.kind(value))
 
 def problem(value: Nullability, relation: Tree.Tree, target: Tree.Tree) -> Maybe<&2, String>:
   match value:
@@ -40,21 +76,22 @@ def problem(value: Nullability, relation: Tree.Tree, target: Tree.Tree) -> Maybe
       Some{"Cannot assign " ++ reason ++ " to NOT NULL column " ++ name ++ ". Supply a non-null value or use COALESCE."}
     case _: None{}
 
-def targets(+catalog: Catalog.Catalog, +params: List<&2, String>, +relation: Tree.Tree,
+def targets(+ctx: Context, +relation: Tree.Tree,
             items: List<&2, Tree.Tree>) -> Maybe<&2, String>:
+  Context{_, catalog, _} = ctx
   match items:
     case Nil{}: None{}
     case +target <> rest:
       issue = Lex.select(Maybe<&2, String>, Catalog.required_column(catalog, relation, Tree.string(target, "resno")),
-        _ => problem(expression(params, Tree.field(target, "expr")), relation, target), _ => None{})
-      Maybe.or(&2, String, issue, targets(catalog, params, relation, rest))
+        _ => problem(expression(ctx, Tree.field(target, "expr")), relation, target), _ => None{})
+      Maybe.or(&2, String, issue, targets(ctx, relation, rest))
 
 # Data-modifying CTEs have their own range tables and resultRelation.
 @unsafe
 def check(+params: List<&2, String>, +catalog: Catalog.Catalog, +query: Tree.Tree) -> Maybe<&2, String>:
   +relation = Tree.at(Tree.child(query, "rtable"), Tree.string(query, "resultRelation"))
   issue = Lex.select(Maybe<&2, String>, Catalog.includes(["2", "3", "5"], Tree.string(query, "commandType")),
-    _ => targets(catalog, params, relation, Keys.write_targets(query)), _ => None{})
+    _ => targets(Context{params, catalog, Infer.Scope{query, []}}, relation, Keys.write_targets(query)), _ => None{})
   Maybe.or(&2, String, issue, ctes(params, catalog, Tree.child(query, "cteList")))
 
 @unsafe

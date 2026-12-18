@@ -1,6 +1,6 @@
 import Base
 
-def check(db: String, value: Maybe<&2, String>, required: String) -> IO(Unit):
+def check(db: String, +value: Maybe<&2, String>, required: String) -> IO(Unit):
   do IO<Unit>:
     result <- sql(db) """
       QUERY
