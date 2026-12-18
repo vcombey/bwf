@@ -1,0 +1,31 @@
+scripts/SqlMetadata/Infer.bend
+  s_a25b367fce6d4a::t_13b36dfd07308e 374-380,384-386,388,396,399
+scripts/SqlMetadata/Keys.bend
+  s_a25b367fce6d4a::t_59336bffd9f5a0 129-132,135
+scripts/SqlMetadata/Main.bend
+  s_a25b367fce6d4a::t_65f61194cbb284 6,314,318-319
+scripts/SqlMetadata/Writes.bend
+  s_a25b367fce6d4a::t_7b8ea3510d6ecc 1-65
+tests/TypedSqlChecks/Main.bend
+  s_a25b367fce6d4a::t_a5e9090c21ccf4 21-27,35
+tests/TypedSqlChecks/Write.bend.in
+  s_a25b367fce6d4a::t_1687cfc37a7164 1-8
+tests/TypedSqlChecks/diagnostics.jsonl
+  s_a25b367fce6d4a::t_b942b2bfa8833e 11-16
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "bb11db3dba4a3849e445fdd0c354b8975c26bd79",
+  "prompts": {},
+  "sessions": {
+    "s_a25b367fce6d4a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28976-554e-7013-bbef-0ca1c48838c7",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "vcombey <vincent.combey@gmail.com>"
+    }
+  }
+}
