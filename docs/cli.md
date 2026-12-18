@@ -11,13 +11,13 @@ bwf --version
 ```
 
 Without Homebrew, download the installer from the
-[CLI release](https://github.com/vcombey/bwf/releases/tag/cli-v0.1.10.0)
+[CLI release](https://github.com/vcombey/bwf/releases/tag/cli-v0.1.10.1)
 into a fresh directory. Review it before running it.
 
 ```sh
-curl -fL https://github.com/vcombey/bwf/releases/download/cli-v0.1.10.0/install -o install
+curl -fL https://github.com/vcombey/bwf/releases/download/cli-v0.1.10.1/install -o install
 less install
-sh install 0.1.10.0
+sh install 0.1.10.1
 export PATH="$HOME/.local/bin:$PATH"
 bwf --version
 ```
@@ -110,12 +110,12 @@ A global update leaves project pins unchanged.
 | `bwf migrate-project` | Preview legacy starter imports and the version pin |
 | `bwf migrate-project --apply` | Apply the previewed import and marker changes |
 | `bwf upgrade` | Preview the latest CLI release if it belongs to the same major and minor series |
-| `bwf upgrade 0.1.10.0 --apply` | Install that version if missing and update project imports and pin |
+| `bwf upgrade 0.1.10.1 --apply` | Install that version if missing and update project imports and pin |
 | `bwf self-update` | Install the latest released launcher for a script installation |
 
-CLI versions 0.1.3.0 through 0.1.10.0 use the published `bend-web-framework@0.1.2.0` library.
+CLI versions 0.1.3.0 through 0.1.10.1 use the published `bend-web-framework@0.1.2.0` library.
 
-Version 0.1.10.0 checks nullable writes and column identities during compilation.
+Version 0.1.10.1 checks nullable writes and column identities during compilation.
 TypedSQL decodes mutations before commit. When upgrading, run `bwf check`
 and review [SQL constructors and session types](design.md#column-identity-and-value-domains).
 The [OpenAPI format checks and response status restrictions](openapi-compatibility.md#opt-in-checks)
@@ -139,7 +139,7 @@ the OpenAPI path template, for example `Contract.To{url("/article/{slug}")}`.
 Version 0.1.5.0 generates a single `Gen.bend` for OpenAPI and database types.
 Version 0.1.4.0 supports `U32` and optional `U32` parameters for PostgreSQL `bigint`.
 Update the launcher before upgrading a project. If an older launcher wrote
-`@0.1.3.0` imports, run `bwf upgrade 0.1.10.0 --apply` with the new launcher
+`@0.1.3.0` imports, run `bwf upgrade 0.1.10.1 --apply` with the new launcher
 to align them.
 
 ## Local databases and fixtures
@@ -191,7 +191,7 @@ bwf dev
 
 The migration updates the project marker and recognized starter imports.
 It preserves your local aliases. The examples below use the aliases from
-a new site with BWF 0.1.10.0.
+a new site with BWF 0.1.10.1.
 
 | File | Current syntax |
 | --- | --- |
