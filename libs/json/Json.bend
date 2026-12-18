@@ -68,9 +68,6 @@ def rendered(result: Render) -> Result<&2,&2,String,String>:
     case Rendered{text}: Done{text}
     case Remainder{_,_}: Fail{"JSON nesting limit"}
 
-def render(value: Json) -> Result<&2, &2, String, String>:
-  rendered(collect(100000n,[Value{value}],[]))
-
 def get(fields: List<&2, Sigma<&2, &2, String, _ => Json>>, +name: String) -> Maybe<&2, Json>:
   match fields:
     case Nil{}: None{}
@@ -191,6 +188,25 @@ def number_valid(s: String, +state: U32) -> Bool:
   match s:
     case SNil{}: U32.is_eq(state, 2) || U32.is_eq(state, 3) || U32.is_eq(state, 5) || U32.is_eq(state, 8)
     case SCon{c, rest}: number_valid(rest, number_step(state, c))
+
+# Number is public, so hand-built trees must obey the same grammar as parse.
+# Walk only JSON nodes, without allocating escaped keys or output chunks.
+def valid_numbers(fuel: Nat, pending: List<&2, Json>) -> Bool:
+  match fuel pending:
+    case _ Nil{}: True{}
+    case 0n _: False{}
+    case 1n+n Number{value} <> tail: number_valid(value, 0) && valid_numbers(n, tail)
+    case 1n+n Arr{xs} <> tail: valid_numbers(n, List.append(&2, Json, xs, tail))
+    case 1n+n Obj{(_, value) <> rest} <> tail: valid_numbers(n, value <> Obj{rest} <> tail)
+    case 1n+n _ <> tail: valid_numbers(n, tail)
+
+def render_checked(value: Json, valid: Bool) -> Result<&2, &2, String, String>:
+  match valid:
+    case True{}: rendered(collect(100000n,[Value{value}],[]))
+    case False{}: Fail{"Invalid JSON number or oversized tree"}
+
+def render(+value: Json) -> Result<&2, &2, String, String>:
+  render_checked(value, valid_numbers(100000n, [value]))
 
 def atom(+s: String) -> Result<&2, &2, String, Json>:
   Text.choose(Result<&2, &2, String, Json>, String.eq(s, "null"), Done{Null{}},
