@@ -125,6 +125,10 @@ def conversions(record: Maybe<&2, Record>) -> List<&2, Text.Field>:
     case Some{Record{_, _, fields}}: fields
     case None{}: []
 
+# Lower maps this diagnostic back to the original interpolation.
+def maybe_assignment() -> String:
+  "Maybe parameter $"
+
 type Hint is Data:
   Hint{array: Bool, nullable: Bool, nullable_items: Bool, nominal: Bool, u32: Bool, member: String}
 

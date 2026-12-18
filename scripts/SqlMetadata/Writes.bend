@@ -100,7 +100,7 @@ def classify(+ctx: Context, +value: Tree.Tree, kind: String) -> Nullability:
     case "PARAM":
       +id = Tree.string(value, "paramid")
       Text.choose(Nullability, Tree.member(value, "paramkind", "0") && Catalog.includes(params, id),
-        Nullable{"Maybe parameter $" ++ id}, Required{})
+        Nullable{Compile.maybe_assignment() ++ id}, Required{})
     case "NULLIFEXPR": Nullable{"nullable NULLIF result"}
     case "COALESCEEXPR": choices(ctx, Tree.child(value, "args"), True{})
     case "CASEEXPR":

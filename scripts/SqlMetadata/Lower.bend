@@ -205,26 +205,27 @@ def first_token(pair: String & Lex.Cursor) -> String:
   (token,_) = pair
   token
 
-def parameter_number(source: String) -> Nat:
+def parameter_number(source: String, +needle: String) -> Nat:
   match source:
     case SNil{}: 0n
     case SCon{+c,+tail}:
-      +needle : String = "could not determine data type of parameter $"
       +text : String = SCon{c,tail}
       Lex.select(Nat,String.starts_with(text,needle),
         _ => Maybe.default(&2,Nat,Nat.read(first_token(Lex.token(Lex.Cursor{String.drop(text,String.length(needle)),0n},Lex.Identifier{}))),0n),
-        _ => parameter_number(tail))
+        _ => parameter_number(tail,needle))
 
-def diagnostic(+ctx: Context, arg: Maybe<&2,P.Parameter>, place: String, error: String) -> String:
+def diagnostic(+ctx: Context, arg: Maybe<&2,P.Parameter>, place: String, error: String, cast: Bool) -> String:
   match arg:
     case None{}: place ++ ": " ++ error
     case Some{P.Parameter{expr,pos}}:
-      SourceText.at(source_path(ctx),source_text(ctx),pos) ++ ": ${" ++ expr ++ "}: " ++ error ++ ". Add an explicit SQL cast."
+      SourceText.at(source_path(ctx),source_text(ctx),pos) ++ ": ${" ++ expr ++ "}: " ++ error ++
+        Text.choose(String,cast,". Add an explicit SQL cast.","")
 
 def failed(ctx: Context, +error: String, place: String, args: List<&2,P.Parameter>) -> Step:
-  +i = parameter_number(error)
+  +write = String.starts_with(error,"Cannot assign " ++ Compile.maybe_assignment())
+  +i = parameter_number(error, Text.choose(String,write,Compile.maybe_assignment(),"could not determine data type of parameter $"))
   arg = Text.choose(Maybe<&2,P.Parameter>,Nat.is_eq(i,0n),None{},List.get(&2,P.Parameter,args,Nat.sub(i,1n)))
-  Invalid{diagnostic(ctx,arg,place,error)}
+  Invalid{diagnostic(ctx,arg,place,error,Bool.not(write))}
 
 def context(+input: Json.Json) -> Context:
   +syntax = Doc.text(Doc.get(input, "syntax"))
