@@ -361,6 +361,7 @@ def social(+alice: C.Client, +bob: C.Client, +article: String, +username: String
     C.contains(page, "Revised summary", True{})
     C.contains(page, ">   </textarea>", True{})
     C.contains(page, "data-bwf-error-for=\"body\"", True{})
+    C.contains(page, "Write a comment of 1 to 20,000 characters", True{})
     Probe.expect(Nat.is_eq(occurrences(page, "<!doctype html>"), 1n) &&
       Nat.is_eq(occurrences(page, "id=\"article-body\""), 1n), "Expected a single article layout and comment form")
     +unavailable : C.Reply <- C.post(bob, article ++ "-missing/comments", ["body= "], "404")
@@ -369,9 +370,13 @@ def social(+alice: C.Client, +bob: C.Client, +article: String, +username: String
       ["_csrf=" ++ csrf, "body= "], ["HX-Request: true"], "422")
     C.contains(C.body(fragment), "<html", False{})
     C.contains(C.body(fragment), "data-bwf-error-for=\"body\"", True{})
-    preview : C.Reply <- C.request_with_headers(bob, "POST", article ++ "-missing/comments",
-      ["_csrf=" ++ csrf, "body= "], ["BWF-Validate: body"], "200")
+    +preview : C.Reply <- C.request_with_headers(bob, "POST", article ++ "-missing/comments",
+      ["_csrf=" ++ csrf, "body= "], ["BWF-Validate: body", "Accept-Language: fr"], "200")
     C.contains(C.body(preview), "<html", False{})
+    C.contains(C.body(preview), "Écrivez un commentaire", True{})
+    valid : C.Reply <- C.request_with_headers(bob, "POST", article ++ "/comments",
+      ["_csrf=" ++ csrf, "body=Bonjour"], ["BWF-Validate: body"], "200")
+    C.contains(C.body(valid), "data-bwf-error-for=\"body\"", False{})
     _ : C.Reply <- C.post(bob, article ++ "-missing/comments", ["body=A reader comment"], "404")
     _ : C.Reply <- C.post(bob, article ++ "/comments", ["body=A reader comment"], "204")
     +comments : String <- C.page(bob, article)

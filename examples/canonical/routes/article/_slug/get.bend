@@ -69,7 +69,7 @@ def render_comments(rows: List<&2, Gen.Comment>, +slug: Gen.ArticleSlug) -> Html
         {render_comments(rest, slug)}
       </>
 
-def comment_submission(slug: Gen.ArticleSlug, field: Form.Field<Gen.CommentFormBodyError, Draft.Blank>, error: Html.Html) -> Html.Html:
+def comment_submission(slug: Gen.ArticleSlug, field: Form.Field<Gen.CommentFormBodyError, Draft.Blank>, +error: Maybe<&2, String>) -> Html.Html:
   <form
     hx-push-url="false"
     hx-target="this"
@@ -85,7 +85,8 @@ def comment_submission(slug: Gen.ArticleSlug, field: Form.Field<Gen.CommentFormB
           <label for="article-body">Write a comment</label>
         </ui-field-label>
         <ui-textarea><textarea data-slot="textarea" id="article-body" name="body" rows="3">{Form.value(~Gen.CommentFormBodyError, ~Draft.Blank, field)}</textarea></ui-textarea>
-        {error}
+        {@Text.choose(Html.Html, Maybe.is_none(&2, String, error), <></>,
+          <span id="error-body" data-bwf-error-for="body" role="alert">{Text.value_or(error, "")}</span>)}
       </ui-field>
       <ui-button>
         <button data-slot="button" data-variant="solid" type="submit" class="justify-self-start">Post comment</button>
@@ -97,7 +98,7 @@ def comment_form(slug: Gen.ArticleSlug, signed: Bool) -> Html.Html:
   match signed:
     case False{}: <p>
       <a href={url("/login")}>Sign in</a> or <a href={url("/register")}>create an account</a> to leave a comment.</p>
-    case True{}: comment_submission(slug, Form.Field{[], Form.Unseen{}}, <></>)
+    case True{}: comment_submission(slug, Form.Field{[], Form.Unseen{}}, None{})
 
 def content(+slug: Gen.ArticleSlug, article: Gen.ArticleView, rows: List<&2, Gen.Comment>, +signed: Bool) -> Html.Html:
   Gen.ArticleView{Gen.ArticleDetails{_, Gen.ArticleTitle{+title, _}, Gen.ArticleDescription{+description, _}, Gen.ArticleBody{body, _}, Gen.ArticleAuthor{+username, following}, tags, favorites_count, favorited}, published, +owner} = article

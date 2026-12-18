@@ -6,7 +6,6 @@ import bend-web-framework@0.1.2.0/Action.bend as Action
 import bend-web-framework@0.1.2.0/Controller.bend as Controller
 import bend-web-framework@0.1.2.0/Form.bend as Form
 import bend-web-framework@0.1.2.0/Html.bend as Html
-import bend-web-framework@0.1.2.0/Text.bend as Text
 
 import ../../../../Model/Article/Draft.bend as Draft
 import ../get.bend as Show
@@ -29,18 +28,12 @@ def message(reason: Form.Reason<Gen.CommentFormBodyError, Draft.Blank>) -> GenMe
     case Form.Broken{Form.Constraint{Gen.CommentFormBodyTooLong{n}}}: GenMessages.TooLong{n}
     case Form.Denied{Draft.Blank{}}: GenMessages.EnterComment{}
 
-def feedback(locale: GenMessages.Locale, status: Form.Status<Gen.CommentFormBodyError, Draft.Blank>) -> Html.Html:
-  match status:
-    case Form.Failed{reason}:
-      <span id="error-body" data-bwf-error-for="body" role="alert">
-        {GenMessages.translate(locale, message(reason))}
-      </span>
-    case _: <></>
-
 def editor(locale: GenMessages.Locale, slug: Gen.ArticleSlug, form: Gen.CommentView<BusinessError>) -> Html.Html:
   Gen.CommentView{+field} = form
-  Show.comment_submission(slug, field,
-    feedback(locale, Form.status(~Gen.CommentFormBodyError, ~Draft.Blank, field)))
+  Form.Field{_, status} = field
+  match status:
+    case Form.Failed{reason}: Show.comment_submission(slug, field, Some{GenMessages.translate(locale, message(reason))})
+    case _: Show.comment_submission(slug, field, None{})
 
 def action(context: Controller.SignedIn, slug: Gen.ArticleSlug, input: Gen.CommentForm) -> Action.Task<Gen.CommentResponse>:
   Controller.SignedIn{_, author, _} = context
