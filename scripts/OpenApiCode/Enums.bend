@@ -110,11 +110,19 @@ def family_names(items: List<&2, Json.Json>) -> List<&2, String>:
     case Json.Arr{Json.Str{+name} <> _} <> rest: name <> ("encode_" ++ name) <> ("decode_" ++ name) <> family_names(rest)
     case _: []
 
+# Constructors brought into every generated module by import Base (Bend 2.0.41).
+def base_tags() -> List<&2, String>:
+  ["ALeaf", "ANode", "App", "Chr", "Close", "Con", "Done", "EQ", "Emit", "Exit",
+   "F32", "Fail", "False", "Focus", "GT", "Halt", "Inl", "Inr", "Key", "LT",
+   "Leave", "Look", "Lost", "MLeaf", "MNode", "MTip", "Move", "Nil", "None", "Pix",
+   "Press", "Qua", "Ready", "SCon", "SNil", "Scroll", "Some", "Succ", "Text", "True",
+   "Tuple", "U32", "Unit", "WCon", "WNil", "Wait", "Zero"]
+
 def checked(symbols: Symbols, +items: List<&2, Json.Json>) -> Result<&2, &2, String, List<&2, String>>:
   match symbols:
     case Symbols{defs, +tags}:
       +conflict = duplicate("document_json" <> List.append(&2, String, defs, family_names(items)))
       +tag = duplicate(tags)
       Lex.select(Result<&2, &2, String, List<&2, String>>, String.is_empty(conflict) && String.is_empty(tag),
-        _ => Done{enums(items, List.append(&2, String, tags, candidates(items)), tags, [])},
+        _ => Done{enums(items, List.concat(&2, String, [base_tags(), tags, candidates(items)]), tags, [])},
         _ => Fail{"Conflicting generated Bend declarations: " ++ Text.choose(String, String.is_empty(conflict), tag, conflict)})

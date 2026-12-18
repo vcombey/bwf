@@ -50,10 +50,13 @@ def scalar_result(row: Json.Json, +shape: Json.Json) -> S.Job<Json.Json>:
         Lex.select(S.Job<Unit>,Doc.exists(checks),_ =>
           do S.Job<Unit>:
             register("types",name,Json.Arr{[shape,checks]},"Conflicting Bend type ")
-            shared : Json.Json <- S.lookup("sharedNames",name)
+            +shared : Json.Json <- S.lookup("sharedNames",name)
             +uuid : Json.Json <- S.lookup("uuidKeys",name)
             Lex.select(S.Job<Unit>,Doc.exists(uuid),_ => S.save("definitions","db_uuid",uuid_validator()),_ => S.Job.pure(Unit,Unit{}))
-            S.save(Text.choose(String,enum(definition),"enums","definitions"),name,sql_definition(name,definition,uuid,Doc.truth(shared),String.eq(Doc.text(Doc.get(shape,"type")),"boolean"),checks)),_ => S.Job.pure(Unit,Unit{}))
+            Lex.select(S.Job<Unit>,enum(definition),_ => S.save("enums",name,definition),_ => S.Job.pure(Unit,Unit{}))
+            Lex.select(S.Job<Unit>,Bool.not(enum(definition)) || Doc.truth(shared),_ =>
+              S.save("definitions",name,sql_definition(name,definition,uuid,Doc.truth(shared),String.eq(Doc.text(Doc.get(shape,"type")),"boolean"),checks)),
+              _ => S.Job.pure(Unit,Unit{})),_ => S.Job.pure(Unit,Unit{}))
         return codec
     case _: S.fail(Json.Json,"Invalid scalar compiler reply")
 
@@ -61,7 +64,7 @@ def scalar_node(+node: Json.Json, suggested: String, segment: Bool, header: Bool
   +shape = S.at(node,1n)
   do S.Job<Json.Json>:
     +component : String = Doc.text(S.at(node,0n))
-    shared : Json.Json <- S.lookup("sharedNames",component)
+    +shared : Json.Json <- S.lookup("sharedNames",component)
     uuid : Json.Json <- S.lookup("uuidKeys",component)
     row : Json.Json <- S.emit("scalar",[shape,Json.Str{component},Json.Str{suggested},Json.Boolean{segment && Bool.not(Doc.exists(uuid))},Json.Boolean{header},Json.Boolean{Doc.truth(shared)}])
     scalar_result(row,shape)

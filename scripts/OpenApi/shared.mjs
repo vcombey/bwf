@@ -32,12 +32,44 @@ function collision(name, first, second) {
   throw Error(`Gen.${name} conflicts between ${first} and ${second}. Rename the OpenAPI component and update its references.`);
 }
 
+// pg_get_expr prints BETWEEN as a conjunction. Accept complete expressions
+// only, so a disjunction, negation or unknown function cannot narrow a type.
+function constraint(schema, label, expr) {
+  if (!schema || !/^[a-z_][a-z0-9_]*$/.test(label)) return schema;
+  const terms = expr.startsWith("((") && expr.endsWith("))") ? expr.slice(1,-1).split(") AND (").map((s,i,a) =>
+    (i ? "(" : "") + s + (i+1 < a.length ? ")" : "")) : [expr];
+  let next = schema;
+  for (const term of terms) {
+    const m = /^\((.+) (>=|<=|>|<|=) (-?\d+)\)$/.exec(term);
+    if (!m || !Number.isSafeInteger(Number(m[3]))) return schema;
+    const [,left,op,raw] = m;
+    const length = schema.type === "string" && !schema.format;
+    if (length && ["length","char_length"].some(fn =>
+        left === fn+"(TRIM(BOTH FROM "+label+"))" || left === fn+"(btrim("+label+"))") &&
+        ((op === ">" && raw === "0") || (op === ">=" && raw === "1"))) {
+      next = intersect(next,{minLength:1,pattern:"[^ ]"},label);
+      continue;
+    }
+    if (length ? !["length("+label+")","char_length("+label+")"].includes(left) :
+        schema.type !== "integer" || left !== label) return schema;
+    const value = Number(raw) + (op === ">" ? 1 : op === "<" ? -1 : 0);
+    if (!Number.isSafeInteger(value) || length && value < 0) return schema;
+    const bounds = {};
+    if (!op.startsWith("<")) bounds[length ? "minLength" : "minimum"] = value;
+    if (!op.startsWith(">")) bounds[length ? "maxLength" : "maximum"] = value;
+    next = intersect(next,bounds,label);
+  }
+  return next;
+}
+
 function catalog(rows) {
   const models = new Map(), columns = new Map(), byId = new Map();
-  for (const [model,name,table,label,id,oid,size,pk,fk] of rows) {
+  for (const [model,name,table,label,id,oid,size,pk,fk,checks,labels] of rows) {
     if (models.has(model) && models.get(model) !== table) collision(model,models.get(model),table);
     models.set(model,table);
-    const schema = scalar(oid,Number(size));
+    const values = JSON.parse(labels);
+    const base = values.length ? {type:"string",enum:values} : scalar(oid,Number(size));
+    const schema = JSON.parse(checks).reduce((s,c) => constraint(s,label,c),base);
     const origin = table+"."+label;
     if (columns.has(name)) collision(name,columns.get(name).origin,origin);
     const column = {name,origin,table,id,oid,schema,key:pk==="t",fk};

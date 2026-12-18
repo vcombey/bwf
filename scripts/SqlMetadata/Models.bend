@@ -274,12 +274,12 @@ def shared(bindings: Json.Json, types: List<&2, Json.Json>) -> IO(Outcome(Json.J
 def describe(rows: Pg.Rows) -> List<&2, Json.Json>:
   match rows:
     case (Some{schema} <> Some{+table} <> Some{oid} <> Some{label} <> Some{+column} <> Some{key} <>
-          Some{kind} <> Some{size} <> Some{primary} <> Some{foreign} <> Nil{}) <> rest:
+          Some{kind} <> Some{size} <> Some{primary} <> Some{foreign} <> Some{checks} <> Some{labels} <> Nil{}) <> rest:
       +model = Models.name(schema, table)
       +member = Names.first_upper(Names.identifier(Models.camel(column)))
       +name = Text.choose(String, String.starts_with(member, model), member, model ++ member)
       Json.Arr{[Json.Str{model},Json.Str{name},Json.Str{label},Json.Str{column},Json.Str{oid ++ "." ++ key},
-        Json.Str{kind},Json.Str{size},Json.Str{primary},Json.Str{foreign}]} <> describe(rest)
+        Json.Str{kind},Json.Str{size},Json.Str{primary},Json.Str{foreign},Json.Str{checks},Json.Str{labels}]} <> describe(rest)
     case _: []
 
 def schema() -> IO(Outcome(Json.Json)):
@@ -289,7 +289,12 @@ def schema() -> IO(Outcome(Json.Json)):
       "select m.ns, m.rel, m.id, case when m.ns='public' then m.rel::text else m.ns::text||'.'||m.rel::text end, a.attname, a.attnum, a.atttypid, a.atttypmod, " ++
       "exists (select from pg_catalog.pg_constraint k where k.conrelid=m.id and k.contype='p' and k.conkey=array[a.attnum]), " ++
       "coalesce((select string_agg(distinct k.confrelid::text || '.' || k.confkey[1]::text, ',') " ++
-      "from pg_catalog.pg_constraint k where k.conrelid=m.id and k.contype='f' and k.convalidated and k.conkey=array[a.attnum]), '') " ++
+      "from pg_catalog.pg_constraint k where k.conrelid=m.id and k.contype='f' and k.convalidated and k.conkey=array[a.attnum]), ''), " ++
+      "coalesce((select json_agg(pg_catalog.pg_get_expr(k.conbin,k.conrelid) order by k.oid)::text " ++
+      "from pg_catalog.pg_constraint k where k.conrelid=m.id and k.contype='c' and k.convalidated " ++
+      "and k.conkey=array[a.attnum] and not k.connoinherit), '[]'), " ++
+      "coalesce((select json_agg(e.enumlabel order by e.enumsortorder)::text from pg_catalog.pg_enum e " ++
+      "where e.enumtypid=a.atttypid), '[]') " ++
       "from models m join pg_catalog.pg_attribute a on a.attrelid=m.id where a.attnum>0 and not a.attisdropped " ++
       "order by m.ns, m.rel, a.attnum")
     checking(Pg.Rows, Json.Json, result, rows => do IO<Outcome(Json.Json)>: return Done{Json.Arr{describe(rows)}})

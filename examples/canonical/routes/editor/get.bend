@@ -14,6 +14,7 @@ def title_message(reason: Form.Reason<Gen.ArticleFormTitleError, Draft.Blank>) -
     case Form.Broken{Form.Missing{}}: GenMessages.RequiredField{}
     case Form.Broken{Form.Duplicate{}}: GenMessages.DuplicateField{}
     case Form.Broken{Form.Malformed{}}: GenMessages.InvalidValue{}
+    case Form.Broken{Form.Constraint{Gen.ArticleFormTitleMalformed{}}}: GenMessages.EnterTitle{}
     case Form.Broken{Form.Constraint{Gen.ArticleFormTitleTooShort{_}}}: GenMessages.EnterTitle{}
     case Form.Broken{Form.Constraint{Gen.ArticleFormTitleTooLong{n}}}: GenMessages.TooLong{n}
     case Form.Denied{Draft.Blank{}}: GenMessages.EnterTitle{}

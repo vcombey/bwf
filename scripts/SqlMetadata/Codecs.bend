@@ -154,13 +154,19 @@ def nested(parsed: Result<&2, &2, String, U32>, id: Maybe<&2, String>, sql_type:
       do IO<Outcome>:
         return Fail{(2, message)}
 
+def enum_codec(id: Maybe<&2, String>, label: String, +sql_type: String) -> Codec:
+  match id:
+    case Some{SCon{'.',+name}}:
+      Codec{"Gen." ++ name, "Gen.db_cell_" ++ name ++ "(CELL)", "#sGen.encode_" ++ name, sql_type, None{}}
+    case _: enumeration(label, sql_type)
+
 def catalog_type(is_array: String, kind: String, +schema: String, +name: String, element: String,
                  oid: U32, id: Maybe<&2, String>) -> IO(Outcome):
   match is_array kind:
     case "t" _: nested(Url.parse_u32(element), id, qualified(schema, name))
     case _ "e":
       do IO<Outcome>:
-        return Done{enumeration(schema ++ "." ++ name, qualified(schema, name))}
+        return Done{enum_codec(id, schema ++ "." ++ name, qualified(schema, name))}
     case _ _:
       do IO<Outcome>:
         return missing(oid)

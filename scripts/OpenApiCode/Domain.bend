@@ -56,6 +56,7 @@ def bounds(+spec: Json.Json) -> Result<&2, &2, String, Bounds>:
 
 type Pattern is Data:
   Slug{}
+  NonSpace{}
   Literal{function: String, needle: String}
 
 def plain(text: String) -> Bool:
@@ -74,15 +75,18 @@ def literal_pattern(+text: String) -> Result<&2, &2, String, Pattern>:
 
 def pattern(+text: String) -> Result<&2, &2, String, Pattern>:
   Lex.select(Result<&2, &2, String, Pattern>, String.eq(text, "^[a-z0-9]+(-[a-z0-9]+)*$"),
-    _ => Done{Slug{}}, _ => literal_pattern(text))
+    _ => Done{Slug{}}, _ => Lex.select(Result<&2, &2, String, Pattern>, String.eq(text, "[^ ]"),
+      _ => Done{NonSpace{}}, _ => literal_pattern(text)))
 
 def expression(p: Pattern) -> String:
   match p:
+    case NonSpace{}: "Bool.not(String.is_empty(String.join(String.split(value, ' '), \"\")))"
     case Slug{}: "Url.slug_chars(value, False{})"
     case Literal{fn, needle}: "String." ++ fn ++ "(value, " ++ String.quote(needle) ++ ")"
 
 def matches(p: Pattern, value: String) -> Bool:
   match p:
+    case NonSpace{}: Bool.not(String.is_empty(String.join(String.split(value, ' '), "")))
     case Slug{}: Url.slug_chars(value, False{})
     case Literal{"eq", needle}: String.eq(value, needle)
     case Literal{"starts_with", needle}: String.starts_with(value, needle)
