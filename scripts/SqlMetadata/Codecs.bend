@@ -58,16 +58,16 @@ def ordinary(oid: U32, id: Maybe<&2, String>) -> Maybe<&2, Codec>:
     case 16 _: Some{scalar("Bool", "boolean_cell", "")}
     case 17 _: Some{scalar("Sql.Bytes", "bytes_cell", "Bytes")}
     case 20 _: Some{scalar("Sql.Integer", "integer_cell", "Integer")}
-    case 21 _: Some{scalar("Sql.Integer", "integer_cell", "Integer")}
-    case 23 _: Some{scalar("Sql.Integer", "integer_cell", "Integer")}
+    case 21 _: Some{scalar("Sql.Integer", "int2_cell", "Integer")}
+    case 23 _: Some{scalar("Sql.Integer", "int4_cell", "Integer")}
     case 25 _: Some{scalar("String", "text_cell", "")}
     case 114 _: Some{scalar("Json.Json", "json_cell", "")}
     case 700 _: Some{scalar("Sql.Decimal", "decimal_cell", "Decimal")}
     case 701 _: Some{scalar("Sql.Decimal", "decimal_cell", "Decimal")}
     case 1042 _: Some{scalar("String", "text_cell", "")}
     case 1043 _: Some{scalar("String", "text_cell", "")}
-    case 1082 _: Some{scalar("Sql.Timestamp", "timestamp_cell", "Timestamp")}
-    case 1114 _: Some{scalar("Sql.Timestamp", "timestamp_cell", "Timestamp")}
+    case 1082 _: Some{scalar("Sql.Date", "date_cell", "Date")}
+    case 1114 _: Some{scalar("Sql.LocalTimestamp", "local_timestamp_cell", "LocalTimestamp")}
     case 1184 _: Some{scalar("Sql.Timestamp", "timestamp_cell", "Timestamp")}
     case 1700 _: Some{scalar("Sql.Decimal", "decimal_cell", "Decimal")}
     case 2950 Some{label}: Some{nominal(label)}

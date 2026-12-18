@@ -1,4 +1,5 @@
 import Base
+import bend-web-framework@0.1.2.0/Json.bend as Json
 import bend-web-framework@0.1.2.0/Sql.bend as Sql
 import bend-web-framework@0.1.2.0/Session.bend as Session
 
@@ -35,8 +36,42 @@ def expect(ok: Bool, label: String) -> IO(Unit):
     case True{}: IO.print("PASS " ++ label)
     case False{}: IO.die(Unit, 1, label)
 
+def accepted(-A: Data, result: Sql.Outcome(A)) -> Bool:
+  match result:
+    case Done{_}: True{}
+    case _: False{}
+
+def same(x: Bool, +y: Bool) -> Bool:
+  match x:
+    case True{}: y
+    case False{}: Bool.not(y)
+
+def temporal(value: String, date: Bool, local: Bool, zoned: Bool) -> Bool:
+  +text = value
+  same(accepted(Sql.Date, Sql.date_cell(Some{text})), date) &&
+    same(accepted(Sql.LocalTimestamp, Sql.local_timestamp_cell(Some{text})), local) &&
+    same(accepted(Sql.Timestamp, Sql.timestamp_cell(Some{text})), zoned)
+
 def run() -> IO(Unit):
   do IO<Unit>:
     expect(roundtrip(128n), "UUID keys round-trip through SQL and session loading")
     expect(invalid(["", "bad", "000000000000000000000000000000000000", "00000000-0000-0000-0000-00000000000z",
       "00000000-0000-0000-0000-0000000000000"]), "Malformed UUIDs cannot enter a typed session")
+    expect(temporal("2024-02-29", True{}, False{}, False{}) &&
+      temporal("2023-02-29", False{}, False{}, False{}) &&
+      temporal("2024-02-29 12:23:34.1234", False{}, True{}, False{}) &&
+      temporal("2024-02-29 12:23:34.1234+00", False{}, False{}, True{}) &&
+      temporal("2024-02-29T12:23:34-04:00", False{}, False{}, True{}) &&
+      temporal("infinity", True{}, True{}, True{}), "Separate dates, timestamps and zoned timestamps")
+    expect(accepted(Sql.Integer, Sql.int2_cell(Some{"32767"})) &&
+      Bool.not(accepted(Sql.Integer, Sql.int2_cell(Some{"32768"}))) &&
+      Bool.not(accepted(Sql.Integer, Sql.int4_cell(Some{"-2147483649"}))) &&
+      Bool.not(accepted(Sql.Integer, Sql.integer_cell(Some{"9223372036854775808"}))) &&
+      Bool.not(accepted(Sql.Decimal, Sql.decimal_cell(Some{"12e"}))) &&
+      accepted(Sql.Decimal, Sql.decimal_cell(Some{"-0.123400"})), "Check SQL integer widths and decimal grammar")
+    expect(accepted(Sql.Bytes, Sql.bytes_cell(Some{"\\x00aa"})) &&
+      Bool.not(accepted(Sql.Bytes, Sql.bytes_cell(Some{"\\x0"}))) &&
+      Bool.not(accepted(Sql.Bytes, Sql.bytes_cell(Some{"\\xgg"}))), "Check bytea pairs")
+    expect(accepted(Sql.JsonText, Sql.json_parameter(Json.Null{})) &&
+      Bool.not(accepted(Sql.JsonText, Sql.json_parameter(Json.Number{"oops"}))) &&
+      Bool.not(accepted(Sql.JsonText, Sql.json_text("{"))), "Reject invalid SQL JSON parameters")

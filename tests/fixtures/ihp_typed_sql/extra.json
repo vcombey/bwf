@@ -72,7 +72,7 @@
   {
     "line": 612,
     "name": "affected-row result",
-    "sql": "UPDATE typed_sql_test_items SET name = 'x' WHERE id = ${Sql.Uuid{\"10000000-0000-0000-0000-000000000001\"}}",
+    "sql": "UPDATE typed_sql_test_items SET name = 'x' WHERE id = ${Sql.Uuid{\"10000000-0000-0000-0000-000000000001\", Unit{}}}",
     "type": "Sql.Integer"
   },
   {

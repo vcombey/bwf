@@ -14,17 +14,18 @@ def field(+kind: String, nullable: Bool) -> String:
 
 def unwrap(+kind: String, +ctor: String) -> String:
   match ctor:
+    case "Uuid": "  Sql.Uuid{value, _} = parameter\n  value"
+    case "Bytes": "  Sql.Bytes{value, _} = parameter\n  \"\\\\x\" ++ value"
     case "Id": "  Sql.Id{value, _} = parameter\n  value"
     case SNil{}: Text.choose(String, String.eq(kind, "Bool"), "  Text.choose(String, parameter, \"t\", \"f\")", "  parameter")
     case _:
       Lex.select(String, String.starts_with(ctor, "#"), _ =>
         "  " ++ String.drop(ctor,2n) ++ "(parameter)", _ =>
-        "  Sql." ++ ctor ++ "{value} = parameter\n  " ++
-      Text.choose(String, String.eq(ctor, "Bytes"), "\"\\\\x\" ++ value", "value"))
+        "  Sql." ++ ctor ++ "{value} = parameter\n  value")
 
 def scalar_body(+kind: String, ctor: String) -> String & String:
   Text.choose(String & String, String.eq(kind, "Json.Json"),
-    ("Sql.JsonText", "  Sql.JsonText{value} = parameter\n  value"), (kind, unwrap(kind, ctor)))
+    ("Sql.JsonText", "  Sql.JsonText{value, _} = parameter\n  value"), (kind, unwrap(kind, ctor)))
 
 def scalar_signature(parts: String & String, +encoder: String) -> Encoder:
   (+kind, body) = parts

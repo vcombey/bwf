@@ -246,8 +246,15 @@ def generate(bindings: Json.Json) -> IO(Outcome(Json.Json)):
 def native_type(+name: String, codec: Codecs.Codec) -> String:
   match codec:
     case Codecs.Codec{_,_,_,_,Some{inner}}: native_type(name,inner)
+    case Codecs.Codec{"Json.Json",_,_,_,None{}}:
+      "type " ++ name ++ " is Data:\n  " ++ name ++ "{value: Sql.JsonText}\n\n" ++
+      "def encode_" ++ name ++ "(item: " ++ name ++ ") -> String:\n  " ++ name ++ "{Sql.JsonText{raw, _}} = item\n  raw\n\n" ++
+      "def make_" ++ name ++ "(value: Json.Json) -> " ++ Decode.outcome(name) ++ ":\n  do " ++ Decode.outcome(name) ++ ":\n" ++
+      "    text : Sql.JsonText <- Sql.json_parameter(value)\n    return " ++ name ++ "{text}\n\n" ++
+      Decode.field_header("db_cell_" ++ name,name) ++ "  do " ++ Decode.outcome(name) ++ ":\n" ++
+      "    raw : String <- Sql.text_cell(cell)\n    text : Sql.JsonText <- Sql.json_text(raw)\n    return " ++ name ++ "{text}\n\n"
     case Codecs.Codec{+base,decode,ctor,_,None{}}:
-      encode = Text.choose(String,String.eq(base,"Json.Json"),"  Result.default(&2,&2,String,String,Json.render(parameter), \"\")",Encode.unwrap(base,ctor))
+      encode = Encode.unwrap(base,ctor)
       "type " ++ name ++ " is Data:\n  " ++ name ++ "{value: " ++ base ++ "}\n\n" ++
       "def encode_" ++ name ++ "(item: " ++ name ++ ") -> String:\n  " ++ name ++ "{parameter} = item\n" ++ encode ++ "\n\n" ++
       Decode.field_header("db_cell_" ++ name,name) ++ "  do " ++ Decode.outcome(name) ++ ":\n    value : " ++ base ++ " <- " ++

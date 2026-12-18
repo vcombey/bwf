@@ -1,4 +1,5 @@
 import Base
+import ../../scripts/Stage/Session.bend as Session
 import ../Metadata.bend as Db
 import ../Probe.bend as Probe
 import ../../scripts/SqlSyntax/Parser.bend as P
@@ -36,12 +37,14 @@ def completed(result: U32 & (String & String)) -> Build:
     case (0, _): Accepted{}
     case (_, (out, err)): Rejected{out ++ err}
 
-def check(response: Json.Json, +entry: String) -> IO(Build):
+def check(response: Json.Json, +entry: String, root: String) -> IO(Build):
   match response:
     case Json.Obj{("ok",Json.Arr{Json.Str{source} <> _}) <> Nil{}}:
       do IO<Build>:
-        Host.write(entry,source)
-        result : U32 & (String & String) <- Probe.command("bend",[entry,"--check-only"],"")
+        # Compiling a stub still checks every definition. --check-only also
+        # requires the absence of foreign effects, which SQL uses by design.
+        Host.write(entry,source ++ "\n\ndef main() -> Unit:\n  Unit{}\n")
+        result : U32 & (String & String) <- Probe.command(root ++ "/.bwf/toolchains/2.0.41/bin/bend",[entry,"-o",entry ++ ".js"],"")
         return completed(result)
     case _:
       do IO<Build>:
@@ -53,11 +56,13 @@ def stage(scan: Module.Scan, params: Project, +dir: String, +entry: String, sour
   +libs = root ++ "/libs"
   aliases : Json.Json = Json.Obj{[("Sql",Json.Str{libs ++ "/sql/Sql.bend"}),("Json",Json.Str{libs ++ "/json/Json.bend"})]}
   input : Json.Json = Json.Obj{[("path",Json.Str{entry}),("source",Json.Str{source}),("syntax",Json.Str{syntax}),("root",Json.Str{root}),
-    ("directory",Json.Str{dir}),("libs",Json.Str{libs}),("records",Json.Arr{records}),("aliases",aliases)]}
+    ("directory",Json.Str{dir}),("sqlModule",Json.Str{"./Sql.bend"}),("libs",Json.Str{libs}),("records",Json.Arr{records}),("aliases",aliases)]}
   do IO<Build>:
     Host.command("mkdir",["-p",dir])
+    Session.copy_modules(["Sql.bend"],libs ++ "/sql",dir)
+    Session.copy_modules(["Formats.bend"],libs ++ "/openapi",dir)
     reply : Json.Json <- Db.run("env",["DATABASE_URL=" ++ url,tool],[Json.Str{"stage"},input])
-    check(reply,entry)
+    check(reply,entry,root)
 
 def compile(queries: P.Queries, project: Project, dir: String, +entry: String, +source: String) -> IO(Build):
   match queries:
@@ -69,7 +74,7 @@ def compile(queries: P.Queries, project: Project, dir: String, +entry: String, +
 def build(+project: Project, id: String, body: String) -> IO(Build):
   Project{+root, tmp, _} = project
   +dir = tmp ++ "/" ++ id
-  +source = "import Base\nimport bend-web-framework@0.1.2.0/Sql.bend as Sql\nimport bend-web-framework@0.1.2.0/Json.bend as Json\n\n" ++ body
+  +source = "import Base\nimport ./Sql.bend as Sql\nimport bend-web-framework@0.1.2.0/Json.bend as Json\n\n" ++ Probe.replace(body,"Sql.Pair(","Sql.BwfRowPair(")
   compile(P.source_scan(source,Lex.Cursor{source,0n},[]),project,dir,dir ++ "/Case.bend",source)
 
 def diagnostic(xs: List<&2, Json.Json>, +output: String) -> Bool:

@@ -60,7 +60,7 @@
   },
   {
     "name": "nullable value and optional row",
-    "sql": "SELECT score FROM typed_sql_test_items WHERE id = ${Sql.Uuid{\"10000000-0000-0000-0000-000000000001\"}}",
+    "sql": "SELECT score FROM typed_sql_test_items WHERE id = ${Sql.Uuid{\"10000000-0000-0000-0000-000000000001\", Unit{}}}",
     "type": "Maybe<&2, Maybe<&2, Sql.Decimal>>",
     "rows": [
       [
@@ -397,7 +397,7 @@
   {
     "name": "date",
     "sql": "SELECT due_date FROM typed_sql_test_extras LIMIT 1",
-    "type": "Maybe<&2, Maybe<&2, Sql.Timestamp>>",
+    "type": "Maybe<&2, Maybe<&2, Sql.Date>>",
     "rows": [
       [
         "2025-06-15"
@@ -438,7 +438,7 @@
   },
   {
     "name": "integration parameterized update",
-    "sql": "UPDATE typed_sql_test_items SET name = ${\"After\"} WHERE id = ${Sql.Uuid{\"10000000-0000-0000-0000-000000000001\"}} RETURNING name",
+    "sql": "UPDATE typed_sql_test_items SET name = ${\"After\"} WHERE id = ${Sql.Uuid{\"10000000-0000-0000-0000-000000000001\", Unit{}}} RETURNING name",
     "type": "Maybe<&2, String>",
     "rows": [
       [
@@ -448,7 +448,7 @@
   },
   {
     "name": "integration read updated value",
-    "sql": "SELECT name FROM typed_sql_test_items WHERE id = ${Sql.Uuid{\"10000000-0000-0000-0000-000000000001\"}}",
+    "sql": "SELECT name FROM typed_sql_test_items WHERE id = ${Sql.Uuid{\"10000000-0000-0000-0000-000000000001\", Unit{}}}",
     "type": "Maybe<&2, String>",
     "rows": [
       [
@@ -458,7 +458,7 @@
   },
   {
     "name": "update several fields",
-    "sql": "UPDATE typed_sql_test_items SET name = ${\"Updated\"}, views = ${Sql.Integer{\"99\"}} WHERE id = ${Sql.Uuid{\"10000000-0000-0000-0000-000000000001\"}} RETURNING name, views",
+    "sql": "UPDATE typed_sql_test_items SET name = ${\"Updated\"}, views = ${Sql.Integer{\"99\"}} WHERE id = ${Sql.Uuid{\"10000000-0000-0000-0000-000000000001\", Unit{}}} RETURNING name, views",
     "type": "Maybe<&2, Sql.Pair(String, Sql.Integer)>",
     "rows": [
       [
@@ -475,7 +475,7 @@
   },
   {
     "name": "delete using parameter",
-    "sql": "DELETE FROM typed_sql_test_items WHERE id = ${Sql.Uuid{\"10000000-0000-0000-0000-000000000001\"}} RETURNING name",
+    "sql": "DELETE FROM typed_sql_test_items WHERE id = ${Sql.Uuid{\"10000000-0000-0000-0000-000000000001\", Unit{}}} RETURNING name",
     "type": "Maybe<&2, String>",
     "rows": [
       [
@@ -485,7 +485,7 @@
   },
   {
     "name": "read after delete",
-    "sql": "SELECT name FROM typed_sql_test_items WHERE id = ${Sql.Uuid{\"10000000-0000-0000-0000-000000000001\"}}",
+    "sql": "SELECT name FROM typed_sql_test_items WHERE id = ${Sql.Uuid{\"10000000-0000-0000-0000-000000000001\", Unit{}}}",
     "type": "Maybe<&2, String>",
     "rows": []
   },

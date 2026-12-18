@@ -51,7 +51,13 @@ type Decimal is Data:
   Decimal{decimal: String}
 
 type Uuid is Data:
-  Uuid{value: String}
+  Uuid{value: String, -proof: Url.Proof(Formats.bwf_uuid(value, 0))}
+
+type Date is Data:
+  Date{value: String}
+
+type LocalTimestamp is Data:
+  LocalTimestamp{value: String}
 
 type Timestamp is Data:
   Timestamp{value: String}
@@ -71,14 +77,42 @@ def checked_id(-table: String, value: String, proof: Maybe<&2, Url.Proof(Formats
 def make_id(-table: String, +value: String) -> Result<&2, &2, String, Id<table>>:
   checked_id(table, value, Url.witness(Formats.bwf_uuid(value, 0)))
 
+# Keep the recursion in tail position even for multi-megabyte bytea values.
+def hex_loop(text: String, valid: Bool) -> Bool:
+  match text valid:
+    case SNil{} True{}: True{}
+    case SCon{a, SCon{b, rest}} True{}: hex_loop(rest, U32.is_lt(Text.hex_value(a), 16) && U32.is_lt(Text.hex_value(b), 16))
+    case _ _: False{}
+
+def hex_pairs(text: String) -> Bool:
+  hex_loop(text, True{})
+
 type Bytes is Data:
-  Bytes{hex: String}
+  Bytes{hex: String, -proof: Url.Proof(hex_pairs(hex))}
 
 type Enum<-name: String> is Data:
   Enum{label: String}
 
+def parsed(value: Result<&2, &2, String, Json.Json>) -> Bool:
+  match value:
+    case Done{_}: True{}
+    case Fail{_}: False{}
+
 type JsonText is Data:
-  JsonText{value: String}
+  JsonText{value: String, -proof: Url.Proof(parsed(Json.parse(value)))}
+
+def checked_json(value: String, proof: Maybe<&2, Url.Proof(parsed(Json.parse(value)))>) -> Result<&2, &2, String, JsonText>:
+  match proof:
+    case Some{p}: Done{JsonText{value, p}}
+    case None{}: Fail{"Invalid PostgreSQL JSON"}
+
+def json_text(+value: String) -> Result<&2, &2, String, JsonText>:
+  checked_json(value, Url.witness(parsed(Json.parse(value))))
+
+def json_parameter(value: Json.Json) -> Result<&2, &2, String, JsonText>:
+  do Result<&2, &2, String, JsonText>:
+    raw : String <- Json.render(value)
+    json_text(raw)
 
 def text_cell(cell: Maybe<&2, String>) -> Result<&2, &2, String, String>:
   match cell:
@@ -96,25 +130,96 @@ def boolean_cell(cell: Maybe<&2, String>) -> Result<&2, &2, String, Bool>:
     value : String <- text_cell(cell)
     boolean_value(value)
 
+def bounded_integer(+value: String, low: String, high: String) -> Result<&2, &2, String, Integer>:
+  Text.choose(Result<&2, &2, String, Integer>, Url.integer(value) && Url.integer_le(low, value) && Url.integer_le(value, high),
+    Done{Integer{value}}, Fail{"Invalid PostgreSQL integer"})
+
 def integer_cell(cell: Maybe<&2, String>) -> Result<&2, &2, String, Integer>:
   do Result<&2, &2, String, Integer>:
     value : String <- text_cell(cell)
-    return Integer{value}
+    bounded_integer(value, "-9223372036854775808", "9223372036854775807")
+
+def int4_cell(cell: Maybe<&2, String>) -> Result<&2, &2, String, Integer>:
+  do Result<&2, &2, String, Integer>:
+    value : String <- text_cell(cell)
+    bounded_integer(value, "-2147483648", "2147483647")
+
+def int2_cell(cell: Maybe<&2, String>) -> Result<&2, &2, String, Integer>:
+  do Result<&2, &2, String, Integer>:
+    value : String <- text_cell(cell)
+    bounded_integer(value, "-32768", "32767")
+
+def valid_decimal(+value: String) -> Bool:
+  Json.number_valid(value, 0) || List.contains(~String, ~String.eq, ["NaN", "Infinity", "-Infinity"], value)
 
 def decimal_cell(cell: Maybe<&2, String>) -> Result<&2, &2, String, Decimal>:
   do Result<&2, &2, String, Decimal>:
-    value : String <- text_cell(cell)
-    return Decimal{value}
+    +value : String <- text_cell(cell)
+    Text.choose(Result<&2, &2, String, Decimal>, valid_decimal(value), Done{Decimal{value}}, Fail{"Invalid PostgreSQL decimal"})
+
+def checked_uuid(value: String, proof: Maybe<&2, Url.Proof(Formats.bwf_uuid(value, 0))>) -> Result<&2, &2, String, Uuid>:
+  match proof:
+    case Some{p}: Done{Uuid{value, p}}
+    case None{}: Fail{"Invalid UUID"}
 
 def uuid_cell(cell: Maybe<&2, String>) -> Result<&2, &2, String, Uuid>:
   do Result<&2, &2, String, Uuid>:
-    value : String <- text_cell(cell)
-    return Uuid{value}
+    +value : String <- text_cell(cell)
+    checked_uuid(value, Url.witness(Formats.bwf_uuid(value, 0)))
+
+def infinite(+value: String) -> Bool:
+  String.eq(value, "infinity") || String.eq(value, "-infinity")
+
+# Accept the ISO spellings used by libpq and PostgreSQL JSON notifications.
+def date_parts(parts: List<&2, String>, +bc: Bool) -> Bool:
+  match parts:
+    case [+y, +m, +d]:
+      +year = Formats.bwf_number(y)
+      +month = Formats.bwf_number(m)
+      +day = Formats.bwf_number(d)
+      Nat.is_ge(String.length(y), 4n) && U32.is_gt(year, 0) && U32.is_le(year, Text.choose(U32, bc, 4713, 5874897)) &&
+        Formats.bwf_two(m, 12) && U32.is_gt(month, 0) && Formats.bwf_two(d, Formats.bwf_month_days(month,
+          Text.choose(U32, bc, U32.sub(year, 1), year))) && U32.is_gt(day, 0)
+    case _: False{}
+
+def zone(parts: List<&2, String>, zoned: Bool) -> Bool:
+  match parts zoned:
+    case [clock] False{}: Formats.bwf_fraction(String.split(clock, '.'))
+    case [+clock] True{}: String.ends_with(clock, "Z") &&
+      Formats.bwf_fraction(String.split(String.take(clock, Nat.sub(String.length(clock), 1n)), '.'))
+    case [clock, +offset] True{}:
+      Formats.bwf_fraction(String.split(clock, '.')) &&
+        (Formats.bwf_two(offset, 15) || (Formats.bwf_offset(String.split(offset, ':')) && Formats.bwf_two(String.take(offset, 2n), 15)))
+    case _ _: False{}
+
+def temporal(parts: List<&2, String>, date: Bool, zoned: Bool, +bc: Bool) -> Bool:
+  match parts date:
+    case [day] True{}: date_parts(String.split(day, '-'), bc)
+    case [day, time] False{}:
+      date_parts(String.split(day, '-'), bc) && zone(String.split(String.join(String.split(time, '-'), "+"), '+'), zoned)
+    case _ _: False{}
+
+def valid_time(+value: String, date: Bool, zoned: Bool) -> Bool:
+  +bc = String.ends_with(value, " BC")
+  raw = String.take(value, Nat.sub(String.length(value), Text.choose(Nat, bc, 3n, 0n)))
+  infinite(value) || temporal(String.split(String.join(String.split(raw, 'T'), " "), ' '), date, zoned, bc)
+
+def date_cell(cell: Maybe<&2, String>) -> Result<&2, &2, String, Date>:
+  do Result<&2, &2, String, Date>:
+    +value : String <- text_cell(cell)
+    Text.choose(Result<&2, &2, String, Date>, valid_time(value, True{}, False{}), Done{Date{value}}, Fail{"Invalid PostgreSQL date"})
+
+def local_timestamp_cell(cell: Maybe<&2, String>) -> Result<&2, &2, String, LocalTimestamp>:
+  do Result<&2, &2, String, LocalTimestamp>:
+    +value : String <- text_cell(cell)
+    Text.choose(Result<&2, &2, String, LocalTimestamp>, valid_time(value, False{}, False{}),
+      Done{LocalTimestamp{value}}, Fail{"Invalid PostgreSQL timestamp"})
 
 def timestamp_cell(cell: Maybe<&2, String>) -> Result<&2, &2, String, Timestamp>:
   do Result<&2, &2, String, Timestamp>:
-    value : String <- text_cell(cell)
-    return Timestamp{value}
+    +value : String <- text_cell(cell)
+    Text.choose(Result<&2, &2, String, Timestamp>, valid_time(value, False{}, True{}),
+      Done{Timestamp{value}}, Fail{"Invalid PostgreSQL timestamp with time zone"})
 
 def id_cell(-table: String, cell: Maybe<&2, String>) -> Result<&2, &2, String, Id<table>>:
   do Result<&2, &2, String, Id<table>>:
@@ -126,9 +231,14 @@ def enum_cell(-name: String, cell: Maybe<&2, String>) -> Result<&2, &2, String, 
     value : String <- text_cell(cell)
     return Enum{value}
 
+def checked_bytes(value: String, proof: Maybe<&2, Url.Proof(hex_pairs(value))>) -> Result<&2, &2, String, Bytes>:
+  match proof:
+    case Some{p}: Done{Bytes{value, p}}
+    case None{}: Fail{"Invalid hexadecimal PostgreSQL bytea"}
+
 def bytes_cell(cell: Maybe<&2, String>) -> Result<&2, &2, String, Bytes>:
   match cell:
-    case Some{SCon{'\\', SCon{'x', hex}}}: Done{Bytes{hex}}
+    case Some{SCon{'\\', SCon{'x', +hex}}}: checked_bytes(hex, Url.witness(hex_pairs(hex)))
     case _: Fail{"Expected hexadecimal PostgreSQL bytea"}
 
 def json_cell(cell: Maybe<&2, String>) -> Result<&2, &2, String, Json.Json>:

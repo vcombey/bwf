@@ -26,7 +26,7 @@ def verify_bytes_length(ok: Bool) -> IO(Unit):
 
 def verify_bytes(reply: Result<&2, &2, String, Maybe<&2, Sql.Bytes>>) -> IO(Unit):
   match reply:
-    case Done{Some{Sql.Bytes{hex}}}:
+    case Done{Some{Sql.Bytes{hex, _}}}:
       verify_bytes_length(Nat.is_eq(String.length(hex), U32.to_nat(2097152)))
     case Fail{message}: IO.die(Unit, 1, message)
     case _: IO.die(Unit, 1, "Expected a bytea field")

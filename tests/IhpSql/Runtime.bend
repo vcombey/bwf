@@ -24,7 +24,7 @@ def value(result: P.Parameter) -> IO(Json.Json):
   +unwrapped = String.starts_with(expr,prefix)
   text = Lex.select(String,unwrapped,_ =>
     +body = String.drop(expr,String.length(prefix))
-    String.take(body,Nat.sub(String.length(body),1n)),_ => expr)
+    String.take(body,Nat.sub(String.length(body),Text.choose(Nat,String.ends_with(body,", Unit{}}"),9n,1n))),_ => expr)
   do IO<Json.Json>:
     Probe.expect(Bool.not(unwrapped) || String.ends_with(expr,"}"),"Invalid runtime parameter " ++ expr)
     v : Json.Json <- Probe.parse(Json.parse(text))
