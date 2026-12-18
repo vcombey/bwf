@@ -9,7 +9,7 @@ import ../../libs/json/Json.bend as Json
 import ../../libs/openapi/Url.bend as Url
 
 def annotation(+key: String) -> Bool:
-  String.starts_with(key, "x-") || D.includes(["description", "title", "example", "examples", "default", "deprecated", "externalDocs", "$comment"], key)
+  (String.starts_with(key, "x-") && Bool.not(String.eq(key, "x-bwf-validate-format"))) || D.includes(["description", "title", "example", "examples", "default", "deprecated", "externalDocs", "$comment"], key)
 
 def fields(items: Doc.Fields) -> Doc.Fields:
   match items:

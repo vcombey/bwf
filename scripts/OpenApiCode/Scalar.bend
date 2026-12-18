@@ -13,7 +13,7 @@ import ../../libs/openapi/Url.bend as Url
 def keywords(kind: D.ScalarKind) -> List<&2, String>:
   match kind:
     case D.NumberKind{}: ["format"]
-    case D.TextKind{}: ["format", "enum", "minLength", "maxLength", "pattern", "not"]
+    case D.TextKind{}: ["format", "x-bwf-validate-format", "enum", "minLength", "maxLength", "pattern", "not"]
     case D.IntKind{}: ["minimum", "maximum", "format", "enum"]
     case D.BoolKind{}: ["enum"]
     case _: []

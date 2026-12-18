@@ -1,4 +1,5 @@
 import Base
+import ../Tooling/Host.bend as Host
 import ../OpenApiCode/Embedded.bend as Embedded
 import ../Tooling/Syntax.bend as Lex
 import ./Paths.bend as Paths
@@ -92,15 +93,29 @@ def export_models(value: Json.Json) -> S.Job<Unit>:
 
 # Keep the typed declarations byte-stable when only document metadata changes.
 def metadata(document: String, +info: Json.Json) -> Json.Json:
-  Json.Str{"import Base\n\n" ++ Embedded.function(document) ++
+  Json.Str{"import Base
+import ../Tooling/Host.bend as Host\n\n" ++ Embedded.function(document) ++
     "\n\ndef title() -> String:\n  " ++ String.quote(S.string(info,"title")) ++
     "\n\ndef version() -> String:\n  " ++ String.quote(S.string(info,"version")) ++ "\n"}
+
+# Embed exactly the predicates used to check schema witnesses. This also
+# works for consumers pinned to a package predating format assertions.
+def predicates(root: String) -> S.Job<List<&2, Json.Json>>:
+  S.Job{state =>
+    do IO<S.State & S.ResultOf(List<&2, Json.Json>)>:
+      code : String <- Host.read(root ++ "/libs/openapi/Formats.bend")
+      lines : List<&2, String> = List.filter(~String, ~(line => Bool.not(String.starts_with(line, "import "))), String.lines(code))
+      return (state, Done{[Json.Str{String.join(lines, "\n")}]})}
 
 def source(+modules: Json.Json, +document: String, +info: Json.Json) -> S.Job<Json.Json>:
   do S.Job<Json.Json>:
     enums : Json.Json <- S.table("enums")
     +models_code : Json.Json <- S.table("modelsSource")
     +definitions : List<&2,Json.Json> <- all("definitions")
+    root : Json.Json <- S.table("root")
+    helpers : List<&2,Json.Json> <- Lex.select(S.Job<List<&2,Json.Json>>,
+      List.any(~&2, ~Json.Json, ~(v => String.contains(Doc.text(v), "bwf_format(")), definitions),
+      _ => predicates(Doc.text(root)), _ => S.Job.pure(List<&2,Json.Json>, []))
     defs : List<&2,Json.Json> = Text.choose(List<&2,Json.Json>,Doc.exists(models_code),List.append(&2,Json.Json,definitions,[models_code]),definitions)
     bodies : List<&2,Json.Json> <- all("bodies")
     ops : List<&2,Json.Json> <- all("operations")
@@ -115,7 +130,7 @@ def source(+modules: Json.Json, +document: String, +info: Json.Json) -> S.Job<Js
     flag : Json.Json <- S.table("splitDocument")
     +split : Bool = Doc.truth(flag)
     +code : Json.Json <- S.emit(Text.choose(String,split,"dev_module","module"),[Json.Arr{S.entries(imports)},Json.Str{Text.choose(String,split,"",document)},Json.Arr{S.entries(S.fields(enums))},
-      Json.Arr{defs},Json.Arr{bodies},Json.Arr{ops},Json.Arr{chunks},Json.Boolean{redirects(replies)},Doc.get(info,"title"),Doc.get(info,"version")])
+      Json.Arr{List.append(&2,Json.Json,helpers,defs)},Json.Arr{bodies},Json.Arr{ops},Json.Arr{chunks},Json.Boolean{redirects(replies)},Doc.get(info,"title"),Doc.get(info,"version")])
     forms : Json.Json <- S.table("forms")
     output : Json.Json = Lex.select(Json.Json,split,_ => Json.Arr{[code,metadata(document,info)]},_ => code)
     return Json.Arr{[output,Json.Obj{S.fields(forms)}]}

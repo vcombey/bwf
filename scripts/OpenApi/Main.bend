@@ -26,11 +26,11 @@ def start(+root: String) -> IO(S.State):
     code : String <- Binary.path(root,"OpenApiCode")
     g : C.Channel <- C.spawn([graph,"--worker"])
     c : C.Channel <- C.spawn([code,"--worker"])
-    return S.State{g,c,[]}
+    return S.State{g,c,[("root",Json.Str{root})]}
 
 def clean(state: S.State, split: Bool) -> S.State:
-  S.State{g,c,_} = state
-  S.State{g,c,[("splitDocument",Json.Boolean{split})]}
+  S.State{g,c,items} = state
+  S.State{g,c,[("root",Doc.get(Json.Obj{items},"root")),("splitDocument",Json.Boolean{split})]}
 
 # Only a project's primary contract owns the adjacent routes directory.
 def application(state: S.State, +path: String) -> S.State:
