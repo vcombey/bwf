@@ -184,20 +184,20 @@ def pages(items: List<&2,Action>, +dir: String) -> IO(List<&2,Controller.Page>):
     case Nil{}:
       do IO<List<&2,Controller.Page>>:
         return []
-    case Action{_,name,verb,route,+file,_,_,_, _} <> rest:
+    case Action{id,name,verb,route,+file,_,_,_, _} <> rest:
       do IO<List<&2,Controller.Page>>:
         +tail : List<&2,Controller.Page> <- pages(rest,dir)
         exists : Bool <- Lex.select(IO(Bool),String.eq(String.to_upper(verb),"GET"),_ => Host.is_file(dir ++ "/" ++ file),_ => do IO<Bool>: return False{})
         Lex.select(IO(List<&2,Controller.Page>),exists,_ =>
           do IO<List<&2,Controller.Page>>:
             +text : String <- Host.read(dir ++ "/" ++ file)
-            return Controller.Page{route,"Action" ++ name,text,Controller.declarations(text)} <> tail,_ =>
+            return Controller.Page{route,Names.identifier(id),"Action" ++ name,text,Controller.declarations(text)} <> tail,_ =>
           do IO<List<&2,Controller.Page>>: return tail)
 
 def owners(pages: List<&2,Controller.Page>, +route: String) -> List<&2,String>:
   match pages:
     case Nil{}: []
-    case Controller.Page{path,_,source,_} <> rest:
+    case Controller.Page{path,_,_,source,_} <> rest:
       +tail = owners(rest,route)
       Lex.select(List<&2,String>,Controller.contains_form(source,route),_ =>
         ("PageRouter.Owner{" ++ String.quote(Layouts.pattern(route)) ++ ", " ++ String.quote(Layouts.pattern(path)) ++ "}") <> tail,
@@ -206,10 +206,10 @@ def owners(pages: List<&2,Controller.Page>, +route: String) -> List<&2,String>:
 def form_pages(items: List<&2,Action>, +pages: List<&2,Controller.Page>) -> List<&2,String>:
   match items:
     case Nil{}: []
-    case Action{_,name,_,+route,_,_,True{},content,_} <> rest:
+    case Action{_,+name,_,+route,_,_,True{},content,_} <> rest:
       +tail = form_pages(rest,pages)
       Lex.select(List<&2,String>,Doc.exists(Doc.get(content,"text/html")) &&
-        List.is_empty(&2,Text.Field,Controller.page_views(pages,name,route)),_ =>
+        List.is_empty(&2,Controller.Page,Controller.injected(pages,name)) && List.is_empty(&2,Text.Field,Controller.page_views(pages,name,route)),_ =>
         List.append(&2,String,owners(pages,route),tail),_ => tail)
     case _ <> rest: form_pages(rest,pages)
 
@@ -217,13 +217,13 @@ def handler_cases(items: List<&2, Action>, +dir: String, +out: String, +views: L
   match items:
     case Nil{}:
       do IO<Controller.Link>:
-        return Controller.Link{"",""}
+        return Controller.Link{"","",""}
     case Action{_, +name, _, route, path, _, live, +content, _} <> rest:
       do IO<Controller.Link>:
         +item : Controller.Link <- Lex.select(IO(Controller.Link),live,_ => Controller.binding(dir ++ "/" ++ path,name,views,route,out,Doc.exists(Doc.get(content,"text/html")),Doc.exists(Doc.get(content,"application/json"))),
-          _ => do IO<Controller.Link>: return Controller.Link{"",Controller.action(views,"Action" ++ name)})
+          _ => do IO<Controller.Link>: return Controller.Link{"",Controller.action(views,"Action" ++ name),""})
         +tail : Controller.Link <- handler_cases(rest,dir,out,views)
-        return Controller.Link{Controller.import_text(item) ++ Controller.import_text(tail),"    case Api.On" ++ name ++ "{}: " ++ Controller.expression(item) ++ "\n" ++ Controller.expression(tail)}
+        return Controller.Link{Controller.import_text(item) ++ Controller.import_text(tail),"    case Api.On" ++ name ++ "{}: " ++ Controller.expression(item) ++ "\n" ++ Controller.expression(tail),Controller.defaults(item) ++ Controller.defaults(tail)}
 
 def exposed(item: Action) -> Bool:
   Action{_, _, _, _, _, mcp, _, _, _} = item
@@ -268,7 +268,7 @@ def source(+path: String, +module: Bool, result: Result<&2, &2, String, List<&2,
         catalog : Bool <- Host.is_file(dir ++ "/messages.mf2.json")
         +views : List<&2,Controller.Page> <- Lex.select(IO(List<&2,Controller.Page>),live || catalog,_ => pages(items,dir),_ => do IO<List<&2,Controller.Page>>: return [])
         +linked : Controller.Link <- handler_cases(items,dir,Text.choose(String,module,dir ++ "/Gen",dir),views)
-        more : String = Controller.import_text(linked)
+        more : String = Controller.import_text(linked) ++ "\n" ++ Controller.defaults(linked)
         +cases : String = Controller.expression(linked)
         +localized : Bool = String.contains(cases,"(locale") || String.contains(cases,",locale,")
         +language : Bool = localized || Layouts.localized(folders)
@@ -278,4 +278,4 @@ def source(+path: String, +module: Bool, result: Result<&2, &2, String, List<&2,
           "import bend-web-framework@0.1.2.0/Controller.bend as Controller\nimport bend-web-framework@0.1.2.0/Http.bend as Http\nimport bend-web-framework@0.1.2.0/Html.bend as Html\n" ++
           Layouts.modules(folders,Text.choose(String,module,"../","./")) ++
           Text.choose(String,language,"import bend-web-framework@0.1.2.0/I18n.bend as I18n\nimport ./" ++ Text.choose(String,module,"","Gen/") ++ "Messages.bend as Messages\n","") ++
-          "import " ++ Text.choose(String,module,"./Types.bend","./" ++ contract) ++ " as Api\n" ++ imports ++ more ++ "\n" ++ endpoints(items,cases,localized) ++ Layouts.source(folders,routes,language,localized,List.any(~&2,~Action,~exposed,items),form_pages(items,views))
+          "import " ++ Text.choose(String,module,"./Types.bend","./" ++ contract) ++ " as Api\n" ++ imports ++ more ++ "\n" ++ Layouts.source(folders,routes,language,endpoints(items,cases,localized),localized,List.any(~&2,~Action,~exposed,items),form_pages(items,views))

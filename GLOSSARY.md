@@ -86,6 +86,10 @@ Un refus lié à une règle de l’application qui complète les **contraintes d
 
 L’identifiant stable d’une **erreur de champ**. Un client peut reconnaître la même erreur quelle que soit la langue du message qui l’accompagne.
 
+### État de formulaire
+
+Les valeurs saisies qu’un formulaire peut réafficher et le résultat de la vérification de chaque champ. Un champ encore non vérifié se distingue d’un champ valide ou refusé. Un secret ne fait jamais partie des valeurs réaffichées.
+
 ### Demande de validation
 
 Une demande de vérification des données sans exécution de l’action, même si tous les champs sont valides. Une **validation en cours de saisie** et une vérification demandée par un client JSON en sont deux exemples.

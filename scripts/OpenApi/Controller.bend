@@ -1,5 +1,6 @@
 import Base
 import ../OpenApiCode/Parameters.bend as Params
+import ../OpenApiCode/Routes.bend as Routes
 import ../HtmlSyntax/Parser.bend as BSX
 import ../HtmlSyntax/Urls.bend as Urls
 import ../SqlSyntax/Declarations.bend as D
@@ -28,17 +29,17 @@ def returns_result(source: String, +end: Nat, op: String) -> Bool:
 
 # Read route signatures only. Module imports in application files are untouched.
 type Page is Data:
-  Page{route: String, alias: String, source: String, functions: List<&2,D.Function>}
+  Page{route: String, symbol: String, alias: String, source: String, functions: List<&2,D.Function>}
 
 type Link is Data:
-  Link{imports: String, code: String}
+  Link{imports: String, code: String, defaults: String}
 
 def import_text(link: Link) -> String:
-  Link{header,_} = link
+  Link{header,_,_} = link
   header
 
 def expression(link: Link) -> String:
-  Link{_,code} = link
+  Link{_,code,_} = link
   code
 
 def declarations(source: String) -> List<&2,D.Function>:
@@ -49,16 +50,94 @@ def localized(params: List<&2,Text.Field>) -> Bool:
     case Text.Field{_,first} <> _: String.ends_with(first,".Locale")
     case _: False{}
 
-def get_action(fn: Maybe<&2,D.Function>, +alias: String) -> String:
+def defaults(link: Link) -> String:
+  Link{_,_,code} = link
+  code
+
+def pattern(path: String) -> String:
+  "/" ++ String.join(Routes.captures_for(Routes.path_segments(path)), "/")
+
+# A GET declares the operations it accepts with typed form parameters.
+def view_name(parts: String & String) -> String:
+  (kind,_) = parts
+  +name = Text.value_or(List.head(&2,String,List.reverse(&2,String,String.split(String.trim(kind),'.'))),"")
+  Text.choose(String,String.ends_with(name,"View"),String.take(name,Nat.sub(String.length(name),4n)),"")
+
+def form_name(+kind: String) -> String:
+  Text.choose(String,String.contains(kind,"<"),view_name(Text.split_first(kind,'<')),"")
+
+def parameters(fn: Maybe<&2,D.Function>) -> List<&2,Text.Field>:
   match fn:
-    case Some{D.Function{_,_,_,_,params}}: alias ++ ".action" ++ Text.choose(String,localized(params),"(locale)","")
-    case _: alias ++ ".action"
+    case Some{D.Function{_,_,_,_,params}}: params
+    case _: []
+
+def takes(params: List<&2,Text.Field>, +op: String) -> Bool:
+  match params:
+    case Nil{}: False{}
+    case Text.Field{_,kind} <> rest: String.eq(form_name(kind),op) || takes(rest,op)
+
+def ordinary(field: Text.Field) -> Bool:
+  Text.Field{_,kind} = field
+  String.is_empty(form_name(kind))
+
+def arguments(params: List<&2,Text.Field>, +active: String, +index: Nat) -> List<&2,String>:
+  match params:
+    case Nil{}: []
+    case Text.Field{_,kind} <> +rest:
+      +op = form_name(kind)
+      Lex.select(List<&2,String>,String.is_empty(op),_ =>
+        ("a" ++ Nat.show(index)) <> arguments(rest,active,Nat.add(index,1n)),_ =>
+        Text.choose(String,String.eq(op,active),"form","initial_" ++ op ++ "()") <> arguments(rest,active,index))
+
+def get_action(fn: Maybe<&2,D.Function>, +alias: String, active: String) -> String:
+  +params = parameters(fn)
+  +lang = localized(params)
+  +args = List.drop(&2,Text.Field,params,Text.choose(Nat,lang,1n,0n))
+  +count = List.length(&2,Text.Field,List.filter(~Text.Field,~ordinary,args))
+  Lex.select(String,Nat.is_eq(count,List.length(&2,Text.Field,args)),_ =>
+    alias ++ ".action" ++ Text.choose(String,lang,"(locale)",""),_ =>
+    String.join(Params.arguments(count,0)," => ") ++ " => " ++ alias ++ ".action(" ++
+    Text.choose(String,lang,"locale,","") ++ String.join(arguments(args,active,0n),",") ++ ")")
+
+def injected(pages: List<&2,Page>, +op: String) -> List<&2,Page>:
+  match pages:
+    case Nil{}: []
+    case +item <> rest:
+      Page{_,_,_,_,functions} = item
+      +tail = injected(rest,op)
+      Text.choose(List<&2,Page>,takes(parameters(lookup(functions,"action")),op),item <> tail,tail)
+
+def repeated_form(params: List<&2,Text.Field>, +op: String) -> Bool:
+  match params:
+    case Nil{}: False{}
+    case Text.Field{_,kind} <> +rest:
+      Lex.select(Bool,String.eq(form_name(kind),op),_ => takes(rest,op),_ => repeated_form(rest,op))
+
+def duplicate_get(pages: List<&2,Page>, +op: String) -> String:
+  match pages:
+    case Nil{}: ""
+    case Page{route,_,_,_,functions} <> rest:
+      Lex.select(String,repeated_form(parameters(lookup(functions,"action")),op),_ => route,_ => duplicate_get(rest,op))
+
+def target_patterns(pages: List<&2,Page>) -> List<&2,String>:
+  match pages:
+    case Nil{}: []
+    case Page{route,_,_,_,_} <> rest: String.quote(pattern(route)) <> target_patterns(rest)
+
+def get_endpoints(pages: List<&2,Page>, +op: String) -> List<&2,String>:
+  match pages:
+    case Nil{}: []
+    case Page{+route,+symbol,+alias,_,functions} <> rest:
+      +kind = Text.choose(String,String.contains(route,"{"),"Api." ++ Routes.record_type(symbol,"Path"),"Unit")
+      +action = get_action(lookup(functions,"action"),alias,op)
+      ("Router.bind_runtime(~" ++ kind ++ ",Api.route_" ++ symbol ++ "(),Api.page_run_" ++ symbol ++
+        "(form_layout(wire," ++ String.quote(pattern(route)) ++ ")," ++ action ++ "))") <> get_endpoints(rest,op)
 
 def action(pages: List<&2,Page>, +alias: String) -> String:
   match pages:
     case Nil{}: alias ++ ".action"
-    case Page{_,name,_,functions} <> rest:
-      Lex.select(String,String.eq(alias,name),_ => get_action(lookup(functions,"action"),alias),_ => action(rest,alias))
+    case Page{_,_,name,_,functions} <> rest:
+      Lex.select(String,String.eq(alias,name),_ => get_action(lookup(functions,"action"),alias,""),_ => action(rest,alias))
 
 def last_type(params: List<&2,Text.Field>) -> String:
   match params:
@@ -145,7 +224,7 @@ def unique(items: List<&2,Text.Field>, fallback: String) -> String:
 def page_views(pages: List<&2,Page>, +op: String, +route: String) -> List<&2,Text.Field>:
   match pages:
     case Nil{}: []
-    case Page{path,+alias,+source,+functions} <> rest:
+    case Page{path,_,+alias,+source,+functions} <> rest:
       +tail = page_views(rest,op,route)
       +marker = "." ++ op ++ "View<"
       +part = unique(candidates(functions,marker,alias,source,route,"",[]),"")
@@ -214,18 +293,18 @@ def qualified(parts: String & String, source: String, path: String, dir: String,
   +target = lookup_import(String.lines(source),alias)
   +module = "Rules" ++ op
   +relative = Paths.relative(dir,Source.normalize(Host.parent(path) ++ "/" ++ target))
-  Text.choose(Link,String.is_empty(name),Link{"","Action" ++ op ++ "." ++ alias},
-    Text.choose(Link,String.ends_with(target,"/Gen/Types.bend"),Link{"","Api." ++ name},
-      Link{"import " ++ relative ++ " as " ++ module ++ "\n",module ++ "." ++ name}))
+  Text.choose(Link,String.is_empty(name),Link{"","Action" ++ op ++ "." ++ alias,""},
+    Text.choose(Link,String.ends_with(target,"/Gen/Types.bend"),Link{"","Api." ++ name,""},
+      Link{"import " ++ relative ++ " as " ++ module ++ "\n",module ++ "." ++ name,""}))
 
 def family(start: Maybe<&2,D.Function>, +source: String, +path: String, +dir: String, +op: String) -> Link:
   match start:
-    case None{}: Link{"","Api.no_" ++ op ++ "_errors"}
+    case None{}: Link{"","Api.no_" ++ op ++ "_errors",""}
     case Some{D.Function{_,end,_,_,_}}:
       +signature = Text.value_or(List.head(&2,String,String.split(String.drop(source,end),':')),"")
       +parts = String.split(signature,'(')
       +param = String.trim(Text.value_or(List.head(&2,String,String.split(Text.value_or(List.head(&2,String,List.drop(&2,String,parts,2n)),""),')')),""))
-      Lex.select(Link,String.is_empty(param),_ => Link{"","Api.no_" ++ op ++ "_errors"},
+      Lex.select(Link,String.is_empty(param),_ => Link{"","Api.no_" ++ op ++ "_errors",""},
         _ => qualified(Text.split_first(param,'.'),source,path,dir,op))
 
 def message_in(items: List<&2,D.Function>, +op: String, +alias: String) -> String:
@@ -238,7 +317,7 @@ def message_in(items: List<&2,D.Function>, +op: String, +alias: String) -> Strin
 def messages(pages: List<&2,Page>, +op: String) -> String:
   match pages:
     case Nil{}: ""
-    case Page{_,alias,_,functions} <> rest:
+    case Page{_,_,alias,_,functions} <> rest:
       +found = message_in(functions,op,alias)
       Lex.select(String,String.is_empty(found),_ => messages(rest,op),_ => found)
 
@@ -263,11 +342,14 @@ def bind(+fn: Maybe<&2,D.Function>, +path: String, +op: String, +source: String,
       +validate = Text.choose(String,Maybe.is_some(&2,D.Function,validation),alias ++ ".validate","Api.default_" ++ op ++ "(~" ++ e ++ ")")
       +act = form_action(params,alias ++ ".action")
       +accept = Text.choose(String,result,act,"Api.accept_" ++ op ++ "(~" ++ e ++ "," ++ act ++ ")")
-      +views = page_views(pages,op,route)
+      +gets = injected(pages,op)
+      +duplicate = duplicate_get(gets,op)
+      +rerun = Bool.not(List.is_empty(&2,Page,gets))
+      +views = Lex.select(List<&2,Text.Field>,rerun,_ => [],_ => page_views(pages,op,route))
       +marker = "." ++ op ++ "View<"
       +captures = Params.arguments(Nat.sub(List.length(&2,String,String.split(route,'{')),1n),0)
       +scoped = unique(candidates(items,marker,alias,source,"","",captures),"")
-      +capture = Bool.not(String.is_empty(scoped)) && Bool.not(List.is_empty(&2,String,captures)) && List.is_empty(&2,Text.Field,views)
+      +capture = Bool.not(rerun) && Bool.not(String.is_empty(scoped)) && Bool.not(List.is_empty(&2,String,captures)) && List.is_empty(&2,Text.Field,views)
       +direct = Text.choose(String,capture,scoped,unique(candidates(items,marker,alias,source,"","",[]),""))
       +prefix = Text.choose(String,capture,"+" ++ String.join(captures," => +") ++ " => ","")
       +suffix = Text.choose(String,capture,"(" ++ String.join(captures,",") ++ ")","")
@@ -276,15 +358,21 @@ def bind(+fn: Maybe<&2,D.Function>, +path: String, +op: String, +source: String,
       +message = Text.choose(String,String.is_empty(local),messages(pages,op),local)
       +problems = "Api.issues_" ++ op ++ "(~" ++ e ++ ",form)"
       +issue = "Api." ++ op ++ "Issue<" ++ e ++ ">"
-      +html = "Form.markup(wire," ++ view ++ ",Api.values_" ++ op ++ "(~" ++ e ++ ",form),Form.invalid_names(~" ++ issue ++ "," ++ problems ++ "))"
-      +api = "Form.ValidationJson{Form.json_errors(~" ++ issue ++ ",~Messages.Message,~" ++ message ++ ",~Messages.message_code,~Messages.Locale,~Messages.translate,locale," ++ problems ++ ")}"
-      +render = Text.choose(String,json_enabled,Text.choose(String,html_enabled,"Form.output(json,_ => " ++ api ++ ",_ => " ++ html ++ ")",api),html)
+      +fields = "Api.values_" ++ op ++ "(~" ++ e ++ ",form),Form.invalid_names(~" ++ issue ++ "," ++ problems ++ ")"
+      +html = Lex.select(String,rerun,_ =>
+        "Api.FormPage{PageRouter.submitted(config,wire," ++ String.quote(pattern(route)) ++ ",[" ++ String.join(target_patterns(gets),",") ++
+          "]," ++ fields ++ ",[" ++ String.join(get_endpoints(gets,op),",") ++ "])}",_ =>
+        "Api.InlineForm{Form.markup(wire," ++ view ++ "," ++ fields ++ ")}")
+      +api = "Api.InlineForm{Form.ValidationJson{Form.json_errors(~" ++ issue ++ ",~Messages.Message,~" ++ message ++ ",~Messages.message_code,~Messages.Locale,~Messages.translate,locale," ++ problems ++ ")}}"
+      +render = Text.choose(String,json_enabled,Text.choose(String,html_enabled,"Api.form_output(json,_ => " ++ api ++ ",_ => " ++ html ++ ")",api),html)
+      +initial = Text.choose(String,rerun,"def initial_" ++ op ++ "() -> Api." ++ op ++ "View<" ++ e ++ ">:\n  Api.empty_" ++ op ++ "(~" ++ e ++ ")\n\n","")
       +ambiguous = Nat.is_gt(List.length(&2,Text.Field,views),1n) && Bool.not(Maybe.is_some(&2,String,Text.lookup(views,route))) && String.is_empty(direct)
-      +problem = Text.choose(String,json_enabled && String.is_empty(message),": JSON validation requires a function from " ++ op ++ "Issue to GenMessages.Message",
-        Text.choose(String,html_enabled && (ambiguous || String.is_empty(view)),": expected one POST form in a GET page or an explicit " ++ op ++ "View renderer",""))
+      +problem = Text.choose(String,Bool.not(String.is_empty(duplicate)),": GET " ++ duplicate ++ " accepts " ++ op ++ "View more than once",
+        Text.choose(String,json_enabled && String.is_empty(message),": JSON validation requires a function from " ++ op ++ "Issue to GenMessages.Message",
+        Text.choose(String,html_enabled && Bool.not(rerun) && (ambiguous || String.is_empty(view)),": expected a typed GET action, a POST form in a GET page or an explicit " ++ op ++ "View renderer","")))
       Lex.select(IO(Link),Bool.not(String.is_empty(problem)),_ => IO.die(Link,1,path ++ problem),_ =>
         do IO<Link>:
-          return Link{imports,prefix ++ "Api.bind_" ++ op ++ "(~" ++ e ++ "," ++ validate ++ ",\n      +wire => json => +form => " ++ render ++ ",\n      format => fragment => " ++ accept ++ ")" ++ suffix})
+          return Link{imports,prefix ++ "Api.bind_" ++ op ++ "(~" ++ e ++ "," ++ validate ++ ",\n      config => +wire => json => +form => " ++ render ++ ",\n      format => fragment => " ++ accept ++ ")" ++ suffix,initial})
 
 def binding(+path: String, op: String, pages: List<&2,Page>, route: String, dir: String, html_enabled: Bool, json_enabled: Bool) -> IO(Link):
   do IO<Link>:

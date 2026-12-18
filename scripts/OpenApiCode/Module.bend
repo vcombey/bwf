@@ -15,7 +15,7 @@ type Destination is Data:
   Destination{tag: String, branch: String}
 
 type Operation is Data:
-  Operation{source: String, target: Maybe<&2, Destination>, request: Maybe<&2, Destination>, handler: Bindings.Adapter, mcp: Json.Json}
+  Operation{source: String, target: Maybe<&2, Destination>, request: Maybe<&2, Destination>, handler: Bindings.Adapter, mcp: Json.Json, live: Bool}
 
 type Column is Data:
   Source{}
@@ -91,7 +91,7 @@ def operation(input: Json.Json) -> Result<&2, &2, String, Operation>:
         request : Maybe<&2, Destination> = Lex.select(Maybe<&2, Destination>, get && List.is_empty(&2, Params.Parameter, query),
           _ => None{}, _ => Some{destination("Submit", name, path, captures, Text.choose(List<&2, Params.Parameter>, get, [], query))})
         return Operation{code, target, request, Bindings.adapter(method, name, reply, mode, entity, captures, htmx, indexed, negotiated,
-          Bool.not(List.is_empty(&2, Params.Parameter, query)), Bool.not(List.is_empty(&2, Params.Parameter, headers)),body,fields,closed), mcp}
+          Bool.not(List.is_empty(&2, Params.Parameter, query)), Bool.not(List.is_empty(&2, Params.Parameter, headers)),body,fields,closed), mcp, live}
     case _: Fail{"Invalid OpenAPI operation descriptor"}
 
 def operations(items: List<&2, Json.Json>) -> Result<&2, &2, String, List<&2, Operation>>:
@@ -116,7 +116,7 @@ def part(value: Maybe<&2, Destination>, variant: Bool) -> String:
     case Some{Destination{tag, branch}}: Text.choose(String, variant, tag, branch)
 
 def select(op: Operation, column: Column) -> String:
-  Operation{source, target, request, handler, mcp} = op
+  Operation{source, target, request, handler, mcp, _} = op
   Bindings.Adapter{body, tag, branch, endpoint, tool_endpoint} = handler
   match column:
     case Source{}: source
@@ -162,7 +162,7 @@ def bindings(+ops: List<&2, Operation>, title: String, version: String) -> Strin
   match ops:
     case Nil{}: ""
     case _:
-      +handlers = String.join(collect(ops, Handler{}), "\n\n")
+      handlers = String.join(collect(ops, Handler{}), "\n\n")
       +mount : String = "(~L: Data, ~handler: @+l: L -> @op: Operation -> Handler(op)"
       # Explicit routers do not run Layout.apply. Materialize the requested
       # HTML here, before Controller can negotiate it as a framework error.
@@ -174,7 +174,7 @@ def bindings(+ops: List<&2, Operation>, title: String, version: String) -> Strin
       "  do IO<Controller.Response>:\n    response : Controller.Response <- call\n    return explicit_page(response)\n\n" ++
       "def signed_in_context(config: Controller.Config, user: Controller.SignedIn) -> Controller.Context:\n" ++
       "  Controller.SignedIn{_, _, session} = user\n  Controller.Context{config, session}\n\n" ++
-      Text.choose(String,String.contains(handlers,"finish_array_form("),Live.support() ++ "\n\n","") ++ handlers ++ "\n\ntype Operation is Data:\n" ++ String.join(collect(ops, Tag{}), "\n") ++
+      handlers ++ "\n\ntype Operation is Data:\n" ++ String.join(collect(ops, Tag{}), "\n") ++
       "\n\ndef Handler(op: Operation) -> Type:\n  match op:\n" ++ String.join(collect(ops, Branch{}), "\n") ++
       "\n\ndef mount_pages_with" ++ mount ++ ", ~wrap: @+l: L -> String -> " ++ Bindings.wrapper() ++ ", +locale: L) -> List<&1, Router.Endpoint>:\n  [" ++
       String.join(collect(ops, Endpoint{}), ",\n   ") ++ "]\n\ndef mount_with" ++ mount ++ ", +locale: L) -> List<&1, Router.Endpoint>:\n" ++
@@ -196,6 +196,10 @@ def nonempty(values: List<&2, String>) -> List<&2, String>:
     case SNil{} <> rest: nonempty(rest)
     case s <> rest: s <> nonempty(rest)
 
+def live_form(op: Operation) -> Bool:
+  Operation{_, _, _, _, _, live} = op
+  live
+
 def body(input: List<&2, Json.Json>, +split: Bool) -> Result<&2, &2, String, String>:
   match input:
     case Json.Arr{definitions} <> Json.Arr{forms} <> Json.Arr{actions} <> Json.Arr{families} <> Json.Boolean{redirects} <> Json.Str{title} <> Json.Str{version} <> Nil{}:
@@ -204,6 +208,7 @@ def body(input: List<&2, Json.Json>, +split: Bool) -> Result<&2, &2, String, Str
         +ops : List<&2, Operation> <- operations(actions)
         targets : String <- destinations(ops, redirects)
         return String.join(nonempty([String.join(Doc.strings(definitions), "\n\n"), String.join(named, "\n\n"),
+          Lex.select(String, List.any(~&2, ~Operation, ~live_form, ops), _ => Live.support(), _ => ""),
           String.join(collect(ops, Source{}), "\n\n"), targets, String.join(Doc.strings(families), "\n\n"), bindings(ops, Text.choose(String,split,"BwfDocument.title()",String.quote(title)),
             Text.choose(String,split,"BwfDocument.version()",String.quote(version)))]), "\n\n")
     case _: Fail{"Invalid OpenAPI module descriptor"}

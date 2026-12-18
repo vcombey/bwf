@@ -1,39 +1,13 @@
 import Base
 import ../../../../Gen/Types.bend as Gen
-import ../../../../Gen/Messages.bend as GenMessages
 
 import bend-web-framework@0.1.2.0/Action.bend as Action
 import bend-web-framework@0.1.2.0/Controller.bend as Controller
-import bend-web-framework@0.1.2.0/Form.bend as Form
-import bend-web-framework@0.1.2.0/Html.bend as Html
 
 import ../../../../Model/Article/Draft.bend as Draft
-import ../get.bend as Show
 
-def BusinessError(field: Gen.CommentFormField) -> Data:
-  Draft.Blank
-
-def comment(value: Gen.CommentFormBody) -> IO(Result<&2, &2, Draft.Blank, Gen.CommentFormBody>):
-  Draft.trimmed(~Gen.CommentFormBody, Gen.make_CommentFormBody(String.trim(Gen.encode_CommentFormBody(value))))
-
-def validate(context: Controller.SignedIn, slug: Gen.ArticleSlug, input: Gen.CommentInput) -> IO(Gen.CommentValidation(BusinessError)):
-  Gen.fields_Comment(~BusinessError, input, comment)
-
-def message(reason: Form.Reason<Gen.CommentFormBodyError, Draft.Blank>) -> GenMessages.Message:
-  match reason:
-    case Form.Broken{Form.Missing{}}: GenMessages.RequiredField{}
-    case Form.Broken{Form.Duplicate{}}: GenMessages.DuplicateField{}
-    case Form.Broken{Form.Malformed{}}: GenMessages.InvalidValue{}
-    case Form.Broken{Form.Constraint{Gen.CommentFormBodyTooShort{_}}}: GenMessages.EnterComment{}
-    case Form.Broken{Form.Constraint{Gen.CommentFormBodyTooLong{n}}}: GenMessages.TooLong{n}
-    case Form.Denied{Draft.Blank{}}: GenMessages.EnterComment{}
-
-def editor(locale: GenMessages.Locale, slug: Gen.ArticleSlug, form: Gen.CommentView<BusinessError>) -> Html.Html:
-  Gen.CommentView{+field} = form
-  Form.Field{_, status} = field
-  match status:
-    case Form.Failed{reason}: Show.comment_submission(slug, field, Some{GenMessages.translate(locale, message(reason))})
-    case _: Show.comment_submission(slug, field, None{})
+def validate(context: Controller.SignedIn, slug: Gen.ArticleSlug, input: Gen.CommentInput) -> IO(Gen.CommentValidation(Draft.CommentBusinessError)):
+  Gen.fields_Comment(~Draft.CommentBusinessError, input, Draft.comment)
 
 def action(context: Controller.SignedIn, slug: Gen.ArticleSlug, input: Gen.CommentForm) -> Action.Task<Gen.CommentResponse>:
   Controller.SignedIn{_, author, _} = context

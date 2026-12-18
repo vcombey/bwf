@@ -367,12 +367,16 @@ def social(+alice: C.Client, +bob: C.Client, +article: String, +username: String
       Nat.is_eq(occurrences(page, "id=\"article-body\""), 1n), "Expected a single article layout and comment form")
     +unavailable : C.Reply <- C.post(bob, article ++ "-missing/comments", ["body= "], "404")
     C.contains(C.body(unavailable), "<title>Page not found · Journal</title>", True{})
-    +fragment : C.Reply <- C.request_with_headers(bob, "POST", article ++ "-missing/comments",
+    _ : C.Reply <- C.request_with_headers(bob, "POST", article ++ "-missing/comments",
+      ["_csrf=" ++ csrf, "body= "], ["HX-Request: true"], "404")
+    _ : C.Reply <- C.request_with_headers(bob, "POST", article ++ "-missing/comments",
+      ["_csrf=" ++ csrf, "body= "], ["BWF-Validate: body"], "404")
+    +fragment : C.Reply <- C.request_with_headers(bob, "POST", article ++ "/comments",
       ["_csrf=" ++ csrf, "body= "], ["HX-Request: true"], "422")
     C.contains(C.body(fragment), "<html", False{})
     C.contains(C.body(fragment), "<ui-field-error", True{})
     C.contains(C.body(fragment), "data-bwf-error-for=\"body\"", True{})
-    +preview : C.Reply <- C.request_with_headers(bob, "POST", article ++ "-missing/comments",
+    +preview : C.Reply <- C.request_with_headers(bob, "POST", article ++ "/comments",
       ["_csrf=" ++ csrf, "body= "], ["BWF-Validate: body", "Accept-Language: fr"], "200")
     C.contains(C.body(preview), "<html", False{})
     C.contains(C.body(preview), "Écrivez un commentaire", True{})

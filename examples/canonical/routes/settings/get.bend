@@ -152,15 +152,14 @@ def settings_page(+locale: GenMessages.Locale, form: Gen.SaveSettingsView<Settin
     </section>
   </>
 
-def page(locale: GenMessages.Locale, account: Sql.Outcome(Maybe<&2, Gen.AccountSettings>)) -> Gen.MemberPageResponse:
+def page(locale: GenMessages.Locale, account: Sql.Outcome(Maybe<&2, Gen.AccountSettings>), form: Gen.SaveSettingsView<Settings.BusinessError>) -> Gen.MemberPageResponse:
   match account:
     case Done{Some{Gen.AccountSettings{Gen.Username{username, _}, Gen.UserEmail{email, _}, bio, image}}}:
-      Gen.MemberPage200{settings_page(locale, Gen.SaveSettingsView{
-        Form.Field{[username], Form.Unseen{}}, Form.Field{[email], Form.Unseen{}}, Form.Field{[bio], Form.Unseen{}},
-        Form.Field{[image], Form.Unseen{}}, Form.Secret{Form.Unseen{}}})}
+      defaults : Gen.SaveSettingsValues = Gen.SaveSettingsValues{[username], [email], [bio], [image]}
+      Gen.MemberPage200{settings_page(locale, Gen.prefill_SaveSettings(~Settings.BusinessError, form, defaults))}
     case _: Gen.MemberPage500{}
 
-def action(locale: GenMessages.Locale, context: Controller.SignedIn) -> IO(Gen.MemberPageResponse):
+def action(locale: GenMessages.Locale, context: Controller.SignedIn, form: Gen.SaveSettingsView<Settings.BusinessError>) -> IO(Gen.MemberPageResponse):
   Controller.SignedIn{_, user, _} = context
   do IO<Gen.MemberPageResponse>:
     profile <- sql as Gen.AccountSettings """
@@ -168,4 +167,4 @@ def action(locale: GenMessages.Locale, context: Controller.SignedIn) -> IO(Gen.M
       FROM users
       WHERE id = ${user}
     """
-    return page(locale, profile)
+    return page(locale, profile, form)

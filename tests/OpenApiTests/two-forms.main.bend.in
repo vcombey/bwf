@@ -1,0 +1,36 @@
+import Base
+import ./Gen/Routes.bend as GenRoutes
+import bend-web-framework@0.1.2.0/Router.bend as Router
+import bend-web-framework@0.1.2.0/Controller.bend as Controller
+import bend-web-framework@0.1.2.0/Http.bend as Http
+import bend-web-framework@0.1.2.0/Text.bend as Text
+
+def check(response: Http.Response, code: U32, first: String, second: String, both: Bool) -> IO(Unit):
+  Http.Response{+status, _, +body} = response
+  +found = String.contains(body, second)
+  ok = U32.is_eq(status, code) && String.contains(body, first) && Text.choose(Bool, both, found, Bool.not(found))
+  Text.choose(IO(Unit), ok, IO.pure(Unit, Unit{}), IO.die(Unit, 1, "Unexpected form response " ++ U32.show(status) ++ " " ++ body))
+
+def send(method: String, path: String, headers: List<&2, Text.Field>, body: String, code: U32,
+         first: String, second: String, both: Bool) -> IO(Unit):
+  request : Http.Request = Http.Request{method, path, [], Text.Field{"content-type", "application/json"} <> headers, body}
+  do IO<Unit>:
+    response : Http.Response <- Router.dispatch(~(x => x), GenRoutes.endpoints(), Controller.Config{"", "/", False{}}, request)
+    check(response, code, first, second, both)
+
+def main() -> IO(Unit):
+  +host : Text.Field = Text.Field{"host", "journal.test"}
+  +htmx : Text.Field = Text.Field{"hx-request", "true"}
+  do IO<Unit>:
+    send("GET", "/edit", [], "", 200, "edit-new", "send-new", True{})
+    send("POST", "/edit", [], "{}", 422, "edit-invalid", "send-new", True{})
+    send("POST", "/send", [], "{}", 422, "send-invalid", "edit-new", True{})
+    send("POST", "/send", [Text.Field{"hx-request", "true"}], "{}", 422, "send-invalid", "/edit", False{})
+    send("POST", "/edit", [Text.Field{"bwf-validate", "title"}], "{\"title\":\"ok\"}", 200, "edit-valid", "/send", False{})
+    send("POST", "/edit", [host, htmx, Text.Field{"hx-current-url", "https://journal.test/other#edit"}],
+      "{}", 422, "Other page", "edit-invalid", False{})
+    send("POST", "/edit", [host, Text.Field{"referer", "https://journal.test/other"}],
+      "{}", 422, "Other page", "edit-invalid", False{})
+    send("POST", "/edit", [host, htmx, Text.Field{"hx-current-url", "https://journal.test.invalid/other"}],
+      "{}", 422, "edit-invalid", "Other page", False{})
+    IO.print("PASS independent form states on a single GET")

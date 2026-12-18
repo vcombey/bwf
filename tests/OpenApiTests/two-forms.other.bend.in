@@ -1,0 +1,9 @@
+import Base
+import ../../Gen/Types.bend as Gen
+import bend-web-framework@0.1.2.0/Controller.bend as Controller
+import bend-web-framework@0.1.2.0/Html.bend as Html
+import bend-web-framework@0.1.2.0/Text.bend as Text
+
+def action(context: Controller.Config, edit: Gen.EditView<Gen.no_Edit_errors>) -> IO(Gen.OtherResponse):
+  do IO<Gen.OtherResponse>:
+    return Gen.Other200{<form method="post" action="/edit"><input name="title" />Other page</form>}

@@ -91,9 +91,19 @@ Le code est la clé du catalogue et reste identique dans toutes les langues. Une
 
 ## Choix de la vue HTML
 
-Le générateur identifie les fonctions HTML pures des modules GET qui acceptent le type `Gen.RegisterView<Account.BusinessError>` et éventuellement une `GenMessages.Locale` en premier argument. Il lit l’action des formulaires BSX. Une requête HTMX peut désigner sa page avec `HX-Current-URL` parmi les pages locales connues. BWF choisit ensuite l’unique formulaire qui cible le POST, puis le GET du même chemin parmi les candidats. En cas d’ambiguïté persistante, fournissez une fonction HTML explicite dans le POST. Le rendu ne réexécute pas l’action GET.
+Dans `routes/register/get.bend`, ajoutez l’état du formulaire aux paramètres de l’action. BWF le construit à partir de l’opération `register` et du type des erreurs métier du POST.
 
-La vue du GET utilise `Gen.empty_Register(~Account.BusinessError)` à l’ouverture. Elle reçoit les états `Unseen`, `Passed` ou `Failed{raison}` après validation. Une valeur explicite du champ a priorité sur la valeur brute. Écrivez le HTML du message dans la vue.
+```bend
+def action(locale: GenMessages.Locale, context: Controller.Context, form: Gen.RegisterView<Account.BusinessError>) -> IO(Gen.AccountPageResponse):
+  do IO<Gen.AccountPageResponse>:
+    return Gen.AccountPage200{registration_form(locale, form)}
+```
+
+À l’ouverture, les champs sont `Unseen`. Une demande de validation HTML ou un refus HTML rappelle cette action avec les valeurs réaffichables et les états `Unseen`, `Passed` ou `Failed{raison}`. Une valeur explicite du contrôle a priorité sur la valeur brute. Écrivez le HTML du message dans la vue. Une page peut prendre plusieurs paramètres de formulaire de types distincts. Seul le formulaire envoyé reçoit ses valeurs et ses erreurs.
+
+BWF choisit parmi les GET dont l’action accepte ce type. Il utilise l’URL locale de `HX-Current-URL` pour HTMX ou le `Referer` local, puis la seule page compatible ou le GET du même chemin. Une ambiguïté restante produit une erreur 400. La page doit rendre un formulaire dont l’attribut `action` cible le POST soumis.
+
+Une validation en cours de saisie renvoie le formulaire en 200. Après refus, le navigateur reçoit la page en 422 et HTMX reçoit le formulaire en 422. Si le GET renvoie une erreur ou une redirection, cette réponse est conservée. Le JSON et les soumissions acceptées évitent le rappel du GET.
 
 ```bend
 def username_feedback(locale: GenMessages.Locale, status: Form.Status<Gen.AccountUsernameError, Account.UsernameError>) -> Html.Html:

@@ -22,6 +22,12 @@ def trimmed(~A: Data, result: Result<&2, &2, String, A>) -> IO(Result<&2, &2, Bl
       do IO<Result<&2, &2, Blank, A>>:
         return Done{value}
 
+def CommentBusinessError(field: Gen.CommentFormField) -> Data:
+  Blank
+
+def comment(value: Gen.CommentFormBody) -> IO(Result<&2, &2, Blank, Gen.CommentFormBody>):
+  trimmed(~Gen.CommentFormBody, Gen.make_CommentFormBody(String.trim(Gen.encode_CommentFormBody(value))))
+
 def title(value: Gen.ArticleFormTitle) -> IO(Result<&2, &2, Blank, Gen.ArticleFormTitle>):
   trimmed(~Gen.ArticleFormTitle, Gen.make_ArticleFormTitle(String.trim(Gen.encode_ArticleFormTitle(value))))
 

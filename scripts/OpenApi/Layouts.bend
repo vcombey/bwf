@@ -199,7 +199,7 @@ def patterns(xs: List<&2, Target>) -> List<&2, String>:
     case Nil{}: []
     case Target{_, _, path, _, _} <> rest: String.quote(path) <> patterns(rest)
 
-def source(folders: List<&2, Folder>, +targets: List<&2, Target>, +locale: Bool, +actions_locale: Bool, mcp: Bool, +owners: List<&2, String>) -> String:
+def source(folders: List<&2, Folder>, +targets: List<&2, Target>, +locale: Bool, +endpoints: String, +actions_locale: Bool, mcp: Bool, +owners: List<&2, String>) -> String:
   +param = Text.choose(String, locale, "+locale: Messages.Locale, ", "")
   +args = Text.choose(String, locale, "locale, ", "")
   +lang = Text.choose(String, locale, "Messages.Locale", "Unit")
@@ -220,7 +220,11 @@ def source(folders: List<&2, Folder>, +targets: List<&2, Target>, +locale: Bool,
   "\ndef scopes(" ++ param ++ "+selected: String, +reader: Maybe<&2, Controller.Context>) -> List<&1, PageRouter.Scope>:\n  [" ++
     String.join(scopes(folders, targets), ",\n   ") ++ "]\n" ++
     "\ndef render_page(+locale: " ++ lang ++ ", pattern: String, reader: Maybe<&2, Controller.Context>, request: Http.Request, action: IO(Controller.Response)) -> IO(Controller.Response):\n" ++
-    "  +pattern = pattern\n  +request = request\n  PageRouter.wrap(scopes(" ++ args ++ "Http.request_method(request) ++ \" \" ++ pattern, reader), pattern, request, action)\n" ++ redisplay ++
+    "  +pattern = pattern\n  +request = request\n  PageRouter.wrap(scopes(" ++ args ++ "Http.request_method(request) ++ \" \" ++ pattern, reader), pattern, request, action)\n" ++
+    Lex.select(String,String.contains(endpoints,"form_layout("),_ =>
+      "\ndef form_layout(wire: Http.Request, pattern: String, reader: Maybe<&2, Controller.Context>, request: Http.Request, action: IO(Controller.Response)) -> IO(Controller.Response):\n  render_page(" ++
+        Text.choose(String,locale,"I18n.for_request(~Messages.Locale, ~Messages.locale_from_code, Messages.default_locale(), wire)","Unit{}") ++ ",pattern,reader,request,action)\n",_ => "") ++
+    "\n" ++ endpoints ++ redisplay ++
     "\ndef dispatch_with_form_theme(~theme: String -> Html.Html, " ++ param ++ request ++
     "  +config = config\n  PageRouter.dispatch(~theme, " ++ handlers ++ ", [" ++ String.join(patterns(targets), ", ") ++ "],\n    scopes(" ++ args ++ "\"\", None{}), config, request)\n" ++
     "\ndef dispatch(" ++ param ++ request ++ "  dispatch_with_form_theme(~Form.inline_error, " ++ args ++ "config, request)\n" ++

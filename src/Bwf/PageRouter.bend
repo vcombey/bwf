@@ -125,13 +125,18 @@ def targets(owners: List<&2, Owner>, +post: String, +fields: List<&2, Text.Field
 
 # A same-origin referrer can distinguish pages and restore their query.
 # It never supplies the destination path or the values of path parameters.
-def origin(+wire: Http.Request) -> String:
+def local_url(+wire: Http.Request, header: String) -> String:
   +host = Text.value_or(Http.header(wire, "host"), "")
-  +url = Text.value_or(Http.header(wire, "referer"), "")
+  +url = Text.value_or(List.head(&2, String, String.split(Text.value_or(Http.header(wire, header), ""), '#')), "")
   +base = Text.choose(String, String.starts_with(url, "https://"), "https://", "http://") ++ host
   +sender = Text.value_or(Http.header(wire, "origin"), base)
   Text.choose(String, Bool.not(String.is_empty(host)) && String.eq(base, sender) && String.starts_with(url, base ++ "/"),
     String.drop(url, String.length(base)), "")
+
+def origin(+wire: Http.Request) -> String:
+  +current = local_url(wire, "hx-current-url")
+  htmx = String.eq(Text.value_or(Http.header(wire, "hx-request"), ""), "true")
+  Text.choose(String, htmx && Bool.not(String.is_empty(current)), current, local_url(wire, "referer"))
 
 def destination(options: List<&2, Target>, +path: String) -> Maybe<&2, Target>:
   match options:
@@ -139,10 +144,17 @@ def destination(options: List<&2, Target>, +path: String) -> Maybe<&2, Target>:
     case Target{pattern, +url} <> rest:
       Text.choose(Maybe<&2, Target>, String.eq(url, path), Some{Target{pattern, url}}, destination(rest, path))
 
+def prefer_source(source: Maybe<&2, Target>, fallback: Maybe<&2, Target>) -> Maybe<&2, Target>:
+  match source:
+    case Some{item}: Some{item}
+    case None{}: fallback
+
 def page_request(+wire: Http.Request, options: List<&2, Target>) -> Maybe<&2, Target>:
   match options:
     case item <> Nil{}: Some{item}
-    case rest: destination(rest, Text.value_or(List.head(&2, String, String.split(origin(wire), '?')), ""))
+    case +rest:
+      path = Text.value_or(List.head(&2, String, String.split(origin(wire), '?')), "")
+      prefer_source(destination(rest, path), destination(rest, Http.request_path(wire)))
 
 def page_query(value: Result<&2, &2, String, List<&2, Text.Field>>) -> List<&2, Text.Field>:
   match value:
@@ -160,6 +172,50 @@ def page_headers(fields: List<&2, Text.Field>) -> List<&2, Text.Field>:
       +tail = page_headers(rest)
       Text.choose(List<&2, Text.Field>, List.contains(~String, ~String.eq, ["host", "cookie", "authorization", "accept-language"], name),
         Text.Field{name, value} <> tail, tail)
+
+def page_candidates(pages: List<&2, String>, +fields: List<&2, Text.Field>) -> List<&2, Target>:
+  match pages:
+    case Nil{}: []
+    case +page <> rest:
+      add_target(True{}, page, Route.segments(String.split(page, '/'), fields), page_candidates(rest, fields))
+
+def submitted_html(found: Maybe<&2, Html.Html>, +wire: Http.Request, nodes: List<&2, Html.Html>,
+                   +headers: List<&2, Text.Field>, +csrf: Maybe<&2, String>) -> Controller.Response:
+  match found:
+    case None{}: Controller.text(500, "The GET page did not render the submitted form")
+    case Some{form}:
+      preview = Maybe.is_some(&2, String, Http.header(wire, "bwf-validate"))
+      Text.choose(Controller.Response, Form.fragment_only(wire),
+        Controller.WithStatus{Text.choose(U32, preview, 200, 422), Controller.Fragment{form, headers, csrf}},
+        Controller.WithStatus{422, Controller.Page{Html.Fragment{nodes}, headers, csrf}})
+
+# Only a successful GET supplies markup. Preserve redirects and errors as-is.
+def submitted_response(+wire: Http.Request, values: List<&2, Text.Field>, errors: List<&2, String>,
+                       response: Controller.Response) -> Controller.Response:
+  match response:
+    case Controller.WithStatus{200, Controller.Page{body, headers, csrf}}:
+      +path = Http.request_path(wire)
+      +nodes = Form.fill_page([body], path, values, errors)
+      submitted_html(Form.find_form(nodes, path), wire, nodes, headers, csrf)
+    case other: other
+
+def submitted_target(target: Maybe<&2, Target>, config: Controller.Config, +wire: Http.Request,
+                     values: List<&2, Text.Field>, errors: List<&2, String>, routes: List<&1, Router.Endpoint>) -> IO(Controller.Response):
+  match target:
+    case None{}: IO.pure(Controller.Response, Controller.text(400, "Cannot identify the form page"))
+    case Some{Target{pattern, +path}}:
+      fields = query_fields(Text.split_first(origin(wire), '?'), path)
+      get : Http.Request = Http.Request{"GET", path, fields, Text.Field{"accept", "text/html"} <> page_headers(Http.request_headers(wire)), ""}
+      choices = Router.candidates(routes, config, get, String.split(path, '/'))
+      do IO<Controller.Response>:
+        response : Controller.Response <- Router.respond(Router.select_method(choices, pattern, "GET"))
+        return submitted_response(wire, values, errors, response)
+
+def submitted(config: Controller.Config, +wire: Http.Request, pattern: String, pages: List<&2, String>,
+              values: List<&2, Text.Field>, errors: List<&2, String>, routes: List<&1, Router.Endpoint>) -> IO(Controller.Response):
+  fields = Route.capture(String.split(pattern, '/'), String.split(Http.request_path(wire), '/'))
+  target = page_request(wire, page_candidates(pages, page_query(fields)))
+  submitted_target(target, config, wire, values, errors, routes)
 
 def replace(nodes: List<&2, Html.Html>, +path: String, +form: Html.Html) -> List<&2, Html.Html>:
   match nodes:

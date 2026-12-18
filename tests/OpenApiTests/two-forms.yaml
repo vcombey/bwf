@@ -1,0 +1,43 @@
+openapi: 3.1.0
+info: {title: Two forms, version: '1'}
+paths:
+  /edit:
+    get:
+      operationId: screen
+      responses:
+        '200': {description: Page, content: {text/html: {schema: {type: string}}}}
+    post:
+      operationId: edit
+      requestBody: {$ref: '#/components/requestBodies/Details'}
+      responses:
+        '200': {$ref: '#/components/responses/Feedback'}
+        '422': {$ref: '#/components/responses/Feedback'}
+        '204': {description: Saved}
+  /other:
+    get:
+      operationId: other
+      responses:
+        '200': {description: Alternative, content: {text/html: {schema: {type: string}}}}
+  /send:
+    post:
+      operationId: send
+      requestBody: {$ref: '#/components/requestBodies/Details'}
+      responses:
+        '200': {$ref: '#/components/responses/Feedback'}
+        '422': {$ref: '#/components/responses/Feedback'}
+        '204': {description: Sent}
+components:
+  requestBodies:
+    Details:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [title]
+            properties:
+              title: {type: string, minLength: 2}
+  responses:
+    Feedback:
+      description: Form
+      content: {text/html: {schema: {type: string}}}

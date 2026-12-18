@@ -86,6 +86,6 @@ def login(+locale: GenMessages.Locale, form: Gen.LoginView<Gen.no_Login_errors>)
     </section>
   </>
 
-def action(locale: GenMessages.Locale, context: Controller.Context) -> IO(Gen.AccountPageResponse):
+def action(locale: GenMessages.Locale, context: Controller.Context, form: Gen.LoginView<Gen.no_Login_errors>) -> IO(Gen.AccountPageResponse):
   do IO<Gen.AccountPageResponse>:
-    return Gen.AccountPage200{login(locale, Gen.empty_Login(~Gen.no_Login_errors))}
+    return Gen.AccountPage200{login(locale, form)}

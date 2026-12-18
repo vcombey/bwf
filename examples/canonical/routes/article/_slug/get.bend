@@ -1,5 +1,6 @@
 import Base
 import ../../../Gen/Types.bend as Gen
+import ../../../Gen/Messages.bend as GenMessages
 
 import bend-web-framework@0.1.2.0/Accept.bend as Accept
 import bend-web-framework@0.1.2.0/Action.bend as Action
@@ -69,40 +70,55 @@ def render_comments(rows: List<&2, Gen.Comment>, +slug: Gen.ArticleSlug) -> Html
         {render_comments(rest, slug)}
       </>
 
-def comment_submission(slug: Gen.ArticleSlug, field: Form.Field<Gen.CommentFormBodyError, Draft.Blank>, +error: Maybe<&2, String>) -> Html.Html:
-  <form
-    hx-push-url="false"
-    hx-target="this"
-    hx-swap="none"
-    data-bwf-form-error="journal-form-error"
-    data-bwf-clear-on-204="body"
-    method="post"
-    action={url("/article/{slug}/comments")}
-  >
-    <section class="grid gap-4">
-      <ui-field data-slot="field">
-        <ui-field-label id="article-body-label" data-slot="field-label">
-          <label for="article-body">Write a comment</label>
-        </ui-field-label>
-        <ui-textarea><textarea data-slot="textarea" id="article-body" name="body" rows="3">{Form.value(~Gen.CommentFormBodyError, ~Draft.Blank, field)}</textarea></ui-textarea>
-        {@Text.choose(Html.Html, Maybe.is_none(&2, String, error), <></>,
-          <ui-field-error id="error-body" data-slot="field-error" data-bwf-error-for="body" match="true" role="alert">
-            {Text.value_or(error, "")}
-          </ui-field-error>)}
-      </ui-field>
-      <ui-button>
-        <button data-slot="button" data-variant="solid" type="submit" class="justify-self-start">Post comment</button>
-      </ui-button>
-    </section>
-  </form>
+def comment_message(reason: Form.Reason<Gen.CommentFormBodyError, Draft.Blank>) -> GenMessages.Message:
+  match reason:
+    case Form.Broken{Form.Missing{}}: GenMessages.RequiredField{}
+    case Form.Broken{Form.Duplicate{}}: GenMessages.DuplicateField{}
+    case Form.Broken{Form.Malformed{}}: GenMessages.InvalidValue{}
+    case Form.Broken{Form.Constraint{Gen.CommentFormBodyTooShort{_}}}: GenMessages.EnterComment{}
+    case Form.Broken{Form.Constraint{Gen.CommentFormBodyTooLong{n}}}: GenMessages.TooLong{n}
+    case Form.Denied{Draft.Blank{}}: GenMessages.EnterComment{}
 
-def comment_form(slug: Gen.ArticleSlug, signed: Bool) -> Html.Html:
+def comment_error(locale: GenMessages.Locale, status: Form.Status<Gen.CommentFormBodyError, Draft.Blank>) -> Maybe<&2, String>:
+  match status:
+    case Form.Failed{reason}: Some{GenMessages.translate(locale, comment_message(reason))}
+    case _: None{}
+
+def comment_form(locale: GenMessages.Locale, slug: Gen.ArticleSlug, signed: Bool, form: Gen.CommentView<Draft.CommentBusinessError>) -> Html.Html:
   match signed:
     case False{}: <p>
       <a href={url("/login")}>Sign in</a> or <a href={url("/register")}>create an account</a> to leave a comment.</p>
-    case True{}: comment_submission(slug, Form.Field{[], Form.Unseen{}}, None{})
+    case True{}:
+      Gen.CommentView{+field} = form
+      Form.Field{_, status} = field
+      +error = comment_error(locale, status)
+      <form
+        hx-push-url="false"
+        hx-target="this"
+        hx-swap="none"
+        data-bwf-form-error="journal-form-error"
+        data-bwf-clear-on-204="body"
+        method="post"
+        action={url("/article/{slug}/comments")}
+      >
+        <section class="grid gap-4">
+          <ui-field data-slot="field">
+            <ui-field-label id="article-body-label" data-slot="field-label">
+              <label for="article-body">Write a comment</label>
+            </ui-field-label>
+            <ui-textarea><textarea data-slot="textarea" id="article-body" name="body" rows="3">{Form.value(~Gen.CommentFormBodyError, ~Draft.Blank, field)}</textarea></ui-textarea>
+            {@Text.choose(Html.Html, Maybe.is_none(&2, String, error), <></>,
+              <ui-field-error id="error-body" data-slot="field-error" data-bwf-error-for="body" match="true" role="alert">
+                {Text.value_or(error, "")}
+              </ui-field-error>)}
+          </ui-field>
+          <ui-button>
+            <button data-slot="button" data-variant="solid" type="submit" class="justify-self-start">Post comment</button>
+          </ui-button>
+        </section>
+      </form>
 
-def content(+slug: Gen.ArticleSlug, article: Gen.ArticleView, rows: List<&2, Gen.Comment>, +signed: Bool) -> Html.Html:
+def content(+slug: Gen.ArticleSlug, article: Gen.ArticleView, rows: List<&2, Gen.Comment>, +signed: Bool, submission: Html.Html) -> Html.Html:
   Gen.ArticleView{Gen.ArticleDetails{_, Gen.ArticleTitle{+title, _}, Gen.ArticleDescription{+description, _}, Gen.ArticleBody{body, _}, Gen.ArticleAuthor{+username, following}, tags, favorites_count, favorited}, published, +owner} = article
   <>
     <head>
@@ -131,7 +147,7 @@ def content(+slug: Gen.ArticleSlug, article: Gen.ArticleView, rows: List<&2, Gen
       <div class="flex flex-wrap gap-2 empty:hidden">{Feed.tag_links(tags)}</div>
       <section class="grid gap-4">
         <h2 class="text-lg font-semibold">Comments</h2>
-        {comment_form(slug, signed)}{render_comments(rows, slug)}
+        {submission}{render_comments(rows, slug)}
       </section>
     </div>
   </>
@@ -164,7 +180,7 @@ def article_filter(slug: Gen.ArticleSlug, article: Gen.ArticleId) -> Refresh.Fil
   Gen.watch_lists([Gen.table.Article{}, Gen.table.ArticleComment{}, Gen.table.ArticleFavorite{}, Gen.table.User{}, Gen.table.Follow{}],
     should_refresh(address, article))
 
-def present(format: Accept.Representation, +view: Gen.ArticleView, +viewer: Maybe<&2, Gen.UserId>) -> Action.Task<Gen.ArticlePageResponse<format>, Gen.ArticlePageResponse<format>>:
+def present(format: Accept.Representation, +view: Gen.ArticleView, +viewer: Maybe<&2, Gen.UserId>, submission: Html.Html) -> Action.Task<Gen.ArticlePageResponse<format>, Gen.ArticlePageResponse<format>>:
   match format:
     case Accept.Html{}:
       Gen.ArticleView{article, _, _} = view
@@ -183,13 +199,13 @@ def present(format: Accept.Representation, +view: Gen.ArticleView, +viewer: Mayb
           WHERE a.slug = ${slug}
           ORDER BY c.id DESC
         """
-        return Gen.ArticlePage200{content(slug, view, comments, Maybe.is_some(&2, Gen.UserId, viewer))}
+        return Gen.ArticlePage200{content(slug, view, comments, Maybe.is_some(&2, Gen.UserId, viewer), submission)}
     case Accept.Json{}:
       Gen.ArticleView{article, _, _} = view
       do Action.Task<Gen.ArticlePageResponse<Accept.Json{}>, Gen.ArticlePageResponse<Accept.Json{}>>:
         return Gen.ArticlePage200{article}
 
-def load_view(+viewer: Maybe<&2, Gen.UserId>, format: Accept.Representation, +address: Gen.ArticleSlug) -> Action.Task<Gen.ArticlePageResponse<format>>:
+def load_view(+viewer: Maybe<&2, Gen.UserId>, format: Accept.Representation, +address: Gen.ArticleSlug, submission: Html.Html) -> Action.Task<Gen.ArticlePageResponse<format>>:
   do Action.Task:
     view <- sql as Gen.ArticleView """
       SELECT
@@ -216,9 +232,9 @@ def load_view(+viewer: Maybe<&2, Gen.UserId>, format: Accept.Representation, +ad
       WHERE a.slug = ${address}
       LIMIT 1
     """
-    present(format, view, viewer)
+    present(format, view, viewer, submission)
 
-def html(viewer: Maybe<&2, Gen.UserId>, +address: Gen.ArticleSlug) -> Action.Task<Gen.ArticlePageResponse<Accept.Html{}>>:
+def html(viewer: Maybe<&2, Gen.UserId>, +address: Gen.ArticleSlug, submission: Html.Html) -> Action.Task<Gen.ArticlePageResponse<Accept.Html{}>>:
   -R = Gen.ArticlePageResponse<Accept.Html{}>
   do Action.Task:
     id <- sql """
@@ -228,11 +244,14 @@ def html(viewer: Maybe<&2, Gen.UserId>, +address: Gen.ArticleSlug) -> Action.Tas
     """
     Action.Task{do IO<Result<&1, &1, R, R>>:
       reply : R <- Live.autoRefreshWith(R,
-        article_filter(address, id), Gen.ArticlePageUnchanged{}, load_view(viewer, Accept.Html{}, address))
+        article_filter(address, id), Gen.ArticlePageUnchanged{}, load_view(viewer, Accept.Html{}, address, submission))
       return Done{reply}}
 
-def action(context: Controller.Context, format: Accept.Representation, slug: Gen.ArticleSlug) -> IO(Gen.ArticlePageResponse<format>):
+def action(locale: GenMessages.Locale, context: Controller.Context, format: Accept.Representation,
+           +slug: Gen.ArticleSlug, form: Gen.CommentView<Draft.CommentBusinessError>) -> IO(Gen.ArticlePageResponse<format>):
   Controller.Context{_, session} = context
   match format:
-    case Accept.Html{}: html(Session.user_id(session), slug)
-    case Accept.Json{}: load_view(Session.user_id(session), Accept.Json{}, slug)
+    case Accept.Html{}:
+      +viewer = Session.user_id(session)
+      html(viewer, slug, comment_form(locale, slug, Maybe.is_some(&2, Gen.UserId, viewer), form))
+    case Accept.Json{}: load_view(Session.user_id(session), Accept.Json{}, slug, <></>)

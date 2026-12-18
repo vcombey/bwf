@@ -114,6 +114,20 @@ def generated_imports(+root: String, +dir: String, service: String, second: Stri
     direct : U32 & (String & String) <- Probe.command(root ++ "/.bwf/toolchains/2.0.41/bin/bend",[entry],"")
     V.checked(V.Output{"/OK"},direct)
 
+def two_forms(+root: String, +fixtures: String, +dir: String) -> IO(Unit):
+  +entry = dir ++ "/main.bend"
+  do IO<Unit>:
+    Host.command("mkdir",["-p",dir ++ "/routes/edit",dir ++ "/routes/other"])
+    Host.command("cp",[fixtures ++ "/two-forms.yaml",dir ++ "/openapi.yaml"])
+    Host.command("cp",[fixtures ++ "/two-forms.main.bend.in",entry])
+    Host.command("cp",[fixtures ++ "/two-forms.other.bend.in",dir ++ "/routes/other/get.bend"])
+    Host.command("cp",[fixtures ++ "/two-forms.get.bend.in",dir ++ "/routes/edit/get.bend"])
+    Host.command(root ++ "/scripts/bend-tool",["OpenApi","--sync",root,dir])
+    post : String <- Host.read(dir ++ "/routes/send/post.bend")
+    Probe.expect(Bool.not(String.contains(post,"form_html")), "Typed GET already renders the form")
+    result : U32 & (String & String) <- Probe.command(root ++ "/scripts/bwf",["test","--entry",entry,"--target","js","--output",dir ++ "/forms.js"],"")
+    V.checked(V.Contains{"PASS independent form states on a single GET"},result)
+
 def json_validation(+root: String, +fixtures: String, +dir: String) -> IO(Unit):
   +entry = dir ++ "/main.bend"
   do IO<Unit>:
@@ -134,6 +148,7 @@ def handlers(+root: String, +tmp: String) -> IO(Unit):
   do IO<Unit>:
     +form : String <- Host.read(fixtures ++ "/live-form.yaml")
     service : String <- Host.read(fixtures ++ "/service.json")
+    two_forms(root,fixtures,tmp ++ "/two-forms")
     json_validation(root,fixtures,tmp ++ "/json-only")
     generated_imports(root,tmp ++ "/generated",service,form)
     sync_form(root,tmp ++ "/inferred","edit",form,True{})

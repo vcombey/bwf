@@ -123,6 +123,6 @@ def registration_form(+locale: GenMessages.Locale, form: Gen.RegisterView<Accoun
     </section>
   </form>
 
-def action(locale: GenMessages.Locale, context: Controller.Context) -> IO(Gen.AccountPageResponse):
+def action(locale: GenMessages.Locale, context: Controller.Context, form: Gen.RegisterView<Account.BusinessError>) -> IO(Gen.AccountPageResponse):
   do IO<Gen.AccountPageResponse>:
-    return Gen.AccountPage200{registration_form(locale, Gen.empty_Register(~Account.BusinessError))}
+    return Gen.AccountPage200{registration_form(locale, form)}

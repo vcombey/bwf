@@ -1,0 +1,26 @@
+import Base
+import ../../Gen/Types.bend as Gen
+import bend-web-framework@0.1.2.0/Controller.bend as Controller
+import bend-web-framework@0.1.2.0/Form.bend as Form
+import bend-web-framework@0.1.2.0/Html.bend as Html
+import bend-web-framework@0.1.2.0/Text.bend as Text
+
+def first(form: Gen.EditView<Gen.no_Edit_errors>) -> String:
+  match form:
+    case Gen.EditView{Form.Field{Nil{}, Form.Unseen{}}}: "edit-new"
+    case Gen.EditView{Form.Field{_, Form.Failed{_}}}: "edit-invalid"
+    case _: "edit-valid"
+
+def second(form: Gen.SendView<Gen.no_Send_errors>) -> String:
+  match form:
+    case Gen.SendView{Form.Field{Nil{}, Form.Unseen{}}}: "send-new"
+    case Gen.SendView{Form.Field{_, Form.Failed{_}}}: "send-invalid"
+    case _: "send-valid"
+
+def action(context: Controller.Config, edit: Gen.EditView<Gen.no_Edit_errors>,
+           send: Gen.SendView<Gen.no_Send_errors>) -> IO(Gen.ScreenResponse):
+  do IO<Gen.ScreenResponse>:
+    return Gen.Screen200{<main>
+      <form method="post" action="/edit"><input name="title" />{first(edit)}</form>
+      <form method="post" action="/send"><input name="title" />{second(send)}</form>
+    </main>}

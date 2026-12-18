@@ -44,6 +44,13 @@ def tags_message(reason: Form.Reason<Gen.ArticleFormTagsError, Empty>) -> GenMes
     case Form.Broken{Form.Constraint{Gen.ArticleFormTagsTooLong{n}}}: GenMessages.TooLong{n}
     case Form.Denied{never}: Empty.absurd(GenMessages.Message, never)
 
+def message(issue: Gen.CreateArticleIssue<Draft.BusinessError>) -> GenMessages.Message:
+  match issue:
+    case Gen.CreateArticleTitleIssue{reason}: title_message(reason)
+    case Gen.CreateArticleDescriptionIssue{reason}: description_message(reason)
+    case Gen.CreateArticleBodyIssue{reason}: body_message(reason)
+    case Gen.CreateArticleTagsIssue{reason}: tags_message(reason)
+
 def feedback(~X: Data, ~E: Data, ~message: Form.Reason<X, E> -> GenMessages.Message,
   locale: GenMessages.Locale, +name: String, field: Form.Field<X, E>) -> Html.Html:
   Form.Field{_, status} = field
@@ -128,21 +135,10 @@ def document(+heading: String, editor: Html.Html) -> Html.Html:
     </section>
   </>
 
-def page(locale: GenMessages.Locale, article: Maybe<&2, Gen.ArticleSlug>,
-  title: Form.Field<Gen.ArticleFormTitleError, Draft.Blank>,
-  description: Form.Field<Gen.ArticleFormDescriptionError, Draft.Blank>,
-  body: Form.Field<Gen.ArticleFormBodyError, Draft.Blank>, tags: Form.Field<Gen.ArticleFormTagsError, Empty>) -> Html.Html:
-  match article:
-    case None{}:
-      document("Write an article", <form data-bwf-form-error="journal-form-error" method="post" action={url("/articles")}>
-        {fields(locale, title, description, body, tags)}
-      </form>)
-    case Some{slug}:
-      document("Edit article", <form data-bwf-form-error="journal-form-error" method="post" action={url("/editor/{slug}")}>
-        {fields(locale, title, description, body, tags)}
-      </form>)
-
-def action(locale: GenMessages.Locale, context: Controller.SignedIn) -> IO(Gen.MemberPageResponse):
+def action(locale: GenMessages.Locale, context: Controller.SignedIn, form: Gen.CreateArticleView<Draft.BusinessError>) -> IO(Gen.MemberPageResponse):
+  Gen.CreateArticleView{title, description, body, tags} = form
   do IO<Gen.MemberPageResponse>:
-    return Gen.MemberPage200{page(locale, None{}, Form.Field{[], Form.Unseen{}}, Form.Field{[], Form.Unseen{}},
-      Form.Field{[], Form.Unseen{}}, Form.Field{[], Form.Unseen{}})}
+    return Gen.MemberPage200{document("Write an article",
+      <form data-bwf-form-error="journal-form-error" method="post" action={url("/articles")}>
+        {fields(locale, title, description, body, tags)}
+      </form>)}

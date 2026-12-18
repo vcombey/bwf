@@ -329,6 +329,11 @@ async page => {
   check(editPreview.status() === 200 && editHtml.startsWith('<form') && editHtml.includes('action="' + edit + '"') &&
     editHtml.includes('data-bwf-error-for="description"') && !editHtml.includes('data-bwf-error-for="title"'),
     'Partial edit must retain the typed slug');
+  check(editHtml.includes(fields.body), 'Partial preview restores the stored body for an untouched field');
+  const cleared = await post(edit, {_csrf:token, body:''}, {'BWF-Validate':'body'});
+  const clearedHtml = await cleared.text();
+  check(cleared.status() === 200 && !clearedHtml.includes(fields.body) && clearedHtml.includes('data-bwf-error-for="body"'),
+    'A cleared field must stay empty after validation');
   const saved = await post(edit, {...fields, title:'Updated'});
   check(saved.status() === 303, 'Valid edit');
   const article = created.headers().location;
