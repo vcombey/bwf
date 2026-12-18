@@ -33,13 +33,13 @@ def registered(result: Sql.Outcome(Maybe<&2, Gen.UserId>), context: Controller.C
         """
         return conflict(row)
 
-def store_account(result: Result<&1, &1, U32 & String, String>, context: Controller.Context, +username: Gen.AccountUsername, email: Gen.Email) -> IO(Gen.RegisterResult(Account.BusinessError)):
+def store_account(result: Result<&1, &1, U32 & String, Auth.PasswordHash>, context: Controller.Context, +username: Gen.AccountUsername, email: Gen.Email) -> IO(Gen.RegisterResult(Account.BusinessError)):
   match result:
     case Fail{_}:
       do IO<Gen.RegisterResult(Account.BusinessError)>:
         return Done{Gen.Register500{}}
     case Done{digest}:
-      hash = {Gen.UserPasswordHash{digest, Unit{}} : Gen.UserPasswordHash}
+      hash = {Gen.UserPasswordHash{Auth.encoded(digest), Unit{}} : Gen.UserPasswordHash}
       do IO<Gen.RegisterResult(Account.BusinessError)>:
         row <- sql """
           INSERT INTO users (username, email, password_hash)
@@ -52,5 +52,5 @@ def store_account(result: Result<&1, &1, U32 & String, String>, context: Control
 def action(context: Controller.Context, account: Gen.Registration) -> IO(Gen.RegisterResult(Account.BusinessError)):
   Gen.Registration{name, email, password} = account
   do IO<Gen.RegisterResult(Account.BusinessError)>:
-    hash : Result<&1, &1, U32 & String, String> <- Auth.hash(Gen.encode_NewPassword(password))
+    hash : Result<&1, &1, U32 & String, Auth.PasswordHash> <- Auth.hash_password(Auth.Password{Gen.encode_NewPassword(password)})
     store_account(hash, context, name, email)

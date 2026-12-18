@@ -22,7 +22,7 @@ def verify(context: Controller.Context, password: String, user: Sql.BwfRowPair(G
   (id, Gen.UserPasswordHash{hash, _}) = user
   -R = Gen.LoginResponse
   Action.Task{do IO<Result<&1, &1, R, R>>:
-    ok : Bool <- Auth.verify(password, hash)
+    ok : Bool <- Auth.verify_stored(Auth.Password{password}, Auth.decode_hash(hash))
     return Done{authenticated(ok, context, id)}}
 
 def action(context: Controller.Context, input: Gen.Credentials) -> Action.Task<Gen.LoginResponse>:

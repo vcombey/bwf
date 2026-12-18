@@ -10,9 +10,17 @@ def check(ok: Bool, label: String) -> IO(Unit):
     case True{}: IO.print("PASS " ++ label)
     case False{}: IO.die(Unit, 1, "FAIL " ++ label)
 
+def malformed(value: Maybe<&2, Auth.PasswordHash>) -> Bool:
+  match value:
+    case None{}: True{}
+    case _: False{}
+
 def verify_hash(+encoded: String) -> IO(Unit):
   do IO<Unit>:
-    correct : Bool <- Auth.verify("a sufficiently long password", encoded)
+    check(malformed(Auth.decode_hash(encoded ++ "$extra")) &&
+      malformed(Auth.decode_hash("scrypt$32768$8$1$0123456789abcdef$" ++ String.repeat("g", 128n))) &&
+      malformed(Auth.decode_hash("scrypt$16384$8$1$0123456789abcdef$" ++ String.repeat("0", 128n))), "Reject malformed password hashes")
+    correct : Bool <- Auth.verify_stored(Auth.Password{"a sufficiently long password"}, Auth.decode_hash(encoded))
     check(correct, "scrypt verification")
     wrong : Bool <- Auth.verify("wrong password", encoded)
     check(Bool.not(wrong), "scrypt rejects wrong password")
