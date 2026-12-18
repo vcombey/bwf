@@ -55,6 +55,8 @@ def load_query(root: Tree.Tree) -> String:
   "where castsource in ('smallint'::regtype, 'integer'::regtype) and casttarget = 'bigint'::regtype " ++
   "union all select 'equals', oid::text, '' from pg_catalog.pg_operator " ++
   "where oprnamespace = 'pg_catalog'::regnamespace and oprname = '=' and oprleft = oprright " ++
+  "union all select 'equals', '<>' || oid::text, '' from pg_catalog.pg_operator " ++
+  "where oprnamespace = 'pg_catalog'::regnamespace and oprname = '<>' and oprleft = oprright " ++
   "union all select 'nominal', c.conrelid::text || '.' || c.conkey[1]::text, " ++
   "min(case when n.nspname = 'public' then t.relname::text else n.nspname::text || '.' || t.relname::text end) " ++
   "from pg_catalog.pg_constraint c join pg_catalog.pg_class t " ++

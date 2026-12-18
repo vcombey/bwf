@@ -13,10 +13,10 @@ def includes(+text: String, parts: List<&2, String>, +path: String) -> Bool:
     case Nil{}: True{}
     case head <> tail: String.contains(text, Probe.replace(head, "ENTRY", path)) && includes(text, tail, path)
 
-def rejected(result: U32 & (String & String), expected: List<&2, String>, path: String) -> IO(Unit):
+def rejected(result: U32 & (String & String), +expected: List<&2, String>, path: String) -> IO(Unit):
   (code, (out, err)) = result
   +text = out ++ err
-  Probe.expect(U32.is_ne(code, 0) && includes(text, expected, path), "Missing expected diagnostic: " ++ text)
+  Probe.expect(U32.is_ne(code, 0) && includes(text, expected, path), "Missing expected diagnostic " ++ String.join(expected, ", ") ++ ": " ++ text)
 
 def check_result(errors: List<&2, String>, result: U32 & (String & String), path: String) -> IO(Unit):
   match errors:

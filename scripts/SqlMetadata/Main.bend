@@ -4,6 +4,7 @@ import ./Cache.bend as Cache
 import ./Postgres.bend as Pg
 import ./Infer.bend as Infer
 import ./Writes.bend as Writes
+import ./Identity.bend as Identity
 import ./Tree.bend as Tree
 import ./Encode.bend as Encode
 import ./Decode.bend as Decode
@@ -316,7 +317,8 @@ def expanded(parsed: Analyzed, +build: Lower.Build, +before: Pg.Description) -> 
   (types, fields) = before
   +parsed_tree = Tree.query(tree)
   do IO<BuildResult>:
-    inferred : Compile.ResultOf(Infer.Facts) <- Infer.infer_bound(catalog => query => Writes.check(Writes.optional_parameters(hints, 1), catalog, query),
+    inferred : Compile.ResultOf(Infer.Facts) <- Infer.infer_bound(+catalog => +query =>
+      Maybe.or(&2, String, Writes.check(Writes.optional_parameters(hints, 1), catalog, query), Identity.check(catalog, query)),
       Doc.get(shared,"bindings"), parsed_tree, List.length(&2, Pg.Column, fields))
     Compile.proceed(Infer.Facts, Emit.Code, inferred, facts =>
       do IO<BuildResult>:

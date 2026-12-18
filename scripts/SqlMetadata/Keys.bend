@@ -95,7 +95,7 @@ def origin(+catalog: Catalog.Catalog, +query: Tree.Tree, +value: Tree.Tree) -> M
   +entry = variable(query,value)
   +index = Tree.string(value,"varattno")
   +target = Tree.at(Tree.targets(projection(query,entry)),index)
-  Lex.select(Maybe<&2,String>,Tree.truth(entry,"relid"),
+  Lex.select(Maybe<&2,String>,Tree.member(entry,"rtekind","0"),
     _ => Catalog.nominal(catalog,Tree.string(entry,"relid"),index),
     _ => Catalog.nominal(catalog,Tree.string(target,"resorigtbl"),Tree.string(target,"resorigcol")))
 

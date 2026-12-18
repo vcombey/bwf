@@ -384,7 +384,8 @@ def apply_catalog(check: Catalog.Catalog -> Tree.Tree -> Maybe<&2, String>, bind
     case Fail{failure}: Fail{failure}
     case Done{+catalog}:
       +query = tree
-      checked(check(catalog, query), shared(catalog, bindings), query, count)
+      +bound = shared(catalog, bindings)
+      checked(check(bound, query), bound, query, count)
 
 def infer_bound(check: Catalog.Catalog -> Tree.Tree -> Maybe<&2, String>, bindings: Json.Json, parsed: Result<&2, &2, String, Tree.Tree>, count: Nat) -> IO(Result<&1, &1, U32 & String, Facts>):
   match parsed:

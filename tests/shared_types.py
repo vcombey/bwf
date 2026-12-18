@@ -77,6 +77,8 @@ with TemporaryDirectory() as tmp:
         print("OK", *errors, flush=True)
 
     check()
+    check(SOURCE.replace("title = ${Gen.Article.title(row)}", "title = body"),
+          "Incompatible SQL column identities", "ArticleTitle", "ArticleBody")
     generated = (app/"Gen/Types.bend").read_text()
     assert "type CommentId " not in generated and "type ArticleCommentId " in generated
     assert "Db.openapi.yaml" not in generated
