@@ -1,0 +1,31 @@
+libs/openapi/Formats.bend
+  s_a25b367fce6d4a::t_b2969d5b82fb45 1-105
+scripts/OpenApi/Contract.bend
+  s_a25b367fce6d4a::t_4498329d1b3b75 2,96-97,101-109,115-118,133
+scripts/OpenApi/Main.bend
+  s_a25b367fce6d4a::t_f93c449c98ca9a 29,32-33
+scripts/OpenApiCode/Domain.bend
+  s_a25b367fce6d4a::t_d200e4a671b0dd 2,126,142,156,198-206,216-217
+scripts/OpenApiCode/Normalize.bend
+  s_a25b367fce6d4a::t_43009b2ebc6ee0 12
+scripts/OpenApiCode/Scalar.bend
+  s_a25b367fce6d4a::t_3ccb0154752a16 16
+tests/OpenApiTests/constraints.jsonl
+  s_a25b367fce6d4a::t_7d6ac9c6ba8eb3 83-107
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ee7c9988f3df2379a501c89198386303d8229386",
+  "prompts": {},
+  "sessions": {
+    "s_a25b367fce6d4a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28976-554e-7013-bbef-0ca1c48838c7",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "vcombey <vincent.combey@gmail.com>"
+    }
+  }
+}
