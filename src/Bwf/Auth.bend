@@ -41,19 +41,19 @@ def verify(password: String, encoded: String) -> IO(Bool):
   verify_parts(String.split(encoded, '$'), password)
 
 # Authentication rotates both identifiers, invalidating the anonymous session.
-def rotated(result: Result<&1, &1, U32 & String, List<&2, Sql.Rows>>, token: String, csrf: String, user: Session.UserId) -> Result<&2, &2, String, Session.Session>:
+def rotated(result: Result<&1, &1, U32 & String, List<&2, Sql.Rows>>, token: Session.Token, csrf: Session.CsrfToken, user: Session.UserId) -> Result<&2, &2, String, Session.Session>:
   match result:
     case Fail{(code, message)}: Fail{message}
     case Done{_}: Done{Session.Session{token, csrf, Some{user}}}
 
-def rotate_with(database: String, session: Session.Session, +user: Session.UserId, +token: String, +csrf: String) -> IO(Result<&2, &2, String, Session.Session>):
+def rotate_with(database: String, session: Session.Session, +user: Session.UserId, +token: Session.Token, +csrf: Session.CsrfToken) -> IO(Result<&2, &2, String, Session.Session>):
   Session.Session{old, old_csrf, old_user} = session
   do IO<Result<&2, &2, String, Session.Session>>:
-    result : Result<&1, &1, U32 & String, List<&2, Sql.Rows>> <- Pg.transaction(database, [Pg.Statement{"delete from bwf_sessions where token=$1", [Some{old}]}, Pg.Statement{"insert into bwf_sessions(token,csrf,user_id,expires_at) values($1,$2,$3,now()+interval '1 day')", [Some{token}, Some{csrf}, Some{Key.encode(user)}]}])
+    result : Result<&1, &1, U32 & String, List<&2, Sql.Rows>> <- Pg.transaction(database, [Pg.Statement{"delete from bwf_sessions where token=$1", [Some{Session.token_value(old)}]}, Pg.Statement{"insert into bwf_sessions(token,csrf,user_id,expires_at) values($1,$2,$3,now()+interval '1 day')", [Some{Session.token_value(token)}, Some{Session.csrf_value(csrf)}, Some{Key.encode(user)}]}])
     return rotated(result, token, csrf, user)
 
 def login(database: String, session: Session.Session, user: Session.UserId) -> IO(Result<&2, &2, String, Session.Session>):
   do IO<Result<&2, &2, String, Session.Session>>:
-    token : String <- Session.random_token(8n)
-    csrf : String <- Session.random_token(8n)
+    token : Session.Token <- Session.new_token()
+    csrf : Session.CsrfToken <- Session.new_csrf()
     rotate_with(database, session, user, token, csrf)

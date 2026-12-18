@@ -54,6 +54,8 @@ def temporal(value: String, date: Bool, local: Bool, zoned: Bool) -> Bool:
 
 def run() -> IO(Unit):
   do IO<Unit>:
+    expect(Bool.not(accepted(Maybe<&2, Session.Session>, Session.from_row("a; b", "csrf", None{}))) &&
+      Bool.not(accepted(Maybe<&2, Session.Session>, Session.from_row("session", "", None{}))), "Reject invalid stored session tokens")
     expect(roundtrip(128n), "UUID keys round-trip through SQL and session loading")
     expect(invalid(["", "bad", "000000000000000000000000000000000000", "00000000-0000-0000-0000-00000000000z",
       "00000000-0000-0000-0000-0000000000000"]), "Malformed UUIDs cannot enter a typed session")

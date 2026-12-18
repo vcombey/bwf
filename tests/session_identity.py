@@ -39,7 +39,7 @@ with TemporaryDirectory() as tmp:
         result = run([BWF, "check"], env=env, cwd=app, text=True, capture_output=True)
         log = result.stdout + result.stderr
         if fail:
-            assert result.returncode and "users" in log and "actor" in log, log
+            assert result.returncode and all(word in log for word in fail), log
         else:
             assert result.returncode == 0, log
 
@@ -52,7 +52,11 @@ with TemporaryDirectory() as tmp:
     """)
     check('Sql.Id<"members">')
     check('Sql.Id<"members">', QUERY)
-    check('Sql.Id<"users">', fail=True)
+    check('Sql.Id<"users">', fail=("users", "actor"))
+    check('Sql.Id<"members">', """
+def swapped(token: Session.Token, csrf: Session.CsrfToken) -> Session.Session:
+  Session.Session{csrf, token, None{}}
+""", fail=("swapped", "CsrfToken", "Token"))
     migration.write_text("""
         CREATE SCHEMA accounts;
         CREATE TABLE accounts.members (id uuid PRIMARY KEY);
