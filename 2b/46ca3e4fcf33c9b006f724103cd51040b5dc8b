@@ -1,0 +1,49 @@
+examples/canonical/Model/Account/Following.bend
+  s_a25b367fce6d4a::t_b8791071cfd741 8
+examples/canonical/routes/article/_slug/get.bend
+  s_a25b367fce6d4a::t_39edc6a367d9b6 156,164
+libs/sql/Sql.bend
+  s_a25b367fce6d4a::t_0ffb9424cdb2af 2-3,60-72,122
+scripts/OpenApi/Types.bend
+  s_a25b367fce6d4a::t_0185333a5b4b87 36
+scripts/SqlMetadata/Encode.bend
+  s_a25b367fce6d4a::t_05aed2a5e0efbe 17
+scripts/SqlMetadata/Stage.bend
+  s_a25b367fce6d4a::t_32802e4511f959 37-38,71
+scripts/Stage/Main.bend
+  s_a25b367fce6d4a::t_d53f0d63624a67 69,83
+scripts/Stage/Session.bend
+  s_a25b367fce6d4a::t_39c742e77b88c6 26-27,37,62-63,65-66,68,70-79
+src/Bwf/Session.bend
+  s_a25b367fce6d4a::t_3d21150561e243 46-50
+src/Bwf/SessionKey.bend
+  s_a25b367fce6d4a::t_c96845a55e2a7d 8-9
+tests/JournalRefresh.bend
+  s_a25b367fce6d4a::t_885a91cdd59093 10,19-21,42
+tests/LiveViews.bend
+  s_a25b367fce6d4a::t_2b83af6dfad459 60
+tests/SqlDomains.bend
+  s_a25b367fce6d4a::t_6b134f1e2f01d8 1-42
+tests/TypedSqlAtomic.bend
+  s_a25b367fce6d4a::t_b429632ca1bfe6 2,53
+tests/TypedSqlChecks/ForgedId.bend.in
+  s_a25b367fce6d4a::t_fb9d59b68b7005 1-8
+tests/TypedSqlChecks/diagnostics.jsonl
+  s_a25b367fce6d4a::t_ecce78d32df39c 42
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "2b46ca3e4fcf33c9b006f724103cd51040b5dc8b",
+  "prompts": {},
+  "sessions": {
+    "s_a25b367fce6d4a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28976-554e-7013-bbef-0ca1c48838c7",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "vcombey <vincent.combey@gmail.com>"
+    }
+  }
+}
