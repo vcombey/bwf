@@ -301,6 +301,7 @@ paths:
       x-bwf-access: signed-in
       x-bwf-mcp: true
       x-bwf-response-type: ArticlePublication
+      x-bwf-response-formats: {'201': json, '303': html}
       responses:
         '200':
           description: Feedback for the selected fields without publishing.

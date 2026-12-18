@@ -51,8 +51,8 @@ def families(xs: Doc.Fields) -> List<&2,Json.Json>:
   match xs:
     case (+key,Json.Arr{+rows}) <> tail:
       +name = key ++ "Response"
-      +negotiated = Responses.negotiated(rows)
-      index = Text.choose(String, negotiated, "<-representation: Contract.Representation> is Type:\n", " is Data:\n")
+      +negotiated = Responses.indexed(rows)
+      index = Text.choose(String, negotiated, "<-representation: Contract.Representation> is " ++ Text.choose(String, Responses.negotiated(rows), "Type", "Data") ++ ":\n", " is Data:\n")
       +html = String.contains(String.join(declarations(rows,0n),""), "Html.Html")
       +skip = key ++ "Unchanged"
       typ = "type " ++ name ++ index ++ String.join(declarations(rows,0n),"\n") ++ Text.choose(String, html, "\n  " ++ skip ++ "{}", "")

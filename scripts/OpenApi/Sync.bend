@@ -111,7 +111,7 @@ def form_source(types: List<&2,String>, +name: String, api: String, +parameters:
       +model = qualify_type(String.trim(body))
       +response = qualify_type(String.trim(reply))
       "import Base\nimport " ++ api ++ " as Gen\n\nimport bend-web-framework@0.1.2.0/Controller.bend as Controller\n" ++ Text.choose(String,standalone,"import bend-web-framework@0.1.2.0/Html.bend as Html\n","") ++
-        optional_import(ctx,"Contract.","import bend-web-framework@0.1.2.0/Contract.bend as Contract") ++ "\n" ++
+        optional_import(ctx ++ parameters,"Contract.","import bend-web-framework@0.1.2.0/Contract.bend as Contract") ++ "\n" ++
         Text.choose(String,standalone,"def form_html(form: Gen." ++ name ++ "View<Gen.no_" ++ name ++ "_errors>) -> Html.Html:\n  Html.Fragment{[]}\n\n","") ++
         "def action(context: " ++ ctx ++ ", " ++ parameters ++ "input: " ++ model ++ ") -> IO(" ++ response ++ "):\n" ++
         "  IO.die(" ++ response ++ ", 1, \"TODO: implement " ++ name ++ "\")\n"
@@ -124,6 +124,8 @@ def form_arguments(parts: String & String) -> List<&2,String>:
 def form_starter(parts: List<&2,String>, +name: String, api: String, +parameters: String, +index: Nat, standalone: Bool) -> String:
   match parts:
     # The last two arguments select the renderer and stay internal to BWF.
+    case "@format:Contract.Representation" <> "Bool" <> signature <> Nil{}:
+      form_source(form_arguments(Text.split_first(signature,'<')),name,api,"format: Contract.Representation, " ++ parameters,standalone)
     case "Contract.Representation" <> "Bool" <> signature <> Nil{}:
       form_source(form_arguments(Text.split_first(signature,'<')),name,api,parameters,standalone)
     case part <> rest: form_starter(rest,name,api,parameters ++ named_param(part,index) ++ ", ",Nat.add(index,1n),standalone)
@@ -134,7 +136,7 @@ def create_missing(items: List<&2, App.Action>, +dir: String, +lines: List<&2, S
     case Nil{}:
       do IO<Nat>:
         return created
-    case App.Action{_, +name, +verb, +route, +file, _, live, content, _} <> rest:
+    case App.Action{_, +name, +verb, +route, +file, _, live, content, _, _} <> rest:
       +full = dir ++ "/" ++ file
       do IO<Nat>:
         exists : Bool <- Host.is_file(full)

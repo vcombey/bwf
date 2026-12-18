@@ -13,7 +13,7 @@ import ../../libs/http/Text.bend as Text
 import ../../libs/json/Json.bend as Json
 
 type Action is Data:
-  Action{id: String, name: String, verb: String, route: String, file: String, mcp: Bool, live: Bool, content: Json.Json, access: Maybe<&2, String>}
+  Action{id: String, name: String, verb: String, route: String, file: String, mcp: Bool, live: Bool, content: Json.Json, access: Maybe<&2, String>, indexed: Bool}
 
 def plain_char(+c: Char) -> Bool:
   Char.is_alpha(c) || Char.is_digit(c) || Char.is_eq(c, '_') || Char.is_eq(c, '-')
@@ -75,7 +75,7 @@ def action(+raw_path: String, +verb: String, +spec: Json.Json, +doc: Json.Json) 
       form : Bool = Doc.exists(Doc.get(Doc.get(request, "content"), "application/x-www-form-urlencoded"))
       access : String = Doc.text(Maybe.default(&2, Json.Json, Json.field(spec, "x-bwf-access"), Json.Str{Text.choose(String, form, "session", "public")}))
       page : Bool = page_response(Graph.object(Doc.get(spec,"responses")),doc)
-      return Action{id, name, verb, raw_path, file, Doc.truth(Doc.get(spec, "x-bwf-mcp")),live,content,Text.choose(Maybe<&2, String>,page,Some{access},None{})})
+      return Action{id, name, verb, raw_path, file, Doc.truth(Doc.get(spec, "x-bwf-mcp")),live,content,Text.choose(Maybe<&2, String>,page,Some{access},None{}),Doc.exists(Doc.get(spec,"x-bwf-response-formats"))})
 
 def operations(+raw_path: String, items: Doc.Fields, +doc: Json.Json) -> Result<&2, &2, String, List<&2, Action>>:
   match items:
@@ -104,7 +104,7 @@ def actions(items: Doc.Fields, +doc: Json.Json, +legacy: Bool, +oas32: Bool) -> 
 def check_unique(items: List<&2, Action>, +seen: List<&2, String>) -> Result<&2, &2, String, Unit>:
   match items:
     case Nil{}: Done{Unit{}}
-    case Action{_, _, _, _, +file, _, _, _, _} <> rest:
+    case Action{_, _, _, _, +file, _, _, _, _, _} <> rest:
       Lex.select(Result<&2, &2, String, Unit>, List.contains(~String, ~String.eq, seen, file),
         _ => Fail{"Multiple OpenAPI operations map to the same route file " ++ file},
         _ => check_unique(rest, file <> seen))
@@ -147,13 +147,13 @@ def verbs(files: List<&2, String>) -> List<&2, String>:
 def targets(items: List<&2, Action>) -> List<&2, Layouts.Target>:
   match items:
     case Nil{}: []
-    case Action{_, name, method, route, file, _, _, _, access} <> rest:
+    case Action{_, name, method, route, file, _, _, _, access, _} <> rest:
       Layouts.Target{name, String.to_upper(method), Layouts.pattern(route), file, access} <> targets(rest)
 
 def expected_files(items: List<&2, Action>) -> List<&2, String>:
   match items:
     case Nil{}: []
-    case Action{_, _, _, _, file, _, _, _, _} <> rest: file <> expected_files(rest)
+    case Action{_, _, _, _, file, _, _, _, _, _} <> rest: file <> expected_files(rest)
 
 def check_orphans(found: List<&2, String>, +expected: List<&2, String>, +contract: String) -> IO(Unit):
   match found:
@@ -170,7 +170,7 @@ def controller_imports(items: List<&2, Action>, +dir: String, +prefix: String) -
     case Nil{}:
       do IO<String>:
         return ""
-    case Action{id, +name, verb, route, +path, _, _, _, _} <> rest:
+    case Action{id, +name, verb, route, +path, _, _, _, _, _} <> rest:
       do IO<String>:
         found : Bool <- Host.is_file(dir ++ "/" ++ path)
         Lex.select(IO(String), found, _ =>
@@ -184,7 +184,7 @@ def pages(items: List<&2,Action>, +dir: String) -> IO(List<&2,Controller.Page>):
     case Nil{}:
       do IO<List<&2,Controller.Page>>:
         return []
-    case Action{id,name,verb,route,+file,_,_,_, _} <> rest:
+    case Action{id,name,verb,route,+file,_,_,_, _, _} <> rest:
       do IO<List<&2,Controller.Page>>:
         +tail : List<&2,Controller.Page> <- pages(rest,dir)
         exists : Bool <- Lex.select(IO(Bool),String.eq(String.to_upper(verb),"GET"),_ => Host.is_file(dir ++ "/" ++ file),_ => do IO<Bool>: return False{})
@@ -206,7 +206,7 @@ def owners(pages: List<&2,Controller.Page>, +route: String) -> List<&2,String>:
 def form_pages(items: List<&2,Action>, +pages: List<&2,Controller.Page>) -> List<&2,String>:
   match items:
     case Nil{}: []
-    case Action{_,+name,_,+route,_,_,True{},content,_} <> rest:
+    case Action{_,+name,_,+route,_,_,True{},content,_,_} <> rest:
       +tail = form_pages(rest,pages)
       Lex.select(List<&2,String>,Doc.exists(Doc.get(content,"text/html")) &&
         List.is_empty(&2,Controller.Page,Controller.injected(pages,name)) && List.is_empty(&2,Text.Field,Controller.page_views(pages,name,route)),_ =>
@@ -218,19 +218,19 @@ def handler_cases(items: List<&2, Action>, +dir: String, +out: String, +views: L
     case Nil{}:
       do IO<Controller.Link>:
         return Controller.Link{"","",""}
-    case Action{_, +name, _, route, path, _, live, +content, _} <> rest:
+    case Action{_, +name, _, route, path, _, live, +content, _, indexed} <> rest:
       do IO<Controller.Link>:
-        +item : Controller.Link <- Lex.select(IO(Controller.Link),live,_ => Controller.binding(dir ++ "/" ++ path,name,views,route,out,Doc.exists(Doc.get(content,"text/html")),Doc.exists(Doc.get(content,"application/json"))),
+        +item : Controller.Link <- Lex.select(IO(Controller.Link),live,_ => Controller.binding(dir ++ "/" ++ path,name,views,route,out,Doc.exists(Doc.get(content,"text/html")),Doc.exists(Doc.get(content,"application/json")),indexed),
           _ => do IO<Controller.Link>: return Controller.Link{"",Controller.action(views,"Action" ++ name),""})
         +tail : Controller.Link <- handler_cases(rest,dir,out,views)
         return Controller.Link{Controller.import_text(item) ++ Controller.import_text(tail),"    case Api.On" ++ name ++ "{}: " ++ Controller.expression(item) ++ "\n" ++ Controller.expression(tail),Controller.defaults(item) ++ Controller.defaults(tail)}
 
 def exposed(item: Action) -> Bool:
-  Action{_, _, _, _, _, mcp, _, _, _} = item
+  Action{_, _, _, _, _, mcp, _, _, _, _} = item
   mcp
 
 def live_form(item: Action) -> Bool:
-  Action{_, _, _, _, _, _, live, _, _} = item
+  Action{_, _, _, _, _, _, live, _, _, _} = item
   live
 
 def endpoints(items: List<&2, Action>, +cases: String, +localized: Bool) -> String:

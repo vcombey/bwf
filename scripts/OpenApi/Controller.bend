@@ -329,7 +329,7 @@ def form_action(params: List<&2,Text.Field>, +action: String) -> String:
     case _: action
 
 def bind(+fn: Maybe<&2,D.Function>, +path: String, +op: String, +source: String, +items: List<&2,D.Function>,
-         +pages: List<&2,Page>, +route: String, dir: String, +html_enabled: Bool, +json_enabled: Bool) -> IO(Link):
+         +pages: List<&2,Page>, +route: String, dir: String, +html_enabled: Bool, +json_enabled: Bool, indexed: Bool) -> IO(Link):
   match fn:
     case None{}: IO.die(Link,1,path ++ ": missing action")
     case Some{D.Function{_,+end,_,_,params}}:
@@ -341,7 +341,7 @@ def bind(+fn: Maybe<&2,D.Function>, +path: String, +op: String, +source: String,
       +e = expression(link)
       +validate = Text.choose(String,Maybe.is_some(&2,D.Function,validation),alias ++ ".validate","Api.default_" ++ op ++ "(~" ++ e ++ ")")
       +act = form_action(params,alias ++ ".action")
-      +accept = Text.choose(String,result,act,"Api.accept_" ++ op ++ "(~" ++ e ++ "," ++ act ++ ")")
+      +accept = Text.choose(String,result,act,"Api.accept_" ++ op ++ "(~" ++ e ++ "," ++ Text.choose(String,indexed,"format,","") ++ act ++ ")")
       +gets = injected(pages,op)
       +duplicate = duplicate_get(gets,op)
       +rerun = Bool.not(List.is_empty(&2,Page,gets))
@@ -372,10 +372,10 @@ def bind(+fn: Maybe<&2,D.Function>, +path: String, +op: String, +source: String,
         Text.choose(String,html_enabled && Bool.not(rerun) && (ambiguous || String.is_empty(view)),": expected a typed GET action, a POST form in a GET page or an explicit " ++ op ++ "View renderer","")))
       Lex.select(IO(Link),Bool.not(String.is_empty(problem)),_ => IO.die(Link,1,path ++ problem),_ =>
         do IO<Link>:
-          return Link{imports,prefix ++ "Api.bind_" ++ op ++ "(~" ++ e ++ "," ++ validate ++ ",\n      config => +wire => json => +form => " ++ render ++ ",\n      format => fragment => " ++ accept ++ ")" ++ suffix,initial})
+          return Link{imports,prefix ++ "Api.bind_" ++ op ++ "(~" ++ e ++ "," ++ validate ++ ",\n      config => +wire => json => +form => " ++ render ++ ",\n      +format => fragment => " ++ accept ++ ")" ++ suffix,initial})
 
-def binding(+path: String, op: String, pages: List<&2,Page>, route: String, dir: String, html_enabled: Bool, json_enabled: Bool) -> IO(Link):
+def binding(+path: String, op: String, pages: List<&2,Page>, route: String, dir: String, html_enabled: Bool, json_enabled: Bool, indexed: Bool) -> IO(Link):
   do IO<Link>:
     +source : String <- SourceText.read(path,"Invalid UTF-8 in " ++ path)
     +items : List<&2,D.Function> = declarations(source)
-    bind(lookup(items,"action"),path,op,source,items,pages,route,dir,html_enabled,json_enabled)
+    bind(lookup(items,"action"),path,op,source,items,pages,route,dir,html_enabled,json_enabled,indexed)

@@ -186,7 +186,7 @@ def support() -> String:
   "        form_result(F,E,R,result,present,arrays,fragment,wrap,encode)\n" ++
   "    case Form.Submit{} _ Form.Step{_,issues}: present_form(arrays,False{},fragment,present(issues),wrap)\n" ++
   "\n" ++
-  "def execute_form(~C: Data, ~I: Data, ~V: Data, ~F: Data, ~A: Data, ~R: Data, config: Controller.Config, +ctx: C,\n" ++
+  "def execute_form(~C: Data, ~I: Data, ~V: Data, ~F: Data, ~A: Data, -R: Data, config: Controller.Config, +ctx: C,\n" ++
   "                 wire: Http.Request, json: Bool, scope: Form.Scope, prepared: Form.Prepared<I,V>, assemble: I -> Maybe<&2,A>,\n" ++
   "                 live: LiveForm<C,I,V,F,A,R>, arrays: Bool, fragment: Bool,\n" ++
   "                 wrap: IO(Controller.Response) -> IO(Controller.Response), encode: R -> IO(Controller.Response)) -> IO(Controller.Response):\n" ++
@@ -196,32 +196,35 @@ def support() -> String:
   "        step : Form.Step<F,E,A> <- validate(ctx,input)\n" ++
   "        submit_form(F,E,A,R,scope,assemble(input),step,present(config,wire,json,input,values),action(ctx),arrays,fragment,wrap,encode)"
 
-def signature(+name: String, +body: String, context: String, reply: String) -> String:
-  "Contract.Representation -> Bool -> LiveForm<" ++ context ++ ", " ++ name ++ "Input, " ++ name ++ "Values, " ++ body ++ "Field, " ++ body ++ ", " ++ reply ++ ">"
+def signature(+name: String, +body: String, context: String, reply: String, +indexed: Bool) -> String:
+  Text.choose(String,indexed,"@format:","") ++ "Contract.Representation -> Bool -> LiveForm<" ++ context ++ ", " ++ name ++ "Input, " ++ name ++ "Values, " ++ body ++ "Field, " ++ body ++ ", " ++ reply ++ Text.choose(String,indexed,"<format>","") ++ ">"
 
 def share(value: String) -> String:
   +x = value
   "+" ++ x ++ " = " ++ x ++ "\n  "
 
-def controller(+name: String, +body: String, +context: String, +reply: String, +extra: List<&2,String>) -> String:
+def controller(+name: String, +body: String, +context: String, family: String, +extra: List<&2,String>, +indexed: Bool) -> String:
+  +reply = family ++ Text.choose(String,indexed,"<format>","")
+  +index = Text.choose(String,indexed,", -format: Contract.Representation","")
+  +argument = Text.choose(String,indexed,", format","")
   +vars = Params.arguments(List.length(&2,String,extra),0)
   +args = String.join("ctx" <> vars,", ")
   +parameters = String.join(context <> extra," -> ") ++ " -> "
   +prefix = String.join(Doc.map2(~String,~String,~(x => x ++ " => "),vars),"")
   +sharing = String.join(Doc.map2(~String,~String,~share,vars),"")
   +input = name ++ "Input"
-  +result = name ++ "Result(E)"
+  +result = name ++ "Result(E" ++ argument ++ ")"
   +field = body ++ "Field"
   +validate = parameters ++ input ++ " -> IO(" ++ name ++ "Validation(E))"
   +act = parameters ++ body ++ " -> IO("
   +e = "E: " ++ field ++ " -> Data"
   +view = "Controller.Config -> Http.Request -> Bool -> " ++ name ++ "View<E> -> FormPresentation"
-  "def " ++ name ++ "Result(-" ++ e ++ ") -> Data:\n  Result<&2,&2,Form.Issue<" ++ field ++ ",E>," ++ reply ++ ">\n\n" ++
+  "def " ++ name ++ "Result(-" ++ e ++ index ++ ") -> Data:\n  Result<&2,&2,Form.Issue<" ++ field ++ ",E>," ++ reply ++ ">\n\n" ++
   "def default_" ++ name ++ "(~" ++ e ++ ") -> " ++ validate ++ ":\n  _ => " ++ String.join(Doc.map2(~String,~String,~(_ => "_ => "),vars),"") ++ "input =>\n" ++
   "    do IO<" ++ name ++ "Validation(E)>:\n      return Form.Step{assemble_" ++ name ++ "(input),[]}\n\n" ++
-  "def accept_" ++ name ++ "(~" ++ e ++ ", action: " ++ act ++ reply ++ ")) -> " ++ act ++ result ++ "):\n" ++
-  "  ctx => " ++ prefix ++ "body => Form.success(~" ++ field ++ ",~E,~" ++ reply ++ ",action(" ++ args ++ ",body))\n\n" ++
-  "def bind_" ++ name ++ "(~" ++ e ++ ", validate: " ++ validate ++ ", present: " ++ view ++ ", action: Contract.Representation -> Bool -> " ++ act ++ result ++ ")) -> " ++ name ++ "FormHandler:\n" ++
+  "def accept_" ++ name ++ "(~" ++ e ++ index ++ ", action: " ++ act ++ reply ++ ")) -> " ++ act ++ result ++ "):\n" ++
+  "  ctx => " ++ prefix ++ "body => IO.bind(" ++ reply ++ "," ++ result ++ ",action(" ++ args ++ ",body), value => IO.pure(" ++ result ++ ",Done{value}))\n\n" ++
+  "def bind_" ++ name ++ "(~" ++ e ++ ", validate: " ++ validate ++ ", present: " ++ view ++ ", action: " ++ Text.choose(String,indexed,"@format:","") ++ "Contract.Representation -> Bool -> " ++ act ++ result ++ ")) -> " ++ name ++ "FormHandler:\n" ++
   "  " ++ prefix ++ sharing ++ "format => fragment => LiveForm{E,ctx => input => validate(" ++ args ++ ",input),\n" ++
   "    config => wire => json => input => values => issues => present(config,wire,json,view_" ++ name ++ "(~E,input,values,issues)),ctx => body => action(format,fragment," ++ args ++ ",body)}\n\n"
 
@@ -234,7 +237,7 @@ def submitted(fields: List<&2, Params.Parameter>, body: String, form: Bool, json
     "Text.choose(List<&2,Text.Field>,String.eq(String.to_lower(String.trim(Text.value_or(List.head(&2,String,String.split(Text.value_or(Http.header(wire,\"content-type\"),\"\"),';')),\"\"))),\"application/x-www-form-urlencoded\")," ++ input ++ ",fields)",input),"fields")
 
 def invoke(+name: String, +body: String, +context: String, +reply: String, +fields: List<&2, Params.Parameter>, +closed: Bool,
-           +args: String, +options: Json.Json, page_context: String) -> String:
+           +args: String, +options: Json.Json, page_context: String, +indexed: Bool) -> String:
   +handler = Text.choose(String,String.is_empty(args),"handler","handler(" ++ args ++ ")")
   +json = Doc.truth(Doc.get(options,"json"))
   +html = Doc.truth(Doc.get(options,"html"))
@@ -244,8 +247,10 @@ def invoke(+name: String, +body: String, +context: String, +reply: String, +fiel
   +public = String.eq(context,"Controller.Config")
   +signed = String.eq(context,"Controller.SignedIn")
   +arrays = boolean(Doc.truth(Doc.get(options,"arrayErrors")))
-  +run = "execute_form(~" ++ context ++ ",~" ++ name ++ "Input,~" ++ name ++ "Values,~" ++ body ++ "Field,~" ++ body ++ ",~" ++ reply ++ ",config,\n      " ++
-    Text.choose(String,public,"config","context") ++ ", wire, Contract.json_format(" ++ format ++ "), scope, prepare_" ++ name ++ "(" ++ source ++ ",scope,invalid), assemble_" ++ name ++ ", " ++ handler ++ "(" ++ format ++ ",fragment)," ++ arrays ++ ",fragment,wrap(" ++ page_context ++ ",wire),render_" ++ reply ++ ")"
+  +result = reply ++ Text.choose(String,indexed,"<" ++ format ++ ">","")
+  +encode = Text.choose(String,indexed,"result => render_" ++ reply ++ "(" ++ format ++ ",result)","render_" ++ reply)
+  +run = "execute_form(~" ++ context ++ ",~" ++ name ++ "Input,~" ++ name ++ "Values,~" ++ body ++ "Field,~" ++ body ++ "," ++ result ++ ",config,\n      " ++
+    Text.choose(String,public,"config","context") ++ ", wire, Contract.json_format(" ++ format ++ "), scope, prepare_" ++ name ++ "(" ++ source ++ ",scope,invalid), assemble_" ++ name ++ ", " ++ handler ++ "(" ++ format ++ ",fragment)," ++ arrays ++ ",fragment,wrap(" ++ page_context ++ ",wire)," ++ encode ++ ")"
   +input = Text.choose(String,public,
     "Contract.public_validation(wire,wire_" ++ name ++ "()," ++ names ++ "," ++ boolean(closed) ++ ",",
     "Contract.validation_input(config,wire," ++ boolean(Doc.truth(Doc.get(options,"form"))) ++ "," ++ boolean(Doc.truth(Doc.get(options,"jsonBody"))) ++ ",wire_" ++ name ++ "()," ++ names ++ "," ++ boolean(closed) ++ "," ++ Text.choose(String,signed,"session","+context") ++ " => ")

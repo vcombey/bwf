@@ -147,13 +147,13 @@ def adapter(+method: String, +symbol: String, +reply: String, +policy: Access, +
   +extra = List.drop(&2,String,args(True{},policy,path,False{},False{},query,headers,NoBody{},name),1n)
   +pass = String.join(List.drop(&2,String,args(False{},policy,path,False{},False{},query,headers,NoBody{},name),1n),", ")
   +signature = Text.choose(String,live,name ++ "FormHandler",parameters ++ " -> IO(" ++ response_type ++ ")")
-  +live_type = String.join(List.append(&2,String,extra,[Live.signature(name,model,context(policy),reply)])," -> ")
-  +decl = Text.choose(String,live,"def " ++ name ++ "FormHandler() -> Type:\n  " ++ live_type ++ "\n\n" ++ Live.controller(name,model,context(policy),reply,extra),"")
+  +live_type = String.join(List.append(&2,String,extra,[Live.signature(name,model,context(policy),reply,indexed)])," -> ")
+  +decl = Text.choose(String,live,"def " ++ name ++ "FormHandler() -> Type:\n  " ++ live_type ++ "\n\n" ++ Live.controller(name,model,context(policy),reply,extra,indexed),"")
   encode = Text.choose(String, indexed, "result => render_" ++ reply ++ "(representation, result)", "render_" ++ reply)
   call = "wrap(" ++ page_context(policy) ++ ", wire, Contract.finish(" ++ response_type ++ ", handler(" ++ arguments ++ "), " ++ encode ++ "))"
   +mutating = List.contains(~String, ~String.eq, ["POST", "PUT", "PATCH", "DELETE"], method)
   with_headers = decode_part(headers, name ++ "RequestHeaders", "Http.request_headers(wire)", "headers",
-    Text.choose(String, live, Live.invoke(name,model,context(policy),reply,fields,closed,pass,options,page_context(policy)),
+    Text.choose(String, live, Live.invoke(name,model,context(policy),reply,fields,closed,pass,options,page_context(policy),indexed),
       authorize(entity, policy, mutating, decode_body(entity, call))))
   +response = decode_part(query, name ++ "Query", "Http.request_query(wire)", "query", with_headers)
   +run_args = "handler: " ++ signature ++ ", config: Controller.Config, path: " ++ path_type ++ ", request: Http.Request) -> IO(Controller.Response):\n"

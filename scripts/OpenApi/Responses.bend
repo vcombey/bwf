@@ -164,7 +164,26 @@ def negotiated(rows: List<&2, Json.Json>) -> Bool:
     case Nil{}: False{}
     case row <> tail: Doc.truth(S.at(row,2n)) || negotiated(tail)
 
-def variants(xs: List<&2,String>, +responses: Json.Json, +covered: Json.Json, +family: String, +op: String, +htmx: Bool, +live: Bool) -> S.Job<List<&2,Json.Json>>:
+def indexed(rows: List<&2, Json.Json>) -> Bool:
+  match rows:
+    case Nil{}: False{}
+    case +row <> tail: Doc.truth(S.at(row,2n)) || Doc.truth(S.at(row,5n)) || indexed(tail)
+
+def allowed_formats(items: Doc.Fields, +responses: Json.Json) -> Bool:
+  match items:
+    case Nil{}: True{}
+    case (+code, Json.Str{format}) <> tail:
+      Doc.exists(Doc.get(responses,code)) && (String.starts_with(code,"2") || String.starts_with(code,"3")) &&
+        S.contains(["html","json"],format) && allowed_formats(tail,responses)
+    case _: False{}
+
+def valid_formats(formats: Maybe<&2, Json.Json>, responses: Json.Json) -> Bool:
+  match formats:
+    case None{}: True{}
+    case Some{Json.Obj{+items}}: Bool.not(List.is_empty(&2, String, S.keys(items))) && allowed_formats(items,responses)
+    case _: False{}
+
+def variants(xs: List<&2,String>, +formats: Json.Json, +responses: Json.Json, +covered: Json.Json, +family: String, +op: String, +htmx: Bool, +live: Bool) -> S.Job<List<&2,Json.Json>>:
   match xs:
     case Nil{}: S.Job.pure(List<&2,Json.Json>,[])
     case +code <> rest:
@@ -175,12 +194,18 @@ def variants(xs: List<&2,String>, +responses: Json.Json, +covered: Json.Json, +f
         +see_other : Bool = String.eq(code,"303")
         +media : Json.Json <- response_media(resp,code,op,tag,see_other && location(headers))
         +fields : Headers <- headers_for(headers,tag,op,see_other)
+        +only : String = Doc.text(Doc.get(formats,code))
+        +kind : String = Doc.text(S.at(media,0n))
+        S.require(String.is_empty(only) || (String.eq(only,"json") && json_media(kind)) ||
+          (String.eq(only,"html") && S.contains(["redirect","text/html"],kind)),
+          op ++ ": incompatible response format for " ++ code)
         choices : List<&2,Json.Json> <- Lex.select(S.Job<List<&2,Json.Json>>,live && String.eq(Doc.text(S.at(media,0n)),"html-json") && S.contains(["200","422"],code),_ =>
           do S.Job<List<&2,Json.Json>>:
             page : List<&2,Json.Json> <- variant(fields,tag,code,covered,Json.Arr{[Json.Str{"text/html"},Json.Str{""},Json.Str{""}]},htmx)
             api : List<&2,Json.Json> <- variant(fields,tag ++ "Json",code,covered,Json.Arr{[Json.Str{"application/json"},S.at(media,1n),S.at(media,2n)]},False{})
-            return List.append(&2,Json.Json,page,api),_ => variant(fields,tag,code,covered,media,htmx))
-        tail : List<&2,Json.Json> <- variants(rest,responses,covered,family,op,htmx,live)
+            return List.append(&2,Json.Json,page,api),_ =>
+          variant(fields,tag,code,covered,Json.Arr{List.append(&2,Json.Json,Doc.items(media),[Json.Str{only}])},htmx))
+        tail : List<&2,Json.Json> <- variants(rest,formats,responses,covered,family,op,htmx,live)
         return List.append(&2, Json.Json, choices, tail)
 
 def same_flag(a: Bool, +b: Bool) -> Bool:
@@ -205,7 +230,9 @@ def add(+op: String, +spec: Json.Json, +form: P.Form, +request: Json.Json, +live
     +body : Json.Json <- request_body(form,request,op,access,Doc.truth(detailed),live)
     S.require(statuses(codes),op ++ ": unsupported HTTP response keys")
     S.require(Bool.not(List.is_empty(&2,String,codes)),op ++ ": responses cannot be empty")
-    +choices : List<&2,Json.Json> <- variants(codes,responses,Json.Arr{Doc.map2(~String,~Json.Json,~P.str,codes)},family,op,Doc.truth(htmx),live)
+    +formats : Json.Json = Doc.get(spec,"x-bwf-response-formats")
+    S.require(valid_formats(Json.field(spec,"x-bwf-response-formats"),responses),op ++ ": expected x-bwf-response-formats to map declared 2xx or 3xx statuses to html or json")
+    +choices : List<&2,Json.Json> <- variants(codes,formats,responses,Json.Arr{Doc.map2(~String,~Json.Json,~P.str,codes)},family,op,Doc.truth(htmx),live)
     controls : Json.Json <- S.table("form-controls " ++ op)
     +entity : Json.Json <- Lex.select(S.Job<Json.Json>,live,_ =>
       do S.Job<Json.Json>:
@@ -214,7 +241,7 @@ def add(+op: String, +spec: Json.Json, +form: P.Form, +request: Json.Json, +live
         +doc : Json.Json <- S.table("form-document")
         +html : Bool = Doc.exists(Doc.get(Doc.get(ok,"content"),"text/html"))
         +json : Bool = Doc.exists(Doc.get(Doc.get(ok,"content"),"application/json"))
-        S.require(Doc.truth(detailed) && Bool.not(negotiated(choices)) && FormMode.feedback(ok,doc,False{}) && FormMode.feedback(error,doc,True{}) &&
+        S.require((Bool.not(indexed(choices)) || (html && json)) && Doc.truth(detailed) && Bool.not(negotiated(choices)) && FormMode.feedback(ok,doc,False{}) && FormMode.feedback(error,doc,True{}) &&
           same_flag(html,Doc.exists(Doc.get(Doc.get(error,"content"),"text/html"))) &&
           same_flag(json,Doc.exists(Doc.get(Doc.get(error,"content"),"application/json"))),
           op ++ ": validation requires matching 200 and 422 HTML or JSON validation responses")
@@ -223,5 +250,5 @@ def add(+op: String, +spec: Json.Json, +form: P.Form, +request: Json.Json, +live
       _ => S.Job.pure(Json.Json,body))
     Types.register("families",family,Json.Arr{choices},"Conflicting response type ")
     # A redirect and a 204 can depend on Accept without a format-dependent body.
-    +indexed : Bool = negotiated(choices)
+    +indexed : Bool = indexed(choices)
     return [Json.Str{family ++ "Response"},Json.Str{access},htmx,entity,Json.Boolean{indexed},Json.Boolean{indexed || format}]
