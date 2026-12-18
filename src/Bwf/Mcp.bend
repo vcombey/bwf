@@ -7,6 +7,7 @@ import ../../libs/http/Accept.bend as Accept
 import ../../libs/http/Http.bend as Http
 import ../../libs/http/Text.bend as Text
 import ../../libs/json/Json.bend as Json
+import ../../libs/json/CheckedJson.bend as CheckedJson
 
 type ExposedTool is Type:
   McpOperation{name: String, descriptor: String, endpoint: Router.Endpoint}
@@ -131,7 +132,7 @@ def body(kind: String, value: Maybe<&2, Json.Json>, schema: Json.Json) -> Result
     case "" _: Done{""}
     case _ None{}: Done{""}
     case "application/x-www-form-urlencoded" Some{item}: form_body(item, field(field(schema, "properties"), "body"))
-    case _ Some{item}: Json.render(item)
+    case _ Some{item}: CheckedJson.render(item)
 
 def header_field(header: Maybe<&2, String>, name: String) -> List<&2, Text.Field>:
   match header:
@@ -178,10 +179,10 @@ def envelope(id: Json.Json, key: String, value: Json.Json) -> Json.Json:
   Json.Obj{[("jsonrpc", Json.Str{"2.0"}), ("id", id), (key, value)]}
 
 def result(id: Json.Json, value: Json.Json) -> Controller.Response:
-  Controller.raw(encoded(200, Json.render(envelope(id, "result", value))))
+  Controller.raw(encoded(200, CheckedJson.render(envelope(id, "result", value))))
 
 def error(status: U32, id: Json.Json, code: String, message: String) -> Controller.Response:
-  Controller.raw(encoded(status, Json.render(envelope(id, "error", Json.Obj{[("code", Json.Number{code}), ("message", Json.Str{message})]}))))
+  Controller.raw(encoded(status, CheckedJson.render(envelope(id, "error", Json.Obj{[("code", Json.Number{code}), ("message", Json.Str{message})]}))))
 
 def text_block(text: String) -> Json.Json:
   Json.Arr{[Json.Obj{[("type", Json.Str{"text"}), ("text", Json.Str{text})]}]}

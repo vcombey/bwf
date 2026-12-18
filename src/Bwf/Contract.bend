@@ -5,6 +5,7 @@ import ../../libs/http/Http.bend as Http
 import ../../libs/http/Text.bend as Text
 import ../../libs/html/Html.bend as Html
 import ../../libs/json/Json.bend as Json
+import ../../libs/json/CheckedJson.bend as CheckedJson
 import ../../libs/openapi/Integer.bend as Integer
 import ./Controller.bend as Controller
 import ./Cookie.bend as Cookie
@@ -111,7 +112,7 @@ def with_visitor(cfg: Controller.Config, +request: Http.Request, next: Visitor -
   visit(Cookie.get(request, "bwf_session"), cfg, request, next)
 
 def json(status: U32, payload: Json.Json) -> Controller.Response:
-  Controller.text_result(Json.render(payload), text => Controller.raw(Http.json(status, text)))
+  Controller.text_result(CheckedJson.render(payload), text => Controller.raw(Http.json(status, text)))
 
 def negotiated(~H: Type, ~J: Type, format: Representation, status: U32, body: NegotiatedBody(format, H, J),
                html: U32 -> H -> Controller.Response, encode: J -> Json.Json) -> Controller.Response:
@@ -120,7 +121,7 @@ def negotiated(~H: Type, ~J: Type, format: Representation, status: U32, body: Ne
     case Accept.Json{}: json(status, encode(body))
 
 def json_as(status: U32, media: String, payload: Json.Json) -> Controller.Response:
-  Controller.text_result(Json.render(payload), text => Controller.raw(Http.Response{status, [Text.Field{"Content-Type", media}], text}))
+  Controller.text_result(CheckedJson.render(payload), text => Controller.raw(Http.Response{status, [Text.Field{"Content-Type", media}], text}))
 
 def empty(status: U32) -> Controller.Response:
   Controller.raw(Http.Response{status, [], ""})

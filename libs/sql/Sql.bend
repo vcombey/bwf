@@ -3,6 +3,7 @@ import ../openapi/Formats.bend as Formats
 import ../openapi/Url.bend as Url
 import ../postgres_runtime/Postgres.bend as Pg
 import ../json/Json.bend as Json
+import ../json/CheckedJson.bend as CheckedJson
 import ../http/Text.bend as Text
 
 def Row() -> Data:
@@ -111,7 +112,7 @@ def json_text(+value: String) -> Result<&2, &2, String, JsonText>:
 
 def json_parameter(value: Json.Json) -> Result<&2, &2, String, JsonText>:
   do Result<&2, &2, String, JsonText>:
-    raw : String <- Json.render(value)
+    raw : String <- CheckedJson.render(value)
     json_text(raw)
 
 def text_cell(cell: Maybe<&2, String>) -> Result<&2, &2, String, String>:

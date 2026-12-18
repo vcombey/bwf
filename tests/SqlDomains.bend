@@ -76,4 +76,5 @@ def run() -> IO(Unit):
       Bool.not(accepted(Sql.Bytes, Sql.bytes_cell(Some{"\\xgg"}))), "Check bytea pairs")
     expect(accepted(Sql.JsonText, Sql.json_parameter(Json.Null{})) &&
       Bool.not(accepted(Sql.JsonText, Sql.json_parameter(Json.Number{"oops"}))) &&
+      Bool.not(accepted(Sql.JsonText, Sql.json_parameter(Json.Arr{[Json.Number{"1,2"}]}))) &&
       Bool.not(accepted(Sql.JsonText, Sql.json_text("{"))), "Reject invalid SQL JSON parameters")

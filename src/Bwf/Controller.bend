@@ -7,6 +7,7 @@ import ../../libs/http/Text.bend as Text
 import ../../libs/http/Http.bend as Http
 import ../../libs/html/Html.bend as Html
 import ../../libs/json/Json.bend as Json
+import ../../libs/json/CheckedJson.bend as CheckedJson
 import ../../libs/sql/Sql.bend as Sql
 import ./Route.bend as Route
 import ./Session.bend as Session
@@ -220,7 +221,7 @@ def text_result(result: Result<&2, &2, String, String>, response: String -> Resp
     case Fail{_}: server_error()
 
 def json(value: Json.Json) -> Response:
-  text_result(Json.render(value), payload => raw(Http.json(200, payload)))
+  text_result(CheckedJson.render(value), payload => raw(Http.json(200, payload)))
 
 def redirect_to(-A: Data, route: Route.Route<A>, value: A) -> Response:
   text_result(Route.path_to(A, route, value), url => raw(Http.redirect(url)))

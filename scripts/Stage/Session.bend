@@ -34,7 +34,7 @@ def rewrite(parsed: Maybe<&2,Text.Field>, +line: String, +prefix: String, +inter
     case None{}: line
     case Some{Text.Field{+alias,+path}}:
       +name = Paths.basename(path)
-      +local = List.contains(~String,~String.eq,modules(),name) || List.contains(~String,~String.eq,["SessionKey.bend","Sql.bend","Formats.bend","Postgres.bend"],name)
+      +local = List.contains(~String,~String.eq,modules(),name) || List.contains(~String,~String.eq,["SessionKey.bend","Sql.bend","Formats.bend","Postgres.bend","CheckedJson.bend"],name)
       +library = internal && String.starts_with(path,".")
       Lex.select(String,library || (local && String.eq(path,package() ++ name)),
         _ => "import " ++ Text.choose(String,local,prefix,package()) ++ name ++ " as " ++ alias,
@@ -74,6 +74,7 @@ def copy_sql(+libs: String, +target: String) -> IO(Unit):
   +pg = libs ++ "/postgres_runtime"
   do IO<Unit>:
     copy_modules(["Formats.bend"],libs ++ "/openapi",target)
+    copy_modules(["CheckedJson.bend"],libs ++ "/json",target)
     copy_modules(["Sql.bend"],libs ++ "/sql",target)
     copy_modules(["Postgres.bend"],pg,target)
     Host.command("mkdir",["-p","--",target ++ "/effs"])
