@@ -1,0 +1,23 @@
+examples/canonical/routes/article/_slug/comments/post.bend
+  s_cdf28795202774::t_356f4c1b5edd42 33-36
+examples/canonical/routes/article/_slug/get.bend
+  s_cdf28795202774::t_17a81330ebdebb 72,88-89,101
+tests/JournalSmoke/Main.bend
+  s_cdf28795202774::t_5f85a4573c2bb0 364,373-374,376-379
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "06a461bea0cc549d4e99758a159dd9c1f2f03c53",
+  "prompts": {},
+  "sessions": {
+    "s_cdf28795202774": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a24feb-e35b-70a1-88eb-5aa376aa1d09",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "vcombey <vincent.combey@gmail.com>"
+    }
+  }
+}
