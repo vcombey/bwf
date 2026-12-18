@@ -40,12 +40,17 @@ def make(+name: String, +typ: String, declare: String, variable: String, body: S
     [entry(write, declare ++ "def " ++ write ++ "(" ++ variable ++ ": " ++ typ ++ ") -> Json.Json:\n  " ++ body)],
     [reader(decode, typ, read)]}
 
-def collection(tag: String, name: String, child: Codec) -> Code:
+def collection(tag: String, +name: String, child: Codec) -> Code:
   match tag:
     case "map":
       Codec{+item, writer, read} = child
-      make(name, pairs(item), "", "v", "Json.Obj{Contract.map_pairs(~" ++ item ++ ", ~(" ++ writer ++ "), v)}",
-        "  Contract.read_map(~" ++ item ++ ", ~" ++ read ++ ", value)")
+      +list = pairs(item)
+      proof = Schema.refinement(name, list, "rows", "Contract.fresh_keys(~" ++ item ++ ", rows, [])",
+        "Duplicate key in " ++ name, "rows")
+      make(name, name, proof ++ "\n\n", "v",
+        name ++ "{rows, _} = v\n  Json.Obj{Contract.map_pairs(~" ++ item ++ ", ~(" ++ writer ++ "), rows)}",
+        "  do " ++ Routes.result(name) ++ ":\n    rows : " ++ list ++ " <- Contract.read_map(~" ++ item ++
+        ", ~" ++ read ++ ", value)\n    make_" ++ name ++ "(rows)")
     case _:
       Codec{+item, writer, read} = child
       make(name, "Maybe<&2, " ++ item ++ ">", "", "v", "Contract.json_nullable(~" ++ item ++ ", ~(" ++ writer ++ "), v)",

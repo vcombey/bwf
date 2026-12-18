@@ -76,3 +76,7 @@
 [0, "{\"payload\":0.125}", null]
 [0, "{\"payload\":3e-2}", null]
 [0, "{\"payload\":1e99999999999}", null]
+{"version":"3.1.0","models":["Dictionary"],"schemas":{"Dictionary":{"type":"object","additionalProperties":{"type":"string"}}}}
+[0,"{\"payload\":{}}",{"payload":{}}]
+[0,"{\"payload\":{\"x\":\"a\",\"y\":\"a\"}}",{"payload":{"x":"a","y":"a"}}]
+[0,"{\"payload\":{\"x\":\"a\",\"x\":\"b\"}}",null]
