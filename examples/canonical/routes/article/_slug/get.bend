@@ -86,7 +86,9 @@ def comment_submission(slug: Gen.ArticleSlug, field: Form.Field<Gen.CommentFormB
         </ui-field-label>
         <ui-textarea><textarea data-slot="textarea" id="article-body" name="body" rows="3">{Form.value(~Gen.CommentFormBodyError, ~Draft.Blank, field)}</textarea></ui-textarea>
         {@Text.choose(Html.Html, Maybe.is_none(&2, String, error), <></>,
-          <span id="error-body" data-bwf-error-for="body" role="alert">{Text.value_or(error, "")}</span>)}
+          <ui-field-error id="error-body" data-slot="field-error" data-bwf-error-for="body" match="true" role="alert">
+            {Text.value_or(error, "")}
+          </ui-field-error>)}
       </ui-field>
       <ui-button>
         <button data-slot="button" data-variant="solid" type="submit" class="justify-self-start">Post comment</button>

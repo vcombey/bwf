@@ -3,14 +3,13 @@ import ./Gen/Types.bend as Gen
 import ./Gen/Routes.bend as GenRoutes
 
 import bend-web-framework@0.1.2.0/Controller.bend as Controller
+import bend-web-framework@0.1.2.0/Form.bend as Form
 import bend-web-framework@0.1.2.0/Http.bend as Http
 import bend-web-framework@0.1.2.0/Server.bend as Server
 import bend-web-framework@0.1.2.0/Url.bend as Url
 
-import ./Config.bend as Config
-
 def app(config: Controller.Config, request: Http.Request) -> IO(Http.Response):
-  GenRoutes.dispatch_localized(~Config.field_error, config, request)
+  GenRoutes.dispatch_localized(~Form.inline_error, config, request)
 
 def serve(port: U32) -> IO(Unit):
   do IO<Unit>:

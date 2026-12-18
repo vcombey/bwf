@@ -425,8 +425,8 @@ def controllers_en() -> Book.Chapter:
       "\n" ++
       "def app(config: Controller.Config, request: Http.Request) -&gt; IO(Http.Response):\n" ++
       "  GenRoutes.dispatch(config, request)</code></pre>\n" ++
-      "<p>If an action, layout or error page requests a locale, the generated call becomes <code>GenRoutes.dispatch(locale, config, request)</code>. To customize field errors, pass a function of type <code>String -&gt; Html.Html</code> first. Journal lets the router select the locale from <code>Accept-Language</code>.</p>\n" ++
-      "<pre><code data-language=\"bend\">GenRoutes.dispatch_localized(~Config.field_error, config, request)</code></pre>\n" ++
+      "<p>If an action, layout or error page requests a locale, the generated call becomes <code>GenRoutes.dispatch(locale, config, request)</code>. Journal lets the router select the locale from <code>Accept-Language</code>.</p>\n" ++
+      "<pre><code data-language=\"bend\">GenRoutes.dispatch_localized(~Form.inline_error, config, request)</code></pre>\n" ++
       "<ul>\n" ++
       "<li>Each folder can define <a href=\"/chapitres/vues-html#layouts\">a layout and error pages</a> in <code>layout.bend</code>, <code>not_found.bend</code> and <code>error.bend</code>.</li>\n" ++
       "<li>When any operation sets <code>x-bwf-mcp: true</code>, the generated router mounts <code>/mcp</code> ahead of the HTTP routes.</li>\n" ++
@@ -525,8 +525,8 @@ def controllers_fr() -> Book.Chapter:
       "\n" ++
       "def app(config: Controller.Config, request: Http.Request) -&gt; IO(Http.Response):\n" ++
       "  GenRoutes.dispatch(config, request)</code></pre>\n" ++
-      "<p>Si une action, un layout ou une page d’erreur demande la locale, l’appel devient <code>GenRoutes.dispatch(locale, config, request)</code>. Pour personnaliser les erreurs de champ, passez en premier une fonction de type <code>String -&gt; Html.Html</code>. Le Journal laisse le routeur choisir la langue à partir de <code>Accept-Language</code>.</p>\n" ++
-      "<pre><code data-language=\"bend\">GenRoutes.dispatch_localized(~Config.field_error, config, request)</code></pre>\n" ++
+      "<p>Si une action, un layout ou une page d’erreur demande la locale, l’appel devient <code>GenRoutes.dispatch(locale, config, request)</code>. Le Journal laisse le routeur choisir la langue à partir de <code>Accept-Language</code>.</p>\n" ++
+      "<pre><code data-language=\"bend\">GenRoutes.dispatch_localized(~Form.inline_error, config, request)</code></pre>\n" ++
       "<ul>\n" ++
       "<li>Chaque dossier peut définir <a href=\"/fr/chapitres/vues-html#layouts\">un layout et des pages d’erreur</a> dans <code>layout.bend</code>, <code>not_found.bend</code> et <code>error.bend</code>.</li>\n" ++
       "<li>Dès qu’une opération porte <code>x-bwf-mcp: true</code>, le routeur généré monte <code>/mcp</code> avant les routes HTTP.</li>\n" ++

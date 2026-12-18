@@ -44,7 +44,7 @@ renders the form and chooses typed messages for HTML and JSON. The
 [registration layout](routes/register/layout.bend) adds the page title and sign-in link
 on GET and on full-page validation errors. Previews return the form alone.
 [main.bend](main.bend) calls
-`GenRoutes.dispatch_localized(~Config.field_error, config, request)` to select
+`GenRoutes.dispatch_localized(~Form.inline_error, config, request)` to select
 the locale from `Accept-Language` once per request.
 See the [validation contract](../../docs/form-validation.md).
 

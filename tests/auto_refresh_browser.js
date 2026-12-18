@@ -33,7 +33,7 @@ async page => {
     check(invalidHtml.includes('data-bwf-error-for="username"'), 'Controller did not send the username error');
     check(!invalidHtml.includes('x'.repeat(257)), 'Server echoed the password');
     check((await passwordError.textContent()).trim() === 'Use at most 256 characters', 'Missing password error in the view slot');
-    check(await passwordError.locator('[data-slot="field-error"]').count() === 0, 'App theme replaced the view’s custom error slot');
+    check(await passwordError.getAttribute('data-slot') === 'field-error', 'Missing password error style');
     check((await password.getAttribute('aria-describedby')).split(' ').includes(await passwordError.getAttribute('id')), 'Password error is not described by its control');
     check(await username.inputValue() === name && await username.getAttribute('aria-invalid') === null, 'A stale username error overwrote a newer draft');
     check(await password.inputValue() === 'x'.repeat(257), 'Validation changed the password entered in this tab');
@@ -153,7 +153,8 @@ async page => {
     await commentError.waitFor();
     check(await commentError.textContent() === 'Write a comment of 1 to 20,000 characters', 'Missing validation message');
     check(await commentError.getAttribute('data-bwf-error-for') === 'body', 'Error was not associated with the comment field');
-    check(await commentError.locator('[data-slot="field-error"]').count() === 1, 'Default error did not use the app theme');
+    check(await commentError.evaluate(el => el.matches('ui-field-error[data-slot="field-error"][match="true"]') &&
+      el.childElementCount === 0), 'Expected the comment error directly in ui-field-error');
     check(await submission.getAttribute('aria-describedby') === await commentError.getAttribute('id'), 'Comment error is not described by its control');
     check(await submission.inputValue() === '   ', 'Invalid submission cleared the draft');
 
@@ -172,6 +173,8 @@ async page => {
     await submission.fill(comment);
     await write(readerArticle, post, first + '/comments');
     await commentError.waitFor({state: 'detached'});
+    check(await submission.getAttribute('aria-describedby') === null, 'Comment still references a removed error');
+    check(await submission.getAttribute('aria-invalid') !== 'true', 'Corrected comment is still invalid');
     await readerArticle.waitForFunction(() => document.querySelector('textarea[name="body"]').value === '');
     await article.getByText(comment, {exact: true}).waitFor();
     check(await draft.inputValue() === 'unfinished comment', 'Live comment cleared another tab’s draft');

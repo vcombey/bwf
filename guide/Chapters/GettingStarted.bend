@@ -111,7 +111,6 @@ def architecture_en() -> Book.Chapter:
       "<pre><code data-language=\"shell\">my-app/\n" ++
       "├── main.bend             # Server startup and GenRoutes.dispatch\n" ++
       "├── openapi.yaml          # HTTP contract: routes, schemas, access levels, responses, MCP flags\n" ++
-      "├── Config.bend           # Shared UI hooks (e.g. default field error renderer)\n" ++
       "├── messages.mf2.json     # Optional MessageFormat 2 translation catalog\n" ++
       "├── Migrations/           # Ordered PostgreSQL migration files (001_*.sql, ...)\n" ++
       "├── Model/                # Pure Bend domain validation &amp; helpers\n" ++
@@ -179,7 +178,6 @@ def architecture_fr() -> Book.Chapter:
       "<pre><code data-language=\"shell\">mon-app/\n" ++
       "├── main.bend             # Démarrage du serveur et GenRoutes.dispatch\n" ++
       "├── openapi.yaml          # Contrat HTTP : routes, schémas, accès, réponses, drapeaux MCP\n" ++
-      "├── Config.bend           # Hooks d’interface partagés (ex. rendu des erreurs de champ)\n" ++
       "├── messages.mf2.json     # Catalogue de traductions MessageFormat 2 (optionnel)\n" ++
       "├── Migrations/           # Migrations PostgreSQL ordonnées (001_*.sql, ...)\n" ++
       "├── Model/                # Validation métier Bend pure et utilitaires\n" ++

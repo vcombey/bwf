@@ -158,11 +158,12 @@ def journal() -> Book.Chapter:
       "DELETE /article/{slug}                      → routes/article/_slug/delete.bend\n" ++
       "POST   /articles                            → routes/articles/post.bend\n" ++
       "DELETE /article/{slug}/comments/{comment}   → routes/article/_slug/comments/_comment/delete.bend</code></pre>\n" ++
-      "<p>After adding operations to <code>openapi.yaml</code>, run <code>bwf sync</code> in <code>examples/canonical/</code>. BWF creates missing actions and checks their signatures at build time. In <code>main.bend</code>, the Journal passes the field error renderer to the generated router.</p>\n" ++
+      "<p>After adding operations to <code>openapi.yaml</code>, run <code>bwf sync</code> in <code>examples/canonical/</code>. BWF creates missing actions and checks their signatures at build time. Journal renders each field error in a <code>&lt;ui-field-error&gt;</code> element. In <code>main.bend</code>, <code>Form.inline_error</code> leaves the message as plain text.</p>\n" ++
       "<pre><code data-language=\"bend\">import ./Gen/Routes.bend as GenRoutes\n" ++
+      "import bend-web-framework@0.1.2.0/Form.bend as Form\n" ++
       "\n" ++
       "def app(config: Controller.Config, request: Http.Request) -&gt; IO(Http.Response):\n" ++
-      "  GenRoutes.dispatch_localized(~Config.field_error, config, request)</code></pre>\n" ++
+      "  GenRoutes.dispatch_localized(~Form.inline_error, config, request)</code></pre>\n" ++
       "<p><code>dispatch_localized</code> reads <code>Accept-Language</code> and adds <code>Vary: Accept-Language</code> to HTML responses. In <code>routes/layout.bend</code>, change the navigation label and reload two pages. Both use the same <code>layout</code> function. Open <code>/unknown/path</code> to see <code>not_found()</code> inside that navigation.</p>\n" ++
       "<p>Because <code>GET /docs</code> serves the exact OpenAPI document compiled into the router, interactive documentation at <code>http://127.0.0.1:18088/docs</code> can never drift from the implementation:</p>\n" ++
       "<figure class=\"guide-shot\">\n" ++
@@ -540,11 +541,12 @@ def journal_fr() -> Book.Chapter:
       "DELETE /article/{slug}                      → routes/article/_slug/delete.bend\n" ++
       "POST   /articles                            → routes/articles/post.bend\n" ++
       "DELETE /article/{slug}/comments/{comment}   → routes/article/_slug/comments/_comment/delete.bend</code></pre>\n" ++
-      "<p>Après avoir ajouté les opérations dans <code>openapi.yaml</code>, lancez <code>bwf sync</code> depuis <code>examples/canonical/</code>. BWF crée les actions manquantes et vérifie leurs signatures à la compilation. Dans <code>main.bend</code>, le Journal transmet le rendu des erreurs de champ au routeur généré.</p>\n" ++
+      "<p>Après avoir ajouté les opérations dans <code>openapi.yaml</code>, lancez <code>bwf sync</code> depuis <code>examples/canonical/</code>. BWF crée les actions manquantes et vérifie leurs signatures à la compilation. Le Journal affiche chaque erreur de champ dans un élément <code>&lt;ui-field-error&gt;</code>. Dans <code>main.bend</code>, <code>Form.inline_error</code> conserve le texte du message sans ajouter de balise.</p>\n" ++
       "<pre><code data-language=\"bend\">import ./Gen/Routes.bend as GenRoutes\n" ++
+      "import bend-web-framework@0.1.2.0/Form.bend as Form\n" ++
       "\n" ++
       "def app(config: Controller.Config, request: Http.Request) -&gt; IO(Http.Response):\n" ++
-      "  GenRoutes.dispatch_localized(~Config.field_error, config, request)</code></pre>\n" ++
+      "  GenRoutes.dispatch_localized(~Form.inline_error, config, request)</code></pre>\n" ++
       "<p><code>dispatch_localized</code> lit <code>Accept-Language</code> et ajoute <code>Vary: Accept-Language</code> aux réponses HTML. Dans <code>routes/layout.bend</code>, modifiez le libellé du menu et rechargez deux pages. Elles utilisent la même fonction <code>layout</code>. Ouvrez <code>/unknown/path</code> pour voir la page de <code>not_found()</code> avec ce menu.</p>\n" ++
       "<p>Comme <code>GET /docs</code> expose le document OpenAPI compilé dans le routeur, la documentation interactive sur <code>http://127.0.0.1:18088/docs</code> reste toujours synchronisée avec le code :</p>\n" ++
       "<figure class=\"guide-shot\">\n" ++

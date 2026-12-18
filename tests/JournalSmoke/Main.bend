@@ -360,6 +360,7 @@ def social(+alice: C.Client, +bob: C.Client, +article: String, +username: String
     +page : String = C.body(invalid_comment)
     C.contains(page, "Revised summary", True{})
     C.contains(page, ">   </textarea>", True{})
+    C.contains(page, "<ui-field-error", True{})
     C.contains(page, "data-bwf-error-for=\"body\"", True{})
     C.contains(page, "Write a comment of 1 to 20,000 characters", True{})
     Probe.expect(Nat.is_eq(occurrences(page, "<!doctype html>"), 1n) &&
@@ -369,6 +370,7 @@ def social(+alice: C.Client, +bob: C.Client, +article: String, +username: String
     +fragment : C.Reply <- C.request_with_headers(bob, "POST", article ++ "-missing/comments",
       ["_csrf=" ++ csrf, "body= "], ["HX-Request: true"], "422")
     C.contains(C.body(fragment), "<html", False{})
+    C.contains(C.body(fragment), "<ui-field-error", True{})
     C.contains(C.body(fragment), "data-bwf-error-for=\"body\"", True{})
     +preview : C.Reply <- C.request_with_headers(bob, "POST", article ++ "-missing/comments",
       ["_csrf=" ++ csrf, "body= "], ["BWF-Validate: body", "Accept-Language: fr"], "200")
