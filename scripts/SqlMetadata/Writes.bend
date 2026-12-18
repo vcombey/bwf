@@ -42,10 +42,60 @@ def choices(+ctx: Context, items: List<&2, Tree.Tree>, +coalesce: Bool) -> Nulla
     case Nil{}: Text.choose(Nullability, coalesce, Nullable{"NULL"}, Required{})
     case head <> rest: combine(coalesce, expression(ctx, head), choices(ctx, rest, coalesce))
 
+# A direct IS NOT NULL guard on the same variable narrows it in this
+# SELECT/UPDATE. OR, negation and tests on a different alias do not.
+@unsafe
+def guarded(+value: Tree.Tree, conditions: List<&2, Tree.Tree>) -> Bool:
+  match conditions:
+    case Nil{}: False{}
+    case +test <> +tail:
+      Lex.select(Bool, Tree.tagged(test, "BOOLEXPR") && Tree.member(test, "boolop", "and"),
+        _ => guarded(value, List.append(&2, Tree.Tree, Tree.child(test, "args"), tail)), _ =>
+          +arg = Tree.without_relabel(Tree.field(test, "arg"))
+          (Tree.tagged(test, "NULLTEST") && Tree.member(test, "nulltesttype", "1") &&
+            Tree.tagged(arg, "VAR") && Tree.member(arg, "varlevelsup", "0") &&
+            Tree.member(arg, "varno", Tree.string(value, "varno")) &&
+            Tree.member(arg, "varattno", Tree.string(value, "varattno"))) || guarded(value, tail))
+
+# Follow the output position, not the name. An INSERT may reorder its
+# columns, and a VALUES range table has one expression per row.
+@unsafe
+def projected(+ctx: Context, source: Maybe<&2, Infer.Scope>, +relation: Tree.Tree, +index: String) -> Nullability:
+  Context{params, catalog, _} = ctx
+  match source:
+    case Some{+scope}:
+      +query = Infer.query(scope)
+      Lex.select(Nullability, Tree.truth(query, "setOperations"), _ => Unknown{}, _ =>
+        expression(Context{params, catalog, scope}, Tree.field(Tree.at(Tree.targets(query), index), "expr")))
+    case None{}:
+      Lex.select(Nullability, Tree.truth(relation, "values_lists"),
+        _ => choices(ctx, Keys.values_at(Tree.child(relation, "values_lists"), index), False{}), _ => Unknown{})
+
+@unsafe
+def source_value(+ctx: Context, +value: Tree.Tree) -> Nullability:
+  Context{_, catalog, +scope} = ctx
+  +number = Tree.string(value, "varno")
+  +relation = Keys.variable(Infer.query(scope), value)
+  +index = Tree.string(value, "varattno")
+  Lex.select(Nullability, Infer.source_nullable(scope, value, number), _ => Nullable{"outer join result"}, _ =>
+    Lex.select(Nullability, Tree.member(relation, "rtekind", "0") &&
+      Catalog.includes(["r", "p"], Tree.string(relation, "relkind")),
+      _ => Text.choose(Nullability, Catalog.required_column(catalog, relation, index),
+        Required{}, Nullable{"nullable source column"}),
+      _ => projected(ctx, Infer.source_scope(scope, relation), relation, index)))
+
+@unsafe
+def variable(+ctx: Context, +value: Tree.Tree) -> Nullability:
+  Context{_, _, scope} = ctx
+  +condition = Tree.field(Tree.field(Infer.query(scope), "jointree"), "quals")
+  Lex.select(Nullability, Tree.member(value, "varlevelsup", "0"), _ =>
+    Lex.select(Nullability, guarded(value, [condition]), _ => Required{}, _ => source_value(ctx, value)), _ => Unknown{})
+
 @unsafe
 def classify(+ctx: Context, +value: Tree.Tree, kind: String) -> Nullability:
   Context{params, catalog, scope} = ctx
   match kind:
+    case "VAR": variable(ctx, value)
     case "CONST": Text.choose(Nullability, Tree.member(value, "constisnull", "true"), Nullable{"NULL"}, Required{})
     case "PARAM":
       +id = Tree.string(value, "paramid")
