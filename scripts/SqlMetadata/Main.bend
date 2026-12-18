@@ -3,6 +3,7 @@ import ../Tooling/Document.bend as Doc
 import ./Cache.bend as Cache
 import ./Postgres.bend as Pg
 import ./Infer.bend as Infer
+import ./Writes.bend as Writes
 import ./Tree.bend as Tree
 import ./Encode.bend as Encode
 import ./Decode.bend as Decode
@@ -310,11 +311,12 @@ def canonical(same: Bool, build: Lower.Build, sql: String, +after: Pg.Descriptio
 
 def expanded(parsed: Analyzed, +build: Lower.Build, +before: Pg.Description) -> IO(BuildResult):
   Analyzed{+statement, tree} = parsed
-  Lower.Build{_,_,_,_,_,shared} = build
+  Lower.Build{_,_,_,hints,_,shared} = build
   (types, fields) = before
   +parsed_tree = Tree.query(tree)
   do IO<BuildResult>:
-    inferred : Compile.ResultOf(Infer.Facts) <- Infer.infer_bound(Doc.get(shared,"bindings"),parsed_tree, List.length(&2, Pg.Column, fields))
+    inferred : Compile.ResultOf(Infer.Facts) <- Infer.infer_bound(catalog => query => Writes.check(Writes.optional_parameters(hints, 1), catalog, query),
+      Doc.get(shared,"bindings"), parsed_tree, List.length(&2, Pg.Column, fields))
     Compile.proceed(Infer.Facts, Emit.Code, inferred, facts =>
       do IO<BuildResult>:
         second : Compile.ResultOf(Pg.Description) <- prepare(statement, types, True{})

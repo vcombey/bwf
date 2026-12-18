@@ -371,13 +371,21 @@ def shared(catalog: Catalog.Catalog, bindings: Json.Json) -> Catalog.Catalog:
     case Catalog.Catalog{a,b,c,d,e,f,_} Json.Obj{items}: Catalog.Catalog{a,b,c,d,e,f,identities(items)}
     case _ _: catalog
 
-def apply_catalog(bindings: Json.Json, result: Result<&1, &1, U32 & String, Catalog.Catalog>, tree: Tree.Tree, count: Nat)
+def checked(issue: Maybe<&2, String>, catalog: Catalog.Catalog, tree: Tree.Tree, count: Nat)
+            -> Result<&1, &1, U32 & String, Facts>:
+  match issue:
+    case Some{error}: Fail{(2, error)}
+    case None{}: Done{inference(catalog, tree, count)}
+
+def apply_catalog(check: Catalog.Catalog -> Tree.Tree -> Maybe<&2, String>, bindings: Json.Json, result: Result<&1, &1, U32 & String, Catalog.Catalog>, tree: Tree.Tree, count: Nat)
                   -> Result<&1, &1, U32 & String, Facts>:
   match result:
     case Fail{failure}: Fail{failure}
-    case Done{catalog}: Done{inference(shared(catalog,bindings), tree, count)}
+    case Done{+catalog}:
+      +query = tree
+      checked(check(catalog, query), shared(catalog, bindings), query, count)
 
-def infer_bound(bindings: Json.Json, parsed: Result<&2, &2, String, Tree.Tree>, count: Nat) -> IO(Result<&1, &1, U32 & String, Facts>):
+def infer_bound(check: Catalog.Catalog -> Tree.Tree -> Maybe<&2, String>, bindings: Json.Json, parsed: Result<&2, &2, String, Tree.Tree>, count: Nat) -> IO(Result<&1, &1, U32 & String, Facts>):
   match parsed:
     case Fail{message}:
       do IO<Result<&1, &1, U32 & String, Facts>>:
@@ -385,7 +393,7 @@ def infer_bound(bindings: Json.Json, parsed: Result<&2, &2, String, Tree.Tree>, 
     case Done{+tree}:
       do IO<Result<&1, &1, U32 & String, Facts>>:
         catalog : Result<&1, &1, U32 & String, Catalog.Catalog> <- Catalog.load(tree)
-        return apply_catalog(bindings, catalog, tree, count)
+        return apply_catalog(check, bindings, catalog, tree, count)
 
 def infer(parsed: Result<&2, &2, String, Tree.Tree>, count: Nat) -> IO(Result<&1, &1, U32 & String, Facts>):
-  infer_bound(Json.Null{},parsed,count)
+  infer_bound(_ => _ => None{}, Json.Null{}, parsed, count)

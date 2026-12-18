@@ -18,6 +18,13 @@ def rejected(result: U32 & (String & String), expected: List<&2, String>, path: 
   +text = out ++ err
   Probe.expect(U32.is_ne(code, 0) && includes(text, expected, path), "Missing expected diagnostic: " ++ text)
 
+def check_result(errors: List<&2, String>, result: U32 & (String & String), path: String) -> IO(Unit):
+  match errors:
+    case Nil{}:
+      (code, (out, err)) = result
+      Probe.expect(U32.is_eq(code, 0), "Expected query to compile: " ++ out ++ err)
+    case expected: rejected(result, expected, path)
+
 def diagnostic(test: Json.Json, +cli: String, +entry: String, fixtures: String) -> IO(Unit):
   match test:
     case Json.Arr{Json.Str{template} <> Json.Str{sql} <> Json.Arr{errors} <> Nil{}}:
@@ -25,7 +32,7 @@ def diagnostic(test: Json.Json, +cli: String, +entry: String, fixtures: String) 
         source : String <- Host.read(fixtures ++ "/" ++ template ++ ".bend.in")
         Host.write(entry, Probe.replace(source, "QUERY", sql))
         result : U32 & (String & String) <- Probe.command(cli, ["check", "--entry", entry], "")
-        rejected(result, Doc.strings(errors), entry)
+        check_result(Doc.strings(errors), result, entry)
     case _: IO.die(Unit, 1, "Invalid diagnostic fixture")
 
 def diagnostics(lines: List<&2, String>, +cli: String, +entry: String, +fixtures: String) -> IO(Unit):

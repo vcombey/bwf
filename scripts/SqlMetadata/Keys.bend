@@ -126,10 +126,13 @@ def assignments(actions: List<&2,Tree.Tree>) -> List<&2,Tree.Tree>:
     case Nil{}: []
     case action <> rest: List.append(&2,Tree.Tree,Tree.child(action,"targetList"),assignments(rest))
 
+def write_targets(+query: Tree.Tree) -> List<&2, Tree.Tree>:
+  Tree.real_targets(List.concat(&2,Tree.Tree,[Tree.child(query,"targetList"),
+      Tree.child(Tree.field(query,"onConflict"),"onConflictSet"),assignments(Tree.child(query,"mergeActionList"))]))
+
 def mutation(catalog: Catalog.Catalog, +query: Tree.Tree, +relation: Tree.Tree) -> List<&2, Text.Field>:
   Lex.select(List<&2, Text.Field>, Tree.tagged(relation, "RANGETBLENTRY") && Tree.truth(relation, "relid"),
-    _ => targets(catalog, query, relation, List.concat(&2,Tree.Tree,[Tree.child(query,"targetList"),
-      Tree.child(Tree.field(query,"onConflict"),"onConflictSet"),assignments(Tree.child(query,"mergeActionList"))])), _ => [])
+    _ => targets(catalog, query, relation, write_targets(query)), _ => [])
 
 def assigns(+catalog: Catalog.Catalog, +owner: Tree.Tree, +item: Tree.Tree, name: String) -> List<&2, Text.Field>:
   match name:
