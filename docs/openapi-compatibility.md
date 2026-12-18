@@ -16,8 +16,8 @@ OpenAPI 3.2 also supports `additionalOperations` for custom HTTP methods. BWF pr
 | Optional, nullable string | `Maybe<&2, Maybe<&2, String>>`. Omission, explicit null and a string remain distinct. |
 | Signed, 64-bit or unbounded integer | A nominal type containing a checked decimal string. Checking the sign, digits and bounds uses no floating point. A bounded unsigned 32-bit domain retains the existing U32 representation. |
 | JSON number | A nominal type wrapping a checked JSON number lexeme, including signed fractions and exponents. |
-| String formats such as uri, email and date-time | Strings. These format annotations do not validate the string contents. |
-| An object of arbitrary keys | A list of key/value pairs. A schema in `additionalProperties` determines the value type. Without a value restriction, values retain their JSON representation. Decoders reject duplicate properties. |
+| String formats such as uri, email and date-time | Annotations by default. Supported formats can opt into checked strings with `x-bwf-validate-format: true`. |
+| An object of arbitrary keys | A list of key/value pairs. A schema in `additionalProperties` determines the value type. Without a value restriction, values retain their JSON representation. Decoders and generated map constructors reject duplicate properties. Use `make_Dictionary(rows)` for a map named Dictionary. |
 | A record with named properties | Required fields and optional fields become Bend fields. With `additionalProperties: false`, decoding rejects unknown keys. Open records with unrestricted extra fields project onto the declared fields. A typed catch-all instead keeps the declared fields and checked extra pairs. |
 | Alternatives with distinct JSON kinds | Generated variants for supported `oneOf`, `anyOf` and type lists. A union of string and integer distinguishes `"42"` from `42`. A nullable pair uses `Maybe`. |
 | String enums with repeated names across types | The generator disambiguates conflicting constructors inside the Bend module. Each encoder emits the original enum value. |
@@ -28,6 +28,23 @@ OpenAPI 3.2 also supports `additionalOperations` for custom HTTP methods. BWF pr
 | Response status classes | Exact codes, classes and default responses have distinct constructors. Dynamic statuses carry a proof that no more specific response matched. |
 | Constrained JSON collections | Checked constructors enforce minItems and maxItems. uniqueItems also works for string, boolean and integer items. |
 | Composed JSON records | Compatible open record intersections merge required fields. Required distinct string literals can select an object union branch; an explicit discriminator must agree. |
+
+## Opt-in checks
+
+Use `x-bwf-validate-format: true` next to a string schema's `format` to
+apply the same predicate to literals and decoded values. BWF supports
+`uuid` (8-4-4-4-12 hex), `ipv4`, `email` (ASCII dot-atom and domain labels),
+`date`, `time` and `date-time`. Times require seconds and a UTC designator
+or numeric offset. Leap seconds and quoted email local parts are outside
+this subset. BWF rejects unsupported asserted formats at generation time.
+
+On an operation, `x-bwf-response-formats: {'201': json, '303': html}` binds
+each listed status to one negotiated representation. In Journal, publication
+returns JSON with 201 or redirects a browser with 303. The generated response
+type takes the representation as an index. A bound constructor requires an
+erased proof, supplied with `Unit{}` inside the matching branch. Using it
+in the opposite branch fails type checking. Unlisted statuses stay available
+to both branches. The client still chooses its representation at request time.
 
 ## Known boundaries
 

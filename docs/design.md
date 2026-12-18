@@ -133,6 +133,58 @@ result labels, OIDs, nullability and row count before commit. The Journal's
 controllers hold the home, profile and article queries. The views use records
 generated from the OpenAPI contract.
 
+### Column identity and value domains
+
+TypedSQL tracks the identities of primary and foreign keys. With a shared
+OpenAPI model it also tracks the nominal types of bound columns. For example,
+a join on `articles.author_id = users.id` can use the same user identity.
+Comparing `articles.id` with `users.id` fails during the build even if both
+columns use UUIDs. The check follows projections, conditional alternatives
+and direct assignments. An arbitrary SQL function can erase the provenance
+of a value. PostgreSQL remains authoritative for constraints and triggers.
+
+For shared columns the generator reads the labels of PostgreSQL enums and
+recognizes validated single-column checks for integer intervals, text length,
+nonblank text after trimming spaces, and supported conjunctions. It ignores
+unsupported expressions, multi-column predicates and unvalidated checks.
+After a migration, regenerate the types and recompile the application.
+An unknown label fails decoding when an older application reads it.
+
+Use `Sql.make_id("users", text)` for a UUID from an external source and
+`Sql.id_value("users", id)` when serializing it. The UUID syntax proof
+does not establish that the row exists. `Sql.uuid_cell` checks unbound UUIDs.
+`Sql.bytes_cell` checks hex pairs and `Sql.json_parameter` returns a fallible
+`Sql.JsonText`. The UUID, identity, byte and JSON wrappers now carry proofs.
+Update old constructor patterns to accept the extra erased field.
+
+Integer decoders check signed 16-, 32- and 64-bit bounds. Numeric decoders
+keep the decimal spelling and accept PostgreSQL special values. Date,
+timestamp and timestamptz decode separately into `Sql.Date`,
+`Sql.LocalTimestamp` and `Sql.Timestamp`. Use ISO date output. The decoders
+also accept infinity. These scalar checks run on incoming values. A manually
+constructed numeric or temporal wrapper still needs validation. PostgreSQL
+enforces numeric precision, scale and the full calendar range.
+
+### Transactions and diagnostics
+
+For a generated mutation, BWF runs the Bend decoder before commit. This
+includes a modifying CTE with an outer SELECT. If the decoder fails, the
+transaction rolls back. An explicit `sql(db)` mutation opens a one-connection
+pool for that call. Prefer the application pool or an explicit session for
+repeated operations. A read invoking a function with hidden side effects
+cannot be identified reliably. Use a session when atomic decoding matters
+there. Raw `Sql.query` has no Bend projection to check.
+
+`Sql.classified(R, result)` converts an existing `Sql.Outcome(R)` to a
+result with `Sql.DatabaseError`. The driver preserves allowlisted SQLSTATEs
+for unique, foreign key, check, exclusion and not-null violations, serialization
+failures, deadlocks and cancellation, including failures at commit. It discards
+server-provided messages. Some result mismatches and connection failures have
+their own categories. Unrecognized errors become `Sql.OtherError`. This
+adapter classifies exact strings for compatibility. Custom error strings
+can share these labels. Treat the detail as private and decide explicitly
+whether an operation is safe to retry.
+
 ## Sessions and authentication
 
 Session identifiers and CSRF tokens contain 256 random bits from the OS.
@@ -142,11 +194,35 @@ Browser form bindings require a session-bound CSRF token. During page rendering,
 Bwf inserts the token into internal POST forms when a session is available.
 A protected form with a valid token and an anonymous session redirects to the
 configured login path.
-Password hashing
-uses OpenSSL scrypt (N=32768, r=8, p=1), random salts, and a full-byte comparison.
+Session creation and login take distinct `Session.Token` and `Session.CsrfToken`
+values. Loading checks for nonempty cookie-safe text. A single validated UUID
+foreign key on `bwf_sessions.user_id` supplies the table for `Session.UserId`.
+Without a unique target the session keeps the string fallback.
+
+Use `Auth.hash_password(Auth.Password{secret})` to obtain a checked
+`Auth.PasswordHash`. Store `Auth.encoded(hash)` and pass a stored value through
+`Auth.decode_hash` before verification. `Auth.verify_stored` rejects malformed
+verifiers. The existing `Auth.hash` and `Auth.verify` string adapters remain.
+Password hashing uses OpenSSL scrypt (N=32768, r=8, p=1), random salts, and a full-byte comparison.
 The example uses SameSite=Lax and HttpOnly; applications must enable Secure when
 serving HTTPS. Rate limits, account verification, recovery and MFA are application
 or edge responsibilities. Expired sessions need periodic database cleanup.
+
+## Verifying the generated boundaries
+
+For projects with a database, the CLI stages SQL, session and dependent
+modules together. This keeps generated queries and application code on one
+set of nominal types. It also checks numeric JSON leaves before passing a
+tree to the pinned serializer. Direct imports of the published 0.1.2.0
+package outside that build still use the published code. Regenerate and
+recompile before using the constructors described here.
+
+Run `tests/run-bend TypedSqlChecks` for source diagnostics, including
+nullable writes, and `python3 tests/shared_types.py` for column identities.
+The scripts `tests/column_domains.py`, `tests/session_identity.py` and
+`tests/response_formats.py` exercise generated projects. The framework test
+driver runs `TypedSqlAtomic` on JS and native to check rollback, SQLSTATE,
+invalid stored values and round trips through the session decoder.
 
 ## Native ABI
 
