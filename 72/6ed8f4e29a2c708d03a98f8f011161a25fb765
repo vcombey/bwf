@@ -1,0 +1,79 @@
+GLOSSARY.md
+  s_b2b890fafb61cc::t_a86fb76aa777d9 89-92
+docs/adr/0018-validation-des-formulaires.md
+  s_b2b890fafb61cc::t_b0f7d7254942b5 7-9
+docs/cli.md
+  s_b2b890fafb61cc::t_d91824d7b03e26 14,18,20,113,116-121,135,187
+docs/controller.md
+  s_b2b890fafb61cc::t_05c0d79d0e658d 54,56
+docs/form-validation.md
+  s_b2b890fafb61cc::t_28ee3d7b4e5a9d 94,96-106
+examples/canonical/.bwf-project
+  s_b2b890fafb61cc::t_148e80d3b404e6 2
+examples/canonical/Model/Article/Draft.bend
+  s_b2b890fafb61cc::t_68f38b2191b8bb 25-30
+examples/canonical/routes/article/_slug/comments/post.bend
+  s_b2b890fafb61cc::t_97d4c110179f53 9-10
+examples/canonical/routes/article/_slug/get.bend
+  s_b2b890fafb61cc::t_96180be59c0756 3,73-85,87,91-119,121,150,183,202,208,235,237,247,250-251,254-257
+examples/canonical/routes/editor/_slug/get.bend
+  s_b2b890fafb61cc::t_ad9a8d12da26be 7-8,10,19-21,23-30,38
+examples/canonical/routes/editor/get.bend
+  s_b2b890fafb61cc::t_de174095db4a3d 47-53,138-139,141-144
+examples/canonical/routes/login/get.bend
+  s_b2b890fafb61cc::t_5eb9dee085a4be 89,91
+examples/canonical/routes/register/get.bend
+  s_b2b890fafb61cc::t_5279c49f6dcfc8 126,128
+examples/canonical/routes/settings/get.bend
+  s_b2b890fafb61cc::t_d593b4d9905650 155,158-159,162,170
+guide/Chapters/CoreViews.bend
+  s_b2b890fafb61cc::t_2dd1665a7bb332 519-523,641-645
+scripts/OpenApi/App.bend
+  s_b2b890fafb61cc::t_cb634aa7e2377b 187,194,200,209,212,220,224,226,271,281
+scripts/OpenApi/Controller.bend
+  s_b2b890fafb61cc::t_ed4d9537e35d2e 3,32,35,38,42,53-69,71-134,139-140,227,296-298,302,307,320,345-348,352,361-368,370-372,375
+scripts/OpenApi/Layouts.bend
+  s_b2b890fafb61cc::t_4e21c2d9a83fa4 202,223-227
+scripts/OpenApi/Sync.bend
+  s_b2b890fafb61cc::t_41e28aab77d16b 149
+scripts/OpenApiCode/Live.bend
+  s_b2b890fafb61cc::t_fe220e7a75d5c0 18,41,107-109,142-183,185-197,200,218,225-226,246-248
+scripts/OpenApiCode/Module.bend
+  s_b2b890fafb61cc::t_e4c4955f772679 18,94,119,165,177,199-202,211
+scripts/manage.mjs
+  s_b2b890fafb61cc::t_09b4eb0d56c196 97
+src/Bwf/PageRouter.bend
+  s_b2b890fafb61cc::t_50ec06a8874bbd 128,130,136-140,147-151,155-157,176-219
+templates/application/.bwf-project
+  s_b2b890fafb61cc::t_c4db43e85a641a 3
+tests/JournalSmoke/Main.bend
+  s_b2b890fafb61cc::t_d344347ea2c0dd 370-374,379
+tests/OpenApiTests/Handlers.bend
+  s_b2b890fafb61cc::t_0b20352a426cdf 117-130,151
+tests/OpenApiTests/two-forms.get.bend.in
+  s_b2b890fafb61cc::t_8c1cc241b479a8 1-26
+tests/OpenApiTests/two-forms.main.bend.in
+  s_b2b890fafb61cc::t_a92117440b5245 1-36
+tests/OpenApiTests/two-forms.other.bend.in
+  s_b2b890fafb61cc::t_f4cbb74e2805a2 1-9
+tests/OpenApiTests/two-forms.yaml
+  s_b2b890fafb61cc::t_02cf7a9d18a1da 1-43
+tests/form_contract_browser.js
+  s_b2b890fafb61cc::t_358d95f447561a 332-336
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "726ed8f4e29a2c708d03a98f8f011161a25fb765",
+  "prompts": {},
+  "sessions": {
+    "s_b2b890fafb61cc": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a26a12-7749-7d93-888a-00f3e0169183",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "vcombey <vincent.combey@gmail.com>"
+    }
+  }
+}
