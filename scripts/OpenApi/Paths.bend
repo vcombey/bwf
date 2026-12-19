@@ -156,7 +156,7 @@ def record(params: P.Params, +path: String, +method: String, +op: String, +spec:
     +expected : String = Access.context(access)
     S.require(String.is_empty(kind) || String.eq(kind,expected),op ++ ": OpenAPI security requires " ++ expected ++ ", action declares " ++ kind)
     format : Bool = Bool.not(Doc.truth(live)) && Doc.truth(Doc.get(dispatch,"format"))
-    reply : List<&2,Json.Json> <- Resp.add(op,spec,form,body,Doc.truth(live),format,access)
+    reply : List<&2,Json.Json> <- Resp.add(op,spec,form,body,Doc.truth(live),Doc.truth(Doc.get(dispatch,"submission")),format,access)
     mcp : Json.Json <- Mcp.project(spec,op,method,declarations,body)
     S.save("operations",op,Json.Arr{Json.Str{op} <> Json.Str{method} <> Json.Str{path} <> Json.Arr{caps} <> Json.Arr{query} <> Json.Arr{headers} <>
       List.append(&2,Json.Json,signature(form),List.append(&2,Json.Json,reply,[mcp]))})

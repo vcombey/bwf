@@ -341,7 +341,7 @@ def forms_en() -> Book.Chapter:
       "<table><thead><tr><th scope=\"col\">POST options</th><th scope=\"col\">Controller input</th></tr></thead><tbody>\n" ++
       "<tr><td>Form or JSON with HTML or validation JSON for 200 and 422 responses and no custom headers on either response</td><td><a href=\"/chapitres/validation#contract\">Live validation with validate and action</a></td></tr>\n" ++
       "<tr><td>Other forms by default</td><td>Decoded record or automatic 422</td></tr>\n" ++
-      "<tr><td><code>x-bwf-form-errors: true</code></td><td><code>Form.Submission&lt;Gen.Registration&gt;</code></td></tr>\n" ++
+      "<tr><td>Handle field errors inside the action</td><td><code>Form.Submission&lt;Gen.Registration&gt;</code></td></tr>\n" ++
       "</tbody></table>"}},
     Book.Section{"csrf", "Automatic CSRF Protection", Html.Trusted{
       "<p>You never manually render hidden CSRF inputs in HTML views:</p>\n" ++
@@ -418,7 +418,7 @@ def forms_fr() -> Book.Chapter:
       "<table><thead><tr><th scope=\"col\">Options du POST</th><th scope=\"col\">Entrée du contrôleur</th></tr></thead><tbody>\n" ++
       "<tr><td>Formulaire ou JSON avec réponses 200 et 422 en HTML ou JSON de validation, sans en-tête personnalisé sur ces réponses</td><td><a href=\"/fr/chapitres/validation#contract\">Validation en cours de saisie avec validate et action</a></td></tr>\n" ++
       "<tr><td>Autres formulaires par défaut</td><td>Enregistrement décodé ou réponse 422 automatique</td></tr>\n" ++
-      "<tr><td><code>x-bwf-form-errors: true</code></td><td><code>Form.Submission&lt;Gen.Registration&gt;</code></td></tr>\n" ++
+      "<tr><td>Traiter les erreurs par champ dans l’action</td><td><code>Form.Submission&lt;Gen.Registration&gt;</code></td></tr>\n" ++
       "</tbody></table>"}},
     Book.Section{"csrf", "Protection CSRF automatique", Html.Trusted{
       "<p>Vous n’avez jamais à écrire le champ caché CSRF à la main dans vos vues HTML :</p>\n" ++

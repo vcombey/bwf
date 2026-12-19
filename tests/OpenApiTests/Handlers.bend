@@ -94,6 +94,25 @@ def sync_form(+root: String, +dir: String, folder: String, source: String, +live
     Host.write(dir ++ "/Main.bend","import Base\nimport ./Gen/Routes.bend as GenRoutes\n\ndef main() -> String:\n  \"ok\"\n")
     Host.command(root ++ "/scripts/bwf",["check","--entry",dir ++ "/Main.bend"])
 
+def submission(+root: String, +fixtures: String, +dir: String) -> IO(Unit):
+  +entry = dir ++ "/main.bend"
+  +route = dir ++ "/routes/edit/post.bend"
+  +imports : String = "import Base\nimport ../../Gen/Types.bend as Api\nimport bend-web-framework@0.1.2.0/Controller.bend as Controller\nimport bend-web-framework@0.1.2.0/Form.bend as Fields\n"
+  +signature : String = "\ndef action(context: Controller.Context, input: "
+  +body : String = ") -> IO(Api.EditResponse):\n  do IO<Api.EditResponse>:\n    return Api.Edit204{}\n"
+  do IO<Unit>:
+    Host.command("mkdir",["-p",dir ++ "/routes/edit"])
+    Host.command("cp",[fixtures ++ "/form-controls.yaml",dir ++ "/openapi.yaml"])
+    Host.write(entry,"import Base\nimport ./Gen/Routes.bend as Routes\n\ndef main() -> String:\n  \"ok\"\n")
+    Host.write(route,imports ++ signature ++ "Fields.Submission<Api.EditBody>" ++ body)
+    Host.command(root ++ "/scripts/bwf",["check","--entry",entry])
+    detailed : String <- Host.read(dir ++ "/Gen/Types.bend")
+    Probe.expect(String.contains(detailed,"Controller.Context -> Form.Submission<EditBody> ->"), "Expected field errors from the action's body type")
+    Host.write(route,imports ++ "# Fields.Submission<Api.EditBody>\n" ++ signature ++ "Api.EditBody" ++ body)
+    Host.command(root ++ "/scripts/bwf",["check","--entry",entry])
+    plain : String <- Host.read(dir ++ "/Gen/Types.bend")
+    Probe.expect(String.contains(plain,"Controller.Context -> EditBody ->"), "Expected an ordinary form after changing only the action")
+
 def generated_imports(+root: String, +dir: String, service: String, second: String) -> IO(Unit):
   +nested = dir ++ "/sub"
   +entry = nested ++ "/Page.bend"
@@ -148,6 +167,7 @@ def handlers(+root: String, +tmp: String) -> IO(Unit):
   do IO<Unit>:
     +form : String <- Host.read(fixtures ++ "/live-form.yaml")
     service : String <- Host.read(fixtures ++ "/service.json")
+    submission(root,fixtures,tmp ++ "/submission")
     two_forms(root,fixtures,tmp ++ "/two-forms")
     json_validation(root,fixtures,tmp ++ "/json-only")
     generated_imports(root,tmp ++ "/generated",service,form)

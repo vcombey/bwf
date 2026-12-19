@@ -279,11 +279,19 @@ def context_type(parts: String & String, source: String) -> String:
       _ => Text.choose(String,String.ends_with(module,"/Contract.bend") && String.eq(name,"Visitor"),"Contract.Visitor","")),
     _ => "")
 
+# Only the final body parameter can request the complete form submission.
+def submission_type(parts: String & String, source: String) -> Bool:
+  (alias, +name) = parts
+  +module = lookup_import(String.lines(source),alias)
+  String.starts_with(module,"bend-web-framework@") && String.ends_with(module,"/Form.bend") &&
+    String.starts_with(name,"Submission<") && String.ends_with(name,">")
+
 def dispatch_params(+params: List<&2,Text.Field>, +source: String) -> Json.Json:
   match params:
     case Text.Field{_,kind} <> _:
       Json.Obj{[("context",Json.Str{context_type(Text.split_first(kind,'.'),source)}),
-        ("format",Json.Boolean{representation(params,source)})]}
+        ("format",Json.Boolean{representation(params,source)}),
+        ("submission",Json.Boolean{submission_type(Text.split_first(last_type(params),'.'),source)})]}
     case _: Json.Obj{[]}
 
 def dispatch_action(fn: Maybe<&2,D.Function>, source: String) -> Json.Json:

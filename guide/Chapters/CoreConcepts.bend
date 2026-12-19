@@ -241,7 +241,6 @@ def routing_en() -> Book.Chapter:
       "    enum: [new]</code></pre>"}},
     Book.Section{"extensions", "BWF OpenAPI Extensions", Html.Trusted{
       "<table><thead><tr><th scope=\"col\">Extension</th><th scope=\"col\">Values</th><th scope=\"col\">Effect</th></tr></thead><tbody>\n" ++
-      "<tr><td><code>x-bwf-form-errors</code></td><td><code>true</code></td><td>Collect field errors for a URL-encoded form.</td></tr>\n" ++
       "<tr><td><code>x-bwf-live-validation</code></td><td><code>true</code>, <code>false</code></td><td><a href=\"/chapitres/validation#contract\">Check selected fields on the same POST route</a>. Automatic for POST operations with matching HTML or JSON validation responses for 200 and 422 without extra headers. Set <code>false</code> to keep the ordinary action.</td></tr>\n" ++
       "<tr><td><code>x-bwf-mcp</code></td><td><code>true</code></td><td>Exposes the operation as an MCP tool on <code>/mcp</code> (requires a JSON success response)</td></tr>\n" ++
       "</tbody></table>"}},
@@ -358,7 +357,6 @@ def routing_fr() -> Book.Chapter:
       "    enum: [new]</code></pre>"}},
     Book.Section{"extensions", "Extensions OpenAPI BWF", Html.Trusted{
       "<table><thead><tr><th scope=\"col\">Extension</th><th scope=\"col\">Valeurs</th><th scope=\"col\">Effet</th></tr></thead><tbody>\n" ++
-      "<tr><td><code>x-bwf-form-errors</code></td><td><code>true</code></td><td>Recueille les erreurs par champ pour un formulaire URL-encodé.</td></tr>\n" ++
       "<tr><td><code>x-bwf-live-validation</code></td><td><code>true</code>, <code>false</code></td><td><a href=\"/fr/chapitres/validation#contract\">Vérifier des champs sur la même route POST</a>. Automatique pour un POST avec réponses de validation 200 et 422 en HTML ou JSON sans en-tête supplémentaire. La valeur <code>false</code> conserve l’action classique.</td></tr>\n" ++
       "<tr><td><code>x-bwf-mcp</code></td><td><code>true</code></td><td>Expose aussi l’opération comme outil MCP sur <code>/mcp</code> (succès JSON requis)</td></tr>\n" ++
       "</tbody></table>"}},

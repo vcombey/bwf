@@ -227,7 +227,7 @@ def variants(xs: List<&2,String>, +formats: Json.Json, +responses: Json.Json, +c
 def same_flag(a: Bool, +b: Bool) -> Bool:
   Text.choose(Bool,a,b,Bool.not(b))
 
-def add(+op: String, +spec: Json.Json, +form: P.Form, +request: Json.Json, +live: Bool, format: Bool, +access: Access.Mode) -> S.Job<List<&2,Json.Json>>:
+def add(+op: String, +spec: Json.Json, +form: P.Form, +request: Json.Json, +live: Bool, +submission: Bool, format: Bool, +access: Access.Mode) -> S.Job<List<&2,Json.Json>>:
   P.Form{params,_,_} = form
   +is_form = Doc.exists(params)
   +input = Doc.get(request,"content")
@@ -240,9 +240,9 @@ def add(+op: String, +spec: Json.Json, +form: P.Form, +request: Json.Json, +live
     prior : Json.Json <- S.lookup("families",family)
     S.require(Bool.not(Doc.exists(prior)),op ++ ": duplicate generated response type " ++ family ++ "Response")
     S.require(Bool.not(is_form) || Access.session(access) || (live && Bool.not(url || Access.visitor(access))),op ++ ": incompatible form security " ++ Access.context(access))
-    +detailed : Json.Json = Maybe.default(&2,Json.Json,Json.field(spec,"x-bwf-form-errors"),Json.Boolean{live})
-    S.require(Equal.equal(detailed,Json.Boolean{Doc.truth(detailed)}) && (Bool.not(Doc.truth(detailed)) || is_form && Bool.not(List.is_empty(&2,Json.Json,Doc.items(params)))),op ++ ": x-bwf-form-errors requires a form with fields")
-    +body : Json.Json <- request_body(form,request,op,access,Doc.truth(detailed),live)
+    S.require(Bool.not(submission) || (url && Bool.not(live) && Bool.not(List.is_empty(&2,Json.Json,Doc.items(params)))),
+      op ++ ": Form.Submission requires a URL-encoded form with fields and no live validation")
+    +body : Json.Json <- request_body(form,request,op,access,submission,live)
     S.require(statuses(codes),op ++ ": unsupported HTTP response keys")
     S.require(Bool.not(List.is_empty(&2,String,codes)),op ++ ": responses cannot be empty")
     +formats : Json.Json = Doc.get(spec,"x-bwf-response-formats")
@@ -258,7 +258,7 @@ def add(+op: String, +spec: Json.Json, +form: P.Form, +request: Json.Json, +live
         +doc : Json.Json <- S.table("form-document")
         +html : Bool = Doc.exists(Doc.get(Doc.get(ok,"content"),"text/html"))
         +json : Bool = Doc.exists(Doc.get(Doc.get(ok,"content"),"application/json"))
-        S.require((Bool.not(indexed(choices)) || (html && json)) && Doc.truth(detailed) && Bool.not(negotiated(choices)) && FormMode.feedback(ok,doc,False{}) && FormMode.feedback(error,doc,True{}) &&
+        S.require((Bool.not(indexed(choices)) || (html && json)) && Bool.not(negotiated(choices)) && FormMode.feedback(ok,doc,False{}) && FormMode.feedback(error,doc,True{}) &&
           same_flag(html,Doc.exists(Doc.get(Doc.get(error,"content"),"text/html"))) &&
           same_flag(json,Doc.exists(Doc.get(Doc.get(error,"content"),"application/json"))),
           op ++ ": validation requires matching 200 and 422 HTML or JSON validation responses")

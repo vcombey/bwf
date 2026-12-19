@@ -50,8 +50,7 @@ def choose(explicit: Maybe<&2,Json.Json>, method: String, +spec: Json.Json, +doc
     case None{}:
       +responses = Doc.get(spec,"responses")
       Lex.select(Bool,String.eq(String.to_upper(method),"POST") && Doc.exists(Doc.get(spec,"requestBody")) &&
-        Doc.exists(Doc.get(responses,"200")) && Doc.exists(Doc.get(responses,"422")) &&
-        Doc.truth(Maybe.default(&2,Json.Json,Json.field(spec,"x-bwf-form-errors"),Json.Boolean{True{}})),_ =>
+        Doc.exists(Doc.get(responses,"200")) && Doc.exists(Doc.get(responses,"422")),_ =>
         has_fields(Doc.get(resolved(Doc.get(spec,"requestBody"),doc),"content"),doc) &&
           feedback(resolved(Doc.get(responses,"200"),doc),doc,False{}) && feedback(resolved(Doc.get(responses,"422"),doc),doc,True{}),
         _ => False{})
