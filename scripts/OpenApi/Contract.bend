@@ -77,22 +77,30 @@ def all(name: String) -> S.Job<List<&2,Json.Json>>:
     obj : Json.Json <- S.table(name)
     return S.values(S.fields(obj))
 
-def models(items: List<&2, Json.Json>) -> S.Job<Unit>:
+def schema_ref(name: String) -> String:
+  token = String.join(String.split(String.join(String.split(name,'~'),"~0"),'/'),"~1")
+  "#/components/schemas/" ++ Text.encode(token)
+
+def models(items: List<&2, String>, +excluded: List<&2,String>) -> S.Job<Unit>:
   match items:
     case Nil{}: S.Job.pure(Unit, Unit{})
-    case Json.Str{+name} <> rest:
-      do S.Job<Unit>:
-        +reference : String = "#/components/schemas/" ++ name
-        model : Json.Json <- Types.node(Json.Obj{[("$ref", Json.Str{reference})]}, name, [])
-        Types.include_reader(Doc.text(S.at(model,0n)))
-        models(rest)
-    case _: S.fail(Unit, "x-bwf-models must list component schema names")
+    case +name <> +rest:
+      Lex.select(S.Job<Unit>,S.contains(excluded,name),_ => models(rest,excluded),_ =>
+        do S.Job<Unit>:
+          model : Json.Json <- Types.node(Json.Obj{[("$ref", Json.Str{schema_ref(name)})]}, name, [])
+          Types.include_reader(Doc.text(S.at(model,0n)))
+          models(rest,excluded))
 
-def export_models(value: Json.Json) -> S.Job<Unit>:
-  match value:
-    case Json.Null{}: S.Job.pure(Unit, Unit{})
-    case Json.Arr{items}: models(items)
-    case _: S.fail(Unit, "x-bwf-models must list component schema names")
+# Operations already chose the right codecs for their parameters, forms
+# and responses. PostgreSQL columns always need their database codecs.
+def export_models(schemas: Json.Json) -> S.Job<Unit>:
+  do S.Job<Unit>:
+    used : Json.Json <- S.table("resolvedSchemas")
+    shared : Json.Json <- S.table("sharedNames")
+    +columns : List<&2,String> = S.keys(S.fields(shared))
+    excluded : List<&2,String> = List.append(&2,String,S.keys(S.fields(used)),columns)
+    models(S.keys(S.fields(schemas)),excluded)
+    models(columns,[])
 
 # Keep the typed declarations byte-stable when only document metadata changes.
 def metadata(document: String, +info: Json.Json) -> Json.Json:
@@ -147,5 +155,5 @@ def compile(+doc: Json.Json, imports: Json.Json, document: String) -> S.Job<Json
     S.require(Types.object(paths),"Expected OpenAPI paths")
     S.put("form-document",doc)
     Paths.paths(S.fields(paths),[],String.starts_with(S.string(doc,"openapi"),"3.2."))
-    export_models(Doc.get(doc,"x-bwf-models"))
+    export_models(Doc.get(Doc.get(doc,"components"),"schemas"))
     source(imports,document,info)

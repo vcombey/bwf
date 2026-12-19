@@ -220,8 +220,6 @@ function resolve(doc, {models,columns}, path) {
       if (aliases.has(name)) node.$ref = local+aliases.get(name);
     }
   });
-  const exports = (doc["x-bwf-models"] ?? []).map(name => aliases.get(name) ?? name);
-  doc["x-bwf-models"] = [...new Set([...exports,...referenced.keys(),...Object.keys(variants)])];
   const names = Object.fromEntries([...referenced.keys(),...Object.keys(variants)].map(name => [name,true]));
   const types = Object.fromEntries(Object.keys(names).map(name => [name, referenced.get(variants[name] ?? name).oid]));
   return {doc,publicDocument,ids,names,native:[...native],shared:{bindings,variants,types}};

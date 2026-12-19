@@ -108,10 +108,19 @@ def emit(name: String, args: List<&2,Json.Json>) -> Job<Json.Json>:
 def graph(name: String, args: List<&2,Json.Json>) -> Job<Json.Json>:
   Job{state => run_request(True{},state,Json.Str{name} <> args)}
 
-def resolve(name: String, raw: Json.Json) -> Job<Json.Json>:
+# Record actual schema resolutions. A $ref in an example or a parameter
+# with the same name as a schema must not suppress a standalone model.
+def remember_schema(command: String, result: Json.Json) -> Job<Unit>:
+  match command result:
+    case "schema" Json.Arr{Json.Str{name} <> _}: save("resolvedSchemas",name,Json.Boolean{True{}})
+    case _ _: Job.pure(Unit,Unit{})
+
+def resolve(+name: String, raw: Json.Json) -> Job<Json.Json>:
   do Job<Json.Json>:
     legacy : Json.Json <- table("legacy")
-    graph(name,[raw,legacy])
+    +result : Json.Json <- graph(name,[raw,legacy])
+    remember_schema(name,result)
+    return result
 
 def require(ok: Bool, message: String) -> Job<Unit>:
   match ok:
