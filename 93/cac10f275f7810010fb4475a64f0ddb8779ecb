@@ -1,0 +1,27 @@
+scripts/OpenApi/App.bend
+  s_a25b367fce6d4a::t_9e9fb714b7b0c4 74,211-228,302-303,314
+scripts/OpenApi/Controller.bend
+  s_a25b367fce6d4a::t_b93853d9d5bf67 289-309,314,317,320,325-326
+scripts/OpenApi/FormMode.bend
+  s_a25b367fce6d4a::t_76c36ece859efb 6,48-67
+scripts/OpenApi/Paths.bend
+  s_a25b367fce6d4a::t_86ca21cf1f440f 128-160,181-182,184-185,190-191,197
+tests/OpenApiTests/Handlers.bend
+  s_a25b367fce6d4a::t_ca6003b41717ab 86,93,97-115,193,195-196
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "93cac10f275f7810010fb4475a64f0ddb8779ecb",
+  "prompts": {},
+  "sessions": {
+    "s_a25b367fce6d4a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28976-554e-7013-bbef-0ca1c48838c7",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "vcombey <vincent.combey@gmail.com>"
+    }
+  }
+}
