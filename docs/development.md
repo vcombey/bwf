@@ -298,8 +298,8 @@ tests/run-bend OpenApiTests handlers
 ## Serve Swagger UI
 
 1. Add a GET operation with a `200` HTML response to your OpenAPI file.
-   Choose its path and set `x-bwf-access` to `public` for unauthenticated access
-   or `signed-in` to require a session with a signed-in user.
+   Use `security: []` for public access or `security: [{Session: []}]` to require
+   a signed-in user. [Define the session cookie](openapi-compatibility.md#session-authentication) once under `components.securitySchemes`.
 2. In your action, import `SwaggerUi` and return
    `SwaggerUi.view(Gen.document_json())` as the body of the operation's HTML
    response. To enable **Try it out** for specific HTTP methods, use
@@ -312,7 +312,7 @@ The Swagger view supplies its own `<html>` root, and Bwf renders it directly
 through the same router as your other pages. It loads its JavaScript and CSS
 from the same origin and embeds the full contract in the HTML response. To
 serve the raw JSON too, declare a separate GET operation that returns
-`Gen.document_json()` as `application/json` and set its `x-bwf-access` policy.
+`Gen.document_json()` as `application/json` and set its OpenAPI `security` policy.
 
 [Journal contract](../examples/canonical/openapi.yaml) ·
 [Journal entry point](../examples/canonical/main.bend)

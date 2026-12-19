@@ -2,6 +2,35 @@
 
 Bwf imports local OpenAPI 3.0.x, 3.1.x and 3.2.x documents. The generator follows local JSON Pointers, including escaped component names. It emits Bend types for referenced schemas used by requests and responses, validates incoming values, and generates encoders for outgoing values. API operation IDs, record labels and enum values may contain punctuation. The original property names and enum values are preserved on the wire.
 
+## Session authentication
+
+Declare the cookie once. The security scheme name is local to your document.
+
+```yaml
+components:
+  securitySchemes:
+    Session:
+      type: apiKey
+      in: cookie
+      name: bwf_session
+security: [{Session: []}]
+```
+
+With this root policy, every operation requires a signed-in user unless it overrides `security`. Without a root policy, operations allow anonymous access by default.
+
+| Effective security | Action context | Journal example |
+| --- | --- | --- |
+| `[{Session: []}]` | `Controller.SignedIn` | `GET /editor` requires a user |
+| `[{Session: []}, {}]` or the reverse | `Contract.Visitor` | `GET /` can personalize the feed |
+| `[]` or `[{}]` | `Controller.Config` | `GET /healthz` skips the session store |
+| `[]` or `[{}]` | `Controller.Context` | `GET /login` opens a session for CSRF |
+
+In a project route, the context parameter of `action` follows the optional locale. Use `Controller.Context` for an anonymous session. URL-encoded forms require a session for CSRF, so `bwf sync` chooses this type for those forms even before an action exists. A cookie alone never proves that the session belongs to a user. BWF checks the session and its user ID before passing `Controller.SignedIn`.
+
+With optional authentication, a bodyless POST, PUT, PATCH or DELETE can run anonymously without a cookie. If a client sends the session cookie, BWF requires an existing session and its `X-CSRF-Token`. Operations with request bodies currently require either public or mandatory authentication.
+
+To migrate from `x-bwf-access`, replace `signed-in` and `visitor` with the first two policies above. For `public` and `session`, remove the extension and keep the context type. Override any global authentication requirement with `security: []`. The compiler rejects the old extension, mismatched action types, and unsupported requirements, including combinations with another scheme.
+
 ## HTTP QUERY
 
 In OpenAPI 3.2 use the `query` field on a path. In 3.0 and 3.1 put the operation under `x-oai-additionalOperations.QUERY`. Both declarations generate the same typed HTTP handler. With `x-bwf-mcp: true`, its JSON body is also available as the tool’s `arguments.body`. The Journal example exposes `searchArticles` at `QUERY /articles`. Creation still uses `POST /articles`.
@@ -48,7 +77,7 @@ to both branches. The client still chooses its representation at request time.
 
 ## Known boundaries
 
-- OpenAPI authentication policies, document webhooks, callbacks, general cookie parameters and multipart file bodies require further framework support.
+- Authentication schemes other than the BWF session cookie, nonempty scope lists, document webhooks, callbacks, general cookie parameters and multipart file bodies require further framework support.
 - Response content negotiation supports `text/html` with `application/json` for the same status. A single concrete JSON media type can also use an application subtype with the `+json` suffix.
 - In a project route, add `format: Accept.Representation` immediately after the context in `action` to select a status by format, such as a 303 redirect for HTML and a 204 for JSON. BWF recognizes the parameter by type and returns 406 before the action if neither format is acceptable. A fixed response without this parameter does not require HTML or JSON. Live validation already selects its format from the 200 and 422 responses.
 - Scalar query values and simple form-style repeated query keys are supported. Nested bracket-based forms and deepObject arrays such as Stripe's expand are outside the standard subset.

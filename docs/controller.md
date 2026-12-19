@@ -61,8 +61,27 @@ Les tableaux de scalaires utilisent plusieurs occurrences de la même clé. Une 
 
 1. Le routeur choisit le chemin le plus spécifique, puis la méthode HTTP. Une URL inconnue donne 404. Une méthode refusée donne 405 avec l’en-tête `Allow`. Dans Journal, `/editor` ouvre le formulaire de création et `/editor/{slug}` celui de modification.
 2. Bwf décode les captures et la query. Un paramètre de query scalaire répété ou invalide donne 400. L’accueil reçoit directement `Gen.HomeQuery`, avec un numéro de page facultatif et un filtre de flux énuméré.
-3. L’extension OpenAPI `x-bwf-access` choisit le contexte de l’action. `public` fournit la configuration. `visitor` permet de personnaliser l’accueil si un cookie est présent. `session` fournit une session. `signed-in` exige un utilisateur connecté. La sonde `/healthz` et le document OpenAPI restent accessibles quand PostgreSQL est arrêté.
+3. BWF vérifie la règle `security` de l’opération ou, à défaut, celle du document. La sonde `/healthz` et le document OpenAPI restent accessibles quand PostgreSQL est arrêté.
 4. Pour un formulaire, Bwf vérifie le type de contenu, la session et le CSRF avant de transmettre les champs décodés. Un jeton invalide donne 403. Sur une action protégée, un visiteur avec un jeton valide est redirigé vers la connexion. Un formulaire incompatible avec son schéma donne 422. Les règles métier, par exemple vérifier que l’utilisateur possède l’article, restent dans l’action. [Session et CSRF](../src/Bwf/Controller.bend) · [Adaptation du contrat](../src/Bwf/Contract.bend)
+
+## Déclarer l’authentification
+
+Dans le contrat de Journal, le schéma `Session` désigne le cookie géré par BWF.
+
+```yaml
+components:
+  securitySchemes:
+    Session: {type: apiKey, in: cookie, name: bwf_session}
+```
+
+| Opération | Règle OpenAPI | Contexte de l’action |
+| --- | --- | --- |
+| `GET /editor` | `security: [{Session: []}]` | `Controller.SignedIn` exige une session liée à un utilisateur. |
+| `GET /` | `security: [{Session: []}, {}]` | `Contract.Visitor` permet de personnaliser le flux si le lecteur est connecté. |
+| `GET /healthz` | `security: []` | `Controller.Config` évite tout chargement de session. |
+| `GET /login` | `security: []` | `Controller.Context` ouvre une session anonyme pour le jeton CSRF. |
+
+Sans règle globale, tu peux omettre `security: []`. Sinon, cette liste vide annule l’exigence globale pour l’opération. Le compilateur lit le paramètre de contexte de `action` après la locale éventuelle et refuse un type incompatible. Pour les formulaires URL-encodés, `bwf sync` prévoit une session dès la création du contrôleur.
 
 ## Choisir le statut selon le format
 
@@ -196,7 +215,7 @@ Le nom entre accolades désigne une variable Bend. Dans la query, `?{page}&{orde
 
 Le layout de Journal charge le client local avec `{@Htmx.assets()}` et place `hx-boost="true"` sur la balise `<html>`. Les liens internes et les formulaires héritent de cet attribut. HTMX utilise leur `href` ou leur `action`. Pour choisir directement une opération, les attributs `hx-get`, `hx-post`, `hx-put`, `hx-patch` et `hx-delete` acceptent `url("…")`. Bwf vérifie le verbe et les paramètres contre le contrat importé. Les mêmes attributs existent avec le préfixe `data-hx-`. Un formulaire avec une destination typée conserve son `action` et sa `method`.
 
-Pour une mutation `POST`, `PUT`, `PATCH` ou `DELETE` protégée par `session` ou `signed-in`, Bwf exige un jeton CSRF même si le contrat ne déclare aucun corps. Le client HTMX de Bwf lit le jeton du document et ajoute `X-CSRF-Token` aux mutations de même origine.
+Pour une mutation `POST`, `PUT`, `PATCH` ou `DELETE` avec `Controller.Context` ou `Controller.SignedIn`, Bwf exige un jeton CSRF même si le contrat ne déclare aucun corps. Avec `Contract.Visitor`, une mutation sans corps reste accessible sans cookie. Si le client envoie le cookie de session, BWF vérifie la session et exige `X-CSRF-Token`. Le client HTMX de Bwf lit le jeton du document et ajoute `X-CSRF-Token` aux mutations de même origine.
 
 Pour rejoindre une autre racine après une mutation, renvoyez une redirection `303`. Bwf la traduit en `HX-Location` et le navigateur charge le nouveau document avec ses scripts. Si un POST boosté renvoie directement du HTML, le navigateur conserve les scripts courants jusqu’à la prochaine navigation vers la nouvelle racine. Il ne rejoue jamais la mutation.
 

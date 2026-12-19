@@ -69,7 +69,7 @@ def views_en() -> Book.Chapter:
       "    &lt;nav&gt;Administration&lt;/nav&gt;\n" ++
       "    {body}\n" ++
       "  &lt;/section&gt;</code></pre>\n" ++
-      "<p>A layout can request the locale, typed path parameters up to its folder and the existing session. For <code>routes/article/_slug/layout.bend</code>, use <code>slug: Gen.ArticleSlug</code> when that is the OpenAPI type. A <code>Controller.SignedIn</code> parameter requires every HTML route below it to use <code>signed-in</code>.</p>\n" ++
+      "<p>A layout can request the locale, typed path parameters up to its folder and the existing session. For <code>routes/article/_slug/layout.bend</code>, use <code>slug: Gen.ArticleSlug</code> when that is the OpenAPI type. A <code>Controller.SignedIn</code> parameter requires every HTML route below it to use <code>security: [{Session: []}]</code>.</p>\n" ++
       "<p>With boosted links, the browser keeps common layouts while their path parameters stay the same. Changing the slug replaces the article layout. Auto Refresh still requires an explicit subscription.</p>\n" ++
       "<h3>Per-page &lt;title&gt; and &lt;meta&gt; tags</h3>\n" ++
       "<p>Return a root <code>&lt;head&gt;</code> alongside your page content inside a fragment. BWF appends those tags to the layout’s <code>&lt;head&gt;</code>, and the view’s last <code>&lt;title&gt;</code> overrides the layout default:</p>\n" ++
@@ -208,7 +208,7 @@ def views_fr() -> Book.Chapter:
       "    &lt;nav&gt;Administration&lt;/nav&gt;\n" ++
       "    {body}\n" ++
       "  &lt;/section&gt;</code></pre>\n" ++
-      "<p>Un layout peut demander la locale, les paramètres typés du chemin jusqu’à son dossier et la session existante. Dans <code>routes/article/_slug/layout.bend</code>, utilisez <code>slug: Gen.ArticleSlug</code> si OpenAPI déclare ce type. Avec un paramètre <code>Controller.SignedIn</code>, toutes les routes HTML du dossier et de ses sous-dossiers doivent avoir l’accès <code>signed-in</code>.</p>\n" ++
+      "<p>Un layout peut demander la locale, les paramètres typés du chemin jusqu’à son dossier et la session existante. Dans <code>routes/article/_slug/layout.bend</code>, utilisez <code>slug: Gen.ArticleSlug</code> si OpenAPI déclare ce type. Avec un paramètre <code>Controller.SignedIn</code>, toutes les routes HTML du dossier et de ses sous-dossiers doivent déclarer <code>security: [{Session: []}]</code>.</p>\n" ++
       "<p>Avec les liens boostés, le navigateur conserve les layouts communs tant que leurs paramètres de chemin restent identiques. Changer de slug remplace le layout de l’article. Auto Refresh demande toujours un abonnement explicite.</p>\n" ++
       "<h3>Personnaliser &lt;title&gt; et &lt;meta&gt; par page</h3>\n" ++
       "<p>Placez une balise <code>&lt;head&gt;</code> à la racine de la vue à côté du contenu dans un fragment. BWF ajoute ces balises après celles du layout, et le dernier <code>&lt;title&gt;</code> de la vue remplace le titre par défaut :</p>\n" ++
@@ -346,14 +346,14 @@ def forms_en() -> Book.Chapter:
     Book.Section{"csrf", "Automatic CSRF Protection", Html.Trusted{
       "<p>You never manually render hidden CSRF inputs in HTML views:</p>\n" ++
       "<ol>\n" ++
-      "<li>When rendering a page or fragment for an operation with <code>x-bwf-access: session</code> or <code>signed-in</code>, BWF walks the HTML tree and injects <code>&lt;input type=\"hidden\" name=\"_csrf\" value=\"...\" /&gt;</code> into every local <code>POST</code> form, and attaches the CSRF token for typed htmx mutations (<code>hx-post</code>, <code>hx-put</code>, <code>hx-patch</code>, <code>hx-delete</code>).</li>\n" ++
+      "<li>When rendering a page or fragment for an operation with <code>Controller.Context</code> or <code>Controller.SignedIn</code>, BWF walks the HTML tree and injects <code>&lt;input type=\"hidden\" name=\"_csrf\" value=\"...\" /&gt;</code> into every local <code>POST</code> form, and attaches the CSRF token for typed htmx mutations (<code>hx-post</code>, <code>hx-put</code>, <code>hx-patch</code>, <code>hx-delete</code>).</li>\n" ++
       "<li>When the form or htmx request is submitted, the router verifies that <code>_csrf</code> (or the <code>X-CSRF-Token</code> header) matches the active server-side session before invoking your action.</li>\n" ++
       "<li>If the token is missing or invalid, BWF rejects the request with <code>403 Forbidden</code>.</li>\n" ++
       "</ol>\n" ++
-      "<div class=\"note\"><p>Make sure the <code>GET</code> route that renders a login or registration form uses <code>x-bwf-access: session</code> (not <code>public</code> or <code>visitor</code>) so an anonymous session exists to bind the CSRF token.</p></div>"}},
+      "<div class=\"note\"><p>Make sure the <code>GET</code> route that renders a login or registration form uses <code>Controller.Context</code> so an anonymous session exists to bind the CSRF token.</p></div>"}},
     Book.Section{"troubleshooting", "Troubleshooting", Html.Trusted{
       "<h3><code>403 Forbidden</code> on form submit</h3>\n" ++
-      "<p>Inspect the rendered HTML to confirm <code>&lt;input type=\"hidden\" name=\"_csrf\"&gt;</code> is present. If it is missing, check that the <code>GET</code> route rendering the form uses <code>x-bwf-access: session</code> or <code>signed-in</code>.</p>\n" ++
+      "<p>Inspect the rendered HTML to confirm <code>&lt;input type=\"hidden\" name=\"_csrf\"&gt;</code> is present. If it is missing, check that the <code>GET</code> route rendering the form uses <code>Controller.Context</code> or <code>Controller.SignedIn</code>.</p>\n" ++
       "<h3><code>422 Unprocessable Entity</code> before the controller runs</h3>\n" ++
       "<p>A required property in <code>openapi.yaml</code> is missing from the submitted form or violates schema bounds (such as <code>maxLength</code>). Verify every HTML <code>name</code> matches the OpenAPI property name exactly. For inline validation messages, see <a href=\"/chapitres/validation\">Validation</a>.</p>"}}
   ]}
@@ -423,14 +423,14 @@ def forms_fr() -> Book.Chapter:
     Book.Section{"csrf", "Protection CSRF automatique", Html.Trusted{
       "<p>Vous n’avez jamais à écrire le champ caché CSRF à la main dans vos vues HTML :</p>\n" ++
       "<ol>\n" ++
-      "<li>Lors du rendu d’une page ou d’un fragment pour une route <code>x-bwf-access: session</code> ou <code>signed-in</code>, BWF parcourt l’arbre HTML, insère <code>&lt;input type=\"hidden\" name=\"_csrf\" value=\"...\" /&gt;</code> dans chaque formulaire <code>POST</code> local et transmet le jeton CSRF aux mutations htmx typées (<code>hx-post</code>, <code>hx-put</code>, <code>hx-patch</code>, <code>hx-delete</code>).</li>\n" ++
+      "<li>Lors du rendu d’une page ou d’un fragment pour une route <code>Controller.Context</code> ou <code>Controller.SignedIn</code>, BWF parcourt l’arbre HTML, insère <code>&lt;input type=\"hidden\" name=\"_csrf\" value=\"...\" /&gt;</code> dans chaque formulaire <code>POST</code> local et transmet le jeton CSRF aux mutations htmx typées (<code>hx-post</code>, <code>hx-put</code>, <code>hx-patch</code>, <code>hx-delete</code>).</li>\n" ++
       "<li>À la soumission du formulaire ou de la requête htmx, le routeur vérifie que <code>_csrf</code> (ou l’en-tête <code>X-CSRF-Token</code>) correspond à la session serveur active avant d’appeler votre action.</li>\n" ++
       "<li>Si le jeton manque ou ne correspond pas, BWF renvoie <code>403 Forbidden</code>.</li>\n" ++
       "</ol>\n" ++
-      "<div class=\"note\"><p>Veillez à ce que la route <code>GET</code> qui affiche un formulaire de connexion ou d’inscription déclare <code>x-bwf-access: session</code> (et non <code>public</code> ou <code>visitor</code>) pour qu’une session anonyme existe afin de lier le jeton CSRF.</p></div>"}},
+      "<div class=\"note\"><p>Veillez à ce que la route <code>GET</code> qui affiche un formulaire de connexion ou d’inscription déclare <code>Controller.Context</code> pour qu’une session anonyme existe afin de lier le jeton CSRF.</p></div>"}},
     Book.Section{"troubleshooting", "Dépannage", Html.Trusted{
       "<h3><code>403 Forbidden</code> lors de la soumission</h3>\n" ++
-      "<p>Inspectez le HTML rendu pour vérifier la présence de <code>&lt;input type=\"hidden\" name=\"_csrf\"&gt;</code>. S’il est absent, vérifiez que le <code>GET</code> qui affiche le formulaire utilise bien <code>x-bwf-access: session</code> ou <code>signed-in</code>.</p>\n" ++
+      "<p>Inspectez le HTML rendu pour vérifier la présence de <code>&lt;input type=\"hidden\" name=\"_csrf\"&gt;</code>. S’il est absent, vérifiez que le <code>GET</code> qui affiche le formulaire utilise bien <code>Controller.Context</code> ou <code>Controller.SignedIn</code>.</p>\n" ++
       "<h3><code>422 Unprocessable Entity</code> avant l’exécution du contrôleur</h3>\n" ++
       "<p>Un champ requis dans <code>openapi.yaml</code> manque ou dépasse les bornes du schéma (ex. <code>maxLength</code>). Vérifiez que chaque attribut <code>name</code> correspond exactement au schéma. Pour afficher des messages par champ, consultez <a href=\"/fr/chapitres/validation\">Validation</a>.</p>"}}
   ]}

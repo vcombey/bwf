@@ -155,7 +155,7 @@ def routing_en() -> Book.Chapter:
       "  /healthz:\n" ++
       "    get:\n" ++
       "      operationId: health\n" ++
-      "      x-bwf-access: public\n" ++
+      "      security: []\n" ++
       "      x-bwf-response-type: Health\n" ++
       "      responses:\n" ++
       "        '200':\n" ++
@@ -184,7 +184,6 @@ def routing_en() -> Book.Chapter:
       "          minLength: 1\n" ++
       "    get:\n" ++
       "      operationId: article\n" ++
-      "      x-bwf-access: visitor\n" ++
       "      x-bwf-response-type: ArticlePage\n" ++
       "      responses:\n" ++
       "        '200': { $ref: '#/components/responses/Page' }\n" ++
@@ -244,7 +243,6 @@ def routing_en() -> Book.Chapter:
       "    enum: [new]</code></pre>"}},
     Book.Section{"extensions", "BWF OpenAPI Extensions", Html.Trusted{
       "<table><thead><tr><th scope=\"col\">Extension</th><th scope=\"col\">Values</th><th scope=\"col\">Effect</th></tr></thead><tbody>\n" ++
-      "<tr><td><code>x-bwf-access</code></td><td><code>public</code>, <code>visitor</code>, <code>session</code>, <code>signed-in</code></td><td>Selects the context type injected into the controller action</td></tr>\n" ++
       "<tr><td><code>x-bwf-response-type</code></td><td>PascalCase name (e.g. <code>Feed</code>)</td><td>Names the response family (<code>Gen.FeedResponse</code>, <code>Gen.Feed200</code>, …)</td></tr>\n" ++
       "<tr><td><code>x-bwf-htmx</code></td><td><code>true</code></td><td>Generate HTML fragments. For live forms, BWF wraps full responses with the page function. Ordinary actions receive a fragment flag.</td></tr>\n" ++
       "<tr><td><code>x-bwf-form-errors</code></td><td><code>true</code></td><td>Collect field errors for a URL-encoded form.</td></tr>\n" ++
@@ -278,7 +276,7 @@ def routing_fr() -> Book.Chapter:
       "  /healthz:\n" ++
       "    get:\n" ++
       "      operationId: health\n" ++
-      "      x-bwf-access: public\n" ++
+      "      security: []\n" ++
       "      x-bwf-response-type: Health\n" ++
       "      responses:\n" ++
       "        '200':\n" ++
@@ -307,7 +305,6 @@ def routing_fr() -> Book.Chapter:
       "          minLength: 1\n" ++
       "    get:\n" ++
       "      operationId: article\n" ++
-      "      x-bwf-access: visitor\n" ++
       "      x-bwf-response-type: ArticlePage\n" ++
       "      responses:\n" ++
       "        '200': { $ref: '#/components/responses/Page' }\n" ++
@@ -367,7 +364,6 @@ def routing_fr() -> Book.Chapter:
       "    enum: [new]</code></pre>"}},
     Book.Section{"extensions", "Extensions OpenAPI BWF", Html.Trusted{
       "<table><thead><tr><th scope=\"col\">Extension</th><th scope=\"col\">Valeurs</th><th scope=\"col\">Effet</th></tr></thead><tbody>\n" ++
-      "<tr><td><code>x-bwf-access</code></td><td><code>public</code>, <code>visitor</code>, <code>session</code>, <code>signed-in</code></td><td>Choisit le type de contexte injecté au contrôleur</td></tr>\n" ++
       "<tr><td><code>x-bwf-response-type</code></td><td>Nom PascalCase (ex. <code>Feed</code>)</td><td>Nomme la famille de réponses (<code>Gen.FeedResponse</code>, <code>Gen.Feed200</code>…)</td></tr>\n" ++
       "<tr><td><code>x-bwf-htmx</code></td><td><code>true</code></td><td>Génère les fragments HTML. Pour les formulaires interactifs, BWF applique la fonction de page aux réponses complètes. Les actions ordinaires reçoivent un booléen de fragment.</td></tr>\n" ++
       "<tr><td><code>x-bwf-form-errors</code></td><td><code>true</code></td><td>Recueille les erreurs par champ pour un formulaire URL-encodé.</td></tr>\n" ++
@@ -401,7 +397,7 @@ def controllers_en() -> Book.Chapter:
       "<li>Missing route files, orphan verb files, or mismatched action signatures fail compilation immediately — with zero generated binding files in your repository.</li>\n" ++
       "</ul>"}},
     Book.Section{"writing", "Writing an Action", Html.Trusted{
-      "<p>Here is the shortest complete route file, <code>routes/healthz/get.bend</code>, implementing <code>GET /healthz</code> (<code>x-bwf-access: public</code>, <code>x-bwf-response-type: Health</code>):</p>\n" ++
+      "<p>Here is the shortest complete route file, <code>routes/healthz/get.bend</code>, implementing <code>GET /healthz</code> (<code>security: []</code>, <code>x-bwf-response-type: Health</code>):</p>\n" ++
       "<pre><code data-language=\"bend\">import Base\n" ++
       "import ../../Gen/Types.bend as Gen\n" ++
       "import bend-web-framework@0.1.2.0/Controller.bend as Controller\n" ++
@@ -431,16 +427,19 @@ def controllers_en() -> Book.Chapter:
       "<li>Each folder can define <a href=\"/chapitres/vues-html#layouts\">a layout and error pages</a> in <code>layout.bend</code>, <code>not_found.bend</code> and <code>error.bend</code>.</li>\n" ++
       "<li>When any operation sets <code>x-bwf-mcp: true</code>, the generated router mounts <code>/mcp</code> ahead of the HTTP routes.</li>\n" ++
       "</ul>"}},
-    Book.Section{"access", "Access Contexts (x-bwf-access)", Html.Trusted{
-      "<p>The first parameter of an action is determined by <code>x-bwf-access</code> in <code>openapi.yaml</code>:</p>\n" ++
-      "<table><thead><tr><th scope=\"col\"><code>x-bwf-access</code></th><th scope=\"col\">First argument</th><th scope=\"col\">Behavior</th></tr></thead><tbody>\n" ++
-      "<tr><td><code>public</code></td><td><code>Controller.Config</code></td><td>No session or DB lookup; stays reachable even if PostgreSQL is down</td></tr>\n" ++
-      "<tr><td><code>visitor</code></td><td><code>Contract.Visitor</code></td><td>Provides <code>user: Maybe&lt;&amp;2, Sql.Id&lt;&quot;users&quot;&gt;&gt;</code> if a valid session cookie is present; does not create a session</td></tr>\n" ++
-      "<tr><td><code>session</code></td><td><code>Controller.Context</code></td><td>Ensures an active session and CSRF token (used for login/register forms)</td></tr>\n" ++
-      "<tr><td><code>signed-in</code></td><td><code>Controller.SignedIn</code></td><td>Requires an authenticated user; redirects anonymous requests to <code>login_path</code></td></tr>\n" ++
+    Book.Section{"access", "Access Contexts", Html.Trusted{
+      "<p>Declare the session cookie under <code>components.securitySchemes</code>. Each operation inherits the document’s <code>security</code> unless it supplies its own. Use <code>[]</code> to allow anonymous access. BWF checks the context parameter of <code>action</code> after the optional locale.</p>\n" ++
+      "<pre><code data-language=\"yaml\">components:\n" ++
+      "  securitySchemes:\n" ++
+      "    Session: {type: apiKey, in: cookie, name: bwf_session}</code></pre>\n" ++
+      "<table><thead><tr><th scope=\"col\"><code>security</code></th><th scope=\"col\">Context</th><th scope=\"col\">Behavior</th></tr></thead><tbody>\n" ++
+      "<tr><td><code>[]</code></td><td><code>Controller.Config</code></td><td>Skips the session store</td></tr>\n" ++
+      "<tr><td><code>[{Session: []}, {}]</code></td><td><code>Contract.Visitor</code></td><td>Provides <code>user: Maybe&lt;&amp;2, Sql.Id&lt;&quot;users&quot;&gt;&gt;</code> when signed in. Without a cookie the request skips the session store</td></tr>\n" ++
+      "<tr><td><code>[]</code></td><td><code>Controller.Context</code></td><td>Ensures an active session and CSRF token (used for login/register forms)</td></tr>\n" ++
+      "<tr><td><code>[{Session: []}]</code></td><td><code>Controller.SignedIn</code></td><td>Redirects anonymous GET requests to <code>login_path</code></td></tr>\n" ++
       "</tbody></table>\n" ++
       "<p>Extract the authenticated user ID from <code>Controller.SignedIn</code>:</p>\n" ++
-      "<pre><code data-language=\"bend\">def action(context: Controller.SignedIn, format: Accept.Representation, input: Gen.ArticleForm) -&gt; Action.Task&lt;Gen.ArticlePublicationResponse&gt;:\n" ++
+      "<pre><code data-language=\"bend\">def action(context: Controller.SignedIn, format: Accept.Representation, input: Gen.ArticleForm) -&gt; Action.Task&lt;Gen.ArticlePublicationResponse&lt;format&gt;&gt;:\n" ++
       "  Controller.SignedIn{_, author, _} = context\n" ++
       "  # ...</code></pre>"}},
     Book.Section{"task", "Chaining SQL Reads with Action.Task", Html.Trusted{
@@ -485,7 +484,7 @@ def controllers_en() -> Book.Chapter:
       "<pre><code data-language=\"bend\">(access_context, [format], [fragment], path_captures..., [query], [request_body])</code></pre>\n" ++
       "<h3>Missing or orphan verb file in <code>routes/</code></h3>\n" ++
       "<p>Every verb file (<code>get.bend</code>, <code>post.bend</code>, <code>delete.bend</code>, …) under <code>routes/</code> must match an operation in <code>openapi.yaml</code>. Run <code>bwf sync</code> to scaffold missing routes and list orphan verb files. Keep shared HTML in <code>components/</code>. For example, <code>routes/get.bend</code> imports <code>../components/Feed.bend</code>.</p>\n" ++
-      "<h3><code>x-bwf-access: signed-in</code> does not check resource ownership</h3>\n" ++
+      "<h3><code>security: [{Session: []}]</code> does not check resource ownership</h3>\n" ++
       "<p><code>Controller.SignedIn</code> proves who the caller is, not what they own. Enforce ownership explicitly in your action or SQL <code>WHERE</code> clause (see <a href=\"/chapitres/autorisation\">Authorization</a>).</p>"}}
   ]}
 
@@ -501,7 +500,7 @@ def controllers_fr() -> Book.Chapter:
       "<li>Un fichier de route manquant, un fichier verbe orphelin ou une signature incompatible échoue dès la compilation — sans aucun fichier de liaison généré dans votre dépôt.</li>\n" ++
       "</ul>"}},
     Book.Section{"writing", "Écrire une action", Html.Trusted{
-      "<p>Voici le fichier de route complet le plus court, <code>routes/healthz/get.bend</code>, pour <code>GET /healthz</code> (<code>x-bwf-access: public</code>, <code>x-bwf-response-type: Health</code>) :</p>\n" ++
+      "<p>Voici le fichier de route complet le plus court, <code>routes/healthz/get.bend</code>, pour <code>GET /healthz</code> (<code>security: []</code>, <code>x-bwf-response-type: Health</code>) :</p>\n" ++
       "<pre><code data-language=\"bend\">import Base\n" ++
       "import ../../Gen/Types.bend as Gen\n" ++
       "import bend-web-framework@0.1.2.0/Controller.bend as Controller\n" ++
@@ -531,16 +530,19 @@ def controllers_fr() -> Book.Chapter:
       "<li>Chaque dossier peut définir <a href=\"/fr/chapitres/vues-html#layouts\">un layout et des pages d’erreur</a> dans <code>layout.bend</code>, <code>not_found.bend</code> et <code>error.bend</code>.</li>\n" ++
       "<li>Dès qu’une opération porte <code>x-bwf-mcp: true</code>, le routeur généré monte <code>/mcp</code> avant les routes HTTP.</li>\n" ++
       "</ul>"}},
-    Book.Section{"access", "Contextes d’accès (x-bwf-access)", Html.Trusted{
-      "<p>Le premier argument d’une action dépend de <code>x-bwf-access</code> dans <code>openapi.yaml</code> :</p>\n" ++
-      "<table><thead><tr><th scope=\"col\"><code>x-bwf-access</code></th><th scope=\"col\">Premier argument</th><th scope=\"col\">Comportement</th></tr></thead><tbody>\n" ++
-      "<tr><td><code>public</code></td><td><code>Controller.Config</code></td><td>Aucun accès session ni base ; reste joignable même si PostgreSQL est arrêté</td></tr>\n" ++
-      "<tr><td><code>visitor</code></td><td><code>Contract.Visitor</code></td><td>Fournit <code>user: Maybe&lt;&amp;2, Sql.Id&lt;&quot;users&quot;&gt;&gt;</code> si un cookie valide est présent, sans créer de session</td></tr>\n" ++
-      "<tr><td><code>session</code></td><td><code>Controller.Context</code></td><td>Garantit une session active et un jeton CSRF (formulaires connexion/inscription)</td></tr>\n" ++
-      "<tr><td><code>signed-in</code></td><td><code>Controller.SignedIn</code></td><td>Exige un utilisateur connecté ; redirige les anonymes vers <code>login_path</code></td></tr>\n" ++
+    Book.Section{"access", "Contextes d’accès", Html.Trusted{
+      "<p>Déclarez le cookie dans <code>components.securitySchemes</code>. Chaque opération hérite de la règle <code>security</code> du document et peut la remplacer. Utilisez <code>[]</code> pour autoriser l’accès anonyme. BWF vérifie le contexte de <code>action</code> après la locale éventuelle.</p>\n" ++
+      "<pre><code data-language=\"yaml\">components:\n" ++
+      "  securitySchemes:\n" ++
+      "    Session: {type: apiKey, in: cookie, name: bwf_session}</code></pre>\n" ++
+      "<table><thead><tr><th scope=\"col\"><code>security</code></th><th scope=\"col\">Contexte</th><th scope=\"col\">Comportement</th></tr></thead><tbody>\n" ++
+      "<tr><td><code>[]</code></td><td><code>Controller.Config</code></td><td>Aucun chargement de session</td></tr>\n" ++
+      "<tr><td><code>[{Session: []}, {}]</code></td><td><code>Contract.Visitor</code></td><td>Fournit <code>user: Maybe&lt;&amp;2, Sql.Id&lt;&quot;users&quot;&gt;&gt;</code> si le lecteur est connecté. Sans cookie, la route ne charge aucune session</td></tr>\n" ++
+      "<tr><td><code>[]</code></td><td><code>Controller.Context</code></td><td>Garantit une session active et un jeton CSRF (formulaires connexion/inscription)</td></tr>\n" ++
+      "<tr><td><code>[{Session: []}]</code></td><td><code>Controller.SignedIn</code></td><td>Redirige les GET anonymes vers <code>login_path</code></td></tr>\n" ++
       "</tbody></table>\n" ++
       "<p>Extraire l’identifiant utilisateur depuis <code>Controller.SignedIn</code> :</p>\n" ++
-      "<pre><code data-language=\"bend\">def action(context: Controller.SignedIn, format: Accept.Representation, input: Gen.ArticleForm) -&gt; Action.Task&lt;Gen.ArticlePublicationResponse&gt;:\n" ++
+      "<pre><code data-language=\"bend\">def action(context: Controller.SignedIn, format: Accept.Representation, input: Gen.ArticleForm) -&gt; Action.Task&lt;Gen.ArticlePublicationResponse&lt;format&gt;&gt;:\n" ++
       "  Controller.SignedIn{_, author, _} = context\n" ++
       "  # ...</code></pre>"}},
     Book.Section{"task", "Enchaîner des lectures SQL avec Action.Task", Html.Trusted{
@@ -585,6 +587,6 @@ def controllers_fr() -> Book.Chapter:
       "<pre><code data-language=\"bend\">(contexte_acces, [format], [fragment], captures_de_chemin..., [query], [corps])</code></pre>\n" ++
       "<h3>Fichier verbe manquant ou orphelin dans <code>routes/</code></h3>\n" ++
       "<p>Chaque fichier verbe (<code>get.bend</code>, <code>post.bend</code>, <code>delete.bend</code>…) dans <code>routes/</code> doit correspondre à une opération d’<code>openapi.yaml</code>. Lancez <code>bwf sync</code> pour créer les fichiers manquants et repérer les orphelins. Placez le HTML partagé dans <code>components/</code>. Par exemple, <code>routes/get.bend</code> importe <code>../components/Feed.bend</code>.</p>\n" ++
-      "<h3><code>x-bwf-access: signed-in</code> ne vérifie pas la propriété</h3>\n" ++
+      "<h3><code>security: [{Session: []}]</code> ne vérifie pas la propriété</h3>\n" ++
       "<p><code>Controller.SignedIn</code> garantit l’identité de l’appelant, pas ses droits sur la ressource. Vérifiez la propriété dans l’action ou dans la clause SQL <code>WHERE</code> (voir <a href=\"/fr/chapitres/autorisation\">Autorisation</a>).</p>"}}
   ]}

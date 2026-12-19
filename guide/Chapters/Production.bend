@@ -92,7 +92,7 @@ def troubleshooting_en() -> Book.Chapter:
     Book.Section{"http", "HTTP Status Diagnostics", Html.Trusted{
       "<table><thead><tr><th scope=\"col\">Status</th><th scope=\"col\">Likely cause</th><th scope=\"col\">Where to look</th></tr></thead><tbody>\n" ++
       "<tr><td><code>400</code></td><td>Invalid path capture, bad query parameter, or repeated scalar query key</td><td>OpenAPI parameter schema &amp; request query string</td></tr>\n" ++
-      "<tr><td><code>403</code></td><td>Missing or invalid <code>_csrf</code> field / <code>X-CSRF-Token</code> header</td><td>Confirm the GET route rendering the form uses <code>x-bwf-access: session</code> or <code>signed-in</code></td></tr>\n" ++
+      "<tr><td><code>403</code></td><td>Missing or invalid <code>_csrf</code> field / <code>X-CSRF-Token</code> header</td><td>Confirm the GET route rendering the form uses <code>Controller.Context</code> or <code>Controller.SignedIn</code></td></tr>\n" ++
       "<tr><td><code>404</code></td><td>Unmatched path, missing DB record, or unauthorized resource hiding behind 404</td><td><code>openapi.yaml</code> path or <code>require_*</code> / SQL <code>WHERE</code> clause</td></tr>\n" ++
       "<tr><td><code>405</code></td><td>Path matched, wrong HTTP method</td><td>Inspect <code>Allow</code> response header and <code>&lt;form method&gt;</code></td></tr>\n" ++
       "<tr><td><code>406</code></td><td><code>Accept</code> header does not match any declared response content type</td><td><code>responses.*.content</code> in <code>openapi.yaml</code></td></tr>\n" ++
@@ -125,7 +125,7 @@ def troubleshooting_fr() -> Book.Chapter:
     Book.Section{"http", "Diagnostic par statut HTTP", Html.Trusted{
       "<table><thead><tr><th scope=\"col\">Statut</th><th scope=\"col\">Cause probable</th><th scope=\"col\">Où vérifier</th></tr></thead><tbody>\n" ++
       "<tr><td><code>400</code></td><td>Capture invalide, query invalide ou clé scalaire répétée</td><td>Schéma du paramètre dans <code>openapi.yaml</code> et query string</td></tr>\n" ++
-      "<tr><td><code>403</code></td><td>Champ <code>_csrf</code> ou en-tête <code>X-CSRF-Token</code> manquant ou invalide</td><td>Vérifiez que le GET affichant le formulaire utilise <code>x-bwf-access: session</code> ou <code>signed-in</code></td></tr>\n" ++
+      "<tr><td><code>403</code></td><td>Champ <code>_csrf</code> ou en-tête <code>X-CSRF-Token</code> manquant ou invalide</td><td>Vérifiez que le GET affichant le formulaire utilise <code>Controller.Context</code> ou <code>Controller.SignedIn</code></td></tr>\n" ++
       "<tr><td><code>404</code></td><td>Route absente, ligne SQL introuvable ou ressource non autorisée masquée en 404</td><td>Chemin dans <code>openapi.yaml</code> ou <code>require_*</code> / clause SQL <code>WHERE</code></td></tr>\n" ++
       "<tr><td><code>405</code></td><td>Chemin trouvé mais mauvaise méthode HTTP</td><td>En-tête de réponse <code>Allow</code> et attribut <code>method</code> du formulaire</td></tr>\n" ++
       "<tr><td><code>406</code></td><td>En-tête <code>Accept</code> incompatible avec les formats déclarés</td><td><code>responses.*.content</code> dans <code>openapi.yaml</code></td></tr>\n" ++

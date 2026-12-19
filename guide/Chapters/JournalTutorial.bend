@@ -104,12 +104,15 @@ def journal() -> Book.Chapter:
     Book.Section{"routing", "3. Defining the OpenAPI Contract &amp; Routes", Html.Trusted{
       "<p>Every route in the Journal is declared in <code>openapi.yaml</code>. During <code>bwf check</code>, BWF writes the router to <code>Gen/Routes.bend</code> and the decoders, URL builders and response types to <code>Gen/Types.bend</code>. In <code>main.bend</code>, use a relative Bend import like <code>import ./Gen/Types.bend as Gen</code>.</p>\n" ++
       "<h3>Declaring operations in <code>openapi.yaml</code></h3>\n" ++
-      "<pre><code data-language=\"yaml\">paths:\n" ++
+      "<pre><code data-language=\"yaml\">components:\n" ++
+      "  securitySchemes:\n" ++
+      "    Session: {type: apiKey, in: cookie, name: bwf_session}\n" ++
+      "paths:\n" ++
       "  /:\n" ++
       "    get:\n" ++
       "      operationId: home\n" ++
       "      x-bwf-htmx: true\n" ++
-      "      x-bwf-access: visitor\n" ++
+      "      security: [{Session: []}, {}]\n" ++
       "      x-bwf-response-type: Feed\n" ++
       "      parameters:\n" ++
       "        - {$ref: '#/components/parameters/tag'}\n" ++
@@ -126,7 +129,6 @@ def journal() -> Book.Chapter:
       "    get:\n" ++
       "      operationId: article\n" ++
       "      x-bwf-mcp: true\n" ++
-      "      x-bwf-access: session\n" ++
       "      x-bwf-response-type: ArticlePage\n" ++
       "      responses:\n" ++
       "        '200':\n" ++
@@ -140,15 +142,15 @@ def journal() -> Book.Chapter:
       "  /articles:\n" ++
       "    post:\n" ++
       "      operationId: createArticle\n" ++
-      "      x-bwf-access: signed-in\n" ++
+      "      security: [{Session: []}]\n" ++
       "      x-bwf-mcp: true\n" ++
       "      x-bwf-response-type: ArticlePublication\n" ++
+      "      x-bwf-response-formats: {'201': json, '303': html}\n" ++
       "      requestBody: {$ref: '#/components/requestBodies/ArticleForm'}\n" ++
       "      responses:\n" ++
       "        '201':\n" ++
       "          content:\n" ++
       "            application/json: {schema: {$ref: '#/components/schemas/PublishedArticle'}}\n" ++
-      "            text/html: {schema: {type: string}}\n" ++
       "        '303': {$ref: '#/components/responses/Redirect'}\n" ++
       "        '422': {$ref: '#/components/responses/422'}</code></pre>\n" ++
       "<h3>Filesystem routes and entry point (<code>routes/</code> + <code>main.bend</code>)</h3>\n" ++
@@ -235,7 +237,7 @@ def journal() -> Book.Chapter:
       "</ul>"}},
 
     Book.Section{"articles", "6. Creating &amp; Editing Articles", Html.Trusted{
-      "<p>Both publishing a new article (<code>POST /articles</code>) and editing an existing one (<code>POST /editor/{slug}</code>) declare <code>x-bwf-access: signed-in</code> in <code>openapi.yaml</code>. BWF verifies the session before calling the controller and passes a typed <code>Controller.SignedIn</code> value containing the authenticated user ID.</p>\n" ++
+      "<p>Both publishing a new article (<code>POST /articles</code>) and editing an existing one (<code>POST /editor/{slug}</code>) declare <code>security: [{Session: []}]</code> in <code>openapi.yaml</code>. BWF verifies the session before calling the controller and passes a typed <code>Controller.SignedIn</code> value containing the authenticated user ID.</p>\n" ++
       "<h3>Shared editor form in <code>routes/editor/get.bend</code></h3>\n" ++
       "<p>One HTML form handles both creation and editing by switching its typed <code>action</code> URL on <code>Maybe&lt;&amp;2, Gen.ArticleSlug&gt;</code>:</p>\n" ++
       "<pre><code data-language=\"bend\">def page(locale: GenMessages.Locale, article: Maybe&lt;&amp;2, Gen.ArticleSlug&gt;,\n" ++
@@ -487,12 +489,15 @@ def journal_fr() -> Book.Chapter:
     Book.Section{"routing", "3. Définir le contrat OpenAPI et les routes", Html.Trusted{
       "<p>Chaque route du Journal est déclarée dans <code>openapi.yaml</code>. Lors du <code>bwf check</code>, BWF écrit le routeur dans <code>Gen/Routes.bend</code> et les décodeurs, les constructeurs d’URL et les types de réponse dans <code>Gen/Types.bend</code>. Dans <code>main.bend</code>, utilisez un import relatif Bend comme <code>import ./Gen/Types.bend as Gen</code>.</p>\n" ++
       "<h3>Déclarer les opérations dans <code>openapi.yaml</code></h3>\n" ++
-      "<pre><code data-language=\"yaml\">paths:\n" ++
+      "<pre><code data-language=\"yaml\">components:\n" ++
+      "  securitySchemes:\n" ++
+      "    Session: {type: apiKey, in: cookie, name: bwf_session}\n" ++
+      "paths:\n" ++
       "  /:\n" ++
       "    get:\n" ++
       "      operationId: home\n" ++
       "      x-bwf-htmx: true\n" ++
-      "      x-bwf-access: visitor\n" ++
+      "      security: [{Session: []}, {}]\n" ++
       "      x-bwf-response-type: Feed\n" ++
       "      parameters:\n" ++
       "        - {$ref: '#/components/parameters/tag'}\n" ++
@@ -509,7 +514,6 @@ def journal_fr() -> Book.Chapter:
       "    get:\n" ++
       "      operationId: article\n" ++
       "      x-bwf-mcp: true\n" ++
-      "      x-bwf-access: session\n" ++
       "      x-bwf-response-type: ArticlePage\n" ++
       "      responses:\n" ++
       "        '200':\n" ++
@@ -523,15 +527,15 @@ def journal_fr() -> Book.Chapter:
       "  /articles:\n" ++
       "    post:\n" ++
       "      operationId: createArticle\n" ++
-      "      x-bwf-access: signed-in\n" ++
+      "      security: [{Session: []}]\n" ++
       "      x-bwf-mcp: true\n" ++
       "      x-bwf-response-type: ArticlePublication\n" ++
+      "      x-bwf-response-formats: {'201': json, '303': html}\n" ++
       "      requestBody: {$ref: '#/components/requestBodies/ArticleForm'}\n" ++
       "      responses:\n" ++
       "        '201':\n" ++
       "          content:\n" ++
       "            application/json: {schema: {$ref: '#/components/schemas/PublishedArticle'}}\n" ++
-      "            text/html: {schema: {type: string}}\n" ++
       "        '303': {$ref: '#/components/responses/Redirect'}\n" ++
       "        '422': {$ref: '#/components/responses/422'}</code></pre>\n" ++
       "<h3>Routes sur le système de fichiers et point d’entrée (<code>routes/</code> + <code>main.bend</code>)</h3>\n" ++
@@ -618,7 +622,7 @@ def journal_fr() -> Book.Chapter:
       "</ul>"}},
 
     Book.Section{"articles", "6. Publier et modifier des articles", Html.Trusted{
-      "<p>La publication d’un article (<code>POST /articles</code>) et son édition (<code>POST /editor/{slug}</code>) déclarent toutes deux <code>x-bwf-access: signed-in</code> dans <code>openapi.yaml</code>. BWF vérifie la session avant d’appeler le contrôleur et transmet un <code>Controller.SignedIn</code> typé contenant l’identifiant de l’utilisateur connecté.</p>\n" ++
+      "<p>La publication d’un article (<code>POST /articles</code>) et son édition (<code>POST /editor/{slug}</code>) déclarent toutes deux <code>security: [{Session: []}]</code> dans <code>openapi.yaml</code>. BWF vérifie la session avant d’appeler le contrôleur et transmet un <code>Controller.SignedIn</code> typé contenant l’identifiant de l’utilisateur connecté.</p>\n" ++
       "<h3>Formulaire d’édition partagé dans <code>routes/editor/get.bend</code></h3>\n" ++
       "<p>Un seul formulaire HTML gère la création et la modification en choisissant l’URL typée d’<code>action</code> selon <code>Maybe&lt;&amp;2, Gen.ArticleSlug&gt;</code> :</p>\n" ++
       "<pre><code data-language=\"bend\">def page(locale: GenMessages.Locale, article: Maybe&lt;&amp;2, Gen.ArticleSlug&gt;,\n" ++
