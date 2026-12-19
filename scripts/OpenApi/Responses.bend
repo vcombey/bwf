@@ -149,10 +149,10 @@ def location(xs: Doc.Fields) -> Bool:
     case Nil{}: False{}
     case (key,_) <> rest: String.eq(String.to_lower(key),"location") || location(rest)
 
-def variant(header: Headers, tag: String, code: String, covered: Json.Json, media: Json.Json, htmx: Bool) -> S.Job<List<&2,Json.Json>>:
+def variant(header: Headers, tag: String, code: String, covered: Json.Json, media: Json.Json) -> S.Job<List<&2,Json.Json>>:
   Headers{fields,_} = header
   do S.Job<List<&2,Json.Json>>:
-    +value : Json.Json <- S.emit("response",Json.Str{tag} <> Json.Str{code} <> covered <> Json.Arr{fields} <> Json.Boolean{htmx} <> Doc.items(media))
+    +value : Json.Json <- S.emit("response",Json.Str{tag} <> Json.Str{code} <> covered <> Json.Arr{fields} <> Doc.items(media))
     definition(S.at(value,0n),"status coverage for")
     definition(S.at(value,1n),"response headers")
     return Doc.items(S.at(value,2n))
@@ -184,12 +184,27 @@ def valid_formats(formats: Maybe<&2, Json.Json>, responses: Json.Json) -> Bool:
     case Some{Json.Obj{+items}}: Bool.not(List.is_empty(&2, String, S.keys(items))) && allowed_formats(items,responses)
     case _: False{}
 
-def variants(xs: List<&2,String>, +formats: Json.Json, +responses: Json.Json, +covered: Json.Json, +family: String, +op: String, +htmx: Bool, +live: Bool) -> S.Job<List<&2,Json.Json>>:
+type Variants is Data:
+  Variants{html: Bool, rows: List<&2, Json.Json>}
+
+def prepend(kind: String, items: List<&2, Json.Json>, tail: Variants) -> Variants:
+  Variants{html, rows} = tail
+  Variants{S.contains(["text/html", "html-json"], kind) || html, List.append(&2, Json.Json, items, rows)}
+
+def has_html(items: Variants) -> Bool:
+  Variants{html, _} = items
+  html
+
+def rows_of(items: Variants) -> List<&2, Json.Json>:
+  Variants{_, rows} = items
+  rows
+
+def variants(xs: List<&2,String>, +formats: Json.Json, +responses: Json.Json, +covered: Json.Json, +family: String, +op: String, +live: Bool) -> S.Job<Variants>:
   match xs:
-    case Nil{}: S.Job.pure(List<&2,Json.Json>,[])
+    case Nil{}: S.Job.pure(Variants,Variants{False{},[]})
     case +code <> rest:
       +tag = family ++ Text.choose(String,String.eq(code,"default"),"Default",code)
-      do S.Job<List<&2,Json.Json>>:
+      do S.Job<Variants>:
         +resp : Json.Json <- P.resolved(Doc.get(responses,code))
         +headers : Doc.Fields = S.fields(Doc.get(resp,"headers"))
         +see_other : Bool = String.eq(code,"303")
@@ -202,12 +217,12 @@ def variants(xs: List<&2,String>, +formats: Json.Json, +responses: Json.Json, +c
           op ++ ": incompatible response format for " ++ code)
         choices : List<&2,Json.Json> <- Lex.select(S.Job<List<&2,Json.Json>>,live && String.eq(Doc.text(S.at(media,0n)),"html-json") && S.contains(["200","422"],code),_ =>
           do S.Job<List<&2,Json.Json>>:
-            page : List<&2,Json.Json> <- variant(fields,tag,code,covered,Json.Arr{[Json.Str{"text/html"},Json.Str{""},Json.Str{""}]},htmx)
-            api : List<&2,Json.Json> <- variant(fields,tag ++ "Json",code,covered,Json.Arr{[Json.Str{"application/json"},S.at(media,1n),S.at(media,2n)]},False{})
+            page : List<&2,Json.Json> <- variant(fields,tag,code,covered,Json.Arr{[Json.Str{"text/html"},Json.Str{""},Json.Str{""}]})
+            api : List<&2,Json.Json> <- variant(fields,tag ++ "Json",code,covered,Json.Arr{[Json.Str{"application/json"},S.at(media,1n),S.at(media,2n)]})
             return List.append(&2,Json.Json,page,api),_ =>
-          variant(fields,tag,code,covered,Json.Arr{List.append(&2,Json.Json,Doc.items(media),[Json.Str{only}])},htmx))
-        tail : List<&2,Json.Json> <- variants(rest,formats,responses,covered,family,op,htmx,live)
-        return List.append(&2, Json.Json, choices, tail)
+          variant(fields,tag,code,covered,Json.Arr{List.append(&2,Json.Json,Doc.items(media),[Json.Str{only}])}))
+        tail : Variants <- variants(rest,formats,responses,covered,family,op,live)
+        return prepend(kind, choices, tail)
 
 def same_flag(a: Bool, +b: Bool) -> Bool:
   Text.choose(Bool,a,b,Bool.not(b))
@@ -218,7 +233,6 @@ def add(+op: String, +spec: Json.Json, +form: P.Form, +request: Json.Json, +live
   +input = Doc.get(request,"content")
   +url = Doc.exists(Doc.get(input,"application/x-www-form-urlencoded"))
   +family = Names.first_upper(op)
-  +htmx = Maybe.default(&2, Json.Json, Json.field(spec,"x-bwf-htmx"), Json.Boolean{live})
   +responses = Doc.get(spec,"responses")
   +codes = List.sort(~String,~String.is_le,S.keys(S.fields(responses)))
   do S.Job<List<&2,Json.Json>>:
@@ -226,7 +240,6 @@ def add(+op: String, +spec: Json.Json, +form: P.Form, +request: Json.Json, +live
     prior : Json.Json <- S.lookup("families",family)
     S.require(Bool.not(Doc.exists(prior)),op ++ ": duplicate generated response type " ++ family ++ "Response")
     S.require(Bool.not(is_form) || Access.session(access) || (live && Bool.not(url || Access.visitor(access))),op ++ ": incompatible form security " ++ Access.context(access))
-    S.require(Equal.equal(htmx,Json.Boolean{Doc.truth(htmx)}),op ++ ": x-bwf-htmx must be a boolean")
     +detailed : Json.Json = Maybe.default(&2,Json.Json,Json.field(spec,"x-bwf-form-errors"),Json.Boolean{live})
     S.require(Equal.equal(detailed,Json.Boolean{Doc.truth(detailed)}) && (Bool.not(Doc.truth(detailed)) || is_form && Bool.not(List.is_empty(&2,Json.Json,Doc.items(params)))),op ++ ": x-bwf-form-errors requires a form with fields")
     +body : Json.Json <- request_body(form,request,op,access,Doc.truth(detailed),live)
@@ -234,7 +247,9 @@ def add(+op: String, +spec: Json.Json, +form: P.Form, +request: Json.Json, +live
     S.require(Bool.not(List.is_empty(&2,String,codes)),op ++ ": responses cannot be empty")
     +formats : Json.Json = Doc.get(spec,"x-bwf-response-formats")
     S.require(valid_formats(Json.field(spec,"x-bwf-response-formats"),responses),op ++ ": expected x-bwf-response-formats to map declared 2xx or 3xx statuses to html or json")
-    +choices : List<&2,Json.Json> <- variants(codes,formats,responses,Json.Arr{Doc.map2(~String,~Json.Json,~P.str,codes)},family,op,Doc.truth(htmx),live)
+    +items : Variants <- variants(codes,formats,responses,Json.Arr{Doc.map2(~String,~Json.Json,~P.str,codes)},family,op,live)
+    +choices : List<&2, Json.Json> = rows_of(items)
+    +renders_html : Bool = has_html(items)
     controls : Json.Json <- S.table("form-controls " ++ op)
     +entity : Json.Json <- Lex.select(S.Job<Json.Json>,live,_ =>
       do S.Job<Json.Json>:
@@ -250,7 +265,7 @@ def add(+op: String, +spec: Json.Json, +form: P.Form, +request: Json.Json, +live
         return Json.Obj{[("live",controls),("arrayErrors",Json.Boolean{FormMode.array_errors(error,doc)}),("body",body),("json",Json.Boolean{json}),("html",Json.Boolean{html}),
           ("form",Json.Boolean{url}),("jsonBody",Json.Boolean{Doc.exists(Doc.get(input,"application/json"))})]},
       _ => S.Job.pure(Json.Json,body))
-    S.save("families",family,Json.Arr{choices})
+    S.save("families",family,Json.Arr{Json.Boolean{renders_html} <> choices})
     # A redirect and a 204 can depend on Accept without a format-dependent body.
     +indexed : Bool = indexed(choices)
-    return [Json.Str{family ++ "Response"},Json.Str{Access.name(access)},htmx,entity,Json.Boolean{indexed},Json.Boolean{indexed || format}]
+    return [Json.Str{family ++ "Response"},Json.Str{Access.name(access)},Json.Boolean{renders_html},entity,Json.Boolean{indexed},Json.Boolean{indexed || format}]

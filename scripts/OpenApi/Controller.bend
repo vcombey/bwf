@@ -340,7 +340,6 @@ def messages(pages: List<&2,Page>, +op: String) -> String:
 
 def form_action(params: List<&2,Text.Field>, +action: String) -> String:
   match params:
-    case _ <> Text.Field{"fragment","Bool"} <> _: "ctx => " ++ action ++ "(ctx,fragment)"
     case _ <> Text.Field{_,kind} <> _:
       Text.choose(String,String.ends_with(kind,".Representation"),"ctx => " ++ action ++ "(ctx,format)",action)
     case _: action
@@ -389,7 +388,7 @@ def bind(+fn: Maybe<&2,D.Function>, +path: String, +op: String, +source: String,
         Text.choose(String,html_enabled && Bool.not(rerun) && (ambiguous || String.is_empty(view)),": expected a typed GET action, a POST form in a GET page or an explicit " ++ op ++ "View renderer","")))
       Lex.select(IO(Link),Bool.not(String.is_empty(problem)),_ => IO.die(Link,1,path ++ problem),_ =>
         do IO<Link>:
-          return Link{imports,prefix ++ "Api.bind_" ++ op ++ "(~" ++ e ++ "," ++ validate ++ ",\n      config => +wire => json => +form => " ++ render ++ ",\n      +format => fragment => " ++ accept ++ ")" ++ suffix,initial})
+          return Link{imports,prefix ++ "Api.bind_" ++ op ++ "(~" ++ e ++ "," ++ validate ++ ",\n      config => +wire => json => +form => " ++ render ++ ",\n      +format => " ++ accept ++ ")" ++ suffix,initial})
 
 def binding(+path: String, op: String, pages: List<&2,Page>, route: String, dir: String, html_enabled: Bool, json_enabled: Bool, indexed: Bool) -> IO(Link):
   do IO<Link>:

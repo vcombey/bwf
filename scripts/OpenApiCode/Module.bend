@@ -70,7 +70,7 @@ def operation(input: Json.Json) -> Result<&2, &2, String, Operation>:
   match input:
     case Json.Arr{Json.Str{+name} <> Json.Str{+method} <> Json.Str{+path} <> Json.Arr{path_params} <> Json.Arr{query_params} <>
          Json.Arr{header_params} <> form_params <> Json.Boolean{+closed} <> Json.Str{+component} <>
-         Json.Str{reply} <> Json.Str{access} <> Json.Boolean{htmx} <> +body <> Json.Boolean{indexed} <> Json.Boolean{negotiated} <> mcp <> Nil{}}:
+         Json.Str{reply} <> Json.Str{access} <> Json.Boolean{html} <> +body <> Json.Boolean{indexed} <> Json.Boolean{negotiated} <> mcp <> Nil{}}:
       do Result<&2, &2, String, Operation>:
         +captures : List<&2, Params.Parameter> <- Params.all(path_params)
         +query : List<&2, Params.Parameter> <- Params.all(query_params)
@@ -91,7 +91,7 @@ def operation(input: Json.Json) -> Result<&2, &2, String, Operation>:
         # not a redirect destination when the operation requires a query.
         request : Maybe<&2, Destination> = Lex.select(Maybe<&2, Destination>, get && List.is_empty(&2, Params.Parameter, query),
           _ => None{}, _ => Some{destination("Submit", name, path, captures, Text.choose(List<&2, Params.Parameter>, get, [], query))})
-        return Operation{code, target, request, Bindings.adapter(method, name, reply, mode, entity, captures, htmx, indexed, negotiated,
+        return Operation{code, target, request, Bindings.adapter(method, name, reply, mode, entity, captures, html, indexed, negotiated,
           Bool.not(List.is_empty(&2, Params.Parameter, query)), Bool.not(List.is_empty(&2, Params.Parameter, headers)),body,fields,closed), mcp, live, Access.visitor(mode) && Bindings.mutation(method)}
     case _: Fail{"Invalid OpenAPI operation descriptor"}
 

@@ -18,16 +18,14 @@ def page() -> Html.Html:
   Html.Fragment{[Html.Fragment{[Html.Element{"head", [], [Html.Element{"title", [], [Html.Text{"Preview & test"}]},
     Html.Void{"meta", [Text.Field{"name", "description"}, Text.Field{"content", "Page metadata"}]}]}]}, Html.Text{"page"}]}
 
-def preview_body(format: Accept.Representation, fragment: Bool, headers: Api.Preview200Headers) -> Api.PreviewResponse<format>:
-  match format fragment:
-    case Accept.Html{} True{}: Api.Preview200Fragment{Html.Fragment{[Html.Element{"head", [], [Html.Element{"title", [], [Html.Text{"Fragment title"}]}]}, Html.Text{"fragment"}]}, headers}
-    case Accept.Html{} False{}: Api.Preview200{page(), headers}
-    case Accept.Json{} False{}: Api.Preview200{"JSON page", headers}
-    case Accept.Json{} True{}: Api.Preview200{"incorrect JSON from fragment", headers}
+def preview_body(format: Accept.Representation, headers: Api.Preview200Headers) -> Api.PreviewResponse<format>:
+  match format:
+    case Accept.Html{}: Api.Preview200{page(), headers}
+    case Accept.Json{}: Api.Preview200{"JSON page", headers}
 
-def preview(config: Controller.Config, format: Accept.Representation, fragment: Bool, id: Api.PreviewIdSegment) -> IO(Api.PreviewResponse<format>):
+def preview(config: Controller.Config, format: Accept.Representation, id: Api.PreviewIdSegment) -> IO(Api.PreviewResponse<format>):
   do IO<Api.PreviewResponse<format>>:
-    return preview_body(format, fragment, Api.Preview200Headers{Api.Preview200HeadersVaryValue{"Origin, accept", Unit{}}})
+    return preview_body(format, Api.Preview200Headers{Api.Preview200HeadersVaryValue{"Origin, accept", Unit{}}})
 
 def request(fields: List<&2, Text.Field>) -> IO(Http.Response):
   do IO<Http.Response>:
@@ -145,11 +143,11 @@ def main() -> IO(Unit):
   do IO<Unit>:
     check_mount()
     fragment : Http.Response <- request([Text.Field{"hx-request", "true"}])
-    check(fragment, "text/html", "fragment")
+    check(fragment, "text/html", "page")
     boosted : Http.Response <- request([Text.Field{"hx-request", "true"}, Text.Field{"hx-boosted", "true"}])
     check(boosted, "text/html", document())
     targeted : Http.Response <- request([Text.Field{"hx-request", "true"}, Text.Field{"hx-boosted", "true"}, Text.Field{"hx-target", "preview"}])
-    check(targeted, "text/html", "fragment")
+    check(targeted, "text/html", "page")
     history : Http.Response <- request([Text.Field{"hx-request", "true"}, Text.Field{"hx-history-restore-request", "true"}])
     check(history, "text/html", document())
     json : Http.Response <- request([Text.Field{"accept", "application/json"}, Text.Field{"hx-request", "true"}])

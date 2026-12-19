@@ -6,7 +6,6 @@
       "get": {
         "operationId": "preview",
         "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
-        "x-bwf-htmx": true,
         "responses": {
           "200": {
             "description": "A negotiated preview",
