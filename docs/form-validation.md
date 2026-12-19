@@ -55,7 +55,7 @@ Dans [le contrat de Journal](../examples/canonical/openapi.yaml), `NewPassword` 
 - `Gen.RegistrationField` identifie le champ d’une erreur. Dans la vue, `Form.Broken{problème}` indique un rejet au décodage et `Form.Denied{erreur}` un refus métier. `Account.BusinessError(champ)` donne les refus possibles pour chaque champ. Pour le mot de passe, ce type vaut `Empty`.
 - `Gen.assemble_Register` construit `Gen.Registration` à partir des champs déjà vérifiés si tous sont valides. Une vérification partielle ne peut pas déclencher l’action, même si toutes les données sont présentes.
 
-BSX déduit `required` pour une chaîne obligatoire de longueur minimale positive. Pour les entrées texte, il rend les bornes en points de code avec `pattern` et laisse assez d’unités UTF-16 dans `maxlength` pour les caractères supplémentaires. Journal garde `type="email"` pour le navigateur. Côté serveur, son contrôle historique de présence du caractère `@` est déclaré par `pattern: '@'`. Le format OpenAPI `email` seul reste une annotation.
+BSX déduit `required` pour une chaîne obligatoire de longueur minimale positive. Pour les entrées texte, il rend les bornes en points de code avec `pattern` et laisse assez d’unités UTF-16 dans `maxlength` pour les caractères supplémentaires. Journal garde `type="email"` pour le navigateur. BWF valide automatiquement les champs `format: email`. Pour les formulaires de Journal, la valeur typée est vérifiée après suppression des espaces en début et en fin de saisie. En cas d’erreur, la vue peut réafficher le texte original.
 
 ## Ce que l’application écrit
 

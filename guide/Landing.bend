@@ -129,7 +129,7 @@ def route_section() -> Html.Html:
           <h2 id="route-title">One contract to rule them all.</h2>
         </div>
         <div class="point-copy">
-          <p>Reference a database column in <code>openapi.yaml</code> and add stricter limits for a form. BWF checks field values and controller responses at build time. Each <code>NewPassword</code> carries a proof that it meets both length limits. Mark an operation with <code>x-bwf-mcp: true</code> to generate an MCP tool that calls the same controller.</p>
+          <p>Reference a database column in <code>openapi.yaml</code> and add stricter limits for a form. BWF checks field values and controller responses at build time. Each <code>NewPassword</code> carries a proof that it meets both length limits. Select an operation in <code>mcp.bend</code> to generate an MCP tool that calls the same controller.</p>
           <a class="point-link" href={chapter_url(Api.ChapterSlugSegment{"routage", Unit{}})}>Read the OpenAPI guide</a>
         </div>
       </div>

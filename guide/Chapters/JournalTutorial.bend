@@ -126,7 +126,6 @@ def journal() -> Book.Chapter:
       "      - {$ref: '#/components/parameters/slug'}\n" ++
       "    get:\n" ++
       "      operationId: article\n" ++
-      "      x-bwf-mcp: true\n" ++
       "      responses:\n" ++
       "        '200':\n" ++
       "          content:\n" ++
@@ -140,7 +139,6 @@ def journal() -> Book.Chapter:
       "    post:\n" ++
       "      operationId: createArticle\n" ++
       "      security: [{Session: []}]\n" ++
-      "      x-bwf-mcp: true\n" ++
       "      requestBody: {$ref: '#/components/requestBodies/ArticleForm'}\n" ++
       "      responses:\n" ++
       "        '201':\n" ++
@@ -169,7 +167,7 @@ def journal() -> Book.Chapter:
       "  <img src=\"/static/guide-journal/swagger.png\" alt=\"Swagger UI at /docs listing the Bwf Journal OpenAPI 3.2 endpoints\" loading=\"lazy\" />\n" ++
       "  <figcaption>Interactive Swagger UI served from <code>/docs</code>, generated directly from <code>examples/canonical/openapi.yaml</code>.</figcaption>\n" ++
       "</figure>\n" ++
-      "<p>See <a href=\"/chapitres/routage\">Routing</a> and <a href=\"/chapitres/controleurs\">Controller &amp; Actions</a> for the full list of <code>x-bwf-*</code> extensions.</p>"}},
+      "<p>See <a href=\"/chapitres/routage\">Routing</a> and <a href=\"/chapitres/controleurs\">Controller &amp; Actions</a> for the route conventions and the <code>x-bwf-models</code> schema list.</p>"}},
 
     Book.Section{"feed", "4. Building the Article Feed", Html.Trusted{
       "<p>The feed at <code>GET /</code> shows ten articles per page. The query fetches an eleventh row to decide whether to show a next link. It reads one <code>Gen.ArticleSummary</code> per card and leaves the Markdown body in the database.</p>\n" ++
@@ -297,7 +295,7 @@ def journal() -> Book.Chapter:
       "        slug\n" ++
       "    \"\"\"\n" ++
       "    return redirect(url(\"/article/{slug}\"))</code></pre>\n" ++
-      "<p>Journal declares <code>x-bwf-error-page: true</code> on its shared 404 and 500 responses. If the article is missing or belongs to another author, the update returns no rows. The browser gets <code>not_found.bend</code> with the Journal layout. A JSON client gets <code>{\"statusCode\":404,\"message\":\"Not found\"}</code>. A database failure uses <code>error.bend</code> for HTML and a generic message for JSON.</p>\n"}},
+      "<p>Journal declares HTML, JSON and plain text for its shared 404 and 500 responses. If the article is missing or belongs to another author, the update returns no rows. The browser gets <code>not_found.bend</code> with the Journal layout. A JSON client gets <code>{\"statusCode\":404,\"message\":\"Not found\"}</code>. A database failure uses <code>error.bend</code> for HTML and a generic message for JSON.</p>\n"}},
 
     Book.Section{"live", "7. Comments, Markdown &amp; Live Auto Refresh", Html.Trusted{
       "<p>The article page (<code>GET /article/{slug}</code>) combines three BWF features: <code>Action.Task</code> for short-circuiting <code>404</code>/<code>500</code> outcomes, client-side Markdown rendering, and PostgreSQL-backed <strong>Auto Refresh</strong> so comments, edits, and favorite counts stream to open tabs without losing unsent form input.</p>\n" ++
@@ -370,7 +368,7 @@ def journal() -> Book.Chapter:
       "  \"favorited\": false\n" ++
       "}</code></pre>\n" ++
       "<h3>Exposing operations as MCP tools</h3>\n" ++
-      "<p>In <code>openapi.yaml</code>, the Journal marks <code>GET /article/{slug}</code>, <code>QUERY /articles</code> and <code>POST /articles</code> with <code>x-bwf-mcp: true</code>. The generated router exposes those three tools at <code>/mcp</code>.</p>\n" ++
+      "<p>In <code>mcp.bend</code>, Journal selects <code>GET /article/{slug}</code>, <code>QUERY /articles</code> and <code>POST /articles</code>. The generated router exposes those three tools at <code>/mcp</code>.</p>\n" ++
       "<p>Any MCP client can discover the Journal's tool schemas and call the exact same typed controllers—with the same schema validation and session rules as HTTP callers. Next: read <a href=\"/chapitres/architecture\">Architecture</a> for the full layer map, <a href=\"/chapitres/json\">JSON API &amp; MCP</a> for MCP transport details, or <a href=\"/chapitres/deploiement\">Deployment</a> to ship a standalone binary.</p>"}}
   ]}
 
@@ -497,7 +495,6 @@ def journal_fr() -> Book.Chapter:
       "      - {$ref: '#/components/parameters/slug'}\n" ++
       "    get:\n" ++
       "      operationId: article\n" ++
-      "      x-bwf-mcp: true\n" ++
       "      responses:\n" ++
       "        '200':\n" ++
       "          content:\n" ++
@@ -511,7 +508,6 @@ def journal_fr() -> Book.Chapter:
       "    post:\n" ++
       "      operationId: createArticle\n" ++
       "      security: [{Session: []}]\n" ++
-      "      x-bwf-mcp: true\n" ++
       "      requestBody: {$ref: '#/components/requestBodies/ArticleForm'}\n" ++
       "      responses:\n" ++
       "        '201':\n" ++
@@ -540,7 +536,7 @@ def journal_fr() -> Book.Chapter:
       "  <img src=\"/static/guide-journal/swagger.png\" alt=\"Interface Swagger UI sur /docs listant les routes OpenAPI 3.2 du Bwf Journal\" loading=\"lazy\" />\n" ++
       "  <figcaption>Swagger UI interactif servi sur <code>/docs</code> directement depuis <code>examples/canonical/openapi.yaml</code>.</figcaption>\n" ++
       "</figure>\n" ++
-      "<p>Voir <a href=\"/fr/chapitres/routage\">Routage</a> et <a href=\"/fr/chapitres/controleurs\">Contrôleurs et actions</a> pour la liste complète des extensions <code>x-bwf-*</code>.</p>"}},
+      "<p>Voir <a href=\"/fr/chapitres/routage\">Routage</a> et <a href=\"/fr/chapitres/controleurs\">Contrôleurs et actions</a> pour les conventions de routage et la liste de schémas <code>x-bwf-models</code>.</p>"}},
 
     Book.Section{"feed", "4. Construire le flux d’articles", Html.Trusted{
       "<p>Le fil de <code>GET /</code> affiche dix articles par page. La requête lit une onzième ligne pour savoir s’il faut afficher le lien vers la suite. Elle remplit un <code>Gen.ArticleSummary</code> par carte et laisse le corps Markdown dans la base.</p>\n" ++
@@ -668,7 +664,7 @@ def journal_fr() -> Book.Chapter:
       "        slug\n" ++
       "    \"\"\"\n" ++
       "    return redirect(url(\"/article/{slug}\"))</code></pre>\n" ++
-      "<p>Journal déclare <code>x-bwf-error-page: true</code> sur ses réponses 404 et 500 communes. Si l’article est absent ou appartient à un autre auteur, la mise à jour ne renvoie aucune ligne. Le navigateur reçoit <code>not_found.bend</code> dans le layout du Journal. Un client JSON reçoit <code>{\"statusCode\":404,\"message\":\"Not found\"}</code>. En cas de panne SQL, BWF utilise <code>error.bend</code> en HTML et un message générique en JSON.</p>\n"}},
+      "<p>Journal déclare les formats HTML, JSON et texte brut pour ses réponses 404 et 500 communes. Si l’article est absent ou appartient à un autre auteur, la mise à jour ne renvoie aucune ligne. Le navigateur reçoit <code>not_found.bend</code> dans le layout du Journal. Un client JSON reçoit <code>{\"statusCode\":404,\"message\":\"Not found\"}</code>. En cas de panne SQL, BWF utilise <code>error.bend</code> en HTML et un message générique en JSON.</p>\n"}},
 
     Book.Section{"live", "7. Commentaires, Markdown et Auto Refresh en direct", Html.Trusted{
       "<p>La page article (<code>GET /article/{slug}</code>) combine trois mécanismes BWF : <code>Action.Task</code> pour court-circuiter les erreurs <code>404</code>/<code>500</code>, le rendu Markdown dans le navigateur et <strong>Auto Refresh</strong> piloté par PostgreSQL pour synchroniser commentaires, éditions et favoris sans effacer un brouillon en cours de saisie.</p>\n" ++
@@ -741,6 +737,6 @@ def journal_fr() -> Book.Chapter:
       "  \"favorited\": false\n" ++
       "}</code></pre>\n" ++
       "<h3>Exposer des opérations en outils MCP</h3>\n" ++
-      "<p>Dans <code>openapi.yaml</code>, le Journal marque <code>GET /article/{slug}</code>, <code>QUERY /articles</code> et <code>POST /articles</code> avec <code>x-bwf-mcp: true</code>. Le routeur généré expose ces trois outils sur <code>/mcp</code>.</p>\n" ++
+      "<p>Dans <code>mcp.bend</code>, Journal sélectionne <code>GET /article/{slug}</code>, <code>QUERY /articles</code> et <code>POST /articles</code>. Le routeur généré expose ces trois outils sur <code>/mcp</code>.</p>\n" ++
       "<p>Tout client MCP découvre les schémas d’outils du Journal et exécute exactement les mêmes contrôleurs typés, avec les mêmes règles de validation et de session qu’en HTTP. Suite : lisez <a href=\"/fr/chapitres/architecture\">Architecture</a> pour la vue d’ensemble, <a href=\"/fr/chapitres/json\">API JSON et MCP</a> pour le transport MCP, ou <a href=\"/fr/chapitres/deploiement\">Déploiement</a> pour livrer un binaire autonome.</p>"}}
   ]}

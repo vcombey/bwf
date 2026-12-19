@@ -116,7 +116,6 @@ def views_en() -> Book.Chapter:
       "<p>Add these entries under <code>components.responses</code> and reference them from the operation. BWF checks the three media types and the JSON schema. These 404 and 500 responses accept no custom headers. A failed <code>DELETE</code> can return the local HTML page or the JSON error even when its success response is a 303 redirect.</p>\n" ++
       "<pre><code data-language=\"yaml\">'404':\n" ++
       "  description: Not Found\n" ++
-      "  x-bwf-error-page: true\n" ++
       "  content: &amp;ErrorContent\n" ++
       "    text/html:\n" ++
       "      schema: {type: string}\n" ++
@@ -131,7 +130,6 @@ def views_en() -> Book.Chapter:
       "      schema: {type: string}\n" ++
       "'500':\n" ++
       "  description: Internal Server Error\n" ++
-      "  x-bwf-error-page: true\n" ++
       "  content: *ErrorContent</code></pre>\n" ++
       "<h3>Requesting the local 404 from an action</h3>\n" ++
       "<p>For <code>operationId: home</code>, declare an exact 404 with only <code>text/html</code> and no response headers. The generated <code>Gen.Home404Page{}</code> selects the local view. Use <code>Gen.Home404{view}</code> to supply your own content. If the same 404 also offers JSON, use <code>Gen.Home404Page{Unit{}}</code> for HTML and provide the typed payload for JSON. Pass any declared headers as the last argument.</p>"}},
@@ -255,7 +253,6 @@ def views_fr() -> Book.Chapter:
       "<p>Placez ces entrées sous <code>components.responses</code> et référencez-les dans l’opération. BWF vérifie les trois types de contenu et le schéma JSON. Ces réponses 404 et 500 ne prennent aucun en-tête personnalisé. Un <code>DELETE</code> peut renvoyer la page HTML locale ou l’erreur JSON même si son succès est une redirection 303.</p>\n" ++
       "<pre><code data-language=\"yaml\">'404':\n" ++
       "  description: Not Found\n" ++
-      "  x-bwf-error-page: true\n" ++
       "  content: &amp;ErrorContent\n" ++
       "    text/html:\n" ++
       "      schema: {type: string}\n" ++
@@ -270,7 +267,6 @@ def views_fr() -> Book.Chapter:
       "      schema: {type: string}\n" ++
       "'500':\n" ++
       "  description: Internal Server Error\n" ++
-      "  x-bwf-error-page: true\n" ++
       "  content: *ErrorContent</code></pre>\n" ++
       "<h3>Demander la 404 locale depuis une action</h3>\n" ++
       "<p>Pour <code>operationId: home</code>, déclarez un statut 404 explicite avec uniquement <code>text/html</code> et sans en-têtes de réponse. Le constructeur généré <code>Gen.Home404Page{}</code> sélectionne la vue locale. Utilisez <code>Gen.Home404{view}</code> pour fournir votre propre contenu. Si la 404 propose aussi JSON, utilisez <code>Gen.Home404Page{Unit{}}</code> pour le HTML et fournissez la valeur typée pour JSON. Passez les éventuels en-têtes déclarés en dernier argument.</p>"}},
@@ -302,7 +298,7 @@ def forms_en() -> Book.Chapter:
       "      minLength: 1\n" ++
       "      maxLength: 64\n" ++
       "      not: {type: string, enum: [., ..]}\n" ++
-      "    Email: {type: string, format: email, pattern: '@', minLength: 1, maxLength: 254}\n" ++
+      "    Email: {type: string, format: email, minLength: 1, maxLength: 254}\n" ++
       "    NewPassword:\n" ++
       "      type: string\n" ++
       "      format: password\n" ++
@@ -324,6 +320,7 @@ def forms_en() -> Book.Chapter:
       "  content:\n" ++
       "    application/x-www-form-urlencoded:\n" ++
       "      schema: {$ref: '#/components/schemas/Registration'}</code></pre>\n" ++
+      "<p>BWF checks <code>format: email</code> automatically. The typed form checks the trimmed address and keeps the original input for redisplay. The other checked string formats are <code>uuid</code>, <code>ipv4</code>, <code>date</code>, <code>time</code> and <code>date-time</code>.</p>\n" ++
       "<p>Journal reuses <code>AccountUsername</code>, <code>Email</code> and <code>NewPassword</code> in <code>SettingsForm</code>. Only registration requires a password. In a URL-encoded form, omitting an optional <code>format: password</code> field or sending it once with an empty value gives <code>None{}</code>. Journal keeps the current password. A valid replacement gives <code>Some{secret}</code>. JSON checks an empty string against the schema.</p>\n" ++
       "<p>A scalar accepts one value. An array uses repeated names and preserves order. With <code>additionalProperties: false</code>, BWF checks unknown names too.</p>"}},
     Book.Section{"markup", "Inspect generated controls", Html.Trusted{
@@ -379,7 +376,7 @@ def forms_fr() -> Book.Chapter:
       "      minLength: 1\n" ++
       "      maxLength: 64\n" ++
       "      not: {type: string, enum: [., ..]}\n" ++
-      "    Email: {type: string, format: email, pattern: '@', minLength: 1, maxLength: 254}\n" ++
+      "    Email: {type: string, format: email, minLength: 1, maxLength: 254}\n" ++
       "    NewPassword:\n" ++
       "      type: string\n" ++
       "      format: password\n" ++
@@ -401,6 +398,7 @@ def forms_fr() -> Book.Chapter:
       "  content:\n" ++
       "    application/x-www-form-urlencoded:\n" ++
       "      schema: {$ref: '#/components/schemas/Registration'}</code></pre>\n" ++
+      "<p>BWF vérifie automatiquement <code>format: email</code>. Le formulaire typé vérifie l’adresse sans les espaces qui l’entourent et conserve la saisie originale pour le réaffichage. Les autres formats de chaîne vérifiés sont <code>uuid</code>, <code>ipv4</code>, <code>date</code>, <code>time</code> et <code>date-time</code>.</p>\n" ++
       "<p>Journal réutilise <code>AccountUsername</code>, <code>Email</code> et <code>NewPassword</code> dans <code>SettingsForm</code>. Seule l’inscription exige le mot de passe. Dans un formulaire URL-encodé, un champ facultatif de format <code>password</code> absent ou envoyé une seule fois à vide donne <code>None{}</code>. Journal conserve alors le mot de passe actuel. Une nouvelle valeur valide donne <code>Some{secret}</code>. En JSON, le schéma s’applique aussi à la chaîne vide.</p>\n" ++
       "<p>Un scalaire accepte une seule valeur. Un tableau accepte plusieurs occurrences du même nom et conserve leur ordre. Avec <code>additionalProperties: false</code>, BWF vérifie aussi les noms inconnus.</p>"}},
     Book.Section{"markup", "Inspecter les contrôles générés", Html.Trusted{

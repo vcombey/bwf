@@ -95,7 +95,21 @@ Pour `DELETE /article/{slug}`, les deux succès sont sans corps. Lorsque le cont
 
 ## Exposer une opération en MCP
 
-Ajoute `x-bwf-mcp: true` à une opération OpenAPI qui déclare un succès JSON. Le routeur généré monte `/mcp` et utilise la même action pour HTTP et MCP. Configure le client MCP avec l’URL de ton application suivie de `/mcp`. Le serveur utilise Streamable HTTP et la révision `2025-06-18`.
+Créez `mcp.bend` à côté de `openapi.yaml`. Dans Journal, ce fichier sélectionne trois opérations.
+
+```bend
+import Base
+import ./Gen/Types.bend as Gen
+
+def tools() -> List<&2, Gen.McpTool>:
+  [
+    Gen.McpArticle{},
+    Gen.McpSearchArticles{},
+    Gen.McpCreateArticle{}
+  ]
+```
+
+Le routeur généré monte `POST /mcp` uniquement si ce fichier existe. Seuls les outils renvoyés par `tools()` peuvent être listés ou appelés. Chaque constructeur correspond à une opération compatible dont le succès final peut être envoyé en JSON. Un aperçu de validation ne suffit pas. Si l’opération disparaît ou devient incompatible, `bwf check` signale le constructeur inconnu. HTTP et MCP partagent le contrôleur, la session et les contrôles CSRF.
 
 Le nom de l’outil reprend l’`operationId`. Sa description reprend `summary`, puis `description` si le résumé est vide. Les paramètres de chemin, de query et d’en-tête sont au premier niveau des arguments. Le corps JSON ou les champs du formulaire se placent dans `body`. `bwf check` indique si deux arguments ont le même nom ou si l’opération utilise un format que Bwf ne sait pas exposer.
 
@@ -146,12 +160,11 @@ Le Journal définit une [404](../examples/canonical/routes/not_found.bend) avec 
 
 Pour une URL inconnue, Bwf cherche `not_found.bend` dans le dossier reconnu le plus proche puis remonte vers la racine. La vue hérite des layouts de son dossier. Si un layout échoue, la recherche de `error.bend` commence au dossier parent pour éviter de relancer le layout en échec. Bwf dispose de ses propres pages de secours. [ADR sur les layouts](adr/0019-layouts-et-pages-erreur-par-dossier.md)
 
-Dans Journal, les réponses 404 et 500 utilisent `x-bwf-error-page: true`. Déclarez les trois formats sur une réponse exacte sans en-têtes personnalisés. Le générateur vérifie le contenu à la compilation. Le format de l’erreur dépend de `Accept` même si le succès est une redirection. Par exemple, une suppression sans ligne correspondante produit la page `not_found.bend` en HTML ou `{"statusCode":404,"message":"Not found"}` en JSON.
+Dans Journal, BWF reconnaît les réponses 404 et 500 communes à partir de leur contenu. Déclarez les trois formats sur une réponse exacte sans en-têtes personnalisés. Le générateur vérifie le contenu à la compilation. Le format de l’erreur dépend de `Accept` même si le succès est une redirection. Par exemple, une suppression sans ligne correspondante produit la page `not_found.bend` en HTML ou `{"statusCode":404,"message":"Not found"}` en JSON.
 
 ```yaml
 '404':
   description: Not Found
-  x-bwf-error-page: true
   content: &ErrorContent
     text/html:
       schema: {type: string}
@@ -166,7 +179,6 @@ Dans Journal, les réponses 404 et 500 utilisent `x-bwf-error-page: true`. Décl
       schema: {type: string}
 '500':
   description: Internal Server Error
-  x-bwf-error-page: true
   content: *ErrorContent
 ```
 
@@ -193,7 +205,7 @@ def headline(slug: Gen.ArticleSlug) -> Action.Task<Gen.ArticleResponse<Accept.Ht
 
 Ici, une ligne donne le titre, une absence arrête l’action avec sa 404 et un échec SQL avec sa 500. Dans un layout, renvoyez directement `Action.Task<ErrorPage.Error, Html.Html>`. La même lecture y donne un `Maybe` et une panne SQL interrompt le rendu avec `ErrorPage.Internal{}`.
 
-OpenAPI génère `attempt_<famille>` à partir d’une réponse `500` compatible. Il génère aussi `require_<famille>` si la réponse `404` est compatible ou absente du contrat. Ces fonctions prennent en charge les réponses exactes sans en-têtes déclarés, avec `x-bwf-error-page: true`, un corps `text/plain`, `text/html` ou vide.
+OpenAPI génère `attempt_<famille>` à partir d’une réponse `500` compatible. Il génère aussi `require_<famille>` si la réponse `404` est compatible ou absente du contrat. Ces fonctions prennent en charge les réponses exactes sans en-têtes déclarés, avec les trois formats d’erreur communs, un corps `text/plain`, `text/html` ou vide.
 
 - `attempt` extrait la valeur d’une requête réussie. `None{}` et `[]` restent des valeurs valides. Un échec SQL produit la réponse `500` déclarée. Bwf journalise la catégorie de l’erreur sans le message brut du pilote.
 - `require` extrait la ligne dont l’action a besoin. `None{}` produit la `404` déclarée ou, si le contrat ne déclare aucune `404`, la `500`. Une erreur SQL produit la `500`.

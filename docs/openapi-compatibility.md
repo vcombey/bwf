@@ -39,7 +39,7 @@ When migrating a controller, remove the HTMX flag from the operation and the ren
 
 ## HTTP QUERY
 
-In OpenAPI 3.2 use the `query` field on a path. In 3.0 and 3.1 put the operation under `x-oai-additionalOperations.QUERY`. Both declarations generate the same typed HTTP handler. With `x-bwf-mcp: true`, its JSON body is also available as the tool’s `arguments.body`. The Journal example exposes `searchArticles` at `QUERY /articles`. Creation still uses `POST /articles`.
+In OpenAPI 3.2 use the `query` field on a path. In 3.0 and 3.1 put the operation under `x-oai-additionalOperations.QUERY`. Both declarations generate the same typed HTTP handler. If selected in `mcp.bend`, the tool receives the JSON body under `arguments.body`. The Journal example exposes `searchArticles` at `QUERY /articles`. Creation still uses `POST /articles`.
 
 OpenAPI 3.2 also supports `additionalOperations` for custom HTTP methods. BWF preserves their case when routing. The schema and media-type limits below apply to all three versions. [OpenAPI 3.2 Path Item](https://spec.openapis.org/oas/v3.2.1.html#path-item-object) · [OpenAPI extension for earlier versions](https://spec.openapis.org/registry/extension/x-oai-additionalOperations)
 
@@ -51,7 +51,7 @@ OpenAPI 3.2 also supports `additionalOperations` for custom HTTP methods. BWF pr
 | Optional, nullable string | `Maybe<&2, Maybe<&2, String>>`. Omission, explicit null and a string remain distinct. |
 | Signed, 64-bit or unbounded integer | A nominal type containing a checked decimal string. Checking the sign, digits and bounds uses no floating point. A bounded unsigned 32-bit domain retains the existing U32 representation. |
 | JSON number | A nominal type wrapping a checked JSON number lexeme, including signed fractions and exponents. |
-| String formats such as uri, email and date-time | Annotations by default. Supported formats can opt into checked strings with `x-bwf-validate-format: true`. |
+| String formats | BWF checks UUIDs, IPv4 addresses, emails, dates, times and timestamps. Other supported formats such as `uri` remain annotations. |
 | An object of arbitrary keys | A list of key/value pairs. A schema in `additionalProperties` determines the value type. Without a value restriction, values retain their JSON representation. Decoders and generated map constructors reject duplicate properties. Use `make_Dictionary(rows)` for a map named Dictionary. |
 | A record with named properties | Required fields and optional fields become Bend fields. With `additionalProperties: false`, decoding rejects unknown keys. Open records with unrestricted extra fields project onto the declared fields. A typed catch-all instead keeps the declared fields and checked extra pairs. |
 | Alternatives with distinct JSON kinds | Generated variants for supported `oneOf`, `anyOf` and type lists. A union of string and integer distinguishes `"42"` from `42`. A nullable pair uses `Maybe`. |
@@ -66,12 +66,11 @@ OpenAPI 3.2 also supports `additionalOperations` for custom HTTP methods. BWF pr
 
 ## Opt-in checks
 
-Use `x-bwf-validate-format: true` next to a string schema's `format` to
-apply the same predicate to literals and decoded values. BWF supports
-`uuid` (8-4-4-4-12 hex), `ipv4`, `email` (ASCII dot-atom and domain labels),
+BWF applies the same checks to literals and decoded values for `uuid`
+(8-4-4-4-12 hex), `ipv4`, `email` (ASCII dot-atom and domain labels),
 `date`, `time` and `date-time`. Times require seconds and a UTC designator
 or numeric offset. Leap seconds and quoted email local parts are outside
-this subset. BWF rejects unsupported asserted formats at generation time.
+this subset. Remove redundant patterns that only test for an at sign.
 
 BWF infers format-specific success constructors when an operation offers
 separate HTML and JSON outcomes. A single media type on a 2xx response

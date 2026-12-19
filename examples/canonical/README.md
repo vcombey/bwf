@@ -65,7 +65,7 @@ document. To customize one section, add these files in its route folder.
 
 The [delete action](routes/article/_slug/delete.bend) uses `do Action.Task:`.
 A missing row stops the action with 404 and a database failure returns 500.
-The shared responses in [openapi.yaml](openapi.yaml) set `x-bwf-error-page: true`.
+The shared responses in [openapi.yaml](openapi.yaml) declare HTML, plain text and a JSON object with the two required error fields.
 The `Accept` header selects the local HTML view, JSON with `statusCode` and
 `message`, or plain text. Only a successful deletion reaches `redirect(url("/"))`.
 

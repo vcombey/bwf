@@ -219,28 +219,19 @@ def json_api_en() -> Book.Chapter:
       "<p>Journal declares <code>application/json</code> for 201 and a redirect with <code>Location</code> for 303. BWF infers which constructor each branch can use. The compiler rejects <code>Gen.CreateArticle201</code> in the HTML branch and <code>Gen.CreateArticle303</code> in the JSON branch.</p>"}},
     Book.Section{"swagger", "Publishing the OpenAPI Document & Swagger UI", Html.Trusted{
       "<p>Your compiled contract is available at runtime as <code>Gen.document_json()</code>, so published docs can never drift from the running binary. BWF also ships <code>SwaggerUi</code> to render interactive documentation directly from that contract.</p>"}},
-    Book.Section{"mcp", "Exposing Operations as MCP Tools (x-bwf-mcp)", Html.Trusted{
-      "<p>Add <code>x-bwf-mcp: true</code> to any OpenAPI operation that declares a JSON success response:</p>\n" ++
-      "<pre><code data-language=\"yaml\">components:\n" ++
-      "  securitySchemes:\n" ++
-      "    Session: {type: apiKey, in: cookie, name: bwf_session}\n" ++
-      "paths:\n" ++
-      "  /articles:\n" ++
-      "    post:\n" ++
-      "      operationId: createArticle\n" ++
-      "      summary: Publish a new article\n" ++
-      "      security: [{Session: []}]\n" ++
-      "      x-bwf-mcp: true</code></pre>\n" ++
-      "<p>With <code>x-bwf-mcp: true</code> on at least one operation, the generated router mounts <code>/mcp</code> before the HTTP routes. In <code>main.bend</code>, import <code>./Gen/Routes.bend as GenRoutes</code> and call the same entry point for both.</p>\n" ++
+    Book.Section{"mcp", "Selecting MCP tools", Html.Trusted{
+      "<p>Create <code>mcp.bend</code> next to <code>openapi.yaml</code>. Journal exposes three tools.</p>\n" ++
+      "<pre><code data-language=\"bend\">import Base\nimport ./Gen/Types.bend as Gen\n\ndef tools() -&gt; List&lt;&amp;2, Gen.McpTool&gt;:\n  [\n    Gen.McpArticle{},\n    Gen.McpSearchArticles{},\n    Gen.McpCreateArticle{}\n  ]</code></pre>\n" ++
+      "<p>The generated router mounts <code>POST /mcp</code> only when the file exists. Only the tools returned by <code>tools()</code> can be listed or called. A JSON success response makes an operation eligible. A validation preview alone does not qualify.</p>\n" ++
       "<pre><code data-language=\"bend\">GenRoutes.dispatch(config, request)</code></pre>\n" ++
-      "<p>(If you assemble an OpenAPI router manually without <code>import Gen/Routes.bend</code>, prepend <code>Gen.mount_mcp(~handler) &lt;&gt; Gen.mount(~handler)</code>.)</p>\n" ++
+      "<p>(If you assemble an OpenAPI router manually without <code>import Gen/Routes.bend</code>, prepend <code>Gen.mount_mcp(~handler, [Gen.McpCreateArticle{}]) &lt;&gt; Gen.mount(~handler)</code>.)</p>\n" ++
       "<ul>\n" ++
       "<li><strong>Endpoint &amp; protocol:</strong> Streamable HTTP at <code>/mcp</code> (revision <code>2025-06-18</code>).</li>\n" ++
       "<li><strong>Tool mapping:</strong> tool name = <code>operationId</code>; description = <code>summary</code> (falling back to <code>description</code>). Path, query, and header parameters sit at top level in tool arguments; request body lives under <code>arguments.body</code>.</li>\n" ++
       "<li><strong>Security:</strong> MCP calls enforce the exact same <code>security</code>, <code>Cookie</code> session, and <code>X-CSRF-Token</code> checks as HTTP requests, and reject requests carrying a browser <code>Origin</code> header.</li>\n" ++
       "</ul>"}},
     Book.Section{"troubleshooting", "Troubleshooting", Html.Trusted{
-      "<h3><code>bwf check</code> rejects an operation marked <code>x-bwf-mcp: true</code></h3>\n" ++
+      "<h3><code>bwf check</code> reports a missing <code>Gen.McpTool</code> constructor</h3>\n" ++
       "<p>MCP tools require a JSON success response and non-colliding parameter names (e.g. a path parameter and a query parameter cannot share the same name, nor conflict with <code>body</code>).</p>\n" ++
       "<h3>Unsupported OpenAPI constructs</h3>\n" ++
       "<p>External remote <code>$ref</code> URLs, multipart file uploads, recursive schema cycles, and ambiguous untagged <code>oneOf</code>/<code>anyOf</code> object unions are rejected at build time. Use a tagged discriminator field or explicit local schemas.</p>"}}
@@ -282,28 +273,19 @@ def json_api_fr() -> Book.Chapter:
       "<p>Journal déclare <code>application/json</code> pour le statut 201 et une redirection avec <code>Location</code> pour le statut 303. BWF en déduit les constructeurs autorisés. Le compilateur refuse <code>Gen.CreateArticle201</code> dans la branche HTML et <code>Gen.CreateArticle303</code> dans la branche JSON.</p>"}},
     Book.Section{"swagger", "Publier le contrat OpenAPI et Swagger UI", Html.Trusted{
       "<p>Le contrat compilé reste accessible à l’exécution via <code>Gen.document_json()</code>, garantissant que la documentation publiée ne diverge jamais du binaire. BWF inclut aussi <code>SwaggerUi</code> pour afficher la documentation interactive directement depuis ce contrat.</p>"}},
-    Book.Section{"mcp", "Exposer des opérations en outils MCP (x-bwf-mcp)", Html.Trusted{
-      "<p>Ajoutez <code>x-bwf-mcp: true</code> à toute opération OpenAPI déclarant un succès JSON :</p>\n" ++
-      "<pre><code data-language=\"yaml\">components:\n" ++
-      "  securitySchemes:\n" ++
-      "    Session: {type: apiKey, in: cookie, name: bwf_session}\n" ++
-      "paths:\n" ++
-      "  /articles:\n" ++
-      "    post:\n" ++
-      "      operationId: createArticle\n" ++
-      "      summary: Publier un nouvel article\n" ++
-      "      security: [{Session: []}]\n" ++
-      "      x-bwf-mcp: true</code></pre>\n" ++
-      "<p>Si au moins une opération porte <code>x-bwf-mcp: true</code>, le routeur généré monte <code>/mcp</code> avant les routes HTTP. Dans <code>main.bend</code>, importez <code>./Gen/Routes.bend as GenRoutes</code> et utilisez le même point d’entrée pour les deux.</p>\n" ++
+    Book.Section{"mcp", "Sélectionner les outils MCP", Html.Trusted{
+      "<p>Créez <code>mcp.bend</code> à côté de <code>openapi.yaml</code>. Journal expose trois outils.</p>\n" ++
+      "<pre><code data-language=\"bend\">import Base\nimport ./Gen/Types.bend as Gen\n\ndef tools() -&gt; List&lt;&amp;2, Gen.McpTool&gt;:\n  [\n    Gen.McpArticle{},\n    Gen.McpSearchArticles{},\n    Gen.McpCreateArticle{}\n  ]</code></pre>\n" ++
+      "<p>Le routeur généré monte <code>POST /mcp</code> uniquement si le fichier existe. Seuls les outils renvoyés par <code>tools()</code> peuvent être listés ou appelés. Une opération doit déclarer un succès final en JSON. Un aperçu de validation seul ne suffit pas.</p>\n" ++
       "<pre><code data-language=\"bend\">GenRoutes.dispatch(config, request)</code></pre>\n" ++
-      "<p>(Si vous assemblez un routeur OpenAPI manuellement sans <code>import Gen/Routes.bend</code>, utilisez <code>Gen.mount_mcp(~handler) &lt;&gt; Gen.mount(~handler)</code>.)</p>\n" ++
+      "<p>(Si vous assemblez un routeur OpenAPI manuellement sans <code>import Gen/Routes.bend</code>, utilisez <code>Gen.mount_mcp(~handler, [Gen.McpCreateArticle{}]) &lt;&gt; Gen.mount(~handler)</code>.)</p>\n" ++
       "<ul>\n" ++
       "<li><strong>Point d’entrée et protocole :</strong> Streamable HTTP sur <code>/mcp</code> (révision <code>2025-06-18</code>).</li>\n" ++
       "<li><strong>Correspondance :</strong> nom d’outil = <code>operationId</code> ; description = <code>summary</code> (ou <code>description</code>). Les paramètres de chemin, query et en-tête sont au premier niveau ; le corps de requête est sous <code>arguments.body</code>.</li>\n" ++
       "<li><strong>Sécurité :</strong> MCP applique exactement les mêmes contrôles <code>security</code>, <code>Cookie</code> et <code>X-CSRF-Token</code> que HTTP, et refuse toute requête portant un en-tête <code>Origin</code>.</li>\n" ++
       "</ul>"}},
     Book.Section{"troubleshooting", "Dépannage", Html.Trusted{
-      "<h3><code>bwf check</code> refuse une opération marquée <code>x-bwf-mcp: true</code></h3>\n" ++
+      "<h3><code>bwf check</code> signale un constructeur de <code>Gen.McpTool</code> introuvable</h3>\n" ++
       "<p>Un outil MCP exige un succès JSON et des noms de paramètres distincts (pas de collision entre chemin, query et <code>body</code>).</p>\n" ++
       "<h3>Constructions OpenAPI non prises en charge</h3>\n" ++
       "<p>Les <code>$ref</code> distants, l’upload multipart, les cycles récursifs et les unions d’objets non discriminées sont refusés à la compilation. Utilisez un champ discriminant explicite et des schémas locaux.</p>"}}
