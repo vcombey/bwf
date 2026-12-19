@@ -1,0 +1,33 @@
+scripts/Driver/Tests.bend
+  s_a25b367fce6d4a::t_e98c671124fd86 65,109-110
+scripts/OpenApi/Imports.bend
+  s_a25b367fce6d4a::t_fb3948586b6681 13
+scripts/OpenApiCode/Bindings.bend
+  s_a25b367fce6d4a::t_3f2f05f8ea0aca 81-91,96,146
+scripts/OpenApiCode/Module.bend
+  s_a25b367fce6d4a::t_15601a162b8fe2 19,79,95,120,162-165,182,206
+tests/Postgres.bend
+  s_a25b367fce6d4a::t_b852e55df8b0cb 19
+tests/Visitor.bend
+  s_a25b367fce6d4a::t_ac52c1baad1db1 1-47
+tests/fixtures/visitor.openapi.yaml
+  s_a25b367fce6d4a::t_87b9622688b80b 1-12
+tests/openapi_security.py
+  s_a25b367fce6d4a::t_fb3a1ec6feb287 103-111
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "732e82162244ea879e4620b93beab1aef9fe98a5",
+  "prompts": {},
+  "sessions": {
+    "s_a25b367fce6d4a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28976-554e-7013-bbef-0ca1c48838c7",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "vcombey <vincent.combey@gmail.com>"
+    }
+  }
+}
