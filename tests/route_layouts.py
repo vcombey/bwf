@@ -84,7 +84,6 @@ def error() -> Html.Html:
     parameters: *memberParameters
     get:
       operationId: member
-      x-bwf-access: public
       responses:
         '200':
           description: Member

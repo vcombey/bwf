@@ -280,7 +280,7 @@ The imported module exposes `route_updateArticle()` for the Bwf router and typed
 
 The compiler resolves local JSON Pointers and generates URL builders for whole-segment captures, scalar query parameters, repeated form-style query keys and flat URL-encoded forms. The supported refinements include integer bounds, string length, string enums, exclusions and the slug pattern in the example. URL templates target literal form methods and internal anchor hrefs. Closed-form field checks cover visible controls and directly called HTML field components. The body decoder also checks submitted fields at runtime.
 
-Responses are Bend variants keyed by HTTP status and media type. Supported outputs include HTML, text, empty replies, typed 303 redirects to GET operations and JSON. JSON inputs and outputs share component types. A contract can opt into a common reply type for operations with identical responses using `x-bwf-response-type`. For nullability, numbers, dictionaries, unions, format semantics and measured coverage, see [OpenAPI compatibility](openapi-compatibility.md).
+Responses are Bend variants keyed by HTTP status and media type. Supported outputs include HTML, text, empty replies, typed 303 redirects to GET operations and JSON. JSON inputs and outputs share component types. Each operation gets its own response type from `operationId`. For example, `home` generates `Gen.HomeResponse`. Sharing response definitions does not make the types interchangeable. For nullability, numbers, dictionaries, unions, format semantics and measured coverage, see [OpenAPI compatibility](openapi-compatibility.md).
 
 Import `./Gen/Routes.bend as GenRoutes` in your entry point to pass `GenRoutes.endpoints()` to `Router.dispatch`. In Journal, pass `GenRoutes.endpoints(locale)` because the [registration view](../examples/canonical/routes/register/get.bend) uses `GenMessages.Locale`. The [entry point](../examples/canonical/main.bend) resolves it once with `I18n.for_request`. Each OpenAPI path and HTTP verb maps to a `.bend` file under `routes/` (one verb per file, using `_param` for path captures, such as `routes/articles/post.bend` or `routes/article/_slug/get.bend`). Its `action` function receives the access context, captures, query record, and body specified by the operation, and any `.bend` file can embed inline HTML directly. `bwf check` rejects missing or orphan verb files under `routes/`. For manual assembly, pass an exhaustive `handler(op: Gen.Operation) -> Gen.Handler(op)` to `Gen.mount(~handler)`. See the [controller walkthrough](controller.md).
 
@@ -298,8 +298,8 @@ tests/run-bend OpenApiTests handlers
 ## Serve Swagger UI
 
 1. Add a GET operation with a `200` HTML response to your OpenAPI file.
-   Choose its path and set `x-bwf-access` to `public` for unauthenticated access
-   or `signed-in` to require a session with a signed-in user.
+   Use `security: []` for public access or `security: [{Session: []}]` to require
+   a signed-in user. [Define the session cookie](openapi-compatibility.md#session-authentication) once under `components.securitySchemes`.
 2. In your action, import `SwaggerUi` and return
    `SwaggerUi.view(Gen.document_json())` as the body of the operation's HTML
    response. To enable **Try it out** for specific HTTP methods, use
@@ -312,7 +312,7 @@ The Swagger view supplies its own `<html>` root, and Bwf renders it directly
 through the same router as your other pages. It loads its JavaScript and CSS
 from the same origin and embeds the full contract in the HTML response. To
 serve the raw JSON too, declare a separate GET operation that returns
-`Gen.document_json()` as `application/json` and set its `x-bwf-access` policy.
+`Gen.document_json()` as `application/json` and set its OpenAPI `security` policy.
 
 [Journal contract](../examples/canonical/openapi.yaml) ·
 [Journal entry point](../examples/canonical/main.bend)
@@ -324,10 +324,10 @@ Declare `text/html` and `application/json` under the same status in
 the JSON value. Bwf passes the negotiated format to your action after its
 context. Import `Accept` and match on `Accept.Html{}` or `Accept.Json{}`.
 The return type takes the format as a parameter, for example
-`IO(Gen.ArticlePageResponse<format>)`.
+`IO(Gen.ArticleResponse<format>)`.
 
 Return the status constructor with the body for the selected format. In the
-Journal, `Gen.ArticlePage200` takes the HTML view in the HTML branch and an
+Journal, `Gen.Article200` takes the HTML view in the HTML branch and an
 `Gen.ArticleDetails` in the JSON branch. Put the title and other page metadata in
 the view’s `<head>`. You can do work specific to a format inside its branch.
 The Journal loads comments for HTML.

@@ -86,14 +86,13 @@ Never write any of the following:
   /healthz:
     get:
       operationId: health
-      x-bwf-access: public
-      x-bwf-response-type: Health
+      security: []
       responses:
         '200':
           description: Server ready
           content: {text/plain: {schema: {type: string}}}</code></pre>
 <ul>
   <li><code>operationId: health</code> generates <code>Api.OnHealth{}</code>, <code>Api.url_health()</code>, and <code>Api.HealthResponse</code>.</li>
-  <li><code>x-bwf-access: public</code> passes <code>Controller.Config</code> to the action without requiring a session or database.</li>
+  <li><code>security: []</code> allows anonymous access. Use <code>Controller.Config</code> to skip session loading.</li>
 </ul>
 ```

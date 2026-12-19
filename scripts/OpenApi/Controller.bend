@@ -10,6 +10,7 @@ import ../Tooling/Paths.bend as Paths
 import ../Tooling/SourceText.bend as SourceText
 import ../Tooling/Syntax.bend as Lex
 import ../../libs/http/Text.bend as Text
+import ../../libs/json/Json.bend as Json
 
 def lookup(items: List<&2,D.Function>, +key: String) -> Maybe<&2,D.Function>:
   match items:
@@ -269,24 +270,40 @@ def representation(params: List<&2,Text.Field>, source: String) -> Bool:
     case _ <> Text.Field{_,kind} <> _: representation_type(Text.split_first(kind,'.'),source)
     case _: False{}
 
-def requests_format(fn: Maybe<&2,D.Function>, source: String) -> Bool:
+def context_type(parts: String & String, source: String) -> String:
+  (alias,+name) = parts
+  +module = lookup_import(String.lines(source),alias)
+  Lex.select(String,String.starts_with(module,"bend-web-framework@"),_ =>
+    Lex.select(String,String.ends_with(module,"/Controller.bend") && List.contains(~String,~String.eq,["Config","Context","SignedIn"],name),
+      _ => "Controller." ++ name,
+      _ => Text.choose(String,String.ends_with(module,"/Contract.bend") && String.eq(name,"Visitor"),"Contract.Visitor","")),
+    _ => "")
+
+def dispatch_params(+params: List<&2,Text.Field>, +source: String) -> Json.Json:
+  match params:
+    case Text.Field{_,kind} <> _:
+      Json.Obj{[("context",Json.Str{context_type(Text.split_first(kind,'.'),source)}),
+        ("format",Json.Boolean{representation(params,source)})]}
+    case _: Json.Obj{[]}
+
+def dispatch_action(fn: Maybe<&2,D.Function>, source: String) -> Json.Json:
   match fn:
     case Some{D.Function{_,_,_,_,+params}}:
-      representation(List.drop(&2,Text.Field,params,Text.choose(Nat,localized(params),1n,0n)),source)
-    case None{}: False{}
+      dispatch_params(List.drop(&2,Text.Field,params,Text.choose(Nat,localized(params),1n,0n)),source)
+    case None{}: Json.Obj{[]}
 
-def wants_format(+source: String) -> Bool:
-  Lex.select(Bool,String.contains(source,".Representation"),_ =>
-    requests_format(lookup(declarations(source),"action"),source),_ => False{})
+def dispatch(+source: String) -> Json.Json:
+  Lex.select(Json.Json,String.contains(source,"action"),_ =>
+    dispatch_action(lookup(declarations(source),"action"),source),_ => Json.Obj{[]})
 
-def action_format(+path: String) -> IO(Bool):
-  do IO<Bool>:
+def action_dispatch(+path: String) -> IO(Json.Json):
+  do IO<Json.Json>:
     exists : Bool <- Host.is_file(path)
-    Lex.select(IO(Bool),exists,_ =>
-      do IO<Bool>:
-        +source : String <- SourceText.read(path,"Invalid UTF-8 in " ++ path)
-        return wants_format(source),
-      _ => do IO<Bool>: return False{})
+    Lex.select(IO(Json.Json),exists,_ =>
+      do IO<Json.Json>:
+        source : String <- SourceText.read(path,"Invalid UTF-8 in " ++ path)
+        return dispatch(source),
+      _ => do IO<Json.Json>: return Json.Obj{[]})
 
 def qualified(parts: String & String, source: String, path: String, dir: String, +op: String) -> Link:
   (+alias,+name) = parts

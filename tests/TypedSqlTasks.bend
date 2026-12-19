@@ -34,34 +34,34 @@ def verify_favorite(found: Api.FavoriteResponse, missing: Api.FavoriteResponse) 
       IO.print("PASS TypedSQL requires optional rows in an action and preserves nullable columns")
     case _ _: IO.die(Unit, 1, "Unexpected SQL action result")
 
-def publication(+slug: String) -> IO(Api.ArticlePublicationResponse):
-  -R = Api.ArticlePublicationResponse
+def publication(+slug: String) -> IO(Api.PublishResponse):
+  -R = Api.PublishResponse
   Action.run(R, do Action.Task<R, R>:
     article <- sql as Api.PublishedArticle """
       SELECT COALESCE(${slug}::text, '') AS slug WHERE ${slug} <> 'missing' LIMIT 1
     """
-    return Api.ArticlePublication201{article})
+    return Api.Publish201{article})
 
-def verify_publication(found: Api.ArticlePublicationResponse, missing: Api.ArticlePublicationResponse, invalid: Api.ArticlePublicationResponse) -> IO(Unit):
+def verify_publication(found: Api.PublishResponse, missing: Api.PublishResponse, invalid: Api.PublishResponse) -> IO(Unit):
   match found missing invalid:
-    case Api.ArticlePublication201{_} Api.ArticlePublication500{} Api.ArticlePublication500{}:
+    case Api.Publish201{_} Api.Publish500{} Api.Publish500{}:
       IO.print("PASS TypedSQL returns 500 for a missing required row without a 404 or an invalid projected slug")
     case _ _ _: IO.die(Unit, 1, "Unexpected publication result")
 
-def article(format: Accept.Representation, number: String) -> IO(Api.ArticlePageResponse<format>):
-  Action.run(Api.ArticlePageResponse<format>, do Action.Task<
-    Api.ArticlePageResponse<format>, Api.ArticlePageResponse<format>>:
+def article(format: Accept.Representation, number: String) -> IO(Api.ArticleResponse<format>):
+  Action.run(Api.ArticleResponse<format>, do Action.Task<
+    Api.ArticleResponse<format>, Api.ArticleResponse<format>>:
     rows <- sql """SELECT username FROM users ORDER BY username"""
     profile <- sql as Api.AccountSettings """
       SELECT 'image'::text AS image, 'email'::text AS email,
              'bio'::text AS bio, 'username'::text AS username
       WHERE ${number}::text::int = 1 LIMIT 1
     """
-    return Api.ArticlePageUnchanged{})
+    return Api.ArticleUnchanged{})
 
-def verify_article(missing: Api.ArticlePageResponse<Accept.Html{}>, failed: Api.ArticlePageResponse<Accept.Json{}>) -> IO(Unit):
+def verify_article(missing: Api.ArticleResponse<Accept.Html{}>, failed: Api.ArticleResponse<Accept.Json{}>) -> IO(Unit):
   match missing failed:
-    case Api.ArticlePage404{} Api.ArticlePage500{}:
+    case Api.Article404{} Api.Article500{}:
       IO.print("PASS indexed SQL actions distinguish missing records from database failures")
     case _ _: IO.die(Unit, 1, "Unexpected indexed SQL response")
 
@@ -70,12 +70,12 @@ def action_queries() -> IO(Sql.Outcome(Unit)):
     found : Api.FavoriteResponse <- favorite(True{})
     missing : Api.FavoriteResponse <- favorite(False{})
     verify_favorite(found, missing)
-    published : Api.ArticlePublicationResponse <- publication("ok")
-    absent_row : Api.ArticlePublicationResponse <- publication("missing")
-    invalid : Api.ArticlePublicationResponse <- publication("..")
+    published : Api.PublishResponse <- publication("ok")
+    absent_row : Api.PublishResponse <- publication("missing")
+    invalid : Api.PublishResponse <- publication("..")
     verify_publication(published, absent_row, invalid)
-    absent : Api.ArticlePageResponse<Accept.Html{}> <- article(Accept.Html{}, "0")
-    failure : Api.ArticlePageResponse<Accept.Json{}> <- article(Accept.Json{}, "invalid")
+    absent : Api.ArticleResponse<Accept.Html{}> <- article(Accept.Html{}, "0")
+    failure : Api.ArticleResponse<Accept.Json{}> <- article(Accept.Json{}, "invalid")
     verify_article(absent, failure)
     return Done{Unit{}}
 

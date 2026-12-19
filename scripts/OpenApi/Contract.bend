@@ -143,6 +143,6 @@ def compile(+doc: Json.Json, imports: Json.Json, document: String) -> S.Job<Json
     S.require(Bool.not(Paths.present(Doc.get(doc,"webhooks"))),"Unsupported webhooks")
     S.require(Types.object(paths),"Expected OpenAPI paths")
     S.put("form-document",doc)
-    Paths.paths(S.fields(paths),Doc.get(doc,"security"),[],String.starts_with(S.string(doc,"openapi"),"3.2."))
+    Paths.paths(S.fields(paths),[],String.starts_with(S.string(doc,"openapi"),"3.2."))
     export_models(Doc.get(doc,"x-bwf-models"))
     source(imports,document,info)

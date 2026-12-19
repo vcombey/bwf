@@ -36,7 +36,7 @@ def authentication_en() -> Book.Chapter:
       "    verify(context, Gen.encode_CredentialsPassword(password), user)</code></pre>\n" ++
       "<p>An unknown address and a wrong password both return <code>401</code>. Use <code>Action.require</code> here to override the default response for a missing row. A database error still returns <code>500</code>.</p>"}},
     Book.Section{"signin", "Signing In & Rotating the Session", Html.Trusted{
-      "<p>Login and registration routes must declare <code>x-bwf-access: session</code> so the form carries a valid CSRF token before authentication. Once credentials pass, return <code>Contract.SignIn</code> inside a <code>303</code> redirect response:</p>\n" ++
+      "<p>Use <code>Controller.Context</code> in login and registration actions so the form carries a valid CSRF token before authentication. Once credentials pass, return <code>Contract.SignIn</code> inside a <code>303</code> redirect response:</p>\n" ++
       "<pre><code data-language=\"bend\">def invalid_credentials() -&gt; Gen.LoginResponse:\n" ++
       "  Gen.Login401{\"Invalid credentials\"}\n" ++
       "\n" ++
@@ -47,7 +47,7 @@ def authentication_en() -> Book.Chapter:
       "      Gen.Login303{Contract.SignIn{context, user, url(\"/\")}}</code></pre>\n" ++
       "<p><code>Contract.SignIn</code> replaces the anonymous session row in <code>bwf_sessions</code> with a fresh token bound to <code>user</code>, rotates the CSRF token, sets the <code>Set-Cookie</code> header, and redirects the browser to the typed GET target.</p>"}},
     Book.Section{"signout", "Signing Out", Html.Trusted{
-      "<p>Declare logout as a <code>POST</code> operation (never <code>GET</code>, so links or prefetches cannot log users out) with <code>x-bwf-access: session</code> or <code>signed-in</code>, and return <code>Contract.SignOut</code>:</p>\n" ++
+      "<p>Declare logout as a <code>POST</code> operation (never <code>GET</code>, so links or prefetches cannot log users out) with <code>Controller.Context</code> or <code>Controller.SignedIn</code>, and return <code>Contract.SignOut</code>:</p>\n" ++
       "<pre><code data-language=\"bend\">Gen.Logout303{Contract.SignOut{context, url(\"/\")}}</code></pre>\n" ++
       "<p><code>Contract.SignOut</code> deletes the server-side session row from <code>bwf_sessions</code> and expires the browser cookie immediately.</p>"}},
     Book.Section{"troubleshooting", "Troubleshooting", Html.Trusted{
@@ -88,7 +88,7 @@ def authentication_fr() -> Book.Chapter:
       "    verify(context, Gen.encode_CredentialsPassword(password), user)</code></pre>\n" ++
       "<p>Une adresse inconnue et un mot de passe incorrect donnent tous deux une <code>401</code>. Ici, <code>Action.require</code> remplace la réponse par défaut quand la requête ne trouve aucune ligne. Une erreur de base de données donne toujours une <code>500</code>.</p>"}},
     Book.Section{"signin", "Connexion et rotation de session", Html.Trusted{
-      "<p>Les routes de connexion et d’inscription doivent déclarer <code>x-bwf-access: session</code> afin que le formulaire dispose d’un jeton CSRF avant l’authentification. Une fois les identifiants vérifiés, renvoyez <code>Contract.SignIn</code> dans une redirection <code>303</code> :</p>\n" ++
+      "<p>Utilisez <code>Controller.Context</code> dans les actions de connexion et d’inscription afin que le formulaire dispose d’un jeton CSRF avant l’authentification. Une fois les identifiants vérifiés, renvoyez <code>Contract.SignIn</code> dans une redirection <code>303</code> :</p>\n" ++
       "<pre><code data-language=\"bend\">def invalid_credentials() -&gt; Gen.LoginResponse:\n" ++
       "  Gen.Login401{\"Invalid credentials\"}\n" ++
       "\n" ++
@@ -99,7 +99,7 @@ def authentication_fr() -> Book.Chapter:
       "      Gen.Login303{Contract.SignIn{context, user, url(\"/\")}}</code></pre>\n" ++
       "<p><code>Contract.SignIn</code> remplace la ligne de session anonyme dans <code>bwf_sessions</code> par un nouveau jeton lié à <code>user</code>, fait tourner le jeton CSRF, envoie l’en-tête <code>Set-Cookie</code> et redirige vers la destination GET typée.</p>"}},
     Book.Section{"signout", "Déconnexion", Html.Trusted{
-      "<p>Déclarez la déconnexion en <code>POST</code> (jamais en <code>GET</code>, pour éviter qu’un lien ou un préchargement déconnecte l’utilisateur) avec <code>x-bwf-access: session</code> ou <code>signed-in</code>, puis renvoyez <code>Contract.SignOut</code> :</p>\n" ++
+      "<p>Déclarez la déconnexion en <code>POST</code> (jamais en <code>GET</code>, pour éviter qu’un lien ou un préchargement déconnecte l’utilisateur) avec <code>Controller.Context</code> ou <code>Controller.SignedIn</code>, puis renvoyez <code>Contract.SignOut</code> :</p>\n" ++
       "<pre><code data-language=\"bend\">Gen.Logout303{Contract.SignOut{context, url(\"/\")}}</code></pre>\n" ++
       "<p><code>Contract.SignOut</code> supprime la session serveur dans <code>bwf_sessions</code> et expire immédiatement le cookie navigateur.</p>"}},
     Book.Section{"troubleshooting", "Dépannage", Html.Trusted{
@@ -113,7 +113,7 @@ def authorization_en() -> Book.Chapter:
     Book.Section{"introduction", "Introduction & Design", Html.Trusted{
       "<p>BWF distinguishes two separate questions:</p>\n" ++
       "<ul>\n" ++
-      "<li><strong>Authentication (route boundary):</strong> declared with <code>x-bwf-access: signed-in</code> in <code>openapi.yaml</code>. The router verifies the session cookie and gives your action a typed <code>Controller.SignedIn</code> value.</li>\n" ++
+      "<li><strong>Authentication (route boundary):</strong> declared with <code>security: [{Session: []}]</code> in <code>openapi.yaml</code>. The router verifies the session cookie and gives your action a typed <code>Controller.SignedIn</code> value.</li>\n" ++
       "<li><strong>Authorization (resource policy):</strong> enforced explicitly by your action using the authenticated actor ID from <code>Controller.SignedIn</code>. Hiding an “Edit” button in HTML is only a UI convenience — the write action itself always enforces ownership.</li>\n" ++
       "</ul>"}},
     Book.Section{"actor", "Reading the Authenticated Actor", Html.Trusted{
@@ -122,12 +122,12 @@ def authorization_en() -> Book.Chapter:
       "<p>In Journal, <code>bwf_sessions.user_id</code> references <code>users.id</code>. Both <code>author</code> and <code>Controller.signed_in_user(context)</code> have type <code>Gen.UserId</code>. Pass the ID directly to TypedSQL.</p>"}},
     Book.Section{"sql-write", "Enforcing Ownership at the SQL Write Boundary", Html.Trusted{
       "<p>The same <code>DELETE</code> checks both the slug and the signed-in author. With no matching row, the action stops at 404. Adding <code>format: Accept.Representation</code> after the context tells BWF to check <code>Accept</code> before the write. If the client accepts neither HTML nor JSON, BWF returns 406 and keeps the article. A successful deletion redirects HTML clients to the feed and returns an empty 204 to JSON clients.</p>\n" ++
-      "<pre><code data-language=\"typedsql\">def deleted(format: Accept.Representation) -&gt; Gen.ArticleWriteResponse:\n" ++
+      "<pre><code data-language=\"typedsql\">def deleted(format: Accept.Representation) -&gt; Gen.DeleteArticleResponse:\n" ++
       "  match format:\n" ++
-      "    case Accept.Html{}: Gen.ArticleWrite303{Contract.To{url(\"/\")}}\n" ++
-      "    case Accept.Json{}: Gen.ArticleWrite204{}\n" ++
+      "    case Accept.Html{}: Gen.DeleteArticle303{Contract.To{url(\"/\")}}\n" ++
+      "    case Accept.Json{}: Gen.DeleteArticle204{}\n" ++
       "\n" ++
-      "def action(context: Controller.SignedIn, format: Accept.Representation, slug: Gen.ArticleSlug) -&gt; Action.Task&lt;Gen.ArticleWriteResponse&gt;:\n" ++
+      "def action(context: Controller.SignedIn, format: Accept.Representation, slug: Gen.ArticleSlug) -&gt; Action.Task&lt;Gen.DeleteArticleResponse&gt;:\n" ++
       "  Controller.SignedIn{_, author, _} = context\n" ++
       "  do Action.Task:\n" ++
       "    _ &lt;- sql \"\"\"\n" ++
@@ -151,7 +151,7 @@ def authorization_fr() -> Book.Chapter:
     Book.Section{"introduction", "Introduction et philosophie", Html.Trusted{
       "<p>BWF sépare clairement deux questions distinctes :</p>\n" ++
       "<ul>\n" ++
-      "<li><strong>Authentification (frontière HTTP) :</strong> déclarée via <code>x-bwf-access: signed-in</code> dans <code>openapi.yaml</code>. Le routeur vérifie le cookie de session et fournit un <code>Controller.SignedIn</code> typé à votre action.</li>\n" ++
+      "<li><strong>Authentification (frontière HTTP) :</strong> déclarée via <code>security: [{Session: []}]</code> dans <code>openapi.yaml</code>. Le routeur vérifie le cookie de session et fournit un <code>Controller.SignedIn</code> typé à votre action.</li>\n" ++
       "<li><strong>Autorisation (politique sur la ressource) :</strong> appliquée explicitement par votre action à partir de l’identifiant porté par <code>Controller.SignedIn</code>. Masquer un bouton « Modifier » dans une vue HTML n’est qu’une commodité d’interface : c’est toujours l’action d’écriture qui applique la règle.</li>\n" ++
       "</ul>"}},
     Book.Section{"actor", "Lire l’identité de l’acteur connecté", Html.Trusted{
@@ -160,12 +160,12 @@ def authorization_fr() -> Book.Chapter:
       "<p>Dans Journal, <code>bwf_sessions.user_id</code> référence <code>users.id</code>. La variable <code>author</code> et le résultat de <code>Controller.signed_in_user(context)</code> ont le type <code>Gen.UserId</code>. Passez cet identifiant directement à TypedSQL.</p>"}},
     Book.Section{"sql-write", "Appliquer les droits directement dans l’écriture SQL", Html.Trusted{
       "<p>Le <code>DELETE</code> vérifie le slug et l’auteur connecté dans la même requête. Si aucune ligne ne correspond, l’action s’arrête avec une 404. Ajoute <code>format: Accept.Representation</code> après le contexte pour que BWF vérifie <code>Accept</code> avant la suppression. Si le client refuse le HTML et le JSON, BWF renvoie 406 et conserve l’article. En cas de succès, les clients HTML sont redirigés vers l’accueil et les clients JSON reçoivent une réponse 204 vide.</p>\n" ++
-      "<pre><code data-language=\"typedsql\">def deleted(format: Accept.Representation) -&gt; Gen.ArticleWriteResponse:\n" ++
+      "<pre><code data-language=\"typedsql\">def deleted(format: Accept.Representation) -&gt; Gen.DeleteArticleResponse:\n" ++
       "  match format:\n" ++
-      "    case Accept.Html{}: Gen.ArticleWrite303{Contract.To{url(\"/\")}}\n" ++
-      "    case Accept.Json{}: Gen.ArticleWrite204{}\n" ++
+      "    case Accept.Html{}: Gen.DeleteArticle303{Contract.To{url(\"/\")}}\n" ++
+      "    case Accept.Json{}: Gen.DeleteArticle204{}\n" ++
       "\n" ++
-      "def action(context: Controller.SignedIn, format: Accept.Representation, slug: Gen.ArticleSlug) -&gt; Action.Task&lt;Gen.ArticleWriteResponse&gt;:\n" ++
+      "def action(context: Controller.SignedIn, format: Accept.Representation, slug: Gen.ArticleSlug) -&gt; Action.Task&lt;Gen.DeleteArticleResponse&gt;:\n" ++
       "  Controller.SignedIn{_, author, _} = context\n" ++
       "  do Action.Task:\n" ++
       "    _ &lt;- sql \"\"\"\n" ++
@@ -206,27 +206,30 @@ def json_api_en() -> Book.Chapter:
       "<ul>\n" ++
       "<li><strong>Omission vs <code>null</code>:</strong> optional nullable fields preserve the distinction between an omitted key (<code>{}</code>), explicit <code>null</code> (<code>{\"subtitle\": null}</code>), and a string value.</li>\n" ++
       "<li><strong>Exact numbers &amp; enums:</strong> decimal codecs preserve representation without floating-point drift; enum encoders emit original public labels.</li>\n" ++
-      "<li><strong>Response safety:</strong> each response constructor pairs a status code with its exact schema type (e.g. <code>Gen.ArticlePublication201{Gen.PublishedArticle{slug}}</code>).</li>\n" ++
+      "<li><strong>Response safety:</strong> each response constructor pairs a status code with its exact schema type (e.g. <code>Gen.CreateArticle201{Gen.PublishedArticle{slug}, Unit{}}</code>).</li>\n" ++
       "</ul>"}},
     Book.Section{"negotiation", "Content Negotiation (HTML + JSON on One Route)", Html.Trusted{
       "<p>An operation can declare both <code>text/html</code> and <code>application/json</code> responses on the same URL. BWF inspects the <code>Accept</code> header before calling your action, sets <code>Vary: Accept</code>, and passes <code>format: Accept.Representation</code>:</p>\n" ++
-      "<pre><code data-language=\"bend\">def created(format: Accept.Representation, article: Gen.PublishedArticle) -&gt; Gen.ArticlePublicationResponse:\n" ++
+      "<pre><code data-language=\"bend\">def created(format: Accept.Representation, article: Gen.PublishedArticle) -&gt; Gen.CreateArticleResponse&lt;format&gt;:\n" ++
       "  match format:\n" ++
-      "    case Accept.Json{}: Gen.ArticlePublication201{article}\n" ++
+      "    case Accept.Json{}: Gen.CreateArticle201{article, Unit{}}\n" ++
       "    case Accept.Html{}:\n" ++
       "      Gen.PublishedArticle{slug} = article\n" ++
-      "      Gen.ArticlePublication303{Contract.To{url(\"/article/{slug}\")}}</code></pre>\n" ++
+      "      Gen.CreateArticle303{Contract.To{url(\"/article/{slug}\")}, Unit{}}</code></pre>\n" ++
       "<p>Browsers receive HTML pages and 303 redirects; API clients sending <code>Accept: application/json</code> receive typed JSON.</p>"}},
     Book.Section{"swagger", "Publishing the OpenAPI Document & Swagger UI", Html.Trusted{
       "<p>Your compiled contract is available at runtime as <code>Gen.document_json()</code>, so published docs can never drift from the running binary. BWF also ships <code>SwaggerUi</code> to render interactive documentation directly from that contract.</p>"}},
     Book.Section{"mcp", "Exposing Operations as MCP Tools (x-bwf-mcp)", Html.Trusted{
       "<p>Add <code>x-bwf-mcp: true</code> to any OpenAPI operation that declares a JSON success response:</p>\n" ++
-      "<pre><code data-language=\"yaml\">paths:\n" ++
+      "<pre><code data-language=\"yaml\">components:\n" ++
+      "  securitySchemes:\n" ++
+      "    Session: {type: apiKey, in: cookie, name: bwf_session}\n" ++
+      "paths:\n" ++
       "  /articles:\n" ++
       "    post:\n" ++
       "      operationId: createArticle\n" ++
       "      summary: Publish a new article\n" ++
-      "      x-bwf-access: signed-in\n" ++
+      "      security: [{Session: []}]\n" ++
       "      x-bwf-mcp: true</code></pre>\n" ++
       "<p>With <code>x-bwf-mcp: true</code> on at least one operation, the generated router mounts <code>/mcp</code> before the HTTP routes. In <code>main.bend</code>, import <code>./Gen/Routes.bend as GenRoutes</code> and call the same entry point for both.</p>\n" ++
       "<pre><code data-language=\"bend\">GenRoutes.dispatch(config, request)</code></pre>\n" ++
@@ -234,7 +237,7 @@ def json_api_en() -> Book.Chapter:
       "<ul>\n" ++
       "<li><strong>Endpoint &amp; protocol:</strong> Streamable HTTP at <code>/mcp</code> (revision <code>2025-06-18</code>).</li>\n" ++
       "<li><strong>Tool mapping:</strong> tool name = <code>operationId</code>; description = <code>summary</code> (falling back to <code>description</code>). Path, query, and header parameters sit at top level in tool arguments; request body lives under <code>arguments.body</code>.</li>\n" ++
-      "<li><strong>Security:</strong> MCP calls enforce the exact same <code>x-bwf-access</code>, <code>Cookie</code> session, and <code>X-CSRF-Token</code> checks as HTTP requests, and reject requests carrying a browser <code>Origin</code> header.</li>\n" ++
+      "<li><strong>Security:</strong> MCP calls enforce the exact same <code>security</code>, <code>Cookie</code> session, and <code>X-CSRF-Token</code> checks as HTTP requests, and reject requests carrying a browser <code>Origin</code> header.</li>\n" ++
       "</ul>"}},
     Book.Section{"troubleshooting", "Troubleshooting", Html.Trusted{
       "<h3><code>bwf check</code> rejects an operation marked <code>x-bwf-mcp: true</code></h3>\n" ++
@@ -266,27 +269,30 @@ def json_api_fr() -> Book.Chapter:
       "<ul>\n" ++
       "<li><strong>Omission vs <code>null</code> :</strong> un champ facultatif nullable distingue la clé absente (<code>{}</code>), le <code>null</code> explicite (<code>{\"subtitle\": null}</code>) et une valeur présente.</li>\n" ++
       "<li><strong>Nombres exacts et enums :</strong> les décimaux conservent leur représentation exacte sans flottants ; les enums émettent leurs libellés publics d’origine.</li>\n" ++
-      "<li><strong>Sûreté des réponses :</strong> chaque constructeur de réponse lie le code HTTP au type exact du corps (ex. <code>Gen.ArticlePublication201{Gen.PublishedArticle{slug}}</code>).</li>\n" ++
+      "<li><strong>Sûreté des réponses :</strong> chaque constructeur de réponse lie le code HTTP au type exact du corps (ex. <code>Gen.CreateArticle201{Gen.PublishedArticle{slug}, Unit{}}</code>).</li>\n" ++
       "</ul>"}},
     Book.Section{"negotiation", "Négociation de contenu (HTML + JSON sur une route)", Html.Trusted{
       "<p>Une même opération peut déclarer <code>text/html</code> et <code>application/json</code>. BWF lit l’en-tête <code>Accept</code> avant d’appeler l’action, ajoute <code>Vary: Accept</code> et transmet <code>format: Accept.Representation</code> :</p>\n" ++
-      "<pre><code data-language=\"bend\">def created(format: Accept.Representation, article: Gen.PublishedArticle) -&gt; Gen.ArticlePublicationResponse:\n" ++
+      "<pre><code data-language=\"bend\">def created(format: Accept.Representation, article: Gen.PublishedArticle) -&gt; Gen.CreateArticleResponse&lt;format&gt;:\n" ++
       "  match format:\n" ++
-      "    case Accept.Json{}: Gen.ArticlePublication201{article}\n" ++
+      "    case Accept.Json{}: Gen.CreateArticle201{article, Unit{}}\n" ++
       "    case Accept.Html{}:\n" ++
       "      Gen.PublishedArticle{slug} = article\n" ++
-      "      Gen.ArticlePublication303{Contract.To{url(\"/article/{slug}\")}}</code></pre>\n" ++
+      "      Gen.CreateArticle303{Contract.To{url(\"/article/{slug}\")}, Unit{}}</code></pre>\n" ++
       "<p>Les navigateurs reçoivent des pages HTML et redirections 303 ; les clients API envoyant <code>Accept: application/json</code> reçoivent le JSON typé.</p>"}},
     Book.Section{"swagger", "Publier le contrat OpenAPI et Swagger UI", Html.Trusted{
       "<p>Le contrat compilé reste accessible à l’exécution via <code>Gen.document_json()</code>, garantissant que la documentation publiée ne diverge jamais du binaire. BWF inclut aussi <code>SwaggerUi</code> pour afficher la documentation interactive directement depuis ce contrat.</p>"}},
     Book.Section{"mcp", "Exposer des opérations en outils MCP (x-bwf-mcp)", Html.Trusted{
       "<p>Ajoutez <code>x-bwf-mcp: true</code> à toute opération OpenAPI déclarant un succès JSON :</p>\n" ++
-      "<pre><code data-language=\"yaml\">paths:\n" ++
+      "<pre><code data-language=\"yaml\">components:\n" ++
+      "  securitySchemes:\n" ++
+      "    Session: {type: apiKey, in: cookie, name: bwf_session}\n" ++
+      "paths:\n" ++
       "  /articles:\n" ++
       "    post:\n" ++
       "      operationId: createArticle\n" ++
       "      summary: Publier un nouvel article\n" ++
-      "      x-bwf-access: signed-in\n" ++
+      "      security: [{Session: []}]\n" ++
       "      x-bwf-mcp: true</code></pre>\n" ++
       "<p>Si au moins une opération porte <code>x-bwf-mcp: true</code>, le routeur généré monte <code>/mcp</code> avant les routes HTTP. Dans <code>main.bend</code>, importez <code>./Gen/Routes.bend as GenRoutes</code> et utilisez le même point d’entrée pour les deux.</p>\n" ++
       "<pre><code data-language=\"bend\">GenRoutes.dispatch(config, request)</code></pre>\n" ++
@@ -294,7 +300,7 @@ def json_api_fr() -> Book.Chapter:
       "<ul>\n" ++
       "<li><strong>Point d’entrée et protocole :</strong> Streamable HTTP sur <code>/mcp</code> (révision <code>2025-06-18</code>).</li>\n" ++
       "<li><strong>Correspondance :</strong> nom d’outil = <code>operationId</code> ; description = <code>summary</code> (ou <code>description</code>). Les paramètres de chemin, query et en-tête sont au premier niveau ; le corps de requête est sous <code>arguments.body</code>.</li>\n" ++
-      "<li><strong>Sécurité :</strong> MCP applique exactement les mêmes contrôles <code>x-bwf-access</code>, <code>Cookie</code> et <code>X-CSRF-Token</code> que HTTP, et refuse toute requête portant un en-tête <code>Origin</code>.</li>\n" ++
+      "<li><strong>Sécurité :</strong> MCP applique exactement les mêmes contrôles <code>security</code>, <code>Cookie</code> et <code>X-CSRF-Token</code> que HTTP, et refuse toute requête portant un en-tête <code>Origin</code>.</li>\n" ++
       "</ul>"}},
     Book.Section{"troubleshooting", "Dépannage", Html.Trusted{
       "<h3><code>bwf check</code> refuse une opération marquée <code>x-bwf-mcp: true</code></h3>\n" ++
@@ -308,7 +314,7 @@ def sessions_en() -> Book.Chapter:
     "Understand BWF’s server-side PostgreSQL sessions, cookie flags, CSRF binding, and operation-level access policies.", [
     Book.Section{"introduction", "Introduction & Design", Html.Trusted{
       "<p>BWF stores sessions server-side in PostgreSQL (<code>bwf_sessions</code>) and sends only an opaque session token in an <code>HttpOnly</code> cookie. Keeping session state in PostgreSQL means logout and revocation take effect immediately on the server without waiting for a client cookie or stateless JWT to expire.</p>\n" ++
-      "<p>Because <code>x-bwf-access</code> is declared per OpenAPI operation, public endpoints never touch the session table or set cookies unless a route actually needs them.</p>"}},
+      "<p>On a public route, BWF reads the context type of <code>action</code>. Use <code>Controller.Config</code> for a health check and <code>Controller.Context</code> for a login page with CSRF protection.</p>"}},
     Book.Section{"table", "The bwf_sessions Table", Html.Trusted{
       "<p>Include the session table in your application’s SQL migrations:</p>\n" ++
       "<pre><code data-language=\"sql\">CREATE TABLE bwf_sessions (\n" ++
@@ -323,12 +329,12 @@ def sessions_en() -> Book.Chapter:
       "<li>Signing in creates a new row with <code>user_id</code> populated and deletes the old anonymous token.</li>\n" ++
       "<li>Deleting a user cascades to <code>bwf_sessions</code>, invalidating all active sessions for that account.</li>\n" ++
       "</ul>"}},
-    Book.Section{"access-levels", "Choosing the Right x-bwf-access Level", Html.Trusted{
-      "<table><thead><tr><th scope=\"col\">Level</th><th scope=\"col\">Creates session?</th><th scope=\"col\">Reads cookie?</th><th scope=\"col\">Best for</th></tr></thead><tbody>\n" ++
-      "<tr><td><code>public</code></td><td>No</td><td>No</td><td>Health checks, OpenAPI/Swagger, purely public APIs</td></tr>\n" ++
-      "<tr><td><code>visitor</code></td><td>No</td><td>Yes (optional)</td><td>Public feeds &amp; articles personalized if signed in</td></tr>\n" ++
-      "<tr><td><code>session</code></td><td>Yes (if absent)</td><td>Yes</td><td>Login &amp; registration pages needing CSRF protection</td></tr>\n" ++
-      "<tr><td><code>signed-in</code></td><td>Redirects to login</td><td>Yes (required)</td><td>Protected pages, settings, and write endpoints</td></tr>\n" ++
+    Book.Section{"access-levels", "Choosing the Action Context", Html.Trusted{
+      "<table><thead><tr><th scope=\"col\">Context</th><th scope=\"col\">Creates session?</th><th scope=\"col\">Reads cookie?</th><th scope=\"col\">Best for</th></tr></thead><tbody>\n" ++
+      "<tr><td><code>Controller.Config</code></td><td>No</td><td>No</td><td>Health checks, OpenAPI/Swagger, purely public APIs</td></tr>\n" ++
+      "<tr><td><code>Contract.Visitor</code></td><td>No cookie, no session</td><td>Yes (optional)</td><td>Public feeds &amp; articles personalized if signed in</td></tr>\n" ++
+      "<tr><td><code>Controller.Context</code></td><td>Yes (if absent)</td><td>Yes</td><td>Login &amp; registration pages needing CSRF protection</td></tr>\n" ++
+      "<tr><td><code>Controller.SignedIn</code></td><td>Redirects to login</td><td>Yes (required)</td><td>Protected pages, settings, and write endpoints</td></tr>\n" ++
       "</tbody></table>"}},
     Book.Section{"config", "Cookie Security & Configuration", Html.Trusted{
       "<p>Configure session cookie behavior in <code>Controller.Config</code> at startup:</p>\n" ++
@@ -337,15 +343,15 @@ def sessions_en() -> Book.Chapter:
       "  \"/login\",       # login_path for signed-in redirects\n" ++
       "  True{}          # secure_cookies: True{} behind HTTPS, False{} on local HTTP\n" ++
       "}</code></pre>\n" ++
-      "<p>When an htmx request hits a <code>signed-in</code> route without a valid session, BWF responds with <code>HX-Location</code> to <code>login_path</code> so the browser opens the login page in the page body via HTMX.</p>"}}
+      "<p>When an htmx request hits a protected route without a valid session, BWF responds with <code>HX-Location</code> to <code>login_path</code> so the browser opens the login page in the page body via HTMX.</p>"}}
   ]}
 
 def sessions_fr() -> Book.Chapter:
   Book.Chapter{Api.ChapterSlugSegment{"sessions", Unit{}}, "Sessions",
-    "Fonctionnement des sessions serveur PostgreSQL, options de cookies, liaison CSRF et choix du niveau x-bwf-access.", [
+    "Fonctionnement des sessions serveur PostgreSQL, options de cookies, liaison CSRF et choix du contexte de l’action.", [
     Book.Section{"introduction", "Introduction et philosophie", Html.Trusted{
       "<p>BWF stocke les sessions côté serveur dans PostgreSQL (<code>bwf_sessions</code>) et n’envoie au navigateur qu’un jeton opaque dans un cookie <code>HttpOnly</code>. La déconnexion et la révocation prennent donc effet immédiatement côté serveur, sans attendre l’expiration d’un cookie ou d’un JWT.</p>\n" ++
-      "<p>Comme <code>x-bwf-access</code> se déclare par opération OpenAPI, les routes publiques ne créent jamais de session inutile et ne touchent pas à la table des sessions.</p>"}},
+      "<p>Sur une route publique, BWF lit le type du contexte de <code>action</code>. Utilisez <code>Controller.Config</code> pour une sonde de santé et <code>Controller.Context</code> pour une page de connexion protégée par CSRF.</p>"}},
     Book.Section{"table", "La table bwf_sessions", Html.Trusted{
       "<p>Déclarez la table de sessions dans vos migrations SQL :</p>\n" ++
       "<pre><code data-language=\"sql\">CREATE TABLE bwf_sessions (\n" ++
@@ -360,12 +366,12 @@ def sessions_fr() -> Book.Chapter:
       "<li>La connexion crée une nouvelle ligne avec <code>user_id</code> renseigné et supprime l’ancien jeton anonyme.</li>\n" ++
       "<li>Supprimer un utilisateur détruit ses sessions en cascade via <code>ON DELETE CASCADE</code>.</li>\n" ++
       "</ul>"}},
-    Book.Section{"access-levels", "Choisir le bon niveau x-bwf-access", Html.Trusted{
-      "<table><thead><tr><th scope=\"col\">Niveau</th><th scope=\"col\">Crée une session ?</th><th scope=\"col\">Lit le cookie ?</th><th scope=\"col\">Cas d’usage</th></tr></thead><tbody>\n" ++
-      "<tr><td><code>public</code></td><td>Non</td><td>Non</td><td>Sondes de santé, Swagger/OpenAPI, API purement publiques</td></tr>\n" ++
-      "<tr><td><code>visitor</code></td><td>Non</td><td>Oui (optionnel)</td><td>Flux et articles publics personnalisés si connecté</td></tr>\n" ++
-      "<tr><td><code>session</code></td><td>Oui (si absente)</td><td>Oui</td><td>Pages de connexion et d’inscription nécessitant CSRF</td></tr>\n" ++
-      "<tr><td><code>signed-in</code></td><td>Redirige vers login</td><td>Oui (obligatoire)</td><td>Pages protégées, paramètres et actions d’écriture</td></tr>\n" ++
+    Book.Section{"access-levels", "Choisir le contexte de l’action", Html.Trusted{
+      "<table><thead><tr><th scope=\"col\">Contexte</th><th scope=\"col\">Crée une session ?</th><th scope=\"col\">Lit le cookie ?</th><th scope=\"col\">Cas d’usage</th></tr></thead><tbody>\n" ++
+      "<tr><td><code>Controller.Config</code></td><td>Non</td><td>Non</td><td>Sondes de santé, Swagger/OpenAPI, API purement publiques</td></tr>\n" ++
+      "<tr><td><code>Contract.Visitor</code></td><td>Sans cookie, aucune session</td><td>Oui (optionnel)</td><td>Flux et articles publics personnalisés si connecté</td></tr>\n" ++
+      "<tr><td><code>Controller.Context</code></td><td>Oui (si absente)</td><td>Oui</td><td>Pages de connexion et d’inscription nécessitant CSRF</td></tr>\n" ++
+      "<tr><td><code>Controller.SignedIn</code></td><td>Redirige vers login</td><td>Oui (obligatoire)</td><td>Pages protégées, paramètres et actions d’écriture</td></tr>\n" ++
       "</tbody></table>"}},
     Book.Section{"config", "Sécurité des cookies et configuration", Html.Trusted{
       "<p>Configurez les cookies de session dans <code>Controller.Config</code> au démarrage :</p>\n" ++
@@ -374,5 +380,5 @@ def sessions_fr() -> Book.Chapter:
       "  \"/login\",       # login_path pour les redirections signed-in\n" ++
       "  True{}          # secure_cookies : True{} derrière HTTPS, False{} en HTTP local\n" ++
       "}</code></pre>\n" ++
-      "<p>Si une requête htmx appelle une route <code>signed-in</code> sans session valide, BWF renvoie <code>HX-Location</code> vers <code>login_path</code> afin d’ouvrir la page de connexion dans le corps de la page via HTMX.</p>"}}
+      "<p>Si une requête htmx appelle une route protégée sans session valide, BWF renvoie <code>HX-Location</code> vers <code>login_path</code> afin d’ouvrir la page de connexion dans le corps de la page via HTMX.</p>"}}
   ]}

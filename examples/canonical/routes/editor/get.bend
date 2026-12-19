@@ -136,10 +136,10 @@ def document(+heading: String, editor: Html.Html) -> Html.Html:
     </section>
   </>
 
-def action(locale: GenMessages.Locale, context: Controller.SignedIn, form: Gen.CreateArticleView<Draft.BusinessError>) -> IO(Gen.MemberPageResponse):
+def action(locale: GenMessages.Locale, context: Controller.SignedIn, form: Gen.CreateArticleView<Draft.BusinessError>) -> IO(Gen.EditorResponse):
   Gen.CreateArticleView{title, description, body, tags} = form
-  do IO<Gen.MemberPageResponse>:
-    return Gen.MemberPage200{document("Write an article",
+  do IO<Gen.EditorResponse>:
+    return Gen.Editor200{document("Write an article",
       <form data-bwf-form-error="journal-form-error" method="post" action={url("/articles")}>
         {fields(locale, title, description, body, tags)}
       </form>)}

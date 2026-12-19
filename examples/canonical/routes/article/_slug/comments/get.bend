@@ -23,12 +23,12 @@ def comment_error(locale: GenMessages.Locale, status: Form.Status<Gen.CommentFor
     case _: None{}
 
 def action(locale: GenMessages.Locale, context: Controller.SignedIn, +slug: Gen.ArticleSlug,
-           form: Gen.CommentView<Draft.CommentBusinessError>) -> IO(Gen.MemberPageResponse):
+           form: Gen.CommentView<Draft.CommentBusinessError>) -> IO(Gen.CommentPageResponse):
   Gen.CommentView{+field} = form
   Form.Field{_, status} = field
   +error = comment_error(locale, status)
-  do IO<Gen.MemberPageResponse>:
-    return Gen.MemberPage200{<>
+  do IO<Gen.CommentPageResponse>:
+    return Gen.CommentPage200{<>
       <head><title>Write a comment</title></head>
       <a href={url("/article/{slug}")}>Back to article</a>
       <form

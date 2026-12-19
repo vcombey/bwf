@@ -10,7 +10,7 @@ def named(xs: List<&2,String>) -> Doc.Fields:
     case +alias <> rest: (alias,Json.Str{"bend-web-framework@0.1.2.0/" ++ alias ++ ".bend"}) <> named(rest)
 
 def libraries() -> Doc.Fields:
-  named(["Text","Url","Route","Contract","Controller","Router","Mcp","Form","Action","ErrorPage","Sql","Http","Accept","Html","Json"])
+  named(["Text","Url","Route","Contract","Cookie","Controller","Router","Mcp","Form","Action","ErrorPage","Sql","Http","Accept","Html","Json"])
 
 def find_contract(+dir: String, candidates: List<&2, String>) -> IO(String):
   match candidates:

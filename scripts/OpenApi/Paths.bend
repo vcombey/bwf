@@ -1,4 +1,6 @@
 import Base
+import ../OpenApiCode/Access.bend as Access
+import ./Security.bend as Security
 import ./App.bend as App
 import ./Controller.bend as Controller
 import ./FormMode.bend as FormMode
@@ -112,17 +114,22 @@ def signature(form: P.Form) -> List<&2,Json.Json>:
   P.Form{params,allowed,component} = form
   [params,Json.Boolean{Doc.exists(allowed)},Json.Str{component}]
 
-def action_format(root: Json.Json, file: Result<&2,&2,String,String>) -> S.Job<Bool>:
+def action_dispatch(root: Json.Json, file: Result<&2,&2,String,String>) -> S.Job<Json.Json>:
   match root file:
     case Json.Str{dir} Done{relative}:
       +path = dir ++ "/" ++ relative
-      do S.Job<Bool>:
-        +known : Json.Json <- S.lookup("formats",path)
-        Lex.select(S.Job<Bool>,Doc.exists(known),_ => S.Job.pure(Bool,Doc.truth(known)),_ =>
-          S.Job{state => do IO<S.State & S.ResultOf(Bool)>:
-            enabled : Bool <- Controller.action_format(path)
-            return (state,Done{enabled})})
-    case _ _: S.Job.pure(Bool,False{})
+      do S.Job<Json.Json>:
+        +known : Json.Json <- S.lookup("dispatches",path)
+        Lex.select(S.Job<Json.Json>,Doc.exists(known),_ => S.Job.pure(Json.Json,known),_ =>
+          S.Job{state => do IO<S.State & S.ResultOf(Json.Json)>:
+            decision : Json.Json <- Controller.action_dispatch(path)
+            return (state,Done{decision})})
+    case _ _: S.Job.pure(Json.Json,Json.Obj{[]})
+
+def checked_policy(result: Security.Policy(), op: String) -> S.Job<Access.Mode>:
+  match result:
+    case Fail{error}: S.fail(Access.Mode,op ++ ": " ++ error)
+    case Done{policy}: S.Job.pure(Access.Mode,policy)
 
 def record(params: P.Params, +path: String, +method: String, +op: String, +spec: Json.Json, +declarations: Doc.Fields) -> S.Job<Unit>:
   P.Params{+fields,+schemas,+query,headers} = params
@@ -137,13 +144,19 @@ def record(params: P.Params, +path: String, +method: String, +op: String, +spec:
     S.put("patterns",Json.Obj{(path,Json.Obj{schemas}) <> S.fields(paths)})
     +raw : Json.Json = Doc.get(spec,"requestBody")
     +body : Json.Json <- Lex.select(S.Job<Json.Json>,Doc.exists(raw),_ => P.resolved(raw),_ => S.Job.pure(Json.Json,Json.Null{}))
-    document : Json.Json <- S.table("form-document")
+    +document : Json.Json <- S.table("form-document")
+    policy : Access.Mode <- checked_policy(Security.policy(spec,document),op)
     +live : Json.Json = Maybe.default(&2,Json.Json,Json.field(spec,"x-bwf-live-validation"),Json.Boolean{FormMode.enabled(method,spec,document)})
     +form : P.Form <- P.form(body,op,Doc.truth(live))
     S.require(Equal.equal(live,Json.Boolean{Doc.truth(live)}) && (Bool.not(Doc.truth(live)) || (String.eq(method,"POST") && Bool.not(Doc.exists(Doc.get(Json.Obj{declarations},"header bwf-validate"))))),op ++ ": x-bwf-live-validation requires POST and reserves BWF-Validate")
     root : Json.Json <- S.table("controllerRoot")
-    format : Bool <- Lex.select(S.Job<Bool>,Doc.truth(live),_ => S.Job.pure(Bool,False{}),_ => action_format(root,App.route_file(path,method)))
-    reply : List<&2,Json.Json> <- Resp.add(op,spec,form,body,Doc.truth(live),format)
+    +dispatch : Json.Json <- action_dispatch(root,App.route_file(path,method))
+    +kind : String = S.string(dispatch,"context")
+    +access : Access.Mode = Security.context(policy,kind,Doc.exists(Doc.get(Doc.get(body,"content"),"application/x-www-form-urlencoded")))
+    +expected : String = Access.context(access)
+    S.require(String.is_empty(kind) || String.eq(kind,expected),op ++ ": OpenAPI security requires " ++ expected ++ ", action declares " ++ kind)
+    format : Bool = Bool.not(Doc.truth(live)) && Doc.truth(Doc.get(dispatch,"format"))
+    reply : List<&2,Json.Json> <- Resp.add(op,spec,form,body,Doc.truth(live),format,access)
     mcp : Json.Json <- Mcp.project(spec,op,method,declarations,body)
     S.save("operations",op,Json.Arr{Json.Str{op} <> Json.Str{method} <> Json.Str{path} <> Json.Arr{caps} <> Json.Arr{query} <> Json.Arr{headers} <>
       List.append(&2,Json.Json,signature(form),List.append(&2,Json.Json,reply,[mcp]))})
@@ -160,13 +173,11 @@ def present(v: Json.Json) -> Bool:
     case Json.Boolean{value}: value
     case _: True{}
 
-def operation(+path: String, method: String, +spec: Json.Json, common: Doc.Fields, global: Json.Json) -> S.Job<Unit>:
+def operation(+path: String, method: String, +spec: Json.Json, common: Doc.Fields) -> S.Job<Unit>:
   +id = S.string(spec,"operationId")
   +op = Names.identifier(id)
-  +security = Maybe.default(&2,Json.Json,Json.field(spec,"security"),global)
   do S.Job<Unit>:
     S.require(Bool.not(String.is_empty(id)),"Expected a nonempty operationId")
-    S.require(Equal.equal(security,Json.Null{}) || Equal.equal(security,Json.Arr{[]}) || Equal.equal(security,Json.Arr{[Json.Obj{[]}]}),op ++ ": unsupported OpenAPI security requirements")
     S.require(Bool.not(present(Doc.get(spec,"callbacks"))),op ++ ": unsupported callbacks")
     existing : Json.Json <- S.lookup("operations",op)
     S.require(Bool.not(Doc.exists(existing)),"Duplicate operationId " ++ op)
@@ -175,15 +186,15 @@ def operation(+path: String, method: String, +spec: Json.Json, common: Doc.Field
     params : P.Params <- P.read(fields,op,P.Params{[],[],[],[]})
     record(params,path,method,op,spec,fields)
 
-def methods(xs: Doc.Fields, +path: String, +common: Doc.Fields, +security: Json.Json) -> S.Job<Unit>:
+def methods(xs: Doc.Fields, +path: String, +common: Doc.Fields) -> S.Job<Unit>:
   match xs:
     case Nil{}: S.Job.pure(Unit,Unit{})
     case (verb,spec) <> rest:
       do S.Job<Unit>:
-        operation(path,verb,spec,common,security)
-        methods(rest,path,common,security)
+        operation(path,verb,spec,common)
+        methods(rest,path,common)
 
-def paths(xs: Doc.Fields, +security: Json.Json, +shapes: List<&2,String>, +oas32: Bool) -> S.Job<Unit>:
+def paths(xs: Doc.Fields, +shapes: List<&2,String>, +oas32: Bool) -> S.Job<Unit>:
   match xs:
     case Nil{}: S.Job.pure(Unit,Unit{})
     case (+path,raw) <> rest:
@@ -195,5 +206,5 @@ def paths(xs: Doc.Fields, +security: Json.Json, +shapes: List<&2,String>, +oas32
         +item : Json.Json <- P.resolved(raw)
         common : Doc.Fields <- P.keys(Doc.items(Doc.get(item,"parameters")),[])
         verbs : Json.Json <- S.graph("methods",[item,Json.Boolean{oas32}])
-        methods(S.fields(verbs),path,common,security)
-        paths(rest,security,pattern <> shapes,oas32)
+        methods(S.fields(verbs),path,common)
+        paths(rest,pattern <> shapes,oas32)

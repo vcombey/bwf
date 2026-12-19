@@ -6,7 +6,6 @@ paths:
   /:
     get:
       operationId: home
-      x-bwf-access: public
       responses:
         '200':
           description: Home page

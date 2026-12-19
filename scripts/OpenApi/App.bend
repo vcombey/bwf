@@ -1,4 +1,6 @@
 import Base
+import ../OpenApiCode/Access.bend as Access
+import ./Security.bend as Security
 import ./Controller.bend as Controller
 import ./Layouts.bend as Layouts
 import ./FormMode.bend as FormMode
@@ -13,7 +15,7 @@ import ../../libs/http/Text.bend as Text
 import ../../libs/json/Json.bend as Json
 
 type Action is Data:
-  Action{id: String, name: String, verb: String, route: String, file: String, mcp: Bool, live: Bool, content: Json.Json, access: Maybe<&2, String>, indexed: Bool}
+  Action{id: String, name: String, verb: String, route: String, file: String, mcp: Bool, live: Bool, content: Json.Json, access: Maybe<&2, Access.Mode>, indexed: Bool}
 
 def plain_char(+c: Char) -> Bool:
   Char.is_alpha(c) || Char.is_digit(c) || Char.is_eq(c, '_') || Char.is_eq(c, '-')
@@ -73,9 +75,10 @@ def action(+raw_path: String, +verb: String, +spec: Json.Json, +doc: Json.Json) 
       content : Json.Json = Lex.select(Json.Json,live,_ => Doc.get(FormMode.resolved(Doc.get(Doc.get(spec,"responses"),"200"),doc),"content"),_ => Json.Null{})
       request : Json.Json = FormMode.resolved(Doc.get(spec, "requestBody"), doc)
       form : Bool = Doc.exists(Doc.get(Doc.get(request, "content"), "application/x-www-form-urlencoded"))
-      access : String = Doc.text(Maybe.default(&2, Json.Json, Json.field(spec, "x-bwf-access"), Json.Str{Text.choose(String, form, "session", "public")}))
+      policy : Access.Mode <- Security.policy(spec,doc)
+      access : Access.Mode = Security.context(policy,"",form)
       page : Bool = page_response(Graph.object(Doc.get(spec,"responses")),doc)
-      return Action{id, name, verb, raw_path, file, Doc.truth(Doc.get(spec, "x-bwf-mcp")),live,content,Text.choose(Maybe<&2, String>,page,Some{access},None{}),Doc.exists(Doc.get(spec,"x-bwf-response-formats"))})
+      return Action{id, name, verb, raw_path, file, Doc.truth(Doc.get(spec, "x-bwf-mcp")),live,content,Text.choose(Maybe<&2, Access.Mode>,page,Some{access},None{}),Doc.exists(Doc.get(spec,"x-bwf-response-formats"))})
 
 def operations(+raw_path: String, items: Doc.Fields, +doc: Json.Json) -> Result<&2, &2, String, List<&2, Action>>:
   match items:
@@ -144,11 +147,22 @@ def walk_dir(+dir: String, +rel: String) -> IO(List<&2, String>):
 def verbs(files: List<&2, String>) -> List<&2, String>:
   List.filter(~String, ~(path => verb_file(Paths.basename(path))), files)
 
-def targets(items: List<&2, Action>) -> List<&2, Layouts.Target>:
+def page_access(access: Maybe<&2,Access.Mode>, file: String) -> IO(Maybe<&2,Access.Mode>):
+  match access:
+    case Some{Access.Public{}}:
+      do IO<Maybe<&2,Access.Mode>>:
+        dispatch : Json.Json <- Controller.action_dispatch(file)
+        return Some{Security.context(Access.Public{},Doc.text(Doc.get(dispatch,"context")),False{})}
+    case other: do IO<Maybe<&2,Access.Mode>>: return other
+
+def targets(items: List<&2, Action>, +dir: String) -> IO(List<&2, Layouts.Target>):
   match items:
-    case Nil{}: []
-    case Action{_, name, method, route, file, _, _, _, access, _} <> rest:
-      Layouts.Target{name, String.to_upper(method), Layouts.pattern(route), file, access} <> targets(rest)
+    case Nil{}: do IO<List<&2, Layouts.Target>>: return []
+    case Action{_, name, method, route, +file, _, _, _, access, _} <> rest:
+      do IO<List<&2, Layouts.Target>>:
+        context : Maybe<&2,Access.Mode> <- page_access(access,dir ++ "/" ++ file)
+        tail : List<&2, Layouts.Target> <- targets(rest,dir)
+        return Layouts.Target{name, String.to_upper(method), Layouts.pattern(route), file, context} <> tail
 
 def expected_files(items: List<&2, Action>) -> List<&2, String>:
   match items:
@@ -262,7 +276,7 @@ def source(+path: String, +module: Bool, result: Result<&2, &2, String, List<&2,
         +found : List<&2, String> <- walk_dir(dir ++ "/routes", "routes")
         check_orphans(verbs(found), expected_files(items), contract)
         special : List<&2, String> = List.filter(~String, ~(path => view_file(Paths.basename(path))), found)
-        +routes : List<&2, Layouts.Target> = targets(items)
+        +routes : List<&2, Layouts.Target> <- targets(items,dir)
         +folders : List<&2, Layouts.Folder> <- Layouts.discover(Layouts.dirs(special, []), dir, routes, routes)
         +live : Bool = List.any(~&2,~Action,~live_form,items)
         catalog : Bool <- Host.is_file(dir ++ "/messages.mf2.json")

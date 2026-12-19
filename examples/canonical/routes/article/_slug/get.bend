@@ -145,12 +145,12 @@ def article_filter(slug: Gen.ArticleSlug, article: Gen.ArticleId) -> Refresh.Fil
   Gen.watch_lists([Gen.table.Article{}, Gen.table.ArticleComment{}, Gen.table.ArticleFavorite{}, Gen.table.User{}, Gen.table.Follow{}],
     should_refresh(address, article))
 
-def present(format: Accept.Representation, +view: Gen.ArticleView, +viewer: Maybe<&2, Gen.UserId>) -> Action.Task<Gen.ArticlePageResponse<format>, Gen.ArticlePageResponse<format>>:
+def present(format: Accept.Representation, +view: Gen.ArticleView, +viewer: Maybe<&2, Gen.UserId>) -> Action.Task<Gen.ArticleResponse<format>, Gen.ArticleResponse<format>>:
   match format:
     case Accept.Html{}:
       Gen.ArticleView{article, _, _} = view
       Gen.ArticleDetails{+slug, _, _, _, _, _, _, _} = article
-      do Action.Task<Gen.ArticlePageResponse<Accept.Html{}>, Gen.ArticlePageResponse<Accept.Html{}>>:
+      do Action.Task<Gen.ArticleResponse<Accept.Html{}>, Gen.ArticleResponse<Accept.Html{}>>:
         comments <- sql as Gen.Comment """
           SELECT
             c.id,
@@ -164,13 +164,13 @@ def present(format: Accept.Representation, +view: Gen.ArticleView, +viewer: Mayb
           WHERE a.slug = ${slug}
           ORDER BY c.id DESC
         """
-        return Gen.ArticlePage200{content(slug, view, comments, Maybe.is_some(&2, Gen.UserId, viewer))}
+        return Gen.Article200{content(slug, view, comments, Maybe.is_some(&2, Gen.UserId, viewer))}
     case Accept.Json{}:
       Gen.ArticleView{article, _, _} = view
-      do Action.Task<Gen.ArticlePageResponse<Accept.Json{}>, Gen.ArticlePageResponse<Accept.Json{}>>:
-        return Gen.ArticlePage200{article}
+      do Action.Task<Gen.ArticleResponse<Accept.Json{}>, Gen.ArticleResponse<Accept.Json{}>>:
+        return Gen.Article200{article}
 
-def load_view(+viewer: Maybe<&2, Gen.UserId>, format: Accept.Representation, +address: Gen.ArticleSlug) -> Action.Task<Gen.ArticlePageResponse<format>>:
+def load_view(+viewer: Maybe<&2, Gen.UserId>, format: Accept.Representation, +address: Gen.ArticleSlug) -> Action.Task<Gen.ArticleResponse<format>>:
   do Action.Task:
     view <- sql as Gen.ArticleView """
       SELECT
@@ -199,8 +199,8 @@ def load_view(+viewer: Maybe<&2, Gen.UserId>, format: Accept.Representation, +ad
     """
     present(format, view, viewer)
 
-def html(viewer: Maybe<&2, Gen.UserId>, +address: Gen.ArticleSlug) -> Action.Task<Gen.ArticlePageResponse<Accept.Html{}>>:
-  -R = Gen.ArticlePageResponse<Accept.Html{}>
+def html(viewer: Maybe<&2, Gen.UserId>, +address: Gen.ArticleSlug) -> Action.Task<Gen.ArticleResponse<Accept.Html{}>>:
+  -R = Gen.ArticleResponse<Accept.Html{}>
   do Action.Task:
     id <- sql """
       SELECT id
@@ -209,10 +209,10 @@ def html(viewer: Maybe<&2, Gen.UserId>, +address: Gen.ArticleSlug) -> Action.Tas
     """
     Action.Task{do IO<Result<&1, &1, R, R>>:
       reply : R <- Live.autoRefreshWith(R,
-        article_filter(address, id), Gen.ArticlePageUnchanged{}, load_view(viewer, Accept.Html{}, address))
+        article_filter(address, id), Gen.ArticleUnchanged{}, load_view(viewer, Accept.Html{}, address))
       return Done{reply}}
 
-def action(context: Controller.Context, format: Accept.Representation, slug: Gen.ArticleSlug) -> IO(Gen.ArticlePageResponse<format>):
+def action(context: Controller.Context, format: Accept.Representation, slug: Gen.ArticleSlug) -> IO(Gen.ArticleResponse<format>):
   Controller.Context{_, session} = context
   match format:
     case Accept.Html{}: html(Session.user_id(session), slug)

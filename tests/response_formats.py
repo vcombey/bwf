@@ -1,4 +1,4 @@
-"""A status bound to one Accept representation cannot escape to the other."""
+"""Response constructors belong to one operation and its declared representations."""
 from pathlib import Path
 from subprocess import run
 from tempfile import TemporaryDirectory
@@ -50,3 +50,22 @@ with TemporaryDirectory() as tmp:
     check(SOURCE, DOCUMENT.replace("'201': json", "'201': html"), "incompatible response format")
     check(SOURCE, DOCUMENT.replace("'201': json", "'209': json"), "x-bwf-response-formats")
     print("PASS indexed HTTP status constructors and invalid format mappings")
+
+    check(SOURCE, DOCUMENT.replace("operationId: publish", "operationId: publish\n      x-bwf-response-type: Publish"),
+          "x-bwf-response-type was removed", "PublishResponse")
+    shared = DOCUMENT.replace("responses:", "responses: &replies") + """
+  /copy:
+    post:
+      operationId: copy
+      x-bwf-response-formats: {'201': json, '202': html}
+      responses: *replies
+"""
+    both = SOURCE + """
+def copied() -> Api.CopyResponse<Accept.Json{}>:
+  Api.Copy201{"ok", Unit{}}
+"""
+    check(both, shared)
+    check(both.replace("Api.Copy201", "Api.Publish201"), shared, "copied", "CopyResponse", "PublishResponse")
+    check(SOURCE, shared.replace("operationId: copy", "operationId: Publish"),
+          "duplicate generated response type PublishResponse")
+    print("PASS identical OpenAPI responses produce distinct operation types")

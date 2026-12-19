@@ -27,7 +27,7 @@ def page(locale: GenMessages.Locale, slug: Gen.ArticleSlug, form: Gen.UpdateArti
       {Editor.fields(locale, title, description, body, tags)}
     </form>)
 
-def action(locale: GenMessages.Locale, context: Controller.SignedIn, +slug: Gen.ArticleSlug, form: Gen.UpdateArticleView<Draft.BusinessError>) -> Action.Task<Gen.EditorPageResponse>:
+def action(locale: GenMessages.Locale, context: Controller.SignedIn, +slug: Gen.ArticleSlug, form: Gen.UpdateArticleView<Draft.BusinessError>) -> Action.Task<Gen.EditArticleResponse>:
   Controller.SignedIn{_, author, _} = context
   do Action.Task:
     article <- sql as Gen.Article """
@@ -35,4 +35,4 @@ def action(locale: GenMessages.Locale, context: Controller.SignedIn, +slug: Gen.
       FROM articles a
       WHERE a.slug = ${slug} AND a.author_id = ${author}
     """
-    return Gen.EditorPage200{page(locale, slug, Gen.prefill_UpdateArticle(~Draft.BusinessError, form, defaults(article)))}
+    return Gen.EditArticle200{page(locale, slug, Gen.prefill_UpdateArticle(~Draft.BusinessError, form, defaults(article)))}

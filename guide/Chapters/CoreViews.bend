@@ -69,7 +69,7 @@ def views_en() -> Book.Chapter:
       "    &lt;nav&gt;Administration&lt;/nav&gt;\n" ++
       "    {body}\n" ++
       "  &lt;/section&gt;</code></pre>\n" ++
-      "<p>A layout can request the locale, typed path parameters up to its folder and the existing session. For <code>routes/article/_slug/layout.bend</code>, use <code>slug: Gen.ArticleSlug</code> when that is the OpenAPI type. A <code>Controller.SignedIn</code> parameter requires every HTML route below it to use <code>signed-in</code>.</p>\n" ++
+      "<p>A layout can request the locale, typed path parameters up to its folder and the existing session. For <code>routes/article/_slug/layout.bend</code>, use <code>slug: Gen.ArticleSlug</code> when that is the OpenAPI type. A <code>Controller.SignedIn</code> parameter requires every HTML route below it to use <code>security: [{Session: []}]</code>.</p>\n" ++
       "<p>With boosted links, the browser keeps common layouts while their path parameters stay the same. Changing the slug replaces the article layout. Auto Refresh still requires an explicit subscription.</p>\n" ++
       "<h3>Per-page &lt;title&gt; and &lt;meta&gt; tags</h3>\n" ++
       "<p>Return a root <code>&lt;head&gt;</code> alongside your page content inside a fragment. BWF appends those tags to the layout’s <code>&lt;head&gt;</code>, and the view’s last <code>&lt;title&gt;</code> overrides the layout default:</p>\n" ++
@@ -134,7 +134,7 @@ def views_en() -> Book.Chapter:
       "  x-bwf-error-page: true\n" ++
       "  content: *ErrorContent</code></pre>\n" ++
       "<h3>Requesting the local 404 from an action</h3>\n" ++
-      "<p>For a <code>Home</code> response family, declare an exact 404 with only <code>text/html</code> and no response headers. The generated <code>Gen.Home404Page{}</code> selects the local view. Use <code>Gen.Home404{view}</code> to supply your own content. If the same 404 also offers JSON, use <code>Gen.Home404Page{Unit{}}</code> for HTML and provide the typed payload for JSON. Pass any declared headers as the last argument.</p>"}},
+      "<p>For <code>operationId: home</code>, declare an exact 404 with only <code>text/html</code> and no response headers. The generated <code>Gen.Home404Page{}</code> selects the local view. Use <code>Gen.Home404{view}</code> to supply your own content. If the same 404 also offers JSON, use <code>Gen.Home404Page{Unit{}}</code> for HTML and provide the typed payload for JSON. Pass any declared headers as the last argument.</p>"}},
     Book.Section{"troubleshooting", "Troubleshooting", Html.Trusted{
       "<h3>Braces in literal text inside HTML</h3>\n" ++
       "<p>Because <code>{...}</code> starts a Bend expression, wrap literal text containing braces or special characters in a Bend string expression: <code>{\"{\" ++ \"id\" ++ \"}\"}</code>.</p>\n" ++
@@ -208,7 +208,7 @@ def views_fr() -> Book.Chapter:
       "    &lt;nav&gt;Administration&lt;/nav&gt;\n" ++
       "    {body}\n" ++
       "  &lt;/section&gt;</code></pre>\n" ++
-      "<p>Un layout peut demander la locale, les paramètres typés du chemin jusqu’à son dossier et la session existante. Dans <code>routes/article/_slug/layout.bend</code>, utilisez <code>slug: Gen.ArticleSlug</code> si OpenAPI déclare ce type. Avec un paramètre <code>Controller.SignedIn</code>, toutes les routes HTML du dossier et de ses sous-dossiers doivent avoir l’accès <code>signed-in</code>.</p>\n" ++
+      "<p>Un layout peut demander la locale, les paramètres typés du chemin jusqu’à son dossier et la session existante. Dans <code>routes/article/_slug/layout.bend</code>, utilisez <code>slug: Gen.ArticleSlug</code> si OpenAPI déclare ce type. Avec un paramètre <code>Controller.SignedIn</code>, toutes les routes HTML du dossier et de ses sous-dossiers doivent déclarer <code>security: [{Session: []}]</code>.</p>\n" ++
       "<p>Avec les liens boostés, le navigateur conserve les layouts communs tant que leurs paramètres de chemin restent identiques. Changer de slug remplace le layout de l’article. Auto Refresh demande toujours un abonnement explicite.</p>\n" ++
       "<h3>Personnaliser &lt;title&gt; et &lt;meta&gt; par page</h3>\n" ++
       "<p>Placez une balise <code>&lt;head&gt;</code> à la racine de la vue à côté du contenu dans un fragment. BWF ajoute ces balises après celles du layout, et le dernier <code>&lt;title&gt;</code> de la vue remplace le titre par défaut :</p>\n" ++
@@ -273,7 +273,7 @@ def views_fr() -> Book.Chapter:
       "  x-bwf-error-page: true\n" ++
       "  content: *ErrorContent</code></pre>\n" ++
       "<h3>Demander la 404 locale depuis une action</h3>\n" ++
-      "<p>Pour une famille de réponses <code>Home</code>, déclarez un statut 404 explicite avec uniquement <code>text/html</code> et sans en-têtes de réponse. Le constructeur généré <code>Gen.Home404Page{}</code> sélectionne la vue locale. Utilisez <code>Gen.Home404{view}</code> pour fournir votre propre contenu. Si la 404 propose aussi JSON, utilisez <code>Gen.Home404Page{Unit{}}</code> pour le HTML et fournissez la valeur typée pour JSON. Passez les éventuels en-têtes déclarés en dernier argument.</p>"}},
+      "<p>Pour <code>operationId: home</code>, déclarez un statut 404 explicite avec uniquement <code>text/html</code> et sans en-têtes de réponse. Le constructeur généré <code>Gen.Home404Page{}</code> sélectionne la vue locale. Utilisez <code>Gen.Home404{view}</code> pour fournir votre propre contenu. Si la 404 propose aussi JSON, utilisez <code>Gen.Home404Page{Unit{}}</code> pour le HTML et fournissez la valeur typée pour JSON. Passez les éventuels en-têtes déclarés en dernier argument.</p>"}},
     Book.Section{"troubleshooting", "Dépannage", Html.Trusted{
       "<h3>Accolades littérales dans du texte HTML</h3>\n" ++
       "<p>Comme <code>{...}</code> ouvre une expression Bend, placez le texte contenant des accolades dans une chaîne Bend : <code>{\"{\" ++ \"id\" ++ \"}\"}</code>.</p>\n" ++
@@ -346,14 +346,14 @@ def forms_en() -> Book.Chapter:
     Book.Section{"csrf", "Automatic CSRF Protection", Html.Trusted{
       "<p>You never manually render hidden CSRF inputs in HTML views:</p>\n" ++
       "<ol>\n" ++
-      "<li>When rendering a page or fragment for an operation with <code>x-bwf-access: session</code> or <code>signed-in</code>, BWF walks the HTML tree and injects <code>&lt;input type=\"hidden\" name=\"_csrf\" value=\"...\" /&gt;</code> into every local <code>POST</code> form, and attaches the CSRF token for typed htmx mutations (<code>hx-post</code>, <code>hx-put</code>, <code>hx-patch</code>, <code>hx-delete</code>).</li>\n" ++
+      "<li>When rendering a page or fragment for an operation with <code>Controller.Context</code> or <code>Controller.SignedIn</code>, BWF walks the HTML tree and injects <code>&lt;input type=\"hidden\" name=\"_csrf\" value=\"...\" /&gt;</code> into every local <code>POST</code> form, and attaches the CSRF token for typed htmx mutations (<code>hx-post</code>, <code>hx-put</code>, <code>hx-patch</code>, <code>hx-delete</code>).</li>\n" ++
       "<li>When the form or htmx request is submitted, the router verifies that <code>_csrf</code> (or the <code>X-CSRF-Token</code> header) matches the active server-side session before invoking your action.</li>\n" ++
       "<li>If the token is missing or invalid, BWF rejects the request with <code>403 Forbidden</code>.</li>\n" ++
       "</ol>\n" ++
-      "<div class=\"note\"><p>Make sure the <code>GET</code> route that renders a login or registration form uses <code>x-bwf-access: session</code> (not <code>public</code> or <code>visitor</code>) so an anonymous session exists to bind the CSRF token.</p></div>"}},
+      "<div class=\"note\"><p>Make sure the <code>GET</code> route that renders a login or registration form uses <code>Controller.Context</code> so an anonymous session exists to bind the CSRF token.</p></div>"}},
     Book.Section{"troubleshooting", "Troubleshooting", Html.Trusted{
       "<h3><code>403 Forbidden</code> on form submit</h3>\n" ++
-      "<p>Inspect the rendered HTML to confirm <code>&lt;input type=\"hidden\" name=\"_csrf\"&gt;</code> is present. If it is missing, check that the <code>GET</code> route rendering the form uses <code>x-bwf-access: session</code> or <code>signed-in</code>.</p>\n" ++
+      "<p>Inspect the rendered HTML to confirm <code>&lt;input type=\"hidden\" name=\"_csrf\"&gt;</code> is present. If it is missing, check that the <code>GET</code> route rendering the form uses <code>Controller.Context</code> or <code>Controller.SignedIn</code>.</p>\n" ++
       "<h3><code>422 Unprocessable Entity</code> before the controller runs</h3>\n" ++
       "<p>A required property in <code>openapi.yaml</code> is missing from the submitted form or violates schema bounds (such as <code>maxLength</code>). Verify every HTML <code>name</code> matches the OpenAPI property name exactly. For inline validation messages, see <a href=\"/chapitres/validation\">Validation</a>.</p>"}}
   ]}
@@ -423,14 +423,14 @@ def forms_fr() -> Book.Chapter:
     Book.Section{"csrf", "Protection CSRF automatique", Html.Trusted{
       "<p>Vous n’avez jamais à écrire le champ caché CSRF à la main dans vos vues HTML :</p>\n" ++
       "<ol>\n" ++
-      "<li>Lors du rendu d’une page ou d’un fragment pour une route <code>x-bwf-access: session</code> ou <code>signed-in</code>, BWF parcourt l’arbre HTML, insère <code>&lt;input type=\"hidden\" name=\"_csrf\" value=\"...\" /&gt;</code> dans chaque formulaire <code>POST</code> local et transmet le jeton CSRF aux mutations htmx typées (<code>hx-post</code>, <code>hx-put</code>, <code>hx-patch</code>, <code>hx-delete</code>).</li>\n" ++
+      "<li>Lors du rendu d’une page ou d’un fragment pour une route <code>Controller.Context</code> ou <code>Controller.SignedIn</code>, BWF parcourt l’arbre HTML, insère <code>&lt;input type=\"hidden\" name=\"_csrf\" value=\"...\" /&gt;</code> dans chaque formulaire <code>POST</code> local et transmet le jeton CSRF aux mutations htmx typées (<code>hx-post</code>, <code>hx-put</code>, <code>hx-patch</code>, <code>hx-delete</code>).</li>\n" ++
       "<li>À la soumission du formulaire ou de la requête htmx, le routeur vérifie que <code>_csrf</code> (ou l’en-tête <code>X-CSRF-Token</code>) correspond à la session serveur active avant d’appeler votre action.</li>\n" ++
       "<li>Si le jeton manque ou ne correspond pas, BWF renvoie <code>403 Forbidden</code>.</li>\n" ++
       "</ol>\n" ++
-      "<div class=\"note\"><p>Veillez à ce que la route <code>GET</code> qui affiche un formulaire de connexion ou d’inscription déclare <code>x-bwf-access: session</code> (et non <code>public</code> ou <code>visitor</code>) pour qu’une session anonyme existe afin de lier le jeton CSRF.</p></div>"}},
+      "<div class=\"note\"><p>Veillez à ce que la route <code>GET</code> qui affiche un formulaire de connexion ou d’inscription déclare <code>Controller.Context</code> pour qu’une session anonyme existe afin de lier le jeton CSRF.</p></div>"}},
     Book.Section{"troubleshooting", "Dépannage", Html.Trusted{
       "<h3><code>403 Forbidden</code> lors de la soumission</h3>\n" ++
-      "<p>Inspectez le HTML rendu pour vérifier la présence de <code>&lt;input type=\"hidden\" name=\"_csrf\"&gt;</code>. S’il est absent, vérifiez que le <code>GET</code> qui affiche le formulaire utilise bien <code>x-bwf-access: session</code> ou <code>signed-in</code>.</p>\n" ++
+      "<p>Inspectez le HTML rendu pour vérifier la présence de <code>&lt;input type=\"hidden\" name=\"_csrf\"&gt;</code>. S’il est absent, vérifiez que le <code>GET</code> qui affiche le formulaire utilise bien <code>Controller.Context</code> ou <code>Controller.SignedIn</code>.</p>\n" ++
       "<h3><code>422 Unprocessable Entity</code> avant l’exécution du contrôleur</h3>\n" ++
       "<p>Un champ requis dans <code>openapi.yaml</code> manque ou dépasse les bornes du schéma (ex. <code>maxLength</code>). Vérifiez que chaque attribut <code>name</code> correspond exactement au schéma. Pour afficher des messages par champ, consultez <a href=\"/fr/chapitres/validation\">Validation</a>.</p>"}}
   ]}
@@ -517,7 +517,7 @@ def validation_en() -> Book.Chapter:
       "<pre><code data-language=\"json\">{\"valid\":false,\"errors\":[{\"field\":\"username\",\"code\":\"username_taken\",\"message\":\"Username already taken\"}]}</code></pre>"}},
     Book.Section{"rendering", "One view for previews and rejected submissions", Html.Trusted{
       "<p>Open <code>routes/register/get.bend</code>. The last argument of <code>action</code> holds the registration form. On the first visit, each field starts in <code>Form.Unseen</code>.</p>\n" ++
-      "<pre><code data-language=\"bend\">def action(locale: GenMessages.Locale, context: Controller.Context, form: Gen.RegisterView&lt;Account.BusinessError&gt;) -&gt; IO(Gen.AccountPageResponse):\n  do IO&lt;Gen.AccountPageResponse&gt;:\n    return Gen.AccountPage200{registration_form(locale, form)}</code></pre>\n" ++
+      "<pre><code data-language=\"bend\">def action(locale: GenMessages.Locale, context: Controller.Context, form: Gen.RegisterView&lt;Account.BusinessError&gt;) -&gt; IO(Gen.RegisterPageResponse):\n  do IO&lt;Gen.RegisterPageResponse&gt;:\n    return Gen.RegisterPage200{registration_form(locale, form)}</code></pre>\n" ++
       "<p>When you check a username or submit an invalid form, BWF calls this GET action again with the values and validation results. A preview returns just the form with status 200. A rejected submission returns 422 with the whole page for a browser or just the form for htmx. JSON validation and accepted submissions skip the GET.</p>\n" ++
       "<p>A comment only needs the article slug and <code>form: Gen.CommentView&lt;Draft.CommentBusinessError&gt;</code>. Journal gives the form its own <code>GET /article/{slug}/comments</code>. A preview checks the session and the text without reloading the article or the list of comments. If the article disappears, the insert returns 404 when you publish.</p>\n" ++
       "<p>To show two different forms, add one parameter for each operation. Only the submitted form receives values and errors. If several pages accept the same form, BWF checks the local <code>HX-Current-URL</code> or <code>Referer</code>, then looks for a unique page or a GET at the POST path. An unresolved choice returns 400.</p>"}},
@@ -639,7 +639,7 @@ def validation_fr() -> Book.Chapter:
       "<pre><code data-language=\"json\">{\"valid\":false,\"errors\":[{\"field\":\"username\",\"code\":\"username_taken\",\"message\":\"Ce nom est déjà utilisé\"}]}</code></pre>"}},
     Book.Section{"rendering", "Une vue pour la saisie et les rejets", Html.Trusted{
       "<p>Ouvrez <code>routes/register/get.bend</code>. Le dernier argument de <code>action</code> contient le formulaire d’inscription. À la première visite, chaque champ est dans l’état <code>Form.Unseen</code>.</p>\n" ++
-      "<pre><code data-language=\"bend\">def action(locale: GenMessages.Locale, context: Controller.Context, form: Gen.RegisterView&lt;Account.BusinessError&gt;) -&gt; IO(Gen.AccountPageResponse):\n  do IO&lt;Gen.AccountPageResponse&gt;:\n    return Gen.AccountPage200{registration_form(locale, form)}</code></pre>\n" ++
+      "<pre><code data-language=\"bend\">def action(locale: GenMessages.Locale, context: Controller.Context, form: Gen.RegisterView&lt;Account.BusinessError&gt;) -&gt; IO(Gen.RegisterPageResponse):\n  do IO&lt;Gen.RegisterPageResponse&gt;:\n    return Gen.RegisterPage200{registration_form(locale, form)}</code></pre>\n" ++
       "<p>Quand vous vérifiez un nom ou envoyez un formulaire invalide, BWF rappelle cette action GET avec les valeurs et les résultats de validation. Une vérification renvoie uniquement le formulaire en 200. Après un refus, le navigateur reçoit la page en 422 et htmx reçoit le formulaire en 422. La validation JSON et les soumissions acceptées évitent le rappel du GET.</p>\n" ++
       "<p>Le formulaire de commentaire a besoin du slug et de <code>form: Gen.CommentView&lt;Draft.CommentBusinessError&gt;</code>. Journal lui donne son propre <code>GET /article/{slug}/comments</code>. La vérification contrôle la session et le texte sans relire l’article ni la liste des commentaires. Si l’article disparaît, l’insertion renvoie une 404 à la publication.</p>\n" ++
       "<p>Pour afficher deux formulaires différents, ajoutez un paramètre par opération. Seul le formulaire envoyé reçoit les valeurs et les erreurs. Si plusieurs pages acceptent le même formulaire, BWF vérifie l’URL locale de <code>HX-Current-URL</code> ou du <code>Referer</code>, puis cherche une page unique ou le GET du même chemin que le POST. Une ambiguïté persistante renvoie une erreur 400.</p>"}},

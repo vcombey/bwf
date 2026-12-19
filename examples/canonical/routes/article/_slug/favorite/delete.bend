@@ -4,7 +4,7 @@ import ../../../../Gen/Types.bend as Gen
 import bend-web-framework@0.1.2.0/Action.bend as Action
 import bend-web-framework@0.1.2.0/Controller.bend as Controller
 
-def action(context: Controller.SignedIn, slug: Gen.ArticleSlug) -> Action.Task<Gen.FavoriteResponse>:
+def action(context: Controller.SignedIn, slug: Gen.ArticleSlug) -> Action.Task<Gen.UnfavoriteResponse>:
   Controller.SignedIn{_, user, _} = context
   do Action.Task:
     _ <- sql """
@@ -16,4 +16,4 @@ def action(context: Controller.SignedIn, slug: Gen.ArticleSlug) -> Action.Task<G
         )
       SELECT id FROM article
     """
-    return Gen.Favorite204{}
+    return Gen.Unfavorite204{}

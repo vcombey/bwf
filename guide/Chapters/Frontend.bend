@@ -28,9 +28,9 @@ def auto_refresh_en() -> Book.Chapter:
       "import ../../../Gen/Types.bend as Gen\n" ++
       "\n" ++
       "Live.autoRefreshWith(\n" ++
-      "  Gen.ArticlePageResponse&lt;Accept.Html{}&gt;,\n" ++
+      "  Gen.ArticleResponse&lt;Accept.Html{}&gt;,\n" ++
       "  article_filter(address, id),\n" ++
-      "  Gen.ArticlePageUnchanged{},\n" ++
+      "  Gen.ArticleUnchanged{},\n" ++
       "  load_view(viewer, Accept.Html{}, address))</code></pre>\n" ++
       "<p>Because Auto Refresh wraps only the HTML branch, your JSON API branch on the same route stays completely unaffected.</p>"}},
     Book.Section{"filters", "Typed Table Filters (Gen.watch_lists)", Html.Trusted{
@@ -111,9 +111,9 @@ def auto_refresh_fr() -> Book.Chapter:
       "import ../../../Gen/Types.bend as Gen\n" ++
       "\n" ++
       "Live.autoRefreshWith(\n" ++
-      "  Gen.ArticlePageResponse&lt;Accept.Html{}&gt;,\n" ++
+      "  Gen.ArticleResponse&lt;Accept.Html{}&gt;,\n" ++
       "  article_filter(address, id),\n" ++
-      "  Gen.ArticlePageUnchanged{},\n" ++
+      "  Gen.ArticleUnchanged{},\n" ++
       "  load_view(viewer, Accept.Html{}, address))</code></pre>\n" ++
       "<p>Comme seule la branche HTML est enveloppée, la branche JSON d’une même route reste totalement indépendante.</p>"}},
     Book.Section{"filters", "Filtres typés sur les tables (Gen.watch_lists)", Html.Trusted{
@@ -184,22 +184,24 @@ def htmx_en() -> Book.Chapter:
       "&lt;/head&gt;\n" ++
       "&lt;body&gt;{body}&lt;/body&gt;\n&lt;/html&gt;</code></pre>\n" ++
       "<p>2. Mark operations that serve partial fragments with <code>x-bwf-htmx: true</code> in <code>openapi.yaml</code>:</p>\n" ++
-      "<pre><code data-language=\"yaml\">paths:\n" ++
+      "<pre><code data-language=\"yaml\">components:\n" ++
+      "  securitySchemes:\n" ++
+      "    Session: {type: apiKey, in: cookie, name: bwf_session}\n" ++
+      "paths:\n" ++
       "  /:\n" ++
       "    get:\n" ++
       "      operationId: home\n" ++
       "      x-bwf-htmx: true\n" ++
-      "      x-bwf-access: visitor\n" ++
-      "      x-bwf-response-type: Feed</code></pre>"}},
+      "      security: [{Session: []}, {}]</code></pre>"}},
     Book.Section{"fragments", "Returning Pages vs Fragments", Html.Trusted{
-      "<p>For an ordinary route with <code>x-bwf-htmx: true</code>, BWF passes <code>fragment: Bool</code> to your action and generates both a full-page constructor (<code>Gen.Feed200</code>) and a fragment constructor (<code>Gen.Feed200Fragment</code>):</p>\n" ++
-      "<pre><code data-language=\"typedsql\">def feed_response(source: Feed.Source, fragment: Bool, rows: List&lt;&amp;2, Gen.ArticleSummary&gt;, signed: Bool, label: String, page: U32) -&gt; Action.Task&lt;Gen.FeedResponse, Gen.FeedResponse&gt;:\n" ++
+      "<p>For an ordinary route with <code>x-bwf-htmx: true</code>, BWF passes <code>fragment: Bool</code> to your action and generates both a full-page constructor (<code>Gen.Home200</code>) and a fragment constructor (<code>Gen.Home200Fragment</code>):</p>\n" ++
+      "<pre><code data-language=\"typedsql\">def feed_response(source: Feed.Source, fragment: Bool, rows: List&lt;&amp;2, Gen.ArticleSummary&gt;, signed: Bool, label: String, page: U32) -&gt; Action.Task&lt;Gen.HomeResponse, Gen.HomeResponse&gt;:\n" ++
       "  match fragment:\n" ++
       "    case True{}:\n" ++
-      "      do Action.Task&lt;Gen.FeedResponse, Gen.FeedResponse&gt;:\n" ++
-      "        return Gen.Feed200Fragment{Feed.list(source, rows, signed, page)}\n" ++
+      "      do Action.Task&lt;Gen.HomeResponse, Gen.HomeResponse&gt;:\n" ++
+      "        return Gen.Home200Fragment{Feed.list(source, rows, signed, page)}\n" ++
       "    case False{}:\n" ++
-      "      do Action.Task&lt;Gen.FeedResponse, Gen.FeedResponse&gt;:\n" ++
+      "      do Action.Task&lt;Gen.HomeResponse, Gen.HomeResponse&gt;:\n" ++
       "        tags &lt;- sql \"\"\"\n" ++
       "          SELECT COALESCE(tag, '')\n" ++
       "          FROM articles\n" ++
@@ -209,7 +211,7 @@ def htmx_en() -> Book.Chapter:
       "          ORDER BY count(*) DESC, tag\n" ++
       "          LIMIT 40\n" ++
       "        \"\"\"\n" ++
-      "        return Gen.Feed200{home_page(source, rows, tags, signed, label, page)}</code></pre>\n" ++
+      "        return Gen.Home200{home_page(source, rows, tags, signed, label, page)}</code></pre>\n" ++
       "<p>BWF computes <code>fragment</code> automatically from htmx request headers:</p>\n" ++
       "<ul>\n" ++
       "<li>Direct visit, browser reload, history restore (<code>HX-History-Restore-Request: true</code>), or a boosted link targeting default <code>body</code> → <code>False{}</code> (full page with layout).</li>\n" ++
@@ -264,7 +266,7 @@ def htmx_en() -> Book.Chapter:
       "<p>BSX checks that the POST destination matches the form and adds <code>hx-params=\"username,email\"</code>. The password stays in the browser. BWF sends the CSRF token in <code>X-CSRF-Token</code>.</p>\n" ++
       "<p>In this variant, group the two messages in a single target. Use each ID once. <code>hx-select</code> extracts both messages from the returned form. BWF ignores the response if either value has changed. Keep the header on the button so normal submission can run the action.</p>"}},
     Book.Section{"redirects", "Redirects Over htmx", Html.Trusted{
-      "<p>When a <code>303</code> redirect (such as a <code>signed-in</code> login redirect or post-create redirect) is returned to a fragment request, BWF automatically converts it into HTTP <code>200</code> with <code>HX-Location: &lt;url&gt;</code> so HTMX loads the destination into the page body.</p>"}},
+      "<p>When a <code>303</code> redirect (such as a login redirect or post-create redirect) is returned to a fragment request, BWF automatically converts it into HTTP <code>200</code> with <code>HX-Location: &lt;url&gt;</code> so HTMX loads the destination into the page body.</p>"}},
     Book.Section{"troubleshooting", "Troubleshooting", Html.Trusted{
       "<h3>Inspecting both representations with curl</h3>\n" ++
       "<pre><code data-language=\"shell\">curl -i 'http://127.0.0.1:18088/?page=1'\n" ++
@@ -287,22 +289,24 @@ def htmx_fr() -> Book.Chapter:
       "&lt;/head&gt;\n" ++
       "&lt;body&gt;{body}&lt;/body&gt;\n&lt;/html&gt;</code></pre>\n" ++
       "<p>2. Marquez les opérations capables de servir des fragments avec <code>x-bwf-htmx: true</code> dans <code>openapi.yaml</code> :</p>\n" ++
-      "<pre><code data-language=\"yaml\">paths:\n" ++
+      "<pre><code data-language=\"yaml\">components:\n" ++
+      "  securitySchemes:\n" ++
+      "    Session: {type: apiKey, in: cookie, name: bwf_session}\n" ++
+      "paths:\n" ++
       "  /:\n" ++
       "    get:\n" ++
       "      operationId: home\n" ++
       "      x-bwf-htmx: true\n" ++
-      "      x-bwf-access: visitor\n" ++
-      "      x-bwf-response-type: Feed</code></pre>"}},
+      "      security: [{Session: []}, {}]</code></pre>"}},
     Book.Section{"fragments", "Renvoyer une page complète ou un fragment", Html.Trusted{
-      "<p>Sur une route ordinaire avec <code>x-bwf-htmx: true</code>, BWF transmet <code>fragment: Bool</code> à votre action et génère à la fois le constructeur de page (<code>Gen.Feed200</code>) et le constructeur de fragment (<code>Gen.Feed200Fragment</code>) :</p>\n" ++
-      "<pre><code data-language=\"typedsql\">def feed_response(source: Feed.Source, fragment: Bool, rows: List&lt;&amp;2, Gen.ArticleSummary&gt;, signed: Bool, label: String, page: U32) -&gt; Action.Task&lt;Gen.FeedResponse, Gen.FeedResponse&gt;:\n" ++
+      "<p>Sur une route ordinaire avec <code>x-bwf-htmx: true</code>, BWF transmet <code>fragment: Bool</code> à votre action et génère à la fois le constructeur de page (<code>Gen.Home200</code>) et le constructeur de fragment (<code>Gen.Home200Fragment</code>) :</p>\n" ++
+      "<pre><code data-language=\"typedsql\">def feed_response(source: Feed.Source, fragment: Bool, rows: List&lt;&amp;2, Gen.ArticleSummary&gt;, signed: Bool, label: String, page: U32) -&gt; Action.Task&lt;Gen.HomeResponse, Gen.HomeResponse&gt;:\n" ++
       "  match fragment:\n" ++
       "    case True{}:\n" ++
-      "      do Action.Task&lt;Gen.FeedResponse, Gen.FeedResponse&gt;:\n" ++
-      "        return Gen.Feed200Fragment{Feed.list(source, rows, signed, page)}\n" ++
+      "      do Action.Task&lt;Gen.HomeResponse, Gen.HomeResponse&gt;:\n" ++
+      "        return Gen.Home200Fragment{Feed.list(source, rows, signed, page)}\n" ++
       "    case False{}:\n" ++
-      "      do Action.Task&lt;Gen.FeedResponse, Gen.FeedResponse&gt;:\n" ++
+      "      do Action.Task&lt;Gen.HomeResponse, Gen.HomeResponse&gt;:\n" ++
       "        tags &lt;- sql \"\"\"\n" ++
       "          SELECT COALESCE(tag, '')\n" ++
       "          FROM articles\n" ++
@@ -312,7 +316,7 @@ def htmx_fr() -> Book.Chapter:
       "          ORDER BY count(*) DESC, tag\n" ++
       "          LIMIT 40\n" ++
       "        \"\"\"\n" ++
-      "        return Gen.Feed200{home_page(source, rows, tags, signed, label, page)}</code></pre>\n" ++
+      "        return Gen.Home200{home_page(source, rows, tags, signed, label, page)}</code></pre>\n" ++
       "<p>BWF calcule <code>fragment</code> automatiquement à partir des en-têtes htmx :</p>\n" ++
       "<ul>\n" ++
       "<li>Visite directe, rechargement, restauration d’historique (<code>HX-History-Restore-Request: true</code>) ou lien boosté ciblant <code>body</code> par défaut → <code>False{}</code> (page complète avec layout).</li>\n" ++
@@ -367,7 +371,7 @@ def htmx_fr() -> Book.Chapter:
       "<p>BSX vérifie la destination du POST et ajoute <code>hx-params=\"username,email\"</code>. Le mot de passe reste dans le navigateur. BWF transmet le jeton CSRF dans <code>X-CSRF-Token</code>.</p>\n" ++
       "<p>Dans cette variante, regroupez les deux messages sous une seule cible. Chaque identifiant apparaît une fois. <code>hx-select</code> extrait les deux messages du formulaire renvoyé. BWF ignore la réponse si une valeur a changé. Gardez l’en-tête sur le bouton pour permettre la soumission finale.</p>"}},
     Book.Section{"redirects", "Redirections sous htmx", Html.Trusted{
-      "<p>Lorsqu’une redirection <code>303</code> (ex. redirection vers <code>/login</code> sur une route <code>signed-in</code>) répond à une requête de fragment, BWF la transforme automatiquement en <code>200</code> avec l’en-tête <code>HX-Location: &lt;url&gt;</code> afin que HTMX affiche la destination dans le corps de la page.</p>"}},
+      "<p>Lorsqu’une redirection <code>303</code> (ex. redirection vers <code>/login</code> sur une route protégée) répond à une requête de fragment, BWF la transforme automatiquement en <code>200</code> avec l’en-tête <code>HX-Location: &lt;url&gt;</code> afin que HTMX affiche la destination dans le corps de la page.</p>"}},
     Book.Section{"troubleshooting", "Dépannage", Html.Trusted{
       "<h3>Comparer les deux représentations avec curl</h3>\n" ++
       "<pre><code data-language=\"shell\">curl -i 'http://127.0.0.1:18088/?page=1'\n" ++

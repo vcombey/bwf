@@ -24,7 +24,7 @@ def witness_agrees(valid: Bool, proof: Url.Proof(valid)) -> {Some{proof} == Url.
 def Laws.whitespace_title_is_rejected():
   {==}
 
-def Laws.invalid_draft_cannot_publish(context, draft, issues, present, action):
+def Laws.invalid_draft_cannot_publish(format, context, draft, issues, present, action):
   {==}
 
 def Laws.blank_draft_field_is_rejected(value, blank):
@@ -34,9 +34,20 @@ def Laws.blank_draft_field_is_rejected(value, blank):
     : IO(Result<&2, &2, Draft.Blank, Gen.ArticleFormBody>)}
   {==}
 
+def non_space(value: String) -> Bool:
+  Bool.not(String.is_empty(String.join(String.split(value, ' '), "")))
+
+def failed_length_check(left: Bool, right: Bool) -> {((left && False{}) && right) == False{} : Bool}:
+  match left:
+    case True{}: {==}
+    case False{}: {==}
+
+def oversized_title(+value: String) -> {((Nat.is_ge(String.length(value), 1n) && False{}) && non_space(value)) == False{} : Bool}:
+  failed_length_check(Nat.is_ge(String.length(value), 1n), non_space(value))
+
 def Laws.oversized_draft_field_is_rejected(value, oversized):
-  %oversized : {(Nat.is_ge(String.length(value), 1n) && _) == False{} : Bool}
-  and_false(Nat.is_ge(String.length(value), 1n))
+  %oversized : {((Nat.is_ge(String.length(value), 1n) && _) && non_space(value)) == False{} : Bool}
+  oversized_title(value)
 
 def email_length(+email: String) -> Bool:
   Nat.is_ge(String.length(email), 1n) && Nat.is_le(String.length(email), 254n)

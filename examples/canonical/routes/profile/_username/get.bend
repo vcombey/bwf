@@ -38,10 +38,17 @@ def profile_page(+source: Feed.Source, +username: Gen.Username, profile: Gen.Pro
     {Feed.list(source, rows, signed_in, page)}
   </>
 
-def rendered(fragment: Bool, +username: Gen.Username, items: List<&2, Gen.ArticleSummary>, profile: Gen.Profile, viewer: Maybe<&2, Gen.UserId>, favorites: Bool, page: U32) -> Gen.ProfilePageResponse:
+type View is Data:
+  Page{body: Html.Html}
+  Fragment{body: Html.Html}
+  Unchanged{}
+  Missing{}
+  Failed{}
+
+def rendered(fragment: Bool, +username: Gen.Username, items: List<&2, Gen.ArticleSummary>, profile: Gen.Profile, viewer: Maybe<&2, Gen.UserId>, favorites: Bool, page: U32) -> View:
   match fragment:
-    case True{}: Gen.ProfilePage200Fragment{Feed.list(Feed.Profile{username, favorites}, items, Maybe.is_some(&2, Gen.UserId, viewer), page)}
-    case False{}: Gen.ProfilePage200{profile_page(Feed.Profile{username, favorites}, username, profile, items, Maybe.is_some(&2, Gen.UserId, viewer), page)}
+    case True{}: Fragment{Feed.list(Feed.Profile{username, favorites}, items, Maybe.is_some(&2, Gen.UserId, viewer), page)}
+    case False{}: Page{profile_page(Feed.Profile{username, favorites}, username, profile, items, Maybe.is_some(&2, Gen.UserId, viewer), page)}
 
 def follows_profile(key: Gen.Follow, row: Gen.Follow) -> Bool:
   Gen.Follow{viewer, profile} = key
@@ -89,11 +96,11 @@ def profile_filter(viewer: Maybe<&2, Gen.UserId>, profile: Gen.UserId, favorites
       Gen.watch_lists([Gen.table.Article{}, Gen.table.ArticleFavorite{}, Gen.table.User{}],
         should_refresh(profile, favorites, None{}, []))
 
-def load(+viewer: Maybe<&2, Gen.UserId>, fragment: Bool, username: Gen.Username, number: Maybe<&2, Gen.PageNumber>, +favorites: Bool, +profile: Gen.UserId, person: Gen.Profile) -> Action.Task<Gen.ProfilePageResponse>:
+def load(+viewer: Maybe<&2, Gen.UserId>, fragment: Bool, username: Gen.Username, number: Maybe<&2, Gen.PageNumber>, +favorites: Bool, +profile: Gen.UserId, person: Gen.Profile) -> IO(View):
   +page = Feed.page_index(number)
   offset = {Sql.Integer{U32.show(U32.mul(page, 10))} : Sql.Integer}
-  do Action.Task:
-    rows <- sql as Gen.ArticleSummary """
+  Action.run(View, do Action.Task<View, View>:
+    rows : List<&2, Gen.ArticleSummary> <- Action.attempt(View, List<&2, Gen.ArticleSummary>, sql as Gen.ArticleSummary """
       SELECT
         a.slug,
         a.title,
@@ -122,25 +129,24 @@ def load(+viewer: Maybe<&2, Gen.UserId>, fragment: Bool, username: Gen.Username,
         )
       ORDER BY a.created_at DESC, a.id DESC
       LIMIT 11 OFFSET ${offset}::bigint
-    """
-    return rendered(fragment, username, rows, person, viewer, favorites, page)
+    """, Failed{})
+    return rendered(fragment, username, rows, person, viewer, favorites, page))
 
 type ProfileRow is Data:
   ProfileRow{id: Gen.UserId, bio: String, image: String, following: Bool, owner: Bool}
 
-def show(+viewer: Maybe<&2, Gen.UserId>, +fragment: Bool, +username: Gen.Username, number: Maybe<&2, Gen.PageNumber>, +favorites: Bool, row: ProfileRow) -> Action.Task<Gen.ProfilePageResponse, Gen.ProfilePageResponse>:
+def show(+viewer: Maybe<&2, Gen.UserId>, +fragment: Bool, +username: Gen.Username, number: Maybe<&2, Gen.PageNumber>, +favorites: Bool, row: ProfileRow) -> Action.Task<View, View>:
   ProfileRow{+id, bio, image, following, owner} = row
-  -R = Gen.ProfilePageResponse
   person = {Gen.Profile{username, bio, image, following, owner} : Gen.Profile}
   header_viewer = Text.choose(Maybe<&2, Gen.UserId>, fragment, None{}, viewer)
-  Action.Task{do IO<Result<&1, &1, R, R>>:
-    reply : R <- Live.autoRefreshWith(R, profile_filter(header_viewer, id, favorites), Gen.ProfilePageUnchanged{},
+  Action.Task{do IO<Result<&1, &1, View, View>>:
+    reply : View <- Live.autoRefreshWith(View, profile_filter(header_viewer, id, favorites), Unchanged{},
       load(viewer, fragment, username, number, favorites, id, person))
     return Done{reply}}
 
-def read_profile(+viewer: Maybe<&2, Gen.UserId>, fragment: Bool, +username: Gen.Username, number: Maybe<&2, Gen.PageNumber>, favorites: Bool) -> Action.Task<Gen.ProfilePageResponse>:
-  do Action.Task:
-    row <- sql as ProfileRow """
+def read_profile(+viewer: Maybe<&2, Gen.UserId>, fragment: Bool, +username: Gen.Username, number: Maybe<&2, Gen.PageNumber>, favorites: Bool) -> IO(View):
+  Action.run(View, do Action.Task<View, View>:
+    row : ProfileRow <- Action.require(View, ProfileRow, sql as ProfileRow """
       SELECT
         u.id,
         COALESCE(u.bio, '') AS bio,
@@ -152,13 +158,23 @@ def read_profile(+viewer: Maybe<&2, Gen.UserId>, fragment: Bool, +username: Gen.
       FROM users u
       WHERE u.username = ${username}
       LIMIT 1
-    """
-    show(viewer, fragment, username, number, favorites, row)
+    """, Missing{}, Failed{})
+    show(viewer, fragment, username, number, favorites, row))
 
-def display(context: Controller.Context, fragment: Bool, username: Gen.Username, number: Maybe<&2, Gen.PageNumber>, favorites: Bool) -> IO(Gen.ProfilePageResponse):
+def display(context: Controller.Context, fragment: Bool, username: Gen.Username, number: Maybe<&2, Gen.PageNumber>, favorites: Bool) -> IO(View):
   Controller.Context{_, session} = context
   read_profile(Session.user_id(session), fragment, username, number, favorites)
 
-def action(context: Controller.Context, fragment: Bool, username: Gen.Username, query: Gen.ProfileQuery) -> IO(Gen.ProfilePageResponse):
+def respond(view: View) -> Gen.ProfileResponse:
+  match view:
+    case Page{body}: Gen.Profile200{body}
+    case Fragment{body}: Gen.Profile200Fragment{body}
+    case Unchanged{}: Gen.ProfileUnchanged{}
+    case Missing{}: Gen.Profile404{}
+    case Failed{}: Gen.Profile500{}
+
+def action(context: Controller.Context, fragment: Bool, username: Gen.Username, query: Gen.ProfileQuery) -> IO(Gen.ProfileResponse):
   Gen.ProfileQuery{number} = query
-  display(context, fragment, username, number, False{})
+  do IO<Gen.ProfileResponse>:
+    view : View <- display(context, fragment, username, number, False{})
+    return respond(view)

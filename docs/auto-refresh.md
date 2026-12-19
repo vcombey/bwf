@@ -60,12 +60,12 @@ Supposons qu’un commentaire passe de l’article A à l’article B. Le commen
 Le contrôleur résout d’abord l’adresse de l’article. Dans la branche HTML, il entoure le chargement du détail avec ce bloc. [Contrôleur de l’article](../examples/canonical/routes/article/_slug/get.bend)
 
 ```bend
-Live.autoRefreshWith(Gen.ArticlePageResponse<Accept.Html{}>,
-  article_filter(address, id), Gen.ArticlePageUnchanged{},
+Live.autoRefreshWith(Gen.ArticleResponse<Accept.Html{}>,
+  article_filter(address, id), Gen.ArticleUnchanged{},
   load_view(viewer, Accept.Html{}, address, None{}))
 ```
 
-Le type `Gen.ArticlePageResponse<Accept.Html{}>` décrit la réponse de cette branche. Le prédicat `article_filter` décide si BWF doit exécuter `load_view`. Si le lot est écarté, le contrôleur renvoie la réponse typée `Gen.ArticlePageUnchanged{}` et l’onglet garde son HTML.
+Le type `Gen.ArticleResponse<Accept.Html{}>` décrit la réponse de cette branche. Le prédicat `article_filter` décide si BWF doit exécuter `load_view`. Si le lot est écarté, le contrôleur renvoie la réponse typée `Gen.ArticleUnchanged{}` et l’onglet garde son HTML.
 
 Voici les cinq tables que la fiche article déclare. Le prédicat compare les articles à l’adresse ouverte et les commentaires à leur article parent. Pour les favoris, les utilisateurs et les relations de suivi, il accepte toute écriture. Une table absente de cette liste ne déclenche aucun rejeu de ce GET.
 

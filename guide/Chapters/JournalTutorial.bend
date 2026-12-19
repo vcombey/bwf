@@ -104,13 +104,15 @@ def journal() -> Book.Chapter:
     Book.Section{"routing", "3. Defining the OpenAPI Contract &amp; Routes", Html.Trusted{
       "<p>Every route in the Journal is declared in <code>openapi.yaml</code>. During <code>bwf check</code>, BWF writes the router to <code>Gen/Routes.bend</code> and the decoders, URL builders and response types to <code>Gen/Types.bend</code>. In <code>main.bend</code>, use a relative Bend import like <code>import ./Gen/Types.bend as Gen</code>.</p>\n" ++
       "<h3>Declaring operations in <code>openapi.yaml</code></h3>\n" ++
-      "<pre><code data-language=\"yaml\">paths:\n" ++
+      "<pre><code data-language=\"yaml\">components:\n" ++
+      "  securitySchemes:\n" ++
+      "    Session: {type: apiKey, in: cookie, name: bwf_session}\n" ++
+      "paths:\n" ++
       "  /:\n" ++
       "    get:\n" ++
       "      operationId: home\n" ++
       "      x-bwf-htmx: true\n" ++
-      "      x-bwf-access: visitor\n" ++
-      "      x-bwf-response-type: Feed\n" ++
+      "      security: [{Session: []}, {}]\n" ++
       "      parameters:\n" ++
       "        - {$ref: '#/components/parameters/tag'}\n" ++
       "        - {$ref: '#/components/parameters/feed'}\n" ++
@@ -126,8 +128,6 @@ def journal() -> Book.Chapter:
       "    get:\n" ++
       "      operationId: article\n" ++
       "      x-bwf-mcp: true\n" ++
-      "      x-bwf-access: session\n" ++
-      "      x-bwf-response-type: ArticlePage\n" ++
       "      responses:\n" ++
       "        '200':\n" ++
       "          content:\n" ++
@@ -140,15 +140,14 @@ def journal() -> Book.Chapter:
       "  /articles:\n" ++
       "    post:\n" ++
       "      operationId: createArticle\n" ++
-      "      x-bwf-access: signed-in\n" ++
+      "      security: [{Session: []}]\n" ++
       "      x-bwf-mcp: true\n" ++
-      "      x-bwf-response-type: ArticlePublication\n" ++
+      "      x-bwf-response-formats: {'201': json, '303': html}\n" ++
       "      requestBody: {$ref: '#/components/requestBodies/ArticleForm'}\n" ++
       "      responses:\n" ++
       "        '201':\n" ++
       "          content:\n" ++
       "            application/json: {schema: {$ref: '#/components/schemas/PublishedArticle'}}\n" ++
-      "            text/html: {schema: {type: string}}\n" ++
       "        '303': {$ref: '#/components/responses/Redirect'}\n" ++
       "        '422': {$ref: '#/components/responses/422'}</code></pre>\n" ++
       "<h3>Filesystem routes and entry point (<code>routes/</code> + <code>main.bend</code>)</h3>\n" ++
@@ -194,7 +193,7 @@ def journal() -> Book.Chapter:
       "<ul>\n" ++
       "<li>TypedSQL checks the columns at compile time. When it reads a row, the decoder builds <code>Gen.ArticleSlug</code> and <code>Gen.Username</code> with their proofs. An invalid value in the database fails the read before rendering.</li>\n" ++
       "<li>When <code>${viewer}</code> is <code>None{}</code> (signed-out visitor), PostgreSQL receives <code>NULL</code> and both <code>EXISTS</code> expressions cleanly evaluate to <code>false</code>.</li>\n" ++
-      "<li>For htmx pagination clicks (<code>fragment = True{}</code>), the action returns <code>Gen.Feed200Fragment{Feed.list(...)}</code> and skips the popular-tags query.</li>\n" ++
+      "<li>For htmx pagination clicks (<code>fragment = True{}</code>), the action returns <code>Gen.Home200Fragment{Feed.list(...)}</code> and skips the popular-tags query.</li>\n" ++
       "</ul>\n" ++
       "<h3>Rendering cards and checked URLs in <code>components/Feed.bend</code></h3>\n" ++
       "<pre><code data-language=\"bend\">def card(article: Gen.ArticleSummary, signed_in: Bool) -&gt; Html.Html:\n" ++
@@ -237,7 +236,7 @@ def journal() -> Book.Chapter:
       "</ul>"}},
 
     Book.Section{"articles", "6. Creating &amp; Editing Articles", Html.Trusted{
-      "<p>Both publishing a new article (<code>POST /articles</code>) and editing an existing one (<code>POST /editor/{slug}</code>) declare <code>x-bwf-access: signed-in</code> in <code>openapi.yaml</code>. BWF verifies the session before calling the controller and passes a typed <code>Controller.SignedIn</code> value containing the authenticated user ID.</p>\n" ++
+      "<p>Both publishing a new article (<code>POST /articles</code>) and editing an existing one (<code>POST /editor/{slug}</code>) declare <code>security: [{Session: []}]</code> in <code>openapi.yaml</code>. BWF verifies the session before calling the controller and passes a typed <code>Controller.SignedIn</code> value containing the authenticated user ID.</p>\n" ++
       "<h3>Shared editor form in <code>routes/editor/get.bend</code></h3>\n" ++
       "<p>One HTML form handles both creation and editing by switching its typed <code>action</code> URL on <code>Maybe&lt;&amp;2, Gen.ArticleSlug&gt;</code>:</p>\n" ++
       "<pre><code data-language=\"bend\">def page(locale: GenMessages.Locale, article: Maybe&lt;&amp;2, Gen.ArticleSlug&gt;,\n" ++
@@ -258,7 +257,7 @@ def journal() -> Book.Chapter:
       "<pre><code data-language=\"bend\">def validate(context: Controller.SignedIn, input: Gen.CreateArticleInput) -&gt; IO(Gen.CreateArticleValidation(Draft.BusinessError)):\n" ++
       "  Gen.fields_CreateArticle(~Draft.BusinessError, input, Draft.title, Draft.description, Draft.body,\n" ++
       "    Form.keep(~Maybe&lt;&amp;2, Gen.ArticleFormTags&gt;, ~Empty))</code></pre>\n" ++
-      "<pre><code data-language=\"typedsql\">def action(context: Controller.SignedIn, format: Accept.Representation, input: Gen.ArticleForm) -&gt; Action.Task&lt;Gen.ArticlePublicationResponse&gt;:\n" ++
+      "<pre><code data-language=\"typedsql\">def action(context: Controller.SignedIn, format: Accept.Representation, input: Gen.ArticleForm) -&gt; Action.Task&lt;Gen.CreateArticleResponse&lt;format&gt;&gt;:\n" ++
       "  Controller.SignedIn{_, author, _} = context\n" ++
       "  Gen.ArticleForm{+title, description, body, tags} = input\n" ++
       "  do Action.Task:\n" ++
@@ -277,10 +276,10 @@ def journal() -> Book.Chapter:
       "    \"\"\"\n" ++
       "    return created(format, article)</code></pre>\n" ++
       "<p>TypedSQL checks <code>RETURNING slug</code> against <code>PublishedArticle</code> and validates the slug as an <code>ArticleSlug</code>. The publication contract declares no 404. If the insert returns no row, the slug is invalid or the query fails, BWF returns 500 before calling <code>created</code>.</p>\n" ++
-      "<p>For browsers (<code>Accept.Html{}</code>), <code>created</code> returns <code>Gen.ArticlePublication303{Contract.To{url(\"/article/{slug}\")}}</code>. For JSON clients (<code>Accept.Json{}</code>), the exact same controller returns <code>201 Created</code> with <code>{\"slug\": \"...\"}</code>.</p>\n" ++
+      "<p>For browsers (<code>Accept.Html{}</code>), <code>created</code> returns <code>Gen.CreateArticle303{Contract.To{url(\"/article/{slug}\")}, Unit{}}</code>. For JSON clients (<code>Accept.Json{}</code>), the exact same controller returns <code>201 Created</code> with <code>{\"slug\": \"...\"}</code>.</p>\n" ++
       "<h3>Enforcing ownership in SQL (<code>routes/editor/_slug/post.bend</code>)</h3>\n" ++
       "<p>Editing an article never regenerates its slug, and enforces authorship directly in the <code>WHERE</code> clause so no separate read-then-check race is possible:</p>\n" ++
-      "<pre><code data-language=\"typedsql\">def action(context: Controller.SignedIn, address: Gen.ArticleSlug, input: Gen.ArticleForm) -&gt; Action.Task&lt;Gen.ArticleEditResponse&gt;:\n" ++
+      "<pre><code data-language=\"typedsql\">def action(context: Controller.SignedIn, address: Gen.ArticleSlug, input: Gen.ArticleForm) -&gt; Action.Task&lt;Gen.UpdateArticleResponse&gt;:\n" ++
       "  Controller.SignedIn{_, author, _} = context\n" ++
       "  Gen.ArticleForm{title, description, body, tags} = input\n" ++
       "  +slug = address\n" ++
@@ -323,21 +322,21 @@ def journal() -> Book.Chapter:
       "    Gen.table.ArticleFavorite{}, Gen.table.User{}, Gen.table.Follow{}],\n" ++
       "    should_refresh(address, article))\n" ++
       "\n" ++
-      "def html(viewer: Maybe&lt;&amp;2, Gen.UserId&gt;, +address: Gen.ArticleSlug) -&gt; Action.Task&lt;Gen.ArticlePageResponse&lt;Accept.Html{}&gt;&gt;:\n" ++
-      "  -R = Gen.ArticlePageResponse&lt;Accept.Html{}&gt;\n" ++
+      "def html(viewer: Maybe&lt;&amp;2, Gen.UserId&gt;, +address: Gen.ArticleSlug) -&gt; Action.Task&lt;Gen.ArticleResponse&lt;Accept.Html{}&gt;&gt;:\n" ++
+      "  -R = Gen.ArticleResponse&lt;Accept.Html{}&gt;\n" ++
       "  do Action.Task:\n" ++
       "    id &lt;- sql \"\"\"\n" ++
       "      SELECT id FROM articles WHERE slug = ${address}\n" ++
       "    \"\"\"\n" ++
       "    Action.Task{do IO&lt;Result&lt;&amp;1, &amp;1, R, R&gt;&gt;:\n" ++
       "      reply : R &lt;- Live.autoRefreshWith(R,\n" ++
-      "        article_filter(address, id), Gen.ArticlePageUnchanged{}, load_view(viewer, Accept.Html{}, address))\n" ++
+      "        article_filter(address, id), Gen.ArticleUnchanged{}, load_view(viewer, Accept.Html{}, address))\n" ++
       "      return Done{reply}}</code></pre>\n" ++
       "<h3>Load the comment form from the article</h3>\n" ++
       "<p>In <code>routes/article/_slug/get.bend</code>, keep the Markdown body and the comment list. Show this link above the list for signed-in readers. Without JavaScript it opens the form page. With htmx the form replaces the link.</p>\n" ++
       "<pre><code data-language=\"bend\">&lt;div class=\"prose prose-neutral dark:prose-invert whitespace-pre-wrap wrap-anywhere\"\n     hx-disable=\"true\" data-markdown=\"true\"&gt;{body}&lt;/div&gt;\n\n&lt;div id={\"comment-slot-\" ++ Gen.encode_ArticleSlug(slug)} hx-preserve=\"true\"&gt;\n  &lt;a\n    href={url(\"/article/{slug}/comments\")}\n    hx-get={url(\"/article/{slug}/comments\")}\n    hx-trigger=\"load\"\n    hx-select=\"#comment-form\"\n    hx-swap=\"outerHTML ignoreTitle:true\"\n    hx-push-url=\"false\"\n  &gt;Write a comment&lt;/a&gt;\n&lt;/div&gt;</code></pre>\n" ++
       "<p>Add the GET beside the POST in <code>routes/article/_slug/comments/get.bend</code>. Give the form the ID <code>comment-form</code> so that <code>hx-select</code> can extract it. The action receives the field state directly.</p>\n" ++
-      "<pre><code data-language=\"bend\">def action(locale: GenMessages.Locale, context: Controller.SignedIn, +slug: Gen.ArticleSlug,\n           form: Gen.CommentView&lt;Draft.CommentBusinessError&gt;) -&gt; IO(Gen.MemberPageResponse):\n  Gen.CommentView{+field} = form\n  Form.Field{_, status} = field\n  +error = comment_error(locale, status)\n  do IO&lt;Gen.MemberPageResponse&gt;:\n    return Gen.MemberPage200{&lt;&gt;\n      &lt;head&gt;&lt;title&gt;Write a comment&lt;/title&gt;&lt;/head&gt;\n      &lt;a href={url(\"/article/{slug}\")}&gt;Back to article&lt;/a&gt;\n      &lt;form\n        id=\"comment-form\"\n        hx-push-url=\"false\"\n        hx-target=\"this\"\n        hx-swap=\"none\"\n        data-bwf-form-error=\"journal-form-error\"\n        data-bwf-clear-on-204=\"body\"\n        method=\"post\"\n        action={url(\"/article/{slug}/comments\")}\n      &gt;\n        &lt;section class=\"grid gap-4\"&gt;\n          &lt;ui-field data-slot=\"field\"&gt;\n            &lt;ui-field-label id=\"article-body-label\" data-slot=\"field-label\"&gt;\n              &lt;label for=\"article-body\"&gt;Write a comment&lt;/label&gt;\n            &lt;/ui-field-label&gt;\n            &lt;ui-textarea&gt;&lt;textarea data-slot=\"textarea\" id=\"article-body\" name=\"body\" rows=\"3\"&gt;{Form.value(~Gen.CommentFormBodyError, ~Draft.Blank, field)}&lt;/textarea&gt;&lt;/ui-textarea&gt;\n            {@Text.choose(Html.Html, Maybe.is_none(&amp;2, String, error), &lt;&gt;&lt;/&gt;,\n              &lt;ui-field-error id=\"error-body\" data-slot=\"field-error\" data-bwf-error-for=\"body\" match=\"true\" role=\"alert\"&gt;\n                {Text.value_or(error, \"\")}\n              &lt;/ui-field-error&gt;)}\n          &lt;/ui-field&gt;\n          &lt;ui-button&gt;\n            &lt;button data-slot=\"button\" data-variant=\"solid\" type=\"submit\" class=\"justify-self-start\"&gt;Post comment&lt;/button&gt;\n          &lt;/ui-button&gt;\n        &lt;/section&gt;\n      &lt;/form&gt;\n    &lt;/&gt;}</code></pre>\n" ++
+      "<pre><code data-language=\"bend\">def action(locale: GenMessages.Locale, context: Controller.SignedIn, +slug: Gen.ArticleSlug,\n           form: Gen.CommentView&lt;Draft.CommentBusinessError&gt;) -&gt; IO(Gen.CommentPageResponse):\n  Gen.CommentView{+field} = form\n  Form.Field{_, status} = field\n  +error = comment_error(locale, status)\n  do IO&lt;Gen.CommentPageResponse&gt;:\n    return Gen.CommentPage200{&lt;&gt;\n      &lt;head&gt;&lt;title&gt;Write a comment&lt;/title&gt;&lt;/head&gt;\n      &lt;a href={url(\"/article/{slug}\")}&gt;Back to article&lt;/a&gt;\n      &lt;form\n        id=\"comment-form\"\n        hx-push-url=\"false\"\n        hx-target=\"this\"\n        hx-swap=\"none\"\n        data-bwf-form-error=\"journal-form-error\"\n        data-bwf-clear-on-204=\"body\"\n        method=\"post\"\n        action={url(\"/article/{slug}/comments\")}\n      &gt;\n        &lt;section class=\"grid gap-4\"&gt;\n          &lt;ui-field data-slot=\"field\"&gt;\n            &lt;ui-field-label id=\"article-body-label\" data-slot=\"field-label\"&gt;\n              &lt;label for=\"article-body\"&gt;Write a comment&lt;/label&gt;\n            &lt;/ui-field-label&gt;\n            &lt;ui-textarea&gt;&lt;textarea data-slot=\"textarea\" id=\"article-body\" name=\"body\" rows=\"3\"&gt;{Form.value(~Gen.CommentFormBodyError, ~Draft.Blank, field)}&lt;/textarea&gt;&lt;/ui-textarea&gt;\n            {@Text.choose(Html.Html, Maybe.is_none(&amp;2, String, error), &lt;&gt;&lt;/&gt;,\n              &lt;ui-field-error id=\"error-body\" data-slot=\"field-error\" data-bwf-error-for=\"body\" match=\"true\" role=\"alert\"&gt;\n                {Text.value_or(error, \"\")}\n              &lt;/ui-field-error&gt;)}\n          &lt;/ui-field&gt;\n          &lt;ui-button&gt;\n            &lt;button data-slot=\"button\" data-variant=\"solid\" type=\"submit\" class=\"justify-self-start\"&gt;Post comment&lt;/button&gt;\n          &lt;/ui-button&gt;\n        &lt;/section&gt;\n      &lt;/form&gt;\n    &lt;/&gt;}</code></pre>\n" ++
       "<ul>\n" ++
       "<li><code>static/journal.mjs</code> parses elements marked <code>data-markdown=\"true\"</code> with <code>marked</code> and sanitizes the HTML with <code>DOMPurify</code>, re-running on every <code>bwf:refresh</code> event.</li>\n" ++
       "<li>Adding or removing a favorite, following or unfollowing an author, and posting or deleting a comment all return <code>204 No Content</code> on success, with or without htmx. These actions take no <code>fragment</code> argument. Auto Refresh requires JavaScript to update the page.</li>\n" ++
@@ -478,13 +477,15 @@ def journal_fr() -> Book.Chapter:
     Book.Section{"routing", "3. Définir le contrat OpenAPI et les routes", Html.Trusted{
       "<p>Chaque route du Journal est déclarée dans <code>openapi.yaml</code>. Lors du <code>bwf check</code>, BWF écrit le routeur dans <code>Gen/Routes.bend</code> et les décodeurs, les constructeurs d’URL et les types de réponse dans <code>Gen/Types.bend</code>. Dans <code>main.bend</code>, utilisez un import relatif Bend comme <code>import ./Gen/Types.bend as Gen</code>.</p>\n" ++
       "<h3>Déclarer les opérations dans <code>openapi.yaml</code></h3>\n" ++
-      "<pre><code data-language=\"yaml\">paths:\n" ++
+      "<pre><code data-language=\"yaml\">components:\n" ++
+      "  securitySchemes:\n" ++
+      "    Session: {type: apiKey, in: cookie, name: bwf_session}\n" ++
+      "paths:\n" ++
       "  /:\n" ++
       "    get:\n" ++
       "      operationId: home\n" ++
       "      x-bwf-htmx: true\n" ++
-      "      x-bwf-access: visitor\n" ++
-      "      x-bwf-response-type: Feed\n" ++
+      "      security: [{Session: []}, {}]\n" ++
       "      parameters:\n" ++
       "        - {$ref: '#/components/parameters/tag'}\n" ++
       "        - {$ref: '#/components/parameters/feed'}\n" ++
@@ -500,8 +501,6 @@ def journal_fr() -> Book.Chapter:
       "    get:\n" ++
       "      operationId: article\n" ++
       "      x-bwf-mcp: true\n" ++
-      "      x-bwf-access: session\n" ++
-      "      x-bwf-response-type: ArticlePage\n" ++
       "      responses:\n" ++
       "        '200':\n" ++
       "          content:\n" ++
@@ -514,15 +513,14 @@ def journal_fr() -> Book.Chapter:
       "  /articles:\n" ++
       "    post:\n" ++
       "      operationId: createArticle\n" ++
-      "      x-bwf-access: signed-in\n" ++
+      "      security: [{Session: []}]\n" ++
       "      x-bwf-mcp: true\n" ++
-      "      x-bwf-response-type: ArticlePublication\n" ++
+      "      x-bwf-response-formats: {'201': json, '303': html}\n" ++
       "      requestBody: {$ref: '#/components/requestBodies/ArticleForm'}\n" ++
       "      responses:\n" ++
       "        '201':\n" ++
       "          content:\n" ++
       "            application/json: {schema: {$ref: '#/components/schemas/PublishedArticle'}}\n" ++
-      "            text/html: {schema: {type: string}}\n" ++
       "        '303': {$ref: '#/components/responses/Redirect'}\n" ++
       "        '422': {$ref: '#/components/responses/422'}</code></pre>\n" ++
       "<h3>Routes sur le système de fichiers et point d’entrée (<code>routes/</code> + <code>main.bend</code>)</h3>\n" ++
@@ -568,7 +566,7 @@ def journal_fr() -> Book.Chapter:
       "<ul>\n" ++
       "<li>TypedSQL vérifie les colonnes à la compilation. À la lecture, le décodeur construit <code>Gen.ArticleSlug</code> et <code>Gen.Username</code> avec leurs preuves. Si une valeur en base est invalide, la lecture échoue avant le rendu.</li>\n" ++
       "<li>Quand <code>${viewer}</code> vaut <code>None{}</code> (visiteur non connecté), PostgreSQL reçoit <code>NULL</code> et les deux expressions <code>EXISTS</code> renvoient <code>false</code>.</li>\n" ++
-      "<li>Lors d’une pagination htmx (<code>fragment = True{}</code>), l’action renvoie <code>Gen.Feed200Fragment{Feed.list(...)}</code> et évite la requête des tags populaires.</li>\n" ++
+      "<li>Lors d’une pagination htmx (<code>fragment = True{}</code>), l’action renvoie <code>Gen.Home200Fragment{Feed.list(...)}</code> et évite la requête des tags populaires.</li>\n" ++
       "</ul>\n" ++
       "<h3>Cartes et URLs vérifiées dans <code>components/Feed.bend</code></h3>\n" ++
       "<pre><code data-language=\"bend\">def card(article: Gen.ArticleSummary, signed_in: Bool) -&gt; Html.Html:\n" ++
@@ -611,7 +609,7 @@ def journal_fr() -> Book.Chapter:
       "</ul>"}},
 
     Book.Section{"articles", "6. Publier et modifier des articles", Html.Trusted{
-      "<p>La publication d’un article (<code>POST /articles</code>) et son édition (<code>POST /editor/{slug}</code>) déclarent toutes deux <code>x-bwf-access: signed-in</code> dans <code>openapi.yaml</code>. BWF vérifie la session avant d’appeler le contrôleur et transmet un <code>Controller.SignedIn</code> typé contenant l’identifiant de l’utilisateur connecté.</p>\n" ++
+      "<p>La publication d’un article (<code>POST /articles</code>) et son édition (<code>POST /editor/{slug}</code>) déclarent toutes deux <code>security: [{Session: []}]</code> dans <code>openapi.yaml</code>. BWF vérifie la session avant d’appeler le contrôleur et transmet un <code>Controller.SignedIn</code> typé contenant l’identifiant de l’utilisateur connecté.</p>\n" ++
       "<h3>Formulaire d’édition partagé dans <code>routes/editor/get.bend</code></h3>\n" ++
       "<p>Un seul formulaire HTML gère la création et la modification en choisissant l’URL typée d’<code>action</code> selon <code>Maybe&lt;&amp;2, Gen.ArticleSlug&gt;</code> :</p>\n" ++
       "<pre><code data-language=\"bend\">def page(locale: GenMessages.Locale, article: Maybe&lt;&amp;2, Gen.ArticleSlug&gt;,\n" ++
@@ -632,7 +630,7 @@ def journal_fr() -> Book.Chapter:
       "<pre><code data-language=\"bend\">def validate(context: Controller.SignedIn, input: Gen.CreateArticleInput) -&gt; IO(Gen.CreateArticleValidation(Draft.BusinessError)):\n" ++
       "  Gen.fields_CreateArticle(~Draft.BusinessError, input, Draft.title, Draft.description, Draft.body,\n" ++
       "    Form.keep(~Maybe&lt;&amp;2, Gen.ArticleFormTags&gt;, ~Empty))</code></pre>\n" ++
-      "<pre><code data-language=\"typedsql\">def action(context: Controller.SignedIn, format: Accept.Representation, input: Gen.ArticleForm) -&gt; Action.Task&lt;Gen.ArticlePublicationResponse&gt;:\n" ++
+      "<pre><code data-language=\"typedsql\">def action(context: Controller.SignedIn, format: Accept.Representation, input: Gen.ArticleForm) -&gt; Action.Task&lt;Gen.CreateArticleResponse&lt;format&gt;&gt;:\n" ++
       "  Controller.SignedIn{_, author, _} = context\n" ++
       "  Gen.ArticleForm{+title, description, body, tags} = input\n" ++
       "  do Action.Task:\n" ++
@@ -651,10 +649,10 @@ def journal_fr() -> Book.Chapter:
       "    \"\"\"\n" ++
       "    return created(format, article)</code></pre>\n" ++
       "<p>TypedSQL vérifie que <code>RETURNING slug</code> correspond à <code>PublishedArticle</code> et valide le slug selon le schéma <code>ArticleSlug</code>. Le contrat de publication ne déclare aucune 404. Si l’insertion ne renvoie aucune ligne, si le slug est invalide ou si la requête échoue, BWF renvoie une 500 avant d’appeler <code>created</code>.</p>\n" ++
-      "<p>Pour les navigateurs (<code>Accept.Html{}</code>), <code>created</code> renvoie <code>Gen.ArticlePublication303{Contract.To{url(\"/article/{slug}\")}}</code>. Pour les clients JSON (<code>Accept.Json{}</code>), le même contrôleur renvoie <code>201 Created</code> avec <code>{\"slug\": \"...\"}</code>.</p>\n" ++
+      "<p>Pour les navigateurs (<code>Accept.Html{}</code>), <code>created</code> renvoie <code>Gen.CreateArticle303{Contract.To{url(\"/article/{slug}\")}, Unit{}}</code>. Pour les clients JSON (<code>Accept.Json{}</code>), le même contrôleur renvoie <code>201 Created</code> avec <code>{\"slug\": \"...\"}</code>.</p>\n" ++
       "<h3>Contrôler la propriété directement en SQL (<code>routes/editor/_slug/post.bend</code>)</h3>\n" ++
       "<p>Modifier un article ne change jamais son slug et vérifie l’auteur directement dans la clause <code>WHERE</code>, sans lecture préalable séparée :</p>\n" ++
-      "<pre><code data-language=\"typedsql\">def action(context: Controller.SignedIn, address: Gen.ArticleSlug, input: Gen.ArticleForm) -&gt; Action.Task&lt;Gen.ArticleEditResponse&gt;:\n" ++
+      "<pre><code data-language=\"typedsql\">def action(context: Controller.SignedIn, address: Gen.ArticleSlug, input: Gen.ArticleForm) -&gt; Action.Task&lt;Gen.UpdateArticleResponse&gt;:\n" ++
       "  Controller.SignedIn{_, author, _} = context\n" ++
       "  Gen.ArticleForm{title, description, body, tags} = input\n" ++
       "  +slug = address\n" ++
@@ -697,21 +695,21 @@ def journal_fr() -> Book.Chapter:
       "    Gen.table.ArticleFavorite{}, Gen.table.User{}, Gen.table.Follow{}],\n" ++
       "    should_refresh(address, article))\n" ++
       "\n" ++
-      "def html(viewer: Maybe&lt;&amp;2, Gen.UserId&gt;, +address: Gen.ArticleSlug) -&gt; Action.Task&lt;Gen.ArticlePageResponse&lt;Accept.Html{}&gt;&gt;:\n" ++
-      "  -R = Gen.ArticlePageResponse&lt;Accept.Html{}&gt;\n" ++
+      "def html(viewer: Maybe&lt;&amp;2, Gen.UserId&gt;, +address: Gen.ArticleSlug) -&gt; Action.Task&lt;Gen.ArticleResponse&lt;Accept.Html{}&gt;&gt;:\n" ++
+      "  -R = Gen.ArticleResponse&lt;Accept.Html{}&gt;\n" ++
       "  do Action.Task:\n" ++
       "    id &lt;- sql \"\"\"\n" ++
       "      SELECT id FROM articles WHERE slug = ${address}\n" ++
       "    \"\"\"\n" ++
       "    Action.Task{do IO&lt;Result&lt;&amp;1, &amp;1, R, R&gt;&gt;:\n" ++
       "      reply : R &lt;- Live.autoRefreshWith(R,\n" ++
-      "        article_filter(address, id), Gen.ArticlePageUnchanged{}, load_view(viewer, Accept.Html{}, address))\n" ++
+      "        article_filter(address, id), Gen.ArticleUnchanged{}, load_view(viewer, Accept.Html{}, address))\n" ++
       "      return Done{reply}}</code></pre>\n" ++
       "<h3>Charger le formulaire depuis l’article</h3>\n" ++
       "<p>Dans <code>routes/article/_slug/get.bend</code>, gardez le corps Markdown et la liste des commentaires. Pour un lecteur connecté, affichez ce lien au-dessus de la liste. Sans JavaScript, il ouvre la page du formulaire. Avec htmx, le formulaire remplace le lien.</p>\n" ++
       "<pre><code data-language=\"bend\">&lt;div class=\"prose prose-neutral dark:prose-invert whitespace-pre-wrap wrap-anywhere\"\n     hx-disable=\"true\" data-markdown=\"true\"&gt;{body}&lt;/div&gt;\n\n&lt;div id={\"comment-slot-\" ++ Gen.encode_ArticleSlug(slug)} hx-preserve=\"true\"&gt;\n  &lt;a\n    href={url(\"/article/{slug}/comments\")}\n    hx-get={url(\"/article/{slug}/comments\")}\n    hx-trigger=\"load\"\n    hx-select=\"#comment-form\"\n    hx-swap=\"outerHTML ignoreTitle:true\"\n    hx-push-url=\"false\"\n  &gt;Write a comment&lt;/a&gt;\n&lt;/div&gt;</code></pre>\n" ++
       "<p>Ajoutez le GET à côté du POST dans <code>routes/article/_slug/comments/get.bend</code>. Donnez au formulaire l’identifiant <code>comment-form</code> pour que <code>hx-select</code> puisse l’extraire. L’action reçoit directement l’état du champ.</p>\n" ++
-      "<pre><code data-language=\"bend\">def action(locale: GenMessages.Locale, context: Controller.SignedIn, +slug: Gen.ArticleSlug,\n           form: Gen.CommentView&lt;Draft.CommentBusinessError&gt;) -&gt; IO(Gen.MemberPageResponse):\n  Gen.CommentView{+field} = form\n  Form.Field{_, status} = field\n  +error = comment_error(locale, status)\n  do IO&lt;Gen.MemberPageResponse&gt;:\n    return Gen.MemberPage200{&lt;&gt;\n      &lt;head&gt;&lt;title&gt;Write a comment&lt;/title&gt;&lt;/head&gt;\n      &lt;a href={url(\"/article/{slug}\")}&gt;Back to article&lt;/a&gt;\n      &lt;form\n        id=\"comment-form\"\n        hx-push-url=\"false\"\n        hx-target=\"this\"\n        hx-swap=\"none\"\n        data-bwf-form-error=\"journal-form-error\"\n        data-bwf-clear-on-204=\"body\"\n        method=\"post\"\n        action={url(\"/article/{slug}/comments\")}\n      &gt;\n        &lt;section class=\"grid gap-4\"&gt;\n          &lt;ui-field data-slot=\"field\"&gt;\n            &lt;ui-field-label id=\"article-body-label\" data-slot=\"field-label\"&gt;\n              &lt;label for=\"article-body\"&gt;Write a comment&lt;/label&gt;\n            &lt;/ui-field-label&gt;\n            &lt;ui-textarea&gt;&lt;textarea data-slot=\"textarea\" id=\"article-body\" name=\"body\" rows=\"3\"&gt;{Form.value(~Gen.CommentFormBodyError, ~Draft.Blank, field)}&lt;/textarea&gt;&lt;/ui-textarea&gt;\n            {@Text.choose(Html.Html, Maybe.is_none(&amp;2, String, error), &lt;&gt;&lt;/&gt;,\n              &lt;ui-field-error id=\"error-body\" data-slot=\"field-error\" data-bwf-error-for=\"body\" match=\"true\" role=\"alert\"&gt;\n                {Text.value_or(error, \"\")}\n              &lt;/ui-field-error&gt;)}\n          &lt;/ui-field&gt;\n          &lt;ui-button&gt;\n            &lt;button data-slot=\"button\" data-variant=\"solid\" type=\"submit\" class=\"justify-self-start\"&gt;Post comment&lt;/button&gt;\n          &lt;/ui-button&gt;\n        &lt;/section&gt;\n      &lt;/form&gt;\n    &lt;/&gt;}</code></pre>\n" ++
+      "<pre><code data-language=\"bend\">def action(locale: GenMessages.Locale, context: Controller.SignedIn, +slug: Gen.ArticleSlug,\n           form: Gen.CommentView&lt;Draft.CommentBusinessError&gt;) -&gt; IO(Gen.CommentPageResponse):\n  Gen.CommentView{+field} = form\n  Form.Field{_, status} = field\n  +error = comment_error(locale, status)\n  do IO&lt;Gen.CommentPageResponse&gt;:\n    return Gen.CommentPage200{&lt;&gt;\n      &lt;head&gt;&lt;title&gt;Write a comment&lt;/title&gt;&lt;/head&gt;\n      &lt;a href={url(\"/article/{slug}\")}&gt;Back to article&lt;/a&gt;\n      &lt;form\n        id=\"comment-form\"\n        hx-push-url=\"false\"\n        hx-target=\"this\"\n        hx-swap=\"none\"\n        data-bwf-form-error=\"journal-form-error\"\n        data-bwf-clear-on-204=\"body\"\n        method=\"post\"\n        action={url(\"/article/{slug}/comments\")}\n      &gt;\n        &lt;section class=\"grid gap-4\"&gt;\n          &lt;ui-field data-slot=\"field\"&gt;\n            &lt;ui-field-label id=\"article-body-label\" data-slot=\"field-label\"&gt;\n              &lt;label for=\"article-body\"&gt;Write a comment&lt;/label&gt;\n            &lt;/ui-field-label&gt;\n            &lt;ui-textarea&gt;&lt;textarea data-slot=\"textarea\" id=\"article-body\" name=\"body\" rows=\"3\"&gt;{Form.value(~Gen.CommentFormBodyError, ~Draft.Blank, field)}&lt;/textarea&gt;&lt;/ui-textarea&gt;\n            {@Text.choose(Html.Html, Maybe.is_none(&amp;2, String, error), &lt;&gt;&lt;/&gt;,\n              &lt;ui-field-error id=\"error-body\" data-slot=\"field-error\" data-bwf-error-for=\"body\" match=\"true\" role=\"alert\"&gt;\n                {Text.value_or(error, \"\")}\n              &lt;/ui-field-error&gt;)}\n          &lt;/ui-field&gt;\n          &lt;ui-button&gt;\n            &lt;button data-slot=\"button\" data-variant=\"solid\" type=\"submit\" class=\"justify-self-start\"&gt;Post comment&lt;/button&gt;\n          &lt;/ui-button&gt;\n        &lt;/section&gt;\n      &lt;/form&gt;\n    &lt;/&gt;}</code></pre>\n" ++
       "<ul>\n" ++
       "<li><code>static/journal.mjs</code> convertit les blocs <code>data-markdown=\"true\"</code> via <code>marked</code>, nettoie le HTML avec <code>DOMPurify</code> et se relance à chaque événement <code>bwf:refresh</code>.</li>\n" ++
       "<li>Ajouter ou retirer un favori, suivre ou ne plus suivre un auteur, publier ou supprimer un commentaire renvoie toujours <code>204 No Content</code> en cas de succès, avec ou sans htmx. Ces actions ne prennent aucun paramètre <code>fragment</code>. Auto Refresh utilise JavaScript pour actualiser la page.</li>\n" ++

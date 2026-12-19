@@ -19,14 +19,14 @@ def conflict(name: Sql.Outcome(Maybe<&2, Gen.UserId>), address: Sql.Outcome(Mayb
   match name address:
     case Done{Some{_}} _: Fail{Form.Business{Gen.SettingsFormFieldUsername{}, Settings.Taken{}}}
     case _ Done{Some{_}}: Fail{Form.Business{Gen.SettingsFormFieldEmail{}, Settings.EmailTaken{}}}
-    case _ _: Done{Gen.Settings500{}}
+    case _ _: Done{Gen.SaveSettings500{}}
 
 def saved(account: Sql.Outcome(Maybe<&2, Gen.Username>), +user: Gen.UserId, name: Gen.AccountUsername,
           address: Gen.Email) -> IO(Gen.SaveSettingsResult(Settings.BusinessError)):
   match account:
     case Done{Some{username}}:
       do IO<Gen.SaveSettingsResult(Settings.BusinessError)>:
-        return Done{Gen.Settings303{Contract.To{url("/profile/{username}")}}}
+        return Done{Gen.SaveSettings303{Contract.To{url("/profile/{username}")}}}
     # A concurrent write can win after validation, even after the UPDATE's NOT EXISTS check.
     case _:
       do IO<Gen.SaveSettingsResult(Settings.BusinessError)>:
@@ -46,7 +46,7 @@ def write(context: Controller.SignedIn, +username: Gen.AccountUsername, +email: 
   match result:
     case Fail{_}:
       do IO<Gen.SaveSettingsResult(Settings.BusinessError)>:
-        return Done{Gen.Settings500{}}
+        return Done{Gen.SaveSettings500{}}
     case Done{digest}:
       hash = {Gen.UserPasswordHash{digest, Unit{}} : Gen.UserPasswordHash}
       bio = {Gen.UserBio{trimmed(~Gen.Bio, ~Gen.encode_Bio, about), Unit{}} : Gen.UserBio}

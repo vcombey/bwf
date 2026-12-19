@@ -1,4 +1,5 @@
 import Base
+import ../OpenApiCode/Access.bend as Access
 import ./Controller.bend as Controller
 import ../OpenApiCode/Routes.bend as Routes
 import ../SqlSyntax/Declarations.bend as D
@@ -8,7 +9,7 @@ import ../Tooling/Syntax.bend as Lex
 import ../../libs/http/Text.bend as Text
 
 type Target is Data:
-  Target{operation: String, method: String, pattern: String, file: String, access: Maybe<&2, String>}
+  Target{operation: String, method: String, pattern: String, file: String, access: Maybe<&2, Access.Mode>}
 
 type View is Data:
   Absent{}
@@ -74,10 +75,10 @@ def validate(+folder: Folder, targets: List<&2, Target>) -> IO(Unit):
     case Nil{}: do IO<Unit>: return Unit{}
     case Target{_, _, _, _, None{}} <> rest: validate(folder, rest)
     case Target{_, _, _, +file, Some{+access}} <> rest:
-      restricted = uses(layout, ".SignedIn") && Bool.not(String.eq(access, "signed-in"))
-      session = uses(layout, ".Context") && Bool.not(String.eq(access, "session") || String.eq(access, "signed-in"))
+      restricted = uses(layout, ".SignedIn") && Bool.not(Access.signed(access))
+      session = uses(layout, ".Context") && Bool.not(Access.session(access))
       Lex.select(IO(Unit), String.starts_with(file, path ++ "/") && (restricted || session),
-        _ => IO.die(Unit, 1, file ++ " (" ++ access ++ ") cannot supply the session required by " ++ path ++ "/layout.bend"),
+        _ => IO.die(Unit, 1, file ++ " (" ++ Access.context(access) ++ ") cannot supply the session required by " ++ path ++ "/layout.bend"),
         _ => validate(folder, rest))
 
 def include(folder: Folder, tail: List<&2, Folder>) -> List<&2, Folder>:
