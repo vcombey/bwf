@@ -1,0 +1,25 @@
+docs/cli.md
+  s_a25b367fce6d4a::t_cd50626561c4fa 14,18,20,113,116-127,166,218
+examples/canonical/.bwf-project
+  s_a25b367fce6d4a::t_dc45ca53300ea6 2
+scripts/manage.mjs
+  s_a25b367fce6d4a::t_644d363c501d3b 97
+templates/application/.bwf-project
+  s_a25b367fce6d4a::t_4fe158968a949e 3
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "13e152fbb6bcede73dcc5d890c643db973774fa7",
+  "prompts": {},
+  "sessions": {
+    "s_a25b367fce6d4a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28976-554e-7013-bbef-0ca1c48838c7",
+        "model": "unknown"
+      },
+      "human_author": "vcombey <vincent.combey@gmail.com>"
+    }
+  }
+}
