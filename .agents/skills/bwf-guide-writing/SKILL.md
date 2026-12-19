@@ -87,7 +87,6 @@ Never write any of the following:
     get:
       operationId: health
       security: []
-      x-bwf-response-type: Health
       responses:
         '200':
           description: Server ready

@@ -150,13 +150,12 @@ def routing_en() -> Book.Chapter:
       "<p>A route always has two sides that must stay in sync: the server decoding incoming HTTP requests, and the views or redirects building URLs. In BWF, both sides are generated at build time from a single <code>openapi.yaml</code> file.</p>\n" ++
       "<p>Instead of string-based URL formatting that silently breaks after a refactor, renaming a path segment or adding a required parameter makes every broken view link and controller action fail at compile time during <code>bwf check</code>. Meanwhile, the same contract produces interactive Swagger documentation and optional MCP tools.</p>"}},
     Book.Section{"declaring", "Declaring a Route", Html.Trusted{
-      "<p>Add paths under <code>paths</code> in <code>openapi.yaml</code>. Every operation must have a unique <code>operationId</code>:</p>\n" ++
+      "<p>Add paths under <code>paths</code> in <code>openapi.yaml</code>. Each operation has a unique <code>operationId</code>. BWF uses it to name the response type, even when two operations share the same response definitions.</p>\n" ++
       "<pre><code data-language=\"yaml\">paths:\n" ++
       "  /healthz:\n" ++
       "    get:\n" ++
       "      operationId: health\n" ++
       "      security: []\n" ++
-      "      x-bwf-response-type: Health\n" ++
       "      responses:\n" ++
       "        '200':\n" ++
       "          description: Server ready\n" ++
@@ -184,7 +183,6 @@ def routing_en() -> Book.Chapter:
       "          minLength: 1\n" ++
       "    get:\n" ++
       "      operationId: article\n" ++
-      "      x-bwf-response-type: ArticlePage\n" ++
       "      responses:\n" ++
       "        '200': { $ref: '#/components/responses/Page' }\n" ++
       "        '404': { $ref: '#/components/responses/404' }</code></pre>\n" ++
@@ -243,7 +241,6 @@ def routing_en() -> Book.Chapter:
       "    enum: [new]</code></pre>"}},
     Book.Section{"extensions", "BWF OpenAPI Extensions", Html.Trusted{
       "<table><thead><tr><th scope=\"col\">Extension</th><th scope=\"col\">Values</th><th scope=\"col\">Effect</th></tr></thead><tbody>\n" ++
-      "<tr><td><code>x-bwf-response-type</code></td><td>PascalCase name (e.g. <code>Feed</code>)</td><td>Names the response family (<code>Gen.FeedResponse</code>, <code>Gen.Feed200</code>, …)</td></tr>\n" ++
       "<tr><td><code>x-bwf-htmx</code></td><td><code>true</code></td><td>Generate HTML fragments. For live forms, BWF wraps full responses with the page function. Ordinary actions receive a fragment flag.</td></tr>\n" ++
       "<tr><td><code>x-bwf-form-errors</code></td><td><code>true</code></td><td>Collect field errors for a URL-encoded form.</td></tr>\n" ++
       "<tr><td><code>x-bwf-live-validation</code></td><td><code>true</code>, <code>false</code></td><td><a href=\"/chapitres/validation#contract\">Check selected fields on the same POST route</a>. Automatic for POST operations with matching HTML or JSON validation responses for 200 and 422 without extra headers. Set <code>false</code> to keep the ordinary action.</td></tr>\n" ++
@@ -271,13 +268,12 @@ def routing_fr() -> Book.Chapter:
       "<p>Une route a toujours deux faces qui doivent rester synchronisées : le serveur qui décode les requêtes entrantes, et les vues ou redirections qui fabriquent les URL. Dans BWF, les deux sont générés à la compilation depuis un unique fichier <code>openapi.yaml</code>.</p>\n" ++
       "<p>Plutôt que des chaînes d’URL qui cassent silencieusement après un renommage, changer un segment de chemin ou ajouter un paramètre obligatoire fait échouer chaque lien et chaque contrôleur concerné dès <code>bwf check</code>. Ce même contrat sert aussi à publier Swagger UI et, si besoin, des outils MCP.</p>"}},
     Book.Section{"declaring", "Déclarer une route", Html.Trusted{
-      "<p>Déclarez vos chemins sous <code>paths</code> dans <code>openapi.yaml</code>. Chaque opération porte un <code>operationId</code> unique :</p>\n" ++
+      "<p>Déclarez vos chemins sous <code>paths</code> dans <code>openapi.yaml</code>. Chaque opération porte un <code>operationId</code> unique. BWF en déduit le nom du type de réponse, même si deux opérations partagent les mêmes définitions de réponses.</p>\n" ++
       "<pre><code data-language=\"yaml\">paths:\n" ++
       "  /healthz:\n" ++
       "    get:\n" ++
       "      operationId: health\n" ++
       "      security: []\n" ++
-      "      x-bwf-response-type: Health\n" ++
       "      responses:\n" ++
       "        '200':\n" ++
       "          description: Serveur disponible\n" ++
@@ -305,7 +301,6 @@ def routing_fr() -> Book.Chapter:
       "          minLength: 1\n" ++
       "    get:\n" ++
       "      operationId: article\n" ++
-      "      x-bwf-response-type: ArticlePage\n" ++
       "      responses:\n" ++
       "        '200': { $ref: '#/components/responses/Page' }\n" ++
       "        '404': { $ref: '#/components/responses/404' }</code></pre>\n" ++
@@ -364,7 +359,6 @@ def routing_fr() -> Book.Chapter:
       "    enum: [new]</code></pre>"}},
     Book.Section{"extensions", "Extensions OpenAPI BWF", Html.Trusted{
       "<table><thead><tr><th scope=\"col\">Extension</th><th scope=\"col\">Valeurs</th><th scope=\"col\">Effet</th></tr></thead><tbody>\n" ++
-      "<tr><td><code>x-bwf-response-type</code></td><td>Nom PascalCase (ex. <code>Feed</code>)</td><td>Nomme la famille de réponses (<code>Gen.FeedResponse</code>, <code>Gen.Feed200</code>…)</td></tr>\n" ++
       "<tr><td><code>x-bwf-htmx</code></td><td><code>true</code></td><td>Génère les fragments HTML. Pour les formulaires interactifs, BWF applique la fonction de page aux réponses complètes. Les actions ordinaires reçoivent un booléen de fragment.</td></tr>\n" ++
       "<tr><td><code>x-bwf-form-errors</code></td><td><code>true</code></td><td>Recueille les erreurs par champ pour un formulaire URL-encodé.</td></tr>\n" ++
       "<tr><td><code>x-bwf-live-validation</code></td><td><code>true</code>, <code>false</code></td><td><a href=\"/fr/chapitres/validation#contract\">Vérifier des champs sur la même route POST</a>. Automatique pour un POST avec réponses de validation 200 et 422 en HTML ou JSON sans en-tête supplémentaire. La valeur <code>false</code> conserve l’action classique.</td></tr>\n" ++
@@ -397,7 +391,7 @@ def controllers_en() -> Book.Chapter:
       "<li>Missing route files, orphan verb files, or mismatched action signatures fail compilation immediately — with zero generated binding files in your repository.</li>\n" ++
       "</ul>"}},
     Book.Section{"writing", "Writing an Action", Html.Trusted{
-      "<p>Here is the shortest complete route file, <code>routes/healthz/get.bend</code>, implementing <code>GET /healthz</code> (<code>security: []</code>, <code>x-bwf-response-type: Health</code>):</p>\n" ++
+      "<p>Here is the shortest complete route file, <code>routes/healthz/get.bend</code>, implementing <code>GET /healthz</code> (<code>security: []</code>, <code>operationId: health</code>):</p>\n" ++
       "<pre><code data-language=\"bend\">import Base\n" ++
       "import ../../Gen/Types.bend as Gen\n" ++
       "import bend-web-framework@0.1.2.0/Controller.bend as Controller\n" ++
@@ -439,7 +433,7 @@ def controllers_en() -> Book.Chapter:
       "<tr><td><code>[{Session: []}]</code></td><td><code>Controller.SignedIn</code></td><td>Redirects anonymous GET requests to <code>login_path</code></td></tr>\n" ++
       "</tbody></table>\n" ++
       "<p>Extract the authenticated user ID from <code>Controller.SignedIn</code>:</p>\n" ++
-      "<pre><code data-language=\"bend\">def action(context: Controller.SignedIn, format: Accept.Representation, input: Gen.ArticleForm) -&gt; Action.Task&lt;Gen.ArticlePublicationResponse&lt;format&gt;&gt;:\n" ++
+      "<pre><code data-language=\"bend\">def action(context: Controller.SignedIn, format: Accept.Representation, input: Gen.ArticleForm) -&gt; Action.Task&lt;Gen.CreateArticleResponse&lt;format&gt;&gt;:\n" ++
       "  Controller.SignedIn{_, author, _} = context\n" ++
       "  # ...</code></pre>"}},
     Book.Section{"task", "Chaining SQL Reads with Action.Task", Html.Trusted{
@@ -448,10 +442,10 @@ def controllers_en() -> Book.Chapter:
       "  Gen.ArticleTitle{title, _} = value\n" ++
       "  &lt;h1&gt;{title}&lt;/h1&gt;\n" ++
       "\n" ++
-      "def headline(slug: Gen.ArticleSlug) -&gt; Action.Task&lt;Gen.ArticlePageResponse&lt;Accept.Html{}&gt;&gt;:\n" ++
+      "def headline(slug: Gen.ArticleSlug) -&gt; Action.Task&lt;Gen.ArticleResponse&lt;Accept.Html{}&gt;&gt;:\n" ++
       "  do Action.Task:\n" ++
       "    value &lt;- sql \"\"\"SELECT title FROM articles WHERE slug = ${slug} LIMIT 1\"\"\"\n" ++
-      "    return Gen.ArticlePage200{heading(value)}</code></pre>\n" ++
+      "    return Gen.Article200{heading(value)}</code></pre>\n" ++
       "<p>Import <code>Action.bend</code> as <code>Action</code>. BWF infers the response type from the signature and calls <code>Action.run</code> for the final block. With <code>x-bwf-error-page: true</code> on a 404 or 500, <code>Accept</code> selects the local HTML view, a JSON object with <code>statusCode</code> and <code>message</code>, or plain text.</p>\n" ++
       "<p>With <code>LIMIT 1</code>, a match gives <code>value</code> type <code>Gen.ArticleTitle</code>. Unpack it to display the text. If the query returns no row, BWF uses the operation’s 404. If the contract omits 404, BWF uses its 500. A database failure always uses the 500.</p>\n" ++
       "<ul>\n" ++
@@ -462,7 +456,7 @@ def controllers_en() -> Book.Chapter:
     Book.Section{"redirects", "Redirects & Session Transitions", Html.Trusted{
       "<p>For a <code>303 See Other</code> response, <code>url()</code> checks the destination against a <code>GET</code> route in OpenAPI. Bend checks the types of its path and query parameters.</p>\n" ++
       "<pre><code data-language=\"bend\"># Standard Post/Redirect/Get after creating a resource\n" ++
-      "Gen.ArticleWrite303{Contract.To{url(\"/article/{slug}\")}}\n" ++
+      "Gen.CreateArticle303{Contract.To{url(\"/article/{slug}\")}, Unit{}}\n" ++
       "\n" ++
       "# Rotate session + set auth cookie, then redirect home\n" ++
       "Gen.Login303{Contract.SignIn{context, user_id, url(\"/\")}}\n" ++
@@ -500,7 +494,7 @@ def controllers_fr() -> Book.Chapter:
       "<li>Un fichier de route manquant, un fichier verbe orphelin ou une signature incompatible échoue dès la compilation — sans aucun fichier de liaison généré dans votre dépôt.</li>\n" ++
       "</ul>"}},
     Book.Section{"writing", "Écrire une action", Html.Trusted{
-      "<p>Voici le fichier de route complet le plus court, <code>routes/healthz/get.bend</code>, pour <code>GET /healthz</code> (<code>security: []</code>, <code>x-bwf-response-type: Health</code>) :</p>\n" ++
+      "<p>Voici le fichier de route complet le plus court, <code>routes/healthz/get.bend</code>, pour <code>GET /healthz</code> (<code>security: []</code>, <code>operationId: health</code>) :</p>\n" ++
       "<pre><code data-language=\"bend\">import Base\n" ++
       "import ../../Gen/Types.bend as Gen\n" ++
       "import bend-web-framework@0.1.2.0/Controller.bend as Controller\n" ++
@@ -542,7 +536,7 @@ def controllers_fr() -> Book.Chapter:
       "<tr><td><code>[{Session: []}]</code></td><td><code>Controller.SignedIn</code></td><td>Redirige les GET anonymes vers <code>login_path</code></td></tr>\n" ++
       "</tbody></table>\n" ++
       "<p>Extraire l’identifiant utilisateur depuis <code>Controller.SignedIn</code> :</p>\n" ++
-      "<pre><code data-language=\"bend\">def action(context: Controller.SignedIn, format: Accept.Representation, input: Gen.ArticleForm) -&gt; Action.Task&lt;Gen.ArticlePublicationResponse&lt;format&gt;&gt;:\n" ++
+      "<pre><code data-language=\"bend\">def action(context: Controller.SignedIn, format: Accept.Representation, input: Gen.ArticleForm) -&gt; Action.Task&lt;Gen.CreateArticleResponse&lt;format&gt;&gt;:\n" ++
       "  Controller.SignedIn{_, author, _} = context\n" ++
       "  # ...</code></pre>"}},
     Book.Section{"task", "Enchaîner des lectures SQL avec Action.Task", Html.Trusted{
@@ -551,10 +545,10 @@ def controllers_fr() -> Book.Chapter:
       "  Gen.ArticleTitle{title, _} = value\n" ++
       "  &lt;h1&gt;{title}&lt;/h1&gt;\n" ++
       "\n" ++
-      "def headline(slug: Gen.ArticleSlug) -&gt; Action.Task&lt;Gen.ArticlePageResponse&lt;Accept.Html{}&gt;&gt;:\n" ++
+      "def headline(slug: Gen.ArticleSlug) -&gt; Action.Task&lt;Gen.ArticleResponse&lt;Accept.Html{}&gt;&gt;:\n" ++
       "  do Action.Task:\n" ++
       "    value &lt;- sql \"\"\"SELECT title FROM articles WHERE slug = ${slug} LIMIT 1\"\"\"\n" ++
-      "    return Gen.ArticlePage200{heading(value)}</code></pre>\n" ++
+      "    return Gen.Article200{heading(value)}</code></pre>\n" ++
       "<p>Importez <code>Action.bend</code> avec l’alias <code>Action</code>. BWF déduit le type de réponse de la signature et appelle <code>Action.run</code> pour le dernier bloc. Avec <code>x-bwf-error-page: true</code> sur une 404 ou une 500, <code>Accept</code> sélectionne la vue HTML locale, un objet JSON avec <code>statusCode</code> et <code>message</code>, ou du texte brut.</p>\n" ++
       "<p>Avec <code>LIMIT 1</code>, une ligne donne à <code>value</code> le type <code>Gen.ArticleTitle</code>. Déstructurez cette valeur pour afficher le texte. Si la requête ne renvoie aucune ligne, BWF utilise la 404 de l’opération. Si le contrat ne déclare aucune 404, BWF utilise sa 500. Un échec SQL produit toujours la 500.</p>\n" ++
       "<ul>\n" ++
@@ -565,7 +559,7 @@ def controllers_fr() -> Book.Chapter:
     Book.Section{"redirects", "Redirections et transitions de session", Html.Trusted{
       "<p>Pour une réponse <code>303 See Other</code>, <code>url()</code> vérifie que la destination correspond à une route <code>GET</code> du contrat OpenAPI. Bend vérifie les types des paramètres du chemin et de la requête.</p>\n" ++
       "<pre><code data-language=\"bend\"># Post/Redirect/Get classique après création d’une ressource\n" ++
-      "Gen.ArticleWrite303{Contract.To{url(\"/article/{slug}\")}}\n" ++
+      "Gen.CreateArticle303{Contract.To{url(\"/article/{slug}\")}, Unit{}}\n" ++
       "\n" ++
       "# Rotation de session + cookie d’authentification, puis redirection\n" ++
       "Gen.Login303{Contract.SignIn{context, user_id, url(\"/\")}}\n" ++

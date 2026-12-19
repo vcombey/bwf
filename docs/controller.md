@@ -19,7 +19,7 @@ def validate(context: Controller.SignedIn, slug: Gen.ArticleSlug, input: Gen.Upd
   Gen.fields_UpdateArticle(~Draft.BusinessError, input, Draft.title, Draft.description, Draft.body,
     Form.keep(~Maybe<&2, Gen.ArticleFormTags>, ~Empty))
 
-def action(context: Controller.SignedIn, address: Gen.ArticleSlug, input: Gen.ArticleForm) -> Action.Task<Gen.ArticleEditResponse>:
+def action(context: Controller.SignedIn, address: Gen.ArticleSlug, input: Gen.ArticleForm) -> Action.Task<Gen.UpdateArticleResponse>:
   Controller.SignedIn{_, author, _} = context
   Gen.ArticleForm{title, description, body, tags} = input
   +slug = address
@@ -101,7 +101,7 @@ Le Journal expose `searchArticles`, `article` et `createArticle`. Pour recherche
 
 ## Répondre et rediriger
 
-`Gen.ArticleWrite303{Contract.To{url("/article/{slug}")}}` construit une redirection 303 vers la page de l’article. `url()` vérifie que le contrat expose une route GET pour ce chemin et que `slug` a le type attendu. Une route qui accepte uniquement POST ne peut pas servir de destination.
+`Gen.UpdateArticle303{Contract.To{url("/article/{slug}")}}` construit une redirection 303 vers la page de l’article. `url()` vérifie que le contrat expose une route GET pour ce chemin et que `slug` a le type attendu. Une route qui accepte uniquement POST ne peut pas servir de destination.
 
 Dans [le projet de départ](../templates/application/main.bend), `GenRoutes.dispatch(config, request)` exécute l’action puis applique les layouts de la route aux pages HTML. Si une action, un layout ou une page d’erreur demande la locale, appelez `GenRoutes.dispatch(locale, config, request)`. Le [Journal](../examples/canonical/main.bend) appelle `GenRoutes.dispatch_localized(~Form.inline_error, config, request)`. Le routeur choisit la langue à partir de `Accept-Language` et ajoute `Vary: Accept-Language` aux réponses HTML. Pour imposer la langue, utilisez `GenRoutes.dispatch_with_form_theme(~Form.inline_error, locale, config, request)`.
 
@@ -166,7 +166,7 @@ Dans Journal, les réponses 404 et 500 utilisent `x-bwf-error-page: true`. Décl
   content: *ErrorContent
 ```
 
-Sans cette extension, chaque réponse conserve les formats déclarés dans OpenAPI. Une action peut demander la page locale avec `Gen.Home404Page{}` si sa famille de réponses `Home` déclare un statut 404 explicite, uniquement en `text/html`, sans en-têtes de réponse. `Gen.Home404{view}` permet de fournir un contenu spécifique. Si le même statut propose aussi JSON, utilisez `Gen.Home404Page{Unit{}}` pour le HTML et passez la valeur JSON typée pour JSON. Ajoutez les en-têtes déclarés en dernier argument.
+Sans cette extension, chaque réponse conserve les formats déclarés dans OpenAPI. Une action peut demander la page locale avec `Gen.Home404Page{}` si l’opération `home` déclare un statut 404 explicite, uniquement en `text/html`, sans en-têtes de réponse. `Gen.Home404{view}` permet de fournir un contenu spécifique. Si le même statut propose aussi JSON, utilisez `Gen.Home404Page{Unit{}}` pour le HTML et passez la valeur JSON typée pour JSON. Ajoutez les en-têtes déclarés en dernier argument.
 
 Si `Accept` préfère JSON, Bwf renvoie un objet avec `statusCode` et `message`. Si le client refuse HTML et JSON, Bwf renvoie le message en `text/plain` quand ce format est accepté, puis un corps vide dans les autres cas. Toutes les variantes conservent le statut et portent `Vary: Accept`. Les réponses produites par une action suivent les formats d’OpenAPI. Vous pouvez réutiliser les mêmes vues HTML dans les constructeurs déclarés avec `text/html`. [ADR sur les réponses d’erreur](adr/0007-reponses-erreur-du-framework.md)
 
@@ -181,10 +181,10 @@ def heading(value: Gen.ArticleTitle) -> Html.Html:
   Gen.ArticleTitle{title, _} = value
   <h1>{title}</h1>
 
-def headline(slug: Gen.ArticleSlug) -> Action.Task<Gen.ArticlePageResponse<Accept.Html{}>>:
+def headline(slug: Gen.ArticleSlug) -> Action.Task<Gen.ArticleResponse<Accept.Html{}>>:
   do Action.Task:
     value <- sql """SELECT title FROM articles WHERE slug = ${slug} LIMIT 1"""
-    return Gen.ArticlePage200{heading(value)}
+    return Gen.Article200{heading(value)}
 ```
 
 Ici, une ligne donne le titre, une absence arrête l’action avec sa 404 et un échec SQL avec sa 500. Dans un layout, renvoyez directement `Action.Task<ErrorPage.Error, Html.Html>`. La même lecture y donne un `Maybe` et une panne SQL interrompt le rendu avec `ErrorPage.Internal{}`.
@@ -219,7 +219,7 @@ Pour une mutation `POST`, `PUT`, `PATCH` ou `DELETE` avec `Controller.Context` o
 
 Pour rejoindre une autre racine après une mutation, renvoyez une redirection `303`. Bwf la traduit en `HX-Location` et le navigateur charge le nouveau document avec ses scripts. Si un POST boosté renvoie directement du HTML, le navigateur conserve les scripts courants jusqu’à la prochaine navigation vers la nouvelle racine. Il ne rejoue jamais la mutation.
 
-Sur une opération avec `x-bwf-htmx: true`, Bwf ajoute le paramètre `fragment: Bool` après le contexte ou après le format si l’opération négocie le contenu. Chaque statut HTML possède un constructeur de page et un constructeur de fragment. Pour le flux du Journal, `Gen.Feed200{view}` applique le layout et `Gen.Feed200Fragment{body}` rend directement la liste. Les deux passent par le traitement CSRF. L’action renvoie une page complète pour une navigation directe, un lien boosté vers la cible par défaut (`body`) ou une restauration d’historique. La pagination cible `#article-feed` et reçoit le fragment. Bwf ajoute `Vary: HX-Request, HX-History-Restore-Request, HX-Boosted, HX-Target` aux réponses de l’opération.
+Sur une opération avec `x-bwf-htmx: true`, Bwf ajoute le paramètre `fragment: Bool` après le contexte ou après le format si l’opération négocie le contenu. Chaque statut HTML possède un constructeur de page et un constructeur de fragment. Pour le flux du Journal, `Gen.Home200{view}` applique le layout et `Gen.Home200Fragment{body}` rend directement la liste. Les deux passent par le traitement CSRF. L’action renvoie une page complète pour une navigation directe, un lien boosté vers la cible par défaut (`body`) ou une restauration d’historique. La pagination cible `#article-feed` et reçoit le fragment. Bwf ajoute `Vary: HX-Request, HX-History-Restore-Request, HX-Boosted, HX-Target` aux réponses de l’opération.
 
 Dans le Journal, ajouter ou retirer un favori, suivre ou ne plus suivre un auteur, publier ou supprimer un commentaire renvoie toujours `204 No Content` en cas de succès. Les six actions n’ont donc pas de paramètre `fragment`. L’interface utilise `hx-push-url="false"` pour conserver l’adresse et `hx-swap="none"` pour laisser Auto Refresh actualiser la page. Ces interactions nécessitent JavaScript pour afficher les changements sans rechargement. Un POST classique réussi ne redirige pas le navigateur.
 

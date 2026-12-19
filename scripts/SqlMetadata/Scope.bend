@@ -142,7 +142,7 @@ def task(action: String, +reply: String, types: List<&2,Json.Json>, +key: String
   Lex.select(Block,String.ends_with(reply,".Error") && Doc.contains(types,reply),_ => Layout{key,action,api},
     _ => response(Text.split_first(String.drop(reply,1n+String.length(api)),'<'),api,key))
 
-# A local erased type binding such as -R = Api.FeedResponse can name the
+# A local erased type binding such as -R = Api.HomeResponse can name the
 # task's early response. Only consider bindings in the surrounding block.
 def local_type(+name: String, lines: List<&2,String>, +depth: Nat) -> String:
   match lines:

@@ -122,12 +122,12 @@ def authorization_en() -> Book.Chapter:
       "<p>In Journal, <code>bwf_sessions.user_id</code> references <code>users.id</code>. Both <code>author</code> and <code>Controller.signed_in_user(context)</code> have type <code>Gen.UserId</code>. Pass the ID directly to TypedSQL.</p>"}},
     Book.Section{"sql-write", "Enforcing Ownership at the SQL Write Boundary", Html.Trusted{
       "<p>The same <code>DELETE</code> checks both the slug and the signed-in author. With no matching row, the action stops at 404. Adding <code>format: Accept.Representation</code> after the context tells BWF to check <code>Accept</code> before the write. If the client accepts neither HTML nor JSON, BWF returns 406 and keeps the article. A successful deletion redirects HTML clients to the feed and returns an empty 204 to JSON clients.</p>\n" ++
-      "<pre><code data-language=\"typedsql\">def deleted(format: Accept.Representation) -&gt; Gen.ArticleWriteResponse:\n" ++
+      "<pre><code data-language=\"typedsql\">def deleted(format: Accept.Representation) -&gt; Gen.DeleteArticleResponse:\n" ++
       "  match format:\n" ++
-      "    case Accept.Html{}: Gen.ArticleWrite303{Contract.To{url(\"/\")}}\n" ++
-      "    case Accept.Json{}: Gen.ArticleWrite204{}\n" ++
+      "    case Accept.Html{}: Gen.DeleteArticle303{Contract.To{url(\"/\")}}\n" ++
+      "    case Accept.Json{}: Gen.DeleteArticle204{}\n" ++
       "\n" ++
-      "def action(context: Controller.SignedIn, format: Accept.Representation, slug: Gen.ArticleSlug) -&gt; Action.Task&lt;Gen.ArticleWriteResponse&gt;:\n" ++
+      "def action(context: Controller.SignedIn, format: Accept.Representation, slug: Gen.ArticleSlug) -&gt; Action.Task&lt;Gen.DeleteArticleResponse&gt;:\n" ++
       "  Controller.SignedIn{_, author, _} = context\n" ++
       "  do Action.Task:\n" ++
       "    _ &lt;- sql \"\"\"\n" ++
@@ -160,12 +160,12 @@ def authorization_fr() -> Book.Chapter:
       "<p>Dans Journal, <code>bwf_sessions.user_id</code> référence <code>users.id</code>. La variable <code>author</code> et le résultat de <code>Controller.signed_in_user(context)</code> ont le type <code>Gen.UserId</code>. Passez cet identifiant directement à TypedSQL.</p>"}},
     Book.Section{"sql-write", "Appliquer les droits directement dans l’écriture SQL", Html.Trusted{
       "<p>Le <code>DELETE</code> vérifie le slug et l’auteur connecté dans la même requête. Si aucune ligne ne correspond, l’action s’arrête avec une 404. Ajoute <code>format: Accept.Representation</code> après le contexte pour que BWF vérifie <code>Accept</code> avant la suppression. Si le client refuse le HTML et le JSON, BWF renvoie 406 et conserve l’article. En cas de succès, les clients HTML sont redirigés vers l’accueil et les clients JSON reçoivent une réponse 204 vide.</p>\n" ++
-      "<pre><code data-language=\"typedsql\">def deleted(format: Accept.Representation) -&gt; Gen.ArticleWriteResponse:\n" ++
+      "<pre><code data-language=\"typedsql\">def deleted(format: Accept.Representation) -&gt; Gen.DeleteArticleResponse:\n" ++
       "  match format:\n" ++
-      "    case Accept.Html{}: Gen.ArticleWrite303{Contract.To{url(\"/\")}}\n" ++
-      "    case Accept.Json{}: Gen.ArticleWrite204{}\n" ++
+      "    case Accept.Html{}: Gen.DeleteArticle303{Contract.To{url(\"/\")}}\n" ++
+      "    case Accept.Json{}: Gen.DeleteArticle204{}\n" ++
       "\n" ++
-      "def action(context: Controller.SignedIn, format: Accept.Representation, slug: Gen.ArticleSlug) -&gt; Action.Task&lt;Gen.ArticleWriteResponse&gt;:\n" ++
+      "def action(context: Controller.SignedIn, format: Accept.Representation, slug: Gen.ArticleSlug) -&gt; Action.Task&lt;Gen.DeleteArticleResponse&gt;:\n" ++
       "  Controller.SignedIn{_, author, _} = context\n" ++
       "  do Action.Task:\n" ++
       "    _ &lt;- sql \"\"\"\n" ++
@@ -206,16 +206,16 @@ def json_api_en() -> Book.Chapter:
       "<ul>\n" ++
       "<li><strong>Omission vs <code>null</code>:</strong> optional nullable fields preserve the distinction between an omitted key (<code>{}</code>), explicit <code>null</code> (<code>{\"subtitle\": null}</code>), and a string value.</li>\n" ++
       "<li><strong>Exact numbers &amp; enums:</strong> decimal codecs preserve representation without floating-point drift; enum encoders emit original public labels.</li>\n" ++
-      "<li><strong>Response safety:</strong> each response constructor pairs a status code with its exact schema type (e.g. <code>Gen.ArticlePublication201{Gen.PublishedArticle{slug}}</code>).</li>\n" ++
+      "<li><strong>Response safety:</strong> each response constructor pairs a status code with its exact schema type (e.g. <code>Gen.CreateArticle201{Gen.PublishedArticle{slug}, Unit{}}</code>).</li>\n" ++
       "</ul>"}},
     Book.Section{"negotiation", "Content Negotiation (HTML + JSON on One Route)", Html.Trusted{
       "<p>An operation can declare both <code>text/html</code> and <code>application/json</code> responses on the same URL. BWF inspects the <code>Accept</code> header before calling your action, sets <code>Vary: Accept</code>, and passes <code>format: Accept.Representation</code>:</p>\n" ++
-      "<pre><code data-language=\"bend\">def created(format: Accept.Representation, article: Gen.PublishedArticle) -&gt; Gen.ArticlePublicationResponse:\n" ++
+      "<pre><code data-language=\"bend\">def created(format: Accept.Representation, article: Gen.PublishedArticle) -&gt; Gen.CreateArticleResponse&lt;format&gt;:\n" ++
       "  match format:\n" ++
-      "    case Accept.Json{}: Gen.ArticlePublication201{article}\n" ++
+      "    case Accept.Json{}: Gen.CreateArticle201{article, Unit{}}\n" ++
       "    case Accept.Html{}:\n" ++
       "      Gen.PublishedArticle{slug} = article\n" ++
-      "      Gen.ArticlePublication303{Contract.To{url(\"/article/{slug}\")}}</code></pre>\n" ++
+      "      Gen.CreateArticle303{Contract.To{url(\"/article/{slug}\")}, Unit{}}</code></pre>\n" ++
       "<p>Browsers receive HTML pages and 303 redirects; API clients sending <code>Accept: application/json</code> receive typed JSON.</p>"}},
     Book.Section{"swagger", "Publishing the OpenAPI Document & Swagger UI", Html.Trusted{
       "<p>Your compiled contract is available at runtime as <code>Gen.document_json()</code>, so published docs can never drift from the running binary. BWF also ships <code>SwaggerUi</code> to render interactive documentation directly from that contract.</p>"}},
@@ -269,16 +269,16 @@ def json_api_fr() -> Book.Chapter:
       "<ul>\n" ++
       "<li><strong>Omission vs <code>null</code> :</strong> un champ facultatif nullable distingue la clé absente (<code>{}</code>), le <code>null</code> explicite (<code>{\"subtitle\": null}</code>) et une valeur présente.</li>\n" ++
       "<li><strong>Nombres exacts et enums :</strong> les décimaux conservent leur représentation exacte sans flottants ; les enums émettent leurs libellés publics d’origine.</li>\n" ++
-      "<li><strong>Sûreté des réponses :</strong> chaque constructeur de réponse lie le code HTTP au type exact du corps (ex. <code>Gen.ArticlePublication201{Gen.PublishedArticle{slug}}</code>).</li>\n" ++
+      "<li><strong>Sûreté des réponses :</strong> chaque constructeur de réponse lie le code HTTP au type exact du corps (ex. <code>Gen.CreateArticle201{Gen.PublishedArticle{slug}, Unit{}}</code>).</li>\n" ++
       "</ul>"}},
     Book.Section{"negotiation", "Négociation de contenu (HTML + JSON sur une route)", Html.Trusted{
       "<p>Une même opération peut déclarer <code>text/html</code> et <code>application/json</code>. BWF lit l’en-tête <code>Accept</code> avant d’appeler l’action, ajoute <code>Vary: Accept</code> et transmet <code>format: Accept.Representation</code> :</p>\n" ++
-      "<pre><code data-language=\"bend\">def created(format: Accept.Representation, article: Gen.PublishedArticle) -&gt; Gen.ArticlePublicationResponse:\n" ++
+      "<pre><code data-language=\"bend\">def created(format: Accept.Representation, article: Gen.PublishedArticle) -&gt; Gen.CreateArticleResponse&lt;format&gt;:\n" ++
       "  match format:\n" ++
-      "    case Accept.Json{}: Gen.ArticlePublication201{article}\n" ++
+      "    case Accept.Json{}: Gen.CreateArticle201{article, Unit{}}\n" ++
       "    case Accept.Html{}:\n" ++
       "      Gen.PublishedArticle{slug} = article\n" ++
-      "      Gen.ArticlePublication303{Contract.To{url(\"/article/{slug}\")}}</code></pre>\n" ++
+      "      Gen.CreateArticle303{Contract.To{url(\"/article/{slug}\")}, Unit{}}</code></pre>\n" ++
       "<p>Les navigateurs reçoivent des pages HTML et redirections 303 ; les clients API envoyant <code>Accept: application/json</code> reçoivent le JSON typé.</p>"}},
     Book.Section{"swagger", "Publier le contrat OpenAPI et Swagger UI", Html.Trusted{
       "<p>Le contrat compilé reste accessible à l’exécution via <code>Gen.document_json()</code>, garantissant que la documentation publiée ne diverge jamais du binaire. BWF inclut aussi <code>SwaggerUi</code> pour afficher la documentation interactive directement depuis ce contrat.</p>"}},

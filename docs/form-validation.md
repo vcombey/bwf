@@ -94,9 +94,9 @@ Le code est la clé du catalogue et reste identique dans toutes les langues. Une
 Dans `routes/register/get.bend`, ajoutez l’état du formulaire aux paramètres de l’action. BWF le construit à partir de l’opération `register` et du type des erreurs métier du POST.
 
 ```bend
-def action(locale: GenMessages.Locale, context: Controller.Context, form: Gen.RegisterView<Account.BusinessError>) -> IO(Gen.AccountPageResponse):
-  do IO<Gen.AccountPageResponse>:
-    return Gen.AccountPage200{registration_form(locale, form)}
+def action(locale: GenMessages.Locale, context: Controller.Context, form: Gen.RegisterView<Account.BusinessError>) -> IO(Gen.RegisterPageResponse):
+  do IO<Gen.RegisterPageResponse>:
+    return Gen.RegisterPage200{registration_form(locale, form)}
 ```
 
 À l’ouverture, les champs sont `Unseen`. Une demande de validation HTML ou un refus HTML rappelle cette action avec les valeurs réaffichables et les états `Unseen`, `Passed` ou `Failed{raison}`. Une valeur explicite du contrôle a priorité sur la valeur brute. Écrivez le HTML du message dans la vue. Une page peut prendre plusieurs paramètres de formulaire de types distincts. Seul le formulaire envoyé reçoit ses valeurs et ses erreurs.

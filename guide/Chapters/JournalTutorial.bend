@@ -113,7 +113,6 @@ def journal() -> Book.Chapter:
       "      operationId: home\n" ++
       "      x-bwf-htmx: true\n" ++
       "      security: [{Session: []}, {}]\n" ++
-      "      x-bwf-response-type: Feed\n" ++
       "      parameters:\n" ++
       "        - {$ref: '#/components/parameters/tag'}\n" ++
       "        - {$ref: '#/components/parameters/feed'}\n" ++
@@ -129,7 +128,6 @@ def journal() -> Book.Chapter:
       "    get:\n" ++
       "      operationId: article\n" ++
       "      x-bwf-mcp: true\n" ++
-      "      x-bwf-response-type: ArticlePage\n" ++
       "      responses:\n" ++
       "        '200':\n" ++
       "          content:\n" ++
@@ -144,7 +142,6 @@ def journal() -> Book.Chapter:
       "      operationId: createArticle\n" ++
       "      security: [{Session: []}]\n" ++
       "      x-bwf-mcp: true\n" ++
-      "      x-bwf-response-type: ArticlePublication\n" ++
       "      x-bwf-response-formats: {'201': json, '303': html}\n" ++
       "      requestBody: {$ref: '#/components/requestBodies/ArticleForm'}\n" ++
       "      responses:\n" ++
@@ -194,7 +191,7 @@ def journal() -> Book.Chapter:
       "<ul>\n" ++
       "<li>TypedSQL checks the columns at compile time. When it reads a row, the decoder builds <code>Gen.ArticleSlug</code> and <code>Gen.Username</code> with their proofs. An invalid value in the database fails the read before rendering.</li>\n" ++
       "<li>When <code>${viewer}</code> is <code>None{}</code> (signed-out visitor), PostgreSQL receives <code>NULL</code> and both <code>EXISTS</code> expressions cleanly evaluate to <code>false</code>.</li>\n" ++
-      "<li>For htmx pagination clicks (<code>fragment = True{}</code>), the action returns <code>Gen.Feed200Fragment{Feed.list(...)}</code> and skips the popular-tags query.</li>\n" ++
+      "<li>For htmx pagination clicks (<code>fragment = True{}</code>), the action returns <code>Gen.Home200Fragment{Feed.list(...)}</code> and skips the popular-tags query.</li>\n" ++
       "</ul>\n" ++
       "<h3>Rendering cards and checked URLs in <code>components/Feed.bend</code></h3>\n" ++
       "<pre><code data-language=\"bend\">def card(article: Gen.ArticleSummary, signed_in: Bool) -&gt; Html.Html:\n" ++
@@ -258,7 +255,7 @@ def journal() -> Book.Chapter:
       "<pre><code data-language=\"bend\">def validate(context: Controller.SignedIn, input: Gen.CreateArticleInput) -&gt; IO(Gen.CreateArticleValidation(Draft.BusinessError)):\n" ++
       "  Gen.fields_CreateArticle(~Draft.BusinessError, input, Draft.title, Draft.description, Draft.body,\n" ++
       "    Form.keep(~Maybe&lt;&amp;2, Gen.ArticleFormTags&gt;, ~Empty))</code></pre>\n" ++
-      "<pre><code data-language=\"typedsql\">def action(context: Controller.SignedIn, format: Accept.Representation, input: Gen.ArticleForm) -&gt; Action.Task&lt;Gen.ArticlePublicationResponse&gt;:\n" ++
+      "<pre><code data-language=\"typedsql\">def action(context: Controller.SignedIn, format: Accept.Representation, input: Gen.ArticleForm) -&gt; Action.Task&lt;Gen.CreateArticleResponse&lt;format&gt;&gt;:\n" ++
       "  Controller.SignedIn{_, author, _} = context\n" ++
       "  Gen.ArticleForm{+title, description, body, tags} = input\n" ++
       "  do Action.Task:\n" ++
@@ -277,10 +274,10 @@ def journal() -> Book.Chapter:
       "    \"\"\"\n" ++
       "    return created(format, article)</code></pre>\n" ++
       "<p>TypedSQL checks <code>RETURNING slug</code> against <code>PublishedArticle</code> and validates the slug as an <code>ArticleSlug</code>. The publication contract declares no 404. If the insert returns no row, the slug is invalid or the query fails, BWF returns 500 before calling <code>created</code>.</p>\n" ++
-      "<p>For browsers (<code>Accept.Html{}</code>), <code>created</code> returns <code>Gen.ArticlePublication303{Contract.To{url(\"/article/{slug}\")}}</code>. For JSON clients (<code>Accept.Json{}</code>), the exact same controller returns <code>201 Created</code> with <code>{\"slug\": \"...\"}</code>.</p>\n" ++
+      "<p>For browsers (<code>Accept.Html{}</code>), <code>created</code> returns <code>Gen.CreateArticle303{Contract.To{url(\"/article/{slug}\")}, Unit{}}</code>. For JSON clients (<code>Accept.Json{}</code>), the exact same controller returns <code>201 Created</code> with <code>{\"slug\": \"...\"}</code>.</p>\n" ++
       "<h3>Enforcing ownership in SQL (<code>routes/editor/_slug/post.bend</code>)</h3>\n" ++
       "<p>Editing an article never regenerates its slug, and enforces authorship directly in the <code>WHERE</code> clause so no separate read-then-check race is possible:</p>\n" ++
-      "<pre><code data-language=\"typedsql\">def action(context: Controller.SignedIn, address: Gen.ArticleSlug, input: Gen.ArticleForm) -&gt; Action.Task&lt;Gen.ArticleEditResponse&gt;:\n" ++
+      "<pre><code data-language=\"typedsql\">def action(context: Controller.SignedIn, address: Gen.ArticleSlug, input: Gen.ArticleForm) -&gt; Action.Task&lt;Gen.UpdateArticleResponse&gt;:\n" ++
       "  Controller.SignedIn{_, author, _} = context\n" ++
       "  Gen.ArticleForm{title, description, body, tags} = input\n" ++
       "  +slug = address\n" ++
@@ -323,15 +320,15 @@ def journal() -> Book.Chapter:
       "    Gen.table.ArticleFavorite{}, Gen.table.User{}, Gen.table.Follow{}],\n" ++
       "    should_refresh(address, article))\n" ++
       "\n" ++
-      "def html(viewer: Maybe&lt;&amp;2, Gen.UserId&gt;, +address: Gen.ArticleSlug) -&gt; Action.Task&lt;Gen.ArticlePageResponse&lt;Accept.Html{}&gt;&gt;:\n" ++
-      "  -R = Gen.ArticlePageResponse&lt;Accept.Html{}&gt;\n" ++
+      "def html(viewer: Maybe&lt;&amp;2, Gen.UserId&gt;, +address: Gen.ArticleSlug) -&gt; Action.Task&lt;Gen.ArticleResponse&lt;Accept.Html{}&gt;&gt;:\n" ++
+      "  -R = Gen.ArticleResponse&lt;Accept.Html{}&gt;\n" ++
       "  do Action.Task:\n" ++
       "    id &lt;- sql \"\"\"\n" ++
       "      SELECT id FROM articles WHERE slug = ${address}\n" ++
       "    \"\"\"\n" ++
       "    Action.Task{do IO&lt;Result&lt;&amp;1, &amp;1, R, R&gt;&gt;:\n" ++
       "      reply : R &lt;- Live.autoRefreshWith(R,\n" ++
-      "        article_filter(address, id), Gen.ArticlePageUnchanged{}, load_view(viewer, Accept.Html{}, address))\n" ++
+      "        article_filter(address, id), Gen.ArticleUnchanged{}, load_view(viewer, Accept.Html{}, address))\n" ++
       "      return Done{reply}}</code></pre>\n" ++
       "<h3>Markdown body and htmx comment form in <code>routes/article/_slug/get.bend</code></h3>\n" ++
       "<pre><code data-language=\"bend\">&lt;div class=\"prose prose-neutral dark:prose-invert whitespace-pre-wrap wrap-anywhere\"\n" ++
@@ -498,7 +495,6 @@ def journal_fr() -> Book.Chapter:
       "      operationId: home\n" ++
       "      x-bwf-htmx: true\n" ++
       "      security: [{Session: []}, {}]\n" ++
-      "      x-bwf-response-type: Feed\n" ++
       "      parameters:\n" ++
       "        - {$ref: '#/components/parameters/tag'}\n" ++
       "        - {$ref: '#/components/parameters/feed'}\n" ++
@@ -514,7 +510,6 @@ def journal_fr() -> Book.Chapter:
       "    get:\n" ++
       "      operationId: article\n" ++
       "      x-bwf-mcp: true\n" ++
-      "      x-bwf-response-type: ArticlePage\n" ++
       "      responses:\n" ++
       "        '200':\n" ++
       "          content:\n" ++
@@ -529,7 +524,6 @@ def journal_fr() -> Book.Chapter:
       "      operationId: createArticle\n" ++
       "      security: [{Session: []}]\n" ++
       "      x-bwf-mcp: true\n" ++
-      "      x-bwf-response-type: ArticlePublication\n" ++
       "      x-bwf-response-formats: {'201': json, '303': html}\n" ++
       "      requestBody: {$ref: '#/components/requestBodies/ArticleForm'}\n" ++
       "      responses:\n" ++
@@ -579,7 +573,7 @@ def journal_fr() -> Book.Chapter:
       "<ul>\n" ++
       "<li>TypedSQL vérifie les colonnes à la compilation. À la lecture, le décodeur construit <code>Gen.ArticleSlug</code> et <code>Gen.Username</code> avec leurs preuves. Si une valeur en base est invalide, la lecture échoue avant le rendu.</li>\n" ++
       "<li>Quand <code>${viewer}</code> vaut <code>None{}</code> (visiteur non connecté), PostgreSQL reçoit <code>NULL</code> et les deux expressions <code>EXISTS</code> renvoient <code>false</code>.</li>\n" ++
-      "<li>Lors d’une pagination htmx (<code>fragment = True{}</code>), l’action renvoie <code>Gen.Feed200Fragment{Feed.list(...)}</code> et évite la requête des tags populaires.</li>\n" ++
+      "<li>Lors d’une pagination htmx (<code>fragment = True{}</code>), l’action renvoie <code>Gen.Home200Fragment{Feed.list(...)}</code> et évite la requête des tags populaires.</li>\n" ++
       "</ul>\n" ++
       "<h3>Cartes et URLs vérifiées dans <code>components/Feed.bend</code></h3>\n" ++
       "<pre><code data-language=\"bend\">def card(article: Gen.ArticleSummary, signed_in: Bool) -&gt; Html.Html:\n" ++
@@ -643,7 +637,7 @@ def journal_fr() -> Book.Chapter:
       "<pre><code data-language=\"bend\">def validate(context: Controller.SignedIn, input: Gen.CreateArticleInput) -&gt; IO(Gen.CreateArticleValidation(Draft.BusinessError)):\n" ++
       "  Gen.fields_CreateArticle(~Draft.BusinessError, input, Draft.title, Draft.description, Draft.body,\n" ++
       "    Form.keep(~Maybe&lt;&amp;2, Gen.ArticleFormTags&gt;, ~Empty))</code></pre>\n" ++
-      "<pre><code data-language=\"typedsql\">def action(context: Controller.SignedIn, format: Accept.Representation, input: Gen.ArticleForm) -&gt; Action.Task&lt;Gen.ArticlePublicationResponse&gt;:\n" ++
+      "<pre><code data-language=\"typedsql\">def action(context: Controller.SignedIn, format: Accept.Representation, input: Gen.ArticleForm) -&gt; Action.Task&lt;Gen.CreateArticleResponse&lt;format&gt;&gt;:\n" ++
       "  Controller.SignedIn{_, author, _} = context\n" ++
       "  Gen.ArticleForm{+title, description, body, tags} = input\n" ++
       "  do Action.Task:\n" ++
@@ -662,10 +656,10 @@ def journal_fr() -> Book.Chapter:
       "    \"\"\"\n" ++
       "    return created(format, article)</code></pre>\n" ++
       "<p>TypedSQL vérifie que <code>RETURNING slug</code> correspond à <code>PublishedArticle</code> et valide le slug selon le schéma <code>ArticleSlug</code>. Le contrat de publication ne déclare aucune 404. Si l’insertion ne renvoie aucune ligne, si le slug est invalide ou si la requête échoue, BWF renvoie une 500 avant d’appeler <code>created</code>.</p>\n" ++
-      "<p>Pour les navigateurs (<code>Accept.Html{}</code>), <code>created</code> renvoie <code>Gen.ArticlePublication303{Contract.To{url(\"/article/{slug}\")}}</code>. Pour les clients JSON (<code>Accept.Json{}</code>), le même contrôleur renvoie <code>201 Created</code> avec <code>{\"slug\": \"...\"}</code>.</p>\n" ++
+      "<p>Pour les navigateurs (<code>Accept.Html{}</code>), <code>created</code> renvoie <code>Gen.CreateArticle303{Contract.To{url(\"/article/{slug}\")}, Unit{}}</code>. Pour les clients JSON (<code>Accept.Json{}</code>), le même contrôleur renvoie <code>201 Created</code> avec <code>{\"slug\": \"...\"}</code>.</p>\n" ++
       "<h3>Contrôler la propriété directement en SQL (<code>routes/editor/_slug/post.bend</code>)</h3>\n" ++
       "<p>Modifier un article ne change jamais son slug et vérifie l’auteur directement dans la clause <code>WHERE</code>, sans lecture préalable séparée :</p>\n" ++
-      "<pre><code data-language=\"typedsql\">def action(context: Controller.SignedIn, address: Gen.ArticleSlug, input: Gen.ArticleForm) -&gt; Action.Task&lt;Gen.ArticleEditResponse&gt;:\n" ++
+      "<pre><code data-language=\"typedsql\">def action(context: Controller.SignedIn, address: Gen.ArticleSlug, input: Gen.ArticleForm) -&gt; Action.Task&lt;Gen.UpdateArticleResponse&gt;:\n" ++
       "  Controller.SignedIn{_, author, _} = context\n" ++
       "  Gen.ArticleForm{title, description, body, tags} = input\n" ++
       "  +slug = address\n" ++
@@ -708,15 +702,15 @@ def journal_fr() -> Book.Chapter:
       "    Gen.table.ArticleFavorite{}, Gen.table.User{}, Gen.table.Follow{}],\n" ++
       "    should_refresh(address, article))\n" ++
       "\n" ++
-      "def html(viewer: Maybe&lt;&amp;2, Gen.UserId&gt;, +address: Gen.ArticleSlug) -&gt; Action.Task&lt;Gen.ArticlePageResponse&lt;Accept.Html{}&gt;&gt;:\n" ++
-      "  -R = Gen.ArticlePageResponse&lt;Accept.Html{}&gt;\n" ++
+      "def html(viewer: Maybe&lt;&amp;2, Gen.UserId&gt;, +address: Gen.ArticleSlug) -&gt; Action.Task&lt;Gen.ArticleResponse&lt;Accept.Html{}&gt;&gt;:\n" ++
+      "  -R = Gen.ArticleResponse&lt;Accept.Html{}&gt;\n" ++
       "  do Action.Task:\n" ++
       "    id &lt;- sql \"\"\"\n" ++
       "      SELECT id FROM articles WHERE slug = ${address}\n" ++
       "    \"\"\"\n" ++
       "    Action.Task{do IO&lt;Result&lt;&amp;1, &amp;1, R, R&gt;&gt;:\n" ++
       "      reply : R &lt;- Live.autoRefreshWith(R,\n" ++
-      "        article_filter(address, id), Gen.ArticlePageUnchanged{}, load_view(viewer, Accept.Html{}, address))\n" ++
+      "        article_filter(address, id), Gen.ArticleUnchanged{}, load_view(viewer, Accept.Html{}, address))\n" ++
       "      return Done{reply}}</code></pre>\n" ++
       "<h3>Corps Markdown et formulaire htmx dans <code>routes/article/_slug/get.bend</code></h3>\n" ++
       "<pre><code data-language=\"bend\">&lt;div class=\"prose prose-neutral dark:prose-invert whitespace-pre-wrap wrap-anywhere\"\n" ++

@@ -52,7 +52,7 @@ def article_query() -> Html.Html:
   +viewer: <span class="code-type">{"Maybe<&2, Gen.UserId>"}</span>,
   format: <span class="code-type">Accept.Representation</span>,
   +address: <span class="contract-token contract-input" data-type="request" data-link="address">Gen.ArticleSlug</span>
-) -> <span class="code-type">{"Action.Task<Gen.ArticlePageResponse<format>>"}</span>:
+) -> <span class="code-type">{"Action.Task<Gen.ArticleResponse<format>>"}</span>:
   <span class="code-key">do</span> <span class="code-type">Action.Task</span>:
     view &lt;- <span class="code-key">sql</span> <span class="code-key">as</span> <span class="code-type">Gen.ArticleView</span> <span class="code-string">"""</span>{"\n      "}<span class="code-key">SELECT</span>
         a.slug <span class="code-key">AS</span> {article_alias("article.slug")},
