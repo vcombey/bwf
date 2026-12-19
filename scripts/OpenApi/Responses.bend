@@ -217,12 +217,14 @@ def add(+op: String, +spec: Json.Json, +form: P.Form, +request: Json.Json, +live
   +is_form = Doc.exists(params)
   +input = Doc.get(request,"content")
   +url = Doc.exists(Doc.get(input,"application/x-www-form-urlencoded"))
-  +family = P.default_string(spec,"x-bwf-response-type",Names.first_upper(op))
+  +family = Names.first_upper(op)
   +htmx = Maybe.default(&2, Json.Json, Json.field(spec,"x-bwf-htmx"), Json.Boolean{live})
   +responses = Doc.get(spec,"responses")
   +codes = List.sort(~String,~String.is_le,S.keys(S.fields(responses)))
   do S.Job<List<&2,Json.Json>>:
-    S.require(String.eq(Names.identifier(family),family),"Invalid response type " ++ family)
+    S.require(Bool.not(Maybe.is_some(&2,Json.Json,Json.field(spec,"x-bwf-response-type"))),op ++ ": x-bwf-response-type was removed. Use " ++ family ++ "Response derived from operationId")
+    prior : Json.Json <- S.lookup("families",family)
+    S.require(Bool.not(Doc.exists(prior)),op ++ ": duplicate generated response type " ++ family ++ "Response")
     S.require(Bool.not(is_form) || Access.session(access) || (live && Bool.not(url || Access.visitor(access))),op ++ ": incompatible form security " ++ Access.context(access))
     S.require(Equal.equal(htmx,Json.Boolean{Doc.truth(htmx)}),op ++ ": x-bwf-htmx must be a boolean")
     +detailed : Json.Json = Maybe.default(&2,Json.Json,Json.field(spec,"x-bwf-form-errors"),Json.Boolean{live})
@@ -248,7 +250,7 @@ def add(+op: String, +spec: Json.Json, +form: P.Form, +request: Json.Json, +live
         return Json.Obj{[("live",controls),("arrayErrors",Json.Boolean{FormMode.array_errors(error,doc)}),("body",body),("json",Json.Boolean{json}),("html",Json.Boolean{html}),
           ("form",Json.Boolean{url}),("jsonBody",Json.Boolean{Doc.exists(Doc.get(input,"application/json"))})]},
       _ => S.Job.pure(Json.Json,body))
-    Types.register("families",family,Json.Arr{choices},"Conflicting response type ")
+    S.save("families",family,Json.Arr{choices})
     # A redirect and a 204 can depend on Accept without a format-dependent body.
     +indexed : Bool = indexed(choices)
     return [Json.Str{family ++ "Response"},Json.Str{Access.name(access)},htmx,entity,Json.Boolean{indexed},Json.Boolean{indexed || format}]
