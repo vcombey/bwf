@@ -1,0 +1,39 @@
+examples/canonical/mcp.bend
+  s_a25b367fce6d4a::t_e0624a3cae0ccd 1-9
+scripts/Driver/Tests.bend
+  s_a25b367fce6d4a::t_3a61145262be9d 94
+scripts/OpenApi/App.bend
+  s_a25b367fce6d4a::t_bf023840c67555 19,82,111,162,171,188,202,221,228,242,254,262,265,268,272,297,310,313
+scripts/OpenApi/Layouts.bend
+  s_a25b367fce6d4a::t_dc7a427c597bd9 211
+scripts/OpenApi/Mcp.bend
+  s_a25b367fce6d4a::t_ef3d49ddbbee0b 86-91,93,100-102,106-107,110,112,114-116,118-121,167-178,180-181,183-191
+scripts/OpenApi/Paths.bend
+  s_a25b367fce6d4a::t_43fff8e929ef3c 133,192
+scripts/OpenApi/Sync.bend
+  s_a25b367fce6d4a::t_154f1c22b4a0c3 138
+scripts/OpenApiCode/Module.bend
+  s_a25b367fce6d4a::t_7b19f11870e3dd 10,30,108,112-115,133,158-159,161-167,198
+tests/OpenApiTests/mcp.fixture.bend
+  s_a25b367fce6d4a::t_c4d6e25a8844dc 34
+tests/form_contract_browser.js
+  s_a25b367fce6d4a::t_bc4654416676b3 263-268
+tests/typed_mcp.py
+  s_a25b367fce6d4a::t_4805b9e5bc6975 1-72
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "8ded1b7e82c74de7dbf5c842ec863d5aa57c0633",
+  "prompts": {},
+  "sessions": {
+    "s_a25b367fce6d4a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28976-554e-7013-bbef-0ca1c48838c7",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "vcombey <vincent.combey@gmail.com>"
+    }
+  }
+}
