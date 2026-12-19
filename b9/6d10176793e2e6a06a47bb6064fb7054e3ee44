@@ -1,0 +1,29 @@
+docs/adr/0018-validation-des-formulaires.md
+  s_a25b367fce6d4a::t_7e07cfbfdde88a 3
+docs/controller.md
+  s_a25b367fce6d4a::t_17ef7f869d1582 52
+docs/form-validation.md
+  s_a25b367fce6d4a::t_987c3055baea37 5-11,150
+docs/openapi-compatibility.md
+  s_a25b367fce6d4a::t_f501e8b317de17 60
+guide/Chapters/CoreConcepts.bend
+  s_a25b367fce6d4a::t_40be1dc1a40ef4 244-247,363-366
+guide/Chapters/CoreViews.bend
+  s_a25b367fce6d4a::t_37ef7fa07c0e0e 340,342,417,419,451,574
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b96d10176793e2e6a06a47bb6064fb7054e3ee44",
+  "prompts": {},
+  "sessions": {
+    "s_a25b367fce6d4a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28976-554e-7013-bbef-0ca1c48838c7",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "vcombey <vincent.combey@gmail.com>"
+    }
+  }
+}
