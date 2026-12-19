@@ -1,0 +1,12 @@
+openapi: 3.0.4
+info: {title: Visitor, version: '1'}
+components:
+  securitySchemes:
+    Login: {type: apiKey, in: cookie, name: bwf_session}
+security: [{}, {Login: []}]
+paths:
+  /optional:
+    delete:
+      operationId: remove
+      responses:
+        '204': {description: OK}

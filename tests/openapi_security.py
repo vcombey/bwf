@@ -46,13 +46,6 @@ for (doc, expected), line in zip(cases, worker.stdout.splitlines(), strict=True)
     else:
         assert status == "error" and ("security" in result or "x-bwf-access" in result), (doc, result)
 
-optional = contract({"security": [AUTH, {}]})
-path = optional["paths"]["/"]
-path["delete"] = path.pop("get")
-result = run([ROOT / "scripts/bend-tool", "OpenApi", "--worker", ROOT],
-             input=json.dumps(["compile", optional]) + "\n", check=True, stdout=-1, text=True)
-assert "Contract.with_visitor_write(" in json.loads(result.stdout)[1][0]
-
 with TemporaryDirectory() as tmp:
     app = Path(tmp)
     (app / ".bwf-project").write_bytes((ROOT / "templates/application/.bwf-project").read_bytes())
@@ -106,5 +99,14 @@ def layout(context: Controller.Context, body: Html.Html) -> Html.Html:
     doc.write_text(json.dumps(contract({"security": [AUTH, {}]})))
     (app / "routes/layout.bend").write_text("import Base\nimport bend-web-framework@0.1.2.0/Html.bend as Html\n\ndef layout(body: Html.Html) -> Html.Html:\n  body\n")
     check("requires Contract.Visitor")
+
+with TemporaryDirectory() as tmp:
+    app = Path(tmp)
+    (app / ".bwf-project").write_bytes((ROOT / "templates/application/.bwf-project").read_bytes())
+    (app / "main.bend").write_text('import Base\nimport ./Gen/Routes.bend as Routes\n\ndef main() -> String:\n  "ok"\n')
+    (app / "openapi.yaml").write_bytes((ROOT / "tests/fixtures/visitor.openapi.yaml").read_bytes())
+    run([BWF, "sync"], cwd=app, check=True)
+    run([BWF, "check"], cwd=app, check=True)
+    assert "Contract.Visitor" in (app / "routes/optional/delete.bend").read_text()
 
 print("PASS OpenAPI session security, inheritance, sync, dev cache, signature changes and layouts")

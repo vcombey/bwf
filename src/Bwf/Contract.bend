@@ -208,16 +208,6 @@ def json_session(config: Controller.Config, +request: Http.Request, next: Contro
   Controller.existing_session(config, request, Controller.invalid_csrf(), context =>
     Controller.verify_csrf(context, request, [], session => fields => next(session)))
 
-# An optional identity still needs CSRF protection when a browser sends
-# its session cookie. Anonymous requests without a cookie stay stateless.
-def visitor_write(cookie: Maybe<&2,String>, cfg: Controller.Config, request: Http.Request, next: Visitor -> IO(Controller.Response)) -> IO(Controller.Response):
-  match cookie:
-    case None{}: next(Visitor{cfg, None{}})
-    case Some{_}: json_session(cfg, request, context => next(visitor(context)))
-
-def with_visitor_write(cfg: Controller.Config, +request: Http.Request, next: Visitor -> IO(Controller.Response)) -> IO(Controller.Response):
-  visitor_write(Cookie.get(request, "bwf_session"), cfg, request, next)
-
 def read_body_as(~A: Data, ~decode: Json.Json -> Result<&2, &2, String, A>, media: String, request: Http.Request) -> Result<&2, &2, String, A>:
   do Result<&2, &2, String, A>:
     value : Json.Json <- json_body_as(media, request)

@@ -78,11 +78,22 @@ def authenticated(policy: Access.Mode, wrapper: String, prefix: String, inner: S
     case Access.SignedIn{}: wrapper ++ "(config, wire, session => " ++ prefix ++ "Controller.require_user(session, +context => " ++ inner ++ "))"
     case _: wrapper ++ "(config, wire, +context => " ++ prefix ++ inner ++ ")"
 
+def mutation(method: String) -> Bool:
+  List.contains(~String, ~String.eq, ["POST", "PUT", "PATCH", "DELETE"], method)
+
+# Keep the optional-cookie branch in the generated adapter. Applications
+# without migrations link the published Contract module directly.
+def visitor_write() -> String:
+  "def visitor_write(cookie: Maybe<&2,String>, cfg: Controller.Config, wire: Http.Request, next: Contract.Visitor -> IO(Controller.Response)) -> IO(Controller.Response):\n" ++
+  "  match cookie:\n" ++
+  "    case None{}: next(Contract.Visitor{cfg, None{}})\n" ++
+  "    case Some{_}: Contract.json_session(cfg, wire, context => next(Contract.visitor(context)))\n\n"
+
 def authorize_access(policy: Access.Mode, mutating: Bool, inner: String) -> String:
   match policy mutating:
     case Access.SignedIn{} True{}: authenticated(Access.SignedIn{}, "Contract.json_session", "", inner)
     case Access.Session{} True{}: authenticated(Access.Session{}, "Contract.json_session", "", inner)
-    case Access.Visitor{} True{}: "Contract.with_visitor_write(config, wire, context => " ++ inner ++ ")"
+    case Access.Visitor{} True{}: "visitor_write(Cookie.get(wire, \"bwf_session\"), config, wire, context => " ++ inner ++ ")"
     case Access.Visitor{} False{}: "Contract.with_visitor(config, wire, context => " ++ inner ++ ")"
     case Access.Session{} _: "Controller.with_session(config, wire, +context => " ++ inner ++ ")"
     case Access.SignedIn{} _: "Controller.with_user(config, wire, +context => " ++ inner ++ ")"
@@ -132,7 +143,7 @@ def adapter(+method: String, +symbol: String, +reply: String, +policy: Access.Mo
   +decl = Text.choose(String,live,"def " ++ name ++ "FormHandler() -> Type:\n  " ++ live_type ++ "\n\n" ++ Live.controller(name,model,Access.context(policy),reply,extra,indexed),"")
   encode = Text.choose(String, indexed, "result => render_" ++ reply ++ "(representation, result)", "render_" ++ reply)
   call = "wrap(" ++ page_context(policy) ++ ", wire, Contract.finish(" ++ response_type ++ ", handler(" ++ arguments ++ "), " ++ encode ++ "))"
-  +mutating = List.contains(~String, ~String.eq, ["POST", "PUT", "PATCH", "DELETE"], method)
+  +mutating = mutation(method)
   with_headers = decode_part(headers, name ++ "RequestHeaders", "Http.request_headers(wire)", "headers",
     Text.choose(String, live, Live.invoke(name,model,Access.context(policy),reply,fields,closed,pass,options,page_context(policy),indexed),
       authorize(entity, policy, mutating, decode_body(entity, call))))
