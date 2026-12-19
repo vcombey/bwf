@@ -195,7 +195,7 @@ def testing_en() -> Book.Chapter:
       "tests/run-bend OpenApiTests handlers</code></pre>"}},
     Book.Section{"checklist", "What to Assert in Application Tests", Html.Trusted{
       "<ul>\n" ++
-      "<li><strong>Accepted &amp; rejected paths:</strong> test both valid input (<code>200</code>/<code>303</code>) and invalid input (<code>400</code>/<code>422</code>/<code>409</code>).</li>\n" ++
+      "<li><strong>Accepted &amp; rejected paths:</strong> test a successful save (<code>303</code>) and a username taken by another account (<code>422</code>). Check that the error appears on the username field and the profile stays unchanged.</li>\n" ++
       "<li><strong>Two-identity authorization:</strong> create a resource as user A, attempt to edit/delete as user B (with user B’s own cookie and CSRF token), and verify both the HTTP rejection and that the database row did not change.</li>\n" ++
       "<li><strong>Both htmx and direct HTTP:</strong> verify that every fragment route still returns a complete HTML document on direct navigation and reload.</li>\n" ++
       "</ul>"}}
@@ -227,7 +227,7 @@ def testing_fr() -> Book.Chapter:
       "tests/run-bend OpenApiTests handlers</code></pre>"}},
     Book.Section{"checklist", "Quoi vérifier dans vos tests applicatifs", Html.Trusted{
       "<ul>\n" ++
-      "<li><strong>Cas valides et refusés :</strong> testez les deux chemins (<code>200</code>/<code>303</code> et <code>400</code>/<code>422</code>/<code>409</code>).</li>\n" ++
+      "<li><strong>Cas valides et refusés :</strong> testez un enregistrement réussi (<code>303</code>) et un nom déjà pris par un autre compte (<code>422</code>). Vérifiez que l’erreur apparaît sur le champ du nom et que le profil reste inchangé.</li>\n" ++
       "<li><strong>Autorisation à deux identités :</strong> créez une ressource avec le compte A, tentez de la modifier/supprimer avec le compte B (muni de son propre cookie et jeton CSRF) et vérifiez à la fois le refus HTTP et l’absence de modification en base.</li>\n" ++
       "<li><strong>htmx et navigation directe :</strong> vérifiez que chaque route de fragment renvoie toujours un document HTML complet sur un accès direct ou un rechargement.</li>\n" ++
       "</ul>"}}

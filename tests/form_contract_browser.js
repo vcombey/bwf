@@ -187,6 +187,31 @@ async page => {
     !conflictHtml.includes(account.password), 'Conflict must render the original safe values and translated error');
   await page.goto(base + '/settings');
   const settings = page.locator('form[action="/settings"]');
+  const other = await page.context().browser().newContext();
+  try {
+    const signup = await other.newPage();
+    await signup.goto(base + '/register');
+    const otherToken = await signup.locator('input[name="_csrf"]').first().inputValue();
+    const response = await other.request.post(base + '/register', {
+      form: {_csrf: otherToken, username: 'otherreader', email: 'other@example.test', password: account.password},
+      maxRedirects: 0,
+    });
+    check(response.status() === 303, 'Register another settings owner');
+  } finally { await other.close(); }
+  await checkPreview(settings.locator('[name=username]'), 'username', 'otherreader', 'Username already taken');
+  await checkPreview(settings.locator('[name=email]'), 'email', 'OTHER@example.test', 'Email already in use');
+  await settings.locator('[name=bio]').fill('Unsubmitted settings');
+  const rejectedSettings = page.waitForResponse(r => r.url() === base + '/settings' &&
+    r.request().method() === 'POST' && !r.request().headers()['bwf-validate']);
+  await settings.getByRole('button', {name:'Save settings'}).click();
+  check((await rejectedSettings).status() === 422, 'Settings conflicts must use field errors');
+  await settings.locator('[data-bwf-error-for="email"]').waitFor();
+  check(await settings.locator('[data-bwf-error-for="username"]').count() === 1 &&
+    await settings.locator('[name=bio]').inputValue() === 'Unsubmitted settings', 'Keep both errors and the draft');
+  await page.reload();
+  check(await settings.locator('[name=username]').inputValue() === account.username &&
+    await settings.locator('[name=email]').inputValue() === account.email &&
+    await settings.locator('[name=bio]').inputValue() !== 'Unsubmitted settings', 'Conflict persisted a partial update');
   const replacement = settings.locator('[name=password]');
   check(await settings.evaluate(form => {
     const {username, email, bio, image, password} = form.elements;
@@ -342,7 +367,7 @@ async page => {
   check(previewComment.status() === 200 && (await previewComment.text()).startsWith('<form'), 'Comment preview');
   const rejectedComment = await post(comments, {_csrf:token, body:'   '}, {'Accept-Language':'fr'});
   const rejectedPage = await rejectedComment.text();
-  check(rejectedComment.status() === 422 && rejectedPage.startsWith('<!doctype html>') && rejectedPage.includes('Updated') &&
+  check(rejectedComment.status() === 422 && rejectedPage.startsWith('<!doctype html>') && !rejectedPage.includes('Updated') && rejectedPage.includes('Back to article') &&
     rejectedPage.includes('Écrivez un commentaire') && !rejectedPage.includes('preview only'), 'Comment page and preview isolation');
   const plain = await page.context().browser().newContext({
     javaScriptEnabled: false, locale: 'fr-FR', storageState: await page.context().storageState(),
@@ -350,17 +375,23 @@ async page => {
   try {
     const reader = await plain.newPage();
     await reader.goto(base + article);
+    const link = reader.getByRole('link', {name:'Write a comment'});
+    check(await link.getAttribute('href') === comments, 'Comment link should work without JavaScript');
+    await link.click();
+    check(reader.url() === base + comments, 'Open the standalone comment form');
     const input = reader.getByRole('textbox', {name:'Write a comment'});
     await input.fill('   ');
     const [rejected] = await Promise.all([
       reader.waitForResponse(r => r.url() === base + comments && r.request().method() === 'POST'),
       reader.getByRole('button', {name:'Post comment'}).click(),
     ]);
-    check(rejected.status() === 422 && await reader.title() === 'Updated', 'Keep the article on a normal POST');
+    check(rejected.status() === 422 && await reader.title() === 'Write a comment', 'Keep the standalone form on a rejected POST');
     check(await input.inputValue() === '   ' && await input.getAttribute('aria-invalid') === 'true',
       'Preserve the rejected comment and mark it invalid');
     check(await reader.getByRole('alert').filter({hasText:'Écrivez un commentaire'}).count() === 1, 'Show one localized comment error');
     check(await reader.locator('form[action="' + comments + '"] input[name="_csrf"]').count() === 1, 'Keep one protected form');
+    await reader.getByRole('link', {name:'Back to article'}).click();
+    check(reader.url() === base + article, 'Return to the same article without JavaScript');
   } finally { await plain.close(); }
   const inline = await post(comments, {_csrf:token, body:'  '}, {'HX-Request':'true'});
   const inlineHtml = await inline.text();

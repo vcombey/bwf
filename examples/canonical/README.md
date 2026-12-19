@@ -51,6 +51,13 @@ See the [validation contract](../../docs/form-validation.md).
 The home, profile and article routes import [Feed](components/Feed.bend)
 for shared HTML such as article cards, tags and follow buttons.
 
+The [article](routes/article/_slug/get.bend) links to the
+[comment form](routes/article/_slug/comments/get.bend). HTMX loads it once
+and replaces the link. Without JavaScript the same link opens a separate page.
+Checking the comment only needs the signed-in session and the submitted fields.
+The [POST](routes/article/_slug/comments/post.bend) checks that the article
+still exists when inserting the comment.
+
 The [shared layout](routes/layout.bend) supplies the document, assets and
 translated navigation. Unknown URLs use [not_found](routes/not_found.bend)
 inside that layout. The [500 page](routes/error.bend) returns a standalone

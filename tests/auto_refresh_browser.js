@@ -86,6 +86,10 @@ async page => {
       check(res.status() === 303, 'Create article');
       if (!i) first = res.headers().location;
     }
+    let formReads = 0;
+    article.on('request', request => {
+      if (request.method() === 'GET' && request.url() === base + first + '/comments') formReads++;
+    });
     await article.goto(base + first);
     const csrfHeaders = await article.evaluate(() => {
       const token = document.querySelector('meta[name="bwf-csrf"]')?.content;
@@ -105,6 +109,8 @@ async page => {
     check(csrfHeaders.local && !csrfHeaders.external && !csrfHeaders.read, 'HTMX CSRF header escaped its method or origin scope');
     const draft = article.getByRole('textbox', {name: 'Write a comment'});
     await draft.fill('unfinished comment');
+    check(formReads === 1 && article.url() === base + first, 'Load the comment form once without navigating');
+    check(await article.title() === tag + ' 0', 'The comment form must keep the article title');
     await article.evaluate(() => window.originalDraft = document.activeElement);
     let connections = 0;
     feed.on('websocket', () => { connections++; });
@@ -178,6 +184,8 @@ async page => {
     await readerArticle.waitForFunction(() => document.querySelector('textarea[name="body"]').value === '');
     await article.getByText(comment, {exact: true}).waitFor();
     check(await draft.inputValue() === 'unfinished comment', 'Live comment cleared another tab’s draft');
+    check(formReads === 1 && await draft.evaluate(el => el === window.originalDraft),
+      'An article refresh must keep the original comment form without fetching it again');
     const deleteComment = readerArticle.getByRole('button', {name: 'Delete comment'});
     const commentRoute = await deleteComment.getAttribute('hx-delete');
     check(commentRoute.startsWith(first + '/comments/'), 'Delete comment is missing its path identifier');
