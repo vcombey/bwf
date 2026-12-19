@@ -27,7 +27,7 @@ with TemporaryDirectory() as tmp:
         "components":{"schemas":{
             "State":{"$ref":"./Gen/Db.openapi.yaml#/components/schemas/TaskState"},
             "Dictionary":{"type":"object","additionalProperties":{"type":"string"}},
-            "CalendarDay":{"type":"string","format":"date","x-bwf-validate-format":True}
+            "CalendarDay":{"type":"string","format":"date"}
         }},
         "x-bwf-models":["State","Dictionary","CalendarDay"]
     }))

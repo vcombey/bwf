@@ -120,7 +120,7 @@ async page => {
   await feedback.getByText('Username available').waitFor();
   check(await registration.getByText('Use at least 8 characters').isVisible(), 'A correction removed an unrelated error');
 
-  const group = await preview('username,email', {username: '.', email: 'bad'}, {'Accept-Language': 'fr'});
+  const group = await preview('username,email', {username: '.', email: '@@@'}, {'Accept-Language': 'fr'});
   const html = await group.text();
   check(group.status() === 200 && html.includes('nom valide') && html.includes('adresse électronique') &&
     html.trim().startsWith('<form') && html.includes('id="username-feedback"') &&

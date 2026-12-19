@@ -42,11 +42,20 @@ def arms(errors: List<&2,String>, +prefix: String) -> String:
     case err <> +rest:
       "\n    case" ++ prefix ++ " False{}" ++ wildcards(rest) ++ ": Fail{" ++ err ++ "}" ++ arms(rest,prefix ++ " True{}")
 
+# Normalize the typed form value only. Form.raw keeps the submitted string for redisplay.
+def email(rules: List<&2,D.Rule>) -> Bool:
+  match rules:
+    case Nil{}: False{}
+    case D.Format{"email"} <> _: True{}
+    case _ <> rest: email(rest)
+
 def source(+name: String, +rules: List<&2,D.Rule>) -> String:
+  input = Text.choose(String,email(rules),"(raw: String)", "(+value: String)")
+  normalize = Text.choose(String,email(rules),"  +value = String.trim(raw)\n","")
   +tests = checks(rules)
   +vars = List.take(&2,String,["a","b","c"],List.length(&2,String,tests))
   +result = "Result<&2,&2," ++ name ++ "Error,"
   +proof = "Url.Proof(valid_" ++ name ++ "(value))"
   "\n\ntype " ++ name ++ "Error is Data:" ++ variants(rules,name) ++
     "\n\ndef prove_" ++ name ++ "(" ++ String.join(vars,": Bool, ") ++ ": Bool) -> " ++ result ++ "Url.Proof(" ++ String.join(vars," && ") ++ ")>:\n  match " ++ String.join(vars," ") ++ ":" ++ arms(failures(rules,name),"") ++
-    "\n\ndef refine_" ++ name ++ "(+value: String) -> " ++ result ++ name ++ ">:\n  do " ++ result ++ name ++ ">:\n    proof : " ++ proof ++ " <- prove_" ++ name ++ "(" ++ String.join(tests,", ") ++ ")\n    return " ++ name ++ "{value,proof}"
+    "\n\ndef refine_" ++ name ++ input ++ " -> " ++ result ++ name ++ ">:\n" ++ normalize ++ "  do " ++ result ++ name ++ ">:\n    proof : " ++ proof ++ " <- prove_" ++ name ++ "(" ++ String.join(tests,", ") ++ ")\n    return " ++ name ++ "{value,proof}"

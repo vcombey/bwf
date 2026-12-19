@@ -680,7 +680,6 @@ components:
     Email:
       $ref: '#/components/schemas/UserEmail'
       format: email
-      pattern: '@'
       minLength: 1
       maxLength: 254
     Bio:
