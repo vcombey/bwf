@@ -167,7 +167,7 @@ def journal() -> Book.Chapter:
       "  <img src=\"/static/guide-journal/swagger.png\" alt=\"Swagger UI at /docs listing the Bwf Journal OpenAPI 3.2 endpoints\" loading=\"lazy\" />\n" ++
       "  <figcaption>Interactive Swagger UI served from <code>/docs</code>, generated directly from <code>examples/canonical/openapi.yaml</code>.</figcaption>\n" ++
       "</figure>\n" ++
-      "<p>See <a href=\"/chapitres/routage\">Routing</a> and <a href=\"/chapitres/controleurs\">Controller &amp; Actions</a> for the route conventions and the <code>x-bwf-models</code> schema list.</p>"}},
+      "<p>See <a href=\"/chapitres/routage\">Routing</a> and <a href=\"/chapitres/controleurs\">Controller &amp; Actions</a> for route conventions. BWF generates <code>Gen.AccountSettings</code> directly from <a href=\"/chapitres/routage#models\"><code>components.schemas</code></a>.</p>"}},
 
     Book.Section{"feed", "4. Building the Article Feed", Html.Trusted{
       "<p>The feed at <code>GET /</code> shows ten articles per page. The query fetches an eleventh row to decide whether to show a next link. It reads one <code>Gen.ArticleSummary</code> per card and leaves the Markdown body in the database.</p>\n" ++
@@ -536,7 +536,7 @@ def journal_fr() -> Book.Chapter:
       "  <img src=\"/static/guide-journal/swagger.png\" alt=\"Interface Swagger UI sur /docs listant les routes OpenAPI 3.2 du Bwf Journal\" loading=\"lazy\" />\n" ++
       "  <figcaption>Swagger UI interactif servi sur <code>/docs</code> directement depuis <code>examples/canonical/openapi.yaml</code>.</figcaption>\n" ++
       "</figure>\n" ++
-      "<p>Voir <a href=\"/fr/chapitres/routage\">Routage</a> et <a href=\"/fr/chapitres/controleurs\">Contrôleurs et actions</a> pour les conventions de routage et la liste de schémas <code>x-bwf-models</code>.</p>"}},
+      "<p>Voir <a href=\"/fr/chapitres/routage\">Routage</a> et <a href=\"/fr/chapitres/controleurs\">Contrôleurs et actions</a> pour les conventions de routage. BWF génère <code>Gen.AccountSettings</code> directement à partir de <a href=\"/fr/chapitres/routage#models\"><code>components.schemas</code></a>.</p>"}},
 
     Book.Section{"feed", "4. Construire le flux d’articles", Html.Trusted{
       "<p>Le fil de <code>GET /</code> affiche dix articles par page. La requête lit une onzième ligne pour savoir s’il faut afficher le lien vers la suite. Elle remplit un <code>Gen.ArticleSummary</code> par carte et laisse le corps Markdown dans la base.</p>\n" ++

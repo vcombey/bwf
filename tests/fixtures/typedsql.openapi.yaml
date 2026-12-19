@@ -1,6 +1,5 @@
 openapi: 3.1.0
 info: {title: TypedSQL projections, version: '1'}
-x-bwf-models: [AccountSettings, ArticleSearch, Username, PageNumber, ArticleFavoritesCount, PublishedArticle]
 paths:
   /favorite:
     post:

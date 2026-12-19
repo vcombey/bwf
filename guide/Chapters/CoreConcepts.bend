@@ -239,10 +239,16 @@ def routing_en() -> Book.Chapter:
       "  type: string\n" ++
       "  not:\n" ++
       "    enum: [new]</code></pre>"}},
-    Book.Section{"extensions", "BWF OpenAPI Extensions", Html.Trusted{
-      "<table><thead><tr><th scope=\"col\">Extension</th><th scope=\"col\">Values</th><th scope=\"col\">Effect</th></tr></thead><tbody>\n" ++
-      "<tr><td><code>x-bwf-models</code></td><td>Schema names</td><td>Generate Bend types and readers for the listed component schemas.</td></tr>\n" ++
-      "</tbody></table>"}},
+    Book.Section{"models", "Standalone models", Html.Trusted{
+      "<pre><code data-language=\"yaml\">components:\n" ++
+      "  schemas:\n" ++
+      "    Author:\n" ++
+      "      type: object\n" ++
+      "      properties:\n" ++
+      "        name: {type: string}\n" ++
+      "      required: [name]\n" ++
+      "      additionalProperties: false</code></pre>\n" ++
+      "<p>BWF generates <code>Gen.Author</code>, <code>Gen.json_Author</code> and <code>Gen.read_json_Author</code> even when no operation references this schema. Use the record in a view or as a TypedSQL result.</p>"}},
     Book.Section{"statuses", "Router HTTP Status Codes", Html.Trusted{
       "<table><thead><tr><th scope=\"col\">Status</th><th scope=\"col\">Returned automatically when</th></tr></thead><tbody>\n" ++
       "<tr><td><code>404</code></td><td>No path in <code>openapi.yaml</code> matches the request URL</td></tr>\n" ++
@@ -354,10 +360,16 @@ def routing_fr() -> Book.Chapter:
       "  type: string\n" ++
       "  not:\n" ++
       "    enum: [new]</code></pre>"}},
-    Book.Section{"extensions", "Extensions OpenAPI BWF", Html.Trusted{
-      "<table><thead><tr><th scope=\"col\">Extension</th><th scope=\"col\">Valeurs</th><th scope=\"col\">Effet</th></tr></thead><tbody>\n" ++
-      "<tr><td><code>x-bwf-models</code></td><td>Noms de schémas</td><td>Génère les types Bend et les décodeurs des schémas indiqués.</td></tr>\n" ++
-      "</tbody></table>"}},
+    Book.Section{"models", "Modèles indépendants", Html.Trusted{
+      "<pre><code data-language=\"yaml\">components:\n" ++
+      "  schemas:\n" ++
+      "    Author:\n" ++
+      "      type: object\n" ++
+      "      properties:\n" ++
+      "        name: {type: string}\n" ++
+      "      required: [name]\n" ++
+      "      additionalProperties: false</code></pre>\n" ++
+      "<p>BWF génère <code>Gen.Author</code>, <code>Gen.json_Author</code> et <code>Gen.read_json_Author</code> même si aucune opération ne référence ce schéma. Vous pouvez utiliser ce type dans une vue ou comme résultat d’une requête TypedSQL.</p>"}},
     Book.Section{"statuses", "Codes HTTP gérés par le routeur", Html.Trusted{
       "<table><thead><tr><th scope=\"col\">Statut</th><th scope=\"col\">Renvoyé automatiquement lorsque</th></tr></thead><tbody>\n" ++
       "<tr><td><code>404</code></td><td>Aucun chemin de <code>openapi.yaml</code> ne correspond à l’URL</td></tr>\n" ++

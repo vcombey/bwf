@@ -120,3 +120,38 @@ def copied() -> Api.CopyResponse<Accept.Json{}>:
     check(SOURCE, shared.replace("operationId: copy", "operationId: Publish"),
           "duplicate generated response type PublishResponse")
     print("PASS identical OpenAPI responses produce distinct operation types")
+
+    # Neither schema belongs to an operation. The example is data, not a dependency.
+    independent = DOCUMENT + """
+components:
+  schemas:
+    ArticleCard:
+      type: object
+      properties:
+        author: {$ref: '#/components/schemas/Author'}
+      required: [author]
+      additionalProperties: false
+    Author:
+      type: object
+      properties:
+        name: {type: string}
+      required: [name]
+      additionalProperties: false
+    'Label/~%':
+      type: string
+      minLength: 1
+  examples:
+    sample:
+      value: {$ref: '#/components/schemas/ArticleCard'}
+"""
+    model = SOURCE + """
+def roundtrip(row: Api.ArticleCard) -> Result<&2, &2, String, Api.ArticleCard>:
+  Api.read_json_ArticleCard(Api.json_ArticleCard(row))
+
+def author(row: Api.Author) -> Result<&2, &2, String, Api.Author>:
+  Api.read_json_Author(Api.json_Author(row))
+"""
+    check(model, independent)
+    check(SOURCE, independent.replace("schemas/Author", "schemas/Missing"), "Unresolved JSON pointer")
+    check(SOURCE, independent.replace("schemas/Author", "schemas/ArticleCard"), "Recursive JSON")
+    print("PASS standalone models, nested codecs and invalid references")
