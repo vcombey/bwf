@@ -94,7 +94,7 @@ async function upgrade(legacy) {
   }
   if (!valid.test(target)) throw Error('Expected a four-part version such as 0.1.2.0.');
   // These CLI releases ship the same published BendHub library.
-  const library = ['0.1.3.0', '0.1.4.0', '0.1.5.0', '0.1.6.0', '0.1.7.0', '0.1.8.0', '0.1.9.0', '0.1.10.0', '0.1.10.1', '0.1.10.2', '0.1.11.0', '0.1.12.0'].includes(target) ? '0.1.2.0' : target;
+  const library = ['0.1.3.0', '0.1.4.0', '0.1.5.0', '0.1.6.0', '0.1.7.0', '0.1.8.0', '0.1.9.0', '0.1.10.0', '0.1.10.1', '0.1.10.2', '0.1.11.0', '0.1.12.0', '0.1.13.0'].includes(target) ? '0.1.2.0' : target;
   const changes = [];
   const old = join(project,'Gen.bend');
   const previous = existsSync(old) && lstatSync(old).isFile() ? read(old) : '';
