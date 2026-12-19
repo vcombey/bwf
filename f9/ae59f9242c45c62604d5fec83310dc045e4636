@@ -1,0 +1,41 @@
+.agents/skills/bwf-guide-writing/SKILL.md
+  s_a25b367fce6d4a::t_7d99baf9542698 89,97
+docs/controller.md
+  s_a25b367fce6d4a::t_c0a84b55ba4ead 64,67-85,218
+docs/development.md
+  s_a25b367fce6d4a::t_50a31d03b8c29e 301-302,315
+docs/openapi-compatibility.md
+  s_a25b367fce6d4a::t_0d5681ca0ed9cf 5-33,80
+docs/openapi-design.fr.md
+  s_a25b367fce6d4a::t_0c0ec31e32f9fb 25,34
+guide/Chapters/CommonFeatures.bend
+  s_a25b367fce6d4a::t_d03e52a3f9060f 39,50,91,102,116,154,224-227,232,240,287-290,295,303,317,332-337,346,351,354,369-374,383
+guide/Chapters/CoreConcepts.bend
+  s_a25b367fce6d4a::t_1dfc1a1427ce7b 158,279,400,430-439,442,487,503,533-542,545,590
+guide/Chapters/CoreViews.bend
+  s_a25b367fce6d4a::t_248d5997244f0b 72,211,349,353,356,426,430,433
+guide/Chapters/Frontend.bend
+  s_a25b367fce6d4a::t_06062f96e8d7af 187-190,195,266,289-292,297,368
+guide/Chapters/GettingStarted.bend
+  s_a25b367fce6d4a::t_9a2f20a4457a89 104,171
+guide/Chapters/JournalTutorial.bend
+  s_a25b367fce6d4a::t_b7a24f113834ad 107-110,115,145,148,240,492-495,500,530,533,625
+guide/Chapters/Production.bend
+  s_a25b367fce6d4a::t_846f5155cdde07 95,128
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f9ae59f9242c45c62604d5fec83310dc045e4636",
+  "prompts": {},
+  "sessions": {
+    "s_a25b367fce6d4a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28976-554e-7013-bbef-0ca1c48838c7",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "vcombey <vincent.combey@gmail.com>"
+    }
+  }
+}
