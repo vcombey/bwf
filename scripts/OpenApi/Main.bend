@@ -150,12 +150,12 @@ def stage(rows: Doc.Fields, state: S.State, +root: String, +tmp: String, sources
         close(state)
         JF.write(tmp ++ "/generated",Json.Obj{sources})
         JF.write(tmp ++ "/forms",Json.Obj{forms})
-    case (+path,Json.Arr{Json.Str{text} <> +imports <> formats <> Nil{}}) <> rest:
+    case (+path,Json.Arr{Json.Str{text} <> +imports <> dispatches <> Nil{}}) <> rest:
       do IO<Unit>:
         +input : String <- Imports.input(path)
         +doc : Json.Json <- document(root,tmp ++ "/openapi-input",input,text)
         split : Bool <- Host.is_file(tmp ++ "/split-document")
-        context : S.State = S.store(application(clean(state,split),input),"formats",formats)
+        context : S.State = S.store(application(clean(state,split),input),"dispatches",dispatches)
         +url : String <- Host.environment("DATABASE_URL","")
         job : S.Job<Json.Json> <- Lex.select(IO(S.Job<Json.Json>),String.ends_with(path,"/Gen/Types.bend") && Bool.not(String.is_empty(url)),_ =>
           do IO<S.Job<Json.Json>>:

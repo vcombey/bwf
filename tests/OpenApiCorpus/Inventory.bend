@@ -63,7 +63,9 @@ def schemas(xs: Doc.Fields,+base: Doc.Fields) -> List<&2,Case>:
 
 def cases(+doc: J.Json) -> List<&2,Case>:
   +base : Doc.Fields = [("info",Doc.get(doc,"info")),("openapi",Doc.get(doc,"openapi"))]
-  +policy : Doc.Fields = ("security",Doc.get(doc,"security")) <> base
+  schemes = Doc.get(Doc.get(doc,"components"),"securitySchemes")
+  policy_components : J.Json = J.Obj{[("securitySchemes",schemes)]}
+  +policy : Doc.Fields = ("security",Maybe.default(&2,J.Json,J.field(doc,"security"),J.Arr{[]})) <> ("components",policy_components) <> base
   +routes = Doc.get(doc,"paths")
   full : J.Json = J.Obj{("paths",routes) <> ("webhooks",Doc.get(doc,"webhooks")) <> policy}
   Assess{"document",full} <> paths(Samples.object_fields(routes),policy,schemas(Samples.object_fields(Doc.get(Doc.get(doc,"components"),"schemas")),base))

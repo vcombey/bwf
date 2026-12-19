@@ -40,13 +40,13 @@ def ancestor(xs: List<&2,String>, parts: List<&2,String>) -> String:
 
 # Include only the dispatch decision in the dev cache key. Editing the SQL
 # or markup of an action should not invalidate the generated API.
-def formats(xs: List<&2,G.Node>) -> Doc.Fields:
+def dispatches(xs: List<&2,G.Node>) -> Doc.Fields:
   match xs:
     case Nil{}: []
     case G.Node{+path,source,_,_,_} <> rest:
-      +tail = formats(rest)
+      +tail = dispatches(rest)
       Lex.select(Doc.Fields,String.contains(path,"/routes/") && String.ends_with(path,".bend"),
-        _ => (path,Json.Boolean{Controller.wants_format(source)}) <> tail,_ => tail)
+        _ => (path,Controller.dispatch(source)) <> tail,_ => tail)
 
 def contracts(xs: List<&2,G.Node>, +libs: Doc.Fields, +choices: Json.Json) -> Doc.Fields:
   match xs:
@@ -77,7 +77,7 @@ def plan(+root: String, +entry: String, +dir: String, +scratch: String, +modern:
       JF.write(scratch ++ "/plan",Json.Obj{[("project",Json.Str{root}),("stage",Json.Str{dir}),("base",Json.Str{base}),("entry",Json.Str{entry}),
         ("files",Json.Arr{Doc.map2(~G.Node,~Json.Json,~row,all)}),("modern",Json.Boolean{modern}),("store",Json.Str{store})]})
       JF.write(scratch ++ "/views",Json.Obj{views(original,modules)})
-      JF.write(scratch ++ "/contracts",Json.Obj{contracts(original,libs,Json.Obj{formats(original)})})
+      JF.write(scratch ++ "/contracts",Json.Obj{contracts(original,libs,Json.Obj{dispatches(original)})})
       IO.print(Result.default(&2,&2,String,String,Json.render(Json.Arr{[Json.Str{S.output(S.staged(dir,base,entry))},Json.Boolean{db},Json.Boolean{api}]}),"")))
 
 def session_import(paths: List<&2,String>) -> Bool:

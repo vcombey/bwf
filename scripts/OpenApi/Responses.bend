@@ -1,4 +1,5 @@
 import Base
+import ../OpenApiCode/Access.bend as Access
 import ./FormMode.bend as FormMode
 import ./Session.bend as S
 import ./Types.bend as Types
@@ -33,18 +34,18 @@ def statuses(xs: List<&2,String>) -> Bool:
     case Nil{}: True{}
     case x <> rest: status(x) && statuses(rest)
 
-def json_request(media: Doc.Fields, +op: String, access: String, required: Bool) -> S.Job<Json.Json>:
+def json_request(media: Doc.Fields, +op: String, access: Access.Mode, required: Bool) -> S.Job<Json.Json>:
   match media:
     case (+key,item) <> Nil{}:
       do S.Job<Json.Json>:
-        S.require(json_media(key) && Bool.not(String.eq(access,"visitor")),op ++ ": unsupported request media type or access policy")
+        S.require(json_media(key) && Bool.not(Access.visitor(access)),op ++ ": unsupported request media type or access policy")
         +resolved : Json.Json <- Types.node(Maybe.default(&2,Json.Json,Json.field(item,"schema"),S.empty()),Names.first_upper(op) ++ "Input",[])
         Types.include_reader(Doc.text(S.at(resolved,0n)))
         +codec : Json.Json = S.at(resolved,1n)
         return Json.Arr{[S.at(codec,0n),S.at(codec,2n),Json.Str{String.to_lower(key)},Json.Boolean{required}]}
     case _: S.fail(Json.Json,op ++ ": supply one request media type")
 
-def request_body(form: P.Form, +body: Json.Json, +op: String, +access: String, detailed: Bool, live: Bool) -> S.Job<Json.Json>:
+def request_body(form: P.Form, +body: Json.Json, +op: String, +access: Access.Mode, detailed: Bool, live: Bool) -> S.Job<Json.Json>:
   P.Form{+params,_,+component} = form
   +content = S.fields(Doc.get(body,"content"))
   Lex.select(S.Job<Json.Json>,Doc.exists(body),_ =>
@@ -211,19 +212,18 @@ def variants(xs: List<&2,String>, +formats: Json.Json, +responses: Json.Json, +c
 def same_flag(a: Bool, +b: Bool) -> Bool:
   Text.choose(Bool,a,b,Bool.not(b))
 
-def add(+op: String, +spec: Json.Json, +form: P.Form, +request: Json.Json, +live: Bool, format: Bool) -> S.Job<List<&2,Json.Json>>:
+def add(+op: String, +spec: Json.Json, +form: P.Form, +request: Json.Json, +live: Bool, format: Bool, +access: Access.Mode) -> S.Job<List<&2,Json.Json>>:
   P.Form{params,_,_} = form
   +is_form = Doc.exists(params)
   +input = Doc.get(request,"content")
   +url = Doc.exists(Doc.get(input,"application/x-www-form-urlencoded"))
   +family = P.default_string(spec,"x-bwf-response-type",Names.first_upper(op))
-  +access = P.default_string(spec,"x-bwf-access",Text.choose(String,url,"session","public"))
   +htmx = Maybe.default(&2, Json.Json, Json.field(spec,"x-bwf-htmx"), Json.Boolean{live})
   +responses = Doc.get(spec,"responses")
   +codes = List.sort(~String,~String.is_le,S.keys(S.fields(responses)))
   do S.Job<List<&2,Json.Json>>:
     S.require(String.eq(Names.identifier(family),family),"Invalid response type " ++ family)
-    S.require(S.contains(["public","session","signed-in","visitor"],access) && (Bool.not(is_form) || S.contains(["session","signed-in"],access) || (live && Bool.not(url) && String.eq(access,"public"))),op ++ ": unsupported x-bwf-access " ++ access)
+    S.require(Bool.not(is_form) || Access.session(access) || (live && Bool.not(url || Access.visitor(access))),op ++ ": incompatible form security " ++ Access.context(access))
     S.require(Equal.equal(htmx,Json.Boolean{Doc.truth(htmx)}),op ++ ": x-bwf-htmx must be a boolean")
     +detailed : Json.Json = Maybe.default(&2,Json.Json,Json.field(spec,"x-bwf-form-errors"),Json.Boolean{live})
     S.require(Equal.equal(detailed,Json.Boolean{Doc.truth(detailed)}) && (Bool.not(Doc.truth(detailed)) || is_form && Bool.not(List.is_empty(&2,Json.Json,Doc.items(params)))),op ++ ": x-bwf-form-errors requires a form with fields")
@@ -251,4 +251,4 @@ def add(+op: String, +spec: Json.Json, +form: P.Form, +request: Json.Json, +live
     Types.register("families",family,Json.Arr{choices},"Conflicting response type ")
     # A redirect and a 204 can depend on Accept without a format-dependent body.
     +indexed : Bool = indexed(choices)
-    return [Json.Str{family ++ "Response"},Json.Str{access},htmx,entity,Json.Boolean{indexed},Json.Boolean{indexed || format}]
+    return [Json.Str{family ++ "Response"},Json.Str{Access.name(access)},htmx,entity,Json.Boolean{indexed},Json.Boolean{indexed || format}]

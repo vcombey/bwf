@@ -89,6 +89,7 @@ def native(+root: String) -> IO(Unit):
     C.compile(root,"interpret",test ++ "Html.bend","","native",False{},False{})
     Child.run([test ++ "run-bend","OpenApiTests","urls"])
     Child.run([test ++ "run-bend","OpenApiTests","handlers"])
+    Child.run(["python3",test ++ "openapi_security.py"])
     Child.run([test ++ "run-bend","OpenApiFuzz"])
     Child.run([test ++ "run-bend","OpenApiTests","constraints"])
     native_suites(root,["NativeCache","FrameworkPackage"])
