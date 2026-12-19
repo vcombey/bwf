@@ -141,7 +141,6 @@ def journal() -> Book.Chapter:
       "      operationId: createArticle\n" ++
       "      security: [{Session: []}]\n" ++
       "      x-bwf-mcp: true\n" ++
-      "      x-bwf-response-formats: {'201': json, '303': html}\n" ++
       "      requestBody: {$ref: '#/components/requestBodies/ArticleForm'}\n" ++
       "      responses:\n" ++
       "        '201':\n" ++
@@ -513,7 +512,6 @@ def journal_fr() -> Book.Chapter:
       "      operationId: createArticle\n" ++
       "      security: [{Session: []}]\n" ++
       "      x-bwf-mcp: true\n" ++
-      "      x-bwf-response-formats: {'201': json, '303': html}\n" ++
       "      requestBody: {$ref: '#/components/requestBodies/ArticleForm'}\n" ++
       "      responses:\n" ++
       "        '201':\n" ++

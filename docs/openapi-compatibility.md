@@ -73,19 +73,24 @@ apply the same predicate to literals and decoded values. BWF supports
 or numeric offset. Leap seconds and quoted email local parts are outside
 this subset. BWF rejects unsupported asserted formats at generation time.
 
-On an operation, `x-bwf-response-formats: {'201': json, '303': html}` binds
-each listed status to one negotiated representation. In Journal, publication
-returns JSON with 201 or redirects a browser with 303. The generated response
-type takes the representation as an index. A bound constructor requires an
-erased proof, supplied with `Unit{}` inside the matching branch. Using it
-in the opposite branch fails type checking. Unlisted statuses stay available
-to both branches. The client still chooses its representation at request time.
+BWF infers format-specific success constructors when an operation offers
+separate HTML and JSON outcomes. A single media type on a 2xx response
+determines its format. A 303 redirect with `Location` supplies the HTML
+outcome when the operation also has a JSON success. By BWF convention,
+pairing that redirect with an empty 204 makes the 204 the JSON outcome.
+A standalone redirect or 204 stays unrestricted. Validation previews
+and error responses do not determine the success format.
+
+The generated response type takes the representation as an index.
+A restricted constructor requires an erased proof, supplied with `Unit{}`
+inside the matching branch. Using it in the opposite branch fails type
+checking. BWF negotiates `Accept` before invoking the action.
 
 ## Known boundaries
 
 - Authentication schemes other than the BWF session cookie, nonempty scope lists, document webhooks, callbacks, general cookie parameters and multipart file bodies require further framework support.
 - Response content negotiation supports `text/html` with `application/json` for the same status. A single concrete JSON media type can also use an application subtype with the `+json` suffix.
-- In a project route, add `format: Accept.Representation` immediately after the context in `action` to select a status by format, such as a 303 redirect for HTML and a 204 for JSON. BWF recognizes the parameter by type and returns 406 before the action if neither format is acceptable. A fixed response without this parameter does not require HTML or JSON. Live validation already selects its format from the 200 and 422 responses.
+- An action can also request `format: Accept.Representation` immediately after the context when its response type is independent of the format. BWF returns 406 before calling the action if neither format is acceptable.
 - Scalar query values and simple form-style repeated query keys are supported. Nested bracket-based forms and deepObject arrays such as Stripe's expand are outside the standard subset.
 - Recursive types, external documents, arbitrary intersections, overlapping untagged object unions, and active readOnly/writeOnly constraints remain outside the supported model. OpenAPI 3.0 is interpreted strictly. A nullable flag with no type at the same level does not override the referenced schema.
 - Validation covers homogeneous scalar enums of strings, integers and booleans, scalar constants of those types in 3.1, literal substring/prefix/suffix/exact patterns, the slug pattern and integer intervals. Arbitrary ECMAScript regexes, decimal multipleOf and general JSON structural uniqueness require additional implementation. Integral JSON numbers support fractional and exponent spellings, with up to 4,096 appended zeros when expanding an exponent.

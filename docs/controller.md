@@ -89,7 +89,9 @@ Sans règle globale, tu peux omettre `security: []`. Sinon, cette liste vide ann
 
 Dans Journal, `GET /article/{slug}` déclare deux représentations du même statut 200. BWF transmet donc automatiquement le paramètre `format` à l’action.
 
-Pour `DELETE /article/{slug}`, les deux succès sont sans corps. Il suffit d’ajouter `format: Accept.Representation` juste après le contexte dans la signature de `action`. BWF reconnaît le type du paramètre, quel que soit son nom. BWF lit `Accept` avant d’exécuter la requête SQL. Si aucun des deux formats ne convient, il renvoie 406 sans supprimer l’article. Sinon, après une suppression réussie, l’action redirige vers l’accueil en HTML (303) ou renvoie une réponse vide en JSON (204).
+Pour `POST /articles`, le contrat décrit un succès 201 en JSON et une redirection 303 avec `Location`. BWF en déduit le type `Gen.CreateArticleResponse<format>`. Le compilateur refuse une redirection dans la branche JSON ou une réponse 201 dans la branche HTML. Le statut 200 de prévalidation reste disponible dans les deux formats.
+
+Pour `DELETE /article/{slug}`, les deux succès sont sans corps. Lorsque le contrat associe un 204 à une redirection 303 avec `Location`, BWF réserve par convention le 204 au JSON et le 303 au HTML. L’action reçoit `format: Accept.Representation` après le contexte et renvoie `Gen.DeleteArticleResponse<format>` dans `Action.Task`. BWF lit `Accept` avant la requête SQL et renvoie 406 si aucun des deux formats ne convient. Un 204 seul, comme pour les favoris, reste utilisable quel que soit le format.
 
 ## Exposer une opération en MCP
 
