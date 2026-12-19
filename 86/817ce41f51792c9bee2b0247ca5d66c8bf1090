@@ -1,0 +1,43 @@
+docs/adr/0014-exposer-les-operations-openapi-en-mcp.md
+  s_a25b367fce6d4a::t_87ae239147731f 3,5
+docs/controller.md
+  s_a25b367fce6d4a::t_2e533195d57c4e 98-112,163,208
+docs/form-validation.md
+  s_a25b367fce6d4a::t_795ad26a07e9bd 58
+docs/openapi-compatibility.md
+  s_a25b367fce6d4a::t_2fb2c2505fcf1d 42,54,69-70,73
+docs/route-layouts.md
+  s_a25b367fce6d4a::t_dcd96ae66eb4b8 35
+examples/canonical/README.md
+  s_a25b367fce6d4a::t_7b32a544fc0249 68
+guide/Chapters/CommonFeatures.bend
+  s_a25b367fce6d4a::t_f3e55e8fabf5b4 222-225,227,234,276-279,281,288
+guide/Chapters/CoreConcepts.bend
+  s_a25b367fce6d4a::t_b0579ce01314d4 416,443,519,546
+guide/Chapters/CoreViews.bend
+  s_a25b367fce6d4a::t_4fd1571d08151d 301,323,379,401
+guide/Chapters/JournalTutorial.bend
+  s_a25b367fce6d4a::t_f0b2004a556a55 170,298,371,539,667,740
+guide/Landing.bend
+  s_a25b367fce6d4a::t_960459842f252f 132
+guide/OpenApiDemo.bend
+  s_a25b367fce6d4a::t_cfef20cfcc7210 86,116
+tests/guide_mcp_browser.js
+  s_a25b367fce6d4a::t_ec9bca63c9606a 6,15
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "86817ce41f51792c9bee2b0247ca5d66c8bf1090",
+  "prompts": {},
+  "sessions": {
+    "s_a25b367fce6d4a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28976-554e-7013-bbef-0ca1c48838c7",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "vcombey <vincent.combey@gmail.com>"
+    }
+  }
+}
