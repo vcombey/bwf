@@ -141,17 +141,27 @@ def page_url(source: Source, page: Maybe<&2, Gen.PageNumber>) -> String:
     case Profile{username, True{}}: url("/profile/{username}/favorites?{page}")
     case Profile{username, False{}}: url("/profile/{username}?{page}")
 
-def page_link(source: Source, page: U32, number: Result<&2, &2, String, Gen.PageNumber>, label: String) -> Html.Html:
+def feed_url(source: Source, page: Maybe<&2, Gen.PageNumber>) -> String:
+  match source:
+    case Home{tag, feed}: url("/feed?{tag}&{feed}&{page}")
+    case Profile{username, True{}}:
+      favorites : Maybe<&2, Bool> = Some{True{}}
+      url("/profile/{username}/feed?{page}&{favorites}")
+    case Profile{username, False{}}: url("/profile/{username}/feed?{page}")
+
+def page_link(+source: Source, page: U32, number: Result<&2, &2, String, Gen.PageNumber>, label: String) -> Html.Html:
   match number:
-    case Done{n}:
+    case Done{+n}:
+      +href = page_url(source, Some{n})
       <ui-pagination-item>
         <ui-pagination-link page={U32.show(U32.add(page, 1))}>
           <a
             data-slot="pagination-link"
             hx-target="#article-feed"
             hx-swap="outerHTML"
-            hx-push-url="true"
-            href={page_url(source, Some{n})}
+            hx-get={feed_url(source, Some{n})}
+            hx-push-url={href}
+            href={href}
           >
             {label}
           </a>

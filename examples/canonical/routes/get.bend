@@ -41,70 +41,68 @@ def home_page(+source: Feed.Source, rows: List<&2, Gen.ArticleSummary>, tags: Li
     </div>
   </>
 
-def feed_response(source: Feed.Source, fragment: Bool, rows: List<&2, Gen.ArticleSummary>, signed: Bool, label: String, page: U32) -> Action.Task<Gen.HomeResponse, Gen.HomeResponse>:
-  match fragment:
-    case True{}:
-      do Action.Task<Gen.HomeResponse, Gen.HomeResponse>:
-        return Gen.Home200Fragment{Feed.list(source, rows, signed, page)}
-    case False{}:
-      do Action.Task<Gen.HomeResponse, Gen.HomeResponse>:
-        tags <- sql """
-          SELECT COALESCE(tag, '')
-          FROM articles
-          CROSS JOIN LATERAL unnest(tags) AS tag
-          WHERE tag <> ''
-          GROUP BY tag
-          ORDER BY count(*) DESC, tag
-          LIMIT 40
-        """
-        return Gen.Home200{home_page(source, rows, tags, signed, label, page)}
-
 def is_following(feed: Maybe<&2, Gen.FeedFilter>) -> Bool:
   match feed:
     case Some{Gen.Following{}}: True{}
     case None{}: False{}
 
-def display(+viewer: Maybe<&2, Gen.UserId>, fragment: Bool, query: Gen.HomeQuery) -> Action.Task<Gen.HomeResponse>:
-  Gen.HomeQuery{+topic, feed, number} = query
-  +page = Feed.page_index(number)
-  +tag = Text.value_or(topic, "")
+def articles(+viewer: Maybe<&2, Gen.UserId>, +tag: String, following: Bool, page: U32) -> IO(Sql.Outcome(List<&2, Gen.ArticleSummary>)):
   filter_tag = {Gen.ArticleTags{tag} : Gen.ArticleTags}
+  offset = {Sql.Integer{U32.show(U32.mul(page, 10))} : Sql.Integer}
+  sql as Gen.ArticleSummary """
+    SELECT
+      a.slug,
+      a.title,
+      a.description,
+      u.username,
+      COALESCE(array_remove(a.tags, NULL::text), '{}'::text[]) AS tags,
+      COALESCE(
+        (SELECT count(*) FROM article_favorites f WHERE f.article_id = a.id),
+        0
+      ) AS "favoritesCount",
+      EXISTS (
+        SELECT FROM article_favorites f WHERE f.article_id = a.id AND f.user_id = ${viewer}
+      ) AS favorited,
+      COALESCE(to_char(a.created_at, 'Mon DD, YYYY'), '') AS published
+    FROM articles a
+    JOIN users u ON u.id = a.author_id
+    WHERE
+      (${tag}::text = '' OR a.tags @> ARRAY[${filter_tag}::text])
+      AND (
+        NOT ${following}::boolean
+        OR EXISTS (
+          SELECT FROM follows f WHERE f.followed = a.author_id AND f.follower = ${viewer}
+        )
+      )
+    ORDER BY a.created_at DESC, a.id DESC
+    LIMIT 11 OFFSET ${offset}::bigint
+  """
+
+type Selection is Data:
+  Selection{source: Feed.Source, tag: String, following: Bool, signed: Bool, page: U32}
+
+def selection(viewer: Maybe<&2, Gen.UserId>, query: Gen.HomeQuery) -> Selection:
+  Gen.HomeQuery{+topic, feed, number} = query
   +signed = Maybe.is_some(&2, Gen.UserId, viewer)
   +following = signed && is_following(feed)
-  selected_feed = Text.choose(Maybe<&2, Gen.FeedFilter>, following, Some{Gen.Following{}}, None{})
+  selected = Text.choose(Maybe<&2, Gen.FeedFilter>, following, Some{Gen.Following{}}, None{})
+  Selection{Feed.Home{topic, selected}, Text.value_or(topic, ""), following, signed, Feed.page_index(number)}
+
+def display(viewer: Maybe<&2, Gen.UserId>, selected: Selection) -> Action.Task<Gen.HomeResponse>:
+  Selection{source, +tag, following, signed, +page} = selected
   label = Text.choose(String, String.is_empty(tag), "", "#" ++ tag)
-  offset = {Sql.Integer{U32.show(U32.mul(page, 10))} : Sql.Integer}
   do Action.Task:
-    rows <- sql as Gen.ArticleSummary """
-      SELECT
-        a.slug,
-        a.title,
-        a.description,
-        u.username,
-        COALESCE(array_remove(a.tags, NULL::text), '{}'::text[]) AS tags,
-        COALESCE(
-          (SELECT count(*) FROM article_favorites f WHERE f.article_id = a.id),
-          0
-        ) AS "favoritesCount",
-        EXISTS (
-          SELECT FROM article_favorites f WHERE f.article_id = a.id AND f.user_id = ${viewer}
-        ) AS favorited,
-        COALESCE(to_char(a.created_at, 'Mon DD, YYYY'), '') AS published
-      FROM articles a
-      JOIN users u ON u.id = a.author_id
-      WHERE
-        (${tag}::text = '' OR a.tags @> ARRAY[${filter_tag}::text])
-        AND (
-          NOT ${following}::boolean
-          OR EXISTS (
-            SELECT FROM follows f WHERE f.followed = a.author_id AND f.follower = ${viewer}
-          )
-        )
-      ORDER BY a.created_at DESC, a.id DESC
-      LIMIT 11 OFFSET ${offset}::bigint
+    rows : List<&2, Gen.ArticleSummary> <- Gen.attempt_Home(List<&2, Gen.ArticleSummary>, articles(viewer, tag, following, page))
+    tags <- sql """
+      SELECT COALESCE(tag, '')
+      FROM articles
+      CROSS JOIN LATERAL unnest(tags) AS tag
+      WHERE tag <> ''
+      GROUP BY tag
+      ORDER BY count(*) DESC, tag
+      LIMIT 40
     """
-    feed_response(Feed.Home{topic, selected_feed},
-      fragment, rows, signed, label, page)
+    return Gen.Home200{home_page(source, rows, tags, signed, label, page)}
 
 def same_tag(left: Maybe<&2, Gen.ArticleTags>, right: Maybe<&2, Gen.ArticleTags>) -> Bool:
   match left right:
@@ -131,7 +129,7 @@ def tags_changed(articles: Gen.change_list(Gen.table.Article{})) -> Bool:
     case Refresh.Delete{a} <> rest: Bool.not(same_tags(Gen.Article.tags(a), [])) || tags_changed(rest)
     case Refresh.Update{a, b} <> rest: Bool.not(same_tags(Gen.Article.tags(a), Gen.Article.tags(b))) || tags_changed(rest)
 
-def should_refresh(tag: String, fragment: Bool, viewer: Maybe<&2, Gen.UserId>, follows: Gen.change_list(Gen.table.Follow{}),
+def should_refresh(tag: String, watch_tags: Bool, viewer: Maybe<&2, Gen.UserId>, follows: Gen.change_list(Gen.table.Follow{}),
   changes: Gen.change_list(Gen.table.Article{}), favorites: Gen.change_list(Gen.table.ArticleFavorite{}),
   users: Gen.change_list(Gen.table.User{})) -> Bool:
   match favorites users:
@@ -139,21 +137,20 @@ def should_refresh(tag: String, fragment: Bool, viewer: Maybe<&2, Gen.UserId>, f
       +articles = changes
       Gen.any_change(~Gen.table.Follow{}, ~Maybe<&2, Gen.UserId>, ~Following.belongs_to_viewer, viewer, follows) ||
         Gen.any_change(~Gen.table.Article{}, ~String, ~matches_topic, tag, articles) ||
-        (Bool.not(fragment) && tags_changed(articles))
+        (watch_tags && tags_changed(articles))
     case _ _: True{}
 
-def home_filter(viewer: Maybe<&2, Gen.UserId>, fragment: Bool, query: Gen.HomeQuery) -> Refresh.Filter:
+def home_filter(viewer: Maybe<&2, Gen.UserId>, watch_tags: Bool, query: Gen.HomeQuery) -> Refresh.Filter:
   match viewer query:
     case Some{user} Gen.HomeQuery{topic, Some{Gen.Following{}}, _}:
       Gen.watch_lists([Gen.table.Follow{}, Gen.table.Article{}, Gen.table.ArticleFavorite{}, Gen.table.User{}],
-        should_refresh(Text.value_or(topic, ""), fragment, Some{user}))
+        should_refresh(Text.value_or(topic, ""), watch_tags, Some{user}))
     case _ Gen.HomeQuery{topic, _, _}:
       Gen.watch_lists([Gen.table.Article{}, Gen.table.ArticleFavorite{}, Gen.table.User{}],
-        should_refresh(Text.value_or(topic, ""), fragment, None{}, []))
+        should_refresh(Text.value_or(topic, ""), watch_tags, None{}, []))
 
-def action(visitor: Contract.Visitor, partial: Bool, input: Gen.HomeQuery) -> IO(Gen.HomeResponse):
+def action(visitor: Contract.Visitor, input: Gen.HomeQuery) -> IO(Gen.HomeResponse):
   Contract.Visitor{_, +viewer} = visitor
-  +fragment = partial
   +query = input
-  Live.autoRefreshWith(Gen.HomeResponse, home_filter(viewer, fragment, query), Gen.HomeUnchanged{},
-    display(viewer, fragment, query))
+  Live.autoRefreshWith(Gen.HomeResponse, home_filter(viewer, True{}, query), Gen.HomeUnchanged{},
+    display(viewer, selection(viewer, query)))
