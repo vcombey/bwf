@@ -1,0 +1,33 @@
+examples/controller-inference/README.md
+  s_4195d2aeb57417::t_a536eb6e3ca40d 29,41-43,45,47-56
+examples/controller-inference/Web.bend
+  s_4195d2aeb57417::t_ba55a4f0c68534 1-14
+examples/controller-inference/infer.py
+  s_4195d2aeb57417::t_d045a8968cd99e 72,109-112,114-116,128,150-151,153-154,164,191-192,233,235,239,245,255
+examples/controller-inference/prototype.py
+  s_4195d2aeb57417::t_c99e8c9ff7308b 7,40-72,174
+examples/controller-inference/routes/article/_slug/get.bend
+  s_4195d2aeb57417::t_68ef89809c8fd9 2,9
+examples/controller-inference/routes/get.bend
+  s_4195d2aeb57417::t_6729350d8cb4e3 2,18,22
+examples/controller-inference/routes/preview/post.bend
+  s_4195d2aeb57417::t_b91384a00deb95 2,11-12
+examples/controller-inference/routes/register/post.bend
+  s_4195d2aeb57417::t_f41ad85ec7cf37 2,9-10
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e2da218b867ded166d7050339db4aaee472f8879",
+  "prompts": {},
+  "sessions": {
+    "s_4195d2aeb57417": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28b5e-1dcd-7541-a731-18e4c8cb719b",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "vcombey <vincent.combey@gmail.com>"
+    }
+  }
+}
