@@ -1,4 +1,5 @@
 import Base
+import ./Access.bend as Access
 import ./Parameters.bend as Params
 import ./Routes.bend as Routes
 import ./Live.bend as Live
@@ -11,20 +12,6 @@ type Body is Data:
   Form{name: String, argument: Bool, detailed: Bool}
   Payload{item: String, reader: String, media: String, required: Bool}
 
-type Access is Data:
-  Public{}
-  Session{}
-  SignedIn{}
-  Visitor{}
-
-def access(name: String) -> Result<&2, &2, String, Access>:
-  match name:
-    case "public": Done{Public{}}
-    case "session": Done{Session{}}
-    case "signed-in": Done{SignedIn{}}
-    case "visitor": Done{Visitor{}}
-    case _: Fail{"Unknown access policy"}
-
 def body(input: Json.Json) -> Result<&2, &2, String, Body>:
   match input:
     case Json.Null{}: Done{NoBody{}}
@@ -33,22 +20,15 @@ def body(input: Json.Json) -> Result<&2, &2, String, Body>:
       Done{Payload{item, reader, media, required}}
     case _: Fail{"Invalid request body"}
 
-def context(policy: Access) -> String:
+def context_arg(policy: Access.Mode) -> String:
   match policy:
-    case Public{}: "Controller.Config"
-    case Session{}: "Controller.Context"
-    case SignedIn{}: "Controller.SignedIn"
-    case Visitor{}: "Contract.Visitor"
-
-def context_arg(policy: Access) -> String:
-  match policy:
-    case Public{}: "config"
+    case Access.Public{}: "config"
     case _: "context"
 
-def page_context(policy: Access) -> String:
+def page_context(policy: Access.Mode) -> String:
   match policy:
-    case Session{}: "Some{context}"
-    case SignedIn{}: "Some{signed_in_context(config, context)}"
+    case Access.Session{}: "Some{context}"
+    case Access.SignedIn{}: "Some{signed_in_context(config, context)}"
     case _: "None{}"
 
 def wrapper() -> String:
@@ -70,9 +50,9 @@ def captures(parameters: List<&2, Params.Parameter>, +index: Nat, +signature: Bo
       Text.choose(String, signature, Params.type_for(kind, required, repeated), "v" ++ Nat.show(index)) <>
         captures(rest, Nat.add(index, 1n), signature)
 
-def args(+signature: Bool, +policy: Access, path: List<&2, Params.Parameter>, htmx: Bool, negotiated: Bool, query: Bool, headers: Bool,
+def args(+signature: Bool, +policy: Access.Mode, path: List<&2, Params.Parameter>, htmx: Bool, negotiated: Bool, query: Bool, headers: Bool,
          entity: Body, +name: String) -> List<&2, String>:
-  ctx = Text.choose(String, signature, context(policy), context_arg(policy))
+  ctx = Text.choose(String, signature, Access.context(policy), context_arg(policy))
   format = argument(negotiated, Text.choose(String, signature, "@representation:Contract.Representation", "representation"))
   fragment = argument(htmx, Text.choose(String, signature, "Bool", "fragment"))
   q = argument(query, Text.choose(String, signature, name ++ "Query", "query"))
@@ -93,21 +73,21 @@ def decode_body(entity: Body, inner: String) -> String:
       decoded(Params.type_for(kind, required, False{}), "Contract." ++ read ++ "(~" ++ kind ++ ", ~" ++ reader
         ++ ", " ++ String.quote(media) ++ ", wire)", "400", "body", inner)
 
-def authenticated(policy: Access, wrapper: String, prefix: String, inner: String) -> String:
+def authenticated(policy: Access.Mode, wrapper: String, prefix: String, inner: String) -> String:
   match policy:
-    case SignedIn{}: wrapper ++ "(config, wire, session => " ++ prefix ++ "Controller.require_user(session, +context => " ++ inner ++ "))"
+    case Access.SignedIn{}: wrapper ++ "(config, wire, session => " ++ prefix ++ "Controller.require_user(session, +context => " ++ inner ++ "))"
     case _: wrapper ++ "(config, wire, +context => " ++ prefix ++ inner ++ ")"
 
-def authorize_access(policy: Access, mutating: Bool, inner: String) -> String:
+def authorize_access(policy: Access.Mode, mutating: Bool, inner: String) -> String:
   match policy mutating:
-    case SignedIn{} True{}: authenticated(SignedIn{}, "Contract.json_session", "", inner)
-    case Session{} True{}: authenticated(Session{}, "Contract.json_session", "", inner)
-    case Visitor{} _: "Contract.with_visitor(config, wire, context => " ++ inner ++ ")"
-    case Session{} _: "Controller.with_session(config, wire, +context => " ++ inner ++ ")"
-    case SignedIn{} _: "Controller.with_user(config, wire, +context => " ++ inner ++ ")"
-    case Public{} _: inner
+    case Access.SignedIn{} True{}: authenticated(Access.SignedIn{}, "Contract.json_session", "", inner)
+    case Access.Session{} True{}: authenticated(Access.Session{}, "Contract.json_session", "", inner)
+    case Access.Visitor{} _: "Contract.with_visitor(config, wire, context => " ++ inner ++ ")"
+    case Access.Session{} _: "Controller.with_session(config, wire, +context => " ++ inner ++ ")"
+    case Access.SignedIn{} _: "Controller.with_user(config, wire, +context => " ++ inner ++ ")"
+    case Access.Public{} _: inner
 
-def authorize(entity: Body, policy: Access, mutating: Bool, inner: String) -> String:
+def authorize(entity: Body, policy: Access.Mode, mutating: Bool, inner: String) -> String:
   match entity:
     case Form{_, _, _}: authenticated(policy, "Controller.with_form", "fields => ", inner)
     case Payload{_, _, _, _}: authorize_access(policy, True{}, inner)
@@ -132,7 +112,7 @@ def live_name(entity: Body) -> String:
     case Form{name,_,_}: name
     case _: ""
 
-def adapter(+method: String, +symbol: String, +reply: String, +policy: Access, +entity: Body, +path: List<&2, Params.Parameter>,
+def adapter(+method: String, +symbol: String, +reply: String, +policy: Access.Mode, +entity: Body, +path: List<&2, Params.Parameter>,
             +htmx: Bool, +indexed: Bool, +negotiated: Bool, +query: Bool, +headers: Bool, +options: Json.Json, +fields: List<&2,Params.Parameter>, closed: Bool) -> Adapter:
   +live = Doc.exists(Doc.get(options,"live"))
   +name = Routes.uppercase_first(symbol)
@@ -147,13 +127,13 @@ def adapter(+method: String, +symbol: String, +reply: String, +policy: Access, +
   +extra = List.drop(&2,String,args(True{},policy,path,False{},False{},query,headers,NoBody{},name),1n)
   +pass = String.join(List.drop(&2,String,args(False{},policy,path,False{},False{},query,headers,NoBody{},name),1n),", ")
   +signature = Text.choose(String,live,name ++ "FormHandler",parameters ++ " -> IO(" ++ response_type ++ ")")
-  +live_type = String.join(List.append(&2,String,extra,[Live.signature(name,model,context(policy),reply,indexed)])," -> ")
-  +decl = Text.choose(String,live,"def " ++ name ++ "FormHandler() -> Type:\n  " ++ live_type ++ "\n\n" ++ Live.controller(name,model,context(policy),reply,extra,indexed),"")
+  +live_type = String.join(List.append(&2,String,extra,[Live.signature(name,model,Access.context(policy),reply,indexed)])," -> ")
+  +decl = Text.choose(String,live,"def " ++ name ++ "FormHandler() -> Type:\n  " ++ live_type ++ "\n\n" ++ Live.controller(name,model,Access.context(policy),reply,extra,indexed),"")
   encode = Text.choose(String, indexed, "result => render_" ++ reply ++ "(representation, result)", "render_" ++ reply)
   call = "wrap(" ++ page_context(policy) ++ ", wire, Contract.finish(" ++ response_type ++ ", handler(" ++ arguments ++ "), " ++ encode ++ "))"
   +mutating = List.contains(~String, ~String.eq, ["POST", "PUT", "PATCH", "DELETE"], method)
   with_headers = decode_part(headers, name ++ "RequestHeaders", "Http.request_headers(wire)", "headers",
-    Text.choose(String, live, Live.invoke(name,model,context(policy),reply,fields,closed,pass,options,page_context(policy),indexed),
+    Text.choose(String, live, Live.invoke(name,model,Access.context(policy),reply,fields,closed,pass,options,page_context(policy),indexed),
       authorize(entity, policy, mutating, decode_body(entity, call))))
   +response = decode_part(query, name ++ "Query", "Http.request_query(wire)", "query", with_headers)
   +run_args = "handler: " ++ signature ++ ", config: Controller.Config, path: " ++ path_type ++ ", request: Http.Request) -> IO(Controller.Response):\n"

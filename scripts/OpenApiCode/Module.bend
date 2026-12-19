@@ -1,4 +1,5 @@
 import Base
+import ./Access.bend as Access
 import ./Embedded.bend as Embedded
 import ./Parameters.bend as Params
 import ./Routes.bend as Routes
@@ -75,7 +76,7 @@ def operation(input: Json.Json) -> Result<&2, &2, String, Operation>:
         +query : List<&2, Params.Parameter> <- Params.all(query_params)
         +headers : List<&2, Params.Parameter> <- Params.all(header_params)
         +form : Maybe<&2, List<&2, Params.Parameter>> <- optional_form(form_params)
-        mode : Bindings.Access <- Bindings.access(access)
+        mode : Access.Mode <- Access.parse(access)
         +controls : Json.Json = Doc.get(body,"live")
         +live : Bool = Doc.exists(controls)
         +fields : List<&2,Params.Parameter> = Maybe.default(&2,List<&2,Params.Parameter>,form,[])
