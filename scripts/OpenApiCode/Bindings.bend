@@ -82,7 +82,8 @@ def authorize_access(policy: Access.Mode, mutating: Bool, inner: String) -> Stri
   match policy mutating:
     case Access.SignedIn{} True{}: authenticated(Access.SignedIn{}, "Contract.json_session", "", inner)
     case Access.Session{} True{}: authenticated(Access.Session{}, "Contract.json_session", "", inner)
-    case Access.Visitor{} _: "Contract.with_visitor(config, wire, context => " ++ inner ++ ")"
+    case Access.Visitor{} True{}: "Contract.with_visitor_write(config, wire, context => " ++ inner ++ ")"
+    case Access.Visitor{} False{}: "Contract.with_visitor(config, wire, context => " ++ inner ++ ")"
     case Access.Session{} _: "Controller.with_session(config, wire, +context => " ++ inner ++ ")"
     case Access.SignedIn{} _: "Controller.with_user(config, wire, +context => " ++ inner ++ ")"
     case Access.Public{} _: inner
