@@ -286,23 +286,44 @@ def submission_type(parts: String & String, source: String) -> Bool:
   String.starts_with(module,"bend-web-framework@") && String.ends_with(module,"/Form.bend") &&
     String.starts_with(name,"Submission<") && String.ends_with(name,">")
 
-def dispatch_params(+params: List<&2,Text.Field>, +source: String) -> Json.Json:
+# Include view types in the dispatch cache key. A GET can host several
+# operations, including a POST at a different path.
+def view_types(params: List<&2,Text.Field>) -> List<&2,Json.Json>:
+  match params:
+    case Nil{}: []
+    case Text.Field{_,kind} <> rest:
+      +op = form_name(kind)
+      +tail = view_types(rest)
+      Text.choose(List<&2,Json.Json>,String.is_empty(op),tail,Json.Str{op} <> tail)
+
+def views(items: List<&2,D.Function>) -> List<&2,Json.Json>:
+  match items:
+    case Nil{}: []
+    case D.Function{_,_,name,result,+params} <> rest:
+      +tail = views(rest)
+      Lex.select(List<&2,Json.Json>,String.eq(name,"action"),_ =>
+        List.append(&2,Json.Json,view_types(params),tail),_ =>
+        +op = form_name(last_type(params))
+        Text.choose(List<&2,Json.Json>,String.ends_with(result,".Html") && Bool.not(String.is_empty(op)),Json.Str{op} <> tail,tail))
+
+def dispatch_params(+params: List<&2,Text.Field>, +source: String, forms: List<&2,Json.Json>) -> Json.Json:
   match params:
     case Text.Field{_,kind} <> _:
       Json.Obj{[("context",Json.Str{context_type(Text.split_first(kind,'.'),source)}),
         ("format",Json.Boolean{representation(params,source)}),
-        ("submission",Json.Boolean{submission_type(Text.split_first(last_type(params),'.'),source)})]}
+        ("submission",Json.Boolean{submission_type(Text.split_first(last_type(params),'.'),source)}),("views",Json.Arr{forms})]}
     case _: Json.Obj{[]}
 
-def dispatch_action(fn: Maybe<&2,D.Function>, source: String) -> Json.Json:
+def dispatch_action(fn: Maybe<&2,D.Function>, source: String, forms: List<&2,Json.Json>) -> Json.Json:
   match fn:
     case Some{D.Function{_,_,_,_,+params}}:
-      dispatch_params(List.drop(&2,Text.Field,params,Text.choose(Nat,localized(params),1n,0n)),source)
+      dispatch_params(List.drop(&2,Text.Field,params,Text.choose(Nat,localized(params),1n,0n)),source,forms)
     case None{}: Json.Obj{[]}
 
 def dispatch(+source: String) -> Json.Json:
   Lex.select(Json.Json,String.contains(source,"action"),_ =>
-    dispatch_action(lookup(declarations(source),"action"),source),_ => Json.Obj{[]})
+    +items = declarations(source)
+    dispatch_action(lookup(items,"action"),source,views(items)),_ => Json.Obj{[]})
 
 def action_dispatch(+path: String) -> IO(Json.Json):
   do IO<Json.Json>:

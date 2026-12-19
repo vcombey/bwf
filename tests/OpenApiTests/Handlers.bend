@@ -83,16 +83,35 @@ def bodyless_negotiation(+root: String, +dir: String) -> IO(Unit):
     plain : String <- Host.read(api)
     Probe.expect(String.contains(plain,"Controller.Config -> IO(RemoveResponse)"),"Only action can request a format")
 
-def sync_form(+root: String, +dir: String, folder: String, source: String, +live: Bool) -> IO(Unit):
+def sync_form(+root: String, +dir: String, folder: String, source: String) -> IO(Unit):
   +file = dir ++ "/routes/" ++ folder ++ "/post.bend"
   do IO<Unit>:
     Host.command("mkdir",["-p",dir])
     Host.write(dir ++ "/openapi.yaml",source)
     Host.command(root ++ "/scripts/bend-tool",["OpenApi","--sync",root,dir])
     +generated : String <- Host.read(file)
-    Probe.expect(String.contains(generated,"/Gen/Types.bend as Gen\n") && Bool.not(String.contains(generated,"def form()")) && Text.choose(Bool,String.contains(generated,"def form_html(form: Gen.EditView<Gen.no_Edit_errors>)"),live,Bool.not(live)), "Unexpected form mode for " ++ dir)
+    Probe.expect(String.contains(generated,"/Gen/Types.bend as Gen\n") && Bool.not(String.contains(generated,"def form()")) && String.contains(generated,"def form_html(form: Gen.EditView<Gen.no_Edit_errors>)"), "Unexpected form mode for " ++ dir)
     Host.write(dir ++ "/Main.bend","import Base\nimport ./Gen/Routes.bend as GenRoutes\n\ndef main() -> String:\n  \"ok\"\n")
     Host.command(root ++ "/scripts/bwf",["check","--entry",dir ++ "/Main.bend"])
+
+# Same HTML responses as the live form, but an existing plain POST.
+def ordinary(+root: String, +dir: String, source: String) -> IO(Unit):
+  +entry = dir ++ "/main.bend"
+  +file = dir ++ "/routes/edit/post.bend"
+  +imports : String = "import Base\nimport ../../Gen/Types.bend as Api\nimport bend-web-framework@0.1.2.0/Controller.bend as Controller\nimport bend-web-framework@0.1.2.0/Html.bend as Html\n"
+  +action : String = "\ndef action(context: Controller.Context, input: Api.EditBody) -> IO(Api.EditResponse):\n  do IO<Api.EditResponse>:\n    return Api.Edit200{<p>Saved</p>}\n"
+  do IO<Unit>:
+    Host.command("mkdir",["-p",dir ++ "/routes/edit"])
+    Host.write(dir ++ "/openapi.yaml",source)
+    Host.write(entry,"import Base\nimport ./Gen/Routes.bend as Routes\n\ndef main() -> String:\n  \"ok\"\n")
+    Host.write(file,imports ++ "# Api.EditView<Api.no_Edit_errors>\n" ++ action)
+    Host.command(root ++ "/scripts/bwf",["check","--entry",entry])
+    plain : String <- Host.read(dir ++ "/Gen/Types.bend")
+    Probe.expect(String.contains(plain,"Controller.Context -> EditBody -> IO(EditResponse)"), "Ordinary POST treated as validation")
+    Host.write(file,imports ++ "\ndef render(form: Api.EditView<Api.no_Edit_errors>) -> Html.Html:\n  <p>Edit</p>\n" ++ action)
+    Host.command(root ++ "/scripts/bwf",["check","--entry",entry])
+    live : String <- Host.read(dir ++ "/Gen/Types.bend")
+    Probe.expect(String.contains(live,"def EditFormHandler()"), "Typed renderer did not enable validation")
 
 def submission(+root: String, +fixtures: String, +dir: String) -> IO(Unit):
   +entry = dir ++ "/main.bend"
@@ -171,10 +190,10 @@ def handlers(+root: String, +tmp: String) -> IO(Unit):
     two_forms(root,fixtures,tmp ++ "/two-forms")
     json_validation(root,fixtures,tmp ++ "/json-only")
     generated_imports(root,tmp ++ "/generated",service,form)
-    sync_form(root,tmp ++ "/inferred","edit",form,True{})
+    sync_form(root,tmp ++ "/inferred","edit",form)
     sync_form(root,tmp ++ "/captures","edit/_id",Probe.replace(Probe.replace(form,"/edit:","/edit/{id}:"),"operationId: edit",
-      "operationId: edit\n      parameters: [{name: id, in: path, required: true, schema: {type: string}}, {name: q, in: query, schema: {type: string}}]"),True{})
-    sync_form(root,tmp ++ "/ordinary","edit",Probe.replace(form,"operationId: edit","operationId: edit\n      x-bwf-live-validation: false"),False{})
+      "operationId: edit\n      parameters: [{name: id, in: path, required: true, schema: {type: string}}, {name: q, in: query, schema: {type: string}}]"))
+    ordinary(root,tmp ++ "/ordinary",form)
     query_methods(root)
     required_rows(root)
     bodyless_negotiation(root,tmp ++ "/bodyless")
