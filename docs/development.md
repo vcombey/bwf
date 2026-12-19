@@ -352,9 +352,9 @@ curl -H 'Accept: application/json' http://127.0.0.1:18088/article/ARTICLE_SLUG
 [Journal contract](../examples/canonical/openapi.yaml) ·
 [Article controller](../examples/canonical/routes/article/_slug/get.bend)
 
-To generate Bend types for component schemas used only by application code,
-list their names in `x-bwf-models` at the top level of the OpenAPI document.
-Bwf also generates their JSON codecs. The Journal uses these types in its
+Declare models under `components.schemas`. BWF generates Bend types and JSON
+codecs for standalone schemas even when no operation references them.
+The Journal uses these types in its
 views and TypedSQL queries. For example, its settings query selects into
 `Gen.AccountSettings`, and the settings view takes that same record. For the
 nested article model, TypedSQL maps column aliases such as `"article.author.username"`
