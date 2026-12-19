@@ -1,0 +1,47 @@
+examples/canonical/openapi.yaml
+  s_a25b367fce6d4a::t_39d4cbf3e74a71 26,59,71,79,172,191,203,292,327,342,353,376,391,405,409-414
+scripts/DevModule/Main.bend
+  s_a25b367fce6d4a::t_e1193f4b1c3973 2,41
+scripts/Driver/Tests.bend
+  s_a25b367fce6d4a::t_bb397560246f46 92
+scripts/OpenApi/App.bend
+  s_a25b367fce6d4a::t_8ed81ccaee4f75 2-3,18,78-79,81,150-158,160-165,279
+scripts/OpenApi/Contract.bend
+  s_a25b367fce6d4a::t_a25ee8276e2c38 146
+scripts/OpenApi/Controller.bend
+  s_a25b367fce6d4a::t_230e94108c58ae 13,273-289,292-293,295-297,299-300,302-306
+scripts/OpenApi/Layouts.bend
+  s_a25b367fce6d4a::t_96f4d4b9e8e1d0 2,12,78-79,81
+scripts/OpenApi/Main.bend
+  s_a25b367fce6d4a::t_92d4f4c8aabb0e 153,158
+scripts/OpenApi/Paths.bend
+  s_a25b367fce6d4a::t_5298923f505fe4 2-3,117,121-132,147-148,153-159,176,189,194-195,197,209-210
+scripts/OpenApi/Responses.bend
+  s_a25b367fce6d4a::t_832a229827dc0c 2,37,41,48,215,226,254
+scripts/OpenApi/Security.bend
+  s_a25b367fce6d4a::t_d2444ae1e32ac6 1-52
+scripts/SqlSyntax/Plan.bend
+  s_a25b367fce6d4a::t_9edf947e459c13 43,47,49,80
+tests/JournalSmoke/Main.bend
+  s_a25b367fce6d4a::t_44ec9c453bc2db 78-81
+tests/OpenApiCorpus/Inventory.bend
+  s_a25b367fce6d4a::t_e5ccc9f427a65d 66-68
+tests/openapi_security.py
+  s_a25b367fce6d4a::t_31affd5df88a2e 1-97
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "823a89f3907f3191ce8ee39795143b7aaae36238",
+  "prompts": {},
+  "sessions": {
+    "s_a25b367fce6d4a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28976-554e-7013-bbef-0ca1c48838c7",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "vcombey <vincent.combey@gmail.com>"
+    }
+  }
+}
