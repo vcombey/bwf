@@ -11,13 +11,13 @@ bwf --version
 ```
 
 Without Homebrew, download the installer from the
-[CLI release](https://github.com/vcombey/bwf/releases/tag/cli-v0.1.11.0)
+[CLI release](https://github.com/vcombey/bwf/releases/tag/cli-v0.1.12.0)
 into a fresh directory. Review it before running it.
 
 ```sh
-curl -fL https://github.com/vcombey/bwf/releases/download/cli-v0.1.11.0/install -o install
+curl -fL https://github.com/vcombey/bwf/releases/download/cli-v0.1.12.0/install -o install
 less install
-sh install 0.1.11.0
+sh install 0.1.12.0
 export PATH="$HOME/.local/bin:$PATH"
 bwf --version
 ```
@@ -110,10 +110,21 @@ A global update leaves project pins unchanged.
 | `bwf migrate-project` | Preview legacy starter imports and the version pin |
 | `bwf migrate-project --apply` | Apply the previewed import and marker changes |
 | `bwf upgrade` | Preview the latest CLI release if it belongs to the same major and minor series |
-| `bwf upgrade 0.1.11.0 --apply` | Install that version if missing and update project imports and pin |
+| `bwf upgrade 0.1.12.0 --apply` | Install that version if missing and update project imports and pin |
 | `bwf self-update` | Install the latest released launcher for a script installation |
 
-CLI versions 0.1.3.0 through 0.1.11.0 use the published `bend-web-framework@0.1.2.0` library.
+CLI versions 0.1.3.0 through 0.1.12.0 use the published `bend-web-framework@0.1.2.0` library.
+
+Version 0.1.12.0 keeps only `x-bwf-models`. Remove the old operation and
+schema switches before running `bwf check`. The compiler infers HTML
+layout handling, form errors, live validation, success formats and shared
+404/500 responses. [Review the inferred contracts](openapi-compatibility.md)
+and update controllers that select a status by format. UUIDs, IPv4 addresses,
+emails, dates, times and timestamps are now validated automatically.
+
+To keep MCP enabled, add [`mcp.bend`](../examples/canonical/mcp.bend)
+beside the OpenAPI document and list the tools explicitly. Without this file
+the generated router does not mount `POST /mcp`.
 
 Version 0.1.11.0 removes two OpenAPI extensions. Before upgrading, replace
 `x-bwf-access` with [OpenAPI cookie security](openapi-compatibility.md)
@@ -152,7 +163,7 @@ the OpenAPI path template, for example `Contract.To{url("/article/{slug}")}`.
 Version 0.1.5.0 generates a single `Gen.bend` for OpenAPI and database types.
 Version 0.1.4.0 supports `U32` and optional `U32` parameters for PostgreSQL `bigint`.
 Update the launcher before upgrading a project. If an older launcher wrote
-`@0.1.3.0` imports, run `bwf upgrade 0.1.11.0 --apply` with the new launcher
+`@0.1.3.0` imports, run `bwf upgrade 0.1.12.0 --apply` with the new launcher
 to align them.
 
 ## Local databases and fixtures
@@ -204,7 +215,7 @@ bwf dev
 
 The migration updates the project marker and recognized starter imports.
 It preserves your local aliases. The examples below use the aliases from
-a new site with BWF 0.1.11.0.
+a new site with BWF 0.1.12.0.
 
 | File | Current syntax |
 | --- | --- |
