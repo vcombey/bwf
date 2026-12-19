@@ -28,8 +28,7 @@ with TemporaryDirectory() as tmp:
             "State":{"$ref":"./Gen/Db.openapi.yaml#/components/schemas/TaskState"},
             "Dictionary":{"type":"object","additionalProperties":{"type":"string"}},
             "CalendarDay":{"type":"string","format":"date"}
-        }},
-        "x-bwf-models":["State","Dictionary","CalendarDay"]
+        }}
     }))
     (app/"main.bend").write_text('''import Base
 import ./Gen/Types.bend as Gen

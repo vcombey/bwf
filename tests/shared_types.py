@@ -49,7 +49,7 @@ SCHEMAS = {
 }
 DOC = {
     "openapi":"3.1.0", "info":{"title":"Shared","version":"1"},
-    "components":{"schemas":SCHEMAS}, "x-bwf-models":list(SCHEMAS),
+    "components":{"schemas":SCHEMAS},
     "paths":{"/comments/{comment}":{"delete":{
         "operationId":"deleteComment", "responses":{"204":{"description":"Deleted"}},
         "parameters":[{"in":"path","name":"comment","required":True,"schema":{"$ref":"#/components/schemas/CommentId"}}]}}},

@@ -6,7 +6,6 @@ info:
     The HTTP contract for Bwf's Journal example. Browse articles and profiles,
     sign in, and publish or interact with articles through HTML forms.
     Signed-in actions use the Journal session, and submitted forms require a CSRF token.
-x-bwf-models: [ArticleSummary, ArticleView, Profile, Comment, AccountSettings]
 tags:
   - name: Documentation and health
   - name: Feeds
