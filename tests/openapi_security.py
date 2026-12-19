@@ -78,7 +78,20 @@ with TemporaryDirectory() as tmp:
     route.write_text(signed)
     check("requires Controller.Config")
     session = public.replace("Controller.Config", "Web.Context").replace("as Controller", "as Web")
+    # The fast dev path can reuse the dispatcher for a body edit, but a
+    # context change with the same imports must trigger full generation.
     route.write_text(session)
+    request = app / "refresh.json"
+    for label, old, reuse in [
+        ("body", session + "\n# previous version", True),
+        ("context", session.replace("Web.Context", "Web.Config"), False),
+    ]:
+        output = app / f"{label}.bend"
+        request.write_text(json.dumps({"root": str(ROOT), "path": str(route), "old": old,
+                                       "output": str(output), "aliases": {}, "forms": {}}))
+        run([ROOT / "scripts/bend-tool", "DevModule", request], check=True)
+        assert output.exists() == reuse, label
+
     (app / "routes/layout.bend").write_text("""import Base
 import bend-web-framework@0.1.2.0/Controller.bend as Controller
 import bend-web-framework@0.1.2.0/Html.bend as Html
@@ -94,4 +107,4 @@ def layout(context: Controller.Context, body: Html.Html) -> Html.Html:
     (app / "routes/layout.bend").write_text("import Base\nimport bend-web-framework@0.1.2.0/Html.bend as Html\n\ndef layout(body: Html.Html) -> Html.Html:\n  body\n")
     check("requires Contract.Visitor")
 
-print("PASS OpenAPI session security, inheritance, sync, signature changes and layouts")
+print("PASS OpenAPI session security, inheritance, sync, dev cache, signature changes and layouts")
