@@ -1,0 +1,23 @@
+scripts/OpenApiCode/Bindings.bend
+  s_a25b367fce6d4a::t_fb74319ddf1282 149-151
+tests/JournalSmoke/Main.bend
+  s_a25b367fce6d4a::t_be979f7b9bf614 361-362
+scripts/OpenApiCode/Module.bend
+  s_a25b367fce6d4a::t_3e91173afa026e 172-175
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "17ad63aef13b02fe5a676bc3ffe97e30b34dbbe5",
+  "prompts": {},
+  "sessions": {
+    "s_a25b367fce6d4a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28976-554e-7013-bbef-0ca1c48838c7",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "vcombey <vincent.combey@gmail.com>"
+    }
+  }
+}
