@@ -169,6 +169,10 @@ def bindings(+ops: List<&2, Operation>, title: String, version: String) -> Strin
     case _:
       handlers = String.join(collect(ops, Handler{}), "\n\n")
       +mount : String = "(~L: Data, ~handler: @+l: L -> @op: Operation -> Handler(op)"
+      "def without_preview(header: Maybe<&2, String>, next: Unit -> IO(Controller.Response)) -> IO(Controller.Response):\n" ++
+      "  match header:\n" ++
+      "    case None{}: next(Unit{})\n" ++
+      "    case Some{_}: IO.pure(Controller.Response, Controller.text(400, \"Unexpected BWF-Validate header\"))\n\n" ++
       # Explicit routers do not run Layout.apply. Materialize the requested
       # HTML here, before Controller can negotiate it as a framework error.
       "def explicit_page(response: Controller.Response) -> Controller.Response:\n  match response:\n" ++

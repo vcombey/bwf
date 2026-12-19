@@ -358,6 +358,8 @@ def social(+alice: C.Client, +bob: C.Client, +article: String, +username: String
     C.contains(C.body(missing), "<title>Page not found · Journal</title>", True{})
     _ : C.Reply <- C.delete(bob, article ++ "-missing/favorite", "404")
     +csrf : String <- C.saved(bob, "csrf")
+    _ : C.Reply <- C.request_with_headers(bob, "POST", article ++ "/favorite", ["_csrf=" ++ csrf], ["BWF-Validate: *"], "400")
+    has(bob, favorites, article, False{})
     _ : C.Reply <- C.post(bob, article ++ "/favorite", [], "204")
     _ : C.Reply <- C.request_with_headers(bob, "POST", article ++ "/favorite", ["_csrf=" ++ csrf], ["HX-Request: true"], "204")
     has(bob, article, "Remove favorite", True{})

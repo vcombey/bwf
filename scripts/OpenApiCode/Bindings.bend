@@ -146,7 +146,9 @@ def adapter(+method: String, +symbol: String, +reply: String, +policy: Access.Mo
   with_headers = decode_part(headers, name ++ "RequestHeaders", "Http.request_headers(wire)", "headers",
     Text.choose(String, live, Live.invoke(name,model,Access.context(policy),reply,fields,closed,pass,options,page_context(policy),indexed,html),
       authorize(entity, policy, mutating, decode_body(entity, call))))
-  +response = decode_part(query, name ++ "Query", "Http.request_query(wire)", "query", with_headers)
+  +decoded_request = decode_part(query, name ++ "Query", "Http.request_query(wire)", "query", with_headers)
+  +response = Text.choose(String, live, decoded_request,
+    "without_preview(Http.header(wire, \"bwf-validate\"), _ => " ++ decoded_request ++ ")")
   +run_args = "handler: " ++ signature ++ ", config: Controller.Config, path: " ++ path_type ++ ", request: Http.Request) -> IO(Controller.Response):\n"
   code = decl ++ "def page_run_" ++ symbol ++ "(wrap: " ++ wrapper() ++ ", " ++ run_args ++ Text.choose(String, has_path,
       "  " ++ path_type ++ "{" ++ String.join(captures(path, 0n, False{}), ", ") ++ "} = path\n", "") ++ "  +config = config\n  +wire = request\n  "
