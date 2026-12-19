@@ -1,0 +1,23 @@
+docs/development.md
+  s_a25b367fce6d4a::t_2973ac56ad97d0 355-357
+guide/Chapters/CoreConcepts.bend
+  s_a25b367fce6d4a::t_97ade6a3f4eb51 242-251,363-372
+guide/Chapters/JournalTutorial.bend
+  s_a25b367fce6d4a::t_0a82755cff7608 170,539
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "4294a914426d2ea35ea6b23eab5f41f627eab492",
+  "prompts": {},
+  "sessions": {
+    "s_a25b367fce6d4a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28976-554e-7013-bbef-0ca1c48838c7",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "vcombey <vincent.combey@gmail.com>"
+    }
+  }
+}
