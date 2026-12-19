@@ -1,0 +1,37 @@
+scripts/OpenApi/Contract.bend
+  s_a25b367fce6d4a::t_56347dd76f7bd9 52,60-65
+scripts/OpenApi/Controller.bend
+  s_a25b367fce6d4a::t_e09dc33c094ead 391
+scripts/OpenApi/Responses.bend
+  s_a25b367fce6d4a::t_76827acc98ef5b 152,155,187-202,204,207,220-221,223-225,250-252,268,271
+scripts/OpenApi/Sync.bend
+  s_a25b367fce6d4a::t_05d9079051d63f 64,126,128
+scripts/OpenApiCode/Bindings.bend
+  s_a25b367fce6d4a::t_e5202d0fe12cd3 53,60,110-111,127,133-134,138-139,143,147,153
+scripts/OpenApiCode/Live.bend
+  s_a25b367fce6d4a::t_6cc93475a6126d 200,227-229,239-243,245,256,258
+scripts/OpenApiCode/Module.bend
+  s_a25b367fce6d4a::t_10a7addb4a4e77 73,94
+scripts/OpenApiCode/Replies.bend
+  s_a25b367fce6d4a::t_9992abaf506394 67,111-112,144,147-148,151,153,161,165,168
+tests/OpenApiTests/negotiation.fixture.bend
+  s_a25b367fce6d4a::t_d7e162b9a11cd8 21-26,28,146,150
+tests/route_layouts.py
+  s_a25b367fce6d4a::t_55ad9422f1022f 6,248-250,266-267,269-271
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "12b582d4cffb56d9e1a186b6a38fbbceb1949ad2",
+  "prompts": {},
+  "sessions": {
+    "s_a25b367fce6d4a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28976-554e-7013-bbef-0ca1c48838c7",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "vcombey <vincent.combey@gmail.com>"
+    }
+  }
+}
