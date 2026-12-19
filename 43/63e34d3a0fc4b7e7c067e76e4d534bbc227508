@@ -1,0 +1,43 @@
+docs/auto-refresh.md
+  s_a25b367fce6d4a::t_1119af4434881d 63-64,68
+docs/controller.md
+  s_a25b367fce6d4a::t_e4455c8dde8ba6 22,104,169,184,187,222
+docs/development.md
+  s_a25b367fce6d4a::t_fde4e51594c241 283,327,330
+docs/form-validation.md
+  s_a25b367fce6d4a::t_b464c9c24962e0 97-99
+guide/Chapters/CommonFeatures.bend
+  s_a25b367fce6d4a::t_e833778e6a12c7 125,127-128,130,163,165-166,168,209,213,215,218,272,276,278,281
+guide/Chapters/CoreConcepts.bend
+  s_a25b367fce6d4a::t_677e309612e106 153,271,394,436,445,448,459,497,539,548,551,562
+guide/Chapters/CoreViews.bend
+  s_a25b367fce6d4a::t_cdecbaba5778ee 137,276,520,642
+guide/Chapters/Frontend.bend
+  s_a25b367fce6d4a::t_6a101733f2e67d 31,33,114,116,195,197-198,201-202,204,214,296,298-299,302-303,305,315
+guide/Chapters/JournalTutorial.bend
+  s_a25b367fce6d4a::t_fe354a52b94a5b 194,258,277,280,323-324,331,576,640,659,662,705-706,713
+guide/JournalProof.bend
+  s_a25b367fce6d4a::t_767a005ed89e0c 21
+guide/Landing.bend
+  s_a25b367fce6d4a::t_5bdb9d7f3a532d 55
+guide/OpenApiDemo.bend
+  s_a25b367fce6d4a::t_86e76d22e1cb4b 93,114
+scripts/SqlMetadata/Scope.bend
+  s_a25b367fce6d4a::t_24d298279b0241 145
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "4363e34d3a0fc4b7e7c067e76e4d534bbc227508",
+  "prompts": {},
+  "sessions": {
+    "s_a25b367fce6d4a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28976-554e-7013-bbef-0ca1c48838c7",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "vcombey <vincent.combey@gmail.com>"
+    }
+  }
+}
