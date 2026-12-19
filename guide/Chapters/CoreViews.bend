@@ -337,9 +337,9 @@ def forms_en() -> Book.Chapter:
       "<pre><code data-language=\"html\">&lt;input name=\"password\" type=\"password\" autocomplete=\"new-password\" required pattern=\"[\\s\\S]{8,256}\" maxlength=\"512\"&gt;</code></pre>\n" ++
       "<p>The pattern counts Unicode code points. HTML <code>maxlength</code> counts UTF-16 units, so BWF allows room for 256 characters that each take two units. The server still rejects 257 code points.</p>\n" ++
       "<p>BSX adds <code>required</code> for a required string with a positive minimum length. Run <code>bwf check</code> to catch misspelled field names, missing controls and conflicting bounds.</p>\n" ++
-      "<p>For a GET form, named controls become query parameters. For POST, BWF uses the request body and responses to select the controller signature.</p>\n" ++
+      "<p>For a GET form, named controls become query parameters. For a POST, BWF checks the action and form view against the OpenAPI contract.</p>\n" ++
       "<table><thead><tr><th scope=\"col\">POST options</th><th scope=\"col\">Controller input</th></tr></thead><tbody>\n" ++
-      "<tr><td>Form or JSON with HTML or validation JSON for 200 and 422 responses and no custom headers on either response</td><td><a href=\"/chapitres/validation#contract\">Live validation with validate and action</a></td></tr>\n" ++
+      "<tr><td>Matching 200 and 422 validation responses with a typed HTML view or a JSON-only result schema</td><td><a href=\"/chapitres/validation#contract\">Live validation before the action</a></td></tr>\n" ++
       "<tr><td>Other forms by default</td><td>Decoded record or automatic 422</td></tr>\n" ++
       "<tr><td>Handle field errors inside the action</td><td><code>Form.Submission&lt;Gen.Registration&gt;</code></td></tr>\n" ++
       "</tbody></table>"}},
@@ -414,9 +414,9 @@ def forms_fr() -> Book.Chapter:
       "<pre><code data-language=\"html\">&lt;input name=\"password\" type=\"password\" autocomplete=\"new-password\" required pattern=\"[\\s\\S]{8,256}\" maxlength=\"512\"&gt;</code></pre>\n" ++
       "<p>Le motif compte les points de code Unicode. L’attribut HTML <code>maxlength</code> compte les unités UTF-16. BWF laisse donc la place à 256 caractères de deux unités chacun. Le serveur refuse toujours 257 points de code.</p>\n" ++
       "<p>BSX ajoute <code>required</code> à une chaîne obligatoire de longueur minimale positive. Lancez <code>bwf check</code> pour repérer les noms incorrects, les contrôles manquants et les bornes contradictoires.</p>\n" ++
-      "<p>Pour un formulaire GET, les contrôles nommés deviennent des paramètres de requête. Pour un POST, BWF déduit la signature du contrôleur à partir du corps de la requête et des réponses.</p>\n" ++
+      "<p>Pour un formulaire GET, les contrôles nommés deviennent des paramètres de requête. Pour un POST, BWF vérifie l’action et la vue du formulaire à partir du contrat OpenAPI.</p>\n" ++
       "<table><thead><tr><th scope=\"col\">Options du POST</th><th scope=\"col\">Entrée du contrôleur</th></tr></thead><tbody>\n" ++
-      "<tr><td>Formulaire ou JSON avec réponses 200 et 422 en HTML ou JSON de validation, sans en-tête personnalisé sur ces réponses</td><td><a href=\"/fr/chapitres/validation#contract\">Validation en cours de saisie avec validate et action</a></td></tr>\n" ++
+      "<tr><td>Réponses de validation 200 et 422 compatibles avec une vue HTML typée ou un schéma de résultat exclusivement JSON</td><td><a href=\"/fr/chapitres/validation#contract\">Validation en cours de saisie avant l’action</a></td></tr>\n" ++
       "<tr><td>Autres formulaires par défaut</td><td>Enregistrement décodé ou réponse 422 automatique</td></tr>\n" ++
       "<tr><td>Traiter les erreurs par champ dans l’action</td><td><code>Form.Submission&lt;Gen.Registration&gt;</code></td></tr>\n" ++
       "</tbody></table>"}},
@@ -448,6 +448,7 @@ def validation_en() -> Book.Chapter:
       "<tr><td><code>action</code></td><td>Valid submission</td><td>303 on creation, 422 on conflict</td></tr>\n" ++
       "</tbody></table>"}},
     Book.Section{"contract", "Live validation on POST /register", Html.Trusted{
+      "<p>For HTML, give the GET action a typed form parameter such as <code>Gen.RegisterView&lt;Account.BusinessError&gt;</code> or provide a typed HTML renderer in the POST module. An existing POST without a form view stays ordinary even if it returns 200 and 422. It rejects <code>BWF-Validate</code> before calling the action. JSON-only validation uses the result schema.</p>\n" ++
       "<p>Declare the same schema for both request bodies. For 200 and 422, declare HTML, JSON or both. The JSON object contains <code>valid</code> and an <code>errors</code> array. Each item has <code>field</code>, <code>code</code> and <code>message</code>.</p>\n" ++
       "<p>For <code>POST /articles</code>, Journal declares a JSON array for the 422 response. The client receives the field errors directly. A preview still returns <code>{valid, errors}</code> with status 200. A successful submission returns the slug with status 201.</p>\n" ++
       "<pre><code data-language=\"yaml\">requestBody:\n  required: true\n  content:\n    application/x-www-form-urlencoded:\n      schema: {$ref: '#/components/schemas/Registration'}\n    application/json:\n      schema: {$ref: '#/components/schemas/Registration'}</code></pre>\n" ++
@@ -570,6 +571,7 @@ def validation_fr() -> Book.Chapter:
       "<tr><td><code>action</code></td><td>Soumission valide</td><td>303 à la création, 422 en cas de conflit</td></tr>\n" ++
       "</tbody></table>"}},
     Book.Section{"contract", "Validation en cours de saisie sur POST /register", Html.Trusted{
+      "<p>Pour le HTML, ajoutez à l’action GET un paramètre typé comme <code>Gen.RegisterView&lt;Account.BusinessError&gt;</code> ou fournissez une fonction de rendu HTML typée dans le module POST. Un POST existant sans vue de formulaire reste ordinaire même avec les statuts 200 et 422. Il refuse <code>BWF-Validate</code> avant d’appeler l’action. En JSON seul, BWF reconnaît le schéma de résultat.</p>\n" ++
       "<p>Déclarez le même schéma pour les deux corps de requête. Pour 200 et 422, déclarez HTML, JSON ou les deux. L’objet JSON contient <code>valid</code> et un tableau <code>errors</code>. Chaque élément contient <code>field</code>, <code>code</code> et <code>message</code>.</p>\n" ++
       "<p>Pour <code>POST /articles</code>, Journal déclare un tableau JSON pour la réponse 422. Le client reçoit directement les erreurs par champ. Une validation en cours de saisie renvoie toujours <code>{valid, errors}</code> avec le statut 200. La publication renvoie le slug avec le statut 201.</p>\n" ++
       "<pre><code data-language=\"yaml\">requestBody:\n  required: true\n  content:\n    application/x-www-form-urlencoded:\n      schema: {$ref: '#/components/schemas/Registration'}\n    application/json:\n      schema: {$ref: '#/components/schemas/Registration'}</code></pre>\n" ++
