@@ -1,0 +1,23 @@
+guide/HtmxDemo.bend
+  s_a25b367fce6d4a::t_6826661f44e547 35,46,108,114
+guide/Main.bend
+  s_a25b367fce6d4a::t_4833baca2346b4 7-8,20-22,90-93
+tests/guide_search_browser.js
+  s_a25b367fce6d4a::t_6607840462ffd8 25,27-28
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "eff18ae28e37140a38841e4abd1b593a009d11f8",
+  "prompts": {},
+  "sessions": {
+    "s_a25b367fce6d4a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28976-554e-7013-bbef-0ca1c48838c7",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "vcombey <vincent.combey@gmail.com>"
+    }
+  }
+}
