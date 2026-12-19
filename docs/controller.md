@@ -200,7 +200,7 @@ La [publication d’un article](../examples/canonical/routes/articles/post.bend)
 
 En dehors des liaisons directes dans une tâche ou une session SQL, l’expression `sql """…"""` décrit une opération de type `IO(Sql.Outcome(A))`. Vous pouvez la nommer avec `query = sql """…"""` ou la passer directement à `attempt`. Dans les deux cas, Bwf exécute la requête lorsque l’action atteint cette étape. Si une étape précédente interrompt l’action, la requête ne part pas. [Enregistrement d’un article](../examples/canonical/routes/editor/_slug/post.bend)
 
-Pour un schéma d’erreur spécifique, importez `Action` et passez vos propres réponses typées à `Action.attempt` ou à `Action.require`. [Connexion avec une 401 personnalisée](../examples/canonical/routes/login/post.bend)
+Pour un schéma d’erreur spécifique, importez `Action` et passez vos propres réponses typées à `Action.attempt` ou à `Action.require`.
 
 ## Liens et formulaires dans une vue
 
