@@ -1,0 +1,23 @@
+docs/controller.md
+  s_a25b367fce6d4a::t_2533b64b328471 92-94
+docs/openapi-compatibility.md
+  s_a25b367fce6d4a::t_c717cee6b09a43 76-87,93
+guide/Chapters/CommonFeatures.bend
+  s_a25b367fce6d4a::t_6ba859aa1fa008 124-125,127-128,130,162-163,165-166,168,219,282
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "fa7780d199b4425e179468b96576fd2ea863a23e",
+  "prompts": {},
+  "sessions": {
+    "s_a25b367fce6d4a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28976-554e-7013-bbef-0ca1c48838c7",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "vcombey <vincent.combey@gmail.com>"
+    }
+  }
+}
