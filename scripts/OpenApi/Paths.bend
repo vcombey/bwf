@@ -130,7 +130,7 @@ def action_dispatch(root: Json.Json, file: Result<&2,&2,String,String>) -> S.Job
 def get_views(items: List<&2,App.Action>, +root: Json.Json) -> S.Job<List<&2,Json.Json>>:
   match items:
     case Nil{}: S.Job.pure(List<&2,Json.Json>,[])
-    case App.Action{_,_,verb,_,file,_,_,_,_,_} <> rest:
+    case App.Action{_,_,verb,_,file,_,_,_,_} <> rest:
       do S.Job<List<&2,Json.Json>>:
         tail : List<&2,Json.Json> <- get_views(rest,root)
         page : Json.Json <- Lex.select(S.Job<Json.Json>,String.eq(String.to_upper(verb),"GET"),
@@ -189,7 +189,7 @@ def record(params: P.Params, +path: String, +method: String, +op: String, +spec:
     S.require(String.is_empty(kind) || String.eq(kind,expected),op ++ ": OpenAPI security requires " ++ expected ++ ", action declares " ++ kind)
     format : Bool = Bool.not(live) && Doc.truth(Doc.get(dispatch,"format"))
     reply : List<&2,Json.Json> <- Resp.add(op,spec,form,body,live,Doc.truth(Doc.get(dispatch,"submission")),format,access)
-    mcp : Json.Json <- Mcp.project(spec,op,method,declarations,body)
+    mcp : Json.Json <- Mcp.project(spec,op,method,declarations,body,live)
     S.save("operations",op,Json.Arr{Json.Str{op} <> Json.Str{method} <> Json.Str{path} <> Json.Arr{caps} <> Json.Arr{query} <> Json.Arr{headers} <>
       List.append(&2,Json.Json,signature(form),List.append(&2,Json.Json,reply,[mcp]))})
     controls : Json.Json <- S.table(Text.choose(String,String.eq(method,"GET"),"query-controls ","form-controls ") ++ op)

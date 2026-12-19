@@ -208,7 +208,7 @@ def source(folders: List<&2, Folder>, +targets: List<&2, Target>, +locale: Bool,
   +request : String = "config: Controller.Config, request: Http.Request) -> IO(Http.Response):\n"
   +handler = Text.choose(String, actions_locale, "~handler", "~(+_ => handler)")
   +mount = "~" ++ lang ++ ", " ++ handler
-  +extra = Text.choose(String, mcp, "Api.mount_mcp_with(" ++ mount ++ ", " ++ input ++ ") <> ", "")
+  +extra = Text.choose(String, mcp, "Api.mount_mcp_with(" ++ mount ++ ", " ++ input ++ ", Tools.tools()) <> ", "")
   +plain = "Api.mount_pages_with(" ++ mount ++ ", ~render_page, " ++ input ++ ")"
   +forms = Bool.not(List.is_empty(&2, String, owners))
   +mounted = Text.choose(String, forms, "Api.mount_pages_with(~FormApp, ~form_handler, ~form_page, FormApp{" ++ input ++ ", config})", plain)

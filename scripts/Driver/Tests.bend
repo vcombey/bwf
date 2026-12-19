@@ -91,6 +91,7 @@ def native(+root: String) -> IO(Unit):
     Child.run([test ++ "run-bend","OpenApiTests","urls"])
     Child.run([test ++ "run-bend","OpenApiTests","handlers"])
     Child.run(["python3",test ++ "openapi_security.py"])
+    Child.run(["python3",test ++ "typed_mcp.py"])
     Child.run([test ++ "run-bend","OpenApiFuzz"])
     Child.run([test ++ "run-bend","OpenApiTests","constraints"])
     native_suites(root,["NativeCache","FrameworkPackage"])

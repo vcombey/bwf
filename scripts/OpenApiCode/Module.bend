@@ -7,6 +7,7 @@ import ./Enums.bend as Enums
 import ./Bindings.bend as Bindings
 import ./Live.bend as Live
 import ../Tooling/Document.bend as Doc
+import ../Tooling/Names.bend as Names
 import ../Tooling/JsonIO.bend as JsonIO
 import ../Tooling/Syntax.bend as Lex
 import ../../libs/http/Text.bend as Text
@@ -26,7 +27,7 @@ type Column is Data:
   Tag{}
   Branch{}
   Endpoint{}
-  Tool{}
+  Tool{declaration: Bool}
 
 def destination(prefix: String, name: String, path: String, +captures: List<&2, Params.Parameter>, +query: List<&2, Params.Parameter>) -> Destination:
   +tag = prefix ++ Routes.uppercase_first(name)
@@ -104,12 +105,14 @@ def operations(items: List<&2, Json.Json>) -> Result<&2, &2, String, List<&2, Op
         tail : List<&2, Operation> <- operations(rest)
         return op <> tail
 
-def tool(metadata: Json.Json, endpoint: String) -> String:
+def tool(metadata: Json.Json, endpoint: String, declaration: Bool) -> String:
   match metadata:
     case Json.Null{}: ""
     case +value:
-      name = Doc.text(Doc.get(Doc.get(value, "tool"), "name"))
-      "Mcp.McpOperation{" ++ String.quote(name) ++ ", " ++ String.quote(JsonIO.encode(value)) ++ ", " ++ endpoint ++ "}"
+      +name = Doc.text(Doc.get(Doc.get(value, "tool"), "name"))
+      +tag = "Mcp" ++ Names.first_upper(Names.identifier(name)) ++ "{}"
+      Text.choose(String,declaration,"  " ++ tag,
+        "    case " ++ tag ++ " <> rest: Mcp.McpOperation{" ++ String.quote(name) ++ ", " ++ String.quote(JsonIO.encode(value)) ++ ", " ++ endpoint ++ "} <> mcp_tools(~L,~handler,locale,rest)")
 
 def part(value: Maybe<&2, Destination>, variant: Bool) -> String:
   match value:
@@ -127,7 +130,7 @@ def select(op: Operation, column: Column) -> String:
     case Tag{}: tag
     case Branch{}: branch
     case Endpoint{}: endpoint
-    case Tool{}: tool(mcp, tool_endpoint)
+    case Tool{declaration}: tool(mcp, tool_endpoint, declaration)
 
 def collect(ops: List<&2, Operation>, +column: Column) -> List<&2, String>:
   match ops:
@@ -152,12 +155,16 @@ def destinations(+ops: List<&2, Operation>, +redirects: Bool) -> Result<&2, &2, 
     _ => Done{get ++ Text.choose(String,redirects,"\n\ndef redirect_to(target: Destination) -> Contract.Redirect<Destination>:\n  Contract.To{target}","") ++
       "\n\n" ++ submit})
 
-def mcp_bindings(tools: List<&2, String>, title: String, version: String) -> String:
-  match tools:
+def mcp_bindings(ops: List<&2,Operation>, declarations: List<&2,String>, title: String, version: String) -> String:
+  match declarations:
     case Nil{}: ""
-    case items:
-      "\n\ndef mount_mcp_with(~L: Data, ~handler: @+l: L -> @op: Operation -> Handler(op), +locale: L) -> Router.Endpoint:\n  Mcp.endpoint(" ++
-        "[" ++ String.join(items, ",\n    ") ++ "], " ++ title ++ ", " ++ version ++ ")\n\ndef mount_mcp(~handler: @op: Operation -> Handler(op)) -> Router.Endpoint:\n  mount_mcp_with(~Unit,~(+_ => handler),Unit{})"
+    case tags:
+      +args : String = "(~L: Data, ~handler: @+l: L -> @op: Operation -> Handler(op), +locale: L, tools: List<&2,McpTool>)"
+      "\n\ntype McpTool is Data:\n" ++ String.join(tags,"\n") ++
+      "\n\ndef mcp_tools" ++ args ++ " -> List<&1,Mcp.ExposedTool>:\n  match tools:\n    case Nil{}: []\n" ++
+      String.join(collect(ops,Tool{False{}}),"\n") ++
+      "\n\ndef mount_mcp_with" ++ args ++ " -> Router.Endpoint:\n  Mcp.endpoint(mcp_tools(~L,~handler,locale,tools), " ++ title ++ ", " ++ version ++ ")\n" ++
+      "\ndef mount_mcp(~handler: @op: Operation -> Handler(op), tools: List<&2,McpTool>) -> Router.Endpoint:\n  mount_mcp_with(~Unit,~(+_ => handler),Unit{},tools)"
 
 def visitor_write(op: Operation) -> Bool:
   Operation{_, _, _, _, _, _, needed} = op
@@ -188,7 +195,7 @@ def bindings(+ops: List<&2, Operation>, title: String, version: String) -> Strin
       "\n\ndef Handler(op: Operation) -> Type:\n  match op:\n" ++ String.join(collect(ops, Branch{}), "\n") ++
       "\n\ndef mount_pages_with" ++ mount ++ ", ~wrap: @+l: L -> String -> " ++ Bindings.wrapper() ++ ", +locale: L) -> List<&1, Router.Endpoint>:\n  [" ++
       String.join(collect(ops, Endpoint{}), ",\n   ") ++ "]\n\ndef mount_with" ++ mount ++ ", +locale: L) -> List<&1, Router.Endpoint>:\n" ++
-      "  mount_pages_with(~L, ~handler, ~(+_ => _ => pass_page), locale)\n\ndef mount(~handler: @op: Operation -> Handler(op)) -> List<&1, Router.Endpoint>:\n  mount_with(~Unit,~(+_ => handler),Unit{})" ++ mcp_bindings(collect(ops, Tool{}), title, version)
+      "  mount_pages_with(~L, ~handler, ~(+_ => _ => pass_page), locale)\n\ndef mount(~handler: @op: Operation -> Handler(op)) -> List<&1, Router.Endpoint>:\n  mount_with(~Unit,~(+_ => handler),Unit{})" ++ mcp_bindings(ops, collect(ops,Tool{True{}}), title, version)
 
 def records(items: List<&2, Json.Json>) -> Result<&2, &2, String, List<&2, String>>:
   match items:

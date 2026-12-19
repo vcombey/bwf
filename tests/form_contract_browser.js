@@ -260,6 +260,12 @@ async page => {
       description.required && description.pattern === '[\\s\\S]{1,1000}' &&
       body.required && body.maxLength === 40000 && !tags.required && tags.pattern === '[\\s\\S]{0,1024}';
   }), 'Editor constraints from OpenAPI');
+  const catalog = await page.request.post(base + '/mcp', {
+    headers: {Accept:'application/json'},
+    data: {jsonrpc:'2.0', id:1, method:'tools/list', params:{}}
+  });
+  const tools = (await catalog.json()).result.tools.map(tool => tool.name).sort();
+  check(tools.join(',') === 'article,createArticle,searchArticles', 'Unexpected MCP tools ' + tools);
   const published = await page.request.post(base + '/mcp', {
     headers: {Accept:'application/json','X-CSRF-Token':token},
     data:{jsonrpc:'2.0',id:1,method:'tools/call',params:{name:'createArticle',arguments:{body:{

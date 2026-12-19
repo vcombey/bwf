@@ -135,7 +135,7 @@ def create_missing(items: List<&2, App.Action>, +dir: String, +lines: List<&2, S
     case Nil{}:
       do IO<Nat>:
         return created
-    case App.Action{_, +name, +verb, +route, +file, _, live, content, _, _} <> rest:
+    case App.Action{_, +name, +verb, +route, +file, live, content, _, _} <> rest:
       +full = dir ++ "/" ++ file
       do IO<Nat>:
         exists : Bool <- Host.is_file(full)

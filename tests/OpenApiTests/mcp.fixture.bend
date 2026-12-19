@@ -31,7 +31,7 @@ def assert_response(expected: U32, text: String, response: Http.Response) -> IO(
 
 def post(method: String, params: String, headers: List<&2, Text.Field>, status: U32, contains: String) -> IO(Unit):
   do IO<Unit>:
-    response : Http.Response <- Router.dispatch(~(body => body), Api.mount_mcp(~handler) <> Api.mount(~handler),
+    response : Http.Response <- Router.dispatch(~(body => body), Api.mount_mcp(~handler, [Api.McpStore{}]) <> Api.mount(~handler),
       Controller.Config{"", "/login", False{}}, Http.Request{"POST", "/mcp", [], Text.Field{"content-type", "application/json"} <> headers,
         "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":" ++ Json.quote(method) ++ ",\"params\":" ++ params ++ "}"})
     assert_response(status, contains, response)
