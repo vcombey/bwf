@@ -1,0 +1,33 @@
+docs/adr/0001-htmx.md
+  s_a25b367fce6d4a::t_834ccc2fae8a55 5
+docs/auto-refresh.md
+  s_a25b367fce6d4a::t_ac9e61bc78f2ae 95,109
+docs/controller.md
+  s_a25b367fce6d4a::t_a1b2564c2929b5 139,224,226-228
+docs/development.md
+  s_a25b367fce6d4a::t_fd657480a73abf 338-342
+docs/openapi-compatibility.md
+  s_a25b367fce6d4a::t_0353d482bab2a4 34-39
+guide/Chapters/CoreConcepts.bend
+  s_a25b367fce6d4a::t_d3c2268a19cb60 471,574
+guide/Chapters/Frontend.bend
+  s_a25b367fce6d4a::t_ea4935885eb860 176,178-179,185-191,194-195,198,203,244-245,252,254-255,261-267,270-271,274,279,320-321
+guide/Chapters/JournalTutorial.bend
+  s_a25b367fce6d4a::t_ac1555b9157632 195,341,567,713
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f63119fba8b4e5a13bb5624672a776160da4cdea",
+  "prompts": {},
+  "sessions": {
+    "s_a25b367fce6d4a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28976-554e-7013-bbef-0ca1c48838c7",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "vcombey <vincent.combey@gmail.com>"
+    }
+  }
+}
