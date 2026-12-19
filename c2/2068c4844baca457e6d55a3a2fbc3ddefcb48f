@@ -1,0 +1,21 @@
+scripts/OpenApi/Responses.bend
+  s_a25b367fce6d4a::t_43c93e9bfa33cb 220,225-227,253
+tests/response_formats.py
+  s_a25b367fce6d4a::t_32ff52d0ec816a 1,53-71
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c22068c4844baca457e6d55a3a2fbc3ddefcb48f",
+  "prompts": {},
+  "sessions": {
+    "s_a25b367fce6d4a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28976-554e-7013-bbef-0ca1c48838c7",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "vcombey <vincent.combey@gmail.com>"
+    }
+  }
+}
