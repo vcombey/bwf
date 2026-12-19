@@ -10,9 +10,11 @@ async page => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   check(await page.locator('section#validation').count() === 0, 'Unexpected standalone validation section')
   const demo = page.locator('#openapi .openapi-demo')
-  await demo.locator('iframe').scrollIntoViewIfNeeded()
-  const spec = await page.frameLocator('.openapi-swagger iframe').locator('#swagger-ui')
-    .getAttribute('data-openapi').then(JSON.parse)
+  const spec = await page.evaluate(async () => {
+    const response = await fetch(new URL('openapi-preview/', location.href))
+    const doc = new DOMParser().parseFromString(await response.text(), 'text/html')
+    return JSON.parse(doc.querySelector('#swagger-ui').dataset.openapi)
+  })
   const { minLength, maxLength } = spec.components.schemas.NewPassword
   const controller = await demo.getByLabel('Generated Bend type and article controller').textContent()
   check(controller.includes('import ../../Gen/Types.bend as Gen') && controller.includes('Gen.ArticleForm'),

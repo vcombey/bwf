@@ -37,8 +37,9 @@ async page => {
   await page.goForward();
   await check('./', 'en', '/landing.css');
   await page.locator('.sql-demo .type-links').waitFor({state: 'attached'});
-  await page.locator('iframe[src*="openapi-preview"]').scrollIntoViewIfNeeded();
-  await page.frameLocator('iframe[src*="openapi-preview"]').locator('.swagger-ui .opblock').first().waitFor();
+  const demo = page.locator('.openapi-demo');
+  await demo.locator('.openapi-box').first().getByLabel('Generated Bend password type').waitFor();
+  if (await demo.locator('iframe').count()) throw Error('Unexpected embedded API preview');
   if (failures.length) throw Error(failures.join('\n'));
   return 'PASS root boost across layouts, chapters, language, search and history';
 }

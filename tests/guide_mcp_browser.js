@@ -2,9 +2,11 @@
 async page => {
   await page.emulateMedia({ reducedMotion: 'no-preference' })
   const demo = page.locator('.openapi-demo')
-  await demo.locator('iframe').scrollIntoViewIfNeeded()
-  const spec = await page.frameLocator('.openapi-swagger iframe').locator('#swagger-ui')
-    .getAttribute('data-openapi').then(JSON.parse)
+  const spec = await page.evaluate(async () => {
+    const response = await fetch(new URL('openapi-preview/', location.href))
+    const doc = new DOMParser().parseFromString(await response.text(), 'text/html')
+    return JSON.parse(doc.querySelector('#swagger-ui').dataset.openapi)
+  })
   const operation = spec.paths['/articles'].post
   const body = spec.components.requestBodies.ArticleForm.content['application/x-www-form-urlencoded']
   const schema = spec.components.schemas.ArticleForm
