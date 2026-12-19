@@ -1,0 +1,63 @@
+docs/auto-refresh.md
+  s_a25b367fce6d4a::t_f4d1acc1b71984 111-112
+docs/controller.md
+  s_a25b367fce6d4a::t_4a2d9d47a34089 54-56
+docs/form-validation.md
+  s_a25b367fce6d4a::t_604c810ffbadb5 25-27
+examples/canonical/Model/Account/Settings.bend
+  s_a25b367fce6d4a::t_c4da43a764700e 4,9-10,14-15,28-33,35-40,42-67
+examples/canonical/README.md
+  s_a25b367fce6d4a::t_3e337bbab870de 54-60
+examples/canonical/openapi.yaml
+  s_a25b367fce6d4a::t_7c0cbe7bcc7ca3 329-335
+examples/canonical/routes/article/_slug/comments/get.bend
+  s_a25b367fce6d4a::t_d55c25761173fa 1-60
+examples/canonical/routes/article/_slug/get.bend
+  s_a25b367fce6d4a::t_be528b1bf18e10 70,75-84,86,115,148,167,173,200,202,212,215,218-219
+examples/canonical/routes/settings/get.bend
+  s_a25b367fce6d4a::t_1a5ef700164b15 18-19,25-26
+examples/canonical/routes/settings/post.bend
+  s_a25b367fce6d4a::t_63a2912ba074c6 14-15,18-25,27-35,44,48-49,54,70,79,81
+guide/Chapters/CoreViews.bend
+  s_a25b367fce6d4a::t_a50d4eae74e2db 507,522,629,644
+guide/Chapters/Frontend.bend
+  s_a25b367fce6d4a::t_ea7e84c0085d27 237-240,243,342-345,348
+guide/Chapters/GoingFurtherMore.bend
+  s_a25b367fce6d4a::t_972e120815e829 198,230
+guide/Chapters/JournalTutorial.bend
+  s_a25b367fce6d4a::t_9f55a488a10f5b 159-160,335-339,532-533,708-712
+guide/OpenApiDemo.bend
+  s_a25b367fce6d4a::t_ce3ec2c17b3060 70-72,85,91-95
+src/Bwf/bwf-auto-refresh.mjs
+  s_a25b367fce6d4a::t_fe488ca1c41779 50-51
+static/singularity/landing.css
+  s_a25b367fce6d4a::t_aa323bb8ffb0a6 486-487,924
+tests/JournalSmoke/Main.bend
+  s_a25b367fce6d4a::t_0cdac11ad12bc7 301-302,365-371,374-375,380-382,384,386,410-447,547
+tests/auto_refresh_browser.js
+  s_a25b367fce6d4a::t_f478d971861bc4 89-92,112-113,187-188
+tests/form_contract_browser.js
+  s_a25b367fce6d4a::t_ce951d4d65cc70 190-214,370,378-381,388,393-394
+tests/guide_mcp_browser.js
+  s_a25b367fce6d4a::t_d482fbf154a9a0 5-9
+tests/guide_navigation_browser.js
+  s_a25b367fce6d4a::t_f25a9132e09270 40-42
+tests/guide_validation_browser.js
+  s_a25b367fce6d4a::t_531cdd80a72746 13-17
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f08c59281094f1b19e85df42fbc43c4276697719",
+  "prompts": {},
+  "sessions": {
+    "s_a25b367fce6d4a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28976-554e-7013-bbef-0ca1c48838c7",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "vcombey <vincent.combey@gmail.com>"
+    }
+  }
+}
