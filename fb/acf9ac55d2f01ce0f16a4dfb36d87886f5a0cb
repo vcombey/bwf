@@ -1,0 +1,35 @@
+guide/OpenApiDemo.bend
+  s_8279156a5de3e8::t_c842f26b782336 70-72,85,91-95
+static/singularity/landing.css
+  s_8279156a5de3e8::t_70ea830ed293ae 486-487,924
+tests/guide_mcp_browser.js
+  s_8279156a5de3e8::t_3430ec4f351ae2 5-9
+tests/guide_navigation_browser.js
+  s_8279156a5de3e8::t_4406585acf166a 40-42
+tests/guide_validation_browser.js
+  s_b2b890fafb61cc::t_4f3753b719ba62 13-17
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "fbacf9ac55d2f01ce0f16a4dfb36d87886f5a0cb",
+  "prompts": {},
+  "sessions": {
+    "s_8279156a5de3e8": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27b13-44f1-7e91-b7c3-b3891fe4466a",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "vcombey <vincent.combey@gmail.com>"
+    },
+    "s_b2b890fafb61cc": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a26a12-7749-7d93-888a-00f3e0169183",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "vcombey <vincent.combey@gmail.com>"
+    }
+  }
+}
