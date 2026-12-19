@@ -24,15 +24,16 @@ law whitespace_title_is_rejected:
     : IO(Result<&2, &2, Draft.Blank, Gen.ArticleFormTitle>)}
 
 law invalid_draft_cannot_publish:
+  for format: Accept.Representation
   for context: Controller.SignedIn
   for draft: Maybe<&2, Gen.ArticleForm>
   for issues: List<&2, Form.Issue<Gen.ArticleFormField, Draft.BusinessError>>
   for present: List<&2, Form.Issue<Gen.ArticleFormField, Draft.BusinessError>> -> Form.Output
-  for action: Controller.SignedIn -> Gen.ArticleForm -> IO(Gen.CreateArticleResult(Draft.BusinessError))
-  {Form.finish_step(Controller.SignedIn, Gen.ArticleFormField, Gen.ArticlePublicationResponse,
+  for action: Controller.SignedIn -> Gen.ArticleForm -> IO(Gen.CreateArticleResult(Draft.BusinessError, format))
+  {Form.finish_step(Controller.SignedIn, Gen.ArticleFormField, Gen.CreateArticleResponse<format>,
     Draft.BusinessError, Gen.ArticleForm, Form.Submit{}, context, None{}, Form.Step{draft, issues}, present, action)
-    == IO.pure(Form.Decision<Gen.ArticlePublicationResponse>, Form.FeedbackResponse{False{}, present(issues)})
-    : IO(Form.Decision<Gen.ArticlePublicationResponse>)}
+    == IO.pure(Form.Decision<Gen.CreateArticleResponse<format>>, Form.FeedbackResponse{False{}, present(issues)})
+    : IO(Form.Decision<Gen.CreateArticleResponse<format>>)}
 
 law blank_draft_field_is_rejected:
   for value: Gen.ArticleFormBody
@@ -121,21 +122,21 @@ law last_allowed_feed_page_has_no_next_link:
 # Response decisions, given the result reported by the database
 
 # Exercise the generated UPDATE ... RETURNING handler with a known SQL result.
-def update_response(slug: Gen.ArticleSlug, row: Maybe<&2, String>) -> IO(Gen.ArticleEditResponse):
-  -R = Gen.ArticleEditResponse
+def update_response(slug: Gen.ArticleSlug, row: Maybe<&2, String>) -> IO(Gen.UpdateArticleResponse):
+  -R = Gen.UpdateArticleResponse
   Action.run(R, do Action.Task<R, R>:
-    _ : String <- Gen.require_ArticleEdit(String, IO.pure(Sql.Outcome(Maybe<&2, String>), Done{row}))
-    return Gen.ArticleEdit303{Contract.To{url("/article/{slug}")}})
+    _ : String <- Gen.require_UpdateArticle(String, IO.pure(Sql.Outcome(Maybe<&2, String>), Done{row}))
+    return Gen.UpdateArticle303{Contract.To{url("/article/{slug}")}})
 
 law absent_article_update_yields_not_found:
   for slug: Gen.ArticleSlug
   {update_response(slug, None{})
-    == IO.pure(Gen.ArticleEditResponse, Gen.ArticleEdit404{}) : IO(Gen.ArticleEditResponse)}
+    == IO.pure(Gen.UpdateArticleResponse, Gen.UpdateArticle404{}) : IO(Gen.UpdateArticleResponse)}
 
 law article_update_redirects_to_saved_slug:
   for slug: Gen.ArticleSlug
   {update_response(slug, Some{Gen.encode_ArticleSlug(slug)})
-    == IO.pure(Gen.ArticleEditResponse, Gen.ArticleEdit303{Contract.To{url("/article/{slug}")}}) : IO(Gen.ArticleEditResponse)}
+    == IO.pure(Gen.UpdateArticleResponse, Gen.UpdateArticle303{Contract.To{url("/article/{slug}")}}) : IO(Gen.UpdateArticleResponse)}
 
 def deleted_comment(row: Maybe<&2, Sql.Integer>) -> IO(Gen.DeleteCommentResponse):
   -R = Gen.DeleteCommentResponse

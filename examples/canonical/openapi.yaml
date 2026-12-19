@@ -24,7 +24,6 @@ paths:
       description: List recent articles. Use tag to filter the feed and page to move through the results. Signed-in readers can set feed=following to see articles from authors they follow.
       x-bwf-htmx: true
       security: [{Session: []}, {}]
-      x-bwf-response-type: Feed
       responses:
         '200': {$ref: '#/components/responses/Page'}
         '400': {$ref: '#/components/responses/400'}
@@ -39,7 +38,6 @@ paths:
       tags: [Documentation and health]
       summary: Check server availability
       description: Return plain text ok when the HTTP server is responding. This check is independent of PostgreSQL.
-      x-bwf-response-type: Health
       responses:
         '200': {$ref: '#/components/responses/Health'}
   /docs:
@@ -57,7 +55,6 @@ paths:
       summary: Open the article editor
       description: Show an empty form for a signed-in author to draft a new article.
       security: [{Session: []}]
-      x-bwf-response-type: MemberPage
       responses: &MemberPageResponses
         '200': {$ref: '#/components/responses/Page'}
         '500': {$ref: '#/components/responses/500'}
@@ -69,7 +66,6 @@ paths:
       summary: Open account settings
       description: Show the signed-in user's profile and password settings.
       security: [{Session: []}]
-      x-bwf-response-type: MemberPage
       responses: *MemberPageResponses
     post:
       operationId: saveSettings
@@ -77,7 +73,6 @@ paths:
       summary: Save account settings
       description: Update the user's username, email, biography and avatar. Include a new password to change it, or leave it blank to keep the current one.
       security: [{Session: []}]
-      x-bwf-response-type: Settings
       responses:
         '200': {$ref: '#/components/responses/ValidationPreview'}
         '406': {description: No acceptable representation.}
@@ -95,7 +90,6 @@ paths:
       tags: [Account]
       summary: Open the sign-in page
       description: Return the sign-in form and its session-bound CSRF token.
-      x-bwf-response-type: AccountPage
       responses: &AccountPageResponses
         '200': {$ref: '#/components/responses/Page'}
         '500': {$ref: '#/components/responses/500'}
@@ -104,7 +98,6 @@ paths:
       tags: [Account]
       summary: Sign in
       description: Verify the email and password, then start an authenticated session and redirect to the home feed.
-      x-bwf-response-type: Login
       responses:
         '200': {$ref: '#/components/responses/ValidationPreview'}
         '406': {description: No acceptable representation.}
@@ -122,7 +115,6 @@ paths:
       tags: [Account]
       summary: Open the registration page
       description: Return the form for creating an account and its session-bound CSRF token.
-      x-bwf-response-type: AccountPage
       responses: *AccountPageResponses
     post:
       operationId: register
@@ -148,7 +140,6 @@ paths:
       summary: Read an article
       description: Return the article and its author. The HTML page also includes comments.
       x-bwf-mcp: true
-      x-bwf-response-type: ArticlePage
       responses:
         '200':
           description: The article as a page or a JSON object, selected by Accept.
@@ -170,7 +161,6 @@ paths:
       summary: Delete an article
       description: Delete an owned article. Browsers return to the feed. JSON clients receive no content.
       security: [{Session: []}]
-      x-bwf-response-type: ArticleWrite
       responses:
         '204': {description: Article deleted for a JSON client.}
         '406': {description: No acceptable representation.}
@@ -189,7 +179,6 @@ paths:
       summary: Open the edit form
       description: Show the editor populated with the article's current values. Only its author can edit it.
       security: [{Session: []}]
-      x-bwf-response-type: EditorPage
       responses:
         '200': {$ref: '#/components/responses/Page'}
         '404': {$ref: '#/components/responses/404'}
@@ -201,7 +190,6 @@ paths:
       summary: Update an article
       description: Save the author's changes and redirect to the article. The original slug stays the same.
       security: [{Session: []}]
-      x-bwf-response-type: ArticleEdit
       responses:
         '200': {$ref: '#/components/responses/Page'}
         '303': {$ref: '#/components/responses/Redirect'}
@@ -224,7 +212,6 @@ paths:
       summary: View a profile
       description: Show the user's biography and a paginated feed of their published articles.
       x-bwf-htmx: true
-      x-bwf-response-type: ProfilePage
       responses: &ProfilePageResponses
         '200': {$ref: '#/components/responses/Page'}
         '400': {$ref: '#/components/responses/400'}
@@ -241,7 +228,6 @@ paths:
       summary: View a user's favorites
       description: Show a paginated feed of the articles this user has favorited.
       x-bwf-htmx: true
-      x-bwf-response-type: ProfilePage
       responses: *ProfilePageResponses
       parameters:
         - {$ref: '#/components/parameters/page'}
@@ -251,7 +237,6 @@ paths:
       tags: [Account]
       summary: Sign out
       description: End the current authenticated session and redirect to the home feed.
-      x-bwf-response-type: Logout
       responses:
         '303': {$ref: '#/components/responses/Redirect'}
         '400': {$ref: '#/components/responses/400'}
@@ -291,7 +276,6 @@ paths:
       description: Publish a signed-in author's article. Browsers redirect to the article. JSON clients receive its slug.
       security: [{Session: []}]
       x-bwf-mcp: true
-      x-bwf-response-type: ArticlePublication
       x-bwf-response-formats: {'201': json, '303': html}
       responses:
         '200':
@@ -325,7 +309,6 @@ paths:
       summary: Add an article to favorites
       description: Save an article to the signed-in user's favorites.
       security: [{Session: []}]
-      x-bwf-response-type: Favorite
       responses: &FavoriteResponses
         '204': {description: Change saved. Auto Refresh updates the current page.}
         '404': {$ref: '#/components/responses/404'}
@@ -340,7 +323,6 @@ paths:
       summary: Remove an article from favorites
       description: Remove the article from the signed-in user's favorites.
       security: [{Session: []}]
-      x-bwf-response-type: Favorite
       responses: *FavoriteResponses
   /article/{slug}/comments:
     parameters:
@@ -389,7 +371,6 @@ paths:
       summary: Follow a profile
       description: Add this author to the signed-in user's following feed.
       security: [{Session: []}]
-      x-bwf-response-type: Social
       responses: &SocialResponses
         '204': {description: Change saved. Auto Refresh updates the current page.}
         '400': {$ref: '#/components/responses/400'}
@@ -403,7 +384,6 @@ paths:
       summary: Unfollow a profile
       description: Remove this author from the signed-in user's following feed.
       security: [{Session: []}]
-      x-bwf-response-type: Social
       responses: *SocialResponses
 components:
   securitySchemes:

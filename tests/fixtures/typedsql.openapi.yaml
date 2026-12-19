@@ -5,7 +5,6 @@ paths:
   /favorite:
     post:
       operationId: favorite
-      x-bwf-response-type: Favorite
       responses:
         '204': {description: Saved}
         '404': {description: Missing}
@@ -13,7 +12,6 @@ paths:
   /articles:
     post:
       operationId: publish
-      x-bwf-response-type: ArticlePublication
       responses:
         '201':
           description: Published
@@ -22,7 +20,6 @@ paths:
         '500': {description: Failed}
     get:
       operationId: article
-      x-bwf-response-type: ArticlePage
       responses:
         '200':
           description: Article

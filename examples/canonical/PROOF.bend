@@ -24,7 +24,7 @@ def witness_agrees(valid: Bool, proof: Url.Proof(valid)) -> {Some{proof} == Url.
 def Laws.whitespace_title_is_rejected():
   {==}
 
-def Laws.invalid_draft_cannot_publish(context, draft, issues, present, action):
+def Laws.invalid_draft_cannot_publish(format, context, draft, issues, present, action):
   {==}
 
 def Laws.blank_draft_field_is_rejected(value, blank):

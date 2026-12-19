@@ -14,11 +14,11 @@ def validate(context: Controller.SignedIn, input: Gen.SaveSettingsInput) -> IO(G
   Gen.fields_SaveSettings(~Settings.BusinessError, input, Settings.username, Settings.email,
     Form.keep(~Maybe<&2, Gen.Bio>, ~Empty), Settings.image, Form.keep(~Maybe<&2, Gen.NewPassword>, ~Empty))
 
-def saved(account: Sql.Outcome(Maybe<&2, Gen.Username>)) -> Gen.SettingsResponse:
+def saved(account: Sql.Outcome(Maybe<&2, Gen.Username>)) -> Gen.SaveSettingsResponse:
   match account:
-    case Done{Some{username}}: Gen.Settings303{Contract.To{url("/profile/{username}")}}
-    case Done{None{}}: Gen.Settings409{"Username or email is already in use"}
-    case Fail{_}: Gen.Settings500{}
+    case Done{Some{username}}: Gen.SaveSettings303{Contract.To{url("/profile/{username}")}}
+    case Done{None{}}: Gen.SaveSettings409{"Username or email is already in use"}
+    case Fail{_}: Gen.SaveSettings500{}
 
 def trimmed(~A: Data, ~encode: A -> String, value: Maybe<&2, A>) -> String:
   match value:
@@ -27,17 +27,17 @@ def trimmed(~A: Data, ~encode: A -> String, value: Maybe<&2, A>) -> String:
 
 def write(context: Controller.SignedIn, +username: Gen.AccountUsername, +email: Gen.Email,
   about: Maybe<&2, Gen.Bio>, picture: Maybe<&2, Gen.ProfileImage>,
-  result: Result<&1, &1, U32 & String, String>) -> IO(Gen.SettingsResponse):
+  result: Result<&1, &1, U32 & String, String>) -> IO(Gen.SaveSettingsResponse):
   Controller.SignedIn{_, +user, _} = context
   match result:
     case Fail{_}:
-      do IO<Gen.SettingsResponse>:
-        return Gen.Settings500{}
+      do IO<Gen.SaveSettingsResponse>:
+        return Gen.SaveSettings500{}
     case Done{digest}:
       hash = {Gen.UserPasswordHash{digest, Unit{}} : Gen.UserPasswordHash}
       bio = {Gen.UserBio{trimmed(~Gen.Bio, ~Gen.encode_Bio, about), Unit{}} : Gen.UserBio}
       image = {Gen.UserImage{trimmed(~Gen.ProfileImage, ~Gen.encode_ProfileImage, picture), Unit{}} : Gen.UserImage}
-      do IO<Gen.SettingsResponse>:
+      do IO<Gen.SaveSettingsResponse>:
         account <- sql """
           UPDATE users
           SET
@@ -62,8 +62,8 @@ def password_hash(password: Maybe<&2, Gen.NewPassword>) -> IO(Result<&1, &1, U32
         return Done{""}
     case Some{secret}: Auth.hash(Gen.encode_NewPassword(secret))
 
-def action(context: Controller.SignedIn, input: Gen.SettingsForm) -> IO(Gen.SettingsResponse):
+def action(context: Controller.SignedIn, input: Gen.SettingsForm) -> IO(Gen.SaveSettingsResponse):
   Gen.SettingsForm{name, address, bio, image, password} = input
-  do IO<Gen.SettingsResponse>:
+  do IO<Gen.SaveSettingsResponse>:
     result : Result<&1, &1, U32 & String, String> <- password_hash(password)
     write(context, name, address, bio, image, result)

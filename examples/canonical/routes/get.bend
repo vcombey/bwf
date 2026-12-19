@@ -41,13 +41,13 @@ def home_page(+source: Feed.Source, rows: List<&2, Gen.ArticleSummary>, tags: Li
     </div>
   </>
 
-def feed_response(source: Feed.Source, fragment: Bool, rows: List<&2, Gen.ArticleSummary>, signed: Bool, label: String, page: U32) -> Action.Task<Gen.FeedResponse, Gen.FeedResponse>:
+def feed_response(source: Feed.Source, fragment: Bool, rows: List<&2, Gen.ArticleSummary>, signed: Bool, label: String, page: U32) -> Action.Task<Gen.HomeResponse, Gen.HomeResponse>:
   match fragment:
     case True{}:
-      do Action.Task<Gen.FeedResponse, Gen.FeedResponse>:
-        return Gen.Feed200Fragment{Feed.list(source, rows, signed, page)}
+      do Action.Task<Gen.HomeResponse, Gen.HomeResponse>:
+        return Gen.Home200Fragment{Feed.list(source, rows, signed, page)}
     case False{}:
-      do Action.Task<Gen.FeedResponse, Gen.FeedResponse>:
+      do Action.Task<Gen.HomeResponse, Gen.HomeResponse>:
         tags <- sql """
           SELECT COALESCE(tag, '')
           FROM articles
@@ -57,14 +57,14 @@ def feed_response(source: Feed.Source, fragment: Bool, rows: List<&2, Gen.Articl
           ORDER BY count(*) DESC, tag
           LIMIT 40
         """
-        return Gen.Feed200{home_page(source, rows, tags, signed, label, page)}
+        return Gen.Home200{home_page(source, rows, tags, signed, label, page)}
 
 def is_following(feed: Maybe<&2, Gen.FeedFilter>) -> Bool:
   match feed:
     case Some{Gen.Following{}}: True{}
     case None{}: False{}
 
-def display(+viewer: Maybe<&2, Gen.UserId>, fragment: Bool, query: Gen.HomeQuery) -> Action.Task<Gen.FeedResponse>:
+def display(+viewer: Maybe<&2, Gen.UserId>, fragment: Bool, query: Gen.HomeQuery) -> Action.Task<Gen.HomeResponse>:
   Gen.HomeQuery{+topic, feed, number} = query
   +page = Feed.page_index(number)
   +tag = Text.value_or(topic, "")
@@ -151,9 +151,9 @@ def home_filter(viewer: Maybe<&2, Gen.UserId>, fragment: Bool, query: Gen.HomeQu
       Gen.watch_lists([Gen.table.Article{}, Gen.table.ArticleFavorite{}, Gen.table.User{}],
         should_refresh(Text.value_or(topic, ""), fragment, None{}, []))
 
-def action(visitor: Contract.Visitor, partial: Bool, input: Gen.HomeQuery) -> IO(Gen.FeedResponse):
+def action(visitor: Contract.Visitor, partial: Bool, input: Gen.HomeQuery) -> IO(Gen.HomeResponse):
   Contract.Visitor{_, +viewer} = visitor
   +fragment = partial
   +query = input
-  Live.autoRefreshWith(Gen.FeedResponse, home_filter(viewer, fragment, query), Gen.FeedUnchanged{},
+  Live.autoRefreshWith(Gen.HomeResponse, home_filter(viewer, fragment, query), Gen.HomeUnchanged{},
     display(viewer, fragment, query))

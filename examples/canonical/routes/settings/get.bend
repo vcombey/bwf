@@ -152,16 +152,16 @@ def settings_page(+locale: GenMessages.Locale, form: Gen.SaveSettingsView<Settin
     </section>
   </>
 
-def page(locale: GenMessages.Locale, account: Sql.Outcome(Maybe<&2, Gen.AccountSettings>), form: Gen.SaveSettingsView<Settings.BusinessError>) -> Gen.MemberPageResponse:
+def page(locale: GenMessages.Locale, account: Sql.Outcome(Maybe<&2, Gen.AccountSettings>), form: Gen.SaveSettingsView<Settings.BusinessError>) -> Gen.SettingsResponse:
   match account:
     case Done{Some{Gen.AccountSettings{Gen.Username{username, _}, Gen.UserEmail{email, _}, bio, image}}}:
       defaults : Gen.SaveSettingsValues = Gen.SaveSettingsValues{[username], [email], [bio], [image]}
-      Gen.MemberPage200{settings_page(locale, Gen.prefill_SaveSettings(~Settings.BusinessError, form, defaults))}
-    case _: Gen.MemberPage500{}
+      Gen.Settings200{settings_page(locale, Gen.prefill_SaveSettings(~Settings.BusinessError, form, defaults))}
+    case _: Gen.Settings500{}
 
-def action(locale: GenMessages.Locale, context: Controller.SignedIn, form: Gen.SaveSettingsView<Settings.BusinessError>) -> IO(Gen.MemberPageResponse):
+def action(locale: GenMessages.Locale, context: Controller.SignedIn, form: Gen.SaveSettingsView<Settings.BusinessError>) -> IO(Gen.SettingsResponse):
   Controller.SignedIn{_, user, _} = context
-  do IO<Gen.MemberPageResponse>:
+  do IO<Gen.SettingsResponse>:
     profile <- sql as Gen.AccountSettings """
       SELECT username, email, COALESCE(bio, '') AS bio, COALESCE(image, '') AS image
       FROM users

@@ -6,12 +6,12 @@ import bend-web-framework@0.1.2.0/Accept.bend as Accept
 import bend-web-framework@0.1.2.0/Action.bend as Action
 import bend-web-framework@0.1.2.0/Controller.bend as Controller
 
-def deleted(format: Accept.Representation) -> Gen.ArticleWriteResponse:
+def deleted(format: Accept.Representation) -> Gen.DeleteArticleResponse:
   match format:
-    case Accept.Html{}: Gen.ArticleWrite303{Contract.To{url("/")}}
-    case Accept.Json{}: Gen.ArticleWrite204{}
+    case Accept.Html{}: Gen.DeleteArticle303{Contract.To{url("/")}}
+    case Accept.Json{}: Gen.DeleteArticle204{}
 
-def action(context: Controller.SignedIn, format: Accept.Representation, slug: Gen.ArticleSlug) -> Action.Task<Gen.ArticleWriteResponse>:
+def action(context: Controller.SignedIn, format: Accept.Representation, slug: Gen.ArticleSlug) -> Action.Task<Gen.DeleteArticleResponse>:
   Controller.SignedIn{_, author, _} = context
   do Action.Task:
     _ <- sql """

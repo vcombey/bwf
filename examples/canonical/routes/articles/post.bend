@@ -13,14 +13,14 @@ def validate(context: Controller.SignedIn, input: Gen.CreateArticleInput) -> IO(
   Gen.fields_CreateArticle(~Draft.BusinessError, input, Draft.title, Draft.description, Draft.body,
     Form.keep(~Maybe<&2, Gen.ArticleFormTags>, ~Empty))
 
-def created(format: Accept.Representation, article: Gen.PublishedArticle) -> Gen.ArticlePublicationResponse<format>:
+def created(format: Accept.Representation, article: Gen.PublishedArticle) -> Gen.CreateArticleResponse<format>:
   match format:
-    case Accept.Json{}: Gen.ArticlePublication201{article, Unit{}}
+    case Accept.Json{}: Gen.CreateArticle201{article, Unit{}}
     case Accept.Html{}:
       Gen.PublishedArticle{slug} = article
-      Gen.ArticlePublication303{Contract.To{url("/article/{slug}")}, Unit{}}
+      Gen.CreateArticle303{Contract.To{url("/article/{slug}")}, Unit{}}
 
-def action(context: Controller.SignedIn, format: Accept.Representation, input: Gen.ArticleForm) -> Action.Task<Gen.ArticlePublicationResponse<format>>:
+def action(context: Controller.SignedIn, format: Accept.Representation, input: Gen.ArticleForm) -> Action.Task<Gen.CreateArticleResponse<format>>:
   Controller.SignedIn{_, author, _} = context
   Gen.ArticleForm{+title, description, body, tags} = input
   do Action.Task:
