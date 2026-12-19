@@ -1,0 +1,37 @@
+examples/canonical/components/Feed.bend
+  s_a25b367fce6d4a::t_77db25d12e88b7 144-152,154-155,162-164
+examples/canonical/openapi.yaml
+  s_a25b367fce6d4a::t_e2c0651c098651 26,30,34-41,238-248
+examples/canonical/routes/feed/get.bend
+  s_a25b367fce6d4a::t_db3316e383fac0 1-20
+examples/canonical/routes/get.bend
+  s_a25b367fce6d4a::t_eba61d701566f4 49,51-85,88-92,95-103,105,132,140,143,147,150,152,155-156
+examples/canonical/routes/profile/_username/favorites/get.bend
+  s_a25b367fce6d4a::t_2ec4f40960f2b2 15,18
+examples/canonical/routes/profile/_username/feed/get.bend
+  s_a25b367fce6d4a::t_d0cc6b5de3791a 1-29
+examples/canonical/routes/profile/_username/get.bend
+  s_a25b367fce6d4a::t_290c103fe8bd1f 93,95-119,121-130,135,139-140,143,158,160,162,171,174
+tests/JournalRefresh.bend
+  s_a25b367fce6d4a::t_6c8fde4adba094 27-35
+tests/JournalSmoke/Main.bend
+  s_a25b367fce6d4a::t_628ce5f3c33495 42-44,59,189,196-197,497-511
+tests/auto_refresh_browser.js
+  s_a25b367fce6d4a::t_231e1266ff718c 119-127
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b08c746c64c0672ad0a124cdcc8f3c4defad675e",
+  "prompts": {},
+  "sessions": {
+    "s_a25b367fce6d4a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28976-554e-7013-bbef-0ca1c48838c7",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "vcombey <vincent.combey@gmail.com>"
+    }
+  }
+}
