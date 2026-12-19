@@ -1,0 +1,31 @@
+scripts/OpenApiCode/Bindings.bend
+  s_a25b367fce6d4a::t_fef5e920fc08f4 85-86
+src/Bwf/Contract.bend
+  s_a25b367fce6d4a::t_eb0e0cb2c5927f 211-220
+tests/Postgres.bend
+  s_e8218f590f1c57::t_12ab860364aaca 2-6,22-51,54,57-58
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "1c69bac289f692685734fb5e98a8022f5ff9340e",
+  "prompts": {},
+  "sessions": {
+    "s_a25b367fce6d4a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28976-554e-7013-bbef-0ca1c48838c7",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "vcombey <vincent.combey@gmail.com>"
+    },
+    "s_e8218f590f1c57": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "019fa688-79d3-7a61-85af-45dad4ba6b77",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "vcombey <vincent.combey@gmail.com>"
+    }
+  }
+}
