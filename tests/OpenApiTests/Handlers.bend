@@ -211,11 +211,11 @@ def handlers(+root: String, +tmp: String) -> IO(Unit):
       V.Edit{"application/json;", "text/plain;", V.Output{"rejected"}},
       V.Edit{"case Api.OnStore{}: store", "case Api.OnStore{}: view", V.Error{"expected"}},
       V.Edit{"    case Api.OnStore{}: store\n", "", V.Error{"OnStore"}},
-      V.Edit{"Api.Store201{record}", "Api.Store201{\"invalid\"}", V.Error{"Message"}},
-      V.Edit{"Api.Store201{record}", "Api.Store303{Contract.To{\"/\"}}", V.Error{"Destination"}},
-      V.Edit{"Api.Store201{record}", "Api.Store303{Contract.To{url(\"/messages\")}}", V.Error{"Unknown OpenAPI route GET /messages"}},
-      V.Edit{"Api.Store201{record}", "Api.Store303{Contract.To{url(\"/\")}}", V.Output{payload}},
-      V.Edit{"Api.Store201{record}", "Api.View200{\"invalid\"}", V.Error{"StoreResponse"}}])
+      V.Edit{"Api.Store201{record, Unit{}}", "Api.Store201{\"invalid\", Unit{}}", V.Error{"Message"}},
+      V.Edit{"Contract.To{url(\"/\")}", "Contract.To{\"/\"}", V.Error{"Destination"}},
+      V.Edit{"url(\"/\")", "url(\"/messages\")", V.Error{"Unknown OpenAPI route GET /messages"}},
+      V.Edit{"Api.Store201{record, Unit{}}", "Api.Store303{Contract.To{url(\"/\")}, Unit{}}", V.Error{"Empty"}},
+      V.Edit{"Api.Store201{record, Unit{}}", "Api.View200{\"invalid\"}", V.Error{"StoreResponse"}}])
     Host.command("cp", [fixtures ++ "/negotiation.json", tmp ++ "/negotiation.json"])
     +negotiation : String <- Host.read(fixtures ++ "/negotiation.fixture.bend")
     V.edits(driver, entry, negotiation, [
