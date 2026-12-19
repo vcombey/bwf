@@ -170,19 +170,36 @@ def indexed(rows: List<&2, Json.Json>) -> Bool:
     case Nil{}: False{}
     case +row <> tail: Doc.truth(S.at(row,2n)) || Doc.truth(S.at(row,5n)) || indexed(tail)
 
-def allowed_formats(items: Doc.Fields, +responses: Json.Json) -> Bool:
-  match items:
-    case Nil{}: True{}
-    case (+code, Json.Str{format}) <> tail:
-      Doc.exists(Doc.get(responses,code)) && (String.starts_with(code,"2") || String.starts_with(code,"3")) &&
-        S.contains(["html","json"],format) && allowed_formats(tail,responses)
-    case _: False{}
+# Infer status-specific constructors only when both formats are available.
+# A live 200 is validation feedback, independent of the final result.
+def success_format(content: Doc.Fields, code: String, redirect: Bool) -> String:
+  match content:
+    case ("text/html", _) <> Nil{}: "html"
+    case (media, _) <> Nil{}: Text.choose(String,json_media(media),"json","")
+    case Nil{}: Text.choose(String,redirect && String.eq(code,"204"),"json","")
+    case _: ""
 
-def valid_formats(formats: Maybe<&2, Json.Json>, responses: Json.Json) -> Bool:
-  match formats:
-    case None{}: True{}
-    case Some{Json.Obj{+items}}: Bool.not(List.is_empty(&2, String, S.keys(items))) && allowed_formats(items,responses)
-    case _: False{}
+def success_formats(items: Doc.Fields, +doc: Json.Json, +live: Bool, +redirect: Bool) -> Doc.Fields:
+  match items:
+    case Nil{}: []
+    case (+code,raw) <> rest:
+      +tail = success_formats(rest,doc,live,redirect)
+      Lex.select(Doc.Fields,String.starts_with(code,"2") && Bool.not(live && String.eq(code,"200")),_ =>
+        +content = S.fields(Doc.get(FormMode.resolved(raw,doc),"content"))
+        +format = success_format(content,code,redirect)
+        Text.choose(Doc.Fields,String.is_empty(format),tail,(code,Json.Str{format}) <> tail),_ => tail)
+
+def includes_format(items: Doc.Fields, +format: String) -> Bool:
+  match items:
+    case Nil{}: False{}
+    case (_,value) <> rest: String.eq(Doc.text(value),format) || includes_format(rest,format)
+
+def formats(+responses: Json.Json, +doc: Json.Json, live: Bool) -> Json.Json:
+  +other = FormMode.resolved(Doc.get(responses,"303"),doc)
+  +redirect = location(S.fields(Doc.get(other,"headers"))) && List.is_empty(&2,Sigma<&2,&2,String,_ => Json.Json>,S.fields(Doc.get(other,"content")))
+  +success = success_formats(S.fields(responses),doc,live,redirect)
+  +choices = Text.choose(Doc.Fields,redirect,("303",Json.Str{"html"}) <> success,success)
+  Text.choose(Json.Json,includes_format(choices,"html") && includes_format(choices,"json"),Json.Obj{choices},Json.Null{})
 
 type Variants is Data:
   Variants{html: Bool, rows: List<&2, Json.Json>}
@@ -212,9 +229,6 @@ def variants(xs: List<&2,String>, +formats: Json.Json, +responses: Json.Json, +c
         +fields : Headers <- headers_for(headers,tag,op,see_other)
         +only : String = Doc.text(Doc.get(formats,code))
         +kind : String = Doc.text(S.at(media,0n))
-        S.require(String.is_empty(only) || (String.eq(only,"json") && json_media(kind)) ||
-          (String.eq(only,"html") && S.contains(["redirect","text/html"],kind)),
-          op ++ ": incompatible response format for " ++ code)
         choices : List<&2,Json.Json> <- Lex.select(S.Job<List<&2,Json.Json>>,live && String.eq(Doc.text(S.at(media,0n)),"html-json") && S.contains(["200","422"],code),_ =>
           do S.Job<List<&2,Json.Json>>:
             page : List<&2,Json.Json> <- variant(fields,tag,code,covered,Json.Arr{[Json.Str{"text/html"},Json.Str{""},Json.Str{""}]})
@@ -245,9 +259,9 @@ def add(+op: String, +spec: Json.Json, +form: P.Form, +request: Json.Json, +live
     +body : Json.Json <- request_body(form,request,op,access,submission,live)
     S.require(statuses(codes),op ++ ": unsupported HTTP response keys")
     S.require(Bool.not(List.is_empty(&2,String,codes)),op ++ ": responses cannot be empty")
-    +formats : Json.Json = Doc.get(spec,"x-bwf-response-formats")
-    S.require(valid_formats(Json.field(spec,"x-bwf-response-formats"),responses),op ++ ": expected x-bwf-response-formats to map declared 2xx or 3xx statuses to html or json")
-    +items : Variants <- variants(codes,formats,responses,Json.Arr{Doc.map2(~String,~Json.Json,~P.str,codes)},family,op,live)
+    +doc : Json.Json <- S.table("form-document")
+    bindings : Json.Json = formats(responses,doc,live)
+    +items : Variants <- variants(codes,bindings,responses,Json.Arr{Doc.map2(~String,~Json.Json,~P.str,codes)},family,op,live)
     +choices : List<&2, Json.Json> = rows_of(items)
     +renders_html : Bool = has_html(items)
     controls : Json.Json <- S.table("form-controls " ++ op)
@@ -255,7 +269,6 @@ def add(+op: String, +spec: Json.Json, +form: P.Form, +request: Json.Json, +live
       do S.Job<Json.Json>:
         +ok : Json.Json <- P.resolved(Doc.get(responses,"200"))
         +error : Json.Json <- P.resolved(Doc.get(responses,"422"))
-        +doc : Json.Json <- S.table("form-document")
         +html : Bool = Doc.exists(Doc.get(Doc.get(ok,"content"),"text/html"))
         +json : Bool = Doc.exists(Doc.get(Doc.get(ok,"content"),"application/json"))
         S.require((Bool.not(indexed(choices)) || (html && json)) && Bool.not(negotiated(choices)) && FormMode.feedback(ok,doc,False{}) && FormMode.feedback(error,doc,True{}) &&

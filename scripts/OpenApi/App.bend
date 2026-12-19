@@ -4,6 +4,7 @@ import ./Security.bend as Security
 import ./Controller.bend as Controller
 import ./Layouts.bend as Layouts
 import ./FormMode.bend as FormMode
+import ./Responses.bend as Responses
 import ../OpenApiGraph/Methods.bend as Methods
 import ../OpenApiCode/SchemaGraph.bend as Graph
 import ../Tooling/Document.bend as Doc
@@ -78,7 +79,7 @@ def action(+raw_path: String, +verb: String, +spec: Json.Json, +doc: Json.Json) 
       policy : Access.Mode <- Security.policy(spec,doc)
       access : Access.Mode = Security.context(policy,"",form)
       page : Bool = page_response(Graph.object(Doc.get(spec,"responses")),doc)
-      return Action{id, name, verb, raw_path, file, Doc.truth(Doc.get(spec, "x-bwf-mcp")),live,content,Text.choose(Maybe<&2, Access.Mode>,page,Some{access},None{}),Doc.exists(Doc.get(spec,"x-bwf-response-formats"))})
+      return Action{id, name, verb, raw_path, file, Doc.truth(Doc.get(spec, "x-bwf-mcp")),live,content,Text.choose(Maybe<&2, Access.Mode>,page,Some{access},None{}),live && Doc.exists(Responses.formats(Doc.get(spec,"responses"),doc,live))})
 
 def operations(+raw_path: String, items: Doc.Fields, +doc: Json.Json) -> Result<&2, &2, String, List<&2, Action>>:
   match items:
