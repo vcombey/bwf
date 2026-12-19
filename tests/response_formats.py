@@ -10,7 +10,6 @@ paths:
   /publish:
     post:
       operationId: publish
-      x-bwf-response-formats: {'201': json, '202': html}
       responses:
         '201':
           description: Published
@@ -25,6 +24,7 @@ paths:
 SOURCE = '''import Base
 import ./service.yaml as Api
 import bend-web-framework@0.1.2.0/Html.bend as Html
+import bend-web-framework@0.1.2.0/Contract.bend as Contract
 import bend-web-framework@0.1.2.0/Accept.bend as Accept
 
 def created() -> Api.PublishResponse<Accept.Json{}>:
@@ -47,9 +47,61 @@ with TemporaryDirectory() as tmp:
     check(SOURCE)
     check(SOURCE.replace("Accept.Json{}", "Accept.Html{}"), DOCUMENT, "Empty", "Unit", "created")
     check(SOURCE.replace("Accept.Html{}", "Accept.Json{}"), DOCUMENT, "Empty", "Unit", "preview")
-    check(SOURCE, DOCUMENT.replace("'201': json", "'201': html"), "incompatible response format")
-    check(SOURCE, DOCUMENT.replace("'201': json", "'209': json"), "x-bwf-response-formats")
-    print("PASS indexed HTTP status constructors and invalid format mappings")
+    print("PASS inferred JSON and HTML success constructors")
+
+    # Compile the redirect pairs next to operations that must stay unrestricted.
+    redirects = """openapi: 3.1.0
+info: {title: Redirects, version: '1'}
+paths:
+  /:
+    get:
+      operationId: home
+      responses:
+        '200': {description: OK}
+    post:
+      operationId: publish
+      responses:
+        '201':
+          description: Published
+          content:
+            application/vnd.journal+json: {schema: {type: string}}
+        '303': {$ref: '#/components/responses/Redirect'}
+        '406': {description: Unacceptable}
+    delete:
+      operationId: remove
+      responses:
+        '204': {description: Deleted}
+        '303': {$ref: '#/components/responses/Redirect'}
+        '406': {description: Unacceptable}
+  /other:
+    delete:
+      operationId: clear
+      responses:
+        '204': {description: Cleared}
+        '303': {description: No Location header}
+        '404': {description: Missing, content: {text/html: {schema: {type: string}}}}
+components:
+  responses:
+    Redirect:
+      description: See other
+      headers:
+        location: {required: true, schema: {type: string}}
+"""
+    paired = SOURCE.split("def preview")[0] + """def deleted() -> Api.RemoveResponse<Accept.Json{}>:
+  Api.Remove204{Unit{}}
+
+def redirected(target: Contract.Redirect<Api.Destination>) -> Api.RemoveResponse<Accept.Html{}>:
+  Api.Remove303{target, Unit{}}
+
+def cleared() -> Api.ClearResponse:
+  Api.Clear204{}
+"""
+    check(paired, redirects)
+    check(paired.replace("RemoveResponse<Accept.Json{}>", "RemoveResponse<Accept.Html{}>"),
+          redirects, "Empty", "Unit", "deleted")
+    check(paired.replace("RemoveResponse<Accept.Html{}>", "RemoveResponse<Accept.Json{}>"),
+          redirects, "Empty", "Unit", "redirected")
+    print("PASS redirects with JSON or 204, unpaired successes and unrelated errors")
 
     check(SOURCE, DOCUMENT.replace("operationId: publish", "operationId: publish\n      x-bwf-response-type: Publish"),
           "x-bwf-response-type was removed", "PublishResponse")
@@ -57,7 +109,6 @@ with TemporaryDirectory() as tmp:
   /copy:
     post:
       operationId: copy
-      x-bwf-response-formats: {'201': json, '202': html}
       responses: *replies
 """
     both = SOURCE + """

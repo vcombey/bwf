@@ -199,14 +199,8 @@ def valid_format(format: Json.Json, allowed: List<&2, String>) -> Bool:
     case Json.Str{value}: includes(allowed, value)
     case _: False{}
 
-def asserted_format(enabled: Maybe<&2, Json.Json>, +format: String, name: String) -> Result<&2, &2, String, List<&2, Rule>>:
-  match enabled:
-    case None{}: Done{[]}
-    case Some{Json.Boolean{False{}}}: Done{[]}
-    case Some{Json.Boolean{True{}}}:
-      result(List<&2, Rule>, includes(["uuid","email","ipv4","date","time","date-time"], format),
-        [Format{format}], name ++ ": unsupported asserted format " ++ format)
-    case _: Fail{name ++ ": expected boolean x-bwf-validate-format"}
+def format_rules(+format: String) -> List<&2,Rule>:
+  Text.choose(List<&2,Rule>,includes(["uuid","email","ipv4","date","time","date-time"],format),[Format{format}],[])
 
 def string_rules(+spec: Json.Json, +name: String) -> Result<&2, &2, String, List<&2, Rule>>:
   do Result<&2, &2, String, List<&2, Rule>>:
@@ -217,7 +211,7 @@ def string_rules(+spec: Json.Json, +name: String) -> Result<&2, &2, String, List
     max : List<&2, Rule> <- length(Json.field(spec, "maxLength"), False{}, name)
     patterns : List<&2, Rule> <- pattern_rule(Json.field(spec, "pattern"))
     excluded : List<&2, String> <- exclusions(Json.field(spec, "not"))
-    asserted : List<&2, Rule> <- asserted_format(Json.field(spec, "x-bwf-validate-format"), Doc.text(Doc.get(spec, "format")), name)
+    asserted : List<&2, Rule> = format_rules(Doc.text(Doc.get(spec, "format")))
     return List.concat(&2, Rule, [min, max, patterns, forbidden(excluded), asserted])
 
 type Grammar is Data:

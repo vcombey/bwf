@@ -22,16 +22,23 @@ paths:
       tags: [Feeds]
       summary: Browse the article feed
       description: List recent articles. Use tag to filter the feed and page to move through the results. Signed-in readers can set feed=following to see articles from authors they follow.
-      x-bwf-htmx: true
       security: [{Session: []}, {}]
-      responses:
+      responses: &HomeResponses
         '200': {$ref: '#/components/responses/Page'}
         '400': {$ref: '#/components/responses/400'}
         '500': {$ref: '#/components/responses/500'}
-      parameters:
+      parameters: &FeedParameters
         - {$ref: '#/components/parameters/tag'}
         - {$ref: '#/components/parameters/feed'}
         - {$ref: '#/components/parameters/page'}
+  /feed:
+    get:
+      operationId: feed
+      tags: [Feeds]
+      summary: Load the article list for the requested page
+      security: [{Session: []}, {}]
+      parameters: *FeedParameters
+      responses: *HomeResponses
   /healthz:
     get:
       operationId: health
@@ -137,7 +144,6 @@ paths:
       tags: [Articles]
       summary: Read an article
       description: Return the article and its author. The HTML page also includes comments.
-      x-bwf-mcp: true
       responses:
         '200':
           description: The article as a page or a JSON object, selected by Accept.
@@ -209,7 +215,6 @@ paths:
       tags: [Profiles]
       summary: View a profile
       description: Show the user's biography and a paginated feed of their published articles.
-      x-bwf-htmx: true
       responses: &ProfilePageResponses
         '200': {$ref: '#/components/responses/Page'}
         '400': {$ref: '#/components/responses/400'}
@@ -225,10 +230,20 @@ paths:
       tags: [Profiles]
       summary: View a user's favorites
       description: Show a paginated feed of the articles this user has favorited.
-      x-bwf-htmx: true
       responses: *ProfilePageResponses
       parameters:
         - {$ref: '#/components/parameters/page'}
+  /profile/{username}/feed:
+    parameters:
+      - {$ref: '#/components/parameters/username'}
+    get:
+      operationId: profileFeed
+      tags: [Profiles]
+      summary: Load the published or favorited articles for a profile
+      parameters:
+        - {$ref: '#/components/parameters/page'}
+        - {name: favorites, in: query, schema: {type: boolean}}
+      responses: *ProfilePageResponses
   /logout:
     post:
       operationId: logout
@@ -248,7 +263,6 @@ paths:
       tags: [Articles]
       summary: Search published articles
       description: Return up to 50 articles, newest first. Match any supplied author and all supplied tags. Omitted or empty lists leave that filter unrestricted.
-      x-bwf-mcp: true
       requestBody:
         required: true
         content:
@@ -273,8 +287,6 @@ paths:
       summary: Publish an article
       description: Publish a signed-in author's article. Browsers redirect to the article. JSON clients receive its slug.
       security: [{Session: []}]
-      x-bwf-mcp: true
-      x-bwf-response-formats: {'201': json, '303': html}
       responses:
         '200':
           description: Feedback for the selected fields without publishing.
@@ -664,7 +676,6 @@ components:
     Email:
       $ref: '#/components/schemas/UserEmail'
       format: email
-      pattern: '@'
       minLength: 1
       maxLength: 254
     Bio:
@@ -764,7 +775,6 @@ components:
           schema: {type: string}
     '404':
       description: Not Found
-      x-bwf-error-page: true
       content: &ErrorContent
         text/html:
           schema: {type: string}
@@ -784,5 +794,4 @@ components:
           schema: {type: string}
     '500':
       description: Internal Server Error
-      x-bwf-error-page: true
       content: *ErrorContent

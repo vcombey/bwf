@@ -116,8 +116,15 @@ async page => {
     feed.on('websocket', () => { connections++; });
     await feed.goto(base + '/?tag=' + tag);
 
-    await feed.getByRole('link', {name: 'Next'}).click();
-    await feed.waitForURL(/page=1/);
+    const next = feed.getByRole('link', {name: 'Next'});
+    const canonical = '/?tag=' + tag + '&page=1';
+    check(await next.getAttribute('href') === canonical, 'Pagination link must open a full page without JavaScript');
+    const pageRead = feed.waitForResponse(r => r.url() === base + '/feed?tag=' + tag + '&page=1');
+    await next.click();
+    const response = await pageRead;
+    check(response.request().headers()['hx-target'] === 'article-feed', 'Pagination must target the article feed');
+    check(!(await response.text()).includes('<html'), 'Pagination returned a full document');
+    await feed.waitForURL(base + canonical);
     await feed.waitForFunction(() => document.querySelectorAll('#article-feed article').length === 1);
     await feed.evaluate(() => window.originalFeed = document.getElementById('article-feed'));
 

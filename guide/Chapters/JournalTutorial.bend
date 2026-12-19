@@ -111,7 +111,6 @@ def journal() -> Book.Chapter:
       "  /:\n" ++
       "    get:\n" ++
       "      operationId: home\n" ++
-      "      x-bwf-htmx: true\n" ++
       "      security: [{Session: []}, {}]\n" ++
       "      parameters:\n" ++
       "        - {$ref: '#/components/parameters/tag'}\n" ++
@@ -127,7 +126,6 @@ def journal() -> Book.Chapter:
       "      - {$ref: '#/components/parameters/slug'}\n" ++
       "    get:\n" ++
       "      operationId: article\n" ++
-      "      x-bwf-mcp: true\n" ++
       "      responses:\n" ++
       "        '200':\n" ++
       "          content:\n" ++
@@ -141,8 +139,6 @@ def journal() -> Book.Chapter:
       "    post:\n" ++
       "      operationId: createArticle\n" ++
       "      security: [{Session: []}]\n" ++
-      "      x-bwf-mcp: true\n" ++
-      "      x-bwf-response-formats: {'201': json, '303': html}\n" ++
       "      requestBody: {$ref: '#/components/requestBodies/ArticleForm'}\n" ++
       "      responses:\n" ++
       "        '201':\n" ++
@@ -171,7 +167,7 @@ def journal() -> Book.Chapter:
       "  <img src=\"/static/guide-journal/swagger.png\" alt=\"Swagger UI at /docs listing the Bwf Journal OpenAPI 3.2 endpoints\" loading=\"lazy\" />\n" ++
       "  <figcaption>Interactive Swagger UI served from <code>/docs</code>, generated directly from <code>examples/canonical/openapi.yaml</code>.</figcaption>\n" ++
       "</figure>\n" ++
-      "<p>See <a href=\"/chapitres/routage\">Routing</a> and <a href=\"/chapitres/controleurs\">Controller &amp; Actions</a> for the full list of <code>x-bwf-*</code> extensions.</p>"}},
+      "<p>See <a href=\"/chapitres/routage\">Routing</a> and <a href=\"/chapitres/controleurs\">Controller &amp; Actions</a> for the route conventions and the <code>x-bwf-models</code> schema list.</p>"}},
 
     Book.Section{"feed", "4. Building the Article Feed", Html.Trusted{
       "<p>The feed at <code>GET /</code> shows ten articles per page. The query fetches an eleventh row to decide whether to show a next link. It reads one <code>Gen.ArticleSummary</code> per card and leaves the Markdown body in the database.</p>\n" ++
@@ -193,7 +189,7 @@ def journal() -> Book.Chapter:
       "<ul>\n" ++
       "<li>TypedSQL checks the columns at compile time. When it reads a row, the decoder builds <code>Gen.ArticleSlug</code> and <code>Gen.Username</code> with their proofs. An invalid value in the database fails the read before rendering.</li>\n" ++
       "<li>When <code>${viewer}</code> is <code>None{}</code> (signed-out visitor), PostgreSQL receives <code>NULL</code> and both <code>EXISTS</code> expressions cleanly evaluate to <code>false</code>.</li>\n" ++
-      "<li>For htmx pagination clicks (<code>fragment = True{}</code>), the action returns <code>Gen.Home200Fragment{Feed.list(...)}</code> and skips the popular-tags query.</li>\n" ++
+      "<li>Pagination uses <code>GET /feed</code>. Its action returns <code>Gen.Feed200</code> with the list alone. Only the home page queries popular tags.</li>\n" ++
       "</ul>\n" ++
       "<h3>Rendering cards and checked URLs in <code>components/Feed.bend</code></h3>\n" ++
       "<pre><code data-language=\"bend\">def card(article: Gen.ArticleSummary, signed_in: Bool) -&gt; Html.Html:\n" ++
@@ -299,7 +295,7 @@ def journal() -> Book.Chapter:
       "        slug\n" ++
       "    \"\"\"\n" ++
       "    return redirect(url(\"/article/{slug}\"))</code></pre>\n" ++
-      "<p>Journal declares <code>x-bwf-error-page: true</code> on its shared 404 and 500 responses. If the article is missing or belongs to another author, the update returns no rows. The browser gets <code>not_found.bend</code> with the Journal layout. A JSON client gets <code>{\"statusCode\":404,\"message\":\"Not found\"}</code>. A database failure uses <code>error.bend</code> for HTML and a generic message for JSON.</p>\n"}},
+      "<p>Journal declares HTML, JSON and plain text for its shared 404 and 500 responses. If the article is missing or belongs to another author, the update returns no rows. The browser gets <code>not_found.bend</code> with the Journal layout. A JSON client gets <code>{\"statusCode\":404,\"message\":\"Not found\"}</code>. A database failure uses <code>error.bend</code> for HTML and a generic message for JSON.</p>\n"}},
 
     Book.Section{"live", "7. Comments, Markdown &amp; Live Auto Refresh", Html.Trusted{
       "<p>The article page (<code>GET /article/{slug}</code>) combines three BWF features: <code>Action.Task</code> for short-circuiting <code>404</code>/<code>500</code> outcomes, client-side Markdown rendering, and PostgreSQL-backed <strong>Auto Refresh</strong> so comments, edits, and favorite counts stream to open tabs without losing unsent form input.</p>\n" ++
@@ -339,7 +335,7 @@ def journal() -> Book.Chapter:
       "<pre><code data-language=\"bend\">def action(locale: GenMessages.Locale, context: Controller.SignedIn, +slug: Gen.ArticleSlug,\n           form: Gen.CommentView&lt;Draft.CommentBusinessError&gt;) -&gt; IO(Gen.CommentPageResponse):\n  Gen.CommentView{+field} = form\n  Form.Field{_, status} = field\n  +error = comment_error(locale, status)\n  do IO&lt;Gen.CommentPageResponse&gt;:\n    return Gen.CommentPage200{&lt;&gt;\n      &lt;head&gt;&lt;title&gt;Write a comment&lt;/title&gt;&lt;/head&gt;\n      &lt;a href={url(\"/article/{slug}\")}&gt;Back to article&lt;/a&gt;\n      &lt;form\n        id=\"comment-form\"\n        hx-push-url=\"false\"\n        hx-target=\"this\"\n        hx-swap=\"none\"\n        data-bwf-form-error=\"journal-form-error\"\n        data-bwf-clear-on-204=\"body\"\n        method=\"post\"\n        action={url(\"/article/{slug}/comments\")}\n      &gt;\n        &lt;section class=\"grid gap-4\"&gt;\n          &lt;ui-field data-slot=\"field\"&gt;\n            &lt;ui-field-label id=\"article-body-label\" data-slot=\"field-label\"&gt;\n              &lt;label for=\"article-body\"&gt;Write a comment&lt;/label&gt;\n            &lt;/ui-field-label&gt;\n            &lt;ui-textarea&gt;&lt;textarea data-slot=\"textarea\" id=\"article-body\" name=\"body\" rows=\"3\"&gt;{Form.value(~Gen.CommentFormBodyError, ~Draft.Blank, field)}&lt;/textarea&gt;&lt;/ui-textarea&gt;\n            {@Text.choose(Html.Html, Maybe.is_none(&amp;2, String, error), &lt;&gt;&lt;/&gt;,\n              &lt;ui-field-error id=\"error-body\" data-slot=\"field-error\" data-bwf-error-for=\"body\" match=\"true\" role=\"alert\"&gt;\n                {Text.value_or(error, \"\")}\n              &lt;/ui-field-error&gt;)}\n          &lt;/ui-field&gt;\n          &lt;ui-button&gt;\n            &lt;button data-slot=\"button\" data-variant=\"solid\" type=\"submit\" class=\"justify-self-start\"&gt;Post comment&lt;/button&gt;\n          &lt;/ui-button&gt;\n        &lt;/section&gt;\n      &lt;/form&gt;\n    &lt;/&gt;}</code></pre>\n" ++
       "<ul>\n" ++
       "<li><code>static/journal.mjs</code> parses elements marked <code>data-markdown=\"true\"</code> with <code>marked</code> and sanitizes the HTML with <code>DOMPurify</code>, re-running on every <code>bwf:refresh</code> event.</li>\n" ++
-      "<li>Adding or removing a favorite, following or unfollowing an author, and posting or deleting a comment all return <code>204 No Content</code> on success, with or without htmx. These actions take no <code>fragment</code> argument. Auto Refresh requires JavaScript to update the page.</li>\n" ++
+      "<li>Adding or removing a favorite, following or unfollowing an author, and posting or deleting a comment all return <code>204 No Content</code> on success, with or without htmx. Auto Refresh requires JavaScript to update the page.</li>\n" ++
       "<li>The attribute <code>data-bwf-clear-on-204=\"body\"</code> clears the sender's textarea while PostgreSQL triggers Auto Refresh to morph the updated comment list into every viewer's page.</li>\n" ++
       "<li>On a <code>422</code>, <code>Form.value</code> keeps the submitted text and the form displays the translated error below the comment.</li>\n" ++
       "<li><code>hx-delete={url(\"/article/{slug}/comments/{comment}\")}</code> is checked against <code>DELETE /article/{slug}/comments/{comment}</code> in <code>openapi.yaml</code> (handled by <code>routes/article/_slug/comments/_comment/delete.bend</code>) and automatically sends the session CSRF token.</li>\n" ++
@@ -372,7 +368,7 @@ def journal() -> Book.Chapter:
       "  \"favorited\": false\n" ++
       "}</code></pre>\n" ++
       "<h3>Exposing operations as MCP tools</h3>\n" ++
-      "<p>In <code>openapi.yaml</code>, the Journal marks <code>GET /article/{slug}</code>, <code>QUERY /articles</code> and <code>POST /articles</code> with <code>x-bwf-mcp: true</code>. The generated router exposes those three tools at <code>/mcp</code>.</p>\n" ++
+      "<p>In <code>mcp.bend</code>, Journal selects <code>GET /article/{slug}</code>, <code>QUERY /articles</code> and <code>POST /articles</code>. The generated router exposes those three tools at <code>/mcp</code>.</p>\n" ++
       "<p>Any MCP client can discover the Journal's tool schemas and call the exact same typed controllers—with the same schema validation and session rules as HTTP callers. Next: read <a href=\"/chapitres/architecture\">Architecture</a> for the full layer map, <a href=\"/chapitres/json\">JSON API &amp; MCP</a> for MCP transport details, or <a href=\"/chapitres/deploiement\">Deployment</a> to ship a standalone binary.</p>"}}
   ]}
 
@@ -484,7 +480,6 @@ def journal_fr() -> Book.Chapter:
       "  /:\n" ++
       "    get:\n" ++
       "      operationId: home\n" ++
-      "      x-bwf-htmx: true\n" ++
       "      security: [{Session: []}, {}]\n" ++
       "      parameters:\n" ++
       "        - {$ref: '#/components/parameters/tag'}\n" ++
@@ -500,7 +495,6 @@ def journal_fr() -> Book.Chapter:
       "      - {$ref: '#/components/parameters/slug'}\n" ++
       "    get:\n" ++
       "      operationId: article\n" ++
-      "      x-bwf-mcp: true\n" ++
       "      responses:\n" ++
       "        '200':\n" ++
       "          content:\n" ++
@@ -514,8 +508,6 @@ def journal_fr() -> Book.Chapter:
       "    post:\n" ++
       "      operationId: createArticle\n" ++
       "      security: [{Session: []}]\n" ++
-      "      x-bwf-mcp: true\n" ++
-      "      x-bwf-response-formats: {'201': json, '303': html}\n" ++
       "      requestBody: {$ref: '#/components/requestBodies/ArticleForm'}\n" ++
       "      responses:\n" ++
       "        '201':\n" ++
@@ -544,7 +536,7 @@ def journal_fr() -> Book.Chapter:
       "  <img src=\"/static/guide-journal/swagger.png\" alt=\"Interface Swagger UI sur /docs listant les routes OpenAPI 3.2 du Bwf Journal\" loading=\"lazy\" />\n" ++
       "  <figcaption>Swagger UI interactif servi sur <code>/docs</code> directement depuis <code>examples/canonical/openapi.yaml</code>.</figcaption>\n" ++
       "</figure>\n" ++
-      "<p>Voir <a href=\"/fr/chapitres/routage\">Routage</a> et <a href=\"/fr/chapitres/controleurs\">Contrôleurs et actions</a> pour la liste complète des extensions <code>x-bwf-*</code>.</p>"}},
+      "<p>Voir <a href=\"/fr/chapitres/routage\">Routage</a> et <a href=\"/fr/chapitres/controleurs\">Contrôleurs et actions</a> pour les conventions de routage et la liste de schémas <code>x-bwf-models</code>.</p>"}},
 
     Book.Section{"feed", "4. Construire le flux d’articles", Html.Trusted{
       "<p>Le fil de <code>GET /</code> affiche dix articles par page. La requête lit une onzième ligne pour savoir s’il faut afficher le lien vers la suite. Elle remplit un <code>Gen.ArticleSummary</code> par carte et laisse le corps Markdown dans la base.</p>\n" ++
@@ -566,7 +558,7 @@ def journal_fr() -> Book.Chapter:
       "<ul>\n" ++
       "<li>TypedSQL vérifie les colonnes à la compilation. À la lecture, le décodeur construit <code>Gen.ArticleSlug</code> et <code>Gen.Username</code> avec leurs preuves. Si une valeur en base est invalide, la lecture échoue avant le rendu.</li>\n" ++
       "<li>Quand <code>${viewer}</code> vaut <code>None{}</code> (visiteur non connecté), PostgreSQL reçoit <code>NULL</code> et les deux expressions <code>EXISTS</code> renvoient <code>false</code>.</li>\n" ++
-      "<li>Lors d’une pagination htmx (<code>fragment = True{}</code>), l’action renvoie <code>Gen.Home200Fragment{Feed.list(...)}</code> et évite la requête des tags populaires.</li>\n" ++
+      "<li>La pagination htmx appelle <code>GET /feed</code>. Cette action renvoie <code>Gen.Feed200</code> avec la liste seule. Seule la page d’accueil charge les tags populaires.</li>\n" ++
       "</ul>\n" ++
       "<h3>Cartes et URLs vérifiées dans <code>components/Feed.bend</code></h3>\n" ++
       "<pre><code data-language=\"bend\">def card(article: Gen.ArticleSummary, signed_in: Bool) -&gt; Html.Html:\n" ++
@@ -672,7 +664,7 @@ def journal_fr() -> Book.Chapter:
       "        slug\n" ++
       "    \"\"\"\n" ++
       "    return redirect(url(\"/article/{slug}\"))</code></pre>\n" ++
-      "<p>Journal déclare <code>x-bwf-error-page: true</code> sur ses réponses 404 et 500 communes. Si l’article est absent ou appartient à un autre auteur, la mise à jour ne renvoie aucune ligne. Le navigateur reçoit <code>not_found.bend</code> dans le layout du Journal. Un client JSON reçoit <code>{\"statusCode\":404,\"message\":\"Not found\"}</code>. En cas de panne SQL, BWF utilise <code>error.bend</code> en HTML et un message générique en JSON.</p>\n"}},
+      "<p>Journal déclare les formats HTML, JSON et texte brut pour ses réponses 404 et 500 communes. Si l’article est absent ou appartient à un autre auteur, la mise à jour ne renvoie aucune ligne. Le navigateur reçoit <code>not_found.bend</code> dans le layout du Journal. Un client JSON reçoit <code>{\"statusCode\":404,\"message\":\"Not found\"}</code>. En cas de panne SQL, BWF utilise <code>error.bend</code> en HTML et un message générique en JSON.</p>\n"}},
 
     Book.Section{"live", "7. Commentaires, Markdown et Auto Refresh en direct", Html.Trusted{
       "<p>La page article (<code>GET /article/{slug}</code>) combine trois mécanismes BWF : <code>Action.Task</code> pour court-circuiter les erreurs <code>404</code>/<code>500</code>, le rendu Markdown dans le navigateur et <strong>Auto Refresh</strong> piloté par PostgreSQL pour synchroniser commentaires, éditions et favoris sans effacer un brouillon en cours de saisie.</p>\n" ++
@@ -712,7 +704,7 @@ def journal_fr() -> Book.Chapter:
       "<pre><code data-language=\"bend\">def action(locale: GenMessages.Locale, context: Controller.SignedIn, +slug: Gen.ArticleSlug,\n           form: Gen.CommentView&lt;Draft.CommentBusinessError&gt;) -&gt; IO(Gen.CommentPageResponse):\n  Gen.CommentView{+field} = form\n  Form.Field{_, status} = field\n  +error = comment_error(locale, status)\n  do IO&lt;Gen.CommentPageResponse&gt;:\n    return Gen.CommentPage200{&lt;&gt;\n      &lt;head&gt;&lt;title&gt;Write a comment&lt;/title&gt;&lt;/head&gt;\n      &lt;a href={url(\"/article/{slug}\")}&gt;Back to article&lt;/a&gt;\n      &lt;form\n        id=\"comment-form\"\n        hx-push-url=\"false\"\n        hx-target=\"this\"\n        hx-swap=\"none\"\n        data-bwf-form-error=\"journal-form-error\"\n        data-bwf-clear-on-204=\"body\"\n        method=\"post\"\n        action={url(\"/article/{slug}/comments\")}\n      &gt;\n        &lt;section class=\"grid gap-4\"&gt;\n          &lt;ui-field data-slot=\"field\"&gt;\n            &lt;ui-field-label id=\"article-body-label\" data-slot=\"field-label\"&gt;\n              &lt;label for=\"article-body\"&gt;Write a comment&lt;/label&gt;\n            &lt;/ui-field-label&gt;\n            &lt;ui-textarea&gt;&lt;textarea data-slot=\"textarea\" id=\"article-body\" name=\"body\" rows=\"3\"&gt;{Form.value(~Gen.CommentFormBodyError, ~Draft.Blank, field)}&lt;/textarea&gt;&lt;/ui-textarea&gt;\n            {@Text.choose(Html.Html, Maybe.is_none(&amp;2, String, error), &lt;&gt;&lt;/&gt;,\n              &lt;ui-field-error id=\"error-body\" data-slot=\"field-error\" data-bwf-error-for=\"body\" match=\"true\" role=\"alert\"&gt;\n                {Text.value_or(error, \"\")}\n              &lt;/ui-field-error&gt;)}\n          &lt;/ui-field&gt;\n          &lt;ui-button&gt;\n            &lt;button data-slot=\"button\" data-variant=\"solid\" type=\"submit\" class=\"justify-self-start\"&gt;Post comment&lt;/button&gt;\n          &lt;/ui-button&gt;\n        &lt;/section&gt;\n      &lt;/form&gt;\n    &lt;/&gt;}</code></pre>\n" ++
       "<ul>\n" ++
       "<li><code>static/journal.mjs</code> convertit les blocs <code>data-markdown=\"true\"</code> via <code>marked</code>, nettoie le HTML avec <code>DOMPurify</code> et se relance à chaque événement <code>bwf:refresh</code>.</li>\n" ++
-      "<li>Ajouter ou retirer un favori, suivre ou ne plus suivre un auteur, publier ou supprimer un commentaire renvoie toujours <code>204 No Content</code> en cas de succès, avec ou sans htmx. Ces actions ne prennent aucun paramètre <code>fragment</code>. Auto Refresh utilise JavaScript pour actualiser la page.</li>\n" ++
+      "<li>Ajouter ou retirer un favori, suivre ou ne plus suivre un auteur, publier ou supprimer un commentaire renvoie toujours <code>204 No Content</code> en cas de succès, avec ou sans htmx. Auto Refresh utilise JavaScript pour actualiser la page.</li>\n" ++
       "<li>L’attribut <code>data-bwf-clear-on-204=\"body\"</code> vide le champ de l’auteur tandis que PostgreSQL déclenche Auto Refresh pour mettre à jour la liste des commentaires chez tous les lecteurs.</li>\n" ++
       "<li>En cas de <code>422</code>, <code>Form.value</code> conserve la saisie et le formulaire affiche le message d’erreur traduit sous le commentaire.</li>\n" ++
       "<li><code>hx-delete={url(\"/article/{slug}/comments/{comment}\")}</code> est vérifié par rapport à <code>DELETE /article/{slug}/comments/{comment}</code> dans <code>openapi.yaml</code> (géré par <code>routes/article/_slug/comments/_comment/delete.bend</code>) et envoie automatiquement le jeton CSRF de la session.</li>\n" ++
@@ -745,6 +737,6 @@ def journal_fr() -> Book.Chapter:
       "  \"favorited\": false\n" ++
       "}</code></pre>\n" ++
       "<h3>Exposer des opérations en outils MCP</h3>\n" ++
-      "<p>Dans <code>openapi.yaml</code>, le Journal marque <code>GET /article/{slug}</code>, <code>QUERY /articles</code> et <code>POST /articles</code> avec <code>x-bwf-mcp: true</code>. Le routeur généré expose ces trois outils sur <code>/mcp</code>.</p>\n" ++
+      "<p>Dans <code>mcp.bend</code>, Journal sélectionne <code>GET /article/{slug}</code>, <code>QUERY /articles</code> et <code>POST /articles</code>. Le routeur généré expose ces trois outils sur <code>/mcp</code>.</p>\n" ++
       "<p>Tout client MCP découvre les schémas d’outils du Journal et exécute exactement les mêmes contrôleurs typés, avec les mêmes règles de validation et de session qu’en HTTP. Suite : lisez <a href=\"/fr/chapitres/architecture\">Architecture</a> pour la vue d’ensemble, <a href=\"/fr/chapitres/json\">API JSON et MCP</a> pour le transport MCP, ou <a href=\"/fr/chapitres/deploiement\">Déploiement</a> pour livrer un binaire autonome.</p>"}}
   ]}

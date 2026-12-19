@@ -3,7 +3,7 @@ async page => {
   await page.emulateMedia({ reducedMotion: 'no-preference' })
   const demo = page.locator('.openapi-demo')
   const spec = await page.evaluate(async () => {
-    const response = await fetch(new URL('openapi-preview/', location.href))
+    const response = await fetch(new URL('openapi-preview', location.href))
     const doc = new DOMParser().parseFromString(await response.text(), 'text/html')
     return JSON.parse(doc.querySelector('#swagger-ui').dataset.openapi)
   })
@@ -12,7 +12,7 @@ async page => {
   const schema = spec.components.schemas.ArticleForm
   const card = demo.getByRole('article', { name: 'MCP' })
   const call = JSON.parse(await card.locator('code').last().textContent())
-  if (!operation['x-bwf-mcp'] || call.method !== 'tools/call' || call.params.name !== operation.operationId ||
+  if (!(await card.textContent()).includes('Gen.McpCreateArticle') || call.method !== 'tools/call' || call.params.name !== operation.operationId ||
       JSON.stringify(call.params.arguments.body) !== JSON.stringify(body.example)) {
     throw Error('The MCP call must use the operation and request example shown in Swagger')
   }

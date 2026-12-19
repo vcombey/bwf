@@ -241,10 +241,7 @@ def routing_en() -> Book.Chapter:
       "    enum: [new]</code></pre>"}},
     Book.Section{"extensions", "BWF OpenAPI Extensions", Html.Trusted{
       "<table><thead><tr><th scope=\"col\">Extension</th><th scope=\"col\">Values</th><th scope=\"col\">Effect</th></tr></thead><tbody>\n" ++
-      "<tr><td><code>x-bwf-htmx</code></td><td><code>true</code></td><td>Generate HTML fragments. For live forms, BWF wraps full responses with the page function. Ordinary actions receive a fragment flag.</td></tr>\n" ++
-      "<tr><td><code>x-bwf-form-errors</code></td><td><code>true</code></td><td>Collect field errors for a URL-encoded form.</td></tr>\n" ++
-      "<tr><td><code>x-bwf-live-validation</code></td><td><code>true</code>, <code>false</code></td><td><a href=\"/chapitres/validation#contract\">Check selected fields on the same POST route</a>. Automatic for POST operations with matching HTML or JSON validation responses for 200 and 422 without extra headers. Set <code>false</code> to keep the ordinary action.</td></tr>\n" ++
-      "<tr><td><code>x-bwf-mcp</code></td><td><code>true</code></td><td>Exposes the operation as an MCP tool on <code>/mcp</code> (requires a JSON success response)</td></tr>\n" ++
+      "<tr><td><code>x-bwf-models</code></td><td>Schema names</td><td>Generate Bend types and readers for the listed component schemas.</td></tr>\n" ++
       "</tbody></table>"}},
     Book.Section{"statuses", "Router HTTP Status Codes", Html.Trusted{
       "<table><thead><tr><th scope=\"col\">Status</th><th scope=\"col\">Returned automatically when</th></tr></thead><tbody>\n" ++
@@ -359,10 +356,7 @@ def routing_fr() -> Book.Chapter:
       "    enum: [new]</code></pre>"}},
     Book.Section{"extensions", "Extensions OpenAPI BWF", Html.Trusted{
       "<table><thead><tr><th scope=\"col\">Extension</th><th scope=\"col\">Valeurs</th><th scope=\"col\">Effet</th></tr></thead><tbody>\n" ++
-      "<tr><td><code>x-bwf-htmx</code></td><td><code>true</code></td><td>Génère les fragments HTML. Pour les formulaires interactifs, BWF applique la fonction de page aux réponses complètes. Les actions ordinaires reçoivent un booléen de fragment.</td></tr>\n" ++
-      "<tr><td><code>x-bwf-form-errors</code></td><td><code>true</code></td><td>Recueille les erreurs par champ pour un formulaire URL-encodé.</td></tr>\n" ++
-      "<tr><td><code>x-bwf-live-validation</code></td><td><code>true</code>, <code>false</code></td><td><a href=\"/fr/chapitres/validation#contract\">Vérifier des champs sur la même route POST</a>. Automatique pour un POST avec réponses de validation 200 et 422 en HTML ou JSON sans en-tête supplémentaire. La valeur <code>false</code> conserve l’action classique.</td></tr>\n" ++
-      "<tr><td><code>x-bwf-mcp</code></td><td><code>true</code></td><td>Expose aussi l’opération comme outil MCP sur <code>/mcp</code> (succès JSON requis)</td></tr>\n" ++
+      "<tr><td><code>x-bwf-models</code></td><td>Noms de schémas</td><td>Génère les types Bend et les décodeurs des schémas indiqués.</td></tr>\n" ++
       "</tbody></table>"}},
     Book.Section{"statuses", "Codes HTTP gérés par le routeur", Html.Trusted{
       "<table><thead><tr><th scope=\"col\">Statut</th><th scope=\"col\">Renvoyé automatiquement lorsque</th></tr></thead><tbody>\n" ++
@@ -419,7 +413,7 @@ def controllers_en() -> Book.Chapter:
       "<pre><code data-language=\"bend\">GenRoutes.dispatch_localized(~Form.inline_error, config, request)</code></pre>\n" ++
       "<ul>\n" ++
       "<li>Each folder can define <a href=\"/chapitres/vues-html#layouts\">a layout and error pages</a> in <code>layout.bend</code>, <code>not_found.bend</code> and <code>error.bend</code>.</li>\n" ++
-      "<li>When any operation sets <code>x-bwf-mcp: true</code>, the generated router mounts <code>/mcp</code> ahead of the HTTP routes.</li>\n" ++
+      "<li>When the application has a <code>mcp.bend</code> file, the generated router mounts <code>/mcp</code> ahead of the HTTP routes.</li>\n" ++
       "</ul>"}},
     Book.Section{"access", "Access Contexts", Html.Trusted{
       "<p>Declare the session cookie under <code>components.securitySchemes</code>. Each operation inherits the document’s <code>security</code> unless it supplies its own. Use <code>[]</code> to allow anonymous access. BWF checks the context parameter of <code>action</code> after the optional locale.</p>\n" ++
@@ -446,7 +440,7 @@ def controllers_en() -> Book.Chapter:
       "  do Action.Task:\n" ++
       "    value &lt;- sql \"\"\"SELECT title FROM articles WHERE slug = ${slug} LIMIT 1\"\"\"\n" ++
       "    return Gen.Article200{heading(value)}</code></pre>\n" ++
-      "<p>Import <code>Action.bend</code> as <code>Action</code>. BWF infers the response type from the signature and calls <code>Action.run</code> for the final block. With <code>x-bwf-error-page: true</code> on a 404 or 500, <code>Accept</code> selects the local HTML view, a JSON object with <code>statusCode</code> and <code>message</code>, or plain text.</p>\n" ++
+      "<p>Import <code>Action.bend</code> as <code>Action</code>. BWF infers the response type from the signature and calls <code>Action.run</code> for the final block. For a 404 or 500 with the three standard error formats, <code>Accept</code> selects the local HTML view, a JSON object with <code>statusCode</code> and <code>message</code>, or plain text.</p>\n" ++
       "<p>With <code>LIMIT 1</code>, a match gives <code>value</code> type <code>Gen.ArticleTitle</code>. Unpack it to display the text. If the query returns no row, BWF uses the operation’s 404. If the contract omits 404, BWF uses its 500. A database failure always uses the 500.</p>\n" ++
       "<ul>\n" ++
       "<li><code>require_*</code> unwraps <code>Some{value}</code> and stops the action on <code>None{}</code> or <code>Fail{_}</code>.</li>\n" ++
@@ -470,7 +464,7 @@ def controllers_en() -> Book.Chapter:
     Book.Section{"negotiation", "Content Negotiation & htmx Fragments", Html.Trusted{
       "<ul>\n" ++
       "<li><strong>HTML + JSON negotiation:</strong> if an operation declares both <code>text/html</code> and <code>application/json</code>, the action receives <code>format: Accept.Representation</code> (<code>Accept.Html{}</code> or <code>Accept.Json{}</code>) and returns <code>Gen.&lt;Family&gt;Response&lt;format&gt;</code>. BWF automatically adds <code>Vary: Accept</code>.</li>\n" ++
-      "<li>For HTML operations, <code>x-bwf-htmx: true</code> adds <code>fragment: Bool</code> to the action. For live forms, BWF chooses the HTML page, fragment or JSON response.</li>\n" ++
+      "<li>BWF applies the layout on direct visits and skips it for targeted htmx requests. The action returns the same HTML constructor in both cases.</li>\n" ++
       "</ul>"}},
     Book.Section{"troubleshooting", "Troubleshooting", Html.Trusted{
       "<h3>Action signature mismatch in <code>routes/</code></h3>\n" ++
@@ -522,7 +516,7 @@ def controllers_fr() -> Book.Chapter:
       "<pre><code data-language=\"bend\">GenRoutes.dispatch_localized(~Form.inline_error, config, request)</code></pre>\n" ++
       "<ul>\n" ++
       "<li>Chaque dossier peut définir <a href=\"/fr/chapitres/vues-html#layouts\">un layout et des pages d’erreur</a> dans <code>layout.bend</code>, <code>not_found.bend</code> et <code>error.bend</code>.</li>\n" ++
-      "<li>Dès qu’une opération porte <code>x-bwf-mcp: true</code>, le routeur généré monte <code>/mcp</code> avant les routes HTTP.</li>\n" ++
+      "<li>Si l’application contient un fichier <code>mcp.bend</code>, le routeur généré monte <code>/mcp</code> avant les routes HTTP.</li>\n" ++
       "</ul>"}},
     Book.Section{"access", "Contextes d’accès", Html.Trusted{
       "<p>Déclarez le cookie dans <code>components.securitySchemes</code>. Chaque opération hérite de la règle <code>security</code> du document et peut la remplacer. Utilisez <code>[]</code> pour autoriser l’accès anonyme. BWF vérifie le contexte de <code>action</code> après la locale éventuelle.</p>\n" ++
@@ -549,7 +543,7 @@ def controllers_fr() -> Book.Chapter:
       "  do Action.Task:\n" ++
       "    value &lt;- sql \"\"\"SELECT title FROM articles WHERE slug = ${slug} LIMIT 1\"\"\"\n" ++
       "    return Gen.Article200{heading(value)}</code></pre>\n" ++
-      "<p>Importez <code>Action.bend</code> avec l’alias <code>Action</code>. BWF déduit le type de réponse de la signature et appelle <code>Action.run</code> pour le dernier bloc. Avec <code>x-bwf-error-page: true</code> sur une 404 ou une 500, <code>Accept</code> sélectionne la vue HTML locale, un objet JSON avec <code>statusCode</code> et <code>message</code>, ou du texte brut.</p>\n" ++
+      "<p>Importez <code>Action.bend</code> avec l’alias <code>Action</code>. BWF déduit le type de réponse de la signature et appelle <code>Action.run</code> pour le dernier bloc. Pour une 404 ou une 500 avec les trois formats d’erreur communs, <code>Accept</code> sélectionne la vue HTML locale, un objet JSON avec <code>statusCode</code> et <code>message</code>, ou du texte brut.</p>\n" ++
       "<p>Avec <code>LIMIT 1</code>, une ligne donne à <code>value</code> le type <code>Gen.ArticleTitle</code>. Déstructurez cette valeur pour afficher le texte. Si la requête ne renvoie aucune ligne, BWF utilise la 404 de l’opération. Si le contrat ne déclare aucune 404, BWF utilise sa 500. Un échec SQL produit toujours la 500.</p>\n" ++
       "<ul>\n" ++
       "<li><code>require_*</code> extrait la valeur de <code>Some{value}</code> et interrompt l’action sur <code>None{}</code> ou <code>Fail{_}</code>.</li>\n" ++
@@ -573,7 +567,7 @@ def controllers_fr() -> Book.Chapter:
     Book.Section{"negotiation", "Négociation HTML / JSON et fragments htmx", Html.Trusted{
       "<ul>\n" ++
       "<li><strong>Négociation HTML + JSON :</strong> si une opération déclare à la fois <code>text/html</code> et <code>application/json</code>, l’action reçoit <code>format: Accept.Representation</code> (<code>Accept.Html{}</code> ou <code>Accept.Json{}</code>) et renvoie <code>Gen.&lt;Famille&gt;Response&lt;format&gt;</code>. BWF ajoute automatiquement <code>Vary: Accept</code>.</li>\n" ++
-      "<li>Sur une opération HTML ordinaire, <code>x-bwf-htmx: true</code> ajoute <code>fragment: Bool</code> à l’action. Sur un formulaire interactif, BWF détermine si la réponse est une page, un fragment ou du JSON.</li>\n" ++
+      "<li>BWF applique le layout pour une visite directe et l’omet pour une requête htmx ciblée. Le contrôleur renvoie le même constructeur HTML dans les deux cas.</li>\n" ++
       "</ul>"}},
     Book.Section{"troubleshooting", "Dépannage", Html.Trusted{
       "<h3>Erreur de signature dans <code>routes/</code></h3>\n" ++

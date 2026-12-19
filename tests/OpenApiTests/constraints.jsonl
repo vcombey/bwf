@@ -80,7 +80,7 @@
 [0,"{\"payload\":{}}",{"payload":{}}]
 [0,"{\"payload\":{\"x\":\"a\",\"y\":\"a\"}}",{"payload":{"x":"a","y":"a"}}]
 [0,"{\"payload\":{\"x\":\"a\",\"x\":\"b\"}}",null]
-{"version": "3.1.0", "models": ["StrictDate", "StrictDateTime", "StrictTime", "StrictIpv4", "StrictEmail", "StrictUuid", "Annotation"], "schemas": {"StrictDate": {"type": "string", "format": "date", "x-bwf-validate-format": true}, "StrictDateTime": {"type": "string", "format": "date-time", "x-bwf-validate-format": true}, "StrictTime": {"type": "string", "format": "time", "x-bwf-validate-format": true}, "StrictIpv4": {"type": "string", "format": "ipv4", "x-bwf-validate-format": true}, "StrictEmail": {"type": "string", "format": "email", "x-bwf-validate-format": true}, "StrictUuid": {"type": "string", "format": "uuid", "x-bwf-validate-format": true}, "Annotation": {"type": "string", "format": "email"}}}
+{"version": "3.1.0", "models": ["StrictDate", "StrictDateTime", "StrictTime", "StrictIpv4", "StrictEmail", "StrictUuid", "Annotation"], "schemas": {"StrictDate": {"type": "string", "format": "date"}, "StrictDateTime": {"type": "string", "format": "date-time"}, "StrictTime": {"type": "string", "format": "time"}, "StrictIpv4": {"type": "string", "format": "ipv4"}, "StrictEmail": {"type": "string", "format": "email"}, "StrictUuid": {"type": "string", "format": "uuid"}, "Annotation": {"type": "string", "format": "password"}}}
 [0, "{\"payload\": \"2000-02-29\"}", {"payload": "2000-02-29"}]
 [0, "{\"payload\": \"2024-12-31\"}", {"payload": "2024-12-31"}]
 [0, "{\"payload\": \"1900-02-29\"}", null]

@@ -3,6 +3,7 @@ import ../OpenApiCode/SchemaGraph.bend as Graph
 import ../Tooling/Document.bend as Doc
 import ../Tooling/Syntax.bend as Lex
 import ../../libs/json/Json.bend as Json
+import ../../libs/http/Text.bend as Text
 
 # Route discovery and contract compilation must choose the same handler, even
 # when the body or a response is shared via a local reference.
@@ -44,18 +45,23 @@ def has_fields(+content: Json.Json, +doc: Json.Json) -> Bool:
   +record = schema(Doc.get(media,"schema"),doc)
   Bool.not(List.is_empty(&2,Sigma<&2,&2,String,_ => Json.Json>,Graph.object(Doc.get(record,"properties"))))
 
-def choose(explicit: Maybe<&2,Json.Json>, method: String, +spec: Json.Json, +doc: Json.Json) -> Bool:
-  match explicit:
-    case Some{flag}: Doc.truth(flag)
-    case None{}:
-      +responses = Doc.get(spec,"responses")
-      Lex.select(Bool,String.eq(String.to_upper(method),"POST") && Doc.exists(Doc.get(spec,"requestBody")) &&
-        Doc.exists(Doc.get(responses,"200")) && Doc.exists(Doc.get(responses,"422")) &&
-        Doc.truth(Maybe.default(&2,Json.Json,Json.field(spec,"x-bwf-htmx"),Json.Boolean{True{}})) &&
-        Doc.truth(Maybe.default(&2,Json.Json,Json.field(spec,"x-bwf-form-errors"),Json.Boolean{True{}})),_ =>
-        has_fields(Doc.get(resolved(Doc.get(spec,"requestBody"),doc),"content"),doc) &&
-          feedback(resolved(Doc.get(responses,"200"),doc),doc,False{}) && feedback(resolved(Doc.get(responses,"422"),doc),doc,True{}),
-        _ => False{})
+def same_media(+ok: Json.Json, +invalid: Json.Json, +media: String) -> Bool:
+  +present = Doc.exists(Doc.get(Doc.get(invalid,"content"),media))
+  Text.choose(Bool,Doc.exists(Doc.get(Doc.get(ok,"content"),media)),present,Bool.not(present))
 
-def enabled(method: String, +spec: Json.Json, +doc: Json.Json) -> Bool:
-  choose(Json.field(spec,"x-bwf-live-validation"),method,spec,doc)
+def compatible(method: String, +spec: Json.Json, +doc: Json.Json) -> Bool:
+  +responses = Doc.get(spec,"responses")
+  Lex.select(Bool,String.eq(String.to_upper(method),"POST") && Doc.exists(Doc.get(spec,"requestBody")) &&
+    Doc.exists(Doc.get(responses,"200")) && Doc.exists(Doc.get(responses,"422")),_ =>
+    +ok = resolved(Doc.get(responses,"200"),doc)
+    +invalid = resolved(Doc.get(responses,"422"),doc)
+    has_fields(Doc.get(resolved(Doc.get(spec,"requestBody"),doc),"content"),doc) &&
+      feedback(ok,doc,False{}) && feedback(invalid,doc,True{}) &&
+      same_media(ok,invalid,"text/html") && same_media(ok,invalid,"application/json"),
+    _ => False{})
+
+# Standalone contract imports and missing controllers (bwf sync) have no
+# signature yet. Existing HTML actions need an actual typed form view.
+def enabled(+name: String, +dispatch: Json.Json, pages: List<&2, Json.Json>) -> Bool:
+  Bool.not(Doc.exists(Doc.get(dispatch,"views"))) ||
+    Doc.contains(Doc.items(Doc.get(dispatch,"views")),name) || Doc.contains(pages,name)

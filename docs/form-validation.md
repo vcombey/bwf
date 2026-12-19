@@ -2,7 +2,13 @@
 
 ## Contrat
 
-BWF reconnaît un POST dont les réponses 200 et 422 déclarent les mêmes formats de validation, sans en-têtes de réponse personnalisés. Le corps peut être URL-encodé ou JSON. Si les deux sont proposés, ils partagent le schéma. Aucune extension supplémentaire n’est nécessaire. Un POST ordinaire présentant ces mêmes caractéristiques peut conserver son action avec `x-bwf-live-validation: false`.
+BWF vérifie à la compilation que le POST accepte un corps avec des champs et que ses réponses 200 et 422 déclarent les mêmes formats de validation, sans en-têtes de réponse personnalisés. Le corps peut être URL-encodé ou JSON. Si les deux sont proposés, ils partagent le schéma.
+
+- Pour le HTML, une vue typée relie le POST à son rendu. Par exemple, le GET de l’éditeur reçoit un paramètre `Gen.CreateArticleView<Draft.BusinessError>` pour `POST /articles`. Une fonction de rendu HTML typée dans le module POST convient aussi. Sans cette vue, un contrôleur HTML existant garde le traitement ordinaire, même avec 200 et 422.
+- Pour une réponse de validation exclusivement JSON, BWF reconnaît le schéma de résultat sans exiger de vue HTML.
+- Lors de la création d’un contrôleur manquant, `bwf sync` propose un rendu HTML si le contrat le permet et si aucune page ne présente encore le formulaire.
+
+Pour un formulaire URL-encodé ordinaire, `input: Gen.Registration` reçoit les données valides. BWF renvoie 422 si le décodage échoue. Pour traiter vous-même les erreurs, déclarez `input: Form.Submission<Gen.Registration>` et traitez `Form.Accepted` et `Form.Rejected`. Une requête `BWF-Validate` sur une opération ordinaire est refusée avant l’appel à l’action.
 
 `Content-Type` décrit les données envoyées. `Accept` choisit le rendu parmi les formats déclarés. Journal offre `text/html` et `application/json`. Dans une opération avec session, un client JSON transmet aussi le cookie et `X-CSRF-Token`.
 
@@ -58,7 +64,7 @@ Dans [le contrat de Journal](../examples/canonical/openapi.yaml), `NewPassword` 
 - `Gen.RegistrationField` identifie le champ d’une erreur. Dans la vue, `Form.Broken{problème}` indique un rejet au décodage et `Form.Denied{erreur}` un refus métier. `Account.BusinessError(champ)` donne les refus possibles pour chaque champ. Pour le mot de passe, ce type vaut `Empty`.
 - `Gen.assemble_Register` construit `Gen.Registration` à partir des champs déjà vérifiés si tous sont valides. Une vérification partielle ne peut pas déclencher l’action, même si toutes les données sont présentes.
 
-BSX déduit `required` pour une chaîne obligatoire de longueur minimale positive. Pour les entrées texte, il rend les bornes en points de code avec `pattern` et laisse assez d’unités UTF-16 dans `maxlength` pour les caractères supplémentaires. Journal garde `type="email"` pour le navigateur. Côté serveur, son contrôle historique de présence du caractère `@` est déclaré par `pattern: '@'`. Le format OpenAPI `email` seul reste une annotation.
+BSX déduit `required` pour une chaîne obligatoire de longueur minimale positive. Pour les entrées texte, il rend les bornes en points de code avec `pattern` et laisse assez d’unités UTF-16 dans `maxlength` pour les caractères supplémentaires. Journal garde `type="email"` pour le navigateur. BWF valide automatiquement les champs `format: email`. Pour les formulaires de Journal, la valeur typée est vérifiée après suppression des espaces en début et en fin de saisie. En cas d’erreur, la vue peut réafficher le texte original.
 
 ## Ce que l’application écrit
 
@@ -150,4 +156,4 @@ BSX ajoute `hx-params="username,email"`. La protection CSRF utilise l’en-tête
 
 La vue choisit le déclencheur et la cible HTMX. BSX vérifie la destination et les noms fournis dans l’en-tête et déduit la liste des données à transmettre. Les erreurs sont traduites au rendu. Une réponse arrivée après une nouvelle saisie ne doit pas remplacer l’état récent du champ ou de son groupe. Une correction doit pouvoir effacer l’erreur précédente. Un rejet final conserve les modifications locales et ne renvoie jamais le mot de passe dans le HTML.
 
-Vérifier sur Journal les requêtes directes avec et sans en-tête, le refus CSRF, la validation partielle suivie d’une soumission, les erreurs simultanées, l’absence d’écriture lors de `*`, les pages et fragments 422 et la redirection de succès. Vérifier aussi que les formulaires hors de ce cas et les opérations avec `x-bwf-live-validation: false` gardent leur signature habituelle.
+Vérifier sur Journal les requêtes directes avec et sans en-tête, le refus CSRF, la validation partielle suivie d’une soumission, les erreurs simultanées, l’absence d’écriture lors de `*`, les pages et fragments 422 et la redirection de succès. Vérifier aussi qu’un POST ordinaire garde sa signature et ne déclenche aucune écriture si le client demande une prévalidation.

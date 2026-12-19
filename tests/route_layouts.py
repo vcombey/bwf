@@ -3,6 +3,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from subprocess import run
 import os
+import re
 
 ROOT = Path(__file__).resolve().parents[1]
 BWF = ROOT / "scripts/bwf"
@@ -42,7 +43,6 @@ def error() -> Html.Html:
               schema: {type: string}
         '500':
           description: Query failed
-          x-bwf-error-page: true
           content:
             text/plain:
               schema: {type: string}
@@ -51,7 +51,7 @@ def error() -> Html.Html:
             application/json:
               schema:
                 type: object
-                required: [statusCode, message]
+                required: [message, statusCode]
                 properties:
                   statusCode: {type: integer}
                   message: {type: string}
@@ -244,6 +244,9 @@ def main() -> IO(Unit):
     get("/failure", "text/html")
     get("/failure", "application/json")
     get("/failure", "text/plain")
+    partial : Http.Response <- App.app(Controller.Config{"", "/", False{}},
+      Http.Request{"GET", "/admin/A%20B", [], [Text.Field{"hx-request", "true"}, Text.Field{"hx-target", "member"}], ""})
+    show(partial)
 """)
     run([BWF, "sync"], cwd=app, env=env, check=True)
     target = os.getenv("BWF_TEST_TARGET", "js")
@@ -259,8 +262,12 @@ def main() -> IO(Unit):
         return run(command, cwd=app, env=env, text=True, stdout=-1, check=True)
 
     result = probe()
+    types = (app / "Gen/Types.bend").read_text()
+    assert "Member200{" in types and not re.search(r"\bMember[0-9]{3}Fragment\b", types)
     lines = [line for line in result.stdout.splitlines() if line.startswith(("200 ", "404 ", "500 "))]
-    home, page, gone, login, fail, missing, global404, json, mixed, api, legacy, team, html500, json500, plain500 = lines
+    home, page, gone, login, fail, missing, global404, json, mixed, api, legacy, team, html500, json500, plain500, partial = lines
+    assert partial.startswith("200 ") and "Page" in partial, partial
+    assert all(marker not in partial for marker in ("<title>", "Shared navigation", "Admin", "data-bwf-layout")), partial
     assert html500.startswith("500 ") and "Parent failure" in html500 and "Shared navigation" in html500, html500
     assert json500 == '500 {"statusCode":500,"message":"Request failed"}', json500
     assert plain500 == "500 Request failed", plain500
@@ -302,7 +309,7 @@ def layout(body: Html.Html) -> Action.Task<ErrorPage.Error, Html.Html>:
     original = spec.read_text()
     spec.write_text(original.replace("statusCode: {type: integer}", "statusCode: {type: string}"))
     invalid = run([BWF, "check"], cwd=app, env=env, capture_output=True, text=True)
-    assert invalid.returncode and "x-bwf-error-page" in invalid.stderr + invalid.stdout
+    assert invalid.returncode and "statusCode (integer) and message (string)" in invalid.stderr + invalid.stdout
     spec.write_text(original)
     (admin / "layout.bend").write_text(IMPORTS + """
 import bend-web-framework@0.1.2.0/Controller.bend as Controller

@@ -64,7 +64,7 @@ def body(+media: String, +code: String, typ: String, encoder: String) -> Body:
     case "redirect": Body{"target: Contract.Redirect<Destination>", "v", "Contract.redirect(~Destination, ~location, v)"}
     case "": Body{"", "", "Contract.empty(" ++ code ++ ")"}
     case "text/html":
-      +render : String = "Controller.render(body)"
+      +render : String = "Text.choose(Html.Html -> Controller.Response, partial, Controller.render_fragment, Controller.render)(body)"
       Body{"body: Html.Html","body", Text.choose(String,String.eq(code,"200"),render,"Controller.WithStatus{" ++ code ++ ", " ++ render ++ "}")}
     case "text/plain": Body{"text: String","v","Controller.text(" ++ code ++ ", v)"}
     case _:
@@ -108,16 +108,8 @@ def permitted(+payload: Body, +tag: String, +status: String, +headers: String, +
   Lex.select(Json.Json, String.is_empty(only), _ => variant(payload,tag,status,headers,redirect),
     _ => guarded(payload,tag,status,headers,redirect,only))
 
-def html_variants(only: String, enabled: Bool, tag: String, status: String, headers: String, +code: String, page: Json.Json) -> List<&2, Json.Json>:
-  match enabled:
-    case False{}: [page]
-    case True{}:
-      render : String = Text.choose(String, String.eq(code,"200"), "Controller.render_fragment(body)",
-        "Controller.WithStatus{" ++ code ++ ", Controller.render_fragment(body)}")
-      [permitted(Body{"body: Html.Html","body",render},tag ++ "Fragment",status,headers,False{},only), page]
-
-def negotiated_variant(tag: String, status: String, headers: String, +code: String, +typ: String, encoder: String, +fragment: Bool) -> Json.Json:
-  render = Text.choose(String,fragment,"Contract.fragment_at","Contract.html_at")
+def negotiated_variant(tag: String, status: String, headers: String, +code: String, +typ: String, encoder: String) -> Json.Json:
+  render : String = "Text.choose(U32 -> Html.Html -> Controller.Response, partial, Contract.fragment_at, Contract.html_at)"
   expr = "Contract.negotiated(~Html.Html, ~" ++ typ ++ ", representation, " ++ code ++ ", body, " ++ render ++ ", " ++ encoder ++ ")"
   field = "body: Contract.NegotiatedBody(representation, Html.Html, " ++ typ ++ ")"
   Json.Arr{List.append(&2,Json.Json,Doc.items(variant(Body{field,"body",expr},tag,status,headers,False{})),[Json.Boolean{True{}}, Json.Str{code}, Json.Str{""}])}
@@ -149,17 +141,16 @@ def error_page(+tag: String, +code: String, header: String, +media: String, +typ
   item = variant(payload, tag ++ "Page", "", header, False{})
   Text.choose(List<&2, Json.Json>, (mixed || String.eq(media, "text/html")) && (String.eq(code, "404") || String.eq(code, "500")), item <> rows, rows)
 
-def response_variants(+only: String, +tag: String, +sn: String, +hn: String, +code: String, +media: String, +typ: String, +encoder: String, htmx: Bool) -> List<&2, Json.Json>:
+def response_variants(+only: String, +tag: String, +sn: String, +hn: String, +code: String, +media: String, +typ: String, +encoder: String) -> List<&2, Json.Json>:
   match media:
     case "html-json":
-      +page = negotiated_variant(tag,sn,hn,code,typ,encoder,False{})
-      variants = Lex.select(List<&2, Json.Json>,htmx,_ => [negotiated_variant(tag ++ "Fragment",sn,hn,code,typ,encoder,True{}),page],_ => [page])
-      error_page(tag,code,hn,"html-json",typ,encoder,variants)
+      page = negotiated_variant(tag,sn,hn,code,typ,encoder)
+      error_page(tag,code,hn,"html-json",typ,encoder,[page])
     case +other:
       page = default_error(tag,code,other,hn,permitted(body(other,code,typ,encoder),tag,sn,hn,String.eq(other,"redirect"),only))
-      error_page(tag, code, hn, other, typ, encoder, html_variants(only,htmx && String.eq(other,"text/html"),tag,sn,hn,code,page))
+      error_page(tag, code, hn, other, typ, encoder, [page])
 
-def output(only: String, +tag: String, +key: String, codes: List<&2, String>, +headers: List<&2, P.Parameter>, +media: String, typ: String, encoder: String, htmx: Bool) -> Json.Json:
+def output(only: String, +tag: String, +key: String, codes: List<&2, String>, +headers: List<&2, P.Parameter>, +media: String, typ: String, encoder: String) -> Json.Json:
   +dynamic = String.eq(key,"default") || String.ends_with(key,"XX")
   +has_headers = Bool.not(List.is_empty(&2, P.Parameter, headers))
   +sn = Text.choose(String,dynamic,tag ++ "Status","")
@@ -167,12 +158,12 @@ def output(only: String, +tag: String, +key: String, codes: List<&2, String>, +h
   +code = Text.choose(String,dynamic,"http_" ++ sn ++ "(status)",key)
   Json.Arr{[Lex.select(Json.Json,dynamic,_ => status(sn,key,codes),_ => Json.Null{}),
     Lex.select(Json.Json,has_headers,_ => header_body(header_calls(headers,0n,"response"),hn,P.fields(headers)),_ => Json.Null{}),
-    Json.Arr{response_variants(only,tag,sn,hn,code,media,typ,encoder,htmx)}]}
+    Json.Arr{response_variants(only,tag,sn,hn,code,media,typ,encoder)}]}
 
 def build(args: List<&2, Json.Json>) -> Result<&2, &2, String, Json.Json>:
   match args:
-    case Json.Str{tag} <> Json.Str{key} <> Json.Arr{codes} <> Json.Arr{params} <> Json.Boolean{htmx} <> Json.Str{media} <> Json.Str{typ} <> Json.Str{encoder} <> extra:
+    case Json.Str{tag} <> Json.Str{key} <> Json.Arr{codes} <> Json.Arr{params} <> Json.Str{media} <> Json.Str{typ} <> Json.Str{encoder} <> extra:
       do Result<&2, &2, String, Json.Json>:
         headers : List<&2, P.Parameter> <- P.all(params)
-        return output(Doc.text(Maybe.default(&2, Json.Json, List.head(&2,Json.Json,extra), Json.Null{})),tag,key,Doc.strings(codes),headers,media,typ,encoder,htmx)
+        return output(Doc.text(Maybe.default(&2, Json.Json, List.head(&2,Json.Json,extra), Json.Null{})),tag,key,Doc.strings(codes),headers,media,typ,encoder)
     case _: Fail{"Invalid response descriptor"}

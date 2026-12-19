@@ -39,6 +39,9 @@ def allowed(header: String) -> Bool:
   Nat.is_eq(List.length(&2, String, trimmed), 3n) && List.contains(~String, ~String.eq, trimmed, "GET") &&
     List.contains(~String, ~String.eq, trimmed, "HEAD") && List.contains(~String, ~String.eq, trimmed, "POST")
 
+def vary_htmx(headers: String) -> String:
+  headers ++ ", HX-Request, HX-History-Restore-Request, HX-Boosted, HX-Target"
+
 def error_pages(+guest: C.Client) -> IO(Unit):
   do IO<Unit>:
     +missing : C.Reply <- C.get(guest, "/does-not-exist", "404")
@@ -53,7 +56,7 @@ def error_pages(+guest: C.Client) -> IO(Unit):
     +failure : C.Reply <- C.get(guest, "/login", "500")
     +page : String = C.body(failure)
     Probe.expect(String.contains(page, "<title>Journal unavailable</title>") &&
-      Bool.not(String.contains(page, "Main navigation")) && String.eq(C.header(failure, "vary"), "Accept-Language, Accept"), "Expected the standalone Journal 500 view")
+      Bool.not(String.contains(page, "Main navigation")) && String.eq(C.header(failure, "vary"), vary_htmx("Accept-Language, Accept")), "Expected the standalone Journal 500 view")
 
 def offline(+guest: C.Client) -> IO(Unit):
   do IO<Unit>:
@@ -183,15 +186,15 @@ def uuid_parts(parts: List<&2, String>) -> Bool:
 def negotiation(+client: C.Client, +article: String) -> IO(Unit):
   do IO<Unit>:
     +html : C.Reply <- C.request_with_headers(client, "GET", article, [], ["Accept: */*"], "200")
-    Probe.expect(String.eq(C.header(html, "vary"), "Accept-Language, Accept") && String.starts_with(C.header(html, "content-type"), "text/html"),
+    Probe.expect(String.eq(C.header(html, "vary"), vary_htmx("Accept-Language, Accept")) && String.starts_with(C.header(html, "content-type"), "text/html"),
       "Expected negotiated localized HTML to vary on Accept-Language and Accept")
     +french : C.Reply <- C.request_with_headers(client, "GET", article, [], ["Accept-Language: en;q=0.3, fr-CA;q=0.8"], "200")
     C.contains(C.body(french), "lang=\"fr\"", True{})
     C.contains(C.body(french), "Navigation principale", True{})
     C.contains(C.body(french), "Écrire", True{})
     +json : C.Reply <- C.request_with_headers(client, "GET", article, [], ["Accept: text/html;q=0.4, application/json"], "200")
-    Probe.expect(String.eq(C.header(json, "vary"), "Accept") && String.starts_with(C.header(json, "content-type"), "application/json"),
-      "Expected JSON with Vary: Accept")
+    Probe.expect(String.eq(C.header(json, "vary"), vary_htmx("Accept")) && String.starts_with(C.header(json, "content-type"), "application/json"),
+      "Unexpected Vary or content type for JSON")
     C.contains(C.body(json), "\"favoritesCount\":0", True{})
     C.contains(C.body(json), "\"tagList\":[\"bend\",\"postgres\"]", True{})
     C.contains(C.body(json), "<!doctype html>", False{})
@@ -370,6 +373,8 @@ def social(+alice: C.Client, +bob: C.Client, +article: String, +username: String
     C.contains(C.body(missing), "<title>Page not found · Journal</title>", True{})
     _ : C.Reply <- C.delete(bob, article ++ "-missing/favorite", "404")
     +csrf : String <- C.saved(bob, "csrf")
+    _ : C.Reply <- C.request_with_headers(bob, "POST", article ++ "/favorite", ["_csrf=" ++ csrf], ["BWF-Validate: *"], "400")
+    has(bob, favorites, article, False{})
     _ : C.Reply <- C.post(bob, article ++ "/favorite", [], "204")
     _ : C.Reply <- C.request_with_headers(bob, "POST", article ++ "/favorite", ["_csrf=" ++ csrf], ["HX-Request: true"], "204")
     has(bob, article, "Remove favorite", True{})
@@ -506,6 +511,21 @@ def settings(+alice: C.Client, +username: String, +email: String, +article: Stri
       String.contains(first, "/?tag=" ++ tag ++ "&amp;page=1"), "Unexpected first page")
     +second : String <- C.page(alice, "/?tag=" ++ tag ++ "&page=1")
     Probe.expect(Nat.is_eq(occurrences(second, "<article "), 1n) && String.contains(second, oldest), "Unexpected second page")
+    C.contains(first, "hx-get=\"/feed?tag=" ++ tag ++ "&amp;page=1\"", True{})
+    C.contains(first, "hx-push-url=\"/?tag=" ++ tag ++ "&amp;page=1\"", True{})
+    C.contains(second, "<html", True{})
+    +headers : List<&2, String> = ["HX-Request: true", "HX-Target: article-feed"]
+    +feed : C.Reply <- C.request_with_headers(alice, "GET", "/feed?tag=" ++ tag ++ "&page=1", [], headers, "200")
+    C.contains(C.body(feed), "<html", False{})
+    C.contains(C.body(feed), "id=\"article-feed\"", True{})
+    C.contains(C.body(feed), oldest, True{})
+    +posts : C.Reply <- C.request_with_headers(alice, "GET", "/profile/" ++ new ++ "/feed?page=1", [], headers, "200")
+    C.contains(C.body(posts), oldest, True{})
+    C.contains(C.body(posts), "Writes about Bend", False{})
+    starred : C.Reply <- C.request_with_headers(alice, "GET", "/profile/" ++ new ++ "/feed?favorites=true", [], headers, "200")
+    C.contains(C.body(starred), oldest, False{})
+    _ : C.Reply <- C.get(alice, "/profile/" ++ new ++ "/feed?favorites=nope", "400")
+    _ : C.Reply <- C.get(alice, "/profile/unknown-" ++ new ++ "/feed", "404")
     remove(created, alice)
     _ : C.Reply <- C.get(alice, article, "200")
     _ : C.Reply <- C.request(alice, "DELETE", article, [], "403")

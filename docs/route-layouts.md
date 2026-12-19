@@ -32,7 +32,7 @@ Le routeur généré compose les layouts associés à la route, applique les rè
 - Un changement de racine charge un document complet. Dans une même racine, le navigateur conserve les éléments communs dont les paramètres restent identiques. Les régions AutoRefresh gardent leurs abonnements explicites.
 - Les pages d’erreur sont pures. Le rendu remonte vers un ancêtre si la session ou un paramètre nécessaire manque. Une panne de layout interrompt la tâche et déclenche une 500 sans relancer le layout fautif.
 - Une lecture SQL directe dans une tâche utilise la réponse d’échec du contrat de l’action ou l’erreur interne du layout. Les aides explicites restent utilisables pour personnaliser les erreurs.
-- Pour les réponses 404 et 500 déclarées avec `x-bwf-error-page: true`, BWF vérifie le schéma des trois représentations et négocie le format de l’erreur indépendamment du succès. Le HTML cherche la vue locale, JSON reçoit `statusCode` et `message` et le texte reçoit le message public.
+- Pour les réponses 404 et 500 sans en-têtes personnalisés qui déclarent les trois formats d’erreur communs, BWF vérifie le schéma des trois représentations et négocie le format de l’erreur indépendamment du succès. Le HTML cherche la vue locale, JSON reçoit `statusCode` et `message` et le texte reçoit le message public.
 - La forme `Action.Task<Gen.ExampleResponse>` et son bloc final `do Action.Task:` déduisent les deux types de la tâche et son exécution. Une redirection `return redirect(url("/"))` utilise une destination GET typée du contrat.
 
 ## Vérifications

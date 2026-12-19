@@ -4,6 +4,8 @@ import bend-web-framework@0.1.2.0/Html.bend as Html
 import bend-web-framework@0.1.2.0/Server.bend as Server
 import bend-web-framework@0.1.2.0/Controller.bend as Controller
 import bend-web-framework@0.1.2.0/Router.bend as Router
+import bend-web-framework@0.1.2.0/ErrorPage.bend as ErrorPage
+import bend-web-framework@0.1.2.0/Text.bend as Text
 import ./Guide.openapi.yaml as Api
 import ./View.bend as View
 import ./HtmxDemo.bend as HtmxDemo
@@ -15,14 +17,9 @@ def index(config: Controller.Config) -> IO(Api.IndexResponse):
   do IO<Api.IndexResponse>:
     return Api.Index200{Landing.page(HtmxDemo.search(Api.BrowseQuery{None{}, None{}}))}
 
-def browse(config: Controller.Config, fragment: Bool, query: Api.BrowseQuery) -> IO(Api.BrowseResponse):
-  match fragment:
-    case True{}:
-      do IO<Api.BrowseResponse>:
-        return Api.Browse200Fragment{HtmxDemo.fragment(HtmxDemo.search(query))}
-    case False{}:
-      do IO<Api.BrowseResponse>:
-        return Api.Browse200{Landing.page(HtmxDemo.search(query))}
+def browse(config: Controller.Config, query: Api.BrowseQuery) -> IO(Api.BrowseResponse):
+  do IO<Api.BrowseResponse>:
+    return Api.Browse200{HtmxDemo.demo(HtmxDemo.search(query))}
 
 def guide(config: Controller.Config) -> IO(Api.GuideResponse):
   do IO<Api.GuideResponse>:
@@ -90,8 +87,10 @@ def handler(op: Api.Operation) -> Api.Handler(op):
     case Api.OnChapterFr{}: chapter_fr
     case Api.OnSearchFr{}: search_fr
 
-def app(request: Http.Request) -> IO(Http.Response):
-  Router.dispatch(~default_layout, Api.mount(~handler), Controller.Config{"", "/", False{}}, request)
+def app(wire: Http.Request) -> IO(Http.Response):
+  +request = wire
+  layout = Text.choose(Html.Html -> Html.Html, String.eq(Http.request_path(request), url("/browse")), Landing.document, default_layout)
+  Router.dispatch_with_layout(layout, ErrorPage.defaults(), Api.mount(~handler), Controller.Config{"", "/", False{}}, request)
 
 def main() -> IO(Unit):
   Server.serve(~app, "127.0.0.1", 18089)

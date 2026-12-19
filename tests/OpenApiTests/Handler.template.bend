@@ -1,5 +1,6 @@
 import Base
 import ./service.json as Api
+import bend-web-framework@0.1.2.0/Accept.bend as Accept
 import bend-web-framework@0.1.2.0/Controller.bend as Controller
 import bend-web-framework@0.1.2.0/Contract.bend as Contract
 import bend-web-framework@0.1.2.0/Http.bend as Http
@@ -9,9 +10,13 @@ def view(config: Controller.Config) -> IO(Api.ViewResponse):
   do IO<Api.ViewResponse>:
     return Api.View200{"ready"}
 
-def store(config: Controller.Config, record: Api.Message) -> IO(Api.StoreResponse):
-  do IO<Api.StoreResponse>:
-    return Api.Store201{record}
+def stored(format: Accept.Representation, record: Api.Message) -> Api.StoreResponse<format>:
+  match format:
+    case Accept.Json{}: Api.Store201{record, Unit{}}
+    case Accept.Html{}: Api.Store303{Contract.To{url("/")}, Unit{}}
+
+def store(config: Controller.Config, format: Accept.Representation, record: Api.Message) -> IO(Api.StoreResponse<format>):
+  IO.pure(Api.StoreResponse<format>, stored(format, record))
 
 def dispatch(op: Api.Operation) -> Api.Handler(op):
   match op:

@@ -49,17 +49,20 @@ def action_helpers(+family: String, +reply: String, indexed: Bool, +rows: List<&
 
 def families(xs: Doc.Fields) -> List<&2,Json.Json>:
   match xs:
-    case (+key,Json.Arr{+rows}) <> tail:
+    case (+key,Json.Arr{Json.Boolean{+html} <> +rows}) <> tail:
       +name = key ++ "Response"
       +negotiated = Responses.indexed(rows)
       index = Text.choose(String, negotiated, "<-representation: Contract.Representation> is " ++ Text.choose(String, Responses.negotiated(rows), "Type", "Data") ++ ":\n", " is Data:\n")
-      +html = String.contains(String.join(declarations(rows,0n),""), "Html.Html")
       +skip = key ++ "Unchanged"
       typ = "type " ++ name ++ index ++ String.join(declarations(rows,0n),"\n") ++ Text.choose(String, html, "\n  " ++ skip ++ "{}", "")
       media = Text.choose(String, negotiated, "representation: Contract.Representation, ", "")
       +reply = name ++ Text.choose(String, negotiated, "<representation>", "")
-      fn = "def render_" ++ name ++ "(" ++ media ++ "response: " ++ reply ++ ") -> IO(Controller.Response):\n  match response:\n" ++ String.join(declarations(rows,1n),"\n") ++
-        Text.choose(String, html, "\n    case " ++ skip ++ "{}: do IO<Controller.Response>: return Controller.unchanged()", "")
+      +signature = media ++ "response: " ++ reply ++ ") -> IO(Controller.Response):\n"
+      +args = Text.choose(String,negotiated,"representation, response","response")
+      fn = Text.choose(String, html, "def render_requested_" ++ name ++ "(partial: Bool, ", "def render_" ++ name ++ "(") ++ signature ++
+        "  match response:\n" ++ String.join(declarations(rows,1n),"\n") ++
+        Text.choose(String, html, "\n    case " ++ skip ++ "{}: do IO<Controller.Response>: return Controller.unchanged()" ++
+          "\n\ndef render_" ++ name ++ "(" ++ signature ++ "  render_requested_" ++ name ++ "(False{}, " ++ args ++ ")", "")
       Json.Str{typ} <> Json.Str{fn ++ action_helpers(key, reply, negotiated, rows)} <> families(tail)
     case _: []
 

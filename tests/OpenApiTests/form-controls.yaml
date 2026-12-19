@@ -4,7 +4,6 @@ paths:
   /edit:
     post:
       operationId: edit
-      x-bwf-form-errors: true
       requestBody:
         required: true
         content:

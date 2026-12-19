@@ -50,15 +50,14 @@ def captures(parameters: List<&2, Params.Parameter>, +index: Nat, +signature: Bo
       Text.choose(String, signature, Params.type_for(kind, required, repeated), "v" ++ Nat.show(index)) <>
         captures(rest, Nat.add(index, 1n), signature)
 
-def args(+signature: Bool, +policy: Access.Mode, path: List<&2, Params.Parameter>, htmx: Bool, negotiated: Bool, query: Bool, headers: Bool,
+def args(+signature: Bool, +policy: Access.Mode, path: List<&2, Params.Parameter>, negotiated: Bool, query: Bool, headers: Bool,
          entity: Body, +name: String) -> List<&2, String>:
   ctx = Text.choose(String, signature, Access.context(policy), context_arg(policy))
   format = argument(negotiated, Text.choose(String, signature, "@representation:Contract.Representation", "representation"))
-  fragment = argument(htmx, Text.choose(String, signature, "Bool", "fragment"))
   q = argument(query, Text.choose(String, signature, name ++ "Query", "query"))
   h = argument(headers, Text.choose(String, signature, name ++ "RequestHeaders", "headers"))
   +b = body_arg(entity, signature)
-  ctx <> List.concat(&2, String, [format, fragment, captures(path, 0n, signature), q, h, argument(Bool.not(String.is_empty(b)), b)])
+  ctx <> List.concat(&2, String, [format, captures(path, 0n, signature), q, h, argument(Bool.not(String.is_empty(b)), b)])
 
 def decoded(kind: String, expression: String, error: String, label: String, inner: String) -> String:
   "Contract.decoded(~" ++ kind ++ ", " ++ expression ++ ", " ++ error ++ ", " ++ label ++ " => " ++ inner ++ ")"
@@ -108,8 +107,8 @@ def authorize(entity: Body, policy: Access.Mode, mutating: Bool, inner: String) 
 def decode_part(enabled: Bool, +kind: String, source: String, label: String, +inner: String) -> String:
   Text.choose(String, enabled, decoded(kind, "decode_" ++ kind ++ "(" ++ source ++ ")", "400", label, inner), inner)
 
-def wrap_response(htmx: Bool, negotiated: Bool, response: String) -> String:
-  match htmx negotiated:
+def wrap_response(html: Bool, negotiated: Bool, response: String) -> String:
+  match html negotiated:
     case True{} True{}:
       "Contract.with_representation(wire, +representation => Contract.negotiated_htmx(representation, wire, fragment => " ++ response ++ "))"
     case False{} True{}: "Contract.with_representation(wire, +representation => " ++ response ++ ")"
@@ -125,33 +124,35 @@ def live_name(entity: Body) -> String:
     case _: ""
 
 def adapter(+method: String, +symbol: String, +reply: String, +policy: Access.Mode, +entity: Body, +path: List<&2, Params.Parameter>,
-            +htmx: Bool, +indexed: Bool, +negotiated: Bool, +query: Bool, +headers: Bool, +options: Json.Json, +fields: List<&2,Params.Parameter>, closed: Bool) -> Adapter:
+            +html: Bool, +indexed: Bool, +negotiated: Bool, +query: Bool, +headers: Bool, +options: Json.Json, +fields: List<&2,Params.Parameter>, closed: Bool) -> Adapter:
   +live = Doc.exists(Doc.get(options,"live"))
   +name = Routes.uppercase_first(symbol)
   +has_path = Bool.not(List.is_empty(&2, Params.Parameter, path))
   +path_type = Text.choose(String, has_path, name ++ "Path", "Unit")
   +response_type = reply ++ Text.choose(String, indexed, "<representation>", "")
-  +kinds = args(True{}, policy, path, htmx, negotiated, query, headers, entity, name)
-  +vars = args(False{}, policy, path, htmx, negotiated, query, headers, entity, name)
+  +kinds = args(True{}, policy, path, negotiated, query, headers, entity, name)
+  +vars = args(False{}, policy, path, negotiated, query, headers, entity, name)
   +parameters = String.join(kinds, " -> ")
   +arguments = String.join(vars, ", ")
   +model = live_name(entity)
-  +extra = List.drop(&2,String,args(True{},policy,path,False{},False{},query,headers,NoBody{},name),1n)
-  +pass = String.join(List.drop(&2,String,args(False{},policy,path,False{},False{},query,headers,NoBody{},name),1n),", ")
+  +extra = List.drop(&2,String,args(True{},policy,path,False{},query,headers,NoBody{},name),1n)
+  +pass = String.join(List.drop(&2,String,args(False{},policy,path,False{},query,headers,NoBody{},name),1n),", ")
   +signature = Text.choose(String,live,name ++ "FormHandler",parameters ++ " -> IO(" ++ response_type ++ ")")
   +live_type = String.join(List.append(&2,String,extra,[Live.signature(name,model,Access.context(policy),reply,indexed)])," -> ")
   +decl = Text.choose(String,live,"def " ++ name ++ "FormHandler() -> Type:\n  " ++ live_type ++ "\n\n" ++ Live.controller(name,model,Access.context(policy),reply,extra,indexed),"")
-  encode = Text.choose(String, indexed, "result => render_" ++ reply ++ "(representation, result)", "render_" ++ reply)
+  encode = Live.encoder(reply, indexed, html, "representation")
   call = "wrap(" ++ page_context(policy) ++ ", wire, Contract.finish(" ++ response_type ++ ", handler(" ++ arguments ++ "), " ++ encode ++ "))"
   +mutating = mutation(method)
   with_headers = decode_part(headers, name ++ "RequestHeaders", "Http.request_headers(wire)", "headers",
-    Text.choose(String, live, Live.invoke(name,model,Access.context(policy),reply,fields,closed,pass,options,page_context(policy),indexed),
+    Text.choose(String, live, Live.invoke(name,model,Access.context(policy),reply,fields,closed,pass,options,page_context(policy),indexed,html),
       authorize(entity, policy, mutating, decode_body(entity, call))))
-  +response = decode_part(query, name ++ "Query", "Http.request_query(wire)", "query", with_headers)
+  +decoded_request = decode_part(query, name ++ "Query", "Http.request_query(wire)", "query", with_headers)
+  +response = Text.choose(String, live, decoded_request,
+    "without_preview(Http.header(wire, \"bwf-validate\"), _ => " ++ decoded_request ++ ")")
   +run_args = "handler: " ++ signature ++ ", config: Controller.Config, path: " ++ path_type ++ ", request: Http.Request) -> IO(Controller.Response):\n"
   code = decl ++ "def page_run_" ++ symbol ++ "(wrap: " ++ wrapper() ++ ", " ++ run_args ++ Text.choose(String, has_path,
       "  " ++ path_type ++ "{" ++ String.join(captures(path, 0n, False{}), ", ") ++ "} = path\n", "") ++ "  +config = config\n  +wire = request\n  "
-    ++ Text.choose(String,live,response,wrap_response(htmx, negotiated, Text.choose(String, mutating && Bool.not(htmx),
+    ++ Text.choose(String,live,response,wrap_response(html, negotiated, Text.choose(String, mutating && Bool.not(html),
       "Contract.htmx_response(Contract.fragment_requested(wire), " ++ response ++ ")", response))) ++
     "\n\ndef run_" ++ symbol ++ "(" ++ run_args ++ "  page_run_" ++ symbol ++ "(pass_page, handler, config, path, request)"
   +tag = "On" ++ name ++ "{}"

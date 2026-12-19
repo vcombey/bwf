@@ -32,7 +32,7 @@ def search_trigger() -> String:
 def search_form(term: String) -> Html.Html:
   +action = url("/browse") ++ "#htmx"
   <form class="htmx-search" method="get" action={action} hx-get={action}
-    hx-trigger={search_trigger()} hx-target="#htmx-results"
+    hx-trigger={search_trigger()} hx-target="#htmx-results" hx-select="#htmx-results" hx-select-oob="#htmx-guide-count"
     hx-swap="outerHTML show:none" hx-push-url="true" hx-indicator="#htmx-loading">
     <div class="htmx-search-label">
       <label for="htmx-query">Search the guide</label>
@@ -43,7 +43,7 @@ def search_form(term: String) -> Html.Html:
 
 def more_trigger(href: String, fallback: Html.Html) -> Html.Html:
   <li class="htmx-more" hx-get={href} hx-trigger="intersect once root:#htmx-results"
-    hx-swap="outerHTML" hx-sync="#htmx-demo:abort">{fallback}</li>
+    hx-select="#htmx-results > ul > li" hx-swap="outerHTML" hx-sync="#htmx-demo:abort">{fallback}</li>
 
 def next_link(+term: String, number: Result<&2, &2, String, Api.BrowsePage>) -> Html.Html:
   match number:
@@ -96,15 +96,6 @@ def static_demo() -> Html.Html:
     <p class="htmx-demo-foot"><span>Scroll for more chapters ↓</span><span id="htmx-guide-count" data-search-count role="status">{count_label(List.length(&2, Html.Html, items))}</span></p>
   </div>
 
-def count_update(count: String) -> Html.Html:
-  <span id="htmx-guide-count" hx-swap-oob="innerHTML">{count}</span>
-
-def fragment(+results: Results) -> Html.Html:
-  Results{_, page, _, total, _} = results
-  match page:
-    case 1: <>{region(results)}{count_update(count_label(total))}</>
-    case _: rows(results)
-
 def initial_search_trigger() -> String:
   "load, " ++ search_trigger()
 
@@ -114,12 +105,13 @@ def htmx_example() -> Html.Html:
     "  <form method=\"get\" action=\"/browse\"\n" ++
     "    hx-get=\"/browse\"\n" ++
     "    hx-trigger=\"" ++ initial_search_trigger() ++
-    "\"\n    hx-target=\"#htmx-results\" hx-swap=\"outerHTML show:none\"\n" ++
+    "\"\n    hx-target=\"#htmx-results\" hx-select=\"#htmx-results\"\n    hx-select-oob=\"#htmx-guide-count\" hx-swap=\"outerHTML show:none\"\n" ++
     "    hx-indicator=\"#htmx-loading\">\n" ++
     "    <label>Search the guide <input name=\"q\" type=\"search\"></label>\n" ++
     "    <span id=\"htmx-loading\" class=\"htmx-indicator\">Searching…</span>\n" ++
     "  </form>\n" ++
     "  <div id=\"htmx-results\"></div>\n" ++
+    "  <span id=\"htmx-guide-count\" role=\"status\"></span>\n" ++
     "</div>\n\n"}</code><code><span class="code-comment">{"<!-- /browse returns this trigger after the last result. -->"}</span>{"\n"}{Example.nodes([more_trigger(url("/browse?{page}"), <></>)], "")}</code></pre>
 
 def react_form_code() -> String:
