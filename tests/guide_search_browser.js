@@ -22,7 +22,10 @@ async page => {
   if (!await loader.isVisible()) throw Error('Loader hidden during debounce')
   const route = await request
   if (!await loader.isVisible()) throw Error('Loader hidden during request')
+  const search = page.waitForResponse(response => response.request() === route.request())
   await route.continue()
+  const html = await (await search).text()
+  if (html.includes('<html') || !html.includes('id="htmx-results"')) throw Error('Expected the search demo without the landing page')
   await settled
   await page.locator('.htmx-empty').waitFor()
   if (await page.locator('#htmx-guide-count').innerText() !== '0 chapters') throw Error('Search count did not update')

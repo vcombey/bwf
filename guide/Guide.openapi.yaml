@@ -24,7 +24,6 @@ paths:
   /browse:
     get:
       operationId: browse
-      x-bwf-htmx: true
       parameters:
         - {name: q, in: query, schema: {type: string}}
         - {name: page, in: query, schema: {$ref: '#/components/schemas/BrowsePage'}}
