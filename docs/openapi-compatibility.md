@@ -31,6 +31,12 @@ With optional authentication, a bodyless POST, PUT, PATCH or DELETE can run anon
 
 To migrate from `x-bwf-access`, replace `signed-in` and `visitor` with the first two policies above. For `public` and `session`, remove the extension and keep the context type. Override any global authentication requirement with `security: []`. The compiler rejects the old extension, mismatched action types, and unsupported requirements, including combinations with another scheme.
 
+## HTML and HTMX
+
+Declare `text/html` under the response status. If the operation also produces JSON, BWF negotiates the representation with `Accept` first. For HTML, direct visits, history restores and boosted GETs with no explicit target receive the layout. Other HTMX requests receive the action's HTML without the layout.
+
+When migrating a controller, remove the HTMX flag from the operation and the rendering boolean from the action. Return the same HTML constructor for each status in both cases. If the browser needs just one element, use `hx-select` to extract it or give the element its own GET. [Journal's pagination](../examples/canonical/components/Feed.bend) uses a separate GET to skip the popular tags query while keeping the full page URL in browser history.
+
 ## HTTP QUERY
 
 In OpenAPI 3.2 use the `query` field on a path. In 3.0 and 3.1 put the operation under `x-oai-additionalOperations.QUERY`. Both declarations generate the same typed HTTP handler. With `x-bwf-mcp: true`, its JSON body is also available as the tool’s `arguments.body`. The Journal example exposes `searchArticles` at `QUERY /articles`. Creation still uses `POST /articles`.

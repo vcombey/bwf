@@ -335,9 +335,11 @@ The Journal loads comments for HTML.
 Bwf honors `Accept` weights and media ranges, with HTML as the default when
 there is no preference between the two. If neither representation is acceptable,
 Bwf returns `406` before running the action. It adds `Accept` to `Vary`.
-For an operation with `x-bwf-htmx: true`, Bwf passes the fragment flag after
-the format. Return the fragment constructor with the partial HTML when the
-HTML request asks for a fragment.
+BWF applies layouts to direct HTML visits, history restores and ordinary
+boosted navigation. A targeted HTMX request receives the action’s HTML
+without its layout. The controller always uses the same HTML constructor.
+In Journal, the page link points to `/?page=1` and HTMX fetches `/feed?page=1`
+to replace just the list. Only the full home page queries popular tags.
 
 Try the two representations at the same Journal URL. Replace `ARTICLE_SLUG`
 with the slug of an existing article.

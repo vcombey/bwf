@@ -111,7 +111,6 @@ def journal() -> Book.Chapter:
       "  /:\n" ++
       "    get:\n" ++
       "      operationId: home\n" ++
-      "      x-bwf-htmx: true\n" ++
       "      security: [{Session: []}, {}]\n" ++
       "      parameters:\n" ++
       "        - {$ref: '#/components/parameters/tag'}\n" ++
@@ -193,7 +192,7 @@ def journal() -> Book.Chapter:
       "<ul>\n" ++
       "<li>TypedSQL checks the columns at compile time. When it reads a row, the decoder builds <code>Gen.ArticleSlug</code> and <code>Gen.Username</code> with their proofs. An invalid value in the database fails the read before rendering.</li>\n" ++
       "<li>When <code>${viewer}</code> is <code>None{}</code> (signed-out visitor), PostgreSQL receives <code>NULL</code> and both <code>EXISTS</code> expressions cleanly evaluate to <code>false</code>.</li>\n" ++
-      "<li>For htmx pagination clicks (<code>fragment = True{}</code>), the action returns <code>Gen.Home200Fragment{Feed.list(...)}</code> and skips the popular-tags query.</li>\n" ++
+      "<li>Pagination uses <code>GET /feed</code>. Its action returns <code>Gen.Feed200</code> with the list alone. Only the home page queries popular tags.</li>\n" ++
       "</ul>\n" ++
       "<h3>Rendering cards and checked URLs in <code>components/Feed.bend</code></h3>\n" ++
       "<pre><code data-language=\"bend\">def card(article: Gen.ArticleSummary, signed_in: Bool) -&gt; Html.Html:\n" ++
@@ -339,7 +338,7 @@ def journal() -> Book.Chapter:
       "<pre><code data-language=\"bend\">def action(locale: GenMessages.Locale, context: Controller.SignedIn, +slug: Gen.ArticleSlug,\n           form: Gen.CommentView&lt;Draft.CommentBusinessError&gt;) -&gt; IO(Gen.CommentPageResponse):\n  Gen.CommentView{+field} = form\n  Form.Field{_, status} = field\n  +error = comment_error(locale, status)\n  do IO&lt;Gen.CommentPageResponse&gt;:\n    return Gen.CommentPage200{&lt;&gt;\n      &lt;head&gt;&lt;title&gt;Write a comment&lt;/title&gt;&lt;/head&gt;\n      &lt;a href={url(\"/article/{slug}\")}&gt;Back to article&lt;/a&gt;\n      &lt;form\n        id=\"comment-form\"\n        hx-push-url=\"false\"\n        hx-target=\"this\"\n        hx-swap=\"none\"\n        data-bwf-form-error=\"journal-form-error\"\n        data-bwf-clear-on-204=\"body\"\n        method=\"post\"\n        action={url(\"/article/{slug}/comments\")}\n      &gt;\n        &lt;section class=\"grid gap-4\"&gt;\n          &lt;ui-field data-slot=\"field\"&gt;\n            &lt;ui-field-label id=\"article-body-label\" data-slot=\"field-label\"&gt;\n              &lt;label for=\"article-body\"&gt;Write a comment&lt;/label&gt;\n            &lt;/ui-field-label&gt;\n            &lt;ui-textarea&gt;&lt;textarea data-slot=\"textarea\" id=\"article-body\" name=\"body\" rows=\"3\"&gt;{Form.value(~Gen.CommentFormBodyError, ~Draft.Blank, field)}&lt;/textarea&gt;&lt;/ui-textarea&gt;\n            {@Text.choose(Html.Html, Maybe.is_none(&amp;2, String, error), &lt;&gt;&lt;/&gt;,\n              &lt;ui-field-error id=\"error-body\" data-slot=\"field-error\" data-bwf-error-for=\"body\" match=\"true\" role=\"alert\"&gt;\n                {Text.value_or(error, \"\")}\n              &lt;/ui-field-error&gt;)}\n          &lt;/ui-field&gt;\n          &lt;ui-button&gt;\n            &lt;button data-slot=\"button\" data-variant=\"solid\" type=\"submit\" class=\"justify-self-start\"&gt;Post comment&lt;/button&gt;\n          &lt;/ui-button&gt;\n        &lt;/section&gt;\n      &lt;/form&gt;\n    &lt;/&gt;}</code></pre>\n" ++
       "<ul>\n" ++
       "<li><code>static/journal.mjs</code> parses elements marked <code>data-markdown=\"true\"</code> with <code>marked</code> and sanitizes the HTML with <code>DOMPurify</code>, re-running on every <code>bwf:refresh</code> event.</li>\n" ++
-      "<li>Adding or removing a favorite, following or unfollowing an author, and posting or deleting a comment all return <code>204 No Content</code> on success, with or without htmx. These actions take no <code>fragment</code> argument. Auto Refresh requires JavaScript to update the page.</li>\n" ++
+      "<li>Adding or removing a favorite, following or unfollowing an author, and posting or deleting a comment all return <code>204 No Content</code> on success, with or without htmx. Auto Refresh requires JavaScript to update the page.</li>\n" ++
       "<li>The attribute <code>data-bwf-clear-on-204=\"body\"</code> clears the sender's textarea while PostgreSQL triggers Auto Refresh to morph the updated comment list into every viewer's page.</li>\n" ++
       "<li>On a <code>422</code>, <code>Form.value</code> keeps the submitted text and the form displays the translated error below the comment.</li>\n" ++
       "<li><code>hx-delete={url(\"/article/{slug}/comments/{comment}\")}</code> is checked against <code>DELETE /article/{slug}/comments/{comment}</code> in <code>openapi.yaml</code> (handled by <code>routes/article/_slug/comments/_comment/delete.bend</code>) and automatically sends the session CSRF token.</li>\n" ++
@@ -484,7 +483,6 @@ def journal_fr() -> Book.Chapter:
       "  /:\n" ++
       "    get:\n" ++
       "      operationId: home\n" ++
-      "      x-bwf-htmx: true\n" ++
       "      security: [{Session: []}, {}]\n" ++
       "      parameters:\n" ++
       "        - {$ref: '#/components/parameters/tag'}\n" ++
@@ -566,7 +564,7 @@ def journal_fr() -> Book.Chapter:
       "<ul>\n" ++
       "<li>TypedSQL vérifie les colonnes à la compilation. À la lecture, le décodeur construit <code>Gen.ArticleSlug</code> et <code>Gen.Username</code> avec leurs preuves. Si une valeur en base est invalide, la lecture échoue avant le rendu.</li>\n" ++
       "<li>Quand <code>${viewer}</code> vaut <code>None{}</code> (visiteur non connecté), PostgreSQL reçoit <code>NULL</code> et les deux expressions <code>EXISTS</code> renvoient <code>false</code>.</li>\n" ++
-      "<li>Lors d’une pagination htmx (<code>fragment = True{}</code>), l’action renvoie <code>Gen.Home200Fragment{Feed.list(...)}</code> et évite la requête des tags populaires.</li>\n" ++
+      "<li>La pagination htmx appelle <code>GET /feed</code>. Cette action renvoie <code>Gen.Feed200</code> avec la liste seule. Seule la page d’accueil charge les tags populaires.</li>\n" ++
       "</ul>\n" ++
       "<h3>Cartes et URLs vérifiées dans <code>components/Feed.bend</code></h3>\n" ++
       "<pre><code data-language=\"bend\">def card(article: Gen.ArticleSummary, signed_in: Bool) -&gt; Html.Html:\n" ++
@@ -712,7 +710,7 @@ def journal_fr() -> Book.Chapter:
       "<pre><code data-language=\"bend\">def action(locale: GenMessages.Locale, context: Controller.SignedIn, +slug: Gen.ArticleSlug,\n           form: Gen.CommentView&lt;Draft.CommentBusinessError&gt;) -&gt; IO(Gen.CommentPageResponse):\n  Gen.CommentView{+field} = form\n  Form.Field{_, status} = field\n  +error = comment_error(locale, status)\n  do IO&lt;Gen.CommentPageResponse&gt;:\n    return Gen.CommentPage200{&lt;&gt;\n      &lt;head&gt;&lt;title&gt;Write a comment&lt;/title&gt;&lt;/head&gt;\n      &lt;a href={url(\"/article/{slug}\")}&gt;Back to article&lt;/a&gt;\n      &lt;form\n        id=\"comment-form\"\n        hx-push-url=\"false\"\n        hx-target=\"this\"\n        hx-swap=\"none\"\n        data-bwf-form-error=\"journal-form-error\"\n        data-bwf-clear-on-204=\"body\"\n        method=\"post\"\n        action={url(\"/article/{slug}/comments\")}\n      &gt;\n        &lt;section class=\"grid gap-4\"&gt;\n          &lt;ui-field data-slot=\"field\"&gt;\n            &lt;ui-field-label id=\"article-body-label\" data-slot=\"field-label\"&gt;\n              &lt;label for=\"article-body\"&gt;Write a comment&lt;/label&gt;\n            &lt;/ui-field-label&gt;\n            &lt;ui-textarea&gt;&lt;textarea data-slot=\"textarea\" id=\"article-body\" name=\"body\" rows=\"3\"&gt;{Form.value(~Gen.CommentFormBodyError, ~Draft.Blank, field)}&lt;/textarea&gt;&lt;/ui-textarea&gt;\n            {@Text.choose(Html.Html, Maybe.is_none(&amp;2, String, error), &lt;&gt;&lt;/&gt;,\n              &lt;ui-field-error id=\"error-body\" data-slot=\"field-error\" data-bwf-error-for=\"body\" match=\"true\" role=\"alert\"&gt;\n                {Text.value_or(error, \"\")}\n              &lt;/ui-field-error&gt;)}\n          &lt;/ui-field&gt;\n          &lt;ui-button&gt;\n            &lt;button data-slot=\"button\" data-variant=\"solid\" type=\"submit\" class=\"justify-self-start\"&gt;Post comment&lt;/button&gt;\n          &lt;/ui-button&gt;\n        &lt;/section&gt;\n      &lt;/form&gt;\n    &lt;/&gt;}</code></pre>\n" ++
       "<ul>\n" ++
       "<li><code>static/journal.mjs</code> convertit les blocs <code>data-markdown=\"true\"</code> via <code>marked</code>, nettoie le HTML avec <code>DOMPurify</code> et se relance à chaque événement <code>bwf:refresh</code>.</li>\n" ++
-      "<li>Ajouter ou retirer un favori, suivre ou ne plus suivre un auteur, publier ou supprimer un commentaire renvoie toujours <code>204 No Content</code> en cas de succès, avec ou sans htmx. Ces actions ne prennent aucun paramètre <code>fragment</code>. Auto Refresh utilise JavaScript pour actualiser la page.</li>\n" ++
+      "<li>Ajouter ou retirer un favori, suivre ou ne plus suivre un auteur, publier ou supprimer un commentaire renvoie toujours <code>204 No Content</code> en cas de succès, avec ou sans htmx. Auto Refresh utilise JavaScript pour actualiser la page.</li>\n" ++
       "<li>L’attribut <code>data-bwf-clear-on-204=\"body\"</code> vide le champ de l’auteur tandis que PostgreSQL déclenche Auto Refresh pour mettre à jour la liste des commentaires chez tous les lecteurs.</li>\n" ++
       "<li>En cas de <code>422</code>, <code>Form.value</code> conserve la saisie et le formulaire affiche le message d’erreur traduit sous le commentaire.</li>\n" ++
       "<li><code>hx-delete={url(\"/article/{slug}/comments/{comment}\")}</code> est vérifié par rapport à <code>DELETE /article/{slug}/comments/{comment}</code> dans <code>openapi.yaml</code> (géré par <code>routes/article/_slug/comments/_comment/delete.bend</code>) et envoie automatiquement le jeton CSRF de la session.</li>\n" ++

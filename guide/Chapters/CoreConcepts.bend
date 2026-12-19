@@ -241,7 +241,6 @@ def routing_en() -> Book.Chapter:
       "    enum: [new]</code></pre>"}},
     Book.Section{"extensions", "BWF OpenAPI Extensions", Html.Trusted{
       "<table><thead><tr><th scope=\"col\">Extension</th><th scope=\"col\">Values</th><th scope=\"col\">Effect</th></tr></thead><tbody>\n" ++
-      "<tr><td><code>x-bwf-htmx</code></td><td><code>true</code></td><td>Generate HTML fragments. For live forms, BWF wraps full responses with the page function. Ordinary actions receive a fragment flag.</td></tr>\n" ++
       "<tr><td><code>x-bwf-form-errors</code></td><td><code>true</code></td><td>Collect field errors for a URL-encoded form.</td></tr>\n" ++
       "<tr><td><code>x-bwf-live-validation</code></td><td><code>true</code>, <code>false</code></td><td><a href=\"/chapitres/validation#contract\">Check selected fields on the same POST route</a>. Automatic for POST operations with matching HTML or JSON validation responses for 200 and 422 without extra headers. Set <code>false</code> to keep the ordinary action.</td></tr>\n" ++
       "<tr><td><code>x-bwf-mcp</code></td><td><code>true</code></td><td>Exposes the operation as an MCP tool on <code>/mcp</code> (requires a JSON success response)</td></tr>\n" ++
@@ -359,7 +358,6 @@ def routing_fr() -> Book.Chapter:
       "    enum: [new]</code></pre>"}},
     Book.Section{"extensions", "Extensions OpenAPI BWF", Html.Trusted{
       "<table><thead><tr><th scope=\"col\">Extension</th><th scope=\"col\">Valeurs</th><th scope=\"col\">Effet</th></tr></thead><tbody>\n" ++
-      "<tr><td><code>x-bwf-htmx</code></td><td><code>true</code></td><td>Génère les fragments HTML. Pour les formulaires interactifs, BWF applique la fonction de page aux réponses complètes. Les actions ordinaires reçoivent un booléen de fragment.</td></tr>\n" ++
       "<tr><td><code>x-bwf-form-errors</code></td><td><code>true</code></td><td>Recueille les erreurs par champ pour un formulaire URL-encodé.</td></tr>\n" ++
       "<tr><td><code>x-bwf-live-validation</code></td><td><code>true</code>, <code>false</code></td><td><a href=\"/fr/chapitres/validation#contract\">Vérifier des champs sur la même route POST</a>. Automatique pour un POST avec réponses de validation 200 et 422 en HTML ou JSON sans en-tête supplémentaire. La valeur <code>false</code> conserve l’action classique.</td></tr>\n" ++
       "<tr><td><code>x-bwf-mcp</code></td><td><code>true</code></td><td>Expose aussi l’opération comme outil MCP sur <code>/mcp</code> (succès JSON requis)</td></tr>\n" ++
@@ -470,7 +468,7 @@ def controllers_en() -> Book.Chapter:
     Book.Section{"negotiation", "Content Negotiation & htmx Fragments", Html.Trusted{
       "<ul>\n" ++
       "<li><strong>HTML + JSON negotiation:</strong> if an operation declares both <code>text/html</code> and <code>application/json</code>, the action receives <code>format: Accept.Representation</code> (<code>Accept.Html{}</code> or <code>Accept.Json{}</code>) and returns <code>Gen.&lt;Family&gt;Response&lt;format&gt;</code>. BWF automatically adds <code>Vary: Accept</code>.</li>\n" ++
-      "<li>For HTML operations, <code>x-bwf-htmx: true</code> adds <code>fragment: Bool</code> to the action. For live forms, BWF chooses the HTML page, fragment or JSON response.</li>\n" ++
+      "<li>BWF applies the layout on direct visits and skips it for targeted htmx requests. The action returns the same HTML constructor in both cases.</li>\n" ++
       "</ul>"}},
     Book.Section{"troubleshooting", "Troubleshooting", Html.Trusted{
       "<h3>Action signature mismatch in <code>routes/</code></h3>\n" ++
@@ -573,7 +571,7 @@ def controllers_fr() -> Book.Chapter:
     Book.Section{"negotiation", "Négociation HTML / JSON et fragments htmx", Html.Trusted{
       "<ul>\n" ++
       "<li><strong>Négociation HTML + JSON :</strong> si une opération déclare à la fois <code>text/html</code> et <code>application/json</code>, l’action reçoit <code>format: Accept.Representation</code> (<code>Accept.Html{}</code> ou <code>Accept.Json{}</code>) et renvoie <code>Gen.&lt;Famille&gt;Response&lt;format&gt;</code>. BWF ajoute automatiquement <code>Vary: Accept</code>.</li>\n" ++
-      "<li>Sur une opération HTML ordinaire, <code>x-bwf-htmx: true</code> ajoute <code>fragment: Bool</code> à l’action. Sur un formulaire interactif, BWF détermine si la réponse est une page, un fragment ou du JSON.</li>\n" ++
+      "<li>BWF applique le layout pour une visite directe et l’omet pour une requête htmx ciblée. Le contrôleur renvoie le même constructeur HTML dans les deux cas.</li>\n" ++
       "</ul>"}},
     Book.Section{"troubleshooting", "Dépannage", Html.Trusted{
       "<h3>Erreur de signature dans <code>routes/</code></h3>\n" ++

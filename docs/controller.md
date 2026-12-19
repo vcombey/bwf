@@ -136,7 +136,7 @@ Donnez à la vue un unique élément racine `<html>` pour définir son propre do
 </html>
 ```
 
-Renvoyez cette vue dans le constructeur `text/html` du statut déclaré dans OpenAPI ou avec `Controller.render(view)`. Le choix du fragment HTMX reste explicite. [Vue Swagger](../src/Bwf/SwaggerUi.bend)
+Renvoyez cette vue dans le constructeur `text/html` du statut déclaré dans OpenAPI ou avec `Controller.render(view)`. BWF déduit le rendu des en-têtes HTMX pour les actions générées. [Vue Swagger](../src/Bwf/SwaggerUi.bend)
 
 ### Personnaliser les pages d’erreur
 
@@ -221,9 +221,11 @@ Pour une mutation `POST`, `PUT`, `PATCH` ou `DELETE` avec `Controller.Context` o
 
 Pour rejoindre une autre racine après une mutation, renvoyez une redirection `303`. Bwf la traduit en `HX-Location` et le navigateur charge le nouveau document avec ses scripts. Si un POST boosté renvoie directement du HTML, le navigateur conserve les scripts courants jusqu’à la prochaine navigation vers la nouvelle racine. Il ne rejoue jamais la mutation.
 
-Sur une opération avec `x-bwf-htmx: true`, Bwf ajoute le paramètre `fragment: Bool` après le contexte ou après le format si l’opération négocie le contenu. Chaque statut HTML possède un constructeur de page et un constructeur de fragment. Pour le flux du Journal, `Gen.Home200{view}` applique le layout et `Gen.Home200Fragment{body}` rend directement la liste. Les deux passent par le traitement CSRF. L’action renvoie une page complète pour une navigation directe, un lien boosté vers la cible par défaut (`body`) ou une restauration d’historique. La pagination cible `#article-feed` et reçoit le fragment. Bwf ajoute `Vary: HX-Request, HX-History-Restore-Request, HX-Boosted, HX-Target` aux réponses de l’opération.
+Une action renvoie le même constructeur HTML pour une visite directe et pour une requête HTMX. BWF applique le layout pour les visites directes, les restaurations d’historique et les navigations boostées sans cible. Pour une requête HTMX ciblée, BWF envoie le contenu de l’action sans layout. Le header `HX-Target` ne sélectionne aucun élément dans ce contenu.
 
-Dans le Journal, ajouter ou retirer un favori, suivre ou ne plus suivre un auteur, publier ou supprimer un commentaire renvoie toujours `204 No Content` en cas de succès. Les six actions n’ont donc pas de paramètre `fragment`. L’interface utilise `hx-push-url="false"` pour conserver l’adresse et `hx-swap="none"` pour laisser Auto Refresh actualiser la page. Ces interactions nécessitent JavaScript pour afficher les changements sans rechargement. Un POST classique réussi ne redirige pas le navigateur.
+Dans Journal, `href` et `hx-push-url` indiquent la page complète. `hx-get` demande [la liste seule](../examples/canonical/routes/feed/get.bend) à `/feed` ou [les articles du profil](../examples/canonical/routes/profile/_username/feed/get.bend) à `/profile/{username}/feed`. Ces routes ne chargent ni les tags populaires ni la biographie.
+
+Dans le Journal, ajouter ou retirer un favori, suivre ou ne plus suivre un auteur, publier ou supprimer un commentaire renvoie toujours `204 No Content` en cas de succès. L’interface utilise `hx-push-url="false"` pour conserver l’adresse et `hx-swap="none"` pour laisser Auto Refresh actualiser la page. Ces interactions nécessitent JavaScript pour afficher les changements sans rechargement. Un POST classique réussi ne redirige pas le navigateur.
 
 Si une requête HTMX reçoit une redirection de connexion, Bwf envoie `HX-Location` afin d’ouvrir la page de connexion dans la fenêtre entière. [Flux du Journal](../examples/canonical/components/Feed.bend) · [Route Favori](../examples/canonical/routes/article/_slug/favorite/post.bend)
 
