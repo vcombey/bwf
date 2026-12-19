@@ -1,6 +1,7 @@
 import Base
 import ../../Gen/Types.bend as Gen
 import ../../Gen/Messages.bend as GenMessages
+import ../../Model/Account/Login.bend as Login
 import ../../components/AccountFields.bend as Fields
 import bend-web-framework@0.1.2.0/Form.bend as Form
 
@@ -13,20 +14,20 @@ def email_message(error: Form.Reason<Gen.EmailError, Empty>) -> GenMessages.Mess
     case Form.Broken{problem}: Fields.email(problem)
     case Form.Denied{never}: Empty.absurd(GenMessages.Message, never)
 
-def password_message(error: Form.Reason<Gen.CredentialsPasswordError, Empty>) -> GenMessages.Message:
+def password_message(error: Form.Reason<Gen.CredentialsPasswordError, Login.PasswordError>) -> GenMessages.Message:
   match error:
     case Form.Broken{Form.Duplicate{}}: GenMessages.DuplicateField{}
     case Form.Broken{Form.Malformed{}}: GenMessages.InvalidValue{}
     case Form.Broken{Form.Missing{}}: GenMessages.RequiredField{}
     case Form.Broken{Form.Constraint{Gen.CredentialsPasswordTooShort{_}}}: GenMessages.RequiredField{}
-    case Form.Denied{never}: Empty.absurd(GenMessages.Message, never)
+    case Form.Denied{Login.InvalidCredentials{}}: GenMessages.InvalidCredentials{}
 
-def message(issue: Gen.LoginIssue<Gen.no_Login_errors>) -> GenMessages.Message:
+def message(issue: Gen.LoginIssue<Login.BusinessError>) -> GenMessages.Message:
   match issue:
     case Gen.LoginEmailIssue{reason}: email_message(reason)
     case Gen.LoginPasswordIssue{reason}: password_message(reason)
 
-def login(+locale: GenMessages.Locale, form: Gen.LoginView<Gen.no_Login_errors>) -> Html.Html:
+def login(+locale: GenMessages.Locale, form: Gen.LoginView<Login.BusinessError>) -> Html.Html:
   Gen.LoginView{email, Form.Secret{password}} = form
   <>
     <head><title>{GenMessages.sign_in(locale)}</title></head>
@@ -76,7 +77,7 @@ def login(+locale: GenMessages.Locale, form: Gen.LoginView<Gen.no_Login_errors>)
                 ></button>
               </ui-password-input-toggle>
             </ui-password-input>
-            {Fields.feedback(~Gen.CredentialsPasswordError, ~Empty, ~password_message, locale, "password", password)}
+            {Fields.feedback(~Gen.CredentialsPasswordError, ~Login.PasswordError, ~password_message, locale, "password", password)}
           </ui-field>
           <ui-button>
             <button data-slot="button" data-variant="solid" type="submit" class="justify-self-start">{GenMessages.sign_in(locale)}</button>
@@ -86,6 +87,6 @@ def login(+locale: GenMessages.Locale, form: Gen.LoginView<Gen.no_Login_errors>)
     </section>
   </>
 
-def action(locale: GenMessages.Locale, context: Controller.Context, form: Gen.LoginView<Gen.no_Login_errors>) -> IO(Gen.AccountPageResponse):
+def action(locale: GenMessages.Locale, context: Controller.Context, form: Gen.LoginView<Login.BusinessError>) -> IO(Gen.AccountPageResponse):
   do IO<Gen.AccountPageResponse>:
     return Gen.AccountPage200{login(locale, form)}

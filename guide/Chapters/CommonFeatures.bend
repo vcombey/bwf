@@ -10,41 +10,52 @@ def authentication_en() -> Book.Chapter:
       "<p>BWF provides cryptographic password hashing and session-rotation primitives without imposing a fixed <code>users</code> table schema. Your application defines its own account table, login identifiers (email, username, etc.), and signup policy, while BWF enforces session rotation and authenticated handler signatures at the HTTP boundary.</p>\n" ++
       "<p>Password hashing uses salted <code>scrypt</code> through <code>Auth</code>, and sign-in always rotates both the session token and the CSRF token to prevent session fixation.</p>"}},
     Book.Section{"hashing", "Hashing & Verifying Passwords", Html.Trusted{
-      "<p>Journal calls <code>Auth.hash</code> only in the final registration action. <code>Gen.encode_NewPassword</code> extracts the checked string. <code>store_account</code> handles the result before insertion.</p>\n" ++
+      "<p>Journal calls <code>Auth.hash_password</code> only in the final registration action. <code>Gen.encode_NewPassword</code> extracts the checked string. <code>store_account</code> handles the result before insertion.</p>\n" ++
       "<pre><code data-language=\"bend\">def action(context: Controller.Context, account: Gen.Registration) -&gt; IO(Gen.RegisterResult(Account.BusinessError)):\n" ++
       "  Gen.Registration{name, email, password} = account\n" ++
       "  do IO&lt;Gen.RegisterResult(Account.BusinessError)&gt;:\n" ++
-      "    hash : Result&lt;&amp;1, &amp;1, U32 &amp; String, String&gt; &lt;- Auth.hash(Gen.encode_NewPassword(password))\n" ++
+      "    hash : Result&lt;&amp;1, &amp;1, U32 &amp; String, Auth.PasswordHash&gt; &lt;- Auth.hash_password(Auth.Password{Gen.encode_NewPassword(password)})\n" ++
       "    store_account(hash, context, name, email)</code></pre>\n" ++
-      "<p>During login, normalize the identifier, fetch the stored verifier with Typed SQL, and verify with <code>Auth.verify</code>:</p>\n" ++
-      "<pre><code data-language=\"typedsql\">def verify(context: Controller.Context, password: String, user: Sql.BwfRowPair(Gen.UserId, Gen.UserPasswordHash)) -&gt; Action.Task&lt;Gen.LoginResponse, Gen.LoginResponse&gt;:\n" ++
-      "  (id, Gen.UserPasswordHash{hash, _}) = user\n" ++
-      "  -R = Gen.LoginResponse\n" ++
-      "  Action.Task{do IO&lt;Result&lt;&amp;1, &amp;1, R, R&gt;&gt;:\n" ++
-      "    ok : Bool &lt;- Auth.verify(password, hash)\n" ++
-      "    return Done{authenticated(ok, context, id)}}\n" ++
-      "\n" ++
-      "def action(context: Controller.Context, input: Gen.Credentials) -&gt; Action.Task&lt;Gen.LoginResponse&gt;:\n" ++
+      "<p>Only the final submission looks up the account and checks the password. A preview checks the OpenAPI constraints without signing anyone in.</p>\n" ++
+      "<pre><code data-language=\"typedsql\">def action(context: Controller.Context, input: Gen.Credentials) -&gt; IO(Gen.LoginResult(Login.BusinessError)):\n" ++
       "  Gen.Credentials{address, password} = input\n" ++
       "  email = {Gen.UserEmail{Validation.normalize_email(Gen.encode_Email(address)), Unit{}} : Gen.UserEmail}\n" ++
-      "  -R = Gen.LoginResponse\n" ++
-      "  -User = Sql.BwfRowPair(Gen.UserId, Gen.UserPasswordHash)\n" ++
-      "  do Action.Task:\n" ++
-      "    user : User &lt;- Action.require(R, User, sql \"\"\"\n" ++
+      "  do IO&lt;Gen.LoginResult(Login.BusinessError)&gt;:\n" ++
+      "    row &lt;- sql \"\"\"\n" ++
       "      SELECT id, password_hash FROM users WHERE email = ${email}\n" ++
-      "    \"\"\", invalid_credentials(), Gen.Login500{})\n" ++
-      "    verify(context, Gen.encode_CredentialsPassword(password), user)</code></pre>\n" ++
-      "<p>An unknown address and a wrong password both return <code>401</code>. Use <code>Action.require</code> here to override the default response for a missing row. A database error still returns <code>500</code>.</p>"}},
+      "    \"\"\"\n" ++
+      "    verify(context, Auth.Password{Gen.encode_CredentialsPassword(password)}, row)</code></pre>\n" ++
+      "<pre><code data-language=\"bend\">def verify(context: Controller.Context, password: Auth.Password,\n" ++
+      "           row: Sql.Outcome(Maybe&lt;&amp;2, Sql.BwfRowPair(Gen.UserId, Gen.UserPasswordHash)&gt;)) -&gt; IO(Gen.LoginResult(Login.BusinessError)):\n" ++
+      "  match row:\n" ++
+      "    case Fail{_}:\n" ++
+      "      do IO&lt;Gen.LoginResult(Login.BusinessError)&gt;:\n" ++
+      "        return Done{Gen.Login500{}}\n" ++
+      "    case Done{None{}}:\n" ++
+      "      do IO&lt;Gen.LoginResult(Login.BusinessError)&gt;:\n" ++
+      "        return invalid_credentials()\n" ++
+      "    case Done{Some{(id, Gen.UserPasswordHash{hash, _})}}:\n" ++
+      "      do IO&lt;Gen.LoginResult(Login.BusinessError)&gt;:\n" ++
+      "        ok : Bool &lt;- Auth.verify_stored(password, Auth.decode_hash(hash))\n" ++
+      "        return authenticated(ok, context, id)</code></pre>\n" ++
+      "<p>An unknown email and a wrong password both return HTTP 422 with <code>invalid_credentials</code> on the <code>password</code> field. A database error returns 500.</p>"}},
     Book.Section{"signin", "Signing In & Rotating the Session", Html.Trusted{
       "<p>Login and registration routes must declare <code>x-bwf-access: session</code> so the form carries a valid CSRF token before authentication. Once credentials pass, return <code>Contract.SignIn</code> inside a <code>303</code> redirect response:</p>\n" ++
-      "<pre><code data-language=\"bend\">def invalid_credentials() -&gt; Gen.LoginResponse:\n" ++
-      "  Gen.Login401{\"Invalid credentials\"}\n" ++
+      "<pre><code data-language=\"bend\">def invalid_credentials() -&gt; Gen.LoginResult(Login.BusinessError):\n" ++
+      "  Fail{Form.Business{Gen.CredentialsFieldPassword{}, Login.InvalidCredentials{}}}\n" ++
       "\n" ++
-      "def authenticated(ok: Bool, context: Controller.Context, user: Gen.UserId) -&gt; Gen.LoginResponse:\n" ++
+      "def authenticated(ok: Bool, context: Controller.Context, user: Gen.UserId) -&gt; Gen.LoginResult(Login.BusinessError):\n" ++
       "  match ok:\n" ++
       "    case False{}: invalid_credentials()\n" ++
-      "    case True{}:\n" ++
-      "      Gen.Login303{Contract.SignIn{context, user, url(\"/\")}}</code></pre>\n" ++
+      "    case True{}: Done{Gen.Login303{Contract.SignIn{context, user, url(\"/\")}}}</code></pre>\n" ++
+      "<p>Map the rejection to a catalog message in the view. <code>Fields.feedback</code> renders the translation below the password. The server keeps the submitted email and never echoes the password.</p>\n" ++
+      "<pre><code data-language=\"bend\">def password_message(error: Form.Reason&lt;Gen.CredentialsPasswordError, Login.PasswordError&gt;) -&gt; GenMessages.Message:\n" ++
+      "  match error:\n" ++
+      "    case Form.Broken{Form.Duplicate{}}: GenMessages.DuplicateField{}\n" ++
+      "    case Form.Broken{Form.Malformed{}}: GenMessages.InvalidValue{}\n" ++
+      "    case Form.Broken{Form.Missing{}}: GenMessages.RequiredField{}\n" ++
+      "    case Form.Broken{Form.Constraint{Gen.CredentialsPasswordTooShort{_}}}: GenMessages.RequiredField{}\n" ++
+      "    case Form.Denied{Login.InvalidCredentials{}}: GenMessages.InvalidCredentials{}</code></pre>\n" ++
       "<p><code>Contract.SignIn</code> replaces the anonymous session row in <code>bwf_sessions</code> with a fresh token bound to <code>user</code>, rotates the CSRF token, sets the <code>Set-Cookie</code> header, and redirects the browser to the typed GET target.</p>"}},
     Book.Section{"signout", "Signing Out", Html.Trusted{
       "<p>Declare logout as a <code>POST</code> operation (never <code>GET</code>, so links or prefetches cannot log users out) with <code>x-bwf-access: session</code> or <code>signed-in</code>, and return <code>Contract.SignOut</code>:</p>\n" ++
@@ -62,41 +73,52 @@ def authentication_fr() -> Book.Chapter:
       "<p>BWF fournit les primitives cryptographiques de mot de passe et de rotation de session sans imposer un schéma de table <code>users</code> figé. Votre application définit ses tables, ses identifiants de connexion (e-mail, pseudo…) et ses règles d’inscription, tandis que BWF garantit la rotation de session et les signatures des contrôleurs authentifiés.</p>\n" ++
       "<p>Le hachage utilise <code>scrypt</code> salé via <code>Auth</code>, et la connexion remplace toujours le jeton de session ainsi que le jeton CSRF pour empêcher toute fixation de session.</p>"}},
     Book.Section{"hashing", "Hacher et vérifier les mots de passe", Html.Trusted{
-      "<p>Journal appelle <code>Auth.hash</code> uniquement dans l’action finale d’inscription. <code>Gen.encode_NewPassword</code> extrait la chaîne vérifiée. <code>store_account</code> traite le résultat avant l’insertion.</p>\n" ++
+      "<p>Journal appelle <code>Auth.hash_password</code> uniquement dans l’action finale d’inscription. <code>Gen.encode_NewPassword</code> extrait la chaîne vérifiée. <code>store_account</code> traite le résultat avant l’insertion.</p>\n" ++
       "<pre><code data-language=\"bend\">def action(context: Controller.Context, account: Gen.Registration) -&gt; IO(Gen.RegisterResult(Account.BusinessError)):\n" ++
       "  Gen.Registration{name, email, password} = account\n" ++
       "  do IO&lt;Gen.RegisterResult(Account.BusinessError)&gt;:\n" ++
-      "    hash : Result&lt;&amp;1, &amp;1, U32 &amp; String, String&gt; &lt;- Auth.hash(Gen.encode_NewPassword(password))\n" ++
+      "    hash : Result&lt;&amp;1, &amp;1, U32 &amp; String, Auth.PasswordHash&gt; &lt;- Auth.hash_password(Auth.Password{Gen.encode_NewPassword(password)})\n" ++
       "    store_account(hash, context, name, email)</code></pre>\n" ++
-      "<p>À la connexion, normalisez l’identifiant, lisez l’empreinte avec Typed SQL et comparez-la avec <code>Auth.verify</code> :</p>\n" ++
-      "<pre><code data-language=\"typedsql\">def verify(context: Controller.Context, password: String, user: Sql.BwfRowPair(Gen.UserId, Gen.UserPasswordHash)) -&gt; Action.Task&lt;Gen.LoginResponse, Gen.LoginResponse&gt;:\n" ++
-      "  (id, Gen.UserPasswordHash{hash, _}) = user\n" ++
-      "  -R = Gen.LoginResponse\n" ++
-      "  Action.Task{do IO&lt;Result&lt;&amp;1, &amp;1, R, R&gt;&gt;:\n" ++
-      "    ok : Bool &lt;- Auth.verify(password, hash)\n" ++
-      "    return Done{authenticated(ok, context, id)}}\n" ++
-      "\n" ++
-      "def action(context: Controller.Context, input: Gen.Credentials) -&gt; Action.Task&lt;Gen.LoginResponse&gt;:\n" ++
+      "<p>Seule la soumission finale recherche le compte et vérifie le mot de passe. Une prévalidation vérifie les contraintes OpenAPI sans ouvrir de session.</p>\n" ++
+      "<pre><code data-language=\"typedsql\">def action(context: Controller.Context, input: Gen.Credentials) -&gt; IO(Gen.LoginResult(Login.BusinessError)):\n" ++
       "  Gen.Credentials{address, password} = input\n" ++
       "  email = {Gen.UserEmail{Validation.normalize_email(Gen.encode_Email(address)), Unit{}} : Gen.UserEmail}\n" ++
-      "  -R = Gen.LoginResponse\n" ++
-      "  -User = Sql.BwfRowPair(Gen.UserId, Gen.UserPasswordHash)\n" ++
-      "  do Action.Task:\n" ++
-      "    user : User &lt;- Action.require(R, User, sql \"\"\"\n" ++
+      "  do IO&lt;Gen.LoginResult(Login.BusinessError)&gt;:\n" ++
+      "    row &lt;- sql \"\"\"\n" ++
       "      SELECT id, password_hash FROM users WHERE email = ${email}\n" ++
-      "    \"\"\", invalid_credentials(), Gen.Login500{})\n" ++
-      "    verify(context, Gen.encode_CredentialsPassword(password), user)</code></pre>\n" ++
-      "<p>Une adresse inconnue et un mot de passe incorrect donnent tous deux une <code>401</code>. Ici, <code>Action.require</code> remplace la réponse par défaut quand la requête ne trouve aucune ligne. Une erreur de base de données donne toujours une <code>500</code>.</p>"}},
+      "    \"\"\"\n" ++
+      "    verify(context, Auth.Password{Gen.encode_CredentialsPassword(password)}, row)</code></pre>\n" ++
+      "<pre><code data-language=\"bend\">def verify(context: Controller.Context, password: Auth.Password,\n" ++
+      "           row: Sql.Outcome(Maybe&lt;&amp;2, Sql.BwfRowPair(Gen.UserId, Gen.UserPasswordHash)&gt;)) -&gt; IO(Gen.LoginResult(Login.BusinessError)):\n" ++
+      "  match row:\n" ++
+      "    case Fail{_}:\n" ++
+      "      do IO&lt;Gen.LoginResult(Login.BusinessError)&gt;:\n" ++
+      "        return Done{Gen.Login500{}}\n" ++
+      "    case Done{None{}}:\n" ++
+      "      do IO&lt;Gen.LoginResult(Login.BusinessError)&gt;:\n" ++
+      "        return invalid_credentials()\n" ++
+      "    case Done{Some{(id, Gen.UserPasswordHash{hash, _})}}:\n" ++
+      "      do IO&lt;Gen.LoginResult(Login.BusinessError)&gt;:\n" ++
+      "        ok : Bool &lt;- Auth.verify_stored(password, Auth.decode_hash(hash))\n" ++
+      "        return authenticated(ok, context, id)</code></pre>\n" ++
+      "<p>Une adresse inconnue et un mot de passe incorrect produisent la même erreur <code>invalid_credentials</code> sur le champ <code>password</code> en HTTP 422. Une erreur SQL produit une réponse 500.</p>"}},
     Book.Section{"signin", "Connexion et rotation de session", Html.Trusted{
       "<p>Les routes de connexion et d’inscription doivent déclarer <code>x-bwf-access: session</code> afin que le formulaire dispose d’un jeton CSRF avant l’authentification. Une fois les identifiants vérifiés, renvoyez <code>Contract.SignIn</code> dans une redirection <code>303</code> :</p>\n" ++
-      "<pre><code data-language=\"bend\">def invalid_credentials() -&gt; Gen.LoginResponse:\n" ++
-      "  Gen.Login401{\"Invalid credentials\"}\n" ++
+      "<pre><code data-language=\"bend\">def invalid_credentials() -&gt; Gen.LoginResult(Login.BusinessError):\n" ++
+      "  Fail{Form.Business{Gen.CredentialsFieldPassword{}, Login.InvalidCredentials{}}}\n" ++
       "\n" ++
-      "def authenticated(ok: Bool, context: Controller.Context, user: Gen.UserId) -&gt; Gen.LoginResponse:\n" ++
+      "def authenticated(ok: Bool, context: Controller.Context, user: Gen.UserId) -&gt; Gen.LoginResult(Login.BusinessError):\n" ++
       "  match ok:\n" ++
       "    case False{}: invalid_credentials()\n" ++
-      "    case True{}:\n" ++
-      "      Gen.Login303{Contract.SignIn{context, user, url(\"/\")}}</code></pre>\n" ++
+      "    case True{}: Done{Gen.Login303{Contract.SignIn{context, user, url(\"/\")}}}</code></pre>\n" ++
+      "<p>Dans la vue, associez le refus au message du catalogue. Le composant <code>Fields.feedback</code> affiche la traduction sous le mot de passe. Le serveur conserve l’adresse saisie et ne renvoie jamais le mot de passe.</p>\n" ++
+      "<pre><code data-language=\"bend\">def password_message(error: Form.Reason&lt;Gen.CredentialsPasswordError, Login.PasswordError&gt;) -&gt; GenMessages.Message:\n" ++
+      "  match error:\n" ++
+      "    case Form.Broken{Form.Duplicate{}}: GenMessages.DuplicateField{}\n" ++
+      "    case Form.Broken{Form.Malformed{}}: GenMessages.InvalidValue{}\n" ++
+      "    case Form.Broken{Form.Missing{}}: GenMessages.RequiredField{}\n" ++
+      "    case Form.Broken{Form.Constraint{Gen.CredentialsPasswordTooShort{_}}}: GenMessages.RequiredField{}\n" ++
+      "    case Form.Denied{Login.InvalidCredentials{}}: GenMessages.InvalidCredentials{}</code></pre>\n" ++
       "<p><code>Contract.SignIn</code> remplace la ligne de session anonyme dans <code>bwf_sessions</code> par un nouveau jeton lié à <code>user</code>, fait tourner le jeton CSRF, envoie l’en-tête <code>Set-Cookie</code> et redirige vers la destination GET typée.</p>"}},
     Book.Section{"signout", "Déconnexion", Html.Trusted{
       "<p>Déclarez la déconnexion en <code>POST</code> (jamais en <code>GET</code>, pour éviter qu’un lien ou un préchargement déconnecte l’utilisateur) avec <code>x-bwf-access: session</code> ou <code>signed-in</code>, puis renvoyez <code>Contract.SignOut</code> :</p>\n" ++

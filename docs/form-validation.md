@@ -20,7 +20,16 @@ Une valeur absente dans la sélection déclenche la contrainte de présence si e
 
 ### Connexion et réglages du compte
 
-Les trois formulaires de compte partagent les réponses OpenAPI `ValidationPreview` et `ValidationErrors`. La [connexion](../examples/canonical/routes/login/get.bend) reçoit `Gen.LoginView<Gen.no_Login_errors>`. Quand l’adresse change, HTMX envoie uniquement `email` avec `BWF-Validate: email`. Le serveur vérifie le format de l’adresse. Seule une soumission complète déclenche la recherche du compte et la vérification du mot de passe. Des identifiants incorrects donnent la même réponse 401 pour un compte inconnu ou un mot de passe erroné.
+Les trois formulaires de compte partagent les réponses OpenAPI `ValidationPreview` et `ValidationErrors`. La [connexion](../examples/canonical/routes/login/get.bend) reçoit `Gen.LoginView<Login.BusinessError>`. Quand l’adresse change, HTMX envoie uniquement `email` avec `BWF-Validate: email`. Le serveur vérifie le format de l’adresse. Seule une soumission complète déclenche la recherche du compte et la vérification du mot de passe.
+
+La [soumission](../examples/canonical/routes/login/post.bend) renvoie la même erreur pour un compte inconnu et un mot de passe erroné. Le type de retour `IO(Gen.LoginResult(Login.BusinessError))` suffit pour déclarer cette erreur métier. BWF applique la validation OpenAPI par défaut, sans fonction `validate` supplémentaire.
+
+```bend
+def invalid_credentials() -> Gen.LoginResult(Login.BusinessError):
+  Fail{Form.Business{Gen.CredentialsFieldPassword{}, Login.InvalidCredentials{}}}
+```
+
+La vue associe ce refus à `GenMessages.InvalidCredentials{}` et place le message traduit sous le mot de passe. Le serveur renvoie le formulaire à HTMX, la page complète au navigateur ou le code `invalid_credentials` sur le champ `password` en JSON. Les trois réponses ont le statut 422. Le serveur conserve l’adresse saisie et ne renvoie jamais le mot de passe.
 
 Les [réglages](../examples/canonical/routes/settings/post.bend) ajoutent une fonction `validate` qui normalise le nom et l’adresse et vérifie le protocole de l’image. Une URL FTP renvoie le code `image_invalid` pour le champ `image`. La [vue](../examples/canonical/routes/settings/get.bend) reprend les valeurs saisies et affiche les erreurs ensemble. Une prévalidation ne modifie jamais le profil. Le nom et l’adresse normalisés sont comparés aux autres comptes. Un utilisateur peut conserver ses propres valeurs.
 

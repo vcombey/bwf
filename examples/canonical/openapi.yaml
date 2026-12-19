@@ -117,7 +117,6 @@ paths:
         '403': {$ref: '#/components/responses/403'}
         '422': {$ref: '#/components/responses/ValidationErrors'}
         '500': {$ref: '#/components/responses/500'}
-        '401': {$ref: '#/components/responses/401'}
       requestBody: {$ref: '#/components/requestBodies/Credentials'}
   /register:
     get:
@@ -779,11 +778,6 @@ components:
           schema: {type: string, format: uri-reference}
     '400':
       description: Bad Request
-      content:
-        text/plain:
-          schema: {type: string}
-    '401':
-      description: Unauthorized
       content:
         text/plain:
           schema: {type: string}
