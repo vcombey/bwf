@@ -156,6 +156,8 @@ def journal() -> Book.Chapter:
       "GET    /article/{slug}                      → routes/article/_slug/get.bend\n" ++
       "DELETE /article/{slug}                      → routes/article/_slug/delete.bend\n" ++
       "POST   /articles                            → routes/articles/post.bend\n" ++
+      "GET    /article/{slug}/comments             → routes/article/_slug/comments/get.bend\n" ++
+      "POST   /article/{slug}/comments             → routes/article/_slug/comments/post.bend\n" ++
       "DELETE /article/{slug}/comments/{comment}   → routes/article/_slug/comments/_comment/delete.bend</code></pre>\n" ++
       "<p>After adding operations to <code>openapi.yaml</code>, run <code>bwf sync</code> in <code>examples/canonical/</code>. BWF creates missing actions and checks their signatures at build time. Journal renders each field error in a <code>&lt;ui-field-error&gt;</code> element. In <code>main.bend</code>, <code>Form.inline_error</code> leaves the message as plain text.</p>\n" ++
       "<pre><code data-language=\"bend\">import ./Gen/Routes.bend as GenRoutes\n" ++
@@ -330,22 +332,11 @@ def journal() -> Book.Chapter:
       "      reply : R &lt;- Live.autoRefreshWith(R,\n" ++
       "        article_filter(address, id), Gen.ArticleUnchanged{}, load_view(viewer, Accept.Html{}, address))\n" ++
       "      return Done{reply}}</code></pre>\n" ++
-      "<h3>Markdown body and htmx comment form in <code>routes/article/_slug/get.bend</code></h3>\n" ++
-      "<pre><code data-language=\"bend\">&lt;div class=\"prose prose-neutral dark:prose-invert whitespace-pre-wrap wrap-anywhere\"\n" ++
-      "     hx-disable=\"true\" data-markdown=\"true\"&gt;{body}&lt;/div&gt;\n" ++
-      "\n" ++
-      "&lt;form hx-push-url=\"false\" hx-target=\"this\" hx-swap=\"none\"\n" ++
-      "      data-bwf-form-error=\"journal-form-error\" data-bwf-clear-on-204=\"body\"\n" ++
-      "      method=\"post\" action={url(\"/article/{slug}/comments\")}&gt;\n" ++
-      "  &lt;ui-textarea&gt;&lt;textarea data-slot=\"textarea\" id=\"article-body\" name=\"body\" rows=\"3\"&gt;{Form.value(~Gen.CommentFormBodyError, ~Draft.Blank, field)}&lt;/textarea&gt;&lt;/ui-textarea&gt;\n" ++
-      "  {@Text.choose(Html.Html, Maybe.is_none(&amp;2, String, error), &lt;&gt;&lt;/&gt;,\n" ++
-      "    &lt;span id=\"error-body\" data-bwf-error-for=\"body\" role=\"alert\"&gt;{Text.value_or(error, \"\")}&lt;/span&gt;)}\n" ++
-      "  &lt;button data-slot=\"button\" data-variant=\"solid\" type=\"submit\"&gt;Post comment&lt;/button&gt;\n" ++
-      "&lt;/form&gt;\n" ++
-      "\n" ++
-      "&lt;!-- Author delete control using a typed HTTP DELETE route --&gt;\n" ++
-      "&lt;button type=\"button\" hx-push-url=\"false\" hx-target=\"this\" hx-swap=\"none\"\n" ++
-      "        hx-delete={url(\"/article/{slug}/comments/{comment}\")}&gt;Delete comment&lt;/button&gt;</code></pre>\n" ++
+      "<h3>Load the comment form from the article</h3>\n" ++
+      "<p>In <code>routes/article/_slug/get.bend</code>, keep the Markdown body and the comment list. Show this link above the list for signed-in readers. Without JavaScript it opens the form page. With htmx the form replaces the link.</p>\n" ++
+      "<pre><code data-language=\"bend\">&lt;div class=\"prose prose-neutral dark:prose-invert whitespace-pre-wrap wrap-anywhere\"\n     hx-disable=\"true\" data-markdown=\"true\"&gt;{body}&lt;/div&gt;\n\n&lt;div id={\"comment-slot-\" ++ Gen.encode_ArticleSlug(slug)} hx-preserve=\"true\"&gt;\n  &lt;a\n    href={url(\"/article/{slug}/comments\")}\n    hx-get={url(\"/article/{slug}/comments\")}\n    hx-trigger=\"load\"\n    hx-select=\"#comment-form\"\n    hx-swap=\"outerHTML ignoreTitle:true\"\n    hx-push-url=\"false\"\n  &gt;Write a comment&lt;/a&gt;\n&lt;/div&gt;</code></pre>\n" ++
+      "<p>Add the GET beside the POST in <code>routes/article/_slug/comments/get.bend</code>. Give the form the ID <code>comment-form</code> so that <code>hx-select</code> can extract it. The action receives the field state directly.</p>\n" ++
+      "<pre><code data-language=\"bend\">def action(locale: GenMessages.Locale, context: Controller.SignedIn, +slug: Gen.ArticleSlug,\n           form: Gen.CommentView&lt;Draft.CommentBusinessError&gt;) -&gt; IO(Gen.CommentPageResponse):\n  Gen.CommentView{+field} = form\n  Form.Field{_, status} = field\n  +error = comment_error(locale, status)\n  do IO&lt;Gen.CommentPageResponse&gt;:\n    return Gen.CommentPage200{&lt;&gt;\n      &lt;head&gt;&lt;title&gt;Write a comment&lt;/title&gt;&lt;/head&gt;\n      &lt;a href={url(\"/article/{slug}\")}&gt;Back to article&lt;/a&gt;\n      &lt;form\n        id=\"comment-form\"\n        hx-push-url=\"false\"\n        hx-target=\"this\"\n        hx-swap=\"none\"\n        data-bwf-form-error=\"journal-form-error\"\n        data-bwf-clear-on-204=\"body\"\n        method=\"post\"\n        action={url(\"/article/{slug}/comments\")}\n      &gt;\n        &lt;section class=\"grid gap-4\"&gt;\n          &lt;ui-field data-slot=\"field\"&gt;\n            &lt;ui-field-label id=\"article-body-label\" data-slot=\"field-label\"&gt;\n              &lt;label for=\"article-body\"&gt;Write a comment&lt;/label&gt;\n            &lt;/ui-field-label&gt;\n            &lt;ui-textarea&gt;&lt;textarea data-slot=\"textarea\" id=\"article-body\" name=\"body\" rows=\"3\"&gt;{Form.value(~Gen.CommentFormBodyError, ~Draft.Blank, field)}&lt;/textarea&gt;&lt;/ui-textarea&gt;\n            {@Text.choose(Html.Html, Maybe.is_none(&amp;2, String, error), &lt;&gt;&lt;/&gt;,\n              &lt;ui-field-error id=\"error-body\" data-slot=\"field-error\" data-bwf-error-for=\"body\" match=\"true\" role=\"alert\"&gt;\n                {Text.value_or(error, \"\")}\n              &lt;/ui-field-error&gt;)}\n          &lt;/ui-field&gt;\n          &lt;ui-button&gt;\n            &lt;button data-slot=\"button\" data-variant=\"solid\" type=\"submit\" class=\"justify-self-start\"&gt;Post comment&lt;/button&gt;\n          &lt;/ui-button&gt;\n        &lt;/section&gt;\n      &lt;/form&gt;\n    &lt;/&gt;}</code></pre>\n" ++
       "<ul>\n" ++
       "<li><code>static/journal.mjs</code> parses elements marked <code>data-markdown=\"true\"</code> with <code>marked</code> and sanitizes the HTML with <code>DOMPurify</code>, re-running on every <code>bwf:refresh</code> event.</li>\n" ++
       "<li>Adding or removing a favorite, following or unfollowing an author, and posting or deleting a comment all return <code>204 No Content</code> on success, with or without htmx. These actions take no <code>fragment</code> argument. Auto Refresh requires JavaScript to update the page.</li>\n" ++
@@ -538,6 +529,8 @@ def journal_fr() -> Book.Chapter:
       "GET    /article/{slug}                      → routes/article/_slug/get.bend\n" ++
       "DELETE /article/{slug}                      → routes/article/_slug/delete.bend\n" ++
       "POST   /articles                            → routes/articles/post.bend\n" ++
+      "GET    /article/{slug}/comments             → routes/article/_slug/comments/get.bend\n" ++
+      "POST   /article/{slug}/comments             → routes/article/_slug/comments/post.bend\n" ++
       "DELETE /article/{slug}/comments/{comment}   → routes/article/_slug/comments/_comment/delete.bend</code></pre>\n" ++
       "<p>Après avoir ajouté les opérations dans <code>openapi.yaml</code>, lancez <code>bwf sync</code> depuis <code>examples/canonical/</code>. BWF crée les actions manquantes et vérifie leurs signatures à la compilation. Le Journal affiche chaque erreur de champ dans un élément <code>&lt;ui-field-error&gt;</code>. Dans <code>main.bend</code>, <code>Form.inline_error</code> conserve le texte du message sans ajouter de balise.</p>\n" ++
       "<pre><code data-language=\"bend\">import ./Gen/Routes.bend as GenRoutes\n" ++
@@ -712,22 +705,11 @@ def journal_fr() -> Book.Chapter:
       "      reply : R &lt;- Live.autoRefreshWith(R,\n" ++
       "        article_filter(address, id), Gen.ArticleUnchanged{}, load_view(viewer, Accept.Html{}, address))\n" ++
       "      return Done{reply}}</code></pre>\n" ++
-      "<h3>Corps Markdown et formulaire htmx dans <code>routes/article/_slug/get.bend</code></h3>\n" ++
-      "<pre><code data-language=\"bend\">&lt;div class=\"prose prose-neutral dark:prose-invert whitespace-pre-wrap wrap-anywhere\"\n" ++
-      "     hx-disable=\"true\" data-markdown=\"true\"&gt;{body}&lt;/div&gt;\n" ++
-      "\n" ++
-      "&lt;form hx-push-url=\"false\" hx-target=\"this\" hx-swap=\"none\"\n" ++
-      "      data-bwf-form-error=\"journal-form-error\" data-bwf-clear-on-204=\"body\"\n" ++
-      "      method=\"post\" action={url(\"/article/{slug}/comments\")}&gt;\n" ++
-      "  &lt;ui-textarea&gt;&lt;textarea data-slot=\"textarea\" id=\"article-body\" name=\"body\" rows=\"3\"&gt;{Form.value(~Gen.CommentFormBodyError, ~Draft.Blank, field)}&lt;/textarea&gt;&lt;/ui-textarea&gt;\n" ++
-      "  {@Text.choose(Html.Html, Maybe.is_none(&amp;2, String, error), &lt;&gt;&lt;/&gt;,\n" ++
-      "    &lt;span id=\"error-body\" data-bwf-error-for=\"body\" role=\"alert\"&gt;{Text.value_or(error, \"\")}&lt;/span&gt;)}\n" ++
-      "  &lt;button data-slot=\"button\" data-variant=\"solid\" type=\"submit\"&gt;Post comment&lt;/button&gt;\n" ++
-      "&lt;/form&gt;\n" ++
-      "\n" ++
-      "&lt;!-- Bouton de suppression auteur sur une route HTTP DELETE typée --&gt;\n" ++
-      "&lt;button type=\"button\" hx-push-url=\"false\" hx-target=\"this\" hx-swap=\"none\"\n" ++
-      "        hx-delete={url(\"/article/{slug}/comments/{comment}\")}&gt;Delete comment&lt;/button&gt;</code></pre>\n" ++
+      "<h3>Charger le formulaire depuis l’article</h3>\n" ++
+      "<p>Dans <code>routes/article/_slug/get.bend</code>, gardez le corps Markdown et la liste des commentaires. Pour un lecteur connecté, affichez ce lien au-dessus de la liste. Sans JavaScript, il ouvre la page du formulaire. Avec htmx, le formulaire remplace le lien.</p>\n" ++
+      "<pre><code data-language=\"bend\">&lt;div class=\"prose prose-neutral dark:prose-invert whitespace-pre-wrap wrap-anywhere\"\n     hx-disable=\"true\" data-markdown=\"true\"&gt;{body}&lt;/div&gt;\n\n&lt;div id={\"comment-slot-\" ++ Gen.encode_ArticleSlug(slug)} hx-preserve=\"true\"&gt;\n  &lt;a\n    href={url(\"/article/{slug}/comments\")}\n    hx-get={url(\"/article/{slug}/comments\")}\n    hx-trigger=\"load\"\n    hx-select=\"#comment-form\"\n    hx-swap=\"outerHTML ignoreTitle:true\"\n    hx-push-url=\"false\"\n  &gt;Write a comment&lt;/a&gt;\n&lt;/div&gt;</code></pre>\n" ++
+      "<p>Ajoutez le GET à côté du POST dans <code>routes/article/_slug/comments/get.bend</code>. Donnez au formulaire l’identifiant <code>comment-form</code> pour que <code>hx-select</code> puisse l’extraire. L’action reçoit directement l’état du champ.</p>\n" ++
+      "<pre><code data-language=\"bend\">def action(locale: GenMessages.Locale, context: Controller.SignedIn, +slug: Gen.ArticleSlug,\n           form: Gen.CommentView&lt;Draft.CommentBusinessError&gt;) -&gt; IO(Gen.CommentPageResponse):\n  Gen.CommentView{+field} = form\n  Form.Field{_, status} = field\n  +error = comment_error(locale, status)\n  do IO&lt;Gen.CommentPageResponse&gt;:\n    return Gen.CommentPage200{&lt;&gt;\n      &lt;head&gt;&lt;title&gt;Write a comment&lt;/title&gt;&lt;/head&gt;\n      &lt;a href={url(\"/article/{slug}\")}&gt;Back to article&lt;/a&gt;\n      &lt;form\n        id=\"comment-form\"\n        hx-push-url=\"false\"\n        hx-target=\"this\"\n        hx-swap=\"none\"\n        data-bwf-form-error=\"journal-form-error\"\n        data-bwf-clear-on-204=\"body\"\n        method=\"post\"\n        action={url(\"/article/{slug}/comments\")}\n      &gt;\n        &lt;section class=\"grid gap-4\"&gt;\n          &lt;ui-field data-slot=\"field\"&gt;\n            &lt;ui-field-label id=\"article-body-label\" data-slot=\"field-label\"&gt;\n              &lt;label for=\"article-body\"&gt;Write a comment&lt;/label&gt;\n            &lt;/ui-field-label&gt;\n            &lt;ui-textarea&gt;&lt;textarea data-slot=\"textarea\" id=\"article-body\" name=\"body\" rows=\"3\"&gt;{Form.value(~Gen.CommentFormBodyError, ~Draft.Blank, field)}&lt;/textarea&gt;&lt;/ui-textarea&gt;\n            {@Text.choose(Html.Html, Maybe.is_none(&amp;2, String, error), &lt;&gt;&lt;/&gt;,\n              &lt;ui-field-error id=\"error-body\" data-slot=\"field-error\" data-bwf-error-for=\"body\" match=\"true\" role=\"alert\"&gt;\n                {Text.value_or(error, \"\")}\n              &lt;/ui-field-error&gt;)}\n          &lt;/ui-field&gt;\n          &lt;ui-button&gt;\n            &lt;button data-slot=\"button\" data-variant=\"solid\" type=\"submit\" class=\"justify-self-start\"&gt;Post comment&lt;/button&gt;\n          &lt;/ui-button&gt;\n        &lt;/section&gt;\n      &lt;/form&gt;\n    &lt;/&gt;}</code></pre>\n" ++
       "<ul>\n" ++
       "<li><code>static/journal.mjs</code> convertit les blocs <code>data-markdown=\"true\"</code> via <code>marked</code>, nettoie le HTML avec <code>DOMPurify</code> et se relance à chaque événement <code>bwf:refresh</code>.</li>\n" ++
       "<li>Ajouter ou retirer un favori, suivre ou ne plus suivre un auteur, publier ou supprimer un commentaire renvoie toujours <code>204 No Content</code> en cas de succès, avec ou sans htmx. Ces actions ne prennent aucun paramètre <code>fragment</code>. Auto Refresh utilise JavaScript pour actualiser la page.</li>\n" ++

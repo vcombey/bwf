@@ -234,9 +234,13 @@ def htmx_en() -> Book.Chapter:
       "      hx-push-url=\"true\"&gt;\n" ++
       "  &lt;input name=\"q\" type=\"search\" /&gt;\n" ++
       "&lt;/form&gt;</code></pre>\n" ++
+      "<h3>Load a form independently</h3>\n" ++
+      "<p>If a form only needs a path parameter and a signed-in user, give it its own GET. The article page can load the form with htmx. This costs one extra request when the page opens. Each check then avoids the queries that load the article and its comments.</p>\n" ++
+      "<pre><code data-language=\"bend\">&lt;div id={\"comment-slot-\" ++ Gen.encode_ArticleSlug(slug)} hx-preserve=\"true\"&gt;\n  &lt;a\n    href={url(\"/article/{slug}/comments\")}\n    hx-get={url(\"/article/{slug}/comments\")}\n    hx-trigger=\"load\"\n    hx-select=\"#comment-form\"\n    hx-swap=\"outerHTML ignoreTitle:true\"\n    hx-push-url=\"false\"\n  &gt;Write a comment&lt;/a&gt;\n&lt;/div&gt;</code></pre>\n" ++
+      "<p>The link works without JavaScript. With htmx, <code>load</code> fetches the page and <code>hx-select</code> picks out its form. Give the surrounding element a stable ID for each article. With <code>hx-preserve</code>, Auto Refresh keeps the draft and focus when the list changes.</p>\n" ++
       "<h3>Mutation + Auto Refresh (204) &amp; clearing inputs</h3>\n" ++
       "<p>When an htmx POST updates PostgreSQL and Auto Refresh redraws the page, return <code>204 No Content</code> with <code>hx-swap=\"none\"</code> and <code>hx-push-url=\"false\"</code>. Add <code>data-bwf-clear-on-204=\"body\"</code> to a form to clear the <code>body</code> textarea after a <code>204</code> only if the user has not already started typing a new draft:</p>\n" ++
-      "<pre><code data-language=\"bend\">&lt;form method=\"post\" action={url(\"/article/{slug}/comments\")}\n" ++
+      "<pre><code data-language=\"bend\">&lt;form id=\"comment-form\" method=\"post\" action={url(\"/article/{slug}/comments\")}\n" ++
       "      hx-swap=\"none\" hx-push-url=\"false\"\n" ++
       "      data-bwf-clear-on-204=\"body\"&gt;\n" ++
       "  &lt;textarea name=\"body\" required&gt;&lt;/textarea&gt;\n" ++
@@ -335,9 +339,13 @@ def htmx_fr() -> Book.Chapter:
       "      hx-push-url=\"true\"&gt;\n" ++
       "  &lt;input name=\"q\" type=\"search\" /&gt;\n" ++
       "&lt;/form&gt;</code></pre>\n" ++
+      "<h3>Charger un formulaire séparément</h3>\n" ++
+      "<p>Quand un formulaire dépend uniquement d’un paramètre du chemin et d’un utilisateur connecté, donnez-lui son propre GET. La page de l’article peut charger ce formulaire avec htmx. Cela ajoute une requête à l’ouverture de la page. Chaque vérification évite ensuite les lectures de l’article et de ses commentaires.</p>\n" ++
+      "<pre><code data-language=\"bend\">&lt;div id={\"comment-slot-\" ++ Gen.encode_ArticleSlug(slug)} hx-preserve=\"true\"&gt;\n  &lt;a\n    href={url(\"/article/{slug}/comments\")}\n    hx-get={url(\"/article/{slug}/comments\")}\n    hx-trigger=\"load\"\n    hx-select=\"#comment-form\"\n    hx-swap=\"outerHTML ignoreTitle:true\"\n    hx-push-url=\"false\"\n  &gt;Write a comment&lt;/a&gt;\n&lt;/div&gt;</code></pre>\n" ++
+      "<p>Le lien fonctionne sans JavaScript. Avec htmx, <code>load</code> charge la page et <code>hx-select</code> en extrait le formulaire. Donnez au conteneur un identifiant stable par article. Avec <code>hx-preserve</code>, Auto Refresh conserve la saisie et le focus quand la liste change.</p>\n" ++
       "<h3>Mutation + Auto Refresh (204) et vidage de champ</h3>\n" ++
       "<p>Quand un POST htmx modifie PostgreSQL et qu’Auto Refresh redessine la zone, renvoyez <code>204 No Content</code> avec <code>hx-swap=\"none\"</code> et <code>hx-push-url=\"false\"</code>. Ajoutez <code>data-bwf-clear-on-204=\"body\"</code> au formulaire pour vider le champ <code>body</code> après un <code>204</code> uniquement si l’utilisateur n’a pas déjà modifié le texte :</p>\n" ++
-      "<pre><code data-language=\"bend\">&lt;form method=\"post\" action={url(\"/article/{slug}/comments\")}\n" ++
+      "<pre><code data-language=\"bend\">&lt;form id=\"comment-form\" method=\"post\" action={url(\"/article/{slug}/comments\")}\n" ++
       "      hx-swap=\"none\" hx-push-url=\"false\"\n" ++
       "      data-bwf-clear-on-204=\"body\"&gt;\n" ++
       "  &lt;textarea name=\"body\" required&gt;&lt;/textarea&gt;\n" ++

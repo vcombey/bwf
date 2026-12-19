@@ -483,9 +483,8 @@ code { font: inherit; }
   transition: border-color .4s, box-shadow .4s;
 }
 .openapi-contract { --box-color: color-mix(in srgb, #ffc0ab 40%, var(--line)); box-shadow: 0 0 40px #ffc0ab14; }
-.openapi-contract-code { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); }
-.openapi-contract-code pre:nth-child(even) { border-left: 1px solid var(--line); }
-.openapi-contract-code pre:nth-child(n+3) { border-top: 1px solid var(--line); }
+.openapi-contract-code { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, 1.8fr); }
+.openapi-contract-code pre + pre { border-left: 1px solid var(--line); }
 .openapi-demo pre { margin: 0; padding: 1rem var(--contract-inset); font-size: clamp(.8rem, 1.1vw, .9375rem); line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
 .openapi-boxes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(.8rem, 1.6vw, 1.2rem); }
 .openapi-box { display: flex; flex-direction: column; }
@@ -494,7 +493,6 @@ code { font: inherit; }
 .openapi-demo[data-playing] .openapi-checked { --box-color: color-mix(in srgb, #b6e3d4 55%, var(--line)); box-shadow: 0 0 28px #b6e3d41c; }
 .openapi-demo[data-mismatch] .openapi-checked:has([data-invalid]) { --box-color: color-mix(in srgb, #ff9aab 60%, var(--line)); box-shadow: 0 0 28px #ff9aab24; }
 
-.openapi-swagger iframe { display: block; flex: 1; width: 100%; min-height: 22rem; border: 0; background: #f7faf8; }
 .openapi-editor { padding: 1rem var(--contract-inset); background: #1e181b; }
 .openapi-editor fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
 .openapi-editor legend { padding: 0; margin-bottom: .7rem; color: var(--ink); font-size: 1.15rem; font-weight: 700; }
@@ -923,7 +921,7 @@ code { font: inherit; }
   }
   .point-layout { grid-template-columns: minmax(0, 1fr); gap: 2rem; }
   .sql-intro, .openapi-intro, .openapi-contract-code { grid-template-columns: minmax(0, 1fr); }
-  .openapi-contract-code pre:nth-child(even) { border-left: 0; border-top: 1px solid var(--line); }
+  .openapi-contract-code pre + pre { border-left: 0; border-top: 1px solid var(--line); }
   .sql-demo .contract-source pre { max-height: 42rem; }
   .journal-inner { gap: 2rem; }
 }

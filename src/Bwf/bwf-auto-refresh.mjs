@@ -47,6 +47,8 @@ function patch(scope, html) {
   morphdom(target, next, {
     getNodeKey,
     onBeforeElUpdated(from, to) {
+      // A preserved HTMX fragment owns its contents between refreshes of its parent.
+      if (from !== target && from.id && from.id === to.id && to.matches('[hx-preserve], [data-hx-preserve]')) return false;
       if (from.isEqualNode(to) || !updateElement(from, to, Boolean(getNodeKey))) return false;
       // A nested subscription owns its rendered content while its source is stable.
       const nested = scopes.get(from);

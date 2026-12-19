@@ -5,8 +5,6 @@ import bend-web-framework@0.1.2.0/Static.bend as Static
 import bend-web-framework@0.1.2.0/Text.bend as Text
 import bend-web-framework@0.1.2.0/Json.bend as Json
 import ../examples/canonical/Gen/Types.bend as JournalApi
-import ./Browser.bend as Browser
-import ./Guide.openapi.yaml as GuideApi
 
 def swagger() -> Html.Html:
   <html lang="en" hx-boost="true">
@@ -67,16 +65,11 @@ def editor(+example: Json.Json) -> Html.Html:
     Text.Field{"body", string(at(["body"], example))},
     Text.Field{"tags", tags}]), tags)
 
-def password_example(+schema: Json.Json) -> Html.Html:
-  +low = Result.default(&2, &2, String, String, Json.render(at(["minLength"], schema)), "")
-  +high = Result.default(&2, &2, String, String, Json.render(at(["maxLength"], schema)), "")
-  <>
-    <pre tabindex="0" aria-label="OpenAPI password schema"><code><span class="code-comment"># components / schemas</span>{"\n"}<span class="code-type" data-link-source="password">NewPassword</span>{":\n  "}<span class="code-key">type</span>{": string\n  "}<span class="code-key">format</span>{": password\n  "}<span class="code-key">writeOnly</span>{": true\n  "}<span class="code-key">minLength</span>{": "}<span class="code-literal" data-link-source="minLength">{low}</span>{"\n  "}<span class="code-key">maxLength</span>{": "}<span class="code-literal" data-link-source="maxLength">{high}</span></code></pre>
-    <pre tabindex="0" aria-label="Generated Bend password type"><code><span class="code-comment"># Generated from openapi.yaml</span>{"\n"}<span class="code-key">def</span>{" valid_NewPassword(+value: String) -> Bool:\n  Nat.is_ge(String.length(value), "}<span class="code-literal" data-link="minLength">{low ++ "n"}</span>{") &&\n  Nat.is_le(String.length(value), "}<span class="code-literal" data-link="maxLength">{high ++ "n"}</span>{")\n\n"}<span class="code-key">type</span>{" "}<span class="code-type" data-link="password">NewPassword</span>{" is Data:\n  NewPassword{value: String,\n    -proof: "}<span class="code-type">Url.Proof</span>{"(valid_NewPassword(value))}"}</code></pre>
-  </>
-
 def demo() -> Html.Html:
   +spec = Result.default(&2, &2, String, Json.Json, Json.parse(JournalApi.document_json()), Json.Null{})
+  +schema = at(["components", "schemas", "NewPassword"], spec)
+  +low = Result.default(&2, &2, String, String, Json.render(at(["minLength"], schema)), "")
+  +high = Result.default(&2, &2, String, String, Json.render(at(["maxLength"], schema)), "")
   +path : String = "/articles"
   +operation = at(["paths", path, "post"], spec)
   +name = string(at(["operationId"], operation))
@@ -89,15 +82,17 @@ def demo() -> Html.Html:
         <span class="contract-status">Type check succeeded</span>
       </div>
       <div class="openapi-contract-code">
-        {password_example(at(["components", "schemas", "NewPassword"], spec))}
+        <pre tabindex="0" aria-label="OpenAPI password schema"><code><span class="code-comment"># components / schemas</span>{"\n"}<span class="code-type" data-link-source="password">NewPassword</span>{":\n  "}<span class="code-key">type</span>{": string\n  "}<span class="code-key">format</span>{": password\n  "}<span class="code-key">writeOnly</span>{": true\n  "}<span class="code-key">minLength</span>{": "}<span class="code-literal" data-link-source="minLength">{low}</span>{"\n  "}<span class="code-key">maxLength</span>{": "}<span class="code-literal" data-link-source="maxLength">{high}</span></code></pre>
         <pre tabindex="0" aria-label="OpenAPI operation"><code><span class="code-key">paths</span>{":\n  "}<span class="code-string link-route" data-link-source="route">/articles</span>{":\n    "}<span class="code-key">post</span>{":\n      "}<span class="code-key">operationId</span>{": "}<span class="contract-token" data-type="request" data-link-source="operation">{name}</span>{"\n      "}<span class="code-key">x-bwf-mcp</span>{": "}<span class="code-literal">{Result.default(&2, &2, String, String, Json.render(at(["x-bwf-mcp"], operation)), "")}</span>{"\n      "}<span class="code-key">requestBody</span>{":\n        "}<span class="code-key">$ref</span>{": "}<span class="code-string">{"'#/components/requestBodies/"}</span><span class="contract-token" data-type="request" data-link-source="request">ArticleForm</span>{"'"}</code></pre>
         <pre tabindex="0" aria-label="OpenAPI form schema"><code><span class="code-comment"># components / schemas</span>{"\n"}<span class="code-type">ArticleForm</span>{":\n  type: object\n  "}<span class="code-key">required</span>{": [title, description, body]\n  "}<span class="code-key">additionalProperties</span>{": false\n  "}<span class="code-key">properties</span>{":\n    "}<span class="contract-token" data-type="form" data-link-source="title">title</span>{": {$ref: '#/components/schemas/ArticleFormTitle'}\n    "}<span class="contract-token" data-type="form" data-link-source="description">description</span>{": {$ref: '#/components/schemas/ArticleFormDescription'}\n    "}<span class="contract-token" data-type="form" data-link-source="body">body</span>{": {$ref: '#/components/schemas/ArticleFormBody'}\n    "}<span class="contract-token" data-type="form" data-link-source="tags">tags</span>{": {type: "}<span class="code-type">string</span>{", maxLength: 1024}\n\n"}<span class="code-type">ArticleFormTitle</span>{":\n  $ref: '#/components/schemas/ArticleTitle'\n  minLength: 1\n  maxLength: 200\n\n"}<span class="code-type">ArticleTitle</span>{":\n  $ref: './Gen/Db.openapi.yaml#/components/schemas/ArticleTitle'"}</code></pre>
       </div>
     </div>
     <div class="openapi-boxes">
-      <div class="openapi-box openapi-swagger">
-        {Browser.header(<span class="link-route" data-link="route">openapi.yaml</span>, url("/openapi-preview"), "#/Articles/createArticle", "Open the Journal API in Swagger UI in a new tab")}
-        <iframe title="Swagger UI · Publish an article" src={url("/openapi-preview")} loading="lazy"></iframe>
+      <div class="openapi-box">
+        <div class="contract-heading">
+          <p class="file-name">Gen/Types.bend</p>
+        </div>
+        <pre tabindex="0" aria-label="Generated Bend password type"><code><span class="code-comment"># Generated from openapi.yaml</span>{"\n"}<span class="code-key">def</span>{" valid_NewPassword(+value: String) -> Bool:\n  Nat.is_ge(String.length(value), "}<span class="code-literal" data-link="minLength">{low ++ "n"}</span>{") &&\n  Nat.is_le(String.length(value), "}<span class="code-literal" data-link="maxLength">{high ++ "n"}</span>{")\n\n"}<span class="code-key">type</span>{" "}<span class="code-type" data-link="password">NewPassword</span>{" is Data:\n  NewPassword{value: String,\n    -proof: "}<span class="code-type">Url.Proof</span>{"(valid_NewPassword(value))}"}</code></pre>
       </div>
       <div class="openapi-box openapi-form openapi-checked">
         <div class="contract-heading">

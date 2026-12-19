@@ -15,11 +15,15 @@ def username_message(error: Form.Reason<Gen.AccountUsernameError, Settings.Usern
   match error:
     case Form.Broken{problem}: Fields.username(problem)
     case Form.Denied{Settings.InvalidName{}}: GenMessages.UsernameInvalid{}
+    case Form.Denied{Settings.Taken{}}: GenMessages.UsernameTaken{}
+    case Form.Denied{Settings.NameCheckFailed{}}: GenMessages.CheckFailed{}
 
 def email_message(error: Form.Reason<Gen.EmailError, Settings.EmailError>) -> GenMessages.Message:
   match error:
     case Form.Broken{problem}: Fields.email(problem)
     case Form.Denied{Settings.InvalidEmail{}}: GenMessages.EmailInvalid{}
+    case Form.Denied{Settings.EmailTaken{}}: GenMessages.EmailTaken{}
+    case Form.Denied{Settings.EmailCheckFailed{}}: GenMessages.CheckFailed{}
 
 def image_message(error: Form.Reason<Gen.ProfileImageError, Settings.ImageError>) -> GenMessages.Message:
   match error:

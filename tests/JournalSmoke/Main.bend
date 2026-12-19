@@ -298,6 +298,8 @@ def social(+alice: C.Client, +bob: C.Client, +article: String, +username: String
   +profile = "/profile/" ++ username
   +favorites = "/profile/" ++ fan ++ "/favorites"
   do IO<Unit>:
+    guest : C.Reply <- C.get(bob, article ++ "/comments", "303")
+    Probe.expect(String.eq(C.header(guest, "location"), "/login"), "The comment form requires sign-in")
     _ : C.Reply <- C.get(bob, "/login", "200")
     +rejected : C.Reply <- C.post(bob, "/register", ["username=duplicate_" ++ username, "email=" ++ email, password()], "422")
     layout(C.body(rejected), "Create an account")
@@ -360,21 +362,28 @@ def social(+alice: C.Client, +bob: C.Client, +article: String, +username: String
     _ : C.Reply <- C.delete(bob, article ++ "/favorite", "204")
     _ : C.Reply <- C.request_with_headers(bob, "DELETE", article ++ "/favorite", [], ["HX-Request: true", "X-CSRF-Token: " ++ csrf], "204")
     has(bob, favorites, article, False{})
+    +story : String <- C.page(bob, article)
+    C.contains(story, "hx-get=\"" ++ article ++ "/comments\"", True{})
+    C.contains(story, "id=\"article-body\"", False{})
+    +form : String <- C.page(bob, article ++ "/comments")
+    layout(form, "Write a comment")
+    C.contains(form, "action=\"" ++ article ++ "/comments\"", True{})
+    C.contains(form, "Revised summary", False{})
     +invalid_comment : C.Reply <- C.post(bob, article ++ "/comments", ["body=   "], "422")
     +page : String = C.body(invalid_comment)
-    C.contains(page, "Revised summary", True{})
+    layout(page, "Write a comment")
+    C.contains(page, "Revised summary", False{})
     C.contains(page, ">   </textarea>", True{})
     C.contains(page, "<ui-field-error", True{})
     C.contains(page, "data-bwf-error-for=\"body\"", True{})
     C.contains(page, "Write a comment of 1 to 20,000 characters", True{})
-    Probe.expect(Nat.is_eq(occurrences(page, "<!doctype html>"), 1n) &&
-      Nat.is_eq(occurrences(page, "id=\"article-body\""), 1n), "Expected a single article layout and comment form")
-    +unavailable : C.Reply <- C.post(bob, article ++ "-missing/comments", ["body= "], "404")
-    C.contains(C.body(unavailable), "<title>Page not found · Journal</title>", True{})
+    Probe.expect(Nat.is_eq(occurrences(page, "id=\"article-body\""), 1n), "Expected a single comment form")
+    # Only the INSERT needs an existing article. Validation checks the submitted text.
+    _ : C.Reply <- C.post(bob, article ++ "-missing/comments", ["body= "], "422")
     _ : C.Reply <- C.request_with_headers(bob, "POST", article ++ "-missing/comments",
-      ["_csrf=" ++ csrf, "body= "], ["HX-Request: true"], "404")
+      ["_csrf=" ++ csrf, "body= "], ["HX-Request: true"], "422")
     _ : C.Reply <- C.request_with_headers(bob, "POST", article ++ "-missing/comments",
-      ["_csrf=" ++ csrf, "body= "], ["BWF-Validate: body"], "404")
+      ["_csrf=" ++ csrf, "body=ok"], ["BWF-Validate: body"], "200")
     +fragment : C.Reply <- C.request_with_headers(bob, "POST", article ++ "/comments",
       ["_csrf=" ++ csrf, "body= "], ["HX-Request: true"], "422")
     C.contains(C.body(fragment), "<html", False{})
@@ -398,6 +407,44 @@ def social(+alice: C.Client, +bob: C.Client, +article: String, +username: String
     _ : C.Reply <- C.delete(bob, prefix ++ id, "204")
     _ : C.Reply <- C.delete(bob, prefix ++ id, "404")
     has(bob, article, "A reader comment", False{})
+def settings_conflicts(+client: C.Client, +username: String, +email: String, +other: String) -> IO(Unit):
+  +taken = other ++ "@example.test"
+  do IO<Unit>:
+    +csrf : String <- C.saved(client, "csrf")
+    +own : C.Reply <- C.request_with_headers(client, "POST", "/settings",
+      ["_csrf=" ++ csrf, "username=" ++ username, "email=" ++ email],
+      ["BWF-Validate: *", "Accept: application/json"], "200")
+    C.contains(C.body(own), "\"valid\":true", True{})
+    +preview : C.Reply <- C.request_with_headers(client, "POST", "/settings",
+      ["_csrf=" ++ csrf, "email=  " ++ String.to_upper(taken) ++ "  "],
+      ["BWF-Validate: email", "Accept: application/json", "Accept-Language: fr"], "200")
+    C.contains(C.body(preview), "\"field\":\"email\"", True{})
+    C.contains(C.body(preview), "\"code\":\"email_taken\"", True{})
+    C.contains(C.body(preview), "Cette adresse électronique est déjà utilisée", True{})
+    C.contains(C.body(preview), "required_field", False{})
+    +name_error : C.Reply <- C.post(client, "/settings", ["username=  " ++ other ++ "  ", "email=" ++ email], "422")
+    layout(C.body(name_error), "Settings")
+    C.contains(C.body(name_error), "data-bwf-error-for=\"username\"", True{})
+    C.contains(C.body(name_error), "data-bwf-error-for=\"email\"", False{})
+    C.contains(C.body(name_error), "Username already taken", True{})
+    +email_error : C.Reply <- C.request_with_headers(client, "POST", "/settings",
+      ["_csrf=" ++ csrf, "username=" ++ username, "email=" ++ taken, "bio=Keep my edits", "password=not-for-display"],
+      ["HX-Request: true", "Accept-Language: fr"], "422")
+    C.contains(C.body(email_error), "<html", False{})
+    C.contains(C.body(email_error), "data-bwf-error-for=\"email\"", True{})
+    C.contains(C.body(email_error), "data-bwf-error-for=\"username\"", False{})
+    C.contains(C.body(email_error), "Cette adresse électronique est déjà utilisée", True{})
+    C.contains(C.body(email_error), "Keep my edits", True{})
+    C.contains(C.body(email_error), "not-for-display", False{})
+    +both : C.Reply <- C.request_with_headers(client, "POST", "/settings",
+      ["_csrf=" ++ csrf, "username=" ++ other, "email=" ++ taken], ["Accept: application/json"], "422")
+    C.contains(C.body(both), "\"code\":\"username_taken\"", True{})
+    C.contains(C.body(both), "\"code\":\"email_taken\"", True{})
+    +unchanged : String <- C.page(client, "/settings")
+    C.contains(unchanged, "value=\"" ++ username ++ "\"", True{})
+    C.contains(unchanged, "value=\"" ++ email ++ "\"", True{})
+    C.contains(unchanged, "Keep my edits", False{})
+
 def settings_validation(+client: C.Client, +identity: List<&2, String>, before: String) -> IO(Unit):
   do IO<Unit>:
     +csrf : String <- C.saved(client, "csrf")
@@ -497,7 +544,7 @@ def online(+alice: C.Client, +bob: C.Client, +id: String) -> IO(Unit):
     +article : String <- publish(alice)
     search_articles(alice, name, String.drop(article, String.length("/article/")))
     social(alice, bob, article, name, "fan_" ++ id, email)
-    _ : C.Reply <- C.post(alice, "/settings", ["username=fan_" ++ id, "email=" ++ email], "409")
+    settings_conflicts(alice, name, email, "fan_" ++ id)
     settings(alice, name, email, article)
 
 def is_500(status: Json.Json) -> Bool:

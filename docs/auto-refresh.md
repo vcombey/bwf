@@ -108,6 +108,8 @@ Un article entre dans les favoris d’Alice par une écriture sur `article_favor
 
 Le premier GET d’une page couvre son contenu inclus. Pour obtenir une région autonome, son propre GET HTMX doit passer par le bloc suivi et rendre une réponse fragment. Une racine unique avec un identifiant stable reçoit le marqueur pour le remplacement extérieur. Pour un contenu sans cette racine, BWF place un marqueur au début des enfants de la cible. La pagination peut ainsi rendre et abonner sa nouvelle liste en un seul GET. L’onglet multiplexe ces abonnements sur une WebSocket et retire ceux dont la cible disparaît. Morphdom conserve les champs en cours d’édition.
 
+Pour conserver un formulaire chargé séparément par HTMX, placez `hx-preserve` sur son conteneur et donnez-lui un `id` stable. Lors du rafraîchissement du parent, Auto Refresh conserve le contenu si le nouveau rendu demande sa conservation avec le même identifiant. Dans [Journal](../examples/canonical/routes/article/_slug/get.bend), cet identifiant inclut le slug de l’article. Un nouveau commentaire met ainsi la liste à jour sans recharger le formulaire ni perdre le brouillon.
+
 Les abonnements sont locaux au processus. Derrière plusieurs instances, dirigez le GET et la WebSocket du lecteur vers le même processus.
 
 La WebSocket conserve les cookies reçus à son ouverture. Quand une navigation HTMX retire le dernier abonnement, le navigateur ferme la connexion. Il en ouvre une nouvelle avec les cookies à jour dès qu’une page en a besoin.

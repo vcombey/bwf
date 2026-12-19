@@ -82,7 +82,6 @@ paths:
         '403': {$ref: '#/components/responses/403'}
         '422': {$ref: '#/components/responses/ValidationErrors'}
         '500': {$ref: '#/components/responses/500'}
-        '409': {$ref: '#/components/responses/409'}
       requestBody: {$ref: '#/components/requestBodies/SettingsForm'}
   /login:
     get:
@@ -327,6 +326,13 @@ paths:
   /article/{slug}/comments:
     parameters:
       - {$ref: '#/components/parameters/slug'}
+    get:
+      operationId: commentPage
+      tags: [Comments]
+      summary: Open the comment form
+      description: Show the signed-in reader a comment form. Publishing checks that the article still exists.
+      security: [{Session: []}]
+      responses: *MemberPageResponses
     post:
       operationId: comment
       tags: [Comments]
@@ -775,11 +781,6 @@ components:
             properties:
               statusCode: {type: integer}
               message: {type: string}
-        text/plain:
-          schema: {type: string}
-    '409':
-      description: Conflict
-      content:
         text/plain:
           schema: {type: string}
     '422':
