@@ -120,29 +120,26 @@ def media_fields(xs: Doc.Fields, +op: String, tag: String, redirect: Bool) -> S.
 
 # Standard failures negotiate independently of the successful representation.
 # Check the wire contract before delegating the body to ErrorPage.render.
-def error_content() -> Json.Json:
+def error_content(required: List<&2, Json.Json>) -> Json.Json:
   +text : Json.Json = Json.Obj{[("type",Json.Str{"string"})]}
   +plain : Json.Json = Json.Obj{[("schema",text)]}
   fields : Json.Json = Json.Obj{[("statusCode",Json.Obj{[("type",Json.Str{"integer"})]}),("message",text)]}
-  schema : Json.Json = Json.Obj{[("type",Json.Str{"object"}),("required",Json.Arr{[Json.Str{"statusCode"},Json.Str{"message"}]}),("properties",fields)]}
+  schema : Json.Json = Json.Obj{[("type",Json.Str{"object"}),("required",Json.Arr{required}),("properties",fields)]}
   Json.Obj{[("text/html",plain),("application/json",Json.Obj{[("schema",schema)]}),("text/plain",plain)]}
 
-def response_option(option: Json.Json, content: Json.Json, code: String, +op: String, tag: String, redirect: Bool, headers: Bool) -> S.Job<Json.Json>:
-  match option:
-    case Json.Boolean{True{}}:
-      do S.Job<Json.Json>:
-        S.require(S.contains(["404","500"],code) && Bool.not(headers),
-          op ++ ": x-bwf-error-page requires a 404 or 500 without response headers")
-        S.require(Equal.equal(content,error_content()),
-          op ++ ": x-bwf-error-page requires text/html, text/plain and application/json with statusCode (integer) and message (string)")
-        return Json.Arr{[Json.Str{"error-page"},Json.Str{""},Json.Str{""}]}
-    case Json.Null{}: media_fields(S.fields(content),op,tag,redirect)
-    case Json.Boolean{False{}}: media_fields(S.fields(content),op,tag,redirect)
-    case _: S.fail(Json.Json,op ++ ": x-bwf-error-page must be a boolean")
-
-def response_media(+resp: Json.Json, code: String, +op: String, tag: String, redirect: Bool) -> S.Job<Json.Json>:
+def response_media(+resp: Json.Json, +code: String, +op: String, tag: String, redirect: Bool) -> S.Job<Json.Json>:
   +content = Doc.get(resp,"content")
-  response_option(Doc.get(resp,"x-bwf-error-page"),content,code,op,tag,redirect,Doc.exists(Doc.get(resp,"headers")))
+  +shared = S.contains(["404","500"],code) && Doc.exists(Doc.get(content,"text/html")) &&
+    Doc.exists(Doc.get(content,"text/plain")) && Doc.exists(Doc.get(content,"application/json"))
+  Lex.select(S.Job<Json.Json>,shared,_ =>
+    do S.Job<Json.Json>:
+      S.require(List.is_empty(&2,Sigma<&2,&2,String,_ => Json.Json>,S.fields(Doc.get(resp,"headers"))),
+        op ++ ": shared error responses cannot declare custom headers")
+      S.require(Equal.equal(content,error_content([Json.Str{"statusCode"},Json.Str{"message"}])) ||
+        Equal.equal(content,error_content([Json.Str{"message"},Json.Str{"statusCode"}])),
+        op ++ ": expected an error response with statusCode (integer) and message (string)")
+      return Json.Arr{[Json.Str{"error-page"},Json.Str{""},Json.Str{""}]},
+    _ => media_fields(S.fields(content),op,tag,redirect))
 
 def location(xs: Doc.Fields) -> Bool:
   match xs:

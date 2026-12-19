@@ -43,7 +43,6 @@ def error() -> Html.Html:
               schema: {type: string}
         '500':
           description: Query failed
-          x-bwf-error-page: true
           content:
             text/plain:
               schema: {type: string}
@@ -52,7 +51,7 @@ def error() -> Html.Html:
             application/json:
               schema:
                 type: object
-                required: [statusCode, message]
+                required: [message, statusCode]
                 properties:
                   statusCode: {type: integer}
                   message: {type: string}
@@ -310,7 +309,7 @@ def layout(body: Html.Html) -> Action.Task<ErrorPage.Error, Html.Html>:
     original = spec.read_text()
     spec.write_text(original.replace("statusCode: {type: integer}", "statusCode: {type: string}"))
     invalid = run([BWF, "check"], cwd=app, env=env, capture_output=True, text=True)
-    assert invalid.returncode and "x-bwf-error-page" in invalid.stderr + invalid.stdout
+    assert invalid.returncode and "statusCode (integer) and message (string)" in invalid.stderr + invalid.stdout
     spec.write_text(original)
     (admin / "layout.bend").write_text(IMPORTS + """
 import bend-web-framework@0.1.2.0/Controller.bend as Controller
