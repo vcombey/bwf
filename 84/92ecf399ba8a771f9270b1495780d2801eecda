@@ -1,0 +1,43 @@
+examples/controller-inference/Migrations/000_session.sql
+  s_4195d2aeb57417::t_ce059fea1ae6a7 1-7
+examples/controller-inference/README.md
+  s_4195d2aeb57417::t_39e1c9be668a65 1-68
+examples/controller-inference/infer.py
+  s_4195d2aeb57417::t_1b4ed1bba40952 1-261
+examples/controller-inference/main.bend
+  s_4195d2aeb57417::t_70d4b86591f690 1-15
+examples/controller-inference/prototype.py
+  s_4195d2aeb57417::t_a3fa153f404d50 1-154
+examples/controller-inference/routes/article/_slug/get.bend
+  s_4195d2aeb57417::t_eebb17ea450c9c 1-15
+examples/controller-inference/routes/get.bend
+  s_4195d2aeb57417::t_88b941a22930e8 1-21
+examples/controller-inference/routes/healthz/get.bend
+  s_4195d2aeb57417::t_9c0c58c887e84b 1-5
+examples/controller-inference/routes/preview/post.bend
+  s_4195d2aeb57417::t_88a893c8f043c8 1-12
+examples/controller-inference/routes/register/get.bend
+  s_4195d2aeb57417::t_52b57d4c5cdddd 1-10
+examples/controller-inference/routes/register/post.bend
+  s_4195d2aeb57417::t_f3a87abee8421c 1-10
+examples/controller-inference/routes/settings/get.bend
+  s_4195d2aeb57417::t_eeca30428c4715 1-6
+scripts/SqlSyntax/Main.bend
+  s_4195d2aeb57417::t_016b77e136dee1 36-46
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "8492ecf399ba8a771f9270b1495780d2801eecda",
+  "prompts": {},
+  "sessions": {
+    "s_4195d2aeb57417": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28b5e-1dcd-7541-a731-18e4c8cb719b",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "vcombey <vincent.combey@gmail.com>"
+    }
+  }
+}
