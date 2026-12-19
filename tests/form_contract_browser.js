@@ -24,6 +24,43 @@ async page => {
   await page.locator('#login-password').fill('keep-this-local');
   await checkPreview(page.locator('#login-email'), 'email', 'invalid', 'Enter a valid email address');
   check(await page.locator('#login-password').inputValue() === 'keep-this-local', 'Login preview cleared password');
+  const login = page.locator('form[action="/login"]');
+  const loginPreview = page.waitForResponse(r => r.request().headers()['bwf-validate'] === 'email');
+  await login.locator('[name=email]').fill('unknown@example.test');
+  await login.locator('[name=email]').press('Tab');
+  await loginPreview;
+  await login.locator('[data-bwf-error-for="email"]').waitFor({state:'detached'});
+  const rejectedLogin = page.waitForResponse(r => r.url() === base + '/login' &&
+    r.request().method() === 'POST' && !r.request().headers()['bwf-validate']);
+  await login.locator('[name=password]').press('Enter');
+  const loginResponse = await rejectedLogin;
+  const loginHtml = await loginResponse.text();
+  check(loginResponse.status() === 422 && loginHtml.startsWith('<form') &&
+    !loginHtml.includes('keep-this-local'), 'Login rejection should return a safe form fragment');
+  await login.getByRole('alert').filter({hasText:'Incorrect email or password.'}).waitFor();
+  check(await login.evaluate(form => {
+    const {email, password} = form.elements;
+    const error = form.querySelector('[data-bwf-error-for="password"]');
+    return error && password.getAttribute('aria-describedby')?.split(' ').includes(error.id) &&
+      password.getAttribute('aria-invalid') === 'true' && !email.hasAttribute('aria-invalid') &&
+      email.value === 'unknown@example.test' && password.value === 'keep-this-local' &&
+      !form.querySelector('[data-bwf-form-alert]');
+  }), 'Login should keep the local draft and associate one translated error with the password');
+  const noScript = await page.context().browser().newContext({javaScriptEnabled: false, locale: 'fr-FR'});
+  try {
+    const visitor = await noScript.newPage();
+    await visitor.goto(base + '/login');
+    await visitor.locator('#login-email').fill('unknown@example.test');
+    await visitor.locator('#login-password').fill('no-script-test');
+    const [response] = await Promise.all([
+      visitor.waitForResponse(r => r.url() === base + '/login' && r.request().method() === 'POST'),
+      visitor.locator('#login-password').press('Enter'),
+    ]);
+    await visitor.getByRole('alert').filter({hasText:'Adresse e-mail ou mot de passe incorrect.'}).waitFor();
+    check(response.status() === 422 && await visitor.locator('#login-email').inputValue() === 'unknown@example.test' &&
+      await visitor.locator('#login-password').inputValue() === '' && !(await response.text()).includes('no-script-test'),
+      'A plain login rejection should render a translated page without echoing the password');
+  } finally { await noScript.close(); }
   await page.goto(base + '/register');
   const csrf = await page.locator('input[name="_csrf"]').first().inputValue();
   const post = (path, fields, headers = {}) => page.request.post(base + path, {

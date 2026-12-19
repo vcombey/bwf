@@ -295,6 +295,23 @@ def login_validation(+client: C.Client, +email: String) -> IO(Unit):
     C.contains(C.body(invalid), "value=\"invalid\"", True{})
     C.contains(C.body(invalid), "data-bwf-error-for=\"email\"", True{})
     C.contains(C.body(invalid), "secret-login-test", False{})
+    +unchecked : C.Reply <- C.request_with_headers(client, "POST", "/login",
+      ["_csrf=" ++ csrf, "email=" ++ email, "password=incorrect-login-test"],
+      ["BWF-Validate: *", "Accept: application/json"], "200")
+    C.contains(C.body(unchecked), "\"valid\":true", True{})
+    +wrong : C.Reply <- C.request_with_headers(client, "POST", "/login",
+      ["_csrf=" ++ csrf, "email=" ++ email, "password=incorrect-login-test"],
+      ["Accept: application/json", "Accept-Language: fr"], "422")
+    +unknown : C.Reply <- C.request_with_headers(client, "POST", "/login",
+      ["_csrf=" ++ csrf, "email=missing_" ++ email, password()],
+      ["Accept: application/json", "Accept-Language: fr"], "422")
+    Probe.expect(String.eq(C.body(wrong), C.body(unknown)), "Both login failures must give the same response")
+    C.contains(C.body(wrong), "\"field\":\"password\"", True{})
+    C.contains(C.body(wrong), "\"code\":\"invalid_credentials\"", True{})
+    C.contains(C.body(wrong), "Adresse e-mail ou mot de passe incorrect.", True{})
+    C.contains(C.body(wrong), "incorrect-login-test", False{})
+    guest : C.Reply <- C.get(client, "/editor", "303")
+    Probe.expect(String.eq(C.header(guest, "location"), "/login"), "Failed login must leave the session anonymous")
 
 def social(+alice: C.Client, +bob: C.Client, +article: String, +username: String, +fan: String, +email: String) -> IO(Unit):
   +editor = "/editor/" ++ String.drop(article, 9n)
@@ -310,8 +327,6 @@ def social(+alice: C.Client, +bob: C.Client, +article: String, +username: String
     C.contains(C.body(rejected), "data-bwf-layout=", True{})
     login_validation(bob, email)
     _ : C.Reply <- C.post(bob, "/login", ["email=" ++ email, "password="], "422")
-    _ : C.Reply <- C.post(bob, "/login", ["email=" ++ email, "password=x"], "401")
-    _ : C.Reply <- C.post(bob, "/login", ["email=missing_" ++ email, password()], "401")
     _ : C.Reply <- C.post(bob, "/register", ["username=" ++ fan, "email=" ++ fan ++ "@example.test", password()], "303")
     _ : C.Reply <- C.get(bob, "/editor", "200")
     has(bob, article, "Edit article", False{})
@@ -531,7 +546,12 @@ def settings(+alice: C.Client, +username: String, +email: String, +article: Stri
     Host.write(C.folder(alice) ++ ".cookie", old)
     _ : C.Reply <- C.get(alice, "/editor", "303")
     _ : C.Reply <- C.get(alice, "/login", "200")
-    _ : C.Reply <- C.post(alice, "/login", ["email=" ++ email, "password=wrong password"], "401")
+    +denied : C.Reply <- C.post(alice, "/login", ["email=" ++ email, "password=wrong password"], "422")
+    layout(C.body(denied), "Sign in")
+    C.contains(C.body(denied), "Incorrect email or password.", True{})
+    C.contains(C.body(denied), "data-bwf-error-for=\"password\"", True{})
+    C.contains(C.body(denied), "value=\"" ++ email ++ "\"", True{})
+    C.contains(C.body(denied), "wrong password", False{})
     _ : C.Reply <- C.post(alice, "/login", ["email=" ++ email, "password=new password 123"], "303")
     _ : C.Reply <- C.get(alice, "/editor", "200")
     IO.print("PASS registration, session rotation and revocation, article CRUD, CSRF, ownership, XSS, profiles, follows, favorites, comments, settings and pagination")
